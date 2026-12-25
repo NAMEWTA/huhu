@@ -1,0 +1,21 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .huhu-reading-task {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    margin-right: 4px;
+    color: var(--muted);
+    font-size: 17px;
+    vertical-align: -1px;
+  }
+  .huhu-markdown-reading [align="right"] {
+    text-align: right;
+  }
+  .huhu-markdown-reading [align="center"] {
+    text-align: center;
+  }
+}

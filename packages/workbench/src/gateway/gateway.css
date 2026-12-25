@@ -135,3 +135,11 @@
     }
   }
 }
+
+@layer components {
+  @media (max-width: 1000px) {
+    .hu-gateway-overview > .row > .hu-badge {
+      margin-left: 62px;
+    }
+  }
+}

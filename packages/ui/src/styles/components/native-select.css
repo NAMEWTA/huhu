@@ -1,0 +1,73 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    color-scheme: inherit;
+  }
+  /* Customizable select（Chromium 135+）：关闭态是 inline-flex，文字与箭头在块向居中，箭头占位由 ::picker-icon 自带，不再叠加原生分支的 25px 右留白。
+   不支持时保持原生 select 与 core.css 的右留白。依据 modern-web-guidance branded-select-styling；结构取自已确认原型 782f1908 的 proto-ui.css。 */
+  @supports (appearance: base-select) {
+    select:where(:not([multiple], [size], [class~="ok-root"] *)),
+    select:where(:not([multiple], [size], [class~="ok-root"] *))::picker(select) {
+      appearance: base-select;
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)) {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding-block: 0;
+      padding-inline: 9px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *))::picker-icon {
+      display: inline-flex;
+      align-items: center;
+      margin-inline-start: auto;
+      flex: none;
+      color: var(--muted);
+      content: "";
+      inline-size: 7px;
+      block-size: 7px;
+      border-inline-end: 1.5px solid currentColor;
+      border-block-end: 1.5px solid currentColor;
+      transform: translateY(-2px) rotate(45deg);
+      margin-inline-end: 3px;
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)):open::picker-icon {
+      transform: translateY(2px) rotate(225deg);
+      color: var(--accent);
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *))::picker(select) {
+      max-inline-size: calc(100vi - 16px);
+      max-block-size: min(280px, 55dvh);
+      overflow-y: auto;
+      padding: 4px;
+      overscroll-behavior: contain;
+      background: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-popover);
+      box-shadow: var(--shadow-popover);
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)) option {
+      min-block-size: max(32px, var(--row-h));
+      padding: 5px 9px;
+      border-radius: var(--radius-control);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)) option:checked {
+      background: var(--accent-soft);
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)) option:is(:hover, :focus-visible):not(:disabled) {
+      background: var(--muted-bg);
+    }
+    select:where(:not([multiple], [size], [class~="ok-root"] *)) option:disabled {
+      color: var(--muted);
+    }
+  }
+}

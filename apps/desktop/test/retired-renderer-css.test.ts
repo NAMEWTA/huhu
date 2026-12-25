@@ -33,14 +33,25 @@ function exclusivelyHistorical(selector: string) {
 }
 test("global entry no longer ships rules whose every alternative belonged to a removed view", () => {
   const extra: string[] = [];
+  const visited = new Set<string>();
+  function inspect(file: string) {
+    if (visited.has(file)) return;
+    visited.add(file);
+    const sheet = postcss.parse(read(file), { from: file });
+    sheet.walkRules((rule) => {
+      if (exclusivelyHistorical(rule.selector)) extra.push(file + ":" + rule.source?.start?.line);
+    });
+    sheet.walkAtRules("import", (node) => {
+      const target = /^["\x27](\.[^"\x27]+)["\x27]/.exec(node.params)?.[1];
+      if (target) inspect(path.join(path.dirname(file), target));
+    });
+  }
   for (const file of [
     "packages/ui/src/styles/components/core.css",
     "packages/ui/src/styles/components/feedback.css",
     "packages/workbench/src/shell/shell.css",
   ])
-    postcss.parse(read(file)).walkRules((rule) => {
-      if (exclusivelyHistorical(rule.selector)) extra.push(file + ":" + rule.source?.start?.line);
-    });
+    inspect(file);
   expect(extra).toEqual([]);
   expect(exclusivelyHistorical(".live:not(.shell-home-grid)")).toBe(false);
   expect(exclusivelyHistorical(".shell-home-grid, .live")).toBe(false);
