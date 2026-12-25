@@ -46,7 +46,7 @@ import {
 import { ViewInSourceBubbleButton } from '../bubble-menu/ViewInSourceBubbleButton.tsx';
 import { blockLabel } from '../registry/block-labels.ts';
 import { OPT_OUT_ATTR } from '../clipboard/index.ts';
-import { CodePreviewEditModal } from '../components/CodePreviewEditModal';
+import { DeferredCodePreviewEditModal } from '../components/DeferredCodePreviewEditModal';
 import { DescriptorPlaceholder } from '../components/DescriptorPlaceholder.tsx';
 import { isLiveBoardSrc } from '../components/ExcalidrawEmbed.tsx';
 import { JsxComponentHostProvider } from '../components/jsx-host-context.tsx';
@@ -254,6 +254,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
           descriptor.name === 'MathFence'
         ? { propName: 'formula', language: 'latex' }
         : null;
+  const editTrigger = useRef<HTMLElement | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [diagramLightboxOpen, setDiagramLightboxOpen] = useState(false);
   const [boardLightboxOpen, setBoardLightboxOpen] = useState(false);
@@ -277,6 +278,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
       if (hasEditableProps) {
         setPopoverOpen(true);
       } else {
+        editTrigger.current = null;
         setEditModalOpen(true);
       }
     }
@@ -785,7 +787,10 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
               className="jsx-chrome-btn"
               aria-label={t`Edit ${componentLabel} source`}
               data-testid="jsx-component-edit-btn"
-              onClick={() => setEditModalOpen(true)}
+              onClick={(event) => {
+                editTrigger.current = event.currentTarget;
+                setEditModalOpen(true);
+              }}
             >
               <Pencil size={12} aria-hidden="true" />
             </button>
@@ -926,7 +931,10 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
           <DescriptorPlaceholder
             label={sourcePlaceholder.label}
             Icon={sourcePlaceholder.Icon}
-            onClick={() => setEditModalOpen(true)}
+            onClick={(event) => {
+                editTrigger.current = event.currentTarget;
+                setEditModalOpen(true);
+              }}
             selected={isInnermostSelected}
           />
         ) : (
@@ -1010,7 +1018,12 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
         />
       ) : null}
       {editableSource && typeof pos === 'number' ? (
-        <CodePreviewEditModal
+        <DeferredCodePreviewEditModal
+          owner={editor}
+          identity={descriptor.name}
+          ownerDocument={() => editor.view.dom.ownerDocument}
+          openingTrigger={() => editTrigger.current}
+          labels={{ error: t`Error`, retry: t`Retry`, cancel: t`Cancel` }}
           open={editModalOpen}
           onOpenChange={setEditModalOpen}
           initialValue={

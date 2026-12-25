@@ -34,7 +34,7 @@ import { useIsEmbedded } from '@/hooks/use-is-embedded';
 import { subscribeColorThemeEpoch } from '@/lib/color-theme-epoch';
 import { cn } from '@/lib/utils';
 import { OPT_OUT_ATTR } from '../clipboard/index.ts';
-import { CodePreviewEditModal } from '../components/CodePreviewEditModal';
+import { DeferredCodePreviewEditModal } from '../components/DeferredCodePreviewEditModal';
 import { PreviewBlockedNotice } from '../components/PreviewBlockedNotice';
 import { ResizeHandles } from '../components/ResizeHandles.tsx';
 import { CODE_BLOCK_LANGUAGES, normalizeCodeLanguage } from './code-block-languages';
@@ -113,6 +113,7 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos, selected
   const rawMeta = (node.attrs.meta as string | null) ?? null;
   const title = getMetaTitle(rawMeta);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const editTrigger = useRef<HTMLElement | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const isEmbedded = useIsEmbedded();
 
@@ -407,7 +408,10 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos, selected
             className="ok-codeblock-chrome-btn"
             aria-label={t`Edit source`}
             data-testid="ok-codeblock-edit-btn"
-            onClick={() => setEditOpen(true)}
+            onClick={(event) => {
+                editTrigger.current = event.currentTarget;
+                setEditOpen(true);
+              }}
           >
             <Pencil className="size-3.5" aria-hidden="true" />
           </button>
@@ -522,7 +526,12 @@ export function CodeBlockView({ node, updateAttributes, editor, getPos, selected
         ) : null}
       </div>
       {editable && previewActive ? (
-        <CodePreviewEditModal
+        <DeferredCodePreviewEditModal
+          owner={editor}
+          identity={normalized ?? ''}
+          ownerDocument={() => editor.view.dom.ownerDocument}
+          openingTrigger={() => editTrigger.current}
+          labels={{ error: t`Error`, retry: t`Retry`, cancel: t`Cancel` }}
           open={editOpen}
           onOpenChange={setEditOpen}
           initialValue={node.textContent}
