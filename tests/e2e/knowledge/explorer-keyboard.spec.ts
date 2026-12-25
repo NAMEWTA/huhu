@@ -504,7 +504,11 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       .evaluate((paths) => {
         const labels = ["folder", "child", "first", "middle", "last"] as const;
         const captureWindow = window as Window & {
-          __huhuB09MiddleSelection?: { finish: () => unknown; cleanup: () => void };
+          __huhuB09MiddleSelection?: {
+            finish: () => unknown;
+            finishTimeline: () => unknown;
+            cleanup: () => void;
+          };
         };
         const treeRoot = () => document.querySelector('[data-testid="notes-resource-tree"]');
         const shadow = () =>
@@ -598,20 +602,94 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
             parked: row ? row.dataset.itemParked === "true" : null,
           });
         };
+        const timelineTypes = ["pointerdown", "mousedown", "focusin", "pointerup", "mouseup", "click"] as const;
+        const capturedShadow = shadow();
+        const capturedViewport =
+          capturedShadow?.querySelector<HTMLElement>("[data-file-tree-virtualized-scroll]") ?? null;
+        const timelineState = (observeGeometry = false) => {
+          const root =
+            capturedShadow?.host.isConnected && treeRoot()?.contains(capturedShadow.host) ? capturedShadow : null;
+          const viewport = root && capturedViewport?.isConnected ? capturedViewport : null;
+          const list = root?.querySelector<HTMLElement>("[data-file-tree-virtualized-list]") ?? null;
+          const tree = root?.querySelector<HTMLElement>("[data-file-tree-virtualized-root]") ?? null;
+          const active = root?.activeElement;
+          const activeRow = active instanceof HTMLElement ? active.closest<HTMLElement>("[data-item-path]") : null;
+          const middle = Array.from(root?.querySelectorAll<HTMLElement>("[data-item-path]") ?? []).find(
+            (row) => classify(row) === "middle" && row.dataset.itemParked !== "true",
+          );
+          // Avoid forcing layout at each pointer/focus callback. Real geometry
+          // remains only at the before/after observation boundaries.
+          const frame = observeGeometry ? viewport?.getBoundingClientRect() : undefined;
+          const box = observeGeometry ? middle?.getBoundingClientRect() : undefined;
+          return {
+            sameViewport: Boolean(viewport && viewport === capturedViewport && root === capturedShadow),
+            scrollTop: viewport ? bounded(viewport.scrollTop) : null,
+            listScrolling: list ? list.hasAttribute("data-is-scrolling") : null,
+            rootScrolling: tree ? tree.hasAttribute("data-is-scrolling") : null,
+            active: classify(activeRow ?? undefined),
+            middleSelected: middle ? middle.dataset.itemSelected === "true" : null,
+            middleVisible:
+              box && frame
+                ? box.width > 0 &&
+                  box.height > 0 &&
+                  box.top >= frame.top &&
+                  box.bottom <= frame.bottom &&
+                  box.left >= frame.left &&
+                  box.right <= frame.right
+                : null,
+          };
+        };
+        const timelineBefore = timelineState(true);
+        const timeline: Array<{
+          event: (typeof timelineTypes)[number] | "scroll";
+          target: ReturnType<typeof classify>;
+          state: ReturnType<typeof timelineState>;
+        }> = [];
+        let timelineOverflow = false;
+        const recordTimeline = (event: Event) => {
+          if (event.type === "scroll") {
+            if (event.target !== capturedViewport) return;
+          } else if (!event.composedPath().includes(treeRoot() as Element)) return;
+          if (timeline.length >= 24) {
+            timelineOverflow = true;
+            return;
+          }
+          const label = event.type as (typeof timelineTypes)[number] | "scroll";
+          if (label !== "scroll" && !timelineTypes.includes(label)) return;
+          const row = event
+            .composedPath()
+            .find((node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-item-path"));
+          timeline.push({ event: label, target: classify(row), state: timelineState() });
+        };
         const cleanup = () => {
           for (const type of types) document.removeEventListener(type, onEvent, true);
+          for (const type of timelineTypes) document.removeEventListener(type, recordTimeline, true);
+          capturedViewport?.removeEventListener("scroll", recordTimeline);
           delete captureWindow.__huhuB09MiddleSelection;
         };
         for (const type of types) document.addEventListener(type, onEvent, { capture: true, passive: true });
+        for (const type of timelineTypes)
+          document.addEventListener(type, recordTimeline, { capture: true, passive: true });
+        capturedViewport?.addEventListener("scroll", recordTimeline, { passive: true });
         captureWindow.__huhuB09MiddleSelection = {
           finish: () => ({ protocol: 1, phase: "middle-modifier-selection", before, after: read(), events, overflow }),
+          finishTimeline: () => ({
+            protocol: 1,
+            phase: "middle-focus-timeline",
+            before: timelineBefore,
+            after: timelineState(true),
+            events: timeline,
+            overflow: timelineOverflow,
+          }),
           cleanup,
         };
       }, fixturePaths)
       .catch(() => {});
+    const middleScrollBefore = await scroll.evaluate((el) => el.scrollTop);
     try {
       await middle.click({ modifiers: ["ControlOrMeta"] });
       await expect(middle).toHaveAttribute("data-item-selected", "true");
+      await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(middleScrollBefore);
     } catch (error) {
       try {
         const observation = await page.evaluate(() =>
@@ -629,13 +707,28 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       }
       throw error;
     } finally {
-      await page
-        .evaluate(() =>
+      try {
+        const timeline = await page.evaluate(() =>
           (
-            window as Window & { __huhuB09MiddleSelection?: { cleanup: () => void } }
-          ).__huhuB09MiddleSelection?.cleanup(),
-        )
-        .catch(() => {});
+            window as Window & { __huhuB09MiddleSelection?: { finishTimeline: () => unknown } }
+          ).__huhuB09MiddleSelection?.finishTimeline(),
+        );
+        if (timeline)
+          await test.info().attach("B09-middle-focus-timeline", {
+            contentType: "application/json",
+            body: Buffer.from(JSON.stringify(timeline)),
+          });
+      } catch {
+        /* optional bounded timing evidence must never change the real outcome */
+      } finally {
+        await page
+          .evaluate(() =>
+            (
+              window as Window & { __huhuB09MiddleSelection?: { cleanup: () => void } }
+            ).__huhuB09MiddleSelection?.cleanup(),
+          )
+          .catch(() => {});
+      }
     }
     const first = treeItem(page, nameAt(0));
     await reach(first, -280);
