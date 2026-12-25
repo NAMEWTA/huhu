@@ -174,6 +174,23 @@ function refreshQueries(qc: QueryClient, filters: QueryFilters, scopes: readonly
   return refreshes.length > 1 ? Promise.all(refreshes).then(() => {}) : (refreshes[0] ?? Promise.resolve());
 }
 
+/** Reconcile one exact capability read without cancelling another observer.
+ * A request already in flight gets a trailing read only while an originating
+ * view remains live; disabled observers retain invalidation, not background IO.
+ */
+export function refreshCapabilityRead(
+  qc: QueryClient,
+  vaultId: string,
+  capability: string,
+  input: unknown,
+  signal: AbortSignal,
+): Promise<void> {
+  return waitForRefresh(
+    refreshQueries(qc, { queryKey: queryKey(vaultId, capability, input), exact: true }, [signal]),
+    signal,
+  );
+}
+
 export function invalidateVaultQueries(qc: QueryClient, vaultId: string, signal: AbortSignal): Promise<void> {
   return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId] }, [signal]), signal);
 }

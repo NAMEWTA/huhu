@@ -12,11 +12,15 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const rules = vi.fn<() => Promise<unknown>>();
 const runs = vi.fn<() => Promise<unknown>>();
 const call = vi.fn();
-const engine = { call };
+const engine = { call, vaultId: "fixture" };
+const queryClient = {};
 let activeRun: boolean;
 let subscribed: ((event: { type: string; payload: { kind: string } }) => void) | undefined;
 vi.mock("@huhu/workbench", () => ({
   useEngine: () => engine,
+  useQueryClient: () => queryClient,
+  refreshCapabilityRead: async (_client: object, _vault: string, capability: string) =>
+    capability === "ssh.forwarding.rules.list" ? rules() : runs(),
   useCapability: (name: string) => name === "ssh.forwarding.rules.list"
     ? { data: [], refetch: rules }
     : { data: activeRun ? [{ state: "running" }] : [], refetch: runs },

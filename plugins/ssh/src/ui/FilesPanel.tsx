@@ -186,13 +186,20 @@ export function FilesPanel({
     readDirectory,
   );
   const shellDirectory = follow.state;
-  const mayFollowFile = useRef<typeof follow.owner | null>(null);
+  // The reverse direction has its own visit. Turning it off and on must not
+  // return a lease from a previously accepted file-to-shell preparation while
+  // shell-to-file observation continues uninterrupted.
+  const reverseOwner = useMemo(
+    () => (follow.active && preferences.followFileDirectory ? { observation: follow.owner } : null),
+    [follow.active, follow.owner, preferences.followFileDirectory],
+  );
+  const mayFollowFile = useRef<typeof reverseOwner>(null);
   useLayoutEffect(() => {
-    mayFollowFile.current = follow.active && preferences.followFileDirectory ? follow.owner : null;
+    mayFollowFile.current = reverseOwner;
     return () => {
       mayFollowFile.current = null;
     };
-  }, [follow.active, follow.owner, preferences.followFileDirectory]);
+  }, [reverseOwner]);
   const shown = useMemo(
     () => shownFileEntries(entries ?? [], filter, { showDotFiles: preferences.showDotFiles }),
     [entries, filter, preferences.showDotFiles],

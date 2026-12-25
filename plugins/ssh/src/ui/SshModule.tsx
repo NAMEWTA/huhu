@@ -742,8 +742,8 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
         }
       : undefined;
 
-  function tunnels(hostId?: string) {
-    return <ForwardingPanel hosts={hosts} hostId={hostId} shown={active} onReview={openReview} onPlan={forwardPlan} />;
+  function tunnels(hostId?: string, shown = active) {
+    return <ForwardingPanel hosts={hosts} hostId={hostId} shown={shown} onReview={openReview} onPlan={forwardPlan} />;
   }
 
   const settingsPages = (Object.keys(settingsLabels) as Setting[]).filter(
@@ -829,7 +829,7 @@ export function SshModule({ onNavigate, active = true }: Pick<ModuleProps, "onNa
             seed={workspaceSeed}
           />
         )}
-        {tool === "forwarding" && tunnels()}
+        {tool === "forwarding" && tunnels(undefined, active && settings === "tools")}
       </>
     );
   if (settingsPage === "directory")

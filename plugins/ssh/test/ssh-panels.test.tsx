@@ -25,6 +25,7 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => engine,
   useEngineEvents: () => undefined,
   useQueryClient: () => queries,
+  refreshCapabilityRead: async () => undefined,
   useCapability: (name: string) => ({
     data: data.get(name),
     isPending: !data.has(name),
