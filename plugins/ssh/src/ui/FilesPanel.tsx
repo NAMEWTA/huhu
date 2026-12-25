@@ -145,11 +145,16 @@ export function FilesPanel({
   const [folder, setFolder] = useState("");
   const [folderDialog, showFolderDialog] = useState(false);
   const [uploadDialog, showUploadDialog] = useState(false);
-  const [selection, setSelection] = useState<{ path: string; names: string[] }>();
-  const [removeSelected, setRemoveSelected] = useState<string[]>();
+  const [selection, setSelection] = useState<{ owner: typeof directoryOwner; path: string; names: string[] }>();
+  type RemovalScope = { owner: typeof directoryOwner; path: string; ready: boolean };
+  type RemovalIntent = { scope: RemovalScope; names: string[] };
+  const [removalIntent, setRemoveSelected] = useState<RemovalIntent>();
+  const removalRuns = useRef(new Set<RemovalIntent>());
+  const [removals, setRemovals] = useState<ReadonlySet<RemovalIntent>>(() => new Set());
+  const [retiredRemovalNotice, setRetiredRemovalNotice] = useState<string>();
   const [upFrom, setUpFrom] = useState("");
   const [field, setField] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [ordinaryBusy, setBusy] = useState(false);
   const [history, setHistory] = useState<DirectoryHistory<string>>({ back: [], forward: [] });
   const [searchOpen, setSearchOpen] = useState(false);
   const [recursive, setRecursive] = useState(true);
@@ -174,6 +179,23 @@ export function FilesPanel({
   const initialDirectory = useRef(preferences.initialRemoteDirectory);
   const connected = session.state === "ready";
   const ready = connected && !sftpUnavailable;
+  // A return to the same path may restore that session's selection, but a
+  // departed directory visit must never restore an unsubmitted confirmation.
+  const selectionScope = useMemo<RemovalScope>(
+    () => ({ owner: directoryOwner, path: cwd, ready }),
+    [directoryOwner, cwd, ready],
+  );
+  const liveSelectionScope = useRef<RemovalScope | null>(null);
+  useLayoutEffect(() => {
+    liveSelectionScope.current = selectionScope;
+    return () => {
+      if (liveSelectionScope.current === selectionScope) liveSelectionScope.current = null;
+    };
+  }, [selectionScope]);
+  const removeSelected = removalIntent?.scope === selectionScope ? removalIntent : undefined;
+  const removalBusy = [...removals].some((intent) => intent.scope === selectionScope);
+  const retiredRemovalBusy = [...removals].some((intent) => intent.scope !== selectionScope);
+  const busy = ordinaryBusy || removalBusy;
   const paneActive = useCrossfadePaneActive();
   const dialogActive = useContainingDialogActive();
   const canPreview = ready && previewActive && paneActive && dialogActive;
@@ -214,22 +236,41 @@ export function FilesPanel({
           !folder.split("/").some((part) => part.startsWith(".") && part !== "." && part !== "..")),
     ) ?? [];
   const batch = useFileBatch("remote", cwd, shown, !ready);
+  const hasFallbackSelection =
+    !batch.selection && selection?.owner === directoryOwner && selection.path === cwd && selection.names.length > 0;
+  // Build the membership only once a fallback selection actually exists. The
+  // first unselected view never scans the entire directory for this purpose.
+  const shownSelectionNames = useMemo(
+    () =>
+      hasFallbackSelection
+        ? new Set(shown.filter(({ type }) => type === "dir" || type === "file").map(({ name }) => name))
+        : undefined,
+    [hasFallbackSelection, shown],
+  );
   const selectedNames =
-    selection?.path === cwd ? selection.names.filter((name) => shown.some((entry) => entry.name === name)) : [];
+    hasFallbackSelection && shownSelectionNames ? selection!.names.filter((name) => shownSelectionNames.has(name)) : [];
+  const fallbackCurrent = () => liveSelectionScope.current === selectionScope;
   const fileSelection =
     batch.selection ??
     ({
       names: selectedNames,
       disabled: !ready || busy,
-      toggle: (name: string) =>
+      toggle: (name: string) => {
+        if (!fallbackCurrent() || !selectionScope.ready) return;
         setSelection({
+          owner: directoryOwner,
           path: cwd,
           names: selectedNames.includes(name)
             ? selectedNames.filter((item) => item !== name)
             : [...selectedNames, name],
-        }),
-      setAll: (names: string[]) => setSelection({ path: cwd, names }),
-      clear: () => setSelection(undefined),
+        });
+      },
+      setAll: (names: string[]) => {
+        if (fallbackCurrent() && selectionScope.ready) setSelection({ owner: directoryOwner, path: cwd, names });
+      },
+      clear: () => {
+        if (fallbackCurrent()) setSelection(undefined);
+      },
     } satisfies FileBatchSelection);
   const pickedNames = fileSelection.names;
   const { fileSessionId } = session;
@@ -507,23 +548,55 @@ export function FilesPanel({
   }
   const up = cwd.split("/").slice(0, -1).join("/") || "/";
 
-  async function deleteSelected(names: string[]) {
-    setBusy(true);
-    setError(null);
-    const failures: string[] = [];
-    for (const name of names) {
-      try {
-        await call("ssh.sftp.delete", { path: join(cwd, name) });
-      } catch (cause) {
-        failures.push(`${name} · ${cause instanceof Error ? cause.message : String(cause)}`);
-      }
+  async function deleteSelected(intent: RemovalIntent) {
+    if (liveSelectionScope.current !== intent.scope || !intent.scope.ready || removalRuns.current.has(intent)) return;
+    const picked = new Set(pickedNames);
+    if (intent.names.some((name) => !picked.has(name))) {
+      setRemoveSelected((current) => (current === intent ? undefined : current));
+      setError("文件选择已变化，请重新确认。");
+      return;
     }
-    setBusy(false);
-    setRemoveSelected(undefined);
-    setSelection(undefined);
-    await load(cwd);
-    if (failures.length) setError(failures.join("\n"));
-    else setNote(`已删除 ${names.length} 项`);
+    removalRuns.current.add(intent);
+    setRemovals(new Set(removalRuns.current));
+    setError(null);
+    setRetiredRemovalNotice(undefined);
+    const failures: string[] = [];
+    let completed = 0;
+    const publishRetired = () =>
+      setRetiredRemovalNotice(
+        `原目录删除请求已结束：完成 ${completed - failures.length} 项，失败 ${failures.length} 项，未提交 ${intent.names.length - completed} 项。请在原目录核对。`,
+      );
+    try {
+      for (const name of intent.names) {
+        // An accepted operation settles normally. Only still-unsubmitted
+        // names stop when the actual displayed directory or session changes.
+        if (liveSelectionScope.current !== intent.scope) break;
+        try {
+          await call("ssh.sftp.delete", { path: join(intent.scope.path, name) });
+        } catch (cause) {
+          failures.push(`${name} · ${cause instanceof Error ? cause.message : String(cause)}`);
+        }
+        completed++;
+      }
+      if (liveSelectionScope.current !== intent.scope) {
+        publishRetired();
+        return;
+      }
+      setRemoveSelected((current) => (current === intent ? undefined : current));
+      setSelection((current) =>
+        current?.owner === intent.scope.owner && current.path === intent.scope.path ? undefined : current,
+      );
+      await load(intent.scope.path);
+      if (liveSelectionScope.current !== intent.scope) {
+        publishRetired();
+        return;
+      }
+      if (failures.length) setError(failures.join("\n"));
+      else setNote(`已删除 ${completed} 项`);
+    } finally {
+      removalRuns.current.delete(intent);
+      setRemovals(new Set(removalRuns.current));
+    }
   }
 
   function downloadEntry(entry: FileEntry) {
@@ -669,6 +742,8 @@ export function FilesPanel({
         shellDirectory !== undefined &&
         shellDirectory.state !== "unsupported"));
   const hasNotices =
+    retiredRemovalBusy ||
+    !!retiredRemovalNotice ||
     busy ||
     Boolean(note) ||
     Boolean(followNotice) ||
@@ -927,7 +1002,10 @@ export function FilesPanel({
             icon={Trash2}
             controlSize="compact"
             disabled={!ready || busy}
-            onClick={() => setRemoveSelected(pickedNames)}
+            onClick={() => {
+              if (liveSelectionScope.current === selectionScope && ready && !busy)
+                setRemoveSelected({ scope: selectionScope, names: [...pickedNames] });
+            }}
           >
             删除
           </Button>
@@ -936,12 +1014,27 @@ export function FilesPanel({
             controlSize="compact"
             icon={X}
             label="清除选择"
-            onClick={() => (fileSelection.clear ?? (() => setSelection(undefined)))()}
+            onClick={() => {
+              if (fileSelection.clear) fileSelection.clear();
+              else if (fallbackCurrent()) setSelection(undefined);
+            }}
           />
         </Toolbar>
       )}
       {hasNotices && (
         <div className="ssh-files-notices">
+          {retiredRemovalBusy && <p role="status">原目录已提交的删除正在结束，其余未提交条目已停止。</p>}
+          {retiredRemovalNotice && (
+            <div className="hu-row">
+              <p role="status">{retiredRemovalNotice}</p>
+              <IconButton
+                icon={X}
+                label="关闭原目录删除结果"
+                controlSize="compact"
+                onClick={() => setRetiredRemovalNotice(undefined)}
+              />
+            </div>
+          )}
           {session.state === "disconnected" && <p role="status">原连接已断开</p>}
           {showFollowStatus && (
             <p className="muted">
@@ -1381,19 +1474,23 @@ export function FilesPanel({
           )
         }
       </DialogPresence>
-      <DialogPresence key={JSON.stringify(["selection", fileSessionId, ready])}>
+      <DialogPresence key={JSON.stringify(["selection", directoryKey, cwd, ready])}>
         {(presentation) =>
           ready &&
           removeSelected && (
             <Dialog
               {...presentation}
-              title={`删除 ${removeSelected.length} 项？`}
+              title={`删除 ${removeSelected.names.length} 项？`}
               onClose={() => {
-                if (!busy) setRemoveSelected(undefined);
+                if (!busy) setRemoveSelected((current) => (current === removeSelected ? undefined : current));
               }}
               actions={
                 <>
-                  <Button disabled={busy} autoFocus onClick={() => setRemoveSelected(undefined)}>
+                  <Button
+                    disabled={busy}
+                    autoFocus
+                    onClick={() => setRemoveSelected((current) => (current === removeSelected ? undefined : current))}
+                  >
                     取消
                   </Button>
                   <Button variant="danger" loading={busy} onClick={() => void deleteSelected(removeSelected)}>
@@ -1403,7 +1500,7 @@ export function FilesPanel({
               }
             >
               <ul>
-                {removeSelected.map((name) => (
+                {removeSelected.names.map((name) => (
                   <li key={name}>{name}</li>
                 ))}
               </ul>
