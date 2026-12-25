@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import postcss from "postcss";
 import { expect, test } from "vitest";
 import { build, type Plugin } from "vite";
 import { workbenchAccessPreloads } from "../../../scripts/workbench-access-preloads.js";
@@ -79,6 +80,33 @@ test("Vite puts the real compiled appearance before named style slots in both pr
         String(a.source).includes("hu-skeleton"),
     );
     expect(appearance).toHaveLength(1);
+    // Read real emitted CSS bodies, not chunk names or a second fixture stylesheet.
+    const sheets = built.output.flatMap((asset) =>
+      asset.type === "asset" && asset.fileName.endsWith(".css")
+        ? [{ name: "/" + asset.fileName, sheet: postcss.parse(String(asset.source)) }]
+        : [],
+    );
+    const owner = (selector: string, prop: string, value: string) => {
+      const hits = sheets.filter(({ sheet }) => {
+        let found = false;
+        sheet.walkAtRules("layer", (layer) => {
+          if (layer.params !== "components") return;
+          layer.walkRules((rule) => {
+            if (
+              rule.selectors.some((s) => s.replace(/\s*>\s*/g, ">") === selector) &&
+              rule.nodes.some((n) => n.type === "decl" && n.prop === prop && n.value === value)
+            )
+              found = true;
+          });
+        });
+        return found;
+      });
+      expect(
+        hits.map((hit) => hit.name),
+        selector + " must have one real layer owner",
+      ).toHaveLength(1);
+      return hits[0]!.name;
+    };
     const pages = built.output.filter((a) => a.type === "asset" && a.fileName.endsWith(".html"));
     expect(pages).toHaveLength(files.length);
     for (const a of pages) {
@@ -93,7 +121,14 @@ test("Vite puts the real compiled appearance before named style slots in both pr
       const preloads = [...html.matchAll(/<link\b[^>]*rel="preload"[^>]*as="style"[^>]*href="([^"]+)"/g)].map(
         (m) => m[1]!,
       );
-      expect(new Set(preloads).size).toBe(6);
+      for (const [selector, prop, value] of [
+        [".markdown blockquote", "padding", "2px 18px"],
+        [".hu-module-nav-hidden>.hu-module-layout>.hu-resource-pane", "display", "none"],
+        [".hu-settings-section>.hu-btn", "align-self", "flex-start"],
+      ] as const)
+        expect(preloads, selector + " is used only in a real workspace").not.toContain(owner(selector, prop, value));
+      expect(preloads).toContain(owner(".hu-tooltip", "pointer-events", "none"));
+      expect(new Set(preloads).size).toBe(7);
       expect(html).toContain('<base href="/"');
       const urls = a.fileName.includes("desktop")
         ? ["huhu-app://workbench/desktop.html", "huhu-app://workbench/notes/again"]

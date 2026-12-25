@@ -46,12 +46,7 @@ test("global entry no longer ships rules whose every alternative belonged to a r
       if (target) inspect(path.join(path.dirname(file), target));
     });
   }
-  for (const file of [
-    "packages/ui/src/styles/components/core.css",
-    "packages/ui/src/styles/components/feedback.css",
-    "packages/workbench/src/shell/shell.css",
-  ])
-    inspect(file);
+  for (const file of ["packages/ui/src/styles/index.css", "packages/workbench/src/shell/shell.css"]) inspect(file);
   expect(extra).toEqual([]);
   expect(exclusivelyHistorical(".live:not(.shell-home-grid)")).toBe(false);
   expect(exclusivelyHistorical(".shell-home-grid, .live")).toBe(false);

@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 type Saved = { node: HTMLLinkElement; href: string };
 type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
-const base = [10, 30, 50, 70, 90, 110],
-  full = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
+const base = [10, 30, 32, 50, 70, 90, 110],
+  full = [10, 20, 30, 31, 32, 40, 50, 60, 70, 80, 90, 100, 110];
 export async function observeAccessSkin(
   page: Page,
   host: "desktop" | "web",
@@ -101,6 +101,10 @@ export async function observeAccessSkin(
         : !follow;
     if (!follow) w.huhuAccessWitness = now;
     return {
+      // Even a collapsed first-access control must not depend on workspace-only CSS.
+      workspaceContentPresent: !!document.querySelector(
+        ".hu-page-head,.hu-page-actions,.hu-search-box,.hu-module-layout,.hu-palette-search,.markdown,.hu-settings-section,.hu-setting-row,.hu-resource-pane,.hu-resource-head,.hu-breadcrumb>.hu-badge",
+      ),
       preserved,
       order: links.map((l) => Number(l.dataset.huhuStyleSlot)),
       files: [...(staticLink ? [local(staticLink.href)] : []), ...links.map((l) => local(l.href))],
@@ -129,6 +133,7 @@ export async function observeAccessSkin(
       preloaded: links.filter((l) => preloads.has(l.href)).map((l) => Number(l.dataset.huhuStyleSlot)),
     };
   }, follow);
+  if (mode === "gate") expect(seen.workspaceContentPresent).toBe(false);
   expect(seen.order).toEqual(mode === "gate" ? base : full);
   expect(new Set(seen.files).size).toBe(seen.files.length);
   expect(seen.staticCount).toBe(1);

@@ -25,6 +25,11 @@ async function visibleHome(page: Page, seeded = false) {
   const home = page.getByTestId("home-dashboard");
   await expect(home).toBeVisible({ timeout: 30_000 });
   await expect(home).toHaveCSS("container-type", "inline-size");
+  const surface = page.getByTestId("home-module");
+  await expect(surface).toBeVisible();
+  await expect(surface).toHaveCSS("display", "flex");
+  await expect(surface).toHaveCSS("overflow-x", "hidden");
+  await expect(surface.locator(".hu-page-head")).toHaveCSS("display", "flex");
   await expect(home.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
   await expect(home.locator(".hu-dashboard-grid")).toBeVisible();
   const timer = home.getByTestId("focus-time");
