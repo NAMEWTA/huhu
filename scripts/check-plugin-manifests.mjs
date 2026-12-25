@@ -8,16 +8,19 @@ import { hasCssClassPrefix } from "./check-css-classes.mjs";
 import { manifestNativeDictionary } from "./manifest-native-dictionary.mjs";
 
 const root = resolve(import.meta.dirname, "..");
+/** @param {string} file */
 const readJson = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
 const uiFields = ["commands", "modules", "settingsPages", "homeWidgets"];
 
 // Tasks receipts and the HomeCLI dispatch protocol are private handlers, with
 // no public catalog descriptors. Read their actual api.defineCapability calls
 // (including aliased helpers) without starting a plugin or copying their names.
+/** @param {string} id */
 function directCapabilities(id) {
   const dir = resolve(root, "plugins", id, "src/engine");
+  /** @type {Map<string, string>} */
   const sources = new Map();
-  for (const relative of readdirSync(dir, { recursive: true })) {
+  for (const relative of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
     if (!relative.endsWith(".ts")) continue;
     const source = readFileSync(resolve(dir, relative), "utf8");
     sources.set(`plugins/${id}/src/engine/${relative.replaceAll("\\", "/")}`, source);
@@ -27,6 +30,10 @@ function directCapabilities(id) {
 
 // Only bind symbols inside the supplied plugin sources. This resolves local constants,
 // import aliases and shadowed names without loading a tsconfig, libraries or dependencies.
+/**
+ * @param {string} id
+ * @param {ReadonlyMap<string, string>} sources
+ */
 export function extractDirectCapabilities(id, sources) {
   const options = {
     noLib: true,
@@ -44,13 +51,14 @@ export function extractDirectCapabilities(id, sources) {
   );
   host.getSourceFile = (name) => files.get(resolve(root, name));
   host.fileExists = (name) => files.has(resolve(root, name));
-  host.readFile = (name) => host.getSourceFile(name)?.text;
+  host.readFile = (name) => files.get(resolve(root, name))?.text;
   const program = ts.createProgram([...files.keys()], options, host);
   const checker = program.getTypeChecker();
   const result = [];
   // Descriptor-backed bindings are already counted by the registry. Undefined
   // means the registration is ambiguous and must fail the offline check.
   const bound = Symbol("catalog descriptor");
+  /** @param {ts.Node} node */
   function declaration(node) {
     const symbol = ts.isShorthandPropertyAssignment(node.parent)
       ? checker.getShorthandAssignmentValueSymbol(node.parent)
@@ -306,6 +314,7 @@ export function extractDirectCapabilities(id, sources) {
 
 // Use Vite's in-memory module runner to read the real TS/TSX exports. No server,
 // optimizer, on-disk bundle, vault, plugin activation or renderer is needed.
+/** @param {(stage: string) => void} [observeStage] */
 export async function readDeclarations(observeStage = () => {}) {
   observeStage("vite-import");
   const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
@@ -346,6 +355,7 @@ export async function readDeclarations(observeStage = () => {}) {
   try {
     observeStage("environment-init");
     await environment.init();
+    /** @param {string} file */
     const load = (file) => environment.runner.import(resolve(root, file));
     observeStage("engine-registry");
     const { builtinEnginePlugins } = await load("apps/engine/src/builtin-engine-registry.ts");
