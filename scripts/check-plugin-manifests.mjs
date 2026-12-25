@@ -40,6 +40,7 @@ const root = resolve(import.meta.dirname, "..");
 /** @typedef {{ manifests: Record<string, RawManifest>; packages: Record<string, unknown>; excluded: string[];
  *   prefixes: string[]; engine: {id: string; capabilities: OwnedEntry[]; homeWidgets: OwnedEntry[]}[];
  *   ui: (Record<UiField, OwnedEntry[]> & {id:string})[] }} ManifestSnapshot */
+/** @typedef {Omit<ManifestSnapshot, "manifests"> & {manifests: Record<string, unknown>}} RawSnapshot */
 /** @type {readonly UiField[]} */
 const uiFields = ["commands", "modules", "settingsPages", "homeWidgets"];
 
@@ -63,14 +64,16 @@ function isRawManifest(value) {
   );
 }
 
-/** @param {string} id @returns {[string, RawManifest]} */
+// The ordinary comparison keeps raw malformed values so it can report every
+// mismatch in one pass; typed fixture consumers can narrow a verified snapshot.
+/** @param {RawSnapshot} snapshot @returns {snapshot is ManifestSnapshot} */
+export function hasTypedManifestEntries(snapshot) {
+  return Object.values(snapshot.manifests).every(isRawManifest);
+}
+
+/** @param {string} id @returns {[string, unknown]} */
 function manifestEntry(id) {
-  const file = `plugins/${id}/huhu-plugin.json`;
-  const value = readJson(file);
-  // Do not apply schema defaults: missing fields, extra IDs and duplicates must
-  // remain visible to the independent source comparison.
-  if (!isRawManifest(value)) throw new Error(`${file}: invalid declaration field type`);
-  return [id, value];
+  return [id, readJson(`plugins/${id}/huhu-plugin.json`)];
 }
 
 /** @param {string} id @returns {[string, unknown]} */
@@ -433,7 +436,7 @@ export function extractDirectCapabilities(id, sources) {
 
 // Use Vite's in-memory module runner to read the real TS/TSX exports. No server,
 // optimizer, on-disk bundle, vault, plugin activation or renderer is needed.
-/** @param {(stage: string) => void} [observeStage] @returns {Promise<ManifestSnapshot>} */
+/** @param {(stage: string) => void} [observeStage] @returns {Promise<RawSnapshot>} */
 export async function readDeclarations(observeStage = () => {}) {
   observeStage("vite-import");
   const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
@@ -500,7 +503,7 @@ export async function readDeclarations(observeStage = () => {}) {
       .map(({ name }) => name);
     const excluded = ownField(ownField(ownField(ownField(desktop, "main"), "build"), "externalizeDeps"), "exclude");
     if (!stringList(excluded)) throw new Error("desktop.main.build.externalizeDeps.exclude: expected string array");
-    /** @type {ManifestSnapshot} */
+    /** @type {RawSnapshot} */
     const declarations = {
       manifests: Object.fromEntries(directories.map(manifestEntry)),
       packages: Object.fromEntries(directories.map(packageEntry)),
@@ -534,7 +537,7 @@ export async function readDeclarations(observeStage = () => {}) {
   }
 }
 
-/** @param {ManifestSnapshot} snapshot @param {(issue: string) => void} [report] */
+/** @param {RawSnapshot} snapshot @param {(issue: string) => void} [report] */
 export function checkPluginManifests({ manifests, packages, excluded, prefixes, engine, ui }, report = console.error) {
   let status = 0;
   /** @param {string} issue */
@@ -581,7 +584,8 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     prefixes,
   );
   const dependencies = Object.entries(builtinPluginMeta).map(([id, expectedMeta]) => {
-    const { dependsOn = [] } = manifests[id] ?? {};
+    const rawDependencies = ownField(manifests[id], "dependsOn");
+    const dependsOn = rawDependencies === undefined ? [] : rawDependencies;
     compare(`${id}.dependsOn`, expectedMeta.dependsOn, dependsOn);
     return { id, dependsOn: Array.isArray(dependsOn) ? dependsOn : [] };
   });
@@ -599,32 +603,34 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     if (!manifest || !backend || !frontend) continue;
     if (!frontend.modules.some((module) => module.id === id)) fail(`${id}.modules: missing builtin UI component ${id}`);
     if (packages[id] !== meta.packageName) fail(`${id}.packageName: expected ${meta.packageName}`);
-    if (manifest.id !== id || manifest.origin !== "builtin") fail(`${id}: invalid builtin manifest identity`);
+    if (ownField(manifest, "id") !== id || ownField(manifest, "origin") !== "builtin")
+      fail(`${id}: invalid builtin manifest identity`);
     if (meta.hasBackgroundGuards && meta.activation !== "vault-open")
       fail(`${id}.activation: background guards require vault-open`);
     for (const field of /** @type {const} */ (["activation", "defaultEnabled"])) {
-      if (manifest[field] !== meta[field]) fail(`${id}.${field}: expected ${meta[field]}, got ${manifest[field]}`);
+      const actual = ownField(manifest, field);
+      if (actual !== meta[field]) fail(`${id}.${field}: expected ${meta[field]}, got ${actual}`);
     }
-    compare(`${id}.optionalDeps`, meta.optionalDeps, manifest.optionalDeps === undefined ? [] : manifest.optionalDeps);
-    const contributions = manifest.contributes ?? {};
+    const optional = ownField(manifest, "optionalDeps");
+    compare(`${id}.optionalDeps`, meta.optionalDeps, optional === undefined ? [] : optional);
+    const contributions = ownField(manifest, "contributes");
     /** @param {string} field @param {readonly OwnedEntry[]} entries */
     const names = (field, entries) =>
       entries.map((entry) => {
         if (entry.plugin !== id) fail(`${id}.${field}: ${entry.id} owned by ${entry.plugin}`);
         return entry.id;
       });
-    compare(`${id}.capabilities`, names("capabilities", backend.capabilities), contributions.capabilities);
+    compare(`${id}.capabilities`, names("capabilities", backend.capabilities), ownField(contributions, "capabilities"));
+    const widgets = ownField(contributions, "homeWidgets");
     compare(
       `${id}.engine.homeWidgets`,
       names("homeWidgets", backend.homeWidgets),
-      contributions.homeWidgets === undefined ? [] : contributions.homeWidgets,
+      widgets === undefined ? [] : widgets,
     );
-    for (const field of uiFields)
-      compare(
-        `${id}.${field}`,
-        names(field, frontend[field]),
-        contributions[field] === undefined ? [] : contributions[field],
-      );
+    for (const field of uiFields) {
+      const declared = ownField(contributions, field);
+      compare(`${id}.${field}`, names(field, frontend[field]), declared === undefined ? [] : declared);
+    }
   }
   return status;
 }

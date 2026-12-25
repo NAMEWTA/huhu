@@ -6,17 +6,23 @@ import {
   checkPluginManifests,
   extractDirectCapabilities,
   readDeclarations,
+  hasTypedManifestEntries,
 } from "../../../scripts/check-plugin-manifests.mjs";
 
-/** @typedef {Awaited<ReturnType<typeof readDeclarations>>} DeclarationSnapshot */
+/** @param {Awaited<ReturnType<typeof readDeclarations>>} value */
+function checkedFixture(value) {
+  assert.ok(hasTypedManifestEntries(value), "Expected the original builtin fixture's declaration lists");
+  return value;
+}
+/** @typedef {ReturnType<typeof checkedFixture>} DeclarationSnapshot */
 /** @type {DeclarationSnapshot} */
 let declarations;
 beforeAll(async () => {
   let stage = "start";
   try {
-    declarations = await readDeclarations((next) => {
+    declarations = checkedFixture(await readDeclarations((next) => {
       stage = next;
-    });
+    }));
   } catch (error) {
     const code =
       error !== null && (typeof error === "object" || typeof error === "function") && "code" in error
