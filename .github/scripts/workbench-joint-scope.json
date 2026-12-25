@@ -1,0 +1,4107 @@
+{
+  "protocol": 1,
+  "status": "BOUND-REVIEWED-STATIC",
+  "purpose": "HomeCLI #574 (historical immutable proof), three new old negatives, two independent overlay witnesses (architecture red and behavior green), complete 90 plus 27 ordinary; no native/performance or release",
+  "branch": "qa/workbench-delivery-homecli-connected-overlay-owner-20261226",
+  "origin": "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0",
+  "originTree": "56513a9891ce3eb42b02a29870d36ed010acd456",
+  "oldSource": "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71",
+  "oldTree": "b94a5cc1e86b889c6c947d9d7036a9272b586a0f",
+  "productSource": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+  "productTree": "f94c7b79972fe5714ea8cf325ffceab515a9c921",
+  "history": [
+    {
+      "sha": "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71",
+      "tree": "b94a5cc1e86b889c6c947d9d7036a9272b586a0f",
+      "parent": "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0",
+      "paths": [
+        "plugins/homecli/test/workbench-motion.test.tsx"
+      ]
+    },
+    {
+      "sha": "8db432f7b3b7ad7740e723d3d3814e6e2a7ae235",
+      "tree": "32753e9006931658d232ee50f32e973a241ef429",
+      "parent": "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71",
+      "paths": [
+        "plugins/homecli/src/ui/HcRuntimeStatus.tsx",
+        "plugins/homecli/src/ui/HomecliModule.tsx"
+      ]
+    },
+    {
+      "sha": "98ff1cfe85ce5ab00669a26f4bb37be04f828c81",
+      "tree": "1f9fbff4d2c4657ab70dcb2f5e8fbe1eed6a3c6b",
+      "parent": "8db432f7b3b7ad7740e723d3d3814e6e2a7ae235",
+      "paths": [
+        "plugins/homecli/test/workbench-motion.test.tsx"
+      ]
+    },
+    {
+      "sha": "6c9dfda67e65ac85f6b020183fd4199397aa475d",
+      "tree": "6f76a20b026b52a193825dff66aa7bae84702100",
+      "parent": "98ff1cfe85ce5ab00669a26f4bb37be04f828c81",
+      "paths": [
+        "plugins/homecli/src/ui/HomecliModule.tsx",
+        "plugins/homecli/src/ui/workspace-tool-context.ts"
+      ]
+    },
+    {
+      "sha": "185b755abbe91a5628082e133a27f75c39449ff3",
+      "tree": "1c796c726799cf2f396b8f851a41b1d1f9b9bc01",
+      "parent": "6c9dfda67e65ac85f6b020183fd4199397aa475d",
+      "paths": [
+        "plugins/homecli/test/workbench-motion.test.tsx"
+      ]
+    },
+    {
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "tree": "f94c7b79972fe5714ea8cf325ffceab515a9c921",
+      "parent": "185b755abbe91a5628082e133a27f75c39449ff3",
+      "paths": [
+        "plugins/homecli/src/ui/HomecliModule.tsx",
+        "plugins/homecli/src/ui/WorkspaceOverlayDialogs.tsx"
+      ]
+    }
+  ],
+  "historicalActualProof": {
+    "run": "51830364824",
+    "QA": "39a10279a26aa327c334619d03e0ab2d34fa6851",
+    "zipSHA256": "e425634f407b6ce2fd03ac39e5598b6fe1fd6a09718300221e8e9828f1b4b589",
+    "receiptHashes": {
+      "new-homecli-3-cases.json": "4fc009491e56296e82aeed41dc2294a82a583faf924041de3096c4e4e91b65e4",
+      "old-homecli-diagnostic-cases.json": "a8d5bc638fb1212903307f0e15d96841180d3b0335915791a64fa6e22478d802",
+      "new-vault-12-cases.json": "e5dfb8af3b744ee0400f7e83601023690364c45c4d4c8db12748491157fb5f55",
+      "summary.json": "bde0e7e820dfbe2f89fe8ae97e9645e3571bf60c40370cac62510f38b13e42c3"
+    },
+    "marker": {
+      "valid": true,
+      "markerRecords": 1,
+      "summary": {
+        "beforeSelection": {
+          "total": 1,
+          "byCapability": {
+            "homecli.runtime.prepare": 1
+          },
+          "other": 0
+        },
+        "afterSelection": {
+          "total": 0,
+          "byCapability": {},
+          "other": 0
+        }
+      },
+      "rawOmitted": true
+    },
+    "actualHistoricalHomecli": {
+      "total": 84,
+      "passed": 83,
+      "failed": 1,
+      "skippedOrOther": 0
+    },
+    "actualHistoricalVault": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skippedOrOther": 0
+    }
+  },
+  "changedFiles": {
+    "plugins/homecli/src/ui/HcRuntimeStatus.tsx": {
+      "blob": "326a86345eff6fc32fcebc97738bdc6763f17ee6",
+      "sha256": "638a4c8bdd3104f36ac1dc077b77d78cb4296906770e6fb31c361b6d359d1273"
+    },
+    "plugins/homecli/src/ui/HomecliModule.tsx": {
+      "blob": "78f7f5a33d825a23cd8824024a806c0868dfc5e0",
+      "sha256": "04a14ff8c036e225c9964870f50e87220f016ea319238f3bfb470f01f1912d04"
+    },
+    "plugins/homecli/src/ui/WorkspaceOverlayDialogs.tsx": {
+      "blob": "ff5607736f8e0a4e2df33318abf2fd198b797b6d",
+      "sha256": "ea75b0e74ad080045d21c8e1aa5df8d584d5aa5889dab5b414b0acc05c4b4bab"
+    },
+    "plugins/homecli/src/ui/workspace-tool-context.ts": {
+      "blob": "a38f7a6447cf05ff509b59f73c779a847b7433d0",
+      "sha256": "b9f4316eb918a86cc2b154c2faa56bb73c97b35684a387910362790f67b05411"
+    },
+    "plugins/homecli/test/workbench-motion.test.tsx": {
+      "blob": "03b118219b91661f0d2618ee5bccf98ddd2c45ea",
+      "sha256": "34752bc61e0397c44e75d60932449c47f1a0c73a4abe5d3a94159841cfedc154"
+    }
+  },
+  "fixedInputs": {
+    "package.json": {
+      "blob": "18cf6aa683f496566beaa4d6498dbe0639375399",
+      "sha256": "ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"
+    },
+    "pnpm-lock.yaml": {
+      "blob": "baca2f0fdab0353128e782452b0ca0ee78340149",
+      "sha256": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"
+    },
+    "pnpm-workspace.yaml": {
+      "blob": "94a23e55d83c369a5efb8b43e51a07320b820fb7",
+      "sha256": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985"
+    },
+    ".node-version": {
+      "blob": "a45fd52cc5891570d6299fab38643103c3955474",
+      "sha256": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53"
+    },
+    "vitest.config.ts": {
+      "blob": "bd43fe5b766a7dbcc84bd61979f5a817962e737c",
+      "sha256": "132743ff514b83a3b731d4e3f26ed26c63d80e00ef80a9644c1f347436ce8ec9"
+    },
+    "vitest.workspace.ts": {
+      "blob": "d8fabb382a939a9625f45da8f952070bfeade20d",
+      "sha256": "952499a4c270a2084c11ec1b538ef17b7399ac47b9693d998bd9639d4f78461a"
+    },
+    "tsconfig.base.json": {
+      "blob": "adf27a7ab285e80fb863e436d3f00dec05c1654a",
+      "sha256": "abda1baebf18822f1dd6a383f77aca9e4dd40c03f88d0767930b0f62fb5377b1"
+    },
+    ".github/workflows/ci.yml": {
+      "blob": "8d72fd52fac7d2d274ab4f22f4c572319b6d395c",
+      "sha256": "ae238b8f3c098d434b788967b120fea2360a7292b8c947027b7d0bc2797f4204"
+    },
+    ".oxfmtrc.json": {
+      "blob": "c1c8eef87c198d79192790827809fc04a5042093",
+      "sha256": "2e63921958b9e0c8bb3fbd283a88fb8422bfa3b710f19f8cdc0ae88bde9ef21f"
+    },
+    "oxlint.json": {
+      "blob": "ae1f2aca42402f7d0d09cb951123b2b28c0dc9e4",
+      "sha256": "4fb745922ac6dc2da53b8689100b50d51bc25b8aca0e1331aa972e30f02ec2f1"
+    },
+    "packages/workbench-app/tsconfig.json": {
+      "blob": "cb92bb2bc472d48ddfa9f06203f43ca1c2d2609a",
+      "sha256": "74a5830977358b2beadc57ca42b5f6acf8189de6f9ce9a32037fe74d26e49c54"
+    },
+    "plugins/homecli/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7"
+    },
+    "plugins/homecli/package.json": {
+      "blob": "40f25440f25426c6ad686390d4496a9985bab83a",
+      "sha256": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0"
+    }
+  },
+  "runner": "ubuntu-22.04",
+  "toolchain": {
+    "node": "24.24.0",
+    "pnpm": "12.10.1",
+    "vitest": "3.2.7",
+    "ts": "5.9.3",
+    "postcss": "8.5.32",
+    "oxfmt": "0.78.0",
+    "ws": "8.22.2"
+  },
+  "oldCohorts": [
+    {
+      "key": "motion-new-controls",
+      "sha": "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71",
+      "side": "old",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/workbench-motion.test.tsx",
+      "hash": "f2006fa0f3fbc8cf12be101aca2cfff34936ab746f129fd032f0021609c3a524",
+      "blob": "8718e2c6621922cdff80df646d7c2158faa1346d",
+      "count": 87,
+      "cases": [
+        {
+          "title": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "ancestorTitles": [],
+          "fullName": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "titleId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "fullNameId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "declarationLine": 216,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "ancestorTitles": [],
+          "fullName": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "titleId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "fullNameId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "declarationLine": 240,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "ancestorTitles": [],
+          "fullName": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "titleId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "fullNameId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "declarationLine": 279,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "ancestorTitles": [],
+          "fullName": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "titleId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "fullNameId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "declarationLine": 309,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "titleId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "fullNameId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "titleId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "fullNameId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "titleId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "fullNameId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "titleId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "fullNameId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "titleId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "fullNameId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "titleId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "fullNameId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "titleId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "fullNameId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "titleId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "fullNameId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "ancestorTitles": [],
+          "fullName": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "titleId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "fullNameId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "declarationLine": 893,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "titleId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "fullNameId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "declarationLine": 941,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "ancestorTitles": [],
+          "fullName": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "titleId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "fullNameId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "declarationLine": 1036,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "ancestorTitles": [],
+          "fullName": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "titleId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "fullNameId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "declarationLine": 1200,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "ancestorTitles": [],
+          "fullName": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "titleId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "fullNameId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "declarationLine": 1256,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "titleId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "fullNameId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "declarationLine": 1325,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "ancestorTitles": [],
+          "fullName": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "titleId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "fullNameId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "declarationLine": 1419,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "ancestorTitles": [],
+          "fullName": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "titleId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "fullNameId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "declarationLine": 1465,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "ancestorTitles": [],
+          "fullName": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "titleId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "fullNameId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "declarationLine": 1502,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "failed",
+          "expectedOldAssertion": {
+            "line": 1527,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "historicalActualRedRun": "51830364824"
+          }
+        },
+        {
+          "title": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "fullName": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "ancestorTitles": [],
+          "titleId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "fullNameId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "declarationLine": 1549,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1553,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "fullName": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "ancestorTitles": [],
+          "titleId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "fullNameId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "declarationLine": 1569,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1573,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "fullName": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "ancestorTitles": [],
+          "titleId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "fullNameId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "declarationLine": 1593,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1614,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "ancestorTitles": [],
+          "fullName": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "titleId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "fullNameId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "declarationLine": 1624,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "ancestorTitles": [],
+          "fullName": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "titleId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "fullNameId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "declarationLine": 1678,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "ancestorTitles": [],
+          "fullName": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "titleId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "fullNameId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "declarationLine": 1758,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "ancestorTitles": [],
+          "fullName": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "titleId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "fullNameId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "declarationLine": 1830,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "ancestorTitles": [],
+          "fullName": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "titleId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "fullNameId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "declarationLine": 1867,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "ancestorTitles": [],
+          "fullName": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "titleId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "fullNameId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "declarationLine": 1918,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "fullNameId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "fullNameId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "ancestorTitles": [],
+          "fullName": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "titleId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "fullNameId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "declarationLine": 2022,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "ancestorTitles": [],
+          "fullName": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "titleId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "fullNameId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "declarationLine": 2088,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "titleId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "fullNameId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "titleId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "fullNameId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "ancestorTitles": [],
+          "fullName": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "titleId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "fullNameId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "declarationLine": 2205,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "ancestorTitles": [],
+          "fullName": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "titleId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "fullNameId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "declarationLine": 2253,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "titleId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "fullNameId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "titleId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "fullNameId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "titleId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "fullNameId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "titleId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "fullNameId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "titleId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "fullNameId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "ancestorTitles": [],
+          "fullName": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "titleId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "fullNameId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "declarationLine": 2418,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "ancestorTitles": [],
+          "fullName": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "titleId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "fullNameId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "declarationLine": 2498,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "ancestorTitles": [],
+          "fullName": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "titleId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "fullNameId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "declarationLine": 2529,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "ancestorTitles": [],
+          "fullName": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "titleId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "fullNameId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "declarationLine": 2551,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "ancestorTitles": [],
+          "fullName": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "titleId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "fullNameId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "declarationLine": 2598,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "ancestorTitles": [],
+          "fullName": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "titleId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "fullNameId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "declarationLine": 2694,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "ancestorTitles": [],
+          "fullName": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "titleId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "fullNameId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "declarationLine": 2733,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "ancestorTitles": [],
+          "fullName": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "titleId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "fullNameId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "declarationLine": 2834,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "ancestorTitles": [],
+          "fullName": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "titleId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "fullNameId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "declarationLine": 2883,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "fullNameId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "fullNameId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理写入期间仍阻止 Escape 关闭",
+          "ancestorTitles": [],
+          "fullName": "机器管理写入期间仍阻止 Escape 关闭",
+          "titleId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "fullNameId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "declarationLine": 2957,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理在收起的本机行提供检测图标",
+          "ancestorTitles": [],
+          "fullName": "机器管理在收起的本机行提供检测图标",
+          "titleId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "fullNameId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "declarationLine": 2982,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "ancestorTitles": [],
+          "fullName": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "titleId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "fullNameId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "declarationLine": 3018,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "ancestorTitles": [],
+          "fullName": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "titleId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "fullNameId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "declarationLine": 3066,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "titleId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "fullNameId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "titleId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "fullNameId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "titleId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "fullNameId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "titleId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "fullNameId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "titleId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "fullNameId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "ancestorTitles": [],
+          "fullName": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "titleId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "fullNameId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "declarationLine": 3164,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "ancestorTitles": [],
+          "fullName": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "titleId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "fullNameId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "declarationLine": 3172,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "ancestorTitles": [],
+          "fullName": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "titleId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "fullNameId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "declarationLine": 3197,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "ancestorTitles": [],
+          "fullName": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "titleId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "fullNameId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "declarationLine": 3222,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "ancestorTitles": [],
+          "fullName": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "titleId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "fullNameId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "declarationLine": 3252,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "外部终端只读观察，返回不结束进程",
+          "ancestorTitles": [],
+          "fullName": "外部终端只读观察，返回不结束进程",
+          "titleId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "fullNameId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "declarationLine": 3303,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "ancestorTitles": [],
+          "fullName": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "titleId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "fullNameId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "declarationLine": 3337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭最后一个会话不被迟到导航选回",
+          "ancestorTitles": [],
+          "fullName": "关闭最后一个会话不被迟到导航选回",
+          "titleId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "fullNameId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "declarationLine": 3380,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "ancestorTitles": [],
+          "fullName": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "titleId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "fullNameId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "declarationLine": 3428,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "titleId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "fullNameId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "titleId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "fullNameId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "ancestorTitles": [],
+          "fullName": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "titleId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "fullNameId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "declarationLine": 3530,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "ancestorTitles": [],
+          "fullName": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "titleId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "fullNameId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "declarationLine": 3561,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "ancestorTitles": [],
+          "fullName": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "titleId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "fullNameId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "declarationLine": 3605,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "titleId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "fullNameId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "titleId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "fullNameId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建环境保留普通变量草稿，提交后清空",
+          "ancestorTitles": [],
+          "fullName": "新建环境保留普通变量草稿，提交后清空",
+          "titleId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "fullNameId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "declarationLine": 3721,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "ancestorTitles": [],
+          "fullName": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "titleId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "fullNameId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "declarationLine": 3753,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "titleId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "fullNameId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "titleId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "fullNameId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "ancestorTitles": [],
+          "fullName": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "titleId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "fullNameId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "declarationLine": 3832,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "ancestorTitles": [],
+          "fullName": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "titleId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "fullNameId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "declarationLine": 3884,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "ancestorTitles": [],
+          "fullName": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "titleId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "fullNameId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "declarationLine": 3920,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目标机历史筛选单个程序时只读取选中的提供方",
+          "ancestorTitles": [],
+          "fullName": "目标机历史筛选单个程序时只读取选中的提供方",
+          "titleId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "fullNameId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "declarationLine": 3953,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        }
+      ],
+      "titles": [
+        "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+        "新建会话按原型排列程序，使用 HC 返回的可用模板",
+        "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+        "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+        "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+        "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+        "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+        "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+        "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+        "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+        "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+        "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+        "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+        "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+        "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+        "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+        "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+        "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+        "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+        "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+        "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+        "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+        "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+        "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+        "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+        "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+        "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+        "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+        "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+        "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+        "未连接远端的 Space 菜单禁用删除并展示连接原因",
+        "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+        "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+        "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+        "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+        "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+        "缺少机器绑定的远端 Space 不会出现本机更新入口",
+        "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理写入期间仍阻止 Escape 关闭",
+        "机器管理在收起的本机行提供检测图标",
+        "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+        "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+        "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+        "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+        "限制管理时说明 '资料库只读' 并隐藏删除操作",
+        "限制管理时说明 '桌面应用' 并隐藏删除操作",
+        "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+        "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+        "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+        "任务停止复用原运行，不发完成请求，重查不重复停止",
+        "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+        "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+        "外部终端只读观察，返回不结束进程",
+        "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+        "关闭最后一个会话不被迟到导航选回",
+        "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+        "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+        "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+        "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+        "新建环境保留普通变量草稿，提交后清空",
+        "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+        "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+        "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+        "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+        "按程序筛选历史时重新核对授权并撤下过期结果",
+        "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+        "目标机历史筛选单个程序时只读取选中的提供方"
+      ],
+      "mode": "selected-three",
+      "selectedTitleIds": [
+        "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+        "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+        "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8"
+      ],
+      "selectedPattern": "^(?:连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作|普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发|任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动)$",
+      "unselected": 84,
+      "expectedSelectedPass": 0,
+      "expectedSelectedFail": 3
+    },
+    {
+      "key": "motion-overlay-controls",
+      "sha": "185b755abbe91a5628082e133a27f75c39449ff3",
+      "side": "old",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/workbench-motion.test.tsx",
+      "hash": "34752bc61e0397c44e75d60932449c47f1a0c73a4abe5d3a94159841cfedc154",
+      "blob": "03b118219b91661f0d2618ee5bccf98ddd2c45ea",
+      "count": 90,
+      "cases": [
+        {
+          "title": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "ancestorTitles": [],
+          "fullName": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "titleId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "fullNameId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "declarationLine": 216,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "ancestorTitles": [],
+          "fullName": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "titleId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "fullNameId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "declarationLine": 240,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "ancestorTitles": [],
+          "fullName": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "titleId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "fullNameId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "declarationLine": 279,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "ancestorTitles": [],
+          "fullName": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "titleId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "fullNameId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "declarationLine": 309,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "titleId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "fullNameId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "titleId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "fullNameId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "titleId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "fullNameId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "titleId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "fullNameId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "titleId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "fullNameId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "titleId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "fullNameId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "titleId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "fullNameId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "titleId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "fullNameId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "ancestorTitles": [],
+          "fullName": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "titleId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "fullNameId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "declarationLine": 893,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "titleId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "fullNameId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "declarationLine": 941,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "ancestorTitles": [],
+          "fullName": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "titleId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "fullNameId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "declarationLine": 1036,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "ancestorTitles": [],
+          "fullName": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "titleId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "fullNameId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "declarationLine": 1200,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "ancestorTitles": [],
+          "fullName": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "titleId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "fullNameId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "declarationLine": 1256,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "titleId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "fullNameId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "declarationLine": 1325,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "ancestorTitles": [],
+          "fullName": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "titleId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "fullNameId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "declarationLine": 1419,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "ancestorTitles": [],
+          "fullName": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "titleId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "fullNameId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "declarationLine": 1465,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "ancestorTitles": [],
+          "fullName": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "titleId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "fullNameId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "declarationLine": 1502,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "failed",
+          "expectedOldAssertion": {
+            "line": 1527,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "historicalActualRedRun": "51830364824"
+          }
+        },
+        {
+          "title": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "fullName": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "ancestorTitles": [],
+          "titleId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "fullNameId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "declarationLine": 1549,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1553,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "fullName": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "ancestorTitles": [],
+          "titleId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "fullNameId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "declarationLine": 1569,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1573,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "fullName": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "ancestorTitles": [],
+          "titleId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "fullNameId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "declarationLine": 1593,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1614,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "ancestorTitles": [],
+          "fullName": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "titleId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "fullNameId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "declarationLine": 1624,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "ancestorTitles": [],
+          "fullName": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "titleId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "fullNameId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "declarationLine": 1678,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "ancestorTitles": [],
+          "fullName": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "titleId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "fullNameId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "declarationLine": 1758,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "ancestorTitles": [],
+          "fullName": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "titleId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "fullNameId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "declarationLine": 1830,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "ancestorTitles": [],
+          "fullName": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "titleId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "fullNameId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "declarationLine": 1867,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "ancestorTitles": [],
+          "fullName": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "titleId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "fullNameId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "declarationLine": 1918,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "fullNameId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "fullNameId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "ancestorTitles": [],
+          "fullName": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "titleId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "fullNameId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "declarationLine": 2022,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "ancestorTitles": [],
+          "fullName": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "titleId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "fullNameId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "declarationLine": 2088,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "titleId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "fullNameId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "titleId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "fullNameId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "ancestorTitles": [],
+          "fullName": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "titleId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "fullNameId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "declarationLine": 2205,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "ancestorTitles": [],
+          "fullName": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "titleId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "fullNameId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "declarationLine": 2253,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "titleId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "fullNameId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "titleId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "fullNameId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "titleId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "fullNameId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "titleId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "fullNameId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "titleId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "fullNameId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "ancestorTitles": [],
+          "fullName": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "titleId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "fullNameId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "declarationLine": 2418,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "ancestorTitles": [],
+          "fullName": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "titleId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "fullNameId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "declarationLine": 2498,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "ancestorTitles": [],
+          "fullName": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "titleId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "fullNameId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "declarationLine": 2529,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "ancestorTitles": [],
+          "fullName": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "titleId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "fullNameId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "declarationLine": 2551,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "ancestorTitles": [],
+          "fullName": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "titleId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "fullNameId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "declarationLine": 2598,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "ancestorTitles": [],
+          "fullName": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "titleId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "fullNameId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "declarationLine": 2694,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "ancestorTitles": [],
+          "fullName": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "titleId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "fullNameId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "declarationLine": 2733,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "ancestorTitles": [],
+          "fullName": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "titleId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "fullNameId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "declarationLine": 2834,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "ancestorTitles": [],
+          "fullName": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "titleId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "fullNameId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "declarationLine": 2883,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "fullNameId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "fullNameId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理写入期间仍阻止 Escape 关闭",
+          "ancestorTitles": [],
+          "fullName": "机器管理写入期间仍阻止 Escape 关闭",
+          "titleId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "fullNameId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "declarationLine": 2957,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理在收起的本机行提供检测图标",
+          "ancestorTitles": [],
+          "fullName": "机器管理在收起的本机行提供检测图标",
+          "titleId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "fullNameId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "declarationLine": 2982,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "ancestorTitles": [],
+          "fullName": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "titleId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "fullNameId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "declarationLine": 3018,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "ancestorTitles": [],
+          "fullName": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "titleId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "fullNameId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "declarationLine": 3066,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "titleId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "fullNameId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "titleId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "fullNameId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "titleId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "fullNameId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "titleId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "fullNameId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "titleId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "fullNameId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "ancestorTitles": [],
+          "fullName": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "titleId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "fullNameId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "declarationLine": 3164,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "ancestorTitles": [],
+          "fullName": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "titleId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "fullNameId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "declarationLine": 3172,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "ancestorTitles": [],
+          "fullName": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "titleId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "fullNameId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "declarationLine": 3197,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "ancestorTitles": [],
+          "fullName": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "titleId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "fullNameId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "declarationLine": 3222,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "ancestorTitles": [],
+          "fullName": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "titleId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "fullNameId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "declarationLine": 3252,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "外部终端只读观察，返回不结束进程",
+          "ancestorTitles": [],
+          "fullName": "外部终端只读观察，返回不结束进程",
+          "titleId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "fullNameId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "declarationLine": 3303,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "ancestorTitles": [],
+          "fullName": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "titleId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "fullNameId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "declarationLine": 3337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭最后一个会话不被迟到导航选回",
+          "ancestorTitles": [],
+          "fullName": "关闭最后一个会话不被迟到导航选回",
+          "titleId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "fullNameId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "declarationLine": 3380,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "ancestorTitles": [],
+          "fullName": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "titleId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "fullNameId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "declarationLine": 3428,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "titleId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "fullNameId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "titleId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "fullNameId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "ancestorTitles": [],
+          "fullName": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "titleId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "fullNameId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "declarationLine": 3530,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "ancestorTitles": [],
+          "fullName": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "titleId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "fullNameId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "declarationLine": 3561,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "ancestorTitles": [],
+          "fullName": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "titleId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "fullNameId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "declarationLine": 3605,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "titleId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "fullNameId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "titleId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "fullNameId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建环境保留普通变量草稿，提交后清空",
+          "ancestorTitles": [],
+          "fullName": "新建环境保留普通变量草稿，提交后清空",
+          "titleId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "fullNameId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "declarationLine": 3721,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "ancestorTitles": [],
+          "fullName": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "titleId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "fullNameId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "declarationLine": 3753,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "titleId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "fullNameId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "titleId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "fullNameId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "ancestorTitles": [],
+          "fullName": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "titleId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "fullNameId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "declarationLine": 3832,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "ancestorTitles": [],
+          "fullName": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "titleId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "fullNameId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "declarationLine": 3884,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "ancestorTitles": [],
+          "fullName": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "titleId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "fullNameId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "declarationLine": 3920,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目标机历史筛选单个程序时只读取选中的提供方",
+          "ancestorTitles": [],
+          "fullName": "目标机历史筛选单个程序时只读取选中的提供方",
+          "titleId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "fullNameId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "declarationLine": 3953,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+          "fullName": "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+          "titleId": "cdc88437b2e8c7bd6b79a8cbc81ad0c5d950358773998bcb472d65c8ed89e4c3",
+          "fullNameId": "cdc88437b2e8c7bd6b79a8cbc81ad0c5d950358773998bcb472d65c8ed89e4c3",
+          "ancestorTitles": [],
+          "declarationLine": 4028,
+          "oldExpected": "not-registered",
+          "newExpected": "passed"
+        },
+        {
+          "title": "A20 六个工作台模态的展示由独立常驻所有者承载",
+          "fullName": "A20 六个工作台模态的展示由独立常驻所有者承载",
+          "titleId": "cd0477b57336c514578057781707c5507b5ff33accc2ea00a1ca8f147b9bbf35",
+          "fullNameId": "cd0477b57336c514578057781707c5507b5ff33accc2ea00a1ca8f147b9bbf35",
+          "ancestorTitles": [],
+          "declarationLine": 4119,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 4121,
+            "assertion": "expect(moduleSource.match(/<DialogPresence\\b/g) ?? []).toHaveLength(0);",
+            "kind": "six-inline-presences-not-zero",
+            "classification": "architecture-only, not an old product behavior defect"
+          }
+        },
+        {
+          "title": "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载",
+          "fullName": "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载",
+          "titleId": "810a553a3bd9c648d7b365b7406431c287eb95695bbf6434c25addb060515ec6",
+          "fullNameId": "810a553a3bd9c648d7b365b7406431c287eb95695bbf6434c25addb060515ec6",
+          "ancestorTitles": [],
+          "declarationLine": 4128,
+          "oldExpected": "passed",
+          "newExpected": "passed"
+        }
+      ],
+      "titles": [
+        "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+        "新建会话按原型排列程序，使用 HC 返回的可用模板",
+        "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+        "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+        "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+        "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+        "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+        "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+        "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+        "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+        "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+        "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+        "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+        "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+        "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+        "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+        "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+        "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+        "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+        "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+        "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+        "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+        "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+        "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+        "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+        "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+        "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+        "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+        "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+        "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+        "未连接远端的 Space 菜单禁用删除并展示连接原因",
+        "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+        "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+        "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+        "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+        "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+        "缺少机器绑定的远端 Space 不会出现本机更新入口",
+        "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理写入期间仍阻止 Escape 关闭",
+        "机器管理在收起的本机行提供检测图标",
+        "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+        "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+        "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+        "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+        "限制管理时说明 '资料库只读' 并隐藏删除操作",
+        "限制管理时说明 '桌面应用' 并隐藏删除操作",
+        "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+        "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+        "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+        "任务停止复用原运行，不发完成请求，重查不重复停止",
+        "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+        "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+        "外部终端只读观察，返回不结束进程",
+        "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+        "关闭最后一个会话不被迟到导航选回",
+        "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+        "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+        "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+        "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+        "新建环境保留普通变量草稿，提交后清空",
+        "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+        "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+        "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+        "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+        "按程序筛选历史时重新核对授权并撤下过期结果",
+        "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+        "目标机历史筛选单个程序时只读取选中的提供方",
+        "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+        "A20 六个工作台模态的展示由独立常驻所有者承载",
+        "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载"
+      ],
+      "mode": "selected-overlay",
+      "selectedTitleIds": [
+        "cd0477b57336c514578057781707c5507b5ff33accc2ea00a1ca8f147b9bbf35",
+        "810a553a3bd9c648d7b365b7406431c287eb95695bbf6434c25addb060515ec6"
+      ],
+      "selectedPattern": "^(?:A20 六个工作台模态的展示由独立常驻所有者承载|工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载)$",
+      "unselected": 88,
+      "expectedSelectedPass": 1,
+      "expectedSelectedFail": 1
+    }
+  ],
+  "cohorts": [
+    {
+      "key": "homecli-3",
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "side": "new",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/workbench-motion.test.tsx",
+      "hash": "34752bc61e0397c44e75d60932449c47f1a0c73a4abe5d3a94159841cfedc154",
+      "blob": "03b118219b91661f0d2618ee5bccf98ddd2c45ea",
+      "count": 90,
+      "cases": [
+        {
+          "title": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "ancestorTitles": [],
+          "fullName": "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+          "titleId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "fullNameId": "89d5b488a3b381ec5b89f5b07a48e6947df26fca32ea12532eb91f4f7e80162f",
+          "declarationLine": 216,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "ancestorTitles": [],
+          "fullName": "新建会话按原型排列程序，使用 HC 返回的可用模板",
+          "titleId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "fullNameId": "ab31253fa895f3d3378c0107c2b8afe8e676c76a7ff161b734d2100dbcb81b2d",
+          "declarationLine": 240,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "ancestorTitles": [],
+          "fullName": "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+          "titleId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "fullNameId": "b4eabd5dd60bedbd25400e7db174c6df3a015756e5d84323258b511fefb7744a",
+          "declarationLine": 279,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "ancestorTitles": [],
+          "fullName": "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+          "titleId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "fullNameId": "516275a35a4867b640d0d4805b5e499f86748e2d361cdc3f45a55d7eefcfbbc0",
+          "declarationLine": 309,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+          "titleId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "fullNameId": "de1791bbd92ff3e11977fa66f0a2ddaf5b4a5765135c65623d4d83c0a0250a44",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+          "titleId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "fullNameId": "acf6d1533f147bec7717a1c379671f084814f5d9cd5b6b2bc9c8800a8caded35",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+          "titleId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "fullNameId": "84932ebb35687ff1a93a68daa909c1c0341926e44e9b628e1ba250fded9a6d5e",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+          "titleId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "fullNameId": "5daadaa295ef8469e161c62ae0d63a0d23134e35e21d6c9992ced6bb85790ed2",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+          "titleId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "fullNameId": "bcbda05f62b004618d3d82fd5c63bb49ebe11b386af40522c9c7b8ea9f393041",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+          "titleId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "fullNameId": "2bccd94ba80b0f62669e577809e6a1fbaf8694011c105bed49a10ad593a6cc5b",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+          "titleId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "fullNameId": "affe5c393f5fe545c1861d928ef0ce60065d20551c62429c9dda5647e43a0ae5",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "ancestorTitles": [],
+          "fullName": "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+          "titleId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "fullNameId": "65afa4ba08140d05834acaf325e8aa3f386b8ff87106270eda992b23c3bd2320",
+          "declarationLine": 715,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "ancestorTitles": [],
+          "fullName": "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+          "titleId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "fullNameId": "b12482dd99567399228556b13991e958ab44a0c8c2dcff50819bb8c2f642b960",
+          "declarationLine": 893,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+          "titleId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "fullNameId": "564ada5289a7c1ac6f233cac056add3ca9d23b07e1012519a0194e0f0485ae13",
+          "declarationLine": 941,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "ancestorTitles": [],
+          "fullName": "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+          "titleId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "fullNameId": "b2c94843003a7fc81a5831ad8bcf968d0e35abeba6d40bb567aa24e0403f1c38",
+          "declarationLine": 1036,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "ancestorTitles": [],
+          "fullName": "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+          "titleId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "fullNameId": "17bbd86b2ab6243c6f4e4a4f52d1cfcf079dbb03e647018beaee06c33fef2c2d",
+          "declarationLine": 1200,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "ancestorTitles": [],
+          "fullName": "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+          "titleId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "fullNameId": "27470b6993b1351205190544c0d6f5423a0819fa21daf79a38fdd4bd70ad26cd",
+          "declarationLine": 1256,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "ancestorTitles": [],
+          "fullName": "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+          "titleId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "fullNameId": "ffa81e03573f3eb798565e9881901080cc506e9137306ee75c569b7d41ace0cd",
+          "declarationLine": 1325,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "ancestorTitles": [],
+          "fullName": "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+          "titleId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "fullNameId": "c1667f8af2a5ba171a057df2229283e2453356f043ccea6dc5eedd3a4cf89aae",
+          "declarationLine": 1419,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "ancestorTitles": [],
+          "fullName": "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+          "titleId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "fullNameId": "66743e9bc667f96a116d2022f16083fb21daccb81ca436cf4c8c8f197ce47726",
+          "declarationLine": 1465,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "ancestorTitles": [],
+          "fullName": "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+          "titleId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "fullNameId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "declarationLine": 1502,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "failed",
+          "expectedOldAssertion": {
+            "line": 1527,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "historicalActualRedRun": "51830364824"
+          }
+        },
+        {
+          "title": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "fullName": "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+          "ancestorTitles": [],
+          "titleId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "fullNameId": "81ac70af2fe75295acc8cf6ab96c546a7ff8cc088f218c9f3c43fcb52c4dfb99",
+          "declarationLine": 1549,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1553,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "fullName": "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+          "ancestorTitles": [],
+          "titleId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "fullNameId": "4642e5d2db0f6533e9b036bb3656097d760c61b4426daeee1a9f64d58234aeb7",
+          "declarationLine": 1569,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1573,
+            "assertion": "expect(capability(\"homecli.runtime.prepare\")).toHaveLength(0);",
+            "kind": "exact-one-write-not-zero",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "fullName": "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+          "ancestorTitles": [],
+          "titleId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "fullNameId": "560846e54f11170c6ca641857c26aa67a2758087fb5f5e20c44536119131d4a8",
+          "declarationLine": 1593,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 1614,
+            "assertion": "expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);",
+            "kind": "closed-dictionary-enumeration",
+            "status": "predicted from exact old source; must execute and attribute, no old proof inferred"
+          }
+        },
+        {
+          "title": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "ancestorTitles": [],
+          "fullName": "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+          "titleId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "fullNameId": "d6a9a8afc9de150e757e45b8fb0823cbecafc1efe6a5c853a7698f332609317c",
+          "declarationLine": 1624,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "ancestorTitles": [],
+          "fullName": "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+          "titleId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "fullNameId": "aa948d7a0b4be156a21ab02f112e989494d9faa60f8e3048799c7a97a9743f2a",
+          "declarationLine": 1678,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "ancestorTitles": [],
+          "fullName": "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+          "titleId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "fullNameId": "37789653df7259e29245ec2ce3210c3a4711cf2ff77b30aaa73c4b873488420b",
+          "declarationLine": 1758,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "ancestorTitles": [],
+          "fullName": "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+          "titleId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "fullNameId": "29e5a6d4e1327a6c9705d6d48dcff096bcbca73ecfe2e3aab6e435d53d45a140",
+          "declarationLine": 1830,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "ancestorTitles": [],
+          "fullName": "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+          "titleId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "fullNameId": "504b98472c91cf6d6645f1c1135f5094630e333f6a1cd3f8856d2a14111aeaf3",
+          "declarationLine": 1867,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "ancestorTitles": [],
+          "fullName": "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+          "titleId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "fullNameId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "declarationLine": 1918,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "fullNameId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "ancestorTitles": [],
+          "fullName": "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+          "titleId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "fullNameId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "declarationLine": 1950,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "ancestorTitles": [],
+          "fullName": "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+          "titleId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "fullNameId": "70f7496b665006146149de6a10413df8eab1b0ab7892b58c497ed6fb0407df51",
+          "declarationLine": 2022,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "ancestorTitles": [],
+          "fullName": "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+          "titleId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "fullNameId": "95f4b646ea09b5968e238e6b99cb3f62435824f28bb0dcad59e8e6c19adb52cc",
+          "declarationLine": 2088,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+          "titleId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "fullNameId": "32a07ccf5ff449905ee6fdb510cac181e214033700fb06dbdf2fc831138b53a1",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "ancestorTitles": [],
+          "fullName": "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+          "titleId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "fullNameId": "dbb927196fd6c197e272c24ccfaecc51773433c0390eda61e9f17d4fe6ea79e9",
+          "declarationLine": 2144,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "ancestorTitles": [],
+          "fullName": "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+          "titleId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "fullNameId": "ea96657c304aeec0f6626f214c40edf46eec9869c082b6e06acc3575abf12749",
+          "declarationLine": 2205,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "ancestorTitles": [],
+          "fullName": "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+          "titleId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "fullNameId": "2f93217de5a4bed8532a4688d66afc7611aa0203933e519f6f698e4c21dcb9a2",
+          "declarationLine": 2253,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+          "titleId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "fullNameId": "3f8607c608414efda8666d927b2a7ef6c3da99d56e42cbe98e6e75c981d19824",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "ancestorTitles": [],
+          "fullName": "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+          "titleId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "fullNameId": "1b910b69d1c47ae94c712b813e2755646410f19c255508cdeedca6b955c3cdc8",
+          "declarationLine": 2301,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+          "titleId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "fullNameId": "3c091ceb54d36d5d47a940c5c8713ca652ad61677534c773fd06d675e58f0e3f",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+          "titleId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "fullNameId": "4f06646989af8ef24105e911a64acd8cebde03bf4a9507f7faa4d840edf587e0",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "ancestorTitles": [],
+          "fullName": "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+          "titleId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "fullNameId": "63c6fa1ed7cb6a246e70bb367138d7a61e6adb081dce58245d3771ddea052967",
+          "declarationLine": 2337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "ancestorTitles": [],
+          "fullName": "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+          "titleId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "fullNameId": "6a6473ea03f14cb23cd38e1e2575604d22a842bdf9c9ad59b28165a4618e091d",
+          "declarationLine": 2418,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "ancestorTitles": [],
+          "fullName": "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+          "titleId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "fullNameId": "43d3c05eea5ec4bc7cc06ca5201bc3e57febf0ab5f8f89df0d99f743be9d2119",
+          "declarationLine": 2498,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "ancestorTitles": [],
+          "fullName": "未连接远端的 Space 菜单禁用删除并展示连接原因",
+          "titleId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "fullNameId": "e1c08506214e1b50b90ddb75ba92f72f22ff61a938407ea83a773c4220958cd8",
+          "declarationLine": 2529,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "ancestorTitles": [],
+          "fullName": "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+          "titleId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "fullNameId": "6ec8c5f7c0a5c5d88a2e63fb6d8438d6c17a03231d432463c736bb4da7f4db56",
+          "declarationLine": 2551,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "ancestorTitles": [],
+          "fullName": "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+          "titleId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "fullNameId": "8730555ccc85c1ca471edffe1a95fde960ec9a72eaf5616ea08f2f54ae47a30f",
+          "declarationLine": 2598,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "ancestorTitles": [],
+          "fullName": "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+          "titleId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "fullNameId": "dddfd852d75241d78237c2c8c66707e81f79441c8a1630a477105100fd030353",
+          "declarationLine": 2694,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "ancestorTitles": [],
+          "fullName": "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+          "titleId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "fullNameId": "6ed88b40f10e2f6bcb493a3acb8c3599402a21118d5bef5dbf44c3d79bd233c8",
+          "declarationLine": 2733,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "ancestorTitles": [],
+          "fullName": "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+          "titleId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "fullNameId": "0cc9bcc562c0004d222f7022849909f6b2faaa336582608494611c3e47728f3f",
+          "declarationLine": 2834,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "ancestorTitles": [],
+          "fullName": "缺少机器绑定的远端 Space 不会出现本机更新入口",
+          "titleId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "fullNameId": "9c9b29bf300f34ae53958d281a6951e8c77e45ff1cb3bc05c34c25c1976606fa",
+          "declarationLine": 2883,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "fullNameId": "212cc137220cf767ad4250fbb913925511e8ed31c5310490d0c7a5b887916688",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "ancestorTitles": [],
+          "fullName": "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+          "titleId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "fullNameId": "031cb5c7f90d43725d9fc7f172802a36775e37d9329ac9b27efb7d3a4c2ed614",
+          "declarationLine": 2919,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理写入期间仍阻止 Escape 关闭",
+          "ancestorTitles": [],
+          "fullName": "机器管理写入期间仍阻止 Escape 关闭",
+          "titleId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "fullNameId": "5943867a27970d5a97814b6ba461f133876c7bce41886b1905f596c38285940d",
+          "declarationLine": 2957,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理在收起的本机行提供检测图标",
+          "ancestorTitles": [],
+          "fullName": "机器管理在收起的本机行提供检测图标",
+          "titleId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "fullNameId": "af4cf7ee9c1ee8a511286d338343ec444c32bc193e88add1bc41d0a6aa5be612",
+          "declarationLine": 2982,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "ancestorTitles": [],
+          "fullName": "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+          "titleId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "fullNameId": "2e100f838af408483f43f0e6f0b49d516c9220a5c00daecb4b0e0c2b42dafaa3",
+          "declarationLine": 3018,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "ancestorTitles": [],
+          "fullName": "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+          "titleId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "fullNameId": "ff81ea00d6c10e317ff823291ad4f42c3847f0e093bea9f8cc5a83f58038ec10",
+          "declarationLine": 3066,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+          "titleId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "fullNameId": "27fab3d520c2b28d30ee638403f60f0a8b2653a787233a4dc68e1752a8fb9969",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "ancestorTitles": [],
+          "fullName": "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+          "titleId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "fullNameId": "c2e00c8c7c99f20d3d4273e4fbecd43dd9d9aa7dee5115321d90c3d2ec00eaf5",
+          "declarationLine": 3128,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '资料库只读' 并隐藏删除操作",
+          "titleId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "fullNameId": "54e51ece0456d5f6d2adfa6f3df726daa499a44cd1b728c29f0e2a4e7598a113",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '桌面应用' 并隐藏删除操作",
+          "titleId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "fullNameId": "eb0b35e39332d7775d40b21e3878cad4445c4b692eef1a2aaf67c153a1892ade",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "ancestorTitles": [],
+          "fullName": "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+          "titleId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "fullNameId": "65db1a3c51307f3e44c281173c7e2f5cbf0b9ce1139b8264c449cf1063fae514",
+          "declarationLine": 3148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "ancestorTitles": [],
+          "fullName": "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+          "titleId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "fullNameId": "041875efe16e109eabc3ba55b032abe219cbb63fc37c145dede59944a11696f2",
+          "declarationLine": 3164,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "ancestorTitles": [],
+          "fullName": "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+          "titleId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "fullNameId": "9215794cd00a03ba66bf3a84d3af725fa3d78be2e65d2f3b747be0162362d738",
+          "declarationLine": 3172,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "ancestorTitles": [],
+          "fullName": "任务停止复用原运行，不发完成请求，重查不重复停止",
+          "titleId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "fullNameId": "659954c018fb43762b1f56f9f4c38986a265e0753520d797bac187ba193b2fa9",
+          "declarationLine": 3197,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "ancestorTitles": [],
+          "fullName": "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+          "titleId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "fullNameId": "8315c9de5c2f8bf587ff8318be4977894a98900f86dc470f41898a36777eef21",
+          "declarationLine": 3222,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "ancestorTitles": [],
+          "fullName": "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+          "titleId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "fullNameId": "b3f9d0ad7c43ddbbce7c100b928bef520b98bb148c5df85af2f2558b9f9e1eaa",
+          "declarationLine": 3252,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "外部终端只读观察，返回不结束进程",
+          "ancestorTitles": [],
+          "fullName": "外部终端只读观察，返回不结束进程",
+          "titleId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "fullNameId": "06281b9b83fc94166f6f5e806a00c8e2768b6951347217d1688f777df8cb2806",
+          "declarationLine": 3303,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "ancestorTitles": [],
+          "fullName": "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+          "titleId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "fullNameId": "be43a29326fe1ac9c44cd6ced447e9da31763b34bc840a11aa46f39f8895c915",
+          "declarationLine": 3337,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关闭最后一个会话不被迟到导航选回",
+          "ancestorTitles": [],
+          "fullName": "关闭最后一个会话不被迟到导航选回",
+          "titleId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "fullNameId": "5c0fa00d0ef07a0c2f61605659acd9656e25aec4657b22dc1129d5c9c29ebfba",
+          "declarationLine": 3380,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "ancestorTitles": [],
+          "fullName": "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+          "titleId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "fullNameId": "7300643c47aafda0da604feb9ada4c0ecc0e17f7eca2d65d16590c2328d4ec6f",
+          "declarationLine": 3428,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+          "titleId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "fullNameId": "cf7525ce1b39836b6dddc759920c417a20524e0312f157610ea9d5e742de53b7",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "ancestorTitles": [],
+          "fullName": "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+          "titleId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "fullNameId": "ef7878c2255044ae582140cf38ea1e2bdb1cc7d19a8ae1323b7b1f943343dc72",
+          "declarationLine": 3472,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "ancestorTitles": [],
+          "fullName": "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+          "titleId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "fullNameId": "809338c887ff6150464c2f03732b3882242f139c37ae0eefdb78ca0d0d082c2c",
+          "declarationLine": 3530,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "ancestorTitles": [],
+          "fullName": "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+          "titleId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "fullNameId": "8520f447113547aa9d15d445786b2bbebc7c2105a1898e09fc00269019585fef",
+          "declarationLine": 3561,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "ancestorTitles": [],
+          "fullName": "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+          "titleId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "fullNameId": "6bd5e8a9c102dae1b77379a7d80be61072d2b1262e76594e8cd0afbe7c75cf35",
+          "declarationLine": 3605,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+          "titleId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "fullNameId": "5cd161baddda5c0a6b51a6a9a13982c20562fdeee0d948267333c7e11ae8900c",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "ancestorTitles": [],
+          "fullName": "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+          "titleId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "fullNameId": "9ad44af557ff14314d9b51f93bf89cb8777e44b55724d904d78842637768d199",
+          "declarationLine": 3665,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新建环境保留普通变量草稿，提交后清空",
+          "ancestorTitles": [],
+          "fullName": "新建环境保留普通变量草稿，提交后清空",
+          "titleId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "fullNameId": "abe992e363f10b5be767c67f95b5a74299a7a7ea810b66bc8604fc5854dfb4dd",
+          "declarationLine": 3721,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "ancestorTitles": [],
+          "fullName": "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+          "titleId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "fullNameId": "81a65bdf2116f7370040e78203f5a9c28991c7484bab9efc2e4d879e461302de",
+          "declarationLine": 3753,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+          "titleId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "fullNameId": "13a2750b26f3bd857a3f548105dc26a5d5683b2d024c87c36b7a2b26e29f85c6",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "ancestorTitles": [],
+          "fullName": "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+          "titleId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "fullNameId": "f5419ac76c6f16956d5448fe4aa21b6e9bcae285aaab176093b1cc5ff626384b",
+          "declarationLine": 3804,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "ancestorTitles": [],
+          "fullName": "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+          "titleId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "fullNameId": "72c7f54fe4b35cb3570e7f226e7ff9c9b0beca2b53c62da28c2a7962ee0f22fe",
+          "declarationLine": 3832,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "ancestorTitles": [],
+          "fullName": "按程序筛选历史时重新核对授权并撤下过期结果",
+          "titleId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "fullNameId": "a09b2e70f859834923c898f0fd297dc168634525b67435870b492b3d88e0aadd",
+          "declarationLine": 3884,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "ancestorTitles": [],
+          "fullName": "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+          "titleId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "fullNameId": "9109b2201f1cc9c10a8493805a1c7b50f93b97aeb5768188cea0ca78ca67cf47",
+          "declarationLine": 3920,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "目标机历史筛选单个程序时只读取选中的提供方",
+          "ancestorTitles": [],
+          "fullName": "目标机历史筛选单个程序时只读取选中的提供方",
+          "titleId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "fullNameId": "239e8b035a1072f01eb786f176a78120d6219e11a7eb67c0338600e04c00ff6c",
+          "declarationLine": 3953,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+          "fullName": "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+          "titleId": "cdc88437b2e8c7bd6b79a8cbc81ad0c5d950358773998bcb472d65c8ed89e4c3",
+          "fullNameId": "cdc88437b2e8c7bd6b79a8cbc81ad0c5d950358773998bcb472d65c8ed89e4c3",
+          "ancestorTitles": [],
+          "declarationLine": 4028,
+          "oldExpected": "not-registered",
+          "newExpected": "passed"
+        },
+        {
+          "title": "A20 六个工作台模态的展示由独立常驻所有者承载",
+          "fullName": "A20 六个工作台模态的展示由独立常驻所有者承载",
+          "titleId": "cd0477b57336c514578057781707c5507b5ff33accc2ea00a1ca8f147b9bbf35",
+          "fullNameId": "cd0477b57336c514578057781707c5507b5ff33accc2ea00a1ca8f147b9bbf35",
+          "ancestorTitles": [],
+          "declarationLine": 4119,
+          "oldExpected": "failed",
+          "newExpected": "passed",
+          "expectedOldAssertion": {
+            "line": 4121,
+            "assertion": "expect(moduleSource.match(/<DialogPresence\\b/g) ?? []).toHaveLength(0);",
+            "kind": "six-inline-presences-not-zero",
+            "classification": "architecture-only, not an old product behavior defect"
+          }
+        },
+        {
+          "title": "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载",
+          "fullName": "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载",
+          "titleId": "810a553a3bd9c648d7b365b7406431c287eb95695bbf6434c25addb060515ec6",
+          "fullNameId": "810a553a3bd9c648d7b365b7406431c287eb95695bbf6434c25addb060515ec6",
+          "ancestorTitles": [],
+          "declarationLine": 4128,
+          "oldExpected": "passed",
+          "newExpected": "passed"
+        }
+      ],
+      "titles": [
+        "已安装的默认智能体置顶并选中，手动切回普通终端后保持选择",
+        "新建会话按原型排列程序，使用 HC 返回的可用模板",
+        "保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态",
+        "在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（core-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（repo-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（empty-layout-arrives）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（known-core-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（connection-replaced）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（checkout-changes）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（pane-pending）",
+        "U01 首次打开图谱时，迟到来源与真实来源变更分别处理（local-revoked）",
+        "U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入",
+        "工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端",
+        "U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态",
+        "手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点",
+        "触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着",
+        "触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端",
+        "触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史",
+        "会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量",
+        "任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间",
+        "连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作",
+        "普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发",
+        "任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动",
+        "后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理",
+        "子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载",
+        "浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端",
+        "终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入",
+        "手机终端控制条复用本会话的输入授权，观察和隐藏时撤下",
+        "窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮",
+        "停止回执为 ended 时按原有工作空间关闭预览决定是否删除",
+        "停止回执为 running 时按原有工作空间关闭预览决定是否删除",
+        "Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板",
+        "启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=false）",
+        "桌面分栏使用原 Space 和布局版本直启，失败留在原工作区（选择环境=true）",
+        "跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序",
+        "模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=false）",
+        "后台刷新布局时打开启动表单，关闭后等待入口恢复可用，尊重用户的新焦点（切走=true）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（placed）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（parked）",
+        "从历史定位原进程，已移出布局时创建唯一标签，拒绝代次变化（replaced）",
+        "在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口",
+        "新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空",
+        "未连接远端的 Space 菜单禁用删除并展示连接原因",
+        "侧栏仅显示机器状态，Space 离线提示可打开登录入口",
+        "远端未连接显示空心点和离线提示，同代接回采用实际活动状态",
+        "归入 Space 对话框为目标选择器提供原型文案与关联标签",
+        "全部会话组合条件、折叠摘要与两种清除操作保留所选分组",
+        "未归类标明外部发现和程序，行末箭头与原终端共用入口",
+        "缺少机器绑定的远端 Space 不会出现本机更新入口",
+        "机器管理等待 homecli.machines.options 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理等待 homecli.machines.open 时 Escape 归焦入口，旧请求不影响重开",
+        "机器管理写入期间仍阻止 Escape 关闭",
+        "机器管理在收起的本机行提供检测图标",
+        "机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作",
+        "连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位",
+        "删除报错后重查，在册状态为 true 时按实际列表恢复入口",
+        "删除报错后重查，在册状态为 false 时按实际列表恢复入口",
+        "限制管理时说明 '资料库只读' 并隐藏删除操作",
+        "限制管理时说明 '桌面应用' 并隐藏删除操作",
+        "限制管理时说明 '没有机器管理权限' 并隐藏删除操作",
+        "关闭时保留同标签邻叶，依次选择右邻、左邻与空态",
+        "关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话",
+        "任务停止复用原运行，不发完成请求，重查不重复停止",
+        "首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试",
+        "临时附着断线后保留原终端画面，重新连接等待新的控制租约",
+        "外部终端只读观察，返回不结束进程",
+        "仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端",
+        "关闭最后一个会话不被迟到导航选回",
+        "本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（full）",
+        "切离保活的 HomeCLI 时立即退出模态并保留终端与 Space 草稿（reduced）",
+        "添加机器关闭后恢复目标及名称，添加成功清空草稿",
+        "当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表",
+        "从另一个项目直接选中工作树，定位目标项目的活动分栏",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=false）",
+        "Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=true）",
+        "新建环境保留普通变量草稿，提交后清空",
+        "本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次",
+        "历史恢复与分支分别关联禁用原因，分支提示为 只能预览",
+        "历史恢复与分支分别关联禁用原因，分支提示为 无法创建分支",
+        "目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录",
+        "按程序筛选历史时重新核对授权并撤下过期结果",
+        "按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条",
+        "目标机历史筛选单个程序时只读取选中的提供方",
+        "关联工作树读取失败保留原目录边界，核对恢复后只应显式重开原图谱",
+        "A20 六个工作台模态的展示由独立常驻所有者承载",
+        "工作台模态跨退出动画和重新打开保留原草稿、归还焦点且终端不卸载"
+      ],
+      "mode": "full"
+    },
+    {
+      "key": "homecli-1",
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "side": "new",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/homecli-graph-inspection-owner.test.tsx",
+      "hash": "d0df72c04e904ddf2b8758b3d89bdbe1fb92665db8e89afe24f8a2861b5db340",
+      "blob": "755ef21f557dc1048dddc0f47fa252ffcba539b8",
+      "count": 3,
+      "cases": [
+        {
+          "title": "A20 提交图谱的读取与浏览生命周期由独立所有者承载",
+          "ancestorTitles": [],
+          "fullName": "A20 提交图谱的读取与浏览生命周期由独立所有者承载",
+          "titleId": "0c4cd06c836756631435454fb2c777e97c15e0c8b1fd749f416fa4de2eb53fb9",
+          "fullNameId": "0c4cd06c836756631435454fb2c777e97c15e0c8b1fd749f416fa4de2eb53fb9",
+          "declarationLine": 240,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 当前库 knowledge.policyChanged 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取",
+          "ancestorTitles": [],
+          "fullName": "U01 当前库 knowledge.policyChanged 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取",
+          "titleId": "f1dc7e2bd0f993a773cc6c3f60f6198bb0a01b7823fce155fceb0dbcb3753fef",
+          "fullNameId": "f1dc7e2bd0f993a773cc6c3f60f6198bb0a01b7823fce155fceb0dbcb3753fef",
+          "declarationLine": 246,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "U01 当前库 engine.closing 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取",
+          "ancestorTitles": [],
+          "fullName": "U01 当前库 engine.closing 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取",
+          "titleId": "4e73542d5c65d573fb7debe8f0737222f33079812e4b5070be98c3bf3840e8c5",
+          "fullNameId": "4e73542d5c65d573fb7debe8f0737222f33079812e4b5070be98c3bf3840e8c5",
+          "declarationLine": 246,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        }
+      ],
+      "titles": [
+        "A20 提交图谱的读取与浏览生命周期由独立所有者承载",
+        "U01 当前库 knowledge.policyChanged 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取",
+        "U01 当前库 engine.closing 使旧提交图谱终止，其他库事件不干扰，同源重开为新读取"
+      ],
+      "mode": "full"
+    },
+    {
+      "key": "homecli-2",
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "side": "new",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/homecli-tab-memory-owner.test.tsx",
+      "hash": "f205c456082488acb6ed9fe04a218884ec13c18cfdaf2d74c73649a38ae30c4d",
+      "blob": "8802f26ac3c35055b62bd9c824c526fd0faeea4b",
+      "count": 2,
+      "cases": [
+        {
+          "title": "A20 已访问标签只属于原Space与修订，同名标签不可提前保活别的终端",
+          "ancestorTitles": [],
+          "fullName": "A20 已访问标签只属于原Space与修订，同名标签不可提前保活别的终端",
+          "titleId": "73e7f9ccf515349464a121c5ddf227675fd905cabf692d9a95d3f280d9c77329",
+          "fullNameId": "73e7f9ccf515349464a121c5ddf227675fd905cabf692d9a95d3f280d9c77329",
+          "declarationLine": 214,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "A20 等待或读取失败不丢真实标签记忆，确认关闭后同名新标签不继承旧访问和分栏焦点",
+          "ancestorTitles": [],
+          "fullName": "A20 等待或读取失败不丢真实标签记忆，确认关闭后同名新标签不继承旧访问和分栏焦点",
+          "titleId": "4e0eace71c7c26e4bdb1c3af74234b36fff073819837857c560eb2d3a7cf175d",
+          "fullNameId": "4e0eace71c7c26e4bdb1c3af74234b36fff073819837857c560eb2d3a7cf175d",
+          "declarationLine": 256,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        }
+      ],
+      "titles": [
+        "A20 已访问标签只属于原Space与修订，同名标签不可提前保活别的终端",
+        "A20 等待或读取失败不丢真实标签记忆，确认关闭后同名新标签不继承旧访问和分栏焦点"
+      ],
+      "mode": "full"
+    },
+    {
+      "key": "homecli-4",
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "side": "new",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/workbench-sessions.test.ts",
+      "hash": "902cd2cb5e48e31edf0ba05f9fe2eee9664f885fe9914fa28dd1ce0c301e3b86",
+      "blob": "9bc49a029c4911473ee3e9bcf1392e6f8d10e071",
+      "count": 4,
+      "cases": [
+        {
+          "title": "按目标系统匹配完整路径，等深冲突与前缀邻居进入未归类",
+          "ancestorTitles": [],
+          "fullName": "按目标系统匹配完整路径，等深冲突与前缀邻居进入未归类",
+          "titleId": "dc5b2a4259257a70461a889914776fb33a1c1ba3dea29535da2135cc5e8029c0",
+          "fullNameId": "dc5b2a4259257a70461a889914776fb33a1c1ba3dea29535da2135cc5e8029c0",
+          "declarationLine": 12,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "等待输入与未读完成共享优先级，已读只对应同机同进程的这一轮完成",
+          "ancestorTitles": [],
+          "fullName": "等待输入与未读完成共享优先级，已读只对应同机同进程的这一轮完成",
+          "titleId": "ec17f3799f3f3b0bbcb407cbbbfacb4291f1d3e319ec825f871e53f26596cfb2",
+          "fullNameId": "ec17f3799f3f3b0bbcb407cbbbfacb4291f1d3e319ec825f871e53f26596cfb2",
+          "declarationLine": 45,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "父子按最高可见优先级计数一次，离线待核对，机器和 Space 区分同名项",
+          "ancestorTitles": [],
+          "fullName": "父子按最高可见优先级计数一次，离线待核对，机器和 Space 区分同名项",
+          "titleId": "ced2f3219ef8dc69b840306746d3c689833c31b26b01da49b79de993d79497e2",
+          "fullNameId": "ced2f3219ef8dc69b840306746d3c689833c31b26b01da49b79de993d79497e2",
+          "declarationLine": 69,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "同一代进程只保留一行，异常父环和深层父子仍能列出",
+          "ancestorTitles": [],
+          "fullName": "同一代进程只保留一行，异常父环和深层父子仍能列出",
+          "titleId": "37a604c15fdd27d359b0b5bb971ae18f8c7762c57223103c6cc0169a2183688e",
+          "fullNameId": "37a604c15fdd27d359b0b5bb971ae18f8c7762c57223103c6cc0169a2183688e",
+          "declarationLine": 113,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        }
+      ],
+      "titles": [
+        "按目标系统匹配完整路径，等深冲突与前缀邻居进入未归类",
+        "等待输入与未读完成共享优先级，已读只对应同机同进程的这一轮完成",
+        "父子按最高可见优先级计数一次，离线待核对，机器和 Space 区分同名项",
+        "同一代进程只保留一行，异常父环和深层父子仍能列出"
+      ],
+      "mode": "full"
+    },
+    {
+      "key": "homecli-5",
+      "sha": "be13b8cc6ceb030451e0afb9673348efe090ac66",
+      "side": "new",
+      "partition": "homecli",
+      "file": "plugins/homecli/test/workspace-canvas.test.tsx",
+      "hash": "8754380537f6b69ecdfee7ef1459098d4833d7447dd9df84f5f092aaca70fda0",
+      "blob": "37c20d37b24eebd3fd84f56067afe2bf6e8ea040",
+      "count": 18,
+      "cases": [
+        {
+          "title": "工作目录复制仅在宿主写入成功后反馈，旧会话回执不会点亮新会话",
+          "ancestorTitles": [],
+          "fullName": "工作目录复制仅在宿主写入成功后反馈，旧会话回执不会点亮新会话",
+          "titleId": "b37c365124ba294e7cadf356ceeddced837155f01fd4639d3b7d4e3b0442a079",
+          "fullNameId": "b37c365124ba294e7cadf356ceeddced837155f01fd4639d3b7d4e3b0442a079",
+          "declarationLine": 148,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动",
+          "ancestorTitles": [],
+          "fullName": "单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动",
+          "titleId": "b9f95508ef7563dc77babf1f95e246b56c35a5548b8697e5c4db4a7a86d55e59",
+          "fullNameId": "b9f95508ef7563dc77babf1f95e246b56c35a5548b8697e5c4db4a7a86d55e59",
+          "declarationLine": 188,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "远端窗格待核对时保留原终端，原进程失效后移除",
+          "ancestorTitles": [],
+          "fullName": "远端窗格待核对时保留原终端，原进程失效后移除",
+          "titleId": "d7a0c930da6d349901f84e63f972f98b939740468abeaa2654a0996e19eb3755",
+          "fullNameId": "d7a0c930da6d349901f84e63f972f98b939740468abeaa2654a0996e19eb3755",
+          "declarationLine": 223,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例",
+          "ancestorTitles": [],
+          "fullName": "窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例",
+          "titleId": "a0caf37464b19d0074de45154a573c9e15aff76bfb899e6c1e21656b9fb87830",
+          "fullNameId": "a0caf37464b19d0074de45154a573c9e15aff76bfb899e6c1e21656b9fb87830",
+          "declarationLine": 251,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "focusing the lower terminal reveals its bottom inside the canvas",
+          "ancestorTitles": [],
+          "fullName": "focusing the lower terminal reveals its bottom inside the canvas",
+          "titleId": "5611acbdc52020ef05c7350d54d3c2ecd84aca36717502f80b7bd6705be7e05a",
+          "fullNameId": "5611acbdc52020ef05c7350d54d3c2ecd84aca36717502f80b7bd6705be7e05a",
+          "declarationLine": 285,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "三栏键盘切入高于画布的左栏时保留输入行，切回下栏仍露出末行",
+          "ancestorTitles": [],
+          "fullName": "三栏键盘切入高于画布的左栏时保留输入行，切回下栏仍露出末行",
+          "titleId": "eb5dc4172b6c546341df86be63c20f88cefc9bb679ecda97c0544d322491794e",
+          "fullNameId": "eb5dc4172b6c546341df86be63c20f88cefc9bb679ecda97c0544d322491794e",
+          "declarationLine": 302,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏",
+          "ancestorTitles": [],
+          "fullName": "三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏",
+          "titleId": "b5bdefe0e85df6f28949a760540938f79e6aba4f08a57a46dae57325483db669",
+          "fullNameId": "b5bdefe0e85df6f28949a760540938f79e6aba4f08a57a46dae57325483db669",
+          "declarationLine": 346,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷新不抢回滚动",
+          "ancestorTitles": [],
+          "fullName": "新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷新不抢回滚动",
+          "titleId": "770679b5062477d194975a6a4aa513016e3b3aceb03f6f1bb57c867e2046bad2",
+          "fullNameId": "770679b5062477d194975a6a4aa513016e3b3aceb03f6f1bb57c867e2046bad2",
+          "declarationLine": 398,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置",
+          "ancestorTitles": [],
+          "fullName": "切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置",
+          "titleId": "7691edd816181346529fba946e32b0854b17921eced109251b42f4bcbaf43cd6",
+          "fullNameId": "7691edd816181346529fba946e32b0854b17921eced109251b42f4bcbaf43cd6",
+          "declarationLine": 436,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区",
+          "ancestorTitles": [],
+          "fullName": "聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区",
+          "titleId": "f08e3055a79b0f679019cddd9685e1ee1c9ca38b5b8a1ddfd5a188f2f1592279",
+          "fullNameId": "f08e3055a79b0f679019cddd9685e1ee1c9ca38b5b8a1ddfd5a188f2f1592279",
+          "declarationLine": 474,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "reordering and shrinking keep the focused terminal visible without remounting it",
+          "ancestorTitles": [],
+          "fullName": "reordering and shrinking keep the focused terminal visible without remounting it",
+          "titleId": "5f45892e5f89eb26abe59cce6364ccd4c58a7594adbf1d358705386ae8c971d7",
+          "fullNameId": "5f45892e5f89eb26abe59cce6364ccd4c58a7594adbf1d358705386ae8c971d7",
+          "declarationLine": 485,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "390px 连续向右分栏时内层仍能键盘和拖动调节",
+          "ancestorTitles": [],
+          "fullName": "390px 连续向右分栏时内层仍能键盘和拖动调节",
+          "titleId": "0a7244ab735779af0e55c455aae6eee5983dd446b209d8fb4afc4c5217a7dc40",
+          "fullNameId": "0a7244ab735779af0e55c455aae6eee5983dd446b209d8fb4afc4c5217a7dc40",
+          "declarationLine": 501,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "分隔轨变宽时两层分栏各自预留空间，保留终端和键盘调节余量",
+          "ancestorTitles": [],
+          "fullName": "分隔轨变宽时两层分栏各自预留空间，保留终端和键盘调节余量",
+          "titleId": "db9ca3dcd3e403da9c1e31bcfd2bcd1f69e82c8aa7103ab16669e3d0ac0458bb",
+          "fullNameId": "db9ca3dcd3e403da9c1e31bcfd2bcd1f69e82c8aa7103ab16669e3d0ac0458bb",
+          "declarationLine": 536,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "retained panes preserve their terminal instance and cannot accept focus while hidden",
+          "ancestorTitles": [],
+          "fullName": "retained panes preserve their terminal instance and cannot accept focus while hidden",
+          "titleId": "dd1251299bf34591d4d36e97c7587ab8fae2d01643803f412481e49f4255dcdb",
+          "fullNameId": "dd1251299bf34591d4d36e97c7587ab8fae2d01643803f412481e49f4255dcdb",
+          "declarationLine": 573,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "Alt arrows focus a spatial neighbor and Shift Alt arrows request a center swap",
+          "ancestorTitles": [],
+          "fullName": "Alt arrows focus a spatial neighbor and Shift Alt arrows request a center swap",
+          "titleId": "9bc1ada8d44df0aad8c37665ac241a2558746e1885d91163a69193848b2751e2",
+          "fullNameId": "9bc1ada8d44df0aad8c37665ac241a2558746e1885d91163a69193848b2751e2",
+          "declarationLine": 585,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "unopened Space hides its empty placeholder while keeping restored panes visible",
+          "ancestorTitles": [],
+          "fullName": "unopened Space hides its empty placeholder while keeping restored panes visible",
+          "titleId": "d3d33703b9e36db8c70c89fac22664ad03e41004741a32796c614c2b7b99b9c6",
+          "fullNameId": "d3d33703b9e36db8c70c89fac22664ad03e41004741a32796c614c2b7b99b9c6",
+          "declarationLine": 605,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区",
+          "ancestorTitles": [],
+          "fullName": "HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区",
+          "titleId": "b140da490d4c907a4eac70ea77be569d41ceda160b3d23522399c431bea586b8",
+          "fullNameId": "b140da490d4c907a4eac70ea77be569d41ceda160b3d23522399c431bea586b8",
+          "declarationLine": 611,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        },
+        {
+          "title": "桌面同向嵌套分隔即使在最小宽度也有行程，双击只复位当前层",
+          "ancestorTitles": [],
+          "fullName": "桌面同向嵌套分隔即使在最小宽度也有行程，双击只复位当前层",
+          "titleId": "01b60e3128685a8fb254b30ce48276c877b2bd431782f218f961483f062bcbb1",
+          "fullNameId": "01b60e3128685a8fb254b30ce48276c877b2bd431782f218f961483f062bcbb1",
+          "declarationLine": 627,
+          "newExpected": "passed",
+          "skipOnlyOtherHost": null,
+          "oldExpected": "passed"
+        }
+      ],
+      "titles": [
+        "工作目录复制仅在宿主写入成功后反馈，旧会话回执不会点亮新会话",
+        "单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动",
+        "远端窗格待核对时保留原终端，原进程失效后移除",
+        "窗格将 HC 地址与工作树分开显示，切换焦点保留终端实例",
+        "focusing the lower terminal reveals its bottom inside the canvas",
+        "三栏键盘切入高于画布的左栏时保留输入行，切回下栏仍露出末行",
+        "三栏粗指针画布能区分窗口内的下栏和实际露出的屏幕，失败对照仍保留上栏",
+        "新下栏只有外壳获焦，运行就绪即露出首行和上栏，刷新不抢回滚动",
+        "切回、重新定位和还原时仅滚入当前活动栏，隐藏或已有正文焦点时不抢位置",
+        "聚焦下栏时工作区滚过 Space 标题，让终端末行进入可视区",
+        "reordering and shrinking keep the focused terminal visible without remounting it",
+        "390px 连续向右分栏时内层仍能键盘和拖动调节",
+        "分隔轨变宽时两层分栏各自预留空间，保留终端和键盘调节余量",
+        "retained panes preserve their terminal instance and cannot accept focus while hidden",
+        "Alt arrows focus a spatial neighbor and Shift Alt arrows request a center swap",
+        "unopened Space hides its empty placeholder while keeping restored panes visible",
+        "HomeCLI 标签切换保留缓存分栏的唯一终端、输入与选区",
+        "桌面同向嵌套分隔即使在最小宽度也有行程，双击只复位当前层"
+      ],
+      "mode": "full"
+    }
+  ],
+  "partitions": {
+    "motion": {
+      "registered": 90,
+      "keys": [
+        "homecli-3"
+      ]
+    },
+    "graph-and-tab-owner": {
+      "registered": 5,
+      "keys": [
+        "homecli-1",
+        "homecli-2"
+      ]
+    },
+    "sessions-canvas": {
+      "registered": 22,
+      "keys": [
+        "homecli-4",
+        "homecli-5"
+      ]
+    }
+  },
+  "expectedCounts": {
+    "historicalOldRegistered": 84,
+    "historicalOldSelected": 1,
+    "historicalNewTotal": 84,
+    "historicalNewPassed": 83,
+    "oldRegistered": 87,
+    "oldSelected": 3,
+    "oldUnselected": 84,
+    "newMotion": 90,
+    "newRelated": 27,
+    "newTotal": 117,
+    "overlayOldRegistered": 90,
+    "overlayOldSelected": 2,
+    "overlayOldPassed": 1,
+    "overlayOldFailed": 1,
+    "overlayOldUnselected": 88
+  },
+  "phaseOne": [
+    {
+      "name": "check-reporter",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-scoped-ordinary-report.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "name": "check-controller",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-platform-probes.mjs"
+      ],
+      "seconds": 120
+    },
+    {
+      "name": "guard-controls",
+      "args": [
+        "python3",
+        ".github/scripts/five-owner-guard-controls.py"
+      ],
+      "seconds": 120
+    },
+    {
+      "name": "controls",
+      "args": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        ".github/scripts/workbench-four-owners-controls.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ],
+  "qualityCommands": [
+    {
+      "name": "vendor-types",
+      "args": [
+        "pnpm",
+        "--workspace-concurrency=1",
+        "--filter",
+        "./vendor/*",
+        "run",
+        "build:types"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "type-owner-3",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/workbench-app",
+        "run",
+        "typecheck"
+      ],
+      "seconds": 720,
+      "workspace": "packages/workbench-app",
+      "package": "@huhu/workbench-app"
+    },
+    {
+      "name": "type-owner-4",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-homecli",
+        "run",
+        "typecheck"
+      ],
+      "seconds": 720,
+      "workspace": "plugins/homecli",
+      "package": "@huhu/plugin-homecli"
+    },
+    {
+      "name": "lint",
+      "args": [
+        "pnpm",
+        "exec",
+        "oxlint",
+        "-c",
+        "oxlint.json",
+        "plugins/homecli/src/ui/HcRuntimeStatus.tsx",
+        "plugins/homecli/src/ui/HomecliModule.tsx",
+        "plugins/homecli/src/ui/WorkspaceOverlayDialogs.tsx",
+        "plugins/homecli/src/ui/workspace-tool-context.ts",
+        "plugins/homecli/test/workbench-motion.test.tsx"
+      ],
+      "seconds": 120
+    },
+    {
+      "name": "format",
+      "args": [
+        "python3",
+        ".github/scripts/workbench-pre-attach-format.py"
+      ],
+      "qaAbsoluteArg": ".github/scripts/workbench-pre-attach-format.py",
+      "seconds": 120
+    }
+  ],
+  "guardExpectedPositive": 24,
+  "guardExpectedNegative": 176,
+  "testDelta": [
+    "plugins/homecli/test/workbench-motion.test.tsx"
+  ],
+  "productDelta": [
+    "plugins/homecli/src/ui/HcRuntimeStatus.tsx",
+    "plugins/homecli/src/ui/HomecliModule.tsx",
+    "plugins/homecli/src/ui/WorkspaceOverlayDialogs.tsx",
+    "plugins/homecli/src/ui/workspace-tool-context.ts"
+  ],
+  "controlTitles": [
+    "three newly selected old assertions and all other registered skips qualify",
+    "historical original case must not execute again",
+    "wrong old failure line or missing module cannot qualify",
+    "absent or duplicated old registration and pending are not full inventory",
+    "new complete file pass requires every case and zero unhandled",
+    "same file wrong immutable SHA is rejected",
+    "overlay architecture red and ordinary focus PTY green are distinct and both required",
+    "overlay architecture six-inline failure must be exactly original assertion",
+    "overlay ordinary behavioral pass cannot be skipped or carry hidden failure or unhandled",
+    "overlay selection cannot replay historical marker or misbind a different immutable old source",
+    "strict TAP rejects default-style output and any false final counts"
+  ],
+  "controlFile": {
+    "file": ".github/scripts/workbench-four-owners-controls.test.mjs",
+    "sha256": "5521c253e36d7861738f0db0a2ba9364a98e859d7cc4e83fd24f1df8aa00ee8f"
+  },
+  "qaFiles": {
+    ".github/scripts/workbench-admission.mjs": "e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03",
+    ".github/scripts/workbench-scoped-ordinary-report.mjs": "4f7dfb2351368dfdf5a2d64a22f5ec0158c7c4efdeaa6e59852eb53dd008008e",
+    ".github/scripts/five-owner-guard-controls.py": "76f9c4cbd88d5c67edb49f10e560cdade21e23ee0a3b030fe558e88e32d91324",
+    ".github/scripts/workbench-four-owners-controls.test.mjs": "5521c253e36d7861738f0db0a2ba9364a98e859d7cc4e83fd24f1df8aa00ee8f",
+    ".github/scripts/workbench-pre-attach-format.py": "0a9cf441edc33028fa634897fc2c64ba133141feaf4664492966f4edb8ea888d"
+  },
+  "workflowOnlyPaths": [
+    ".github/scripts/five-owner-guard-controls.py",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-four-owners-controls.test.mjs",
+    ".github/scripts/workbench-joint-scope.json",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/scripts/workbench-pre-attach-format.py",
+    ".github/scripts/workbench-scoped-ordinary-report.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "overlayOldSource": "185b755abbe91a5628082e133a27f75c39449ff3",
+  "overlayOldTree": "1c796c726799cf2f396b8f851a41b1d1f9b9bc01"
+}

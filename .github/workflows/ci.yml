@@ -10,7 +10,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  five-owners-ordinary:
+    name: "HomeCLI #574 Connected + Tool Context + Overlay Owner scoped ordinary qualification"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact QA-only approved file bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'FIVE_OWNER_HASHES'
+          76f9c4cbd88d5c67edb49f10e560cdade21e23ee0a3b030fe558e88e32d91324  .github/scripts/five-owner-guard-controls.py
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          5521c253e36d7861738f0db0a2ba9364a98e859d7cc4e83fd24f1df8aa00ee8f  .github/scripts/workbench-four-owners-controls.test.mjs
+          89e6169adffe09fbdd6d118de6c5b2a677a22133d19fb4309b568986ec39a11c  .github/scripts/workbench-joint-scope.json
+          a6b90a8800dcd9006c3b2b8b6c10603a1dac4e1ef843fbc9217358630919f75c  .github/scripts/workbench-owned-command.py
+          936c22861eb42082399a068de6b75205b58c8e5575aae9e97aa00d3fad40c246  .github/scripts/workbench-platform-probes.mjs
+          0a9cf441edc33028fa634897fc2c64ba133141feaf4664492966f4edb8ea888d  .github/scripts/workbench-pre-attach-format.py
+          4f7dfb2351368dfdf5a2d64a22f5ec0158c7c4efdeaa6e59852eb53dd008008e  .github/scripts/workbench-scoped-ordinary-report.mjs
+          FIVE_OWNER_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial original ordinary scopes; no release
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: homecli-connected-overlay-owner-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h5-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +207,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
