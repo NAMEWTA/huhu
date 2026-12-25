@@ -126,7 +126,7 @@ export const DEFAULT_FEATURES: OkHostFeatures;
 
 export interface OkRootProps {
   children: ReactNode;
-  locale?: string;
+  locale?: string | null;
   host?: Partial<OkHost>;
   routes?: HostRoutes;
   config?: {
@@ -247,7 +247,7 @@ export interface CommentsPanelHostProps {
   commentScope?: string;
   routes: HostRoutes;
   openExternal?(url: string): Promise<void>;
-  locale?: string;
+  locale?: string | null;
   readOnly?: boolean;
   readOnlyReason?: string;
 }

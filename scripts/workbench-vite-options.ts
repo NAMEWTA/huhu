@@ -43,6 +43,13 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
       tailwindcss(),
     ],
     css: { postcss: { plugins: [okScopePlugin(), workbenchThemeCss(workspaceRoot)] } },
-    resolve: { alias: okAliases(editorRoot) },
+    // Only the desktop/dual-web/standalone-web workbench builds use selected-first catalogs.
+    // The package import map still supplies complete synchronous English for independent hosts.
+    resolve: {
+      alias: [
+        { find: /^#huhu-editor-locale$/u, replacement: resolve(editorRoot, "src/host/hosted-editor-locale.ts") },
+        ...okAliases(editorRoot),
+      ],
+    },
   };
 }

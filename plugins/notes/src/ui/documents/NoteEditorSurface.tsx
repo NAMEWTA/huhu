@@ -28,7 +28,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
 import { useCommentsBridge } from "../comments/useCommentsBridge.js";
-import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
+import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 import { IMAGE_MIME } from "../viewers/dispatch.js";
 import { documentProviderScope, documentSessions } from "./useDocumentSession.js";
 import type { MarkdownEquivalence } from "./DocumentSession.js";
@@ -90,7 +90,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
       requestLive.current = false;
     };
   }, [engine]);
-  const locale = useKnowledgeLocale();
+  const locale = useKnowledgeEditorLocale();
   const requestLinkPreview = host()?.externalLinkPreview;
   const config =
     requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;

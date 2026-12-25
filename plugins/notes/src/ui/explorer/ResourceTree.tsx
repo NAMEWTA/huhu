@@ -29,7 +29,7 @@ import {
 } from "./displayRules.js";
 import { checkedTreePaths, treePathText } from "./tree-path-actions.js";
 import { r } from "./i18n.js";
-import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
+import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
 // vendor 编辑器闭包很大：经 package exports 懒加载，notes 模块入口不静态引用（design §12）。
 const OkExplorer = lazy(() => import("@huhu/editor/ok-explorer").then((m) => ({ default: m.OkExplorer })));
@@ -81,7 +81,8 @@ export function ResourceTree(p: ResourceTreeProps) {
   }, [engine]);
   const { lastKnownZone } = useWorkbenchTimeZone();
   const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
-  const locale = useKnowledgeLocale();
+  const chosenLocale = useKnowledgeEditorLocale();
+  const locale = chosenLocale ?? "zh-Hans";
   const hiddenQ = useCapability<DisplayRulePreferences>("notes.hidden.get", {});
   const location = useCapability<{ root: string; readOnly: boolean }>("vault.location", {});
   const parsed = useMemo(
@@ -428,7 +429,7 @@ export function ResourceTree(p: ResourceTreeProps) {
               onOpen={onOpen}
               onHide={onHide}
               menuItems={menuItems}
-              locale={locale}
+              locale={chosenLocale}
               refreshToken={token}
               mode={mode}
               activePath={p.selected}

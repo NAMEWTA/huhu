@@ -3,7 +3,14 @@
   "version": "0.0.23",
   "private": true,
   "type": "module",
+  "imports": {
+    "#huhu-editor-locale": "./src/host/legacy-editor-locale.ts"
+  },
   "exports": {
+    "./locale-preload": {
+      "types": "./src/host/locale-preload.d.ts",
+      "default": "./src/host/locale-catalog-loaders.ts"
+    },
     ".": "./src/index.ts",
     "./reading": {
       "types": "./src/reading/reading.d.ts",
