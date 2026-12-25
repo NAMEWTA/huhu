@@ -30,6 +30,7 @@ import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredenti
 import type { SafeGitSnapshots } from "./safe-git.js";
 import { VaultSync, type KnowledgeSyncPolicy, type PushHeadResult, type SyncTreeValidation } from "./sync.js";
 import { GitSyncPlans } from "./sync-plans.js";
+import type { SyncScopeSources } from "./sync-scope-preview.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
@@ -45,6 +46,7 @@ export interface VersioningOptions {
   safeSnapshots?: SafeGitSnapshots;
   knowledgeSync?: () => KnowledgeSyncPolicy;
   candidateValidation?: SyncTreeValidation;
+  scopeSources?: SyncScopeSources;
   notifyHistoryFailure?: (id: string, title: string) => void;
   /** 恢复任务文件后通知 automations：该输入不应被重复处理（缺省时从 `automations` 服务取）。 */
   holdRestoredInput?: (taskId: string, inputHash: string) => void;
@@ -355,6 +357,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     () => plans.config(),
     opts.knowledgeSync,
     opts.candidateValidation,
+    opts.scopeSources,
   );
   let publishStatus = () => {};
   const auto = new AutoSync({
@@ -491,6 +494,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         auto.noteManualFailure(e);
         throw e;
       }
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopePreview, async (c, selection) => {
+      if (c.caller !== "desktop") throw errors.capabilityNotExposed(caps.syncScopePreview.name);
+      check(c, caps.syncScopePreview.name);
+      c.assertCapabilityCurrent?.();
+      const result = await sync.previewScope(selection, c.signal);
+      check(c, caps.syncScopePreview.name);
+      c.assertCapabilityCurrent?.();
+      return result;
     }),
   );
   api.defineCapability(

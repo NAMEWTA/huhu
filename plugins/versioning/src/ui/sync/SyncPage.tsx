@@ -5,7 +5,7 @@ import { GitFileComparison, type CommitGraphSelection } from "@huhu/ui/git-histo
 import type { GitFileVersionsResponse } from "@huhu/contracts/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 import { VaultCommitGraph } from "../VaultCommitGraph.js";
@@ -13,6 +13,7 @@ import { VersioningLoading } from "../VersioningLoading.js";
 import type { PushHeadPreview, PushHeadResult, SyncPreview } from "../../engine/sync.js";
 import { GitAuthStatus, canConfigureAuth } from "./GitAuthPanel.js";
 import type { Cfg, SyncStatus } from "./types.js";
+import { SyncScopeDraft } from "./SyncScopeDraft.js";
 
 type Group = "push" | "pull" | "skip" | "conflict";
 type SyncSelection = { group: Group; paths: Partial<Record<Group, string>> };
@@ -129,6 +130,17 @@ function SyncActions({
 }) {
   const configured = remote !== "";
   const active = useCrossfadePaneActive();
+  const engine = useEngine();
+  const desktopScope = engine.endpoint?.host.kind === "desktop";
+  const scopeOpenRef = useRef(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const closeScope = useCallback(() => {
+    scopeOpenRef.current = false;
+    setScopeOpen(false);
+  }, []);
+  useLayoutEffect(() => {
+    if (!active) closeScope();
+  }, [active, closeScope]);
   const [graphOpen, setGraphOpen] = useState(false);
   const graphTrigger = useRef<HTMLButtonElement>(null);
   const setupTrigger = useRef<HTMLButtonElement>(null);
@@ -154,7 +166,7 @@ function SyncActions({
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   async function doPreview() {
-    if (!writable || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
     view.update({ operation: "preview", msg: null, headPreview: null });
     const r = await call<SyncPreview>("sync.preview", {});
     if (!r.ok) view.update({ operation: null, msg: { tone: "error", text: describe(r.code, r.message) } });
@@ -164,7 +176,7 @@ function SyncActions({
   }
 
   async function doRun(m: "pull" | "push" | "sync") {
-    if (!writable || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
     view.update({ operation: m, msg: null, preview: null, headPreview: null, group: "push", paths: {} });
     const r = await call<RunResult>("sync.run", { mode: m });
     if (r.ok)
@@ -180,7 +192,7 @@ function SyncActions({
   }
 
   async function previewHead() {
-    if (!writable || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
     view.update({ operation: "push-head-preview", msg: null, headPreview: null, preview: null });
     const result = await call<PushHeadPreview>("sync.pushHead.preview");
     if (!result.ok)
@@ -192,7 +204,7 @@ function SyncActions({
 
   async function confirmHead() {
     const current = view.getSnapshot();
-    if (!writable || current.operation || !current.headPreview?.commits.length) return;
+    if (!writable || scopeOpenRef.current || current.operation || !current.headPreview?.commits.length) return;
     view.update({ operation: "push-head", msg: null });
     const result = await call<PushHeadResult>("sync.pushHead", { approval: current.headPreview.approval });
     if (result.ok)
@@ -289,15 +301,29 @@ function SyncActions({
           <div className="hu-row" role="group" aria-label={t.nav.sync}>
             <Button
               loading={operation === "preview"}
-              disabled={busy || !writable || headUnknown}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doPreview()}
               data-testid="sync-preview"
             >
               {t.sync.preview}
             </Button>
+            {desktopScope ? (
+              <Button
+                data-testid="sync-scope-open"
+                disabled={busy || scopeOpen || headUnknown}
+                onClick={() => {
+                  if (!view.getSnapshot().operation && !view.getSnapshot().headUnknown) {
+                    scopeOpenRef.current = true;
+                    setScopeOpen(true);
+                  }
+                }}
+              >
+                显式同步范围
+              </Button>
+            ) : null}
             <Button
               loading={operation === "pull"}
-              disabled={busy || !writable || headUnknown}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("pull")}
               data-testid="sync-pull"
             >
@@ -305,7 +331,7 @@ function SyncActions({
             </Button>
             <Button
               loading={operation === "push-head-preview"}
-              disabled={busy || !writable || headUnknown || status.name === "conflict"}
+              disabled={busy || scopeOpen || !writable || headUnknown || status.name === "conflict"}
               onClick={() => void previewHead()}
               data-testid="sync-push-head"
             >
@@ -313,7 +339,7 @@ function SyncActions({
             </Button>
             <Button
               loading={operation === "push"}
-              disabled={busy || !writable || headUnknown}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("push")}
               data-testid="sync-push"
             >
@@ -322,7 +348,7 @@ function SyncActions({
             <Button
               variant="primary"
               loading={operation === "sync"}
-              disabled={busy || !writable || headUnknown}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("sync")}
               data-testid="sync-run"
             >
@@ -352,6 +378,8 @@ function SyncActions({
           </div>
         ) : null}
 
+        {scopeOpen && active ? <SyncScopeDraft revision={revision} onCancel={closeScope} /> : null}
+
         {msg ? (
           <div
             role={msg.tone === "error" ? "alert" : "status"}
@@ -365,11 +393,11 @@ function SyncActions({
         <div className="hu-sync-source">
           <code title={root}>{root}</code>
           {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
-          <Button ref={graphTrigger} icon={GitBranch} onClick={() => setGraphOpen(true)}>
+          <Button ref={graphTrigger} icon={GitBranch} disabled={scopeOpen} onClick={() => setGraphOpen(true)}>
             打开图谱
           </Button>
         </div>
-        {headPreview ? (
+        {!scopeOpen && headPreview ? (
           <Card title={headUnknown ? "回查纯推送结果" : "确认只推送已提交内容"}>
             <section data-testid="push-head-preview" aria-label="纯推送预览">
               <p>
@@ -423,7 +451,7 @@ function SyncActions({
             </section>
           </Card>
         ) : null}
-        {preview ? (
+        {!scopeOpen && preview ? (
           <SyncComparisonView
             preview={preview}
             group={group}

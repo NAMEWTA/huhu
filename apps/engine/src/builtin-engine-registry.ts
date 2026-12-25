@@ -30,7 +30,12 @@ import {
   type TokenTable,
 } from "@huhu/kernel";
 import { machineId, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
-import { createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
+import {
+  createMcpSourcePlugin,
+  exportPortableMcpSources,
+  MCP_SOURCES_SERVICE,
+  mcpSourceDescriptors,
+} from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
 import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
@@ -468,7 +473,7 @@ export const builtinEngineRegistry = {
     meta: meta.versioning,
     capabilities: versioning.versioningCapabilityDescriptors,
     homeWidget: { order: 2, definition: gitHomeWidget },
-    create: ({ knowledgeWriter, vault, plugins, notifications, moduleCredentialHost }) => ({
+    create: ({ knowledgeWriter, vault, plugins, notifications, moduleCredentialHost, getService }) => ({
       manifest: PluginManifestSchema.parse(versioningManifest),
       apply: (ctx, api) =>
         void versioning.apply(ctx, api, {
@@ -476,6 +481,40 @@ export const builtinEngineRegistry = {
           managedHistory: notes.managedKnowledgeHistory(knowledgeWriter, vault.files),
           knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
           candidateValidation: tasks.taskSyncValidation(vault.root),
+          scopeSources: {
+            async ledger(includeAttachments, signal) {
+              if (!plugins.isEnabled("ledger")) return null;
+              return ledger.withLedgerSnapshot(vault.files, () => {
+                signal.throwIfAborted();
+                const selection = ledger.ledgerPackageSelection(vault.files, includeAttachments);
+                signal.throwIfAborted();
+                if (!plugins.isEnabled("ledger")) return null;
+                return {
+                  revision: selection.revision,
+                  paths: selection.paths,
+                  attachmentPaths: selection.attachmentPaths,
+                  projectedPaths: [...selection.computedFiles.keys()],
+                };
+              });
+            },
+            async mcp(signal) {
+              signal.throwIfAborted();
+              if (!plugins.isEnabled("mcp")) return null;
+              const service = getService<{
+                store: {
+                  read(): { data: { sources: Parameters<typeof exportPortableMcpSources>[0] }; rejectedCount: number };
+                };
+              }>(MCP_SOURCES_SERVICE);
+              if (!service) return null;
+              const { data, rejectedCount } = service.store.read();
+              const document = exportPortableMcpSources(data.sources);
+              signal.throwIfAborted();
+              if (!plugins.isEnabled("mcp") || getService(MCP_SOURCES_SERVICE) !== service) return null;
+              // Only the existing A09 portable declaration leaves its owner;
+              // no live MCP source config, command, URL or grants enter versioning.
+              return { document, rejectedCount };
+            },
+          },
           notifyHistoryFailure: (id, title) => {
             notifications.create(
               {
