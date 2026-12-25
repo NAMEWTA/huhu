@@ -461,6 +461,8 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
     await folder.click();
     const child = treeItem(page, "子.md");
     await expect(child).toBeVisible();
+    // The real lazy child listing does not discard its selected folder.
+    await expect(folder).toHaveAttribute("data-item-selected", "true");
     await child.click({ modifiers: ["ControlOrMeta"] });
     await expect(folder).toHaveAttribute("data-item-selected", "true");
     await expect(child).toHaveAttribute("data-item-selected", "true");
