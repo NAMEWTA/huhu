@@ -1,5 +1,7 @@
 # 双 Change 实施编排
 
+Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+
 ## 当前接续点
 
 最新 Linux 证据先读 [#455–462 精确原件](evidence/linux-455-462/README.md)。以下各历史开发基线不作为完成门槛；三端 CSS、完整平台及 39 票仍需最终实证。

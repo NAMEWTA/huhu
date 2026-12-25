@@ -1,5 +1,7 @@
 # 工作台云端交接
 
+Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+
 ## 最新已归档证据 · Linux #455–462\n\n[原始收据、指标及哪些没有运行](evidence/linux-455-462/README.md)。#459 三端 CSS 仍超标；#462 仅确认 Linux 同一文件旧红/新绿。Windows #456、各开发分支和同 SHA A24 独立核对；main/发行未由这些验证推进。
 
 ## 前一轮正式结果 · A12 与 A14
