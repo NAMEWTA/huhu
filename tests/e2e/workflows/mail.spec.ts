@@ -869,10 +869,14 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
   );
   try {
     const call = await desktopMailCalls(page);
-    type HostProbe = typeof globalThis & { mailAuthorization?: string };
+    type HostProbe = typeof globalThis & { mailAuthorization?: string; mailAuthorizationCalls?: number };
     await app.evaluate(({ shell }) => {
+      const probe = globalThis as HostProbe;
+      delete probe.mailAuthorization;
+      probe.mailAuthorizationCalls = 0;
       shell.openExternal = async (url) => {
-        (globalThis as HostProbe).mailAuthorization = url;
+        probe.mailAuthorizationCalls = (probe.mailAuthorizationCalls ?? 0) + 1;
+        probe.mailAuthorization = url;
       };
     });
     expect(await app.evaluate(() => process.env["HUHU_MAIL_GOOGLE_CLIENT_SECRET"] !== undefined)).toBe(false);
@@ -882,6 +886,9 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
       email: "fixture@example.test",
     });
     expect(setup.phase).toBe("waiting");
+    // The Engine returns the waiting session before the asynchronous Main browser handoff.
+    await expect.poll(() => app.evaluate(() => !!(globalThis as HostProbe).mailAuthorization)).toBe(true);
+    expect(await app.evaluate(() => (globalThis as HostProbe).mailAuthorizationCalls)).toBe(1);
     const address = await app.evaluate(() => (globalThis as HostProbe).mailAuthorization);
     expect(address).toBeTruthy();
     const url = new URL(address!);
@@ -901,6 +908,7 @@ test("桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
         ),
       )
       .toBe(false);
+    expect(await app.evaluate(() => (globalThis as HostProbe).mailAuthorizationCalls)).toBe(1);
   } finally {
     await close();
   }
