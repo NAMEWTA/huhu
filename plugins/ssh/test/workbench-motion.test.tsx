@@ -809,3 +809,46 @@ test("主机目录命令保留分组待补齐请求，重试前后焦点回到�
   expect(button("导入主机")).toBeDefined();
   expect(button("补齐导入分组")).toBeUndefined();
 });
+
+test("A23 SSH 已打开页签跨普通设置显示与回读保持原节点、选中与焦点", async () => {
+  fixtures.data.set("ssh.hosts.list", hosts);
+  fixtures.data.set("ssh.workspace.runs.list", []);
+  fixtures.data.set("ssh.shells.list", [{ id: "existing-shell", name: "已有终端", state: "running", hostId: "a" }]);
+  const status = { state: "connected", hostId: "a", connectionId: "existing-connection", route: [hosts[0]] };
+  fixtures.data.set("ssh.connections.status", [status]);
+  await render(<SshModule />);
+  const link = container.querySelector<HTMLButtonElement>('nav[aria-label="已连接"] [data-session-id="existing-shell"]')!;
+  expect(link).not.toBeNull();
+  await click(link);
+  const tab = container.querySelector<HTMLButtonElement>('[data-testid="ssh-session-tab"]')!;
+  const terminal = container.querySelector('[data-testid="ssh-pty"]');
+  expect(tab).not.toBeNull();
+  expect(terminal).not.toBeNull();
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(tab.getAttribute("data-strip-tab")).toBe("a");
+  tab.focus();
+  fixtures.data.set("ssh.connections.status", [{ ...status }]);
+  await render(<SshModule />);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(document.activeElement).toBe(tab);
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+
+  await click(button("设置"));
+  const setting = container.querySelector<HTMLElement>('[aria-label="SSH 设置"]')!;
+  expect(setting.hidden).toBe(false);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(tab.getAttribute("aria-selected")).toBe("false");
+  expect(terminal?.isConnected).toBe(true);
+  await click(button("会话日志", setting));
+  expect(setting.dataset["section"]).toBe("logs");
+  await click(button("返回会话", setting));
+  expect(setting.hidden).toBe(true);
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
+  expect(
+    fixtures.call.mock.calls.filter(([name]) =>
+      ["ssh.connect", "ssh.disconnect", "ssh.shells.open", "ssh.shells.close"].includes(name),
+    ),
+  ).toEqual([]);
+});

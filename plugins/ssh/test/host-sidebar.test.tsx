@@ -37,6 +37,8 @@ const fake = vi.hoisted(() => {
     call: vi.fn(async (_capability: string, _input?: unknown): Promise<unknown> => undefined),
     refetch,
     data: new Map<string, unknown>(),
+    zone: "Asia/Taipei" as string | null,
+    connectionRead: { isError: false, isPending: false },
     queryClient: { invalidateQueries: refetch },
   };
 });
@@ -58,13 +60,17 @@ vi.mock("@huhu/workbench", async (original) => {
   };
   return {
     ...workbench,
-    useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }),
+    useWorkbenchTimeZone: () => ({ zone: fake.zone }),
     host: () => undefined,
     useEngine: () => engine,
     useQueryClient: () => fake.queryClient,
     useEngineEvents: () => undefined,
     refreshCapabilityRead: fake.refetch,
-    useCapability: (capability: string) => ({ data: fake.data.get(capability), refetch: fake.refetch }),
+    useCapability: (capability: string) => ({
+      data: fake.data.get(capability),
+      refetch: fake.refetch,
+      ...(capability === "ssh.connections.status" && fake.connectionRead),
+    }),
   };
 });
 
@@ -78,6 +84,8 @@ let container: HTMLDivElement;
 beforeEach(() => {
   fake.data.clear();
   fake.call.mockReset();
+  fake.zone = "Asia/Taipei";
+  fake.connectionRead = { isError: false, isPending: false };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   document.body.append(container);
@@ -537,4 +545,80 @@ test("主机连接字段在输入法、取消重开及保存错误后保持原�
   await open();
   expect(input("name").value).toBe("");
   expect(input("port").value).toBe("22");
+});
+
+test("A23 SSH 状态栏、浏览器设置分类与普通审计展示只使用本次读回", async () => {
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  fake.data.set("ssh.hosts.list", [gateway, prod]);
+  const renderModule = () => act(async () => root.render(<SshModule />));
+  const button = (name: string, within: ParentNode = container) =>
+    [...within.querySelectorAll<HTMLButtonElement>("button")].find((entry) => entry.textContent?.trim() === name)!;
+  const footer = () => container.querySelector<HTMLElement>(".ssh-module-status")!;
+  fake.connectionRead = { isError: false, isPending: true };
+  await renderModule();
+  const originalFooter = footer();
+  expect(originalFooter.textContent).toContain("正在读取引擎");
+  expect(originalFooter.querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("busy");
+  fake.connectionRead = { isError: true, isPending: false };
+  await renderModule();
+  expect(footer()).toBe(originalFooter);
+  expect(footer().textContent).toContain("引擎不可用");
+  expect(footer().querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("off");
+  fake.connectionRead = { isError: false, isPending: false };
+  fake.data.set("ssh.connections.status", [{ state: "connected", hostId: gateway.id, connectionId: "existing" }]);
+  fake.data.set("ssh.workspace.runs.list", []);
+  fake.data.set("ssh.audit.list", [
+    { at: "2026-12-01T16:01:02.000Z", action: "connect", hostId: gateway.id, result: "ok", detail: "合成回执" },
+    { at: "2026-12-01T15:59:59.000Z", action: "disconnect", hostId: "missing", result: "closed" },
+  ]);
+  await renderModule();
+  expect(footer()).toBe(originalFooter);
+  expect(footer().textContent).toContain("引擎就绪");
+  expect(footer().textContent).toContain("1 个连接");
+  expect(footer().textContent).toContain("2 台主机");
+  expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBeNull();
+
+  await act(() => button("设置").click());
+  const setting = container.querySelector<HTMLElement>('[aria-label="SSH 设置"]')!;
+  const categories = setting.querySelector('[aria-label="SSH 设置分类"]')!;
+  expect([...categories.querySelectorAll("button")].map((entry) => entry.textContent?.trim())).toEqual([
+    "授权",
+    "已知主机",
+    "会话日志",
+    "快捷命令",
+    "监控与工作区模板",
+    "分组管理",
+    "设备与连接",
+  ]);
+  await act(() => button("会话日志", categories).click());
+  expect(container.querySelector('[aria-label="SSH 设置"]')).toBe(setting);
+  expect(setting.dataset["section"]).toBe("logs");
+  expect(button("会话日志", categories).getAttribute("aria-current")).toBe("true");
+  const audit = setting.querySelector<HTMLElement>('[data-testid="ssh-audit"]')!;
+  const rows = () => [...audit.querySelectorAll<HTMLElement>('[data-testid="ssh-audit-row"]')];
+  const cells = (row: HTMLElement) => [...row.querySelectorAll("td")].map((cell) => cell.textContent);
+  expect(rows()).toHaveLength(2);
+  expect(cells(rows()[0]!)).toEqual([expect.stringContaining("12月2日 00:01:02"), "connect", "网关", "ok · 合成回执"]);
+  expect(cells(rows()[1]!)).toEqual([expect.stringContaining("12月1日 23:59:59"), "disconnect", "—", "closed"]);
+  fake.zone = null;
+  await renderModule();
+  expect(setting.querySelector('[data-testid="ssh-audit"]')).toBe(audit);
+  expect(audit.textContent).toContain("时间暂不可用，请核对资料库时区。");
+  expect(cells(rows()[0]!)[0]).toBe("时间暂不可用");
+  fake.zone = "Asia/Taipei";
+  await renderModule();
+  expect(cells(rows()[0]!)[0]).toContain("12月2日 00:01:02");
+  await act(() => button("返回主机", setting).click());
+  expect(setting.hidden).toBe(true);
+  expect(setting.querySelector('[data-testid="ssh-audit"]')).toBeNull();
+  expect(footer()).toBe(originalFooter);
+  expect(fake.call).not.toHaveBeenCalled();
 });
