@@ -24,6 +24,7 @@
 @import "./components/btn.css" layer(components);
 @import "./components/content-controls.css" layer(components);
 @import "./components/control-motion.css" layer(components);
+@import "./components/titlebar-search.css" layer(components);
 @import "./components/icon-button.css";
 @import "./components/badge-palette.css";
 @import "./components/field-layout.css";
