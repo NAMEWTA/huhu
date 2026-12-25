@@ -20,6 +20,7 @@ import { hostImportConfirmDescriptor, hostImportPreviewDescriptor } from "./impo
 import { sshAuthenticationDescriptor } from "./authentication-capability.js";
 import { sshQuickConnectionDescriptors } from "./quick-connection-capabilities.js";
 import { sshScpDescriptors } from "./scp-capabilities.js";
+import { sshFileBookmarkDescriptors } from "./file-bookmarks.js";
 import { sshPrivilegedFileDescriptors } from "./privileged-file-capabilities.js";
 import { sshConfigSyncDescriptors } from "./config-sync.js";
 import { sshDraftDescriptor } from "./draft-connection.js";
@@ -156,6 +157,7 @@ const hostBinding = HostMutationBinding.partial().shape;
 const Size = z.object({ size: z.number() });
 
 export const sshCapabilityDescriptors = {
+  ...sshFileBookmarkDescriptors,
   ...sshClientUploadDescriptors,
   forwardPlanConfigure: forwardPlanDescriptor,
   ...sshKeyDescriptors,
