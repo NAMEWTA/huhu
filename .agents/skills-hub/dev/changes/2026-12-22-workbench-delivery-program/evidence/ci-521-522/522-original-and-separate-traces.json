@@ -1,0 +1,358 @@
+{
+  "run": 51759489945,
+  "attempt": 1,
+  "number": 522,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51759489945",
+  "product": "559dc7028f9fbd05fc045c7388ca51c2c7289417",
+  "qa": "7143cd01ca811f9038b4d1474c4990d606bfad67",
+  "tree": "a70c5de58f48714b056e6bd73871471ad7bf875d",
+  "conclusion": "failure",
+  "artifact": {
+    "id": 17838214018,
+    "zipBytes": 61067,
+    "crcVerifiedEntries": 38,
+    "sha256": "87ee4d43039ac0d2d937359bd8899e3f6e945d40244769feaf649f6c60903adf"
+  },
+  "stageStates": [
+    {
+      "name": "create-product",
+      "state": "passed"
+    },
+    {
+      "name": "pnpm-version",
+      "state": "passed"
+    },
+    {
+      "name": "pnpm-store",
+      "state": "passed"
+    },
+    {
+      "name": "frozen-install",
+      "state": "passed"
+    },
+    {
+      "name": "vitest-version",
+      "state": "passed"
+    },
+    {
+      "name": "unit-window",
+      "state": "passed"
+    },
+    {
+      "name": "unit-menu-handoff",
+      "state": "passed"
+    },
+    {
+      "name": "unit-files-panel",
+      "state": "passed"
+    },
+    {
+      "name": "unit-terminal-view",
+      "state": "passed"
+    },
+    {
+      "name": "product-build",
+      "state": "passed"
+    },
+    {
+      "name": "chromium",
+      "state": "passed"
+    },
+    {
+      "name": "e2-sftp",
+      "state": "incomplete"
+    },
+    {
+      "name": "browser-native-sftp",
+      "state": "passed"
+    },
+    {
+      "name": "e2-sftp-segments",
+      "state": "passed"
+    }
+  ],
+  "ordinary": {
+    "unit-files-panel-cases.json": {
+      "file": "plugins/ssh/test/files-panel.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "sourceSha256": "650d029f7cc15c3ed324918b390390e1ffac7eca73b88be20944505be3c22ad1"
+    },
+    "unit-menu-handoff-cases.json": {
+      "file": "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "sourceSha256": "33632c2b9351e15d8ff8daa6be9ec9b896f11498de33e64f0f38b9fd9f027a5a"
+    },
+    "unit-terminal-view-cases.json": {
+      "file": "packages/ui/test/terminal-view.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "sourceSha256": "aa3ca12a21a10e941dd910a146c10b6842f3a185775c35d7d676b21a070748df"
+    },
+    "unit-window-cases.json": {
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "counts": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "sourceSha256": "ed59006ac09fe19092106c3c028eb1967592c30ca1bfbbfba64803084783c333"
+    }
+  },
+  "originalFullScreen": {
+    "exact": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "other": 0
+    },
+    "verdict": "incomplete",
+    "reason": "original 5-sample frame threshold exceeded",
+    "thresholdMsStrictlyBelow": 50,
+    "distribution": {
+      "n": 5,
+      "min": 37.30000000000291,
+      "p50": 39.10000000000582,
+      "p95": 51.79999999998836,
+      "max": 51.79999999998836
+    },
+    "cases": [
+      {
+        "i": 0,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 37.30000000000291,
+        "commitMs": 27.70000000001164,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 20
+      },
+      {
+        "i": 1,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 39.59999999997672,
+        "commitMs": 23.699999999982538,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 2,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 39.10000000000582,
+        "commitMs": 23.79999999998836,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 3,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 38.79999999998836,
+        "commitMs": 23.699999999982538,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 4,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 51.79999999998836,
+        "commitMs": 23.699999999982538,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      }
+    ],
+    "browser": {
+      "version": "158.0.8127.18",
+      "viewport": [
+        1280,
+        800
+      ],
+      "deviceScaleFactor": 1
+    }
+  },
+  "loopback": {
+    "scope": "real Electron, own launched process tree and actual 127.0.0.1 synthetic SFTP",
+    "state": "passed",
+    "singleActualCase": true,
+    "timing": {
+      "capability": "ssh.sftp.list",
+      "requestCount": 1,
+      "decoded": 5000,
+      "commitMs": 11.199999999982538,
+      "firstFrameMs": 16.79999999998836,
+      "elapsedMs": 29.89999999999418,
+      "mounted": 24,
+      "visible": 4,
+      "firstIndex": 0,
+      "lastIndex": 3,
+      "geometryVerified": true
+    },
+    "wheel": {
+      "before": 139552,
+      "after": 0,
+      "trusted": true,
+      "targetInOwner": true,
+      "targetInInner": true,
+      "innerCanScrollY": false,
+      "innerOverscrollY": "auto",
+      "outerOverscrollY": "contain"
+    }
+  },
+  "diagnostics": {
+    "only": true,
+    "boundary": "fixture parse outside timer; mutation observer plus first/second animation callbacks, real scroll and verification; no display paint or sort duration claim",
+    "distributions": {
+      "parseMs": {
+        "n": 5,
+        "min": 2.7999999999883585,
+        "p50": 2.8999999999941792,
+        "p95": 3.1000000000058208,
+        "max": 3.1000000000058208
+      },
+      "commitMs": {
+        "n": 5,
+        "min": 22.89999999999418,
+        "p50": 23.5,
+        "p95": 28.699999999982538,
+        "max": 28.699999999982538
+      },
+      "commitToFirstRafMs": {
+        "n": 5,
+        "min": 5.300000000017462,
+        "p50": 5.900000000023283,
+        "p95": 7,
+        "max": 7
+      },
+      "firstToSecondRafMs": {
+        "n": 5,
+        "min": 9.5,
+        "p50": 10.39999999999418,
+        "p95": 11.60000000000582,
+        "max": 11.60000000000582
+      },
+      "frameMs": {
+        "n": 5,
+        "min": 39.29999999998836,
+        "p50": 40.60000000000582,
+        "p95": 44.39999999999418,
+        "max": 44.39999999999418
+      },
+      "screenVerifyMs": {
+        "n": 5,
+        "min": 0.6000000000058208,
+        "p50": 0.6000000000058208,
+        "p95": 0.7999999999883585,
+        "max": 0.7999999999883585
+      }
+    },
+    "frame": {
+      "n": 5,
+      "min": 39.29999999998836,
+      "p50": 40.60000000000582,
+      "p95": 44.39999999999418,
+      "max": 44.39999999999418
+    },
+    "qualifiedOriginal": false
+  },
+  "resources": {
+    "batchNonRelease": true,
+    "thresholds": {
+      "startMemoryGiB": 10,
+      "startVolumeGiB": 40,
+      "stopMemoryGiB": 3,
+      "consecutiveLow": 2,
+      "stopVolumeGiB": 10,
+      "maximumUsedPercent": 85,
+      "maximumInodePercent": 90,
+      "sampleIntervalMs": 4000
+    },
+    "browser": {
+      "startAvailableGiB": 14.121131896972656,
+      "minimumAvailableGiB": 13.142093658447266,
+      "minimumVolumeGiB": 82.86088180541992
+    }
+  },
+  "notAcceptance": [
+    "A20 five-round p95",
+    "ordinary main checks",
+    "A24",
+    "39-ticket freeze"
+  ]
+}
