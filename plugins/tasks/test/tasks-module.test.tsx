@@ -4253,3 +4253,75 @@ test("放弃只读任务修改后移除超限另存入口，旧文件的迟到�
   await act(async () => pending.resolve(true));
   expect(host.textContent).not.toContain("完整草稿已另存");
 });
+
+
+test("详细新建展收规划及普通父刷新后保留同一标题正文与中文候选，取消可恢复原稿", async () => {
+  fixture.tasks = [makeTask("presentation-prior", { title: "校稿" })];
+  render();
+  await click(get("task-new"));
+  const title = editorTitle();
+  const body = get("task-body").querySelector("textarea")!;
+  const editor = get("task-editor");
+  typeInput(title, "原中文草稿");
+  typeInput(body, "原正文");
+  await click(get("task-planning"));
+  expect(get("task-planning").getAttribute("aria-expanded")).toBe("true");
+  expect(editorTitle()).toBe(title);
+  expect(get("task-body").querySelector("textarea")).toBe(body);
+  await click(get("task-planning"));
+  expect(get("task-planning").getAttribute("aria-expanded")).toBe("false");
+  await act(() => {
+    title.focus();
+    title.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  });
+  typeInput(title, "确认中文草稿");
+  fixture.zone = { ...fixture.zone, zone: "UTC", lastKnownZone: "UTC" };
+  render();
+  expect(get("task-editor")).toBe(editor);
+  expect(editorTitle()).toBe(title);
+  expect(document.activeElement).toBe(title);
+  expect(get("task-body").querySelector("textarea")).toBe(body);
+  const enter = new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true });
+  await act(() => title.dispatchEvent(enter));
+  expect(enter.defaultPrevented).toBe(true);
+  await click(get("task-save"));
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(() => title.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+  await click(button("取消", editor));
+  await settle();
+  await click(get("task-new"));
+  expect(editorTitle().value).toBe("确认中文草稿");
+  expect(get("task-body").querySelector("textarea")!.value).toBe("原正文");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("行内字段普通查询刷新保持同一实际输入与候选，合成完成后只写原任务一次", async () => {
+  const task = makeTask("presentation-owned", { title: "旧标题", body: "原正文" });
+  fixture.tasks = [task];
+  fixture.engine.call.mockResolvedValueOnce({ ...task, version: "v2", title: "中文确认" });
+  render();
+  await click(get("task-open"));
+  const title = get<HTMLInputElement>("detail-title");
+  const body = get("task-body").querySelector("textarea")!;
+  const editor = get("task-detail-editor");
+  await act(() => {
+    title.focus();
+    title.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+  });
+  typeInput(title, "中文确认");
+  fixture.tasks = [{ ...task }];
+  render();
+  expect(get("task-detail-editor")).toBe(editor);
+  expect(get("detail-title")).toBe(title);
+  expect(document.activeElement).toBe(title);
+  expect(get("task-body").querySelector("textarea")).toBe(body);
+  await blurDetail(title);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await act(async () => {
+    title.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+  });
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  expect(fixture.engine.call.mock.calls[0]?.[0]).toBe("tasks.update");
+  expect(fixture.engine.call.mock.calls[0]?.[1]).toMatchObject({ id: task.id, patch: { title: "中文确认" } });
+  expect(get("task-body").querySelector("textarea")?.value).toBe("原正文");
+});
