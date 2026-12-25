@@ -826,6 +826,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   };
   /** 文件树 / 标签条的打开：永远是文件标签（Markdown 视图）；档案的 index.md 在这里也是 Markdown（E04）。 */
   const openNote = (path: string, restricted = false, presentation: "detail" | "catalog" = "detail") => {
+    // An explicit file open supersedes the previous folder cursor, including
+    // reopening the same document/tab.
+    setFolderSelection(null);
     showDocuments();
     pendingArchive.current = null;
     const serial = ++viewerSequence.current;
@@ -850,11 +853,21 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
     if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
   };
-  const [folderSelection, setFolderSelection] = useState<{ folder: string; tab: typeof tab } | null>(null);
-  const currentFolder =
-    folderSelection && folderSelection.tab === tab
+  const [folderSelection, setFolderSelection] = useState<{
+    folder: string;
+    tab: typeof tab;
+    vaultId: string;
+    generation: number;
+  } | null>(null);
+  const selectedFolder =
+    folderSelection &&
+    folderSelection.tab === tab &&
+    folderSelection.vaultId === vaultId &&
+    folderSelection.generation === engine.connectionGeneration
       ? folderSelection.folder
-      : directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : "");
+      : null;
+  const currentFolder =
+    selectedFolder ?? (directory || (selected?.includes("/") ? selected.slice(0, selected.lastIndexOf("/")) : ""));
   const allowCreate = canCreate && !vault.isError && vault.data?.readOnly === false;
   useLayoutEffect(() => {
     if (!active || !paneActive || permissions.isPending || (!vault.data && !vault.error)) return;
@@ -1173,10 +1186,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           : undefined
       }
       selected={tab?.kind === "file" ? tab.path : null}
+      selectedFolder={selectedFolder}
       fileCommand={treeRequest?.command}
       onFileCommand={runFileCommand}
       onOpen={openNote}
-      onFolderClick={(folder) => setFolderSelection({ folder, tab })}
+      onFolderClick={(folder) => {
+        setTreeRequest(undefined);
+        setFolderSelection({ folder, tab, vaultId, generation: engine.connectionGeneration });
+      }}
       onOpenArchives={() => {
         setTreeRequest(undefined);
         setArchiveQuery("");

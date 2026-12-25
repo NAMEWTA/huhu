@@ -40,6 +40,7 @@ export interface ResourceTreeProps {
   indexEntries: VaultIndexSnapshot["entries"] | undefined;
   /** 当前打开的文件路径（树据此高亮）。 */
   selected: string | null;
+  selectedFolder?: string | null | undefined;
   onOpenFile(path: string, restricted?: boolean): void;
   onOpenFolder(path: string): void;
   /** A08：移动 / 重命名 / 复制 / 删除之前，先把打开着的相关文档落盘；false = 失败，操作取消。 */
@@ -431,6 +432,7 @@ export function ResourceTree(p: ResourceTreeProps) {
               refreshToken={token}
               mode={mode}
               activePath={p.selected}
+              activeFolderPath={p.selectedFolder}
             />
           </Suspense>
         )}

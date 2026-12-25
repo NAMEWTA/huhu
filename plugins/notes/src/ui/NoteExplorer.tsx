@@ -57,6 +57,8 @@ export interface ExplorerProps {
   searchError?: string | undefined;
   /** 当前文档与临时显示的文件可以不同，定位按钮始终使用当前文档。 */
   selected: string | null;
+  /** Explicit folder cursor is separate from the open document used by Locate. */
+  selectedFolder?: string | null | undefined;
   fileCommand: FileTreeCommand | undefined;
   onFileCommand(command: FileTreeCommand): void;
   onOpen(path: string, restricted?: boolean): void;
@@ -243,6 +245,7 @@ export function NoteExplorer(p: ExplorerProps) {
               indexEntries={p.indexEntries}
               visibleFilePaths={visibleFilePaths}
               selected={p.fileCommand?.kind === "locate" ? p.fileCommand.path : p.selected}
+              selectedFolder={p.fileCommand?.kind === "locate" ? null : p.selectedFolder}
               onOpenFile={p.onOpen}
               onOpenFolder={(path) => p.onFolderClick?.(path)}
               beforeMutate={p.beforeMutate}

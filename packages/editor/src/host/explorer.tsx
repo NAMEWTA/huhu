@@ -45,6 +45,8 @@ export interface OkExplorerProps {
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
   /** 当前打开的文件（Vault 相对路径），树据此高亮。 */
   activePath?: string | null;
+  /** Actual folder cursor, not a file or an inferred directory from an open document. */
+  activeFolderPath?: string | null | undefined;
   children?: ReactNode;
 }
 
@@ -72,6 +74,7 @@ export function OkExplorer({
   refreshToken = 0,
   mode = "light",
   activePath = null,
+  activeFolderPath = null,
   menuItems,
   hostPathActions,
 }: OkExplorerProps) {
@@ -128,16 +131,21 @@ export function OkExplorer({
     const openFile = (kind: "asset" | "file", path: string) => onOpen({ kind, path, restricted: restricted.has(path) });
     return {
       // 选中高亮：树按 activeTarget / activeDocName 标出当前打开的文件
-      activeDocName: activePath && /\.(md|mdx)$/i.test(activePath) ? activePath.replace(/\.(md|mdx)$/i, "") : null,
-      activeTarget: !activePath
-        ? null
-        : /\.(md|mdx)$/i.test(activePath)
-          ? {
-              kind: "doc",
-              target: activePath.replace(/\.(md|mdx)$/i, ""),
-              docName: activePath.replace(/\.(md|mdx)$/i, ""),
-            }
-          : { kind: "asset", target: activePath, assetPath: activePath, mediaKind: null },
+      activeDocName:
+        !activeFolderPath && activePath && /\.(md|mdx)$/i.test(activePath)
+          ? activePath.replace(/\.(md|mdx)$/i, "")
+          : null,
+      activeTarget: activeFolderPath
+        ? { kind: "folder", target: activeFolderPath, folderPath: activeFolderPath }
+        : !activePath
+          ? null
+          : /\.(md|mdx)$/i.test(activePath)
+            ? {
+                kind: "doc",
+                target: activePath.replace(/\.(md|mdx)$/i, ""),
+                docName: activePath.replace(/\.(md|mdx)$/i, ""),
+              }
+            : { kind: "asset", target: activePath, assetPath: activePath, mediaKind: null },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
         // 'large-file'：OK 对超过 512 KiB 的文档不进编辑器；Huhu 由查看器分派（viewers/dispatch.ts）决定上限，源码优先打开大笔记（P-S3-01）
         if (t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file")
@@ -147,7 +155,7 @@ export function OkExplorer({
       },
       openDocument: (docName: string) => openFile("file", resolveDocPath(docName, known)),
     };
-  }, [onOpen, activePath, known, restricted]);
+  }, [onOpen, activePath, activeFolderPath, known, restricted]);
   if (!ready) return null;
   return (
     <I18nProvider i18n={i18n}>

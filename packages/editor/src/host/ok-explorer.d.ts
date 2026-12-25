@@ -59,6 +59,7 @@ export interface OkExplorerProps {
   mode?: "light" | "dark";
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
   activePath?: string | null;
+  activeFolderPath?: string | null | undefined;
 }
 
 export const OkExplorer: ComponentType<OkExplorerProps>;
