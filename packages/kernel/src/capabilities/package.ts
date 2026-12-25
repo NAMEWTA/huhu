@@ -11,7 +11,7 @@ import {
   statSync,
 } from "node:fs";
 import path from "node:path";
-import { errors, isKnowledgeWikiPath, isWorkbenchCaller } from "@huhu/contracts";
+import { errors, isKnowledgeWikiPath, isWorkbenchCaller, PackageProgressSnapshotSchema } from "@huhu/contracts";
 import {
   directoryInstance,
   exportPackage,
@@ -27,6 +27,7 @@ import type { CapabilityContext, CapabilityRegistry } from "./define.js";
 import type { AuthorizedDownload, AuthorizedUpload } from "../server/transfer-handles.js";
 import type { WebSessionPrincipal } from "../server/web-sessions.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
+import { PackageProgressRegistry, type PackageProgressHandle, type PackageProgressOwner } from "./package-progress.js";
 
 const within = (root: string, p: string): boolean => {
   const rel = path.relative(root, p);
@@ -60,12 +61,19 @@ function lexists(p: string): boolean {
   }
 }
 
-function sha256File(file: string, signal: AbortSignal): Promise<string> {
+function sha256File(file: string, signal: AbortSignal, onBytes?: (bytes: number) => void): Promise<string> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
     const h = createHash("sha256");
+    let processed = 0;
     createReadStream(file, { signal })
-      .on("data", (d) => h.update(d))
+      .on("data", (d) => {
+        h.update(d);
+        if (onBytes) {
+          processed += d.length;
+          onBytes(processed);
+        }
+      })
       .on("error", reject)
       .on("end", () => resolve(h.digest("hex")));
   });
@@ -128,6 +136,53 @@ export function registerPackageCapabilities(
 ): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false, desktopOnly: true } as const;
   const exporting = new Set<string>();
+  const progress = new PackageProgressRegistry();
+
+  // Idempotency keys are already carried by authenticated workbench calls.
+  // No new field or progress choice is added to the external CLI/MCP schemas.
+  function progressOwner(c: CapabilityContext, session?: WebSessionPrincipal): PackageProgressOwner | undefined {
+    if (!isWorkbenchCaller(c.caller) || !c.subject || c.delegatedBy) return;
+    if (c.caller === "desktop") return { caller: c.caller, subject: c.subject, sessionId: null };
+    const principal = session ?? webSession(c);
+    if (
+      principal.caller !== c.caller ||
+      principal.subject !== c.subject ||
+      principal.signal.aborted ||
+      principal.expiresAt <= Date.now()
+    )
+      return;
+    return { caller: c.caller, subject: c.subject, sessionId: principal.sessionId };
+  }
+
+  function beginProgress(
+    c: CapabilityContext,
+    kind: "export" | "import",
+    signal: AbortSignal,
+    session?: WebSessionPrincipal,
+  ) {
+    const operationId = packageId.safeParse(c.idempotencyKey);
+    if (!operationId.success) return;
+    // Presentation is optional; preserve the pre-existing write policy and
+    // error/receipt path if its observer cannot be attached.
+    try {
+      const owner = progressOwner(c, session);
+      if (!owner) return;
+      return progress.start(
+        owner,
+        operationId.data,
+        kind,
+        signal,
+        session
+          ? () => {
+              session.signal.throwIfAborted();
+              if (session.expiresAt <= Date.now()) throw errors.permissionDenied("当前 Web 会话");
+            }
+          : c.assertCapabilityCurrent,
+      );
+    } catch {
+      return;
+    }
+  }
   function packageDirectory(caller: string, subject: string | undefined, create: boolean): string {
     const root = realpathSync(vault.root);
     const parent = path.dirname(root);
@@ -156,11 +211,13 @@ export function registerPackageCapabilities(
     if (lexists(dest) || exporting.has(dest)) throw errors.invalidInput("目标文件已存在或正在导出");
     if (within(realpathSync(vault.root), realish(dest)))
       throw errors.invalidInput("不能把数据包导出到 Vault 自己的目录里");
+    let tracker: PackageProgressHandle | undefined;
     const build = (signal: AbortSignal, selection?: ExportSelection) =>
       exportPackage(vault.root, dest, {
         includeAttachments,
         signal,
         ...selection,
+        ...(tracker && { onProgress: tracker.update }),
         verifyFiles: (files) => {
           selection?.verifyFiles?.(files);
           const current = c.currentKnowledge?.();
@@ -192,21 +249,29 @@ export function registerPackageCapabilities(
       });
     exporting.add(dest);
     try {
+      tracker = beginProgress(c, "export", c.signal);
       const m = await (withSnapshot ? withSnapshot(build, c.signal, backup, includeAttachments) : build(c.signal));
       // The archive has already been published. Cancelling verification must not unlink it.
       return {
         path: dest,
         size: statSync(dest).size,
-        sha256: await sha256File(dest, c.signal),
+        sha256: await sha256File(
+          dest,
+          c.signal,
+          tracker
+            ? (processedBytes) => tracker?.update({ phase: "checksum", processedBytes, totalBytes: null })
+            : undefined,
+        ),
         files: m.files.length,
         vaultId: m.vaultId,
       };
     } finally {
+      tracker?.close();
       exporting.delete(dest);
     }
   }
 
-  async function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal) {
+  async function restoreTo(zipPath: string, targetDir: string, signal: AbortSignal, tracker?: PackageProgressHandle) {
     signal.throwIfAborted();
     if (!path.isAbsolute(zipPath) || !path.isAbsolute(targetDir) || zipPath.includes("\0") || targetDir.includes("\0"))
       throw errors.invalidInput("路径必须是绝对路径");
@@ -218,6 +283,7 @@ export function registerPackageCapabilities(
     const r = await importPackage(zipPath, targetDir, {
       signal,
       regenerateId: true,
+      ...(tracker && { onProgress: tracker.update }),
       ...(prepareStaging && { prepareStaging }),
       validateStaging: (...args) => {
         signal.throwIfAborted();
@@ -225,6 +291,21 @@ export function registerPackageCapabilities(
       },
     });
     return { ...r, targetDir };
+  }
+
+  async function trackedRestore(
+    c: CapabilityContext,
+    archive: string,
+    target: string,
+    signal: AbortSignal,
+    session?: WebSessionPrincipal,
+  ) {
+    const tracker = beginProgress(c, "import", signal, session);
+    try {
+      return await restoreTo(archive, target, signal, tracker);
+    } finally {
+      tracker?.close();
+    }
   }
 
   function webSession({ caller, subject }: CapabilityContext): WebSessionPrincipal {
@@ -249,6 +330,21 @@ export function registerPackageCapabilities(
   const activeDownloads = new Set<string>();
 
   const offs = [
+    registerKernelCapability(registry, {
+      name: "vault.packageProgress",
+      plugin: "kernel",
+      exposable: false,
+      defaultExposed: false,
+      scope: "admin",
+      input: z.strictObject({ operationId: packageId }),
+      output: PackageProgressSnapshotSchema.nullable(),
+      handler(c, { operationId }) {
+        if (!isWorkbenchCaller(c.caller) || c.delegatedBy) throw errors.permissionDenied("数据包进度");
+        c.assertCapabilityCurrent?.();
+        const owner = progressOwner(c);
+        return owner ? progress.read(owner, operationId) : null;
+      },
+    }),
     registerKernelCapability(registry, {
       name: "vault.exportPackage",
       ...publicTool,
@@ -323,7 +419,7 @@ export function registerPackageCapabilities(
           throw errors.invalidInput("外部导入必须提供已保存的数据包 ID、摘要和恢复 ID");
         }
         if (external && lexists(targetDir)) throw errors.invalidInput("恢复目标已存在");
-        return restoreTo(zipPath, targetDir, c.signal);
+        return trackedRestore(c, zipPath, targetDir, c.signal);
       },
     }),
   ];
@@ -458,7 +554,7 @@ export function registerPackageCapabilities(
           if (saved.version !== version) throw errors.versionConflict(saved.version);
           const target = path.join(directory, restoreName);
           if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-          return restoreTo(archive, target, c.signal);
+          return trackedRestore(c, archive, target, c.signal);
         },
       }),
       registerKernelCapability(registry, {
@@ -482,7 +578,7 @@ export function registerPackageCapabilities(
                 signal.throwIfAborted();
                 vault.files.assertWritable();
                 if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
-                return restoreReport.parse(await restoreTo(file.path, target, signal));
+                return restoreReport.parse(await trackedRestore(c, file.path, target, signal, session));
               },
             }),
           };
@@ -490,5 +586,8 @@ export function registerPackageCapabilities(
       }),
     );
   }
-  return () => offs.forEach((o) => o());
+  return () => {
+    progress.dispose();
+    offs.forEach((o) => o());
+  };
 }
