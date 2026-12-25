@@ -1,0 +1,179 @@
+{
+  "official": {
+    "run": {
+      "id": 51734388161,
+      "run_number": 502,
+      "run_attempt": 1,
+      "head_sha": "0ae8b77ee36c55f961c920620889f674de257497",
+      "head_branch": "qa/workbench-delivery-b13-native-r7-20261225",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51734388161"
+    },
+    "artifact": {
+      "id": 17828592425,
+      "name": "b13-native-0ae8b77ee36c55f961c920620889f674de257497-ubuntu-22.04",
+      "digest": "sha256:539da6301a5c97ae1198f07a07583560063e48b31351d223e0b73577fd07830b",
+      "size_in_bytes": 549275
+    }
+  },
+  "source": "6bac09efb1435cda9561785c1658e2d5a5750675",
+  "tree": "f4505acdfde5fab2c4c032718f17d3453d945267",
+  "stageCounts": {
+    "passed": 11
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed"
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed"
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed"
+    },
+    {
+      "name": "unit-date-fields",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "unit-time-arc",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "product-build",
+      "status": "passed"
+    },
+    {
+      "name": "chromium",
+      "status": "passed"
+    },
+    {
+      "name": "browser-web-clock",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "browser-native-dst",
+      "status": "passed",
+      "reason": null
+    }
+  ],
+  "qualifiesA24": false,
+  "units": {
+    "unit-time-arc": {
+      "total": 4,
+      "passed": 4,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "unit-date-fields": {
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "skippedOrOther": 0
+    }
+  },
+  "journeys": {
+    "browser-web-clock": {
+      "file": "workflows/tasks-motion-combo.spec.ts",
+      "title": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
+      "host": "headed Chromium and Electron",
+      "attempts": 1,
+      "verdict": "passed"
+    },
+    "browser-native-dst": {
+      "file": "workflows/tasks-motion-combo.spec.ts",
+      "title": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+      "host": "real Electron",
+      "attempts": 1,
+      "verdict": "passed"
+    }
+  },
+  "verifiedPNGs": [
+    {
+      "file": "B2-07-15-web-morning-idle.png",
+      "bytes": 85991,
+      "width": 320,
+      "height": 276,
+      "sha256": "6a30b7834a03d38b806893fe74ed0269ccbf46471cfc07664c4f38eeae823259"
+    },
+    {
+      "file": "B2-13-30-web-day-drag.png",
+      "bytes": 137839,
+      "width": 320,
+      "height": 276,
+      "sha256": "e930827b1e155d8b757a4d3a1bef3e6d2950b941c43be685a60d432be0a09d2c"
+    },
+    {
+      "file": "B2-18-00-web-evening-idle.png",
+      "bytes": 88239,
+      "width": 320,
+      "height": 276,
+      "sha256": "17ee7fc721d77579edf2076da0a7364795d4a7a5f23d2fd8626e8fe4866f7303"
+    },
+    {
+      "file": "B2-19-00-web-night-idle.png",
+      "bytes": 86706,
+      "width": 320,
+      "height": 276,
+      "sha256": "2dc2d6500e60c7f4c4eef7b1c926c1adb8778132ebeb31e618aefbb6825db553"
+    },
+    {
+      "file": "B13-web-native-slider-forced-colors-reduced.png",
+      "bytes": 21604,
+      "width": 320,
+      "height": 276,
+      "sha256": "80391115f7b2cc48df01374b04f437c5e7a44179483e813d8aa3e7acad53222b"
+    },
+    {
+      "file": "B13-desktop-19-03-reopen.png",
+      "bytes": 82288,
+      "width": 320,
+      "height": 260,
+      "sha256": "5f05c6bfa57c80406d88f8cba2be1ec632a926aaab6269ca6982f95d22654f84"
+    }
+  ],
+  "compositor": {
+    "physicalWidth": 1340,
+    "physicalHeight": 840,
+    "viewport": {
+      "width": 1340,
+      "height": 840,
+      "dpr": 2
+    },
+    "scores": [
+      {
+        "factor": 1,
+        "inside": true,
+        "samples": 20904,
+        "mean": 0,
+        "close": 1,
+        "distinct": 205
+      },
+      {
+        "factor": 2,
+        "inside": false,
+        "samples": 0,
+        "mean": 255,
+        "close": 0,
+        "distinct": 0
+      }
+    ],
+    "verifiedFactor": 1
+  },
+  "nativeObservedSteps": 42
+}

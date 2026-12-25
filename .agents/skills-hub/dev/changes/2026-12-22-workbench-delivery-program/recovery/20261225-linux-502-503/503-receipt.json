@@ -1,0 +1,245 @@
+{
+  "official": {
+    "run": {
+      "id": 51734939964,
+      "run_number": 503,
+      "run_attempt": 1,
+      "head_sha": "25c19988fbd833493c854f217ca9fced95c759f7",
+      "head_branch": "qa/workbench-delivery-a01-e1-original-clock-r3-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51734939964"
+    },
+    "artifact": {
+      "id": 17828578303,
+      "name": "a01-e1-original-clock-25c19988fbd833493c854f217ca9fced95c759f7-ubuntu-22.04",
+      "digest": "sha256:b9f7a90fda647fef229d42d99389d0597320bd7e51c2d507fecbe502c7d12beb",
+      "size_in_bytes": 53815
+    }
+  },
+  "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "tree": "00d55d803d3b2d75d10ca13655785cd0faf0c598",
+  "stageCounts": {
+    "passed": 10,
+    "incomplete": 1
+  },
+  "stages": [
+    {
+      "name": "materialize-clock-driver",
+      "status": "passed"
+    },
+    {
+      "name": "create-product",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed"
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed"
+    },
+    {
+      "name": "instrument-renderer",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "instrument-worker",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "instrument-clock",
+      "status": "passed",
+      "reason": null
+    },
+    {
+      "name": "legacy-build",
+      "status": "passed"
+    },
+    {
+      "name": "chromium",
+      "status": "passed"
+    },
+    {
+      "name": "original-clock-web-notes",
+      "status": "incomplete",
+      "reason": "incomplete-loaded-assets"
+    }
+  ],
+  "qualifiesA24": false,
+  "observation": {
+    "ok": false,
+    "stage": "original 200-note Web Notes worker then one-write readback",
+    "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "buildEnvelope": "fda6b88af4734e01e1e77939efe6141640d8264c0e0bdf2ff8e93907bcb9a257",
+    "expectedOldFailure": false,
+    "instrumentSource": "e2b67e11a11b1a745145b4e68b2e136a295342cf",
+    "rawSha256": "bf82f5de6d021ff77ca8d8504b2503a128e92deb15ba1fe3b358d6d3a26e0512",
+    "sameBuild": true,
+    "buildVersion": "0.0.23",
+    "stable": true,
+    "eligible": false,
+    "status": "failed",
+    "reason": "incomplete-loaded-assets",
+    "rowCount": 1,
+    "cleanup": true,
+    "healthChecked": false,
+    "coverage": {
+      "complete": false,
+      "weak": 0,
+      "unscoped": 1,
+      "unmatched": 1,
+      "workers": 0,
+      "offDocumentObservations": 1,
+      "offDocument": [
+        {
+          "workerEvents": 1,
+          "entries": 1,
+          "workerTimingEntries": 0,
+          "outerFactsFailed": [
+            "positiveDuration"
+          ],
+          "recordedSourceChannel": true,
+          "pending": 0,
+          "retainedResponseCount": 1,
+          "firstResponse": {
+            "started": true,
+            "finished": true,
+            "finishedBeforeWindowSeal": true,
+            "duplicate": null,
+            "fromSW": false,
+            "failed": null,
+            "successor": false,
+            "redirected": false
+          },
+          "childCount": 1,
+          "childMatchesRequest": true,
+          "observedChildEndMs": null,
+          "originalStartMs": 2362.885,
+          "sealedTraceEndMs": 5679.168,
+          "childLoad": true,
+          "sourceObserved": true,
+          "childBodyMatches": null,
+          "body": null,
+          "originalClockWitness": {
+            "scope": "passive original request witness, diagnostic only",
+            "originalRequestFinished": true,
+            "originalIdentity": true,
+            "bodyStatus": "matched",
+            "bodyBytes": 179,
+            "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+            "atOriginalRequestFinished": {
+              "startTime": 1798177973867.471,
+              "domainLookupStart": -1,
+              "domainLookupEnd": -1,
+              "connectStart": -1,
+              "secureConnectionStart": -1,
+              "connectEnd": -1,
+              "requestStart": -1,
+              "responseStart": 23.581,
+              "responseEnd": 23.581
+            },
+            "afterWindow": {
+              "startTime": 1798177973867.471,
+              "domainLookupStart": -1,
+              "domainLookupEnd": -1,
+              "connectStart": -1,
+              "secureConnectionStart": -1,
+              "connectEnd": -1,
+              "requestStart": -1,
+              "responseStart": 23.581,
+              "responseEnd": 23.581
+            },
+            "resourceTimingAtSeal": {
+              "start": 2385,
+              "responseStart": 2385,
+              "responseEnd": 2366.7000000000116,
+              "duration": -18.29999999998836,
+              "transfer": 479,
+              "decoded": 179,
+              "encoded": 179,
+              "rtStatus": 200
+            },
+            "resourceTimingObserver": {
+              "available": true,
+              "overflow": false,
+              "matchedEntries": 1,
+              "entry": {
+                "start": 2385,
+                "responseStart": 2385,
+                "responseEnd": 2366.7000000000116,
+                "duration": -18.29999999998836,
+                "transfer": 479,
+                "decoded": 179,
+                "encoded": 179,
+                "rtStatus": 200
+              }
+            },
+            "originEpochMs": 1798177971504.4,
+            "requestStartNavMs": 2362.885,
+            "windowEndMs": 5679.168,
+            "documentEndMs": 5679.399999999994,
+            "childEndNavMs": null,
+            "pageEndNavMs": null,
+            "positiveResourceAtSeal": null,
+            "positiveResourceObserver": null,
+            "positiveOriginalRequestAtFinish": 2386.652044921875,
+            "positiveOriginalRequestAfterWindow": 2386.652044921875,
+            "nativeTrace": {
+              "recordedOriginalTraceEvents": 278,
+              "exactIdEvents": 0,
+              "sendCount": 0,
+              "responseCount": 0,
+              "finishCount": 0,
+              "cachedCount": 0,
+              "startDeltaMs": null,
+              "rawFinishTimeSeconds": null,
+              "traceFinishEventRelMs": null,
+              "resourceFinishRelMs": null,
+              "traceResponseEventRelMs": null,
+              "receiveStatus": null,
+              "finishDecodedBytes": null,
+              "finishEncodedBytes": null,
+              "overflow": false,
+              "traceDataLoss": false,
+              "sendURLMatches": null,
+              "sendMethodGET": null,
+              "didFail": null,
+              "reportedEndBounded": false
+            },
+            "exactOriginalBody": true,
+            "sameOriginalIdentityAndBody": true,
+            "knownClocksAgree": true,
+            "nativeFinishWitnessBounded": false,
+            "qualification": "clock witness cannot substitute for missing child-loading-finished; original metric remains gated"
+          },
+          "responseGates": {
+            "uniqueOriginal": true,
+            "localWorker": true,
+            "childConsistent": true,
+            "hasChildEnd": false,
+            "hasPageEnd": false,
+            "boundedClock": null,
+            "diagnosticResponseStatus": "matched"
+          },
+          "retainedBody": null
+        }
+      ],
+      "workerProof": null,
+      "actualDocument": true,
+      "originalSaveAttempts": 1,
+      "originalReply": true,
+      "diskAndApiEqual": true
+    },
+    "metric": null,
+    "driverHash": "54e483e92ca99be5aa1e1a6f696215ce5bc2cf1cbb8b70938e5b559e198b06d0",
+    "scope": "one exploratory source-conditioned Web Notes sample; neither a cross-host comparison nor a complete baseline; alternate clocks are diagnostic only"
+  }
+}
