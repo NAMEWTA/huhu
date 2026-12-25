@@ -7,7 +7,7 @@
   "scripts": {
     "lint": "oxlint -c oxlint.json . && node scripts/check-lint-rules.mjs && stylelint \"packages/*/src/**/*.css\" \"plugins/*/src/**/*.css\" \"apps/*/src/**/*.css\" && node scripts/check-ui-colors.mjs && node scripts/check-css-layers.mjs && node scripts/check-css-classes.mjs && node scripts/check-css-ownership.mjs && node scripts/check-css-duplicates.mjs && node scripts/check-ui-authors.mjs && node scripts/check-homecli-terminal-boundary.mjs",
     "typecheck": "pnpm --workspace-concurrency=1 --filter \"./vendor/*\" run build:types && pnpm -r --workspace-concurrency=1 run typecheck",
-    "test": "node --test --test-concurrency=1 scripts/check-ok-class-collisions.test.mjs scripts/check-homecli-terminal-boundary.test.mjs scripts/ui-author-fixtures.test.mjs scripts/ui-author-vendor.test.mjs scripts/ux-motion-wheel.test.mjs && vitest run",
+    "test": "node --test --test-concurrency=1 scripts/check-ok-class-collisions.test.mjs scripts/check-candidate-report.test.mjs scripts/check-homecli-terminal-boundary.test.mjs scripts/ui-author-fixtures.test.mjs scripts/ui-author-vendor.test.mjs scripts/ux-motion-wheel.test.mjs && vitest run",
     "test:vendor": "pnpm --filter @huhu/editor run test:vendor",
     "bench": "vitest bench --run --project perf",
     "build": "pnpm --filter @huhu/desktop run build && pnpm check:ok-css",
