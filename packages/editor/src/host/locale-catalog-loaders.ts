@@ -3,10 +3,10 @@ import type { Messages } from "@lingui/core";
 
 type Published = "en" | "zh-Hans";
 const loaders = {
-  en: () => import("@/locales/en/messages.po"),
+  en: () => import("../vendor/open-knowledge/app/src/locales/en/messages.po"),
   // Lingui's native ?lingui entry compiles the exact same PO. Unlike the legacy,
   // synchronous fallback keyspace it has no runtime dependency on English values.
-  "zh-Hans": () => import("@/locales/zh-Hans/messages.po?lingui"),
+  "zh-Hans": () => import("../vendor/open-knowledge/app/src/locales/zh-Hans/messages.po?lingui"),
 };
 const pending = new Map<Published, Promise<Messages>>();
 export function editorCatalog(locale: SupportedLocale): Promise<Messages> {
