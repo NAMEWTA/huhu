@@ -3,10 +3,11 @@ import type { RichEditorPort } from "@huhu/editor/rich";
 import { flushTaskDetail, taskDetailDrafts } from "./detail-draft.js";
 import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
+import { TaskRelatedReferences } from "./TaskReferenceRows.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { AnchoredPopover, Badge, IconButton, controlMotion } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { Ellipsis, Copy, Paperclip, Trash2, X } from "lucide-react";
+import { Ellipsis, Copy, Trash2, X } from "lucide-react";
 import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
@@ -100,7 +101,7 @@ export function TaskDetail({
   keepDraft: boolean;
   onOpenFolder(id: string | null): void;
   onOpenRelated(id: string): void;
-  onOpenNotes(target: string): void;
+  onOpenNotes(target: string, stillCurrent?: () => boolean): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
@@ -150,8 +151,8 @@ export function TaskDetail({
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: task.type === "agent" });
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
-  const openWiki = (target: string) => {
-    onOpenNotes(target);
+  const openWiki = (target: string, stillCurrent?: () => boolean) => {
+    onOpenNotes(target, stillCurrent);
   };
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
@@ -331,22 +332,7 @@ export function TaskDetail({
             </ul>
           ) : null}
           {task.references.length > 0 ? (
-            <section className="tasks-detail-section" data-testid="detail-references">
-              <div className="tasks-detail-section-head">
-                <h3>相关资源</h3>
-              </div>
-              <ul className="tasks-detail-card tasks-detail-links">
-                {task.references.map((r) => (
-                  <li key={`${r.from}:${r.path}`} title={r.path}>
-                    <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
-                      <Paperclip size={14} aria-hidden />
-                      {r.path}
-                    </ContentButton>
-                    {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <TaskRelatedReferences references={task.references} onOpen={onOpenNotes} />
           ) : null}
           {task.type === "agent" ? (
             <section className="tasks-detail-section" data-testid="detail-agent">
@@ -427,7 +413,15 @@ export function TaskDetail({
 }
 
 /** 评论时间线：评论、系统事件、请求卡片、结果卡片都来自任务文件里的 `<comments>`（外部编辑器改了也会刷新）。 */
-function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefined; onOpen(target: string): void }) {
+function Timeline({
+  task,
+  zone,
+  onOpen,
+}: {
+  task: TaskDto;
+  zone: string | undefined;
+  onOpen(target: string, stillCurrent?: () => boolean): void;
+}) {
   if (task.comments.length === 0) return null;
   return (
     <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>

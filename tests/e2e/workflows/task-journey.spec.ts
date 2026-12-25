@@ -2953,3 +2953,75 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
     { plugins: { mcp: true } },
   );
 });
+
+test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任务", async () => {
+  const { page, vault, close } = await openApp();
+  try {
+    for (const dir of ["B11项目/深层", "B11甲", "B11乙"]) await mkdir(path.join(vault, dir), { recursive: true });
+    const exact = "B11项目/深层/会议 纪要.mdx";
+    await writeFile(path.join(vault, exact), "B11 合成 MDX 正文");
+    await writeFile(path.join(vault, "B11甲", "同名.md"), "B11 合成甲");
+    await writeFile(path.join(vault, "B11乙", "同名.md"), "B11 合成乙");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40000 });
+    const call = await caller(page);
+    const title = "B11 合成任务";
+    const body = "已有 [[B11项目/深层/会议 纪要]] 和 [[同名]]，未判定 [[B11项目/深层/未来.mdx]]。";
+    const task = await call<TaskDto>("tasks.create", { title, body });
+    const detail = await openTask(page, title);
+    const selected = detail.getByTestId("detail-references");
+    const related = selected.getByRole("button", { name: "B11项目/深层/会议 纪要", exact: true });
+    await expect(related).toBeEnabled();
+    await expect(selected).toContainText(exact);
+    await expect(selected).toContainText("多个符合的资源，请选择");
+    await expect(selected).toContainText("当前新建能力仅支持 .md，不会把 .mdx 改成 .md。");
+    const missingChip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/未来.mdx", exact: true });
+    await expect(missingChip).toHaveAttribute("data-resolution-state", "unresolved");
+    await missingChip.hover();
+    await expect(page.locator('[data-slot="host-wiki-reference-state"]')).toContainText(
+      "未证明真实缺失和写权限，此链接不能创建",
+    );
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(selected.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
+    await expect(selected.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    const chip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/会议 纪要", exact: true });
+    await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
+    const ambiguousChip = detail.getByRole("button", { name: "Wiki link: 同名", exact: true });
+    await expect(ambiguousChip).toHaveAttribute("data-resolution-state", "ambiguous");
+    await ambiguousChip.hover();
+    const choices = page.locator('[data-slot="host-wiki-reference-state"]');
+    await expect(choices).toContainText("多个符合的资源，请选择");
+    await expect(choices.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await chip.press("Enter");
+    await expect(page.getByTestId("document-tab").filter({ hasText: "会议 纪要" })).toBeVisible();
+    await expect(page.getByText("B11 合成 MDX 正文", { exact: true })).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "功能图标栏", exact: true })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await related.click();
+    await expect(page.getByTestId("document-tab").filter({ hasText: "会议 纪要" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page
+      .getByRole("navigation", { name: "功能图标栏", exact: true })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await ambiguousChip.hover();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await choices.getByRole("button", { name: "B11乙/同名.md", exact: true }).click();
+    await expect(page.getByText("B11 合成乙", { exact: true })).toBeVisible();
+    expect((await call<TaskDto>("tasks.read", { id: task.id })).body).toBe(body);
+    expect(await readFile(path.join(vault, exact), "utf8")).toBe("B11 合成 MDX 正文");
+  } finally {
+    await close();
+  }
+});

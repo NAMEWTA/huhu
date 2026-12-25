@@ -201,9 +201,15 @@ vi.mock("../src/ui/TaskGraphView.js", () => ({
     </div>
   ),
 }));
-const referenceIndex = vi.hoisted(() =>
-  vi.fn(() => ({ pages: [{ path: "首页文案.md" }, { path: "项目/深层/会议 纪要.mdx" }], search: () => [] })),
-);
+const referenceIndex = vi.hoisted(() => {
+  const ready = {
+    pages: [{ path: "首页文案.md" }, { path: "项目/深层/会议 纪要.mdx" }],
+    search: () => [],
+    status: "ready",
+    retry: () => {},
+  };
+  return vi.fn(() => ready);
+});
 vi.mock("@huhu/editor/rich", () => ({
   CompactMarkdownView({
     className,

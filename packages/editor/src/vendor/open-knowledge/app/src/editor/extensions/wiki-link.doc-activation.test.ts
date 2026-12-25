@@ -1,7 +1,7 @@
 import { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getInteractionLayer } from '../interaction-layer-host';
 import {
   __resetPageListCacheForTests,
@@ -11,6 +11,7 @@ import {
 } from '../page-list-cache';
 import { installDomGlobals } from '../walk-currency.test-helper.ts';
 import { WikiLink } from './wiki-link';
+import { setHostWikiReferenceScope, refreshHostWikiReferenceScope, type HostWikiReferenceResult } from '../../lib/host-features';
 import { toWikiLinkSlug } from './wiki-link-helpers';
 
 let restoreDomGlobals: (() => void) | null = null;
@@ -47,7 +48,9 @@ afterEach(() => {
   __resetPageListCacheForTests();
 });
 
-function mountWikiLink(target: string): {
+function mountWikiLink(target: string, docName = "index"): {
+  editor: Editor;
+  chip: Element;
   activate: (newTab?: boolean) => boolean | undefined;
   currentHash: () => string;
 } {
@@ -56,7 +59,7 @@ function mountWikiLink(target: string): {
   const editor = new Editor({
     element: host,
     content: `<p><span data-wiki-link data-target="${target}"></span></p>`,
-    extensions: [StarterKit, WikiLink.configure({ docName: 'index' })],
+    extensions: [StarterKit, WikiLink.configure({ docName })],
   });
   liveEditors.add(editor);
 
@@ -72,6 +75,8 @@ function mountWikiLink(target: string): {
     throw new Error('setup: wiki-link chip did not register a handlePrimary hook');
   }
   return {
+    editor,
+    chip: chip!,
     activate: (newTab = false) =>
       registration.handlePrimary?.({ nodeId, type: 'wikiLink', newTab }),
     currentHash: () => globalThis.window.location.hash,
@@ -142,4 +147,39 @@ describe('WYSIWYG activation preserves Markdown target identity', () => {
     expect(activate()).toBe(true);
     expect(currentHash()).toBe(`#/${expected}`);
   });
+});
+
+test('a scoped compact chip uses only the current authorized resolution, not global preview/hash guesses', () => {
+  const { activate, currentHash, editor, chip } = mountWikiLink('roadmap', 'compact-reference-view/task');
+  expect(chip.getAttribute('data-resolution-state')).toBe('loading');
+  expect(activate()).toBe(false);
+  expect(currentHash()).toBe('');
+  let result: HostWikiReferenceResult = { state: 'resolved', path: 'authorized/roadmap.mdx' };
+  const opened = vi.fn<(target: string, path: string) => boolean>().mockReturnValue(true);
+  const scope = setHostWikiReferenceScope(editor, {
+    resolve: () => result,
+    open: (target) => 'path' in result && opened(target, result.path),
+    canOpen: true,
+    labels: { resolved: 'Found', asset:'Asset', folder:'Folder', ambiguous:'Choose', unresolved:'Not in list', unavailable:'Retry', loading:'Loading' },
+  });
+  expect(chip.getAttribute('data-resolution-state')).toBe('resolved');
+  expect(activate()).toBe(true);
+  expect(opened).toHaveBeenCalledExactlyOnceWith('roadmap', 'authorized/roadmap.mdx');
+  expect(currentHash()).toBe('');
+  result = { state: 'ambiguous', candidates: ['a/roadmap.md','b/roadmap.md'] };
+  refreshHostWikiReferenceScope(editor);
+  expect(chip.getAttribute('data-resolution-state')).toBe('ambiguous');
+  expect(activate()).toBe(false);
+  result = { state: 'unavailable' };
+  refreshHostWikiReferenceScope(editor);
+  expect(chip.getAttribute('data-resolution-state')).toBe('unavailable');
+  expect(activate()).toBe(false);
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(currentHash()).toBe('');
+  scope();
+  expect(chip.getAttribute('data-resolution-state')).toBe('loading');
+  expect(activate()).toBe(false);
+  const ordinary = mountWikiLink('roadmap');
+  expect(ordinary.activate()).toBe(true);
+  expect(ordinary.currentHash()).toBe('#/notes/roadmap');
 });

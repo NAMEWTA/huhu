@@ -1,3 +1,4 @@
+import type { CompactReferenceResolution, CompactReferenceStatus } from "../host/compact-reference";
 // `@huhu/editor/rich` 的公开类型面（手写）：消费者（plugins/*）用严格的工作区 tsconfig 检查，
 // 不应穿过去检查 vendor 源码（vendor 走 tsconfig.vendor.json，OP-D15）。实现见 ./index.ts，改动需同步。
 import type { EditorPort, KnowledgePassage } from "@huhu/contracts";
@@ -165,7 +166,9 @@ export interface CompactPage {
 interface CompactBase {
   id: string;
   pages?: readonly CompactPage[];
-  onOpenPath?(path: string): void;
+  onOpenPath?(path: string, stillCurrent?: () => boolean): void;
+  referenceResolve?(target: string): CompactReferenceResolution;
+  referenceStatus?: CompactReferenceStatus;
   className?: string;
 }
 export function CompactMarkdownView(props: CompactBase & { value: string }): ReactElement;

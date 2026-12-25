@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b26234fbf8518f5e9680a74c74e4adef9a9f4f59dd12f9a5a1d4048a45e8897b",
+      "sha256": "95051a1dc82fbc0218c13cecc5af5508c8ec64105c1c43578dadcdc32d987353",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -3702,7 +3702,7 @@
       "target": "app/src/editor/extensions/WikiLinkPropPanel.tsx",
       "upstream": "packages/app/src/editor/extensions/WikiLinkPropPanel.tsx",
       "blob": "b641093c79371ffa92a1ea0d1e37eefdf441820d",
-      "sha256": "77245301397e7e0f045b7563f851a5e1a6d43bd0ac7712c0e01cfa2da40e2f55",
+      "sha256": "44ba09a2bb8c4b2aabc609b90f7b743df4e47490483dbfc3a4e41a1d7123ff1d",
       "method": "patch",
       "description": "PATCHES.md:647 - `app/src/editor/extensions/InternalLinkPropPanel.tsx`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`、`app/src/lib/create-page.ts`、`app/src/editor/link-preview/external-link-preview.ts`、`app/src/editor/link-preview/internal-doc-preview.ts`、`app/src/editor/link-preview/use-external-link-preview.ts`、`app/src/editor/link-preview/use-internal-doc-preview.ts`：创建链接目标及读取预览时保留原请求的作用域，预览按请求函数缓存。"
     },
@@ -4521,7 +4521,7 @@
       "target": "app/src/editor/extensions/wiki-link.doc-activation.test.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link.doc-activation.test.ts",
       "blob": "cac5306b08189d73f1acc51fbfaeb1cda0fd8ef0",
-      "sha256": "c4389e37bd7b50e27cbbf8c2d318845ecad85a4e4205fbed78cb0b5a5a11d7a5",
+      "sha256": "20b27bf8f6b1d29d9f7c88a5adbccb8b1580af0df4769fbc4037dac42833da5b",
       "method": "patch",
       "description": "PATCHES.md:234 - `app/src/editor/extensions/wiki-link.doc-activation.test.ts`"
     },
@@ -4544,7 +4544,7 @@
       "target": "app/src/editor/extensions/wiki-link.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link.ts",
       "blob": "cf51a12c12f98a0901ae783064cf07ab714c5784",
-      "sha256": "aab469e1bf4efc9441d6857efca08b5e9d7c3aa3b8b61914e907558c8974551c",
+      "sha256": "f75b67abb6dc0ea15750b9e440ae404d8a455b9b5493da3869740c6d0800a687",
       "method": "patch",
       "description": "PATCHES.md:651 - `app/src/editor/extensions/wiki-link.ts`：文档链接同窗口导航沿用资产分支的 `Location.hash`，在宿主带 `<base>` 时保留当前 pathname 和 query，避免片段链接解析到根页面并重载。来源仍为 R-46 / Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4` / GPL-3.0-or-later；G07 回归检查真实点击、目标文档、HashChangeEvent 和页面 timeOrigin。"
     },
@@ -6533,7 +6533,7 @@
       "target": "app/src/lib/host-features.ts",
       "upstream": null,
       "blob": null,
-      "sha256": "dc12539b534bbe23194da45c5433bbc774441bbb41a26dee8e845f34e102f65f",
+      "sha256": "e2f58bc6fc0e1a30ab053d544ea54cf6dea9e4318a49b5e46ff387bdd1b77cbb",
       "method": "local",
       "description": "PATCHES.md:91 - P-S3-07 `app/src/editor/validation-audit-client.ts`、`app/src/editor/lint-config-client.ts`、`app/src/lib/host-features.ts`（新增）：服务端 lint / audit 在 Huhu 不可用（Q2），宿主（`OkRoot`）调用 `setHostLintAvailable(features.lint)`，vendor 的 `fetchAudit` / `fetchLintConfig` 在不可用时直接返回 `null`，不再发出 `/api/audit`、`/api/lint/config` 请求再吃 404。上游默认可用，行为不变。"
     },

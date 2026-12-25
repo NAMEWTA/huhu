@@ -8,12 +8,14 @@ import { useTaskReferences } from "./TaskReferences.js";
 const View = lazy(async () => {
   const { CompactMarkdownView } = await import("@huhu/editor/rich");
   return {
-    default: function ReferencedView(props: Omit<ComponentProps<typeof CompactMarkdownView>, "pages">) {
-      const { pages, subscription } = useTaskReferences(true);
+    default: function ReferencedView(
+      props: Omit<ComponentProps<typeof CompactMarkdownView>, "pages" | "referenceResolve" | "referenceStatus">,
+    ) {
+      const { pages, subscription, resolve, status } = useTaskReferences(true);
       return (
         <>
           {subscription}
-          <CompactMarkdownView {...props} pages={pages} />
+          <CompactMarkdownView {...props} pages={pages} referenceResolve={resolve} referenceStatus={status} />
         </>
       );
     },
@@ -26,7 +28,10 @@ const Input = lazy(async () => {
     default: function ReferencedInput({
       onPort,
       ...props
-    }: Omit<ComponentProps<typeof CompactMarkdownInput>, "pages" | "referenceSearch">) {
+    }: Omit<
+      ComponentProps<typeof CompactMarkdownInput>,
+      "pages" | "referenceSearch" | "referenceResolve" | "referenceStatus"
+    >) {
       const [ready, setReady] = useState(false);
       const connect = useCallback(
         (port: RichEditorPort | null) => {
@@ -35,11 +40,18 @@ const Input = lazy(async () => {
         },
         [onPort],
       );
-      const { pages, search, subscription } = useTaskReferences(ready);
+      const { pages, search, subscription, resolve, status } = useTaskReferences(ready);
       return (
         <>
           {subscription}
-          <CompactMarkdownInput {...props} onPort={connect} pages={pages} referenceSearch={search} />
+          <CompactMarkdownInput
+            {...props}
+            onPort={connect}
+            pages={pages}
+            referenceSearch={search}
+            referenceResolve={resolve}
+            referenceStatus={status}
+          />
         </>
       );
     },
@@ -49,7 +61,7 @@ const Input = lazy(async () => {
 interface TaskMarkdownViewProps {
   id: string;
   value: string;
-  onOpen?(path: string): void;
+  onOpen?(path: string, stillCurrent?: () => boolean): void;
 }
 
 export function TaskMarkdownView({ id, value, onOpen }: TaskMarkdownViewProps) {
@@ -108,7 +120,7 @@ export function TaskMarkdownInput({
   onChange(text: string): void;
   onPort?(port: RichEditorPort | null): void;
   placeholder?: string;
-  onOpen?(path: string): void;
+  onOpen?(path: string, stillCurrent?: () => boolean): void;
 }) {
   return (
     <Suspense fallback={null}>

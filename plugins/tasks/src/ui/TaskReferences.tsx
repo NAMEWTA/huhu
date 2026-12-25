@@ -1,3 +1,4 @@
+import { createCompactReferenceCatalog, type CompactReferenceResolution } from "@huhu/editor/compact-reference";
 import {
   browserSessionLifetime,
   queryKey,
@@ -81,20 +82,20 @@ export function TaskReferenceScope({ active, children }: { active: boolean; chil
   );
 }
 
-type References = Pick<ReferenceIndex, "pages" | "search">;
+type References = Pick<ReferenceIndex, "pages" | "search" | "status" | "retry">;
 const emptyPages: References["pages"] = [];
 const Subscribe = memo(function Subscribe({ publish }: { publish(value: References | null): void }) {
   const scoped = useContext(ReferenceScope) !== undefined;
-  const { pages, search } = useReferenceIndex();
+  const { pages, search, status, retry } = useReferenceIndex();
   // Invalidate the stable search in the event itself. Query notifications for
   // the scope's reset are batched and may arrive after a selection attempt.
   useEngineEvents((event) => {
     if (scoped && event.type === "knowledge.policyChanged") publish(null);
   });
   useLayoutEffect(() => {
-    publish({ pages, search });
+    publish({ pages, search, status, retry });
     return () => publish(null);
-  }, [pages, search, publish]);
+  }, [pages, search, status, retry, publish]);
   return null;
 });
 
@@ -102,17 +103,35 @@ const Subscribe = memo(function Subscribe({ publish }: { publish(value: Referenc
 // starting or replacing only the subscription.
 export function useTaskReferences(ready: boolean) {
   const epoch = useContext(ReferenceScope);
-  const [pages, setPages] = useState(emptyPages);
-  const current = useRef<References["search"] | null>(null);
+  const [value, setValue] = useState<References | null>(null);
+  const current = useRef<References | null>(null);
   const enabled = ready && epoch !== null;
-  const publish = useCallback((value: References | null) => {
-    current.current = value?.search ?? null;
-    setPages(value?.pages ?? emptyPages);
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
+  const publish = useCallback((next: References | null) => {
+    current.current = next;
+    setValue(next);
   }, []);
-  const search = useCallback<References["search"]>((query) => current.current?.(query) ?? [], []);
+  const search = useCallback<References["search"]>(
+    (query) => (enabledRef.current && current.current?.status === "ready" ? current.current.search(query) : []),
+    [],
+  );
+  const resolve = useCallback((target: string): CompactReferenceResolution => {
+    const selected = enabledRef.current ? current.current : null;
+    if (!selected) return { state: "loading" };
+    if (selected.status !== "ready") return { state: selected.status };
+    return createCompactReferenceCatalog(selected.pages).resolve(target);
+  }, []);
+  const status = enabled ? (value?.status ?? "loading") : "unavailable";
+  const pages = status === "ready" ? (value?.pages ?? emptyPages) : emptyPages;
   return {
-    pages: enabled ? pages : emptyPages,
+    pages,
     search,
+    status,
+    resolve,
+    retry: () => {
+      if (enabledRef.current) current.current?.retry();
+    },
     subscription: enabled && <Subscribe key={epoch} publish={publish} />,
   };
 }

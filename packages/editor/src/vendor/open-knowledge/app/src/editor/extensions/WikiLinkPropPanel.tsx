@@ -1,4 +1,10 @@
 import { editorFetch } from '@/lib/ok-fetch';
+import {
+  getHostWikiReferenceRevision,
+  getHostWikiReferenceScope,
+  subscribeHostWikiReferenceScope,
+  type HostWikiReferenceResult,
+} from '@/lib/host-features';
 // oxlint-disable ok/no-raw-error-toast -- pre-rule backlog: toasts here show raw error text; delete this line once the file maps each failure to written copy. See https://github.com/inkeep/open-knowledge/blob/main/lint-plugins/ok-rules/README.md#no-raw-error-toast
 import {
   getWikiLinkText,
@@ -18,7 +24,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 import { InteractionPropPanel } from '../../components/InteractionPropPanel';
@@ -259,9 +265,10 @@ interface WikiLinkPropPanelProps {
   getPos: () => number | undefined;
   onClose: () => void;
   onNavigate: (newTab: boolean) => boolean;
+  hostScoped?: boolean;
 }
 
-export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiLinkPropPanelProps) {
+export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate, hostScoped = false }: WikiLinkPropPanelProps) {
   const pos = getPos();
   const node = pos != null ? editor.state.doc.nodeAt(pos) : null;
   const target = String(node?.attrs.target ?? '');
@@ -277,7 +284,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
     pages,
     pagesBySlug,
     pagesByBasename,
-    loading,
+    loading: listLoading,
   } = usePageList();
   const classifiedTarget = resolveWikiLinkTarget(target, anchor, {
     pages,
@@ -287,12 +294,23 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
     filePaths,
   });
   const externalTarget = classifiedTarget?.kind === 'external' ? classifiedTarget : null;
+  useSyncExternalStore(
+    (listener) => hostScoped ? subscribeHostWikiReferenceScope(editor, listener) : () => {},
+    () => getHostWikiReferenceRevision(editor),
+    () => 0,
+  );
+  const hostScope = hostScoped ? getHostWikiReferenceScope(editor) : undefined;
+  const hostResult: HostWikiReferenceResult | null =
+    hostScoped && !externalTarget ? hostScope?.resolve(target) ?? { state: 'loading' } : null;
+  const loading = hostResult ? hostResult.state === 'loading' : listLoading;
+  const hostPath = hostResult && 'path' in hostResult ? hostResult.path : null;
+
   const assetPath =
-    classifiedTarget?.kind === 'asset'
+    hostResult ? (hostResult.state === 'asset' ? hostPath : null) : classifiedTarget?.kind === 'asset'
       ? (resolveWikiLinkAssetTarget(classifiedTarget.url, assetPaths, filePaths) ??
         classifiedTarget.url.replace(/^\//, ''))
       : null;
-  const linkIntent = assetPath
+  const linkIntent = hostResult || assetPath
     ? null
     : resolveLinkTargetIntent(target, {
         pages,
@@ -359,7 +377,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
   }
 
   function missingCreateSeed(): CreatePageSeed | null {
-    if (linkIntent?.kind !== 'create') return null;
+    if (hostResult || linkIntent?.kind !== 'create') return null;
     return {
       initialDir: linkIntent.initialDir,
       suggestedName: linkIntent.suggestedName,
@@ -387,18 +405,12 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
     }
   }
 
-  const isAsset = !externalTarget && !loading && assetPath !== null;
-  const isResolved =
-    !externalTarget &&
-    !loading &&
-    linkIntent?.kind === 'navigate' &&
-    linkIntent.displayState === 'resolved';
-  const isFolder =
-    !externalTarget &&
-    !loading &&
-    linkIntent?.kind === 'navigate' &&
-    linkIntent.displayState === 'folder';
-  const isUnresolved = !externalTarget && !loading && !assetPath && linkIntent?.kind === 'create';
+  const isAsset = hostResult ? hostResult.state === 'asset' : !externalTarget && !loading && assetPath !== null;
+  const isResolved = hostResult ? hostResult.state === 'resolved' :
+    !externalTarget && !loading && linkIntent?.kind === 'navigate' && linkIntent.displayState === 'resolved';
+  const isFolder = hostResult ? hostResult.state === 'folder' :
+    !externalTarget && !loading && linkIntent?.kind === 'navigate' && linkIntent.displayState === 'folder';
+  const isUnresolved = !hostResult && !externalTarget && !loading && !assetPath && linkIntent?.kind === 'create';
 
   const isExternalLink = !!externalTarget;
   const linkHref = externalTarget
@@ -410,10 +422,20 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
       : isResolved && linkIntent?.kind === 'navigate'
         ? toInternalHashHref({ docName: linkIntent.hashDocName, anchor })
         : null;
-  const navigable = !loading && linkHref !== null && (isExternalLink || isAsset || isResolved);
+  const navigable = !hostResult && !loading && linkHref !== null && (isExternalLink || isAsset || isResolved);
 
   let stateLabel: { icon: React.ReactNode; text: string; className: string };
-  if (loading) {
+  if (hostResult && hostScope) {
+    stateLabel = {
+      icon: hostResult.state === 'loading' ? <Spinner className="size-3.5 shrink-0" aria-hidden="true" /> :
+        hostResult.state === 'folder' ? <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" /> :
+        hostResult.state === 'asset' ? <FileImage className="size-3.5 shrink-0" aria-hidden="true" /> :
+        hostResult.state === 'resolved' ? <File className="size-3.5 shrink-0" aria-hidden="true" /> :
+        <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />,
+      text: hostScope.labels[hostResult.state],
+      className: 'text-muted-foreground',
+    };
+  } else if (loading) {
     stateLabel = {
       icon: <Spinner className="size-3.5 shrink-0" aria-hidden="true" />,
       text: t`Loading`,
@@ -509,7 +531,12 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
           <div className="min-w-0 flex-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                {navigable ? (
+                {hostPath && hostScope?.canOpen ? (
+                  <Button type="button" variant="link" size="sm" data-slot="wiki-link-prop-panel-text"
+                    onClick={() => { if (hostScope.open(target, hostPath)) onClose(); }}>
+                    {displayText}
+                  </Button>
+                ) : navigable ? (
                   <a
                     href={linkHref ?? undefined}
                     {...(isExternalLink ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
@@ -558,6 +585,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
                   variant="ghost"
                   aria-label={t`Edit`}
                   onClick={() => setEditDialogOpen(true)}
+                  disabled={!!hostResult && !editor.isEditable}
                   data-slot="wiki-link-prop-panel-edit"
                 >
                   <Pencil className="size-3.5" aria-hidden="true" />
@@ -576,6 +604,7 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
                   variant="ghost"
                   aria-label={t`Remove`}
                   onClick={handleRemove}
+                  disabled={!!hostResult && !editor.isEditable}
                   data-slot="wiki-link-prop-panel-remove"
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
@@ -588,7 +617,17 @@ export function WikiLinkPropPanel({ editor, getPos, onClose, onNavigate }: WikiL
           </div>
         </div>
 
-        {resolvedDocPreview ? <InternalDocPreviewCard preview={resolvedDocPreview} /> : null}
+        {hostResult ? <div data-slot="host-wiki-reference-state">
+          <p role="status">{stateLabel.text}</p>
+          {hostPath ? <p>{hostPath}</p> : null}
+          {hostResult.state === 'ambiguous' && hostScope?.canOpen ? (
+            <div className="flex flex-col">
+              {hostResult.candidates.map(path => <Button key={path} type="button" variant="link"
+                onClick={() => { if (hostScope.open(target, path)) onClose(); }}>{path}</Button>)}
+            </div>
+          ) : null}
+        </div> : null}
+        {!hostResult && resolvedDocPreview ? <InternalDocPreviewCard preview={resolvedDocPreview} /> : null}
       </InteractionPropPanel>
 
       <EditWikiLinkDialog

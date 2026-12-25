@@ -13,6 +13,8 @@ export interface ReferenceCandidate {
 export interface ReferenceIndex {
   /** `@` 补全：按 scoreText 打分，文件写完整相对路径，文件夹以 / 结尾。 */
   search(query: string): ReferenceCandidate[];
+  status: "loading" | "ready" | "unavailable";
+  retry(): void;
   /** 双链目标是否存在于 Vault（文件按路径，文件夹按以 / 结尾的路径）。 */
   exists(target: string): boolean;
   /** 全部候选（文件 / 以 / 结尾的文件夹）：紧凑编辑器的 `[[` 候选与链接解析用 */
@@ -60,5 +62,15 @@ export function useReferenceIndex(): ReferenceIndex {
     (target: string) => known.has(target.replace(/#.*$/, "")) || known.has(`${target.replace(/#.*$/, "")}/`),
     [known],
   );
-  return { search, exists, pages: candidates };
+  const refetch = tree.refetch;
+  const retry = useCallback(() => {
+    void refetch();
+  }, [refetch]);
+  return {
+    search,
+    exists,
+    pages: candidates,
+    status: tree.isError ? "unavailable" : !tree.data || tree.isFetching ? "loading" : "ready",
+    retry,
+  };
 }
