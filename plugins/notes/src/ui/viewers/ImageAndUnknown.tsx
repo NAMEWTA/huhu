@@ -91,6 +91,54 @@ function availableOrigin(el: HTMLElement | null | undefined): el is HTMLElement 
   return true;
 }
 
+type TreeImageOrigin = { owner: HTMLElement; path: string };
+
+const composedParent = (node: Element): Element | null => {
+  const root = node.getRootNode();
+  return node.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+};
+
+/** Capture only a genuine current file tree row, not a generic invoker or document overlay. */
+function captureTreeImageOrigin(origin: HTMLElement | null, path: string): TreeImageOrigin | null {
+  let row = false;
+  let resourceTree = false;
+  for (let node: Element | null = origin; node; node = composedParent(node)) {
+    if (node.matches('[role="treeitem"][data-item-type="file"][data-item-path]')) {
+      if (node.getAttribute("data-item-path") !== path) return null;
+      row = true;
+    }
+    if (row && node.matches('[data-testid="notes-resource-tree"]')) resourceTree = true;
+    if (resourceTree && node instanceof HTMLElement && node.matches('[data-testid="notes-module"]'))
+      return { owner: node, path };
+  }
+  return null;
+}
+
+/** The wide tree can be remounted as a different surface after a narrow drawer.
+ * Resolve only this same file in this same captured Notes owner, never a global
+ * matching basename, a hidden row, or an unverified DOM-recycled path.
+ */
+function findTreeImageOrigin(origin: TreeImageOrigin): HTMLElement | null {
+  if (!availableOrigin(origin.owner)) return null;
+  const matches = new Set<HTMLElement>();
+  const scan = (scope: ParentNode) => {
+    for (const item of scope.querySelectorAll<HTMLElement>(
+      '[role="treeitem"][data-item-type="file"][data-item-path]',
+    )) {
+      if (item.dataset.itemPath === origin.path && availableOrigin(item)) matches.add(item);
+    }
+    for (const host of scope.querySelectorAll<HTMLElement>("*")) {
+      if (host.shadowRoot) scan(host.shadowRoot);
+    }
+  };
+  for (const tree of origin.owner.querySelectorAll<HTMLElement>('[data-testid="notes-resource-tree"]')) {
+    if (!availableOrigin(tree)) continue;
+    scan(tree);
+    if (tree.shadowRoot) scan(tree.shadowRoot);
+  }
+  return matches.size === 1 ? [...matches][0]! : null;
+}
+
 /** Direct native image viewer. The directory remains the ordinary return route; zoom is never a second modal. */
 export function ImageView({
   path,
@@ -150,6 +198,7 @@ export function ImageView({
   const surface = useRef<HTMLDivElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(overlay?.origin ?? null);
+  const treeOrigin = useRef<TreeImageOrigin | null>(null);
   const overlayAction = useRef<{ kind: "dismiss" | "catalog" } | { kind: "related"; path: string }>({
     kind: "dismiss",
   });
@@ -184,6 +233,7 @@ export function ImageView({
       seenIntent.current = { vaultId, path, serial: openIntent.serial };
       if (!openIntent.consume()) return;
       origin.current = openIntent.origin;
+      treeOrigin.current = captureTreeImageOrigin(openIntent.origin, path);
       preferCatalog.current = false;
       setFocusTile(undefined);
       setOriginal(false);
@@ -239,8 +289,18 @@ export function ImageView({
       },
     });
   };
+  const resolveOriginalFocus = () => {
+    const logical = treeOrigin.current;
+    if (!logical) return availableOrigin(origin.current) ? origin.current : null;
+    const direct = captureTreeImageOrigin(origin.current, logical.path);
+    if (direct?.owner === logical.owner && availableOrigin(origin.current)) return origin.current;
+    return findTreeImageOrigin(logical);
+  };
   const resolveViewerFocus = () => {
-    if (!preferCatalog.current && availableOrigin(origin.current)) return origin.current;
+    if (!preferCatalog.current) {
+      const original = resolveOriginalFocus();
+      if (original) return original;
+    }
     return tile();
   };
   const afterClose = () => {
@@ -253,11 +313,12 @@ export function ImageView({
       else overlay.onDismiss();
       return;
     }
-    if (preferCatalog.current || !availableOrigin(origin.current)) setFocusTile(path);
+    if (preferCatalog.current || !resolveOriginalFocus()) setFocusTile(path);
   };
   const openFromCatalog = (entry: { path: string; size: number; mtimeMs: number }, image: HTMLImageElement | null) => {
     if (entry.path === path) {
       origin.current = tile();
+      treeOrigin.current = null;
       preferCatalog.current = false;
       setOriginal(false);
       setFocusTile(undefined);
