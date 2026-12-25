@@ -78,6 +78,51 @@ export async function seedTaskScrollVault(root: string, rows: number): Promise<v
   });
 }
 
+/** A real 1,000-task fan-out in an isolated fixture, with a wrapped middle
+ * row. Reuse service-produced owner files and clone only within the disposable
+ * fixture before Engine starts. This keeps the native trip independent of
+ * repeated write/journal timings. */
+export async function seedTaskRailVault(root: string): Promise<void> {
+  await withTaskSeeder(root, async (tasks) => {
+    const make = (index: number, order: number, prerequisiteIds: string[] = [], tags: string[] = []) =>
+      tasks.create(
+        TaskWritableSchema.parse({
+          title: `轨道 ${String(index).padStart(4, "0")}`,
+          type: "human",
+          order,
+          prerequisiteIds,
+          tags,
+        }),
+        { kind: "desktop" },
+      );
+    const source = await make(0, 0);
+    const early = await make(1, 1, [source.id]);
+    await make(
+      500,
+      500,
+      [source.id],
+      Array.from({ length: 14 }, (_, i) => `原型折行标签${i + 1}需核对`),
+    );
+    const late = await make(501, 501, [source.id]);
+    for (const [template, start, end] of [
+      [early, 2, 500],
+      [late, 502, 1000],
+    ] as const) {
+      const file = path.join(root, template.path);
+      const contents = readFileSync(file, "utf8");
+      for (let index = start; index < end; index++) {
+        const suffix = String(index).padStart(4, "0");
+        const id = `${template.id}${suffix}`;
+        const title = `轨道 ${suffix}`;
+        writeFileSync(
+          path.join(path.dirname(file), `${title}--${id}.md`),
+          contents.replaceAll(template.id, id).replace(template.title, title),
+        );
+      }
+    }
+  });
+}
+
 export async function createScaleVault(
   root: string,
   o: ScaleOptions = {},
