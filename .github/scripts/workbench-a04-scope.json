@@ -1,0 +1,758 @@
+{
+  "status": "BOUND-REVIEWED",
+  "qualityInventoryReviewed": true,
+  "branch": "qa/workbench-delivery-a04-source-qualification-r2-20261226",
+  "referenceProduct": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+  "productSource": "417217ea36957391298168091a2be37808740374",
+  "productTree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
+  "productParents": [
+    "04a4ac16ab2741c6328f500d3964b06e83e9547d"
+  ],
+  "sourceTips": [
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+    "20e33cb2d80869c573434f728a80d7e34a42cf36",
+    "7302c13c05ac81add81224cee6ce52109ec2e600",
+    "2dbbeb00514f9c5f19bceaa469a63fa4d6340c1e",
+    "722da1573787f48dea225f1a2dbe8974bfaf0b78",
+    "c5dd4c08b3c0015beb88bd503a6ca6e42a38dbb2",
+    "becd74889d982b352d3683c7f5b945daa61f6c99",
+    "59cc836dc166691d28c1680dc38f4459dd849e20",
+    "04a4ac16ab2741c6328f500d3964b06e83e9547d"
+  ],
+  "sourceBlobs": {
+    ".github/workflows/ci.yml": "8d72fd52fac7d2d274ab4f22f4c572319b6d395c",
+    ".node-version": "a45fd52cc5891570d6299fab38643103c3955474",
+    ".oxfmtrc.json": "c1c8eef87c198d79192790827809fc04a5042093",
+    "apps/desktop/package.json": "11d35252f6b6475d459a74979958b827341b811a",
+    "apps/desktop/test/fixtures/editor-lint-consumer.mjs": "e5079460c120fbe88fd4e3d2f1ad5f77208e5282",
+    "apps/desktop/test/fixtures/notice-presentation-owners.mjs": "a943644596935302a2dc5bcf43150d03b2d8844f",
+    "apps/engine/test/fixtures/plugin-preferences.ts": "844a3764a263108cff950154dc64028119026b3d",
+    "apps/web/package.json": "f7cc281be2b584c5603cf9ee7e0879e32aa6315d",
+    "oxlint.json": "ae1f2aca42402f7d0d09cb951123b2b28c0dc9e4",
+    "package.json": "18cf6aa683f496566beaa4d6498dbe0639375399",
+    "packages/editor/test/fixtures/source-view-ownership.mjs": "fa1977a4954b89eb8b259d4f20da534c1c1cff60",
+    "packages/workbench-app/src/builtin-ui-manifest-contract.ts": "bf81489365b088ce348bc44834eb1e3491258135",
+    "packages/workbench-app/src/builtin-ui-registry.ts": "b307b2e5c76e3ff8218f2eab3212d9160da32dad",
+    "packages/workbench-app/test/builtin-ui-manifest-contract.test.ts": "d220e40d8e05a77bf9b6b3a20b3f475c90401d38",
+    "playwright.config.ts": "540f033d8e5598e2b99a241d293b1a7d55269a3a",
+    "plugins/homecli/src/ui/HomecliModule.tsx": "05a7ee8e174d111a30aea37c3dfaa14d7332c745",
+    "plugins/homecli/test/fixtures/codex-receipts-provider.cjs": "b8c006da29c6bb0c79062b7ac9957253a5b0ba93",
+    "plugins/mail/package.json": "a00a025083114f910ac63a7e49d451f28945e779",
+    "plugins/mail/src/engine/message-cache-descriptors.ts": "3991b131226fc8a0602c4885f55ea547bf35da35",
+    "plugins/mail/src/engine/message-cache-mutations.ts": "ccc148475c30f2e5d0946c3e8b998a6c45a605e7",
+    "plugins/mail/src/engine/message-cache-readers.ts": "840562a042b93a8b4712c0f5ce64d463c74f0e60",
+    "plugins/mail/src/engine/message-cache-record.ts": "fcbe92cb302b30cfafcef9a92360b5c1116d8a3a",
+    "plugins/mail/src/engine/message-cache-store.ts": "502288464249bf7b030c30dbfe68964ef746c77b",
+    "plugins/mail/src/engine/message-cache.ts": "2ef18488a696729ab593496b4d9545205adf7196",
+    "plugins/mail/test/account-dialog.test.tsx": "9224c88465889c26c89b2f8b465127ce095ea4b5",
+    "plugins/mail/test/accounts-engine.test.ts": "b3551ae0a51d6bfc99b87b0bdeab7b4749d98746",
+    "plugins/mail/test/accounts.test.ts": "95cd712442fd59082d88b6e2c6a133da2e4f47b5",
+    "plugins/mail/test/ai-selection-engine.test.ts": "cfda77dc8090bba6706beafa95d98fd497274c75",
+    "plugins/mail/test/ai-settings-engine.test.ts": "b5e98fa383c8647fdac61bf2d1538758e6172413",
+    "plugins/mail/test/automation-schedule.test.ts": "bf53942ac3a57e88400196ca3b3063847cddcc1d",
+    "plugins/mail/test/composer-attachments.test.tsx": "c481c7dcbc496efeadae5760e92b0f96c7258975",
+    "plugins/mail/test/conversations-engine.test.ts": "495b63d405cfa9bc04929fad99c85d3968bec678",
+    "plugins/mail/test/draft-attachments-engine.test.ts": "9aacb243c22d3ceb546ade05d158e64f9962b32a",
+    "plugins/mail/test/drafts-engine.test.ts": "e395bdc4762e940a5bcdb2531564cc783319f6cc",
+    "plugins/mail/test/fixtures/ai.ts": "1e328061cdc194d0d2977fbdeea8d00ae421827b",
+    "plugins/mail/test/fixtures/cache-crash-fixture.ts": "ed9aa76c8994e724f813f7f22a32af6953f287cf",
+    "plugins/mail/test/fixtures/crash-mail-cache.mjs": "b2fe234d8e224fb543642cd8a949845cb2cc2174",
+    "plugins/mail/test/fixtures/engine.ts": "ec5f6529b844e8479d72d09e72e8fe20817ea504",
+    "plugins/mail/test/fixtures/gmail.ts": "51118d6f86fe69ff6ef99c72ab08667ab137611b",
+    "plugins/mail/test/fixtures/graph.ts": "5843aee92ef269b4d1e2c32414575d17b238a8ce",
+    "plugins/mail/test/fixtures/imap.ts": "faec1b8acfbfa7962c66c2a313f35de3c765f792",
+    "plugins/mail/test/fixtures/loopback-cert.pem": "56cea945deb06d106dcc72f5093af748cf20ed3e",
+    "plugins/mail/test/fixtures/loopback-key.pem": "12c4f9b58335d3304fd924f4cf6f455aa7026155",
+    "plugins/mail/test/fixtures/rich-message.ts": "e54806eb24a8d99d8ef8c5fa96605d30117bf468",
+    "plugins/mail/test/fixtures/smtp.ts": "ed665fc4d415f3fe9cded4f57e7dd307218f9fea",
+    "plugins/mail/test/fixtures/vault-write.ts": "79d0830b4d13f2a8b5d586c9137664e07b42e808",
+    "plugins/mail/test/fixtures/web-oauth.ts": "92a081d22a698491918b31151338da6de1f42f14",
+    "plugins/mail/test/mail-day-window.test.tsx": "271e689c8474efa351b5a6869a81a51f1b5c53c6",
+    "plugins/mail/test/mail-module-architecture.test.ts": "6c2a2d6e994e7182df117a387dd1bc58456df655",
+    "plugins/mail/test/mail-native-launch-ownership.test.ts": "5ad4ca1cb774ea6c42e30e5e88b7e6560026307e",
+    "plugins/mail/test/message-cache-owners.test.ts": "63a362e4a2ef095d61e802672c3f365abd984b15",
+    "plugins/mail/test/messages-engine.test.ts": "a6b6f57708ca4f1daf039334357f23a56d6325d4",
+    "plugins/mail/test/motion-adoption.test.tsx": "a549ba2ad60dd26efcf94aed5da63841c73d93e9",
+    "plugins/mail/test/oauth-catalog.test.ts": "3a6c1390c0156aea629d4890a13481e20e38ed38",
+    "plugins/mail/test/oauth-engine.test.ts": "5e28ab03baf3484edb636e34ba3baf0f3cc6a3ef",
+    "plugins/mail/test/outbox-engine.test.ts": "8f184126f995c59698bc11117129777f60c2754c",
+    "plugins/mail/test/pane-save.test.tsx": "333f495ace3c279b0d0139b0b734e028a4dd66a4",
+    "plugins/mail/test/remote-images.test.ts": "d40cb14fb797e83f47beb47826f436a2503716a1",
+    "plugins/mail/test/restartable-lifecycle.test.ts": "9c893be74a4c32a4f38348a72850253954679740",
+    "plugins/mail/test/search-command.test.ts": "0cc35609f31a8eab5118de9cfe70d52b07f50889",
+    "plugins/mail/test/search-dialog.test.tsx": "e71022117b79237c8968fe198aededce02a8cb62",
+    "plugins/mail/test/storage-mail-process-crash.test.ts": "550eb89998b7d86cfbf370056d5c2e7e9991987a",
+    "plugins/mail/test/sync-engine.test.ts": "e3ea7856367bfa5651e3711d0b6f9c090dca05e2",
+    "plugins/mail/test/tool-exposure.test.ts": "7f5b0bb1d95e3a8fa34ec10403a2c0bf17fe054a",
+    "plugins/mail/test/tool-intents.test.ts": "a031a929cbb3e3301927cc14c740b16ad6efcb71",
+    "plugins/mail/test/web-draft-attachments.engine.test.ts": "0cacde75bf80cd06df101d815aa1b36a64c921f2",
+    "plugins/mail/test/web-oauth-callback.test.ts": "b57facee41e9f2a96678750a3718754b809fe167",
+    "plugins/mail/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/mail/tsconfig.json": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+    "plugins/mail/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "pnpm-lock.yaml": "baca2f0fdab0353128e782452b0ca0ee78340149",
+    "pnpm-workspace.yaml": "94a23e55d83c369a5efb8b43e51a07320b820fb7",
+    "scripts/check-plugin-manifests.mjs": "6b767295fb97cd320c5d4a12cc9bd34f89726fa6",
+    "tests/e2e/helpers/core-cleanup.ts": "5ac947dc2a2226005035766afe55f24e1eb7cccc",
+    "tests/e2e/helpers/launch.ts": "4d81e9e39821f376685b3856eaf5af2ddde491a1",
+    "tests/e2e/helpers/owned-desktop-close.ts": "b37319a635d83cdb2477e3af8841542d0d9b933c",
+    "tests/e2e/helpers/owned-restartable-fixture.ts": "20b5b51fce5fe01b20c0ec0bda9730603f348143",
+    "tests/e2e/helpers/public-workbench.ts": "07c0758f9779396611570e443e929019fad281f7",
+    "tests/e2e/knowledge/session-slow-bridge.ts": "46ff8827816f91aa6d95b7a55723488ff2c5e2c2",
+    "tests/e2e/workflows/mail.spec.ts": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+    "tests/fixtures/owned-crash.ts": "aec7d82fca8a41281b78cfe282794a77e821b3f2",
+    "tests/perf/scale-baseline-run.mjs": "c03d7878808ca2da96c2bd946f6698674ac77615",
+    "tsconfig.base.json": "adf27a7ab285e80fb863e436d3f00dec05c1654a",
+    "tsconfig.json": "f894f91af253c6666cbbd8e89d4993f574fe663f",
+    "vitest.config.ts": "bd43fe5b766a7dbcc84bd61979f5a817962e737c",
+    "vitest.workspace.ts": "d8fabb382a939a9625f45da8f952070bfeade20d"
+  },
+  "e2eAdditions": {
+    "tests/e2e/workflows/mail-owned-fixtures.spec.ts": "1eac7216b49a48b38780f400ae338c0bfbb990ea120288a6c733a5eac3d27a18"
+  },
+  "groups": {
+    "mail-ordinary": {
+      "kind": "vitest",
+      "files": [
+        "plugins/mail/test/account-dialog.test.tsx",
+        "plugins/mail/test/accounts-engine.test.ts",
+        "plugins/mail/test/accounts.test.ts",
+        "plugins/mail/test/ai-selection-engine.test.ts",
+        "plugins/mail/test/ai-settings-engine.test.ts",
+        "plugins/mail/test/automation-schedule.test.ts",
+        "plugins/mail/test/composer-attachments.test.tsx",
+        "plugins/mail/test/conversations-engine.test.ts",
+        "plugins/mail/test/draft-attachments-engine.test.ts",
+        "plugins/mail/test/drafts-engine.test.ts",
+        "plugins/mail/test/mail-day-window.test.tsx",
+        "plugins/mail/test/mail-module-architecture.test.ts",
+        "plugins/mail/test/messages-engine.test.ts",
+        "plugins/mail/test/motion-adoption.test.tsx",
+        "plugins/mail/test/oauth-catalog.test.ts",
+        "plugins/mail/test/oauth-engine.test.ts",
+        "plugins/mail/test/outbox-engine.test.ts",
+        "plugins/mail/test/pane-save.test.tsx",
+        "plugins/mail/test/remote-images.test.ts",
+        "plugins/mail/test/search-command.test.ts",
+        "plugins/mail/test/search-dialog.test.tsx",
+        "plugins/mail/test/storage-mail-process-crash.test.ts",
+        "plugins/mail/test/sync-engine.test.ts",
+        "plugins/mail/test/tool-exposure.test.ts",
+        "plugins/mail/test/tool-intents.test.ts",
+        "plugins/mail/test/web-draft-attachments.engine.test.ts",
+        "plugins/mail/test/web-oauth-callback.test.ts",
+        "plugins/mail/test/message-cache-owners.test.ts"
+      ],
+      "hosts": [
+        "linux",
+        "win32"
+      ],
+      "seconds": 2700,
+      "static_exact_counts": {
+        "plugins/mail/test/account-dialog.test.tsx": 23,
+        "plugins/mail/test/accounts-engine.test.ts": 2,
+        "plugins/mail/test/accounts.test.ts": 22,
+        "plugins/mail/test/ai-selection-engine.test.ts": 1,
+        "plugins/mail/test/ai-settings-engine.test.ts": 1,
+        "plugins/mail/test/automation-schedule.test.ts": 3,
+        "plugins/mail/test/composer-attachments.test.tsx": 17,
+        "plugins/mail/test/conversations-engine.test.ts": 7,
+        "plugins/mail/test/draft-attachments-engine.test.ts": 8,
+        "plugins/mail/test/drafts-engine.test.ts": 2,
+        "plugins/mail/test/mail-day-window.test.tsx": 1,
+        "plugins/mail/test/mail-module-architecture.test.ts": 2,
+        "plugins/mail/test/messages-engine.test.ts": 5,
+        "plugins/mail/test/motion-adoption.test.tsx": 7,
+        "plugins/mail/test/oauth-catalog.test.ts": 1,
+        "plugins/mail/test/oauth-engine.test.ts": 16,
+        "plugins/mail/test/outbox-engine.test.ts": 21,
+        "plugins/mail/test/pane-save.test.tsx": 29,
+        "plugins/mail/test/remote-images.test.ts": 2,
+        "plugins/mail/test/search-command.test.ts": 2,
+        "plugins/mail/test/search-dialog.test.tsx": 7,
+        "plugins/mail/test/storage-mail-process-crash.test.ts": 2,
+        "plugins/mail/test/sync-engine.test.ts": 2,
+        "plugins/mail/test/tool-exposure.test.ts": 5,
+        "plugins/mail/test/tool-intents.test.ts": 2,
+        "plugins/mail/test/web-draft-attachments.engine.test.ts": 7,
+        "plugins/mail/test/web-oauth-callback.test.ts": 2,
+        "plugins/mail/test/message-cache-owners.test.ts": 2
+      },
+      "allowedSkips": []
+    },
+    "owned-fixture-controls": {
+      "kind": "vitest",
+      "files": [
+        "plugins/mail/test/mail-native-launch-ownership.test.ts",
+        "plugins/mail/test/restartable-lifecycle.test.ts"
+      ],
+      "hosts": [
+        "linux",
+        "win32"
+      ],
+      "seconds": 360,
+      "static_exact_counts": {
+        "plugins/mail/test/mail-native-launch-ownership.test.ts": 1,
+        "plugins/mail/test/restartable-lifecycle.test.ts": 9
+      },
+      "allowedSkips": []
+    },
+    "mail-coexist": {
+      "kind": "playwright",
+      "files": [
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+      ],
+      "hosts": [
+        "linux",
+        "win32"
+      ],
+      "seconds": 360,
+      "titles": {
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts": [
+          "Mail 同宿两个私有桌面夹具，停放及重开原 Vault 不影响另一正在工作的夹具"
+        ]
+      },
+      "allowedSkipsByHost": {
+        "linux": [],
+        "win32": []
+      }
+    },
+    "mail-original": {
+      "kind": "playwright",
+      "files": [
+        "tests/e2e/workflows/mail.spec.ts"
+      ],
+      "hosts": [
+        "linux",
+        "win32"
+      ],
+      "seconds": 4500,
+      "titles": {
+        "tests/e2e/workflows/mail.spec.ts": [
+          "Web 邮件往来按接受者分组，逐地址显示结果并回到原投递记录",
+          "富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次",
+          "IMAP 大信仅缓存摘要，断网保留占位并可重试下载完整正文",
+          "工作台手动同步触发 Graph 降权后继续读取并停用该邮箱的发信入口",
+          "写信拦截无效地址，取消后保留编辑且仅确认一次才投递至本机 Graph",
+          "Graph 发件箱在只接收期间停用重试，恢复发信后可重试原收件人",
+          "工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱的已读标记",
+          "桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
+          "桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒绝则停止",
+          "邮件无账户时显示单一空态，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件",
+          "添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，关闭不留账号，保存只新增一个邮箱",
+          "邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄屏返回保留焦点",
+          "缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮箱可修复认证",
+          "邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值",
+          "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+          "邮件分栏写入失败保留原值供重试，关闭资料库等重试和下一笔保存",
+          "新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
+          "A21 邮件搜索可见健康六十秒不轮询，新信事件更新实际缓存搜索",
+          "工作台命令从首页打开邮件缓存搜索并交接焦点",
+          "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+          "桌面邮件用原生选择结果导入受管附件，重开草稿后可移除",
+          "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+          "邮件阅读按单封放行图片，原文和切换邮件保持默认屏蔽",
+          "工作台切换账号时取消正在等待 Graph 的手动同步",
+          "工作台关闭邮件标签时取消正在等待 Graph 的手动同步"
+        ]
+      },
+      "allowedSkipsByHost": {
+        "linux": [],
+        "win32": []
+      }
+    }
+  },
+  "qualityCommands": [
+    {
+      "name": "format",
+      "args": [
+        "pnpm",
+        "exec",
+        "oxfmt",
+        "--check",
+        "plugins/mail/src/engine/message-cache-descriptors.ts",
+        "plugins/mail/src/engine/message-cache-mutations.ts",
+        "plugins/mail/src/engine/message-cache-readers.ts",
+        "plugins/mail/src/engine/message-cache-record.ts",
+        "plugins/mail/src/engine/message-cache-store.ts",
+        "plugins/mail/src/engine/message-cache.ts",
+        "plugins/mail/test/mail-native-launch-ownership.test.ts",
+        "plugins/mail/test/message-cache-owners.test.ts",
+        "plugins/mail/test/restartable-lifecycle.test.ts",
+        "tests/e2e/helpers/launch.ts",
+        "tests/e2e/helpers/owned-restartable-fixture.ts",
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+        "tests/e2e/workflows/mail.spec.ts"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "lint",
+      "args": [
+        "pnpm",
+        "exec",
+        "oxlint",
+        "-c",
+        "oxlint.json",
+        "plugins/mail/src/engine/message-cache-descriptors.ts",
+        "plugins/mail/src/engine/message-cache-mutations.ts",
+        "plugins/mail/src/engine/message-cache-readers.ts",
+        "plugins/mail/src/engine/message-cache-record.ts",
+        "plugins/mail/src/engine/message-cache-store.ts",
+        "plugins/mail/src/engine/message-cache.ts",
+        "plugins/mail/test/mail-native-launch-ownership.test.ts",
+        "plugins/mail/test/message-cache-owners.test.ts",
+        "plugins/mail/test/restartable-lifecycle.test.ts",
+        "tests/e2e/helpers/launch.ts",
+        "tests/e2e/helpers/owned-restartable-fixture.ts",
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+        "tests/e2e/workflows/mail.spec.ts"
+      ],
+      "seconds": 900
+    },
+    {
+      "name": "vendor-types",
+      "args": [
+        "pnpm",
+        "--workspace-concurrency=1",
+        "--filter",
+        "./vendor/*",
+        "run",
+        "build:types"
+      ],
+      "seconds": 900
+    },
+    {
+      "name": "types-root",
+      "args": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--noEmit",
+        "--pretty",
+        "false",
+        "--project",
+        "tsconfig.json"
+      ],
+      "seconds": 1800,
+      "needs": [
+        "vendor-types"
+      ]
+    },
+    {
+      "name": "types-mail",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-mail",
+        "run",
+        "typecheck"
+      ],
+      "seconds": 900,
+      "needs": [
+        "vendor-types"
+      ],
+      "workspace": "plugins/mail"
+    },
+    {
+      "name": "types-mail-engine",
+      "args": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--noEmit",
+        "--pretty",
+        "false",
+        "--project",
+        "plugins/mail/tsconfig.engine.json"
+      ],
+      "seconds": 900,
+      "needs": [
+        "vendor-types"
+      ]
+    },
+    {
+      "name": "types-mail-ui",
+      "args": [
+        "pnpm",
+        "exec",
+        "tsc",
+        "--noEmit",
+        "--pretty",
+        "false",
+        "--project",
+        "plugins/mail/tsconfig.ui.json"
+      ],
+      "seconds": 900,
+      "needs": [
+        "vendor-types"
+      ]
+    }
+  ],
+  "changedSources": {
+    "plugins/mail/src/engine/message-cache-descriptors.ts": {
+      "blob": "3991b131226fc8a0602c4885f55ea547bf35da35",
+      "sha256": "ad1c6154c3a972386d02c0983a58610bbe4272bae471c9f4e52bc8553f983758",
+      "bytes": 7725,
+      "LF": 222
+    },
+    "plugins/mail/src/engine/message-cache-mutations.ts": {
+      "blob": "ccc148475c30f2e5d0946c3e8b998a6c45a605e7",
+      "sha256": "e26557b67e45d752b4daab25d324892ccf92f3eadd0c784fd45eb45f43391aad",
+      "bytes": 9352,
+      "LF": 207
+    },
+    "plugins/mail/src/engine/message-cache-readers.ts": {
+      "blob": "840562a042b93a8b4712c0f5ce64d463c74f0e60",
+      "sha256": "1267c82a6d51a30e5384d9e1d6d6156565d31094c7969e42035837aac32a78be",
+      "bytes": 9435,
+      "LF": 201
+    },
+    "plugins/mail/src/engine/message-cache-record.ts": {
+      "blob": "fcbe92cb302b30cfafcef9a92360b5c1116d8a3a",
+      "sha256": "f312ac2ad24f003eac0ad1a4f27b3951b4700d68d6ef6635b377c92bde66f2e5",
+      "bytes": 8758,
+      "LF": 206
+    },
+    "plugins/mail/src/engine/message-cache-store.ts": {
+      "blob": "502288464249bf7b030c30dbfe68964ef746c77b",
+      "sha256": "eba472c3874c901fa52efaddd7f6951c1d40726186743e5a5e7c6a46532c7c30",
+      "bytes": 13221,
+      "LF": 324
+    },
+    "plugins/mail/src/engine/message-cache.ts": {
+      "blob": "2ef18488a696729ab593496b4d9545205adf7196",
+      "sha256": "39473cdd858721b0f811d6de17be282ae0da1eca2ee9a94ffe20859bf3e0c621",
+      "bytes": 35784,
+      "LF": 887
+    },
+    "plugins/mail/test/mail-native-launch-ownership.test.ts": {
+      "blob": "5ad4ca1cb774ea6c42e30e5e88b7e6560026307e",
+      "sha256": "edee20aca18cec3b75f88c7b549aefe0fd1b542812006b4cd72ba22f603b92dd",
+      "bytes": 634,
+      "LF": 11
+    },
+    "plugins/mail/test/message-cache-owners.test.ts": {
+      "blob": "63a362e4a2ef095d61e802672c3f365abd984b15",
+      "sha256": "e185f983240a728932b0ec0ce5df618110ce834487b7bf532052e5dd9512efa1",
+      "bytes": 10616,
+      "LF": 224
+    },
+    "plugins/mail/test/restartable-lifecycle.test.ts": {
+      "blob": "9c893be74a4c32a4f38348a72850253954679740",
+      "sha256": "01ed7b4c223325111f01d5c0ba25d1b84f5093acb2cbac8b56596978cc3ce578",
+      "bytes": 7367,
+      "LF": 172
+    },
+    "tests/e2e/helpers/launch.ts": {
+      "blob": "4d81e9e39821f376685b3856eaf5af2ddde491a1",
+      "sha256": "0d1ee171a532dbfe8490c1c24a554e41488c3f877d6c44e2f78960610020ce84",
+      "bytes": 16713,
+      "LF": 392
+    },
+    "tests/e2e/helpers/owned-restartable-fixture.ts": {
+      "blob": "20b5b51fce5fe01b20c0ec0bda9730603f348143",
+      "sha256": "130ee22b452e37fabbd9a1f2a58dd0d357e4995e7dc84a73276052fbe66fa0db",
+      "bytes": 4242,
+      "LF": 107
+    },
+    "tests/e2e/workflows/mail-owned-fixtures.spec.ts": {
+      "blob": "8cca2cfeefb910f0be6689d932275435a1a75623",
+      "sha256": "1eac7216b49a48b38780f400ae338c0bfbb990ea120288a6c733a5eac3d27a18",
+      "bytes": 3305,
+      "LF": 60
+    },
+    "tests/e2e/workflows/mail.spec.ts": {
+      "blob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+      "sha256": "e4dac8cd24e9f444e6e4793018aa72573f05f44a712a6610362b90c6832cda30",
+      "bytes": 105608,
+      "LF": 2182
+    }
+  },
+  "composition": {
+    "base": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+    "merged": "c5dd4c08b3c0015beb88bd503a6ca6e42a38dbb2",
+    "mergedTree": "faf3e384154e25415e6a3b76223a453af91390b0",
+    "orderedParents": [
+      "2dbbeb00514f9c5f19bceaa469a63fa4d6340c1e",
+      "722da1573787f48dea225f1a2dbe8974bfaf0b78"
+    ],
+    "testFirstParents": [
+      "20e33cb2d80869c573434f728a80d7e34a42cf36",
+      "7302c13c05ac81add81224cee6ce52109ec2e600"
+    ],
+    "mailPaths": [
+      "plugins/mail/src/engine/message-cache-descriptors.ts",
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-record.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts"
+    ],
+    "nativePaths": [
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/mail-native-launch-ownership.test.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/helpers/restartable-lifecycle.test.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+      "tests/e2e/workflows/mail.spec.ts"
+    ],
+    "moves": [
+      "plugins/mail/test/mail-native-launch-ownership.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/mail-native-launch-ownership.test.ts",
+      "tests/e2e/helpers/restartable-lifecycle.test.ts"
+    ]
+  },
+  "expectedCounts": {
+    "ordinaryOriginal": 199,
+    "ordinaryNewCacheOwners": 2,
+    "ownedFixtureControls": 10,
+    "nativeOriginal": 25,
+    "nativeIndependentCoexistence": 1,
+    "skipped": 0,
+    "totalActual": 237,
+    "ordinaryOnlyActual": 211,
+    "nativeThisRun": 0
+  },
+  "ticketLabels": {
+    "unit-mail-ordinary": [
+      "A04",
+      "A21"
+    ],
+    "unit-owned-fixture-controls": [
+      "A04",
+      "A23"
+    ],
+    "browser-mail-coexist": [
+      "A04"
+    ],
+    "browser-mail-original": [
+      "A04",
+      "A21"
+    ],
+    "format": [
+      "A23-scoped-mail-source-only"
+    ],
+    "lint": [
+      "A23-scoped-mail-source-only"
+    ],
+    "vendor-types": [
+      "A23-scoped-mail-source-only"
+    ],
+    "types-root": [
+      "A23-scoped-mail-source-only"
+    ],
+    "types-mail": [
+      "A23-scoped-mail-source-only"
+    ],
+    "types-mail-engine": [
+      "A23-scoped-mail-source-only"
+    ],
+    "types-mail-ui": [
+      "A23-scoped-mail-source-only"
+    ]
+  },
+  "hostNotes": {
+    "linux": "Single real hosted Linux source-format/lint/type + 201+10 ordinary. Original native groups not run, even if all source/ordinary pass.",
+    "win32": "No Windows execution in this source qualification; original #576 red preserved."
+  },
+  "note": "Prospective one-host source + ordinary qualification only. Old native 25+1 inventory retained for a later true frozen-source two-host run; no native launch or packaging in this job.",
+  "previousOfficialProduct": "79163c6d1e267bd68b934fa502fc456e6189023b",
+  "wrapperSha256": "4750cb89e2a3f9a40e9ab60d8359972ee7abe3de7c65327a2ac05ddbbe17147e",
+  "sourceOnly": true,
+  "sourceQualification": {
+    "baseMail": "becd74889d982b352d3683c7f5b945daa61f6c99",
+    "baseMailTree": "84a2c816ce2e3390ed0fecc5cf55be64c8615545",
+    "a23Product": "59cc836dc166691d28c1680dc38f4459dd849e20",
+    "a23Tree": "293530a8ce292253fbfd141bfe7947b8d896b3a7",
+    "merge": "04a4ac16ab2741c6328f500d3964b06e83e9547d",
+    "mergeTree": "e6b35af01393a04bedc419152a2c5e3fefad7785",
+    "mergeParents": [
+      "becd74889d982b352d3683c7f5b945daa61f6c99",
+      "59cc836dc166691d28c1680dc38f4459dd849e20"
+    ],
+    "cleanupPath": "plugins/mail/test/message-cache-owners.test.ts",
+    "a23Paths": {
+      "apps/desktop/test/fixtures/editor-lint-consumer.mjs": {
+        "blob": "e5079460c120fbe88fd4e3d2f1ad5f77208e5282",
+        "sha256": "780a5a247c1d9974bc2d5ec47d8cf338d87675551551c3c1683decc60b4286bd",
+        "bytes": 6011,
+        "LF": 136
+      },
+      "apps/desktop/test/fixtures/notice-presentation-owners.mjs": {
+        "blob": "a943644596935302a2dc5bcf43150d03b2d8844f",
+        "sha256": "eaf69f2720c8ddae5b0265bf01e7fe52a709d1f94dc07de6ca8324a964a689a7",
+        "bytes": 6315,
+        "LF": 164
+      },
+      "packages/editor/test/fixtures/source-view-ownership.mjs": {
+        "blob": "fa1977a4954b89eb8b259d4f20da534c1c1cff60",
+        "sha256": "610c42f00e39eb3cb28d9a1f0c3c994f05896dadbb6a69c3ff157a534f309bc2",
+        "bytes": 3287,
+        "LF": 91
+      },
+      "packages/workbench-app/src/builtin-ui-manifest-contract.ts": {
+        "blob": "bf81489365b088ce348bc44834eb1e3491258135",
+        "sha256": "0a218db69c64cdecccd6dd5bef05b16294a75f8b4bf0e11798ba3e967e3b7793",
+        "bytes": 1214,
+        "LF": 27
+      },
+      "packages/workbench-app/src/builtin-ui-registry.ts": {
+        "blob": "b307b2e5c76e3ff8218f2eab3212d9160da32dad",
+        "sha256": "f20ccc1cd7d4118b1d9980861e47d847152e3ce1dfb622799f60f6d168cdb78f",
+        "bytes": 19367,
+        "LF": 486
+      },
+      "packages/workbench-app/test/builtin-ui-manifest-contract.test.ts": {
+        "blob": "d220e40d8e05a77bf9b6b3a20b3f475c90401d38",
+        "sha256": "2d7bd000396da0d0c5bcb6f560dcf49b6856a6602042f9909fdaa9c669ab8b23",
+        "bytes": 2872,
+        "LF": 53
+      },
+      "plugins/homecli/src/ui/HomecliModule.tsx": {
+        "blob": "05a7ee8e174d111a30aea37c3dfaa14d7332c745",
+        "sha256": "68b4e82c38c6df2da58720eba29749cbfa226d6306f82046811c671004378a03",
+        "bytes": 154637,
+        "LF": 3737
+      },
+      "plugins/homecli/test/fixtures/codex-receipts-provider.cjs": {
+        "blob": "b8c006da29c6bb0c79062b7ac9957253a5b0ba93",
+        "sha256": "595d4a8c642cd61f3683753da722d7ba9664d738974cd90b5907958c3fef1f61",
+        "bytes": 11422,
+        "LF": 270
+      },
+      "scripts/check-plugin-manifests.mjs": {
+        "blob": "6b767295fb97cd320c5d4a12cc9bd34f89726fa6",
+        "sha256": "d8dfc01b2e51fc35ce2a4bd00363c736220943938b8fb70758ee037fb4610de8",
+        "bytes": 29927,
+        "LF": 645
+      },
+      "tests/perf/scale-baseline-run.mjs": {
+        "blob": "c03d7878808ca2da96c2bd946f6698674ac77615",
+        "sha256": "2f180a0174fbe76b1a241fa708baa7268e2068171470c31140f7f70cc1721877",
+        "bytes": 11352,
+        "LF": 305
+      }
+    },
+    "formatSupplyPaths": [
+      "plugins/mail/src/engine/message-cache-mutations.ts",
+      "plugins/mail/src/engine/message-cache-readers.ts",
+      "plugins/mail/src/engine/message-cache-store.ts",
+      "plugins/mail/src/engine/message-cache.ts",
+      "plugins/mail/test/message-cache-owners.test.ts",
+      "plugins/mail/test/restartable-lifecycle.test.ts",
+      "tests/e2e/helpers/launch.ts",
+      "tests/e2e/helpers/owned-restartable-fixture.ts",
+      "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+    ],
+    "oxfmtVersion": "0.78.0",
+    "previousOfficial": [
+      {
+        "platform": "win32",
+        "archive": "official-17865414397.zip",
+        "bytes": 35308,
+        "sha256": "276d3fa36aa78d85fdf20ef601df32758325f8cf0bd6f345973e4af368d0b593",
+        "rootExit": 134,
+        "drained": true,
+        "samples": 19,
+        "minAvailableGiB": 8.333061218261719,
+        "visibleOomUnchanged": true,
+        "diskQualifiedAll": true,
+        "failedFormat": [
+          "plugins/mail/src/engine/message-cache-mutations.ts",
+          "plugins/mail/src/engine/message-cache-readers.ts",
+          "plugins/mail/src/engine/message-cache-store.ts",
+          "plugins/mail/src/engine/message-cache.ts",
+          "plugins/mail/test/message-cache-owners.test.ts",
+          "plugins/mail/test/restartable-lifecycle.test.ts",
+          "tests/e2e/helpers/launch.ts",
+          "tests/e2e/helpers/owned-restartable-fixture.ts",
+          "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+        ],
+        "lint": [
+          "eslint(no-unsafe-finally)"
+        ],
+        "actualOrdinary": 0,
+        "actualNative": 0
+      },
+      {
+        "platform": "linux",
+        "archive": "official-17866308522.zip",
+        "bytes": 38612,
+        "sha256": "54a65f965abcf6afaeaa1aee929e6af36672951d8f0dc26027467c27f5e91877",
+        "rootExit": 134,
+        "drained": true,
+        "samples": 29,
+        "minAvailableGiB": 9.904808044433594,
+        "visibleOomUnchanged": true,
+        "diskQualifiedAll": true,
+        "failedFormat": [
+          "plugins/mail/src/engine/message-cache-mutations.ts",
+          "plugins/mail/src/engine/message-cache-readers.ts",
+          "plugins/mail/src/engine/message-cache-store.ts",
+          "plugins/mail/src/engine/message-cache.ts",
+          "plugins/mail/test/message-cache-owners.test.ts",
+          "plugins/mail/test/restartable-lifecycle.test.ts",
+          "tests/e2e/helpers/launch.ts",
+          "tests/e2e/helpers/owned-restartable-fixture.ts",
+          "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+        ],
+        "lint": [
+          "eslint(no-unsafe-finally)"
+        ],
+        "actualOrdinary": 0,
+        "actualNative": 0
+      }
+    ]
+  },
+  "phaseOne": [
+    {
+      "name": "check-controller",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-platform-probes.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "check-runner",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-a04-run.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "check-admission",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-admission.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "controls",
+      "args": [
+        "node",
+        "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
+        ".github/scripts/workbench-a04-source-controls.test.mjs"
+      ],
+      "seconds": 60
+    }
+  ],
+  "controlTitles": [
+    "exact nine-path canonical supply admission",
+    "actual ordinary two-group parser preserves strict membership and zero skips"
+  ],
+  "controlFile": {
+    "file": ".github/scripts/workbench-a04-source-controls.test.mjs",
+    "sha256": "699c74978ddc4c381f2ed1e68e5525f3d85afff6ff4a38a79fcfee0941486e84"
+  }
+}
