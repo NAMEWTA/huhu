@@ -34,9 +34,17 @@ export interface RichEditorPort extends EditorPort {
   onCompositionSettled(listener: () => void): () => void;
 }
 
+/** The exact mounted editor that opened an asset, not a later DOM lookup. */
+export interface EditorAssetOpenOrigin {
+  readonly target: HTMLElement;
+  isCurrent(): boolean;
+  /** Synchronize focus and the editor's current model selection in the caller's close transaction. */
+  restoreFocus(): boolean;
+}
+
 export interface EditorAssetActions {
   resolve(path: string, kind: "asset" | "wiki-link" | "image"): string | null;
-  open(path: string): void;
+  open(path: string, origin?: EditorAssetOpenOrigin): void;
   reveal(path: string): void;
   copy(path: string): void;
 }

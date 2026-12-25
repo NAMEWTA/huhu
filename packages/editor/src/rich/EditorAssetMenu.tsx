@@ -9,9 +9,17 @@ import { getEditorForDoc } from "@/editor/active-editor";
 import { classifyContextMenuTarget } from "@/editor/plugins/asset-context-menu";
 import { getEditorView } from "@/editor/utils/get-editor-view";
 
+/** The exact mounted editor that opened an asset, not a later DOM lookup. */
+export interface EditorAssetOpenOrigin {
+  readonly target: HTMLElement;
+  isCurrent(): boolean;
+  /** Synchronize focus and the editor's current model selection in the caller's close transaction. */
+  restoreFocus(): boolean;
+}
+
 export interface EditorAssetActions {
   resolve(path: string, kind: "asset" | "wiki-link" | "image"): string | null;
-  open(path: string): void;
+  open(path: string, origin?: EditorAssetOpenOrigin): void;
   reveal(path: string): void;
   copy(path: string): void;
 }
@@ -21,6 +29,7 @@ interface MenuTarget {
   x: number;
   y: number;
   returnFocus: HTMLElement;
+  origin?: EditorAssetOpenOrigin;
 }
 
 export function EditorAssetMenu({
@@ -46,7 +55,48 @@ export function EditorAssetMenu({
       const path = classified && actions.resolve(classified.relPath, classified.kind);
       if (!path) return false;
       restoreFocus.current = true;
-      setTarget({ path, x, y, returnFocus });
+      const editor = getEditorForDoc(docName);
+      const view = editor && getEditorView(editor);
+      // Capture the exact currently mounted PM view at the real menu gesture.
+      // The menu itself temporarily owns the top layer, so visibility is not
+      // a reason to discard the identity here. Close rechecks eligibility.
+      let origin: EditorAssetOpenOrigin | undefined;
+      if (editor && view && view.dom === element.closest(".ProseMirror") && view.dom.contains(returnFocus)) {
+        const isCurrent = () =>
+          !editor.isDestroyed &&
+          getEditorForDoc(docName) === editor &&
+          getEditorView(editor) === view &&
+          scope.current === surface &&
+          surface.isConnected &&
+          view.dom.isConnected &&
+          surface.contains(view.dom) &&
+          returnFocus.isConnected &&
+          view.dom.contains(returnFocus);
+        origin = {
+          target: returnFocus,
+          isCurrent,
+          restoreFocus: () => {
+            // EditorView.focus() synchronizes the model selection now;
+            // DOM focus alone leaves PM's later selection restoration.
+            // Do not redirect an embedded control or touch composition.
+            if (
+              !isCurrent() ||
+              returnFocus !== view.dom ||
+              !view.editable ||
+              view.composing ||
+              returnFocus.closest("[hidden], [inert], [aria-hidden='true']")
+            )
+              return false;
+            try {
+              view.focus();
+              return view.root.activeElement === view.dom && view.hasFocus();
+            } catch {
+              return false;
+            }
+          },
+        };
+      }
+      setTarget({ path, x, y, returnFocus, ...(origin ? { origin } : {}) });
       setOpen(true);
       return true;
     }
@@ -104,7 +154,8 @@ export function EditorAssetMenu({
         <DropdownMenuItem
           onSelect={() => {
             restoreFocus.current = false;
-            actions.open(target.path);
+            if (target.origin) actions.open(target.path, target.origin);
+            else actions.open(target.path);
           }}
         >
           打开

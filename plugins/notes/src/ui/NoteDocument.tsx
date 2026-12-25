@@ -1,4 +1,4 @@
-import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
+import type { EditorAssetOpenOrigin, EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select, useRetainedValue } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
@@ -58,7 +58,7 @@ export interface NoteDocumentProps {
   detail: ReactNode;
   onToggleInspector(trigger: HTMLButtonElement): void;
   onToggleFavorite(): void;
-  onOpen(path: string): void;
+  onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onClose(): void;
   onMenu(anchor: HTMLElement, actions: readonly NoteMenuAction[]): void;

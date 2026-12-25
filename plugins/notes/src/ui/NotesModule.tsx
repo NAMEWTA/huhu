@@ -25,7 +25,7 @@ import {
   type Settings,
   type VaultIndexSnapshot,
 } from "@huhu/contracts";
-import type { RichEditorPort } from "@huhu/editor/rich";
+import type { EditorAssetOpenOrigin, RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
   onOpenRequest,
@@ -167,6 +167,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     mtimeMs: number;
     ext: string;
     origin: HTMLElement | null;
+    restoreFocus?: (() => boolean) | undefined;
     isCurrent(): boolean;
     canRead(): boolean;
   } | null>(null);
@@ -932,24 +933,36 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const openLinked = (path: string): void => (archiveNoteRoute(path) ? openArchive(path) : openNote(path));
 
   /** Use the existing document asset open action, without remounting its editor or moving its cursor. */
-  const openDocumentResource = (source: DocumentImageSource, target: string) => {
+  const openDocumentResource = (source: DocumentImageSource, target: string, captured?: EditorAssetOpenOrigin) => {
     const initial = documentImageContext.current;
     // The source token is captured at the real editor callback. Validate before allocating any new serial.
     if (!documentImageIntents.matches(source, initial.source)) return;
+    if (
+      captured &&
+      (!captured.isCurrent() ||
+        !notesRoot.current?.contains(captured.target) ||
+        !captured.target.closest('[data-testid="note-document"]'))
+    )
+      return;
     const record = initial.fileRefs.find((item) => item.path === target)?.file;
     if (!record || !initial.source.canRead || hasProtectedSegment(target)) return openLinked(target);
     const intent = documentImageIntents.begin(source, initial.source);
     if (!intent) return;
-    const original = document.activeElement;
-    const editor = notesRoot.current?.querySelector<HTMLElement>(
-      '[data-testid="note-document"] [data-testid="markdown-editor"] :is(.ProseMirror,.cm-content)',
-    );
-    const origin = original instanceof HTMLElement && editor?.contains(original) ? original : (editor ?? null);
+    const origin = captured
+      ? captured.target
+      : (() => {
+          const original = document.activeElement;
+          const editor = notesRoot.current?.querySelector<HTMLElement>(
+            '[data-testid="note-document"] [data-testid="markdown-editor"] :is(.ProseMirror,.cm-content)',
+          );
+          return original instanceof HTMLElement && editor?.contains(original) ? original : (editor ?? null);
+        })();
     const current = () => {
       const now = documentImageContext.current,
         metadata = now.fileRefs.find((item) => item.path === target)?.file;
       return (
         documentImageIntents.isCurrent(intent, now.source) &&
+        (!captured || captured.isCurrent()) &&
         metadata?.size === record.size &&
         metadata?.mtimeMs === record.mtimeMs
       );
@@ -970,6 +983,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           mtimeMs: record.mtimeMs,
           ext: choice.ext,
           origin,
+          ...(captured ? { restoreFocus: () => captured.restoreFocus() } : {}),
           isCurrent: current,
           canRead,
         });
@@ -1589,7 +1603,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onToggleFavorite={() =>
                           void run("notes.setFavorite", { path: tab.path, favorite: !(current?.favorite === true) })
                         }
-                        onOpen={(target) => openDocumentResource(documentImageSource, target)}
+                        onOpen={(target, origin) => openDocumentResource(documentImageSource, target, origin)}
                         onRevealPath={revealFile}
                         onClose={() => closeTab(tabKey(tab))}
                         onMenu={(el, actions) => {
@@ -1680,6 +1694,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
             mtimeMs={liveDocumentImage.mtimeMs}
             overlay={{
               origin: liveDocumentImage.origin,
+              restoreFocus: liveDocumentImage.restoreFocus,
               isCurrent: liveDocumentImage.isCurrent,
               canRead: liveDocumentImage.canRead,
               onBeginClose: () =>
