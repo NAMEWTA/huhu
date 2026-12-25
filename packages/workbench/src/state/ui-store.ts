@@ -6,6 +6,8 @@ interface ModuleOpen {
   returnFocus?: HTMLElement | (() => HTMLElement | null);
   /** Omitted by direct activation of a rail icon: re-selecting the current module then toggles its sidebar. */
   onOpen?(): void;
+  /** Deliver a verified source intent only after admission and immediately before the target activates. */
+  beforeEnter?(): void;
   isCurrent?(): boolean;
   guardCurrent?: boolean;
 }
@@ -163,14 +165,19 @@ export function createUiStore(
       const s = get();
       if (request?.isCurrent?.() === false) return false;
       if (s.activeModule === id) {
-        if (request?.guardCurrent) return leave(id, () => request.onOpen?.(), request.isCurrent);
-        if (request?.onOpen) request.onOpen();
+        const enterCurrent = () => {
+          request?.beforeEnter?.();
+          request?.onOpen?.();
+        };
+        if (request?.guardCurrent) return leave(id, enterCurrent, request.isCurrent);
+        if (request?.beforeEnter || request?.onOpen) enterCurrent();
         else set({ sidebarCollapsed: !s.sidebarCollapsed });
         return true;
       }
       return leave(
         s.activeModule,
         () => {
+          request?.beforeEnter?.();
           const { openTabs } = get();
           set({ activeModule: id, openTabs: openTabs.includes(id) ? openTabs : [...openTabs, id], detailOpen: false });
           request?.onOpen?.();

@@ -55,6 +55,7 @@ import {
 } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
+import type { ModuleEntryIntent } from "../contributions.js";
 import { useKeepAlive, ModulePane } from "./keep-alive.js";
 import type { StoreApi } from "zustand/vanilla";
 import {
@@ -513,7 +514,7 @@ export function AppShell({
   const section = sections.some((x) => x.id === stored) ? stored : (sections[0]?.id ?? "");
   /** 模块内的跳转：不走 openModule 的“目标已是当前模块就切换侧栏折叠”逻辑；设置页不存在（插件已停用）时落到第一项并提示。 */
   const navigate = useCallback(
-    (id: string, target?: string) => {
+    (id: string, target?: string, entry?: ModuleEntryIntent) => {
       const state = ui.getState();
       const select = () => {
         if (!target) return;
@@ -521,7 +522,11 @@ export function AppShell({
           feedback("该插件未启用，对应的设置页不可用", "warning");
         else state.setSection(id, target);
       };
-      if (state.activeModule !== id) void state.openModule(id, { onOpen: select });
+      if (state.activeModule !== id || entry)
+        void state.openModule(id, {
+          onOpen: select,
+          ...(entry && { isCurrent: entry.isCurrent, beforeEnter: entry.beforeEnter }),
+        });
       else select();
     },
     [feedback, settingsPages, ui],

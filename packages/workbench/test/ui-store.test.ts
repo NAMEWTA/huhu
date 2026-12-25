@@ -37,6 +37,41 @@ describe("openSettings", () => {
 });
 
 describe("ui-store", () => {
+  test("原任务笔记请求只在真实准入后、切换页之前交付一次；拒绝或过期不投递", async () => {
+    const fresh = () => createUiStore({ activeModule: "tasks", openTabs: ["tasks"] });
+    const store = fresh();
+    let allowed = false;
+    let current = true;
+    const stopGuard = registerModuleLeaveGuard(store, "tasks", () => allowed);
+    const trace: string[] = [];
+    const request = {
+      isCurrent: () => current,
+      beforeEnter: () => {
+        trace.push("before:" + store.getState().activeModule);
+      },
+      onOpen: () => {
+        trace.push("opened:" + store.getState().activeModule);
+      },
+    };
+    expect(await store.getState().openModule("notes", request)).toBe(false);
+    expect(trace).toEqual([]);
+    allowed = true;
+    const pause = deferred<boolean>();
+    const stopAdmission = registerPageAdmission(store, async (change) => (await pause.promise) && change.commit());
+    const inFlight = store.getState().openModule("notes", request);
+    expect(trace).toEqual([]);
+    current = false;
+    pause.resolve(true);
+    expect(await inFlight).toBe(false);
+    expect(store.getState().activeModule).toBe("tasks");
+    expect(trace).toEqual([]);
+    stopAdmission();
+    current = true;
+    expect(await store.getState().openModule("notes", request)).toBe(true);
+    expect(trace).toEqual(["before:tasks", "opened:notes"]);
+    stopGuard();
+  });
+
   test("打开模块：每个模块最多一个标签；再点当前模块切换侧栏折叠", () => {
     const s = createUiStore();
     s.getState().openModule("tasks");

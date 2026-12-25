@@ -27,6 +27,12 @@ export interface ModuleProtection {
   discard?(): boolean | Promise<boolean>;
 }
 
+/** Called only during a committed module transition. Holds no authority past its source view. */
+export interface ModuleEntryIntent {
+  isCurrent(): boolean;
+  beforeEnter(): void;
+}
+
 export interface ModuleProps {
   registerProtection?(protection: ModuleProtection): () => void;
   /** 当前分区 id（模块没有 sections 时为空串）。 */
@@ -35,7 +41,7 @@ export interface ModuleProps {
   active?: boolean;
   onSection(id: string): void;
   /** 跳转到另一个模块（例如从笔记属性页打开版本历史）。 */
-  onNavigate?(moduleId: string, section?: string): void;
+  onNavigate?(moduleId: string, section?: string, entry?: ModuleEntryIntent): void;
   /** 登记当前模块的离场检查。 */
   registerLeaveGuard?(participant: ExitParticipant): () => void;
 }
