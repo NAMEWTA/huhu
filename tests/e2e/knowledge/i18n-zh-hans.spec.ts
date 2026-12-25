@@ -107,6 +107,7 @@ const allowed = new Set([
   "guides/install 或 https://example.com",
   // 文件树保留真实受保护目录名称，提示正文必须仍是中文。
   ".agents — 受保护的资源，仅可查看元信息",
+  ".agents — 受保护的技能资源，可在工作台受控查看和复制路径；普通文件操作受限",
   ".huhu — 受保护的资源，仅可查看元信息",
 ]);
 const allowedWords = new Set([...allowed].map((label) => label.toLowerCase()));

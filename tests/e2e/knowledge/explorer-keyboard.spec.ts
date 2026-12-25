@@ -95,7 +95,7 @@ test("A06/A10：三种入口显示同一限制，右键保留多选，空白菜�
     await openTree(page);
     await treeSettled(page);
     const folder = page.getByTestId("notes-resource-tree").locator('[data-item-path=".agents/"]');
-    const reason = "受保护的资源，仅可查看元信息";
+    const reason = "受保护的技能资源，可在工作台受控查看和复制路径；普通文件操作受限";
     await expect(folder).toHaveAttribute("data-file-restriction", reason);
     await folder.click();
     const protectedMarkdown = treeItem(page, "仅元信息.md");
@@ -753,7 +753,12 @@ test("B06 根技能目录与普通文本可复制实际授权父子选区，移�
     await copyTreePath(page, child, "完整路径");
     await expect.poll(read).toEqual([relative, absolute]);
     await child.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: /重命名：受保护的资源/ })).toBeDisabled();
+    await expect(
+      page.getByRole("menuitem", {
+        name: "重命名：受保护的技能资源，可在工作台受控查看和复制路径；普通文件操作受限",
+        exact: true,
+      }),
+    ).toBeDisabled();
     const copy = page.getByRole("menuitem", { name: "复制路径", exact: true });
     await copy.focus();
     await copy.press("ArrowRight");
