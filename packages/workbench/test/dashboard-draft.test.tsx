@@ -476,8 +476,11 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
       title: "只改第一项",
       config: { filter: "today" },
     });
-    await click(button(dialog(), "完成"));
-    expect(dialog().open).toBe(false);
+    const savedDialog = dialog();
+    await click(button(savedDialog, "完成"));
+    expect(savedDialog.open).toBe(false);
+    expect(savedDialog.isConnected).toBe(false);
+    expect(container.querySelector('dialog[data-testid="home-dashboard-card-settings"]')).toBeNull();
     expect(document.activeElement).toBe(opener(task.instanceId));
     expect(fixture.call).not.toHaveBeenCalled();
     await open(task.instanceId);
@@ -515,8 +518,11 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(button(dialog(), "增大宽度").disabled).toBe(true);
     expect(button(dialog(), "移除卡片").disabled).toBe(true);
     expect(button(dialog(), "完成").disabled).toBe(false);
-    await click(button(dialog(), "完成"));
-    expect(dialog().open).toBe(false);
+    const readOnlyDialog = dialog();
+    await click(button(readOnlyDialog, "完成"));
+    expect(readOnlyDialog.open).toBe(false);
+    expect(readOnlyDialog.isConnected).toBe(false);
+    expect(container.querySelector('dialog[data-testid="home-dashboard-card-settings"]')).toBeNull();
     expect(fixture.call).not.toHaveBeenCalled();
     writable = true;
     fixture.view = { ...view(startBoard), writable };
