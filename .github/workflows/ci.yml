@@ -10,7 +10,279 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-matched-ordinary:
+    name: "A12 formatted old exact assertions and same-joint 43 ordinary"
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          3a997232b04f398dedabdc3b78d78dbc114209b3a451bd66509e9b5ee4df7206  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          ff999b86e74cf5b3d847d5b03b1ef22fc1549246871580a1299bdb4f208e4d57  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          ac1fd4a9e7f1085d79b3e40b276705c6332538d6ea6bbba940eff4c2e5c443f3  .github/scripts/workbench-a12-matched-precontrol.mjs
+          24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4  .github/scripts/workbench-a12-matched-scope.json
+          1d54f58950a3d03e709f595957fa7dd7db25f31dbbcefc503725b5fc2ee24fe0  .github/scripts/workbench-a12-original-watch-guard.py
+          5afd0d62840f53f5419f6e93f2f6629e63779ee8cbcadb6a5282e48ba0e9cfbd  .github/scripts/workbench-a12-original-watch.mjs
+          52a36afe0d5146e647e3908c8223735b1abd6ed8bb3cbe418ae8508a84a76f00  .github/scripts/workbench-a12-renewal-precontrol-guard.py
+          22874afc9c0dd420e591a2969feb97504824c5bf6c73d38de5f5dffbb8fac107  .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          d4867a8dfcb636ac121fef2189a50f876e6a6e75aae4e253cc2ffb6651c73376  .github/scripts/workbench-a12-renewal-precontrol.mjs
+          694232047420e23854a2b8f2b0de636607f0891a233ecf8eb31b57deafccfa72  .github/scripts/workbench-a12-renewal-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf  .github/scripts/workbench-a12-watch-summary.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          5285a4f23a54875bf5545e8241b6952717ec51f053ef06d99497de649a19a0fc  .github/scripts/workbench-owned-command.py
+          24e919a3e8c4028dab035e48aeead2a405b2c830f015f32cfc6690e269b9d6b9  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-original-watch-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-original-watch.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-renewal-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-renewal-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-a12-watch-summary.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node --check .github/scripts/workbench-platform-probes.mjs
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-a12-matched-precontrol.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-a12-matched-precontrol.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-matched-ordinary-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-matched-precontrol-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
+  a12-search-original:
+    name: "A12 original 10k E2 same-host A/B 255x2"
+    needs: a12-matched-ordinary
+    if: ${{ always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          3a997232b04f398dedabdc3b78d78dbc114209b3a451bd66509e9b5ee4df7206  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          ff999b86e74cf5b3d847d5b03b1ef22fc1549246871580a1299bdb4f208e4d57  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          ac1fd4a9e7f1085d79b3e40b276705c6332538d6ea6bbba940eff4c2e5c443f3  .github/scripts/workbench-a12-matched-precontrol.mjs
+          24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4  .github/scripts/workbench-a12-matched-scope.json
+          1d54f58950a3d03e709f595957fa7dd7db25f31dbbcefc503725b5fc2ee24fe0  .github/scripts/workbench-a12-original-watch-guard.py
+          5afd0d62840f53f5419f6e93f2f6629e63779ee8cbcadb6a5282e48ba0e9cfbd  .github/scripts/workbench-a12-original-watch.mjs
+          52a36afe0d5146e647e3908c8223735b1abd6ed8bb3cbe418ae8508a84a76f00  .github/scripts/workbench-a12-renewal-precontrol-guard.py
+          22874afc9c0dd420e591a2969feb97504824c5bf6c73d38de5f5dffbb8fac107  .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          d4867a8dfcb636ac121fef2189a50f876e6a6e75aae4e253cc2ffb6651c73376  .github/scripts/workbench-a12-renewal-precontrol.mjs
+          694232047420e23854a2b8f2b0de636607f0891a233ecf8eb31b57deafccfa72  .github/scripts/workbench-a12-renewal-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf  .github/scripts/workbench-a12-watch-summary.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          5285a4f23a54875bf5545e8241b6952717ec51f053ef06d99497de649a19a0fc  .github/scripts/workbench-owned-command.py
+          24e919a3e8c4028dab035e48aeead2a405b2c830f015f32cfc6690e269b9d6b9  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-original-watch-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-original-watch.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-renewal-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-renewal-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-a12-watch-summary.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node --check .github/scripts/workbench-platform-probes.mjs
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-search-original-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-dispatcher-original-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
+  a12-renewal-ordinary:
+    name: "A12 real native renewal old two assertions and joint 65"
+    needs: a12-search-original
+    if: ${{ always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          3a997232b04f398dedabdc3b78d78dbc114209b3a451bd66509e9b5ee4df7206  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          ff999b86e74cf5b3d847d5b03b1ef22fc1549246871580a1299bdb4f208e4d57  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          ac1fd4a9e7f1085d79b3e40b276705c6332538d6ea6bbba940eff4c2e5c443f3  .github/scripts/workbench-a12-matched-precontrol.mjs
+          24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4  .github/scripts/workbench-a12-matched-scope.json
+          1d54f58950a3d03e709f595957fa7dd7db25f31dbbcefc503725b5fc2ee24fe0  .github/scripts/workbench-a12-original-watch-guard.py
+          5afd0d62840f53f5419f6e93f2f6629e63779ee8cbcadb6a5282e48ba0e9cfbd  .github/scripts/workbench-a12-original-watch.mjs
+          52a36afe0d5146e647e3908c8223735b1abd6ed8bb3cbe418ae8508a84a76f00  .github/scripts/workbench-a12-renewal-precontrol-guard.py
+          22874afc9c0dd420e591a2969feb97504824c5bf6c73d38de5f5dffbb8fac107  .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          d4867a8dfcb636ac121fef2189a50f876e6a6e75aae4e253cc2ffb6651c73376  .github/scripts/workbench-a12-renewal-precontrol.mjs
+          694232047420e23854a2b8f2b0de636607f0891a233ecf8eb31b57deafccfa72  .github/scripts/workbench-a12-renewal-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf  .github/scripts/workbench-a12-watch-summary.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          5285a4f23a54875bf5545e8241b6952717ec51f053ef06d99497de649a19a0fc  .github/scripts/workbench-owned-command.py
+          24e919a3e8c4028dab035e48aeead2a405b2c830f015f32cfc6690e269b9d6b9  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-original-watch-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-original-watch.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-renewal-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-renewal-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-a12-watch-summary.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node --check .github/scripts/workbench-platform-probes.mjs
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-a12-renewal-precontrol.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-a12-renewal-precontrol.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-renewal-ordinary-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-renewal-precontrol-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
+  a12-watch-original:
+    name: "A12 original uninstrumented default 2k watcher strict heartbeat"
+    needs: a12-renewal-ordinary
+    if: ${{ always() && !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          3a997232b04f398dedabdc3b78d78dbc114209b3a451bd66509e9b5ee4df7206  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          ff999b86e74cf5b3d847d5b03b1ef22fc1549246871580a1299bdb4f208e4d57  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          ac1fd4a9e7f1085d79b3e40b276705c6332538d6ea6bbba940eff4c2e5c443f3  .github/scripts/workbench-a12-matched-precontrol.mjs
+          24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4  .github/scripts/workbench-a12-matched-scope.json
+          1d54f58950a3d03e709f595957fa7dd7db25f31dbbcefc503725b5fc2ee24fe0  .github/scripts/workbench-a12-original-watch-guard.py
+          5afd0d62840f53f5419f6e93f2f6629e63779ee8cbcadb6a5282e48ba0e9cfbd  .github/scripts/workbench-a12-original-watch.mjs
+          52a36afe0d5146e647e3908c8223735b1abd6ed8bb3cbe418ae8508a84a76f00  .github/scripts/workbench-a12-renewal-precontrol-guard.py
+          22874afc9c0dd420e591a2969feb97504824c5bf6c73d38de5f5dffbb8fac107  .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          d4867a8dfcb636ac121fef2189a50f876e6a6e75aae4e253cc2ffb6651c73376  .github/scripts/workbench-a12-renewal-precontrol.mjs
+          694232047420e23854a2b8f2b0de636607f0891a233ecf8eb31b57deafccfa72  .github/scripts/workbench-a12-renewal-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf  .github/scripts/workbench-a12-watch-summary.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          5285a4f23a54875bf5545e8241b6952717ec51f053ef06d99497de649a19a0fc  .github/scripts/workbench-owned-command.py
+          24e919a3e8c4028dab035e48aeead2a405b2c830f015f32cfc6690e269b9d6b9  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-original-watch-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-original-watch.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-renewal-precontrol-guard.py").read_text())'
+          node --check .github/scripts/workbench-a12-renewal-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-renewal-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-a12-watch-summary.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node --check .github/scripts/workbench-platform-probes.mjs
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-a12-original-watch.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-a12-original-watch.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-watch-original-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-joint-original-watch-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +433,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

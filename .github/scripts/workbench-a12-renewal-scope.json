@@ -1,0 +1,441 @@
+{
+  "status": "BOUND-REVIEWED",
+  "qaRef": "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226",
+  "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+  "testParent": "50f4a2a1d9edab1ac1e8aae064fb1624961d272f",
+  "base": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+  "trees": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": "63c501374e788015464753014173ee8a0ff72963",
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": "563bb1552d4ee760c0da43aa5c633ecd3b899516",
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": "8007c4c4149939dcbdb33e4288168913da54fa90",
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": "15a16d9fa5a8d5861ad78b2230ff7a51c456b86e",
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": "ab1874b8b3b7674c9b1e112532828a523605cca8",
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": "e68d1b47579a2158c8a652f97a710f409df97954",
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": "2ff4dd7f25575f73232ca6ddc5d8f2e5d977eb1b",
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": "d8a17a907e6680775840a0b2438ef5daf82c89f6"
+  },
+  "parents": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": [
+      "da9062402376a62cab88143e3ac59fcdab4de27c",
+      "a08d4acaea476232f3c70d72b80a13caf2e5a0a0"
+    ],
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": [
+      "b1fc440b09eb7c0413239cd607887f9af6c937c8"
+    ],
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e",
+      "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"
+    ],
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e"
+    ],
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": [
+      "50f4a2a1d9edab1ac1e8aae064fb1624961d272f"
+    ],
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": [
+      "803a3be776b42b1deec18888e6b951bfcd6f7ad0",
+      "b4c0652a33f84ce950db4e8239ceee4168ead9de"
+    ]
+  },
+  "approvedPaths": [
+    ".github/scripts/workbench-a12-e2-summary.mjs",
+    ".github/scripts/workbench-a12-matched-precontrol-guard.py",
+    ".github/scripts/workbench-a12-matched-precontrol-report.mjs",
+    ".github/scripts/workbench-a12-matched-precontrol.mjs",
+    ".github/scripts/workbench-a12-matched-scope.json",
+    ".github/scripts/workbench-a12-original-watch-guard.py",
+    ".github/scripts/workbench-a12-original-watch.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol-guard.py",
+    ".github/scripts/workbench-a12-renewal-precontrol-report.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol.mjs",
+    ".github/scripts/workbench-a12-renewal-scope.json",
+    ".github/scripts/workbench-a12-report.mjs",
+    ".github/scripts/workbench-a12-watch-summary.mjs",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "dependencyInputs": [
+    {
+      "file": ".node-version",
+      "hash": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53"
+    },
+    {
+      "file": "apps/cli/package.json",
+      "hash": "4427902b12cccb55c44e71958d621f0f59915572f423ef303770cfde0407a717"
+    },
+    {
+      "file": "apps/desktop/package.json",
+      "hash": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705"
+    },
+    {
+      "file": "apps/engine/package.json",
+      "hash": "aee3c654be6b3e1f7be8bc8b04f8b1e86d0e71311898f38a070d723293c64a45"
+    },
+    {
+      "file": "apps/server/package.json",
+      "hash": "3b552e01f14900c4edc4f4d764aa3758fb587e9b349f24724d8e8712c408f699"
+    },
+    {
+      "file": "apps/web/package.json",
+      "hash": "93cf9c241bba25872c7d312fe4b519f287060fa8556f35084b34a4a7dd31d76c"
+    },
+    {
+      "file": "package.json",
+      "hash": "ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"
+    },
+    {
+      "file": "packages/contracts/package.json",
+      "hash": "c5b2ddce026d0022419a0aa39dcba63327f545d69f7fb31bfc3531f1c15fa37c"
+    },
+    {
+      "file": "packages/editor/package.json",
+      "hash": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"
+    },
+    {
+      "file": "packages/herdr-client/package.json",
+      "hash": "aba116d280eee235f7881a34b295e970a65f36f04418d1284ce6325599ae55f4"
+    },
+    {
+      "file": "packages/kernel/package.json",
+      "hash": "79548abe7dfc68976b82648625562063ab1445135cbd0b0e8f9835a619fc27ad"
+    },
+    {
+      "file": "packages/ui/package.json",
+      "hash": "175cf6b286ef18bcb7106ab5dacf6d9b2ac20f4c951afd41f8e7935c578e6a42"
+    },
+    {
+      "file": "packages/vault/package.json",
+      "hash": "a82f45a1526362a2f8f3e5c43e0dd2e89e657eaf4bfbbf453ec7c6c9073cead0"
+    },
+    {
+      "file": "packages/workbench-app/package.json",
+      "hash": "03b90844411712a67ae31b73f7b3526f6440e78f3c2a63b263a0f4265c2909e1"
+    },
+    {
+      "file": "packages/workbench/package.json",
+      "hash": "a815b081b97b11e09195d8ce3efc78b27f3492579f7991a55e4f83dd08ad56ad"
+    },
+    {
+      "file": "patches/@handlewithcare%2Fremark-prosemirror@0.1.5.patch",
+      "hash": "a6b60cc8640e04973be2c8123e0dbd73156b54388a57cd2b76191c2fd8ac2865"
+    },
+    {
+      "file": "patches/@lingui%2Fcore@6.5.0.patch",
+      "hash": "126db40cb2224e90abf5f063d3aa005eb1bc84796d77216d5a9e52d5cd28a656"
+    },
+    {
+      "file": "patches/@pierre%2Ftrees@1.0.0-beta.4.patch",
+      "hash": "2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc"
+    },
+    {
+      "file": "patches/@radix-ui__react-tooltip@1.2.8.patch",
+      "hash": "782d82d9e8abae7307ad4b4ab18b1680d374a2ff86f4aaa0a7a1528db1406693"
+    },
+    {
+      "file": "patches/@tiptap%2Fcore@3.22.3.patch",
+      "hash": "619667101b0d5793ac96648288bb6c4b64be7916a816b733f973275dba62119d"
+    },
+    {
+      "file": "patches/@tiptap%2Fextension-drag-handle@3.22.3.patch",
+      "hash": "1b9619bc7312665109e19145213057775714cfb21879fb32ab1237fbfbffcdc5"
+    },
+    {
+      "file": "patches/@tiptap%2Fy-tiptap@3.0.3.patch",
+      "hash": "cf143fe8d2092247ec0d3e596841b684f9f84e37d0eff4a1b45eb89f1e791c43"
+    },
+    {
+      "file": "patches/cmdk@1.1.1.patch",
+      "hash": "b06bc76a3813cc8142d7f75f85020a8ebff65a0ee84fac816da25986da6aa2a1"
+    },
+    {
+      "file": "patches/pdfjs-dist@6.3.289.patch",
+      "hash": "424fde648e16c965ce45c55bdda49ecb3a4aa992c856900714c841c3f13f8415"
+    },
+    {
+      "file": "patches/prosemirror-view@1.41.8.patch",
+      "hash": "d462fc3d252f64b879f0d1f951928c11629c14d84da3912015ae5b4d4cf45271"
+    },
+    {
+      "file": "patches/react-aria@3.53.1.patch",
+      "hash": "f6e4186dcdcdbcf3a885f4db5f012ca4ec0332d98c7e0e89a927b55740cd8ad1"
+    },
+    {
+      "file": "patches/react-medium-image-zoom@5.4.3.patch",
+      "hash": "d59ed459a6ae570e843d0829f844dde24c0697b883351b198034f47606766517"
+    },
+    {
+      "file": "patches/ssh2@1.17.0.patch",
+      "hash": "40faf1f9cf66454e88cc3acc7e842a5f82acbace4255fd39b3171fe5997ec56e"
+    },
+    {
+      "file": "patches/y-indexeddb@9.0.12.patch",
+      "hash": "bc95fab9af70f704280673eafabcb5a40cc180fd5122d62e6c44cac2f7076245"
+    },
+    {
+      "file": "plugins/automations/package.json",
+      "hash": "3eeb0a205986cf4a3b77128fdb0024f078411408cec2a731772098a49be2da3b"
+    },
+    {
+      "file": "plugins/homecli/package.json",
+      "hash": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0"
+    },
+    {
+      "file": "plugins/ledger/package.json",
+      "hash": "ae1a63aba3b26174241048b4aedb14de93c066e792210a3c90bf676250124a83"
+    },
+    {
+      "file": "plugins/mail/package.json",
+      "hash": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690"
+    },
+    {
+      "file": "plugins/mcp/package.json",
+      "hash": "07ea83acac15bf57a506c554d9ae2cf3e3a46e93fa1a3115a9cc162ec0bc7b47"
+    },
+    {
+      "file": "plugins/notes/package.json",
+      "hash": "738153c2ecd6c885606292dad79eba15b49bf1096f38efabf6cfe0a2bf0a774f"
+    },
+    {
+      "file": "plugins/safe/package.json",
+      "hash": "5f8233aece302880c53693373ac958cf6e28dc4a41c12e8e8bef9db54529de2e"
+    },
+    {
+      "file": "plugins/ssh/package.json",
+      "hash": "7c04b161fd246c3cdafe6d450e55878eaafe7ebf3cfcf4d42b30e121812d2299"
+    },
+    {
+      "file": "plugins/tasks/package.json",
+      "hash": "c0e16e87a8b907e79b810bece601c07be38b82d7d2b6937279e950aeb917bbd4"
+    },
+    {
+      "file": "plugins/versioning/package.json",
+      "hash": "3c257f738c9ea01d2ec987065e38397cf8acf656973a7c1f378174b7801098f1"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "hash": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985"
+    },
+    {
+      "file": "vendor/cordis/package.json",
+      "hash": "40e21346f493718059fbdce21feb2d97213675a5cc95bf901f4a479f5a81d1c5"
+    },
+    {
+      "file": "vendor/cosmokit/package.json",
+      "hash": "b62a61317f2a5ce0207226f1ee89543b22c6434b73f006c4daabcb019a55ca74"
+    },
+    {
+      "file": "vendor/timer/package.json",
+      "hash": "a6234146e48f78da4a9034d1e88654bc5954c0b1dac35cfa291e96124f9137f2"
+    }
+  ],
+  "fixtureSha256": "306ea0ceb9a85a6760ec765d86bf54bcd54e23bfadec73a71651f6c31ebcdf95",
+  "auditSha256": "a7d847dcd0f22f3d32e8896a764674944e81decc4f63c1ea2c828adc3bf9a0e1",
+  "node": "24.24.0",
+  "pnpm": "12.10.1",
+  "typescript": "5.9.3",
+  "oxfmt": "0.78.0",
+  "oxlint": "1.93.0",
+  "vitest": "3.2.7",
+  "cohorts": [
+    {
+      "key": "watch-renewed-fresh-owner",
+      "file": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+      "titles": [
+        "后一真实原生普通文件事件只让已认领的新建批次私有观察续期一次，不同步重放整批或提前发布",
+        "原生批次续期只消费一次，正在等待时下一次真实轮询与stop仍否决且保持真实文件通知"
+      ],
+      "hash": "60336fc809d65de27f069b20c3c611c23b27ad270d3dddbbbb0def293c421e77",
+      "oldRedLines": {
+        "后一真实原生普通文件事件只让已认领的新建批次私有观察续期一次，不同步重放整批或提前发布": 184,
+        "原生批次续期只消费一次，正在等待时下一次真实轮询与stop仍否决且保持真实文件通知": 252
+      }
+    },
+    {
+      "key": "prepared-lane",
+      "file": "packages/vault/test/watch-prepared-lane.test.ts",
+      "titles": [
+        "实际原生监听保留待处理批次顺序、后续文件和目录通知不得提前、close真实等待",
+        "真实监听批次准备拒绝不会伪造文件通知或下一批确认，关闭回读原失败",
+        "同一次真实原生待处理批次的并发关闭保留发布/退订双错，随后关闭不再次退订"
+      ],
+      "hash": "3d90c3a2037abb406a268bf504eeba836c8c779d8797523c72e0681c39482a1b"
+    },
+    {
+      "key": "staged-creation",
+      "file": "packages/vault/test/watch-staged-creation.test.ts",
+      "titles": [
+        "准备中的普通新文件没有半批树、笔记、持久索引或排名；一次确认后整批同代可见",
+        "普通同名文件在准备读取后被新文件替换，即使监听尚未通知也不能提交旧正文",
+        "下一批/自写/明确撤回使私有候选失效，原移除不被旧创建恢复",
+        "真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和反链、查询代次隔离",
+        "已有千篇普通笔记的树和元数据私有复制先分片完成，最终文件确认不阻塞整库复制",
+        "私有树复制途中真实普通自写使旧候选取消，既有新正文和完整新批均留在有效代次"
+      ],
+      "hash": "c5be5d6a2f2c5e4ddb71bcc053f6f037adfe9ecc20d804d956286c779fffa878"
+    },
+    {
+      "key": "index-health",
+      "file": "packages/kernel/test/index-health.test.ts",
+      "titles": [
+        "S8 取消候选后按在用语料的持久进度报告 refresh",
+        "S8 取消候选后按在用语料的持久进度报告 watch",
+        "S8 取消候选后按在用语料的持久进度报告 pair",
+        "S8 取消候选后按在用语料的持久进度报告 idle",
+        "S8 取消候选后按在用语料的持久进度报告 echo",
+        "S8 取消候选后按在用语料的持久进度报告 commit",
+        "S8 取消候选后按在用语料的持久进度报告 purge",
+        "S8 取消候选后按在用语料的持久进度报告 withdraw",
+        "S8 取消候选后按在用语料的持久进度报告 readonly",
+        "S4 只读同名根的索引健康状态单列告警，原实例回归重建才恢复",
+        "S4 首次恢复摘要缺项时索引健康保持告警 poll",
+        "S4 首次恢复摘要缺项时索引健康保持告警 manual",
+        "S4 恢复交接摘要缺项只告警监听，保留已完成首建 retry",
+        "S4 恢复交接摘要缺项只告警监听，保留已完成首建 root-loss",
+        "S4 正文缺项时索引健康保持告警 once",
+        "S4 正文缺项时索引健康保持告警 persistent",
+        "真实原生监听批次失败后健康入口报告未确认错误而不是原生或轮询正常"
+      ],
+      "hash": "be0994655fc7f60b3fb5c3de1de076be9a098269b8c38f01aa15e74b0bc984b4"
+    },
+    {
+      "key": "creation-transaction",
+      "file": "packages/vault/test/watcher-creation-transaction.test.ts",
+      "titles": [
+        "一组按原次序产生的普通新文件一次提交 FTS，重复通知不重复行或改变原有评分",
+        "普通新文件批次无法确认内存提交 (before-commit)：不返回部分结果，完整重建后按原磁盘内容可查",
+        "普通新文件批次无法确认内存提交 (after-commit)：不返回部分结果，完整重建后按原磁盘内容可查"
+      ],
+      "hash": "722f8d8986a481ad7937826cc602276b3831cadf01fd1df9b3f9c0a26cf14370"
+    },
+    {
+      "key": "local-comparison",
+      "file": "packages/vault/test/watcher-local-comparison.test.ts",
+      "titles": [
+        "普通新文件整批原子入索引时原物理目录及文件字节核验完全保留，等字符串不重复解析"
+      ],
+      "hash": "17016b67371f750e755a505b6d11ad3ae1ac37ea08798cb0d33d1d4725b82f14"
+    },
+    {
+      "key": "watcher",
+      "file": "packages/vault/test/watcher.test.ts",
+      "titles": [
+        "没有有效回执时不为判断回声读取大附件",
+        "系统回收站立即还原同一文件会在 native 模式上报新建事件",
+        "系统回收站立即还原同一文件会在 polling 模式上报新建事件",
+        "目录删除事件补报该目录内仍在快照中的文件删除",
+        "外部创建 / 删除空目录触发 onDirChanges，且不产生文件事件",
+        "原生监听已被内核移除时仍能关闭，且重复关闭不会再次退订",
+        "暂扣创建后轮询发现改名时，只用仍存在的新名配对删除记录",
+        "补订阅期间新页消失后再次报告父目录",
+        "移入完整目录后继续监听所有子目录里的文件",
+        "外部创建/修改/删除在 1 秒内反映",
+        "外部重命名按 inode 配对为 renamed",
+        "自写不回声",
+        "忽略 .huhu、.git 与 .DS_Store",
+        "原生订阅先于单次枚举，首建中的同尺寸同时间写、删除和改名均补齐",
+        "原生订阅失败后轮询检出恢复原时间的同尺寸改写",
+        "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 true",
+        "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 false",
+        "只有路径修订被改动时必须拒绝与句柄不符的内容，恢复后一致才可索引",
+        "首建和退订同时失败保留原始原因，关闭不二次退订",
+        "强制轮询：通知 degraded，poll() 发现变化与重命名"
+      ],
+      "hash": "b46c2661603376c5c2f5a89a04406ac2161c8ea09b88fe92f04ab4a8b72a10ec"
+    },
+    {
+      "key": "prepared-fanout",
+      "file": "apps/engine/test/watch-prepared-fanout.test.ts",
+      "titles": [
+        "原生准备批次后通知真实让出事件循环，完整投影、WS风格水位接续与Notes同批折叠保持",
+        "准备批次通知进行中真实关闭仍待本次已承诺的普通创建顺序排空"
+      ],
+      "hash": "3f8882abb6aa9af8b8b421c4bd7f8eb199f2e8ad27133d9d178496fb611eb431"
+    },
+    {
+      "key": "final-relative",
+      "file": "packages/vault/test/watch-final-relative.test.ts",
+      "titles": [
+        "普通新建逐文件的最终真实路径读取保持两次，仅省去两端已经完全相同的相对路径格式化",
+        "普通目录原始拼写与真实根不完全相同时保留最终实际相对路径运算"
+      ],
+      "hash": "a7321b913157772893cb3a6d8bffb4f54702e115cad25944d27cc3b7345d1301"
+    },
+    {
+      "key": "engine-watch-index-health",
+      "file": "apps/engine/test/watch-index-health.test.ts",
+      "titles": [
+        "真实 Engine 监听遇单文件读取失败时提示索引不完整，保留已知结果，重建后同源回读"
+      ],
+      "hash": "67d5d8beb9982f3a22844c3d193a2f1164f2974640550b21b68b2fd705a5e40e"
+    },
+    {
+      "key": "native-fresh-snapshot",
+      "file": "packages/vault/test/watch-native-fresh-snapshot.test.ts",
+      "titles": [
+        "真实原生普通新建批的首轮全字节观察每个有界片让出且仍按实际事件顺序恰一次发布",
+        "首轮私有快照让出期间真实普通自写与取消回执令部分观察失效，原批不漏且自写不回声",
+        "真实原生重复事件合流保留第一轮原同步顺序与实际最新字节"
+      ],
+      "hash": "efce0953c6e3439487035b9c5f9224c7ae5b65274c9a968710850f118b334ad1"
+    },
+    {
+      "key": "fresh-byte-bound",
+      "file": "packages/vault/test/watch-fresh-byte-bound.test.ts",
+      "titles": [
+        "正常65KiB文本超过私有单件预算，拒绝前无discarded hash，原整批同步回退仍完整",
+        "正常257×64KiB新建超过私有总预算，最后一件同次lstat拒绝再走原完整回退"
+      ],
+      "hash": "ccd5a3e9b23901be5486177ef7cf2c0b36a00c0a541fa6fd240bf78abaaee14f"
+    },
+    {
+      "key": "fresh-fts-multirow",
+      "file": "packages/vault/test/watch-fresh-fts-multirow.test.ts",
+      "titles": [
+        "普通私有新建批原逐条回读与完整可见评分不变，SQLite实际按原rowid顺序有界合并插入",
+        "第二段真实FTS插入失败时首段实际写入仍整体回滚，持久词表与旧代次安全隔离"
+      ],
+      "hash": "73e8d72943a388294d74ee2678f09a5846841ffd53badfb38eea19712866beff"
+    },
+    {
+      "key": "fresh-search-syntax",
+      "file": "packages/kernel/test/search-path-syntax-integration.test.ts",
+      "titles": [
+        "真实 Dispatcher 每个新检索只复用本次路径纯语法，不跨请求复用"
+      ],
+      "hash": "a9252e8fe2c9d5d0aa9ca1db5893e2a9396ccedda9418bc7048a40ac603dcfa2"
+    }
+  ],
+  "testFile": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+  "productFile": "packages/kernel/src/knowledge-access.ts",
+  "oldProductSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+  "newProductSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+  "formatPaths": [
+    "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+    "apps/engine/src/boot-vault.ts",
+    "packages/vault/src/index/vault-index.ts",
+    "packages/vault/src/watch/preparation-fence.ts",
+    "packages/vault/src/watch/watcher.ts"
+  ],
+  "qualityPackages": [
+    {
+      "key": "vault-typecheck",
+      "name": "@huhu/vault"
+    },
+    {
+      "key": "engine-typecheck",
+      "name": "@huhu/engine"
+    }
+  ]
+}

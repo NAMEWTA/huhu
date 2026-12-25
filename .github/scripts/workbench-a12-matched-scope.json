@@ -1,0 +1,378 @@
+{
+  "status": "BOUND-REVIEWED",
+  "qaRef": "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226",
+  "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+  "testParent": "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7",
+  "base": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+  "trees": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": "63c501374e788015464753014173ee8a0ff72963",
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": "563bb1552d4ee760c0da43aa5c633ecd3b899516",
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": "8007c4c4149939dcbdb33e4288168913da54fa90",
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": "15a16d9fa5a8d5861ad78b2230ff7a51c456b86e",
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": "ab1874b8b3b7674c9b1e112532828a523605cca8",
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": "e68d1b47579a2158c8a652f97a710f409df97954",
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": "2ff4dd7f25575f73232ca6ddc5d8f2e5d977eb1b",
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": "d8a17a907e6680775840a0b2438ef5daf82c89f6"
+  },
+  "parents": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": [
+      "da9062402376a62cab88143e3ac59fcdab4de27c",
+      "a08d4acaea476232f3c70d72b80a13caf2e5a0a0"
+    ],
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": [
+      "b1fc440b09eb7c0413239cd607887f9af6c937c8"
+    ],
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e",
+      "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"
+    ],
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e"
+    ],
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": [
+      "50f4a2a1d9edab1ac1e8aae064fb1624961d272f"
+    ],
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": [
+      "803a3be776b42b1deec18888e6b951bfcd6f7ad0",
+      "b4c0652a33f84ce950db4e8239ceee4168ead9de"
+    ]
+  },
+  "approvedPaths": [
+    ".github/scripts/workbench-a12-e2-summary.mjs",
+    ".github/scripts/workbench-a12-matched-precontrol-guard.py",
+    ".github/scripts/workbench-a12-matched-precontrol-report.mjs",
+    ".github/scripts/workbench-a12-matched-precontrol.mjs",
+    ".github/scripts/workbench-a12-matched-scope.json",
+    ".github/scripts/workbench-a12-original-watch-guard.py",
+    ".github/scripts/workbench-a12-original-watch.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol-guard.py",
+    ".github/scripts/workbench-a12-renewal-precontrol-report.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol.mjs",
+    ".github/scripts/workbench-a12-renewal-scope.json",
+    ".github/scripts/workbench-a12-report.mjs",
+    ".github/scripts/workbench-a12-watch-summary.mjs",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "dependencyInputs": [
+    {
+      "file": ".node-version",
+      "hash": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53"
+    },
+    {
+      "file": "apps/cli/package.json",
+      "hash": "4427902b12cccb55c44e71958d621f0f59915572f423ef303770cfde0407a717"
+    },
+    {
+      "file": "apps/desktop/package.json",
+      "hash": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705"
+    },
+    {
+      "file": "apps/engine/package.json",
+      "hash": "aee3c654be6b3e1f7be8bc8b04f8b1e86d0e71311898f38a070d723293c64a45"
+    },
+    {
+      "file": "apps/server/package.json",
+      "hash": "3b552e01f14900c4edc4f4d764aa3758fb587e9b349f24724d8e8712c408f699"
+    },
+    {
+      "file": "apps/web/package.json",
+      "hash": "93cf9c241bba25872c7d312fe4b519f287060fa8556f35084b34a4a7dd31d76c"
+    },
+    {
+      "file": "package.json",
+      "hash": "ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"
+    },
+    {
+      "file": "packages/contracts/package.json",
+      "hash": "c5b2ddce026d0022419a0aa39dcba63327f545d69f7fb31bfc3531f1c15fa37c"
+    },
+    {
+      "file": "packages/editor/package.json",
+      "hash": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"
+    },
+    {
+      "file": "packages/herdr-client/package.json",
+      "hash": "aba116d280eee235f7881a34b295e970a65f36f04418d1284ce6325599ae55f4"
+    },
+    {
+      "file": "packages/kernel/package.json",
+      "hash": "79548abe7dfc68976b82648625562063ab1445135cbd0b0e8f9835a619fc27ad"
+    },
+    {
+      "file": "packages/ui/package.json",
+      "hash": "175cf6b286ef18bcb7106ab5dacf6d9b2ac20f4c951afd41f8e7935c578e6a42"
+    },
+    {
+      "file": "packages/vault/package.json",
+      "hash": "a82f45a1526362a2f8f3e5c43e0dd2e89e657eaf4bfbbf453ec7c6c9073cead0"
+    },
+    {
+      "file": "packages/workbench-app/package.json",
+      "hash": "03b90844411712a67ae31b73f7b3526f6440e78f3c2a63b263a0f4265c2909e1"
+    },
+    {
+      "file": "packages/workbench/package.json",
+      "hash": "a815b081b97b11e09195d8ce3efc78b27f3492579f7991a55e4f83dd08ad56ad"
+    },
+    {
+      "file": "patches/@handlewithcare%2Fremark-prosemirror@0.1.5.patch",
+      "hash": "a6b60cc8640e04973be2c8123e0dbd73156b54388a57cd2b76191c2fd8ac2865"
+    },
+    {
+      "file": "patches/@lingui%2Fcore@6.5.0.patch",
+      "hash": "126db40cb2224e90abf5f063d3aa005eb1bc84796d77216d5a9e52d5cd28a656"
+    },
+    {
+      "file": "patches/@pierre%2Ftrees@1.0.0-beta.4.patch",
+      "hash": "2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc"
+    },
+    {
+      "file": "patches/@radix-ui__react-tooltip@1.2.8.patch",
+      "hash": "782d82d9e8abae7307ad4b4ab18b1680d374a2ff86f4aaa0a7a1528db1406693"
+    },
+    {
+      "file": "patches/@tiptap%2Fcore@3.22.3.patch",
+      "hash": "619667101b0d5793ac96648288bb6c4b64be7916a816b733f973275dba62119d"
+    },
+    {
+      "file": "patches/@tiptap%2Fextension-drag-handle@3.22.3.patch",
+      "hash": "1b9619bc7312665109e19145213057775714cfb21879fb32ab1237fbfbffcdc5"
+    },
+    {
+      "file": "patches/@tiptap%2Fy-tiptap@3.0.3.patch",
+      "hash": "cf143fe8d2092247ec0d3e596841b684f9f84e37d0eff4a1b45eb89f1e791c43"
+    },
+    {
+      "file": "patches/cmdk@1.1.1.patch",
+      "hash": "b06bc76a3813cc8142d7f75f85020a8ebff65a0ee84fac816da25986da6aa2a1"
+    },
+    {
+      "file": "patches/pdfjs-dist@6.3.289.patch",
+      "hash": "424fde648e16c965ce45c55bdda49ecb3a4aa992c856900714c841c3f13f8415"
+    },
+    {
+      "file": "patches/prosemirror-view@1.41.8.patch",
+      "hash": "d462fc3d252f64b879f0d1f951928c11629c14d84da3912015ae5b4d4cf45271"
+    },
+    {
+      "file": "patches/react-aria@3.53.1.patch",
+      "hash": "f6e4186dcdcdbcf3a885f4db5f012ca4ec0332d98c7e0e89a927b55740cd8ad1"
+    },
+    {
+      "file": "patches/react-medium-image-zoom@5.4.3.patch",
+      "hash": "d59ed459a6ae570e843d0829f844dde24c0697b883351b198034f47606766517"
+    },
+    {
+      "file": "patches/ssh2@1.17.0.patch",
+      "hash": "40faf1f9cf66454e88cc3acc7e842a5f82acbace4255fd39b3171fe5997ec56e"
+    },
+    {
+      "file": "patches/y-indexeddb@9.0.12.patch",
+      "hash": "bc95fab9af70f704280673eafabcb5a40cc180fd5122d62e6c44cac2f7076245"
+    },
+    {
+      "file": "plugins/automations/package.json",
+      "hash": "3eeb0a205986cf4a3b77128fdb0024f078411408cec2a731772098a49be2da3b"
+    },
+    {
+      "file": "plugins/homecli/package.json",
+      "hash": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0"
+    },
+    {
+      "file": "plugins/ledger/package.json",
+      "hash": "ae1a63aba3b26174241048b4aedb14de93c066e792210a3c90bf676250124a83"
+    },
+    {
+      "file": "plugins/mail/package.json",
+      "hash": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690"
+    },
+    {
+      "file": "plugins/mcp/package.json",
+      "hash": "07ea83acac15bf57a506c554d9ae2cf3e3a46e93fa1a3115a9cc162ec0bc7b47"
+    },
+    {
+      "file": "plugins/notes/package.json",
+      "hash": "738153c2ecd6c885606292dad79eba15b49bf1096f38efabf6cfe0a2bf0a774f"
+    },
+    {
+      "file": "plugins/safe/package.json",
+      "hash": "5f8233aece302880c53693373ac958cf6e28dc4a41c12e8e8bef9db54529de2e"
+    },
+    {
+      "file": "plugins/ssh/package.json",
+      "hash": "7c04b161fd246c3cdafe6d450e55878eaafe7ebf3cfcf4d42b30e121812d2299"
+    },
+    {
+      "file": "plugins/tasks/package.json",
+      "hash": "c0e16e87a8b907e79b810bece601c07be38b82d7d2b6937279e950aeb917bbd4"
+    },
+    {
+      "file": "plugins/versioning/package.json",
+      "hash": "3c257f738c9ea01d2ec987065e38397cf8acf656973a7c1f378174b7801098f1"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "hash": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985"
+    },
+    {
+      "file": "vendor/cordis/package.json",
+      "hash": "40e21346f493718059fbdce21feb2d97213675a5cc95bf901f4a479f5a81d1c5"
+    },
+    {
+      "file": "vendor/cosmokit/package.json",
+      "hash": "b62a61317f2a5ce0207226f1ee89543b22c6434b73f006c4daabcb019a55ca74"
+    },
+    {
+      "file": "vendor/timer/package.json",
+      "hash": "a6234146e48f78da4a9034d1e88654bc5954c0b1dac35cfa291e96124f9137f2"
+    }
+  ],
+  "fixtureSha256": "306ea0ceb9a85a6760ec765d86bf54bcd54e23bfadec73a71651f6c31ebcdf95",
+  "auditSha256": "a7d847dcd0f22f3d32e8896a764674944e81decc4f63c1ea2c828adc3bf9a0e1",
+  "node": "24.24.0",
+  "pnpm": "12.10.1",
+  "typescript": "5.9.3",
+  "oxfmt": "0.78.0",
+  "oxlint": "1.93.0",
+  "vitest": "3.2.7",
+  "cohorts": [
+    {
+      "key": "knowledge-matched-path-projection",
+      "file": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+      "titles": [
+        "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+        "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+        "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存",
+        "无匹配路径仍应用原来源分类，已有匹配子树仍拒绝整组操作"
+      ],
+      "hash": "72c12ebfe2613c15c6bdb27b044a25116a61d780edf3204de32f3005bf206344",
+      "oldRedLines": {
+        "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 51,
+        "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 51,
+        "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存": 96
+      }
+    },
+    {
+      "key": "search-restricted",
+      "file": "packages/kernel/test/search-restricted.test.ts",
+      "titles": [
+        "检索身份逐次通过原生实际路径查询并保留普通文件核验",
+        "非命中行在评分后被同内容原子替换，授权不变也拒绝交付旧页",
+        "显式开放、守卫分支、两主体各自的可见语料与合法空集",
+        "对照会拒绝相同集合错序、错分、错字段、少行及错误状态",
+        "同大小替换、硬链接、真实路径跨域和恢复均重验，撤权发生在扫描期间",
+        "同一次外部检索的 499、500、501 条审计，保留最近窗口、失败码和重开顺序",
+        "入库源静态热查询不复读正文，弱身份仅核本路径，授权回调摘要不跨文档",
+        "入库源不可见项变化不影响当前主体，移走和同域链接不能授权旧行",
+        "相同可见语料按当前主体和政策描述隔离评分分区，仍逐次核验权限",
+        "静态修订不变，current 在评分后撤权时整页失效",
+        "静态修订不变，externalRestricted 在评分后撤权时整页失效",
+        "静态修订不变，permits 在评分后撤权时整页失效",
+        "静态修订不变，allowUnregistered 在评分后撤权时整页失效",
+        "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 current",
+        "入库源不匹配时在评分前拒绝 21 benchfixture00000000 50 replace",
+        "入库源不匹配时在评分前拒绝 21 common 50 static",
+        "入库源不匹配时在评分前拒绝 0 common 100 title",
+        "入库源不匹配时在评分前拒绝 21 common 100 kind",
+        "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 masked",
+        "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 callback",
+        "S3 cli 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复",
+        "S3 http 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复"
+      ],
+      "hash": "28bae1d72914364cb7ae0bf24ab890a2f4465bc64ff584338bfd9bb35473d697"
+    },
+    {
+      "key": "search-confirmed-relative",
+      "file": "packages/kernel/test/search-confirmed-relative.test.ts",
+      "titles": [
+        "获准普通索引路径三次真实身份检查只消除已证明相同的重复相对路径运算",
+        "普通目录末尾分隔符导致真实根与输入不同，仍逐次使用原相对路径解析",
+        "三档获准合成语料仍由真实 Dispatcher 提供原 BM25 分数、同分顺序和截断"
+      ],
+      "hash": "9b3f2cc023382dd207fd176d84f0d98ffc3a48d860a985908c168b16744b1299"
+    },
+    {
+      "key": "search-projected-hit-native",
+      "file": "packages/kernel/test/search-projected-hit-native.test.ts",
+      "titles": [
+        "真实受限搜索两次返回投影仅对普通POSIX命中采用独立native文件与根观察",
+        "原普通回调与实际字节核对仍按命中顺序执行，非标准根和非检索保留原解析"
+      ],
+      "hash": "e78d1abfee369f990dfea726815899f2a14619e4db368c87b4c92fa3359b25cd"
+    },
+    {
+      "key": "search-restricted-stages",
+      "file": "packages/kernel/test/search-restricted-stages.test.ts",
+      "titles": [
+        "已预热的排序语句按调用归属计数，实际授权复核与冷分区复制独立计量"
+      ],
+      "hash": "79aefc611cab0a5d51ca6a3bd6bb9690e0d6418cfd4b23bd1284eb491cd3fafb"
+    },
+    {
+      "key": "search-observation-lifetime",
+      "file": "packages/kernel/test/search-observation-lifetime.test.ts",
+      "titles": [
+        "普通许可及未许可文档逐次访问当前真实路径，保留原生查询次数与顺序",
+        "普通文档在真实搜索入口中保持三次完整授权覆盖、冷暖排名及授权更新，仅明确否定组可不逐文件",
+        "同一普通文档的动态读回执在单次核验内共用观察函数，下一次核验独立"
+      ],
+      "hash": "038ce19d2aff90d984472de2fd6a81e26031d357f6ed60c35ba84e36146e2373"
+    },
+    {
+      "key": "search-parent-denial",
+      "file": "packages/kernel/test/search-parent-denial.test.ts",
+      "titles": [
+        "当前祖先逻辑拒绝包含后代具体许可，范围变化后重新检查整个可见语料",
+        "一般普通编辑不改变已拒绝目录的排名，重新许可时原真实内容核验仍成立",
+        "动态普通读证场景不启用静态组裁剪，三次原候选身份核验及真实回读均保留",
+        "重新装载普通动态策略后未确认的旧拒绝组沿原全局次序重新逐文件核验",
+        "权威发布不可变逻辑快照后动态正文读取只用于当前获准文件，保存选择撤销仍即时生效"
+      ],
+      "hash": "f377e794ad84a8510b07dca4d868b518f8997d866900e3b3e8c025469598bc0a"
+    },
+    {
+      "key": "search-path-policy-parity",
+      "file": "packages/kernel/test/search-path-policy-parity.test.ts",
+      "titles": [
+        "仅复用纯路径描述：当前读者、原位策略变化、精确子项和树操作与无语法提示相同"
+      ],
+      "hash": "a11fc113b4e084a0a173fd6188885fe679a043f9a2017223eb501afee51b072b"
+    },
+    {
+      "key": "search-source-key",
+      "file": "packages/vault/test/search-source-key.test.ts",
+      "titles": [
+        "排序来源验证返回本次文件键，包括同内容替换与回调摘要",
+        "仅路径索引和超大文本也使用当前文件键，超大文本缩小后不再匹配旧来源"
+      ],
+      "hash": "7539f5ebf15ff7b8aaf04d5779cd4863f8b771287966787291a38e59b86e98be"
+    }
+  ],
+  "testFile": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+  "productFile": "packages/kernel/src/knowledge-access.ts",
+  "oldProductSHA256": "1ef8cecb396f458a4be11973da7c5fc17e1a9d93f9cff89adcf62c4616b79c15",
+  "newProductSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+  "formatPaths": [
+    "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+    "packages/kernel/src/knowledge-access.ts"
+  ],
+  "qualityPackages": [
+    {
+      "key": "kernel-typecheck",
+      "name": "@huhu/kernel"
+    }
+  ]
+}
