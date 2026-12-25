@@ -419,10 +419,11 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await capture("B2-07-15-web-morning-idle");
 
     const cdp = await context.newCDPSession(web);
-    // Unlike locator.screenshot, this does not prepare styles, scroll the
-    // element, or simulate an input event while the real mouse is held.
-    // The crop matches locked Playwright 1.65.0's integer CSS rectangle and
-    // scale:"css" at DPR 2. The browser supplies the actual PNG bytes.
+    // Capture the actual current compositor viewport without a CDP clip or
+    // capture-time scaling: #489 lost trusted pointer ownership while the
+    // clipped 0.5-scale screenshot was in flight. Crop only those already
+    // rendered PNG pixels in a detached canvas; never scroll, resize, focus,
+    // dispatch input or change the product. Retain the exact CSS-card bounds.
     const captureHeldCard = async () => {
       const rect = await card.boundingBox();
       if (!rect) throw new Error("实际时刻卡片不可见");
@@ -451,12 +452,48 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
         format: "png",
         fromSurface: true,
         captureBeyondViewport: false,
-        clip: { x: left, y: top, width, height, scale: 1 / viewport.dpr },
       });
-      const png = Buffer.from(shot.data, "base64");
-      expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      const full = Buffer.from(shot.data, "base64");
+      expect(full.subarray(0, 8)).toEqual(signature);
+      const physicalWidth = viewport.width * viewport.dpr;
+      const physicalHeight = viewport.height * viewport.dpr;
+      expect([full.readUInt32BE(16), full.readUInt32BE(20)]).toEqual([physicalWidth, physicalHeight]);
+      const physical = {
+        x: (left - viewport.scrollX) * viewport.dpr,
+        y: (top - viewport.scrollY) * viewport.dpr,
+        width: width * viewport.dpr,
+        height: height * viewport.dpr,
+      };
+      expect(Object.values(physical).every(Number.isInteger)).toBe(true);
+      expect(physical.x).toBeGreaterThanOrEqual(0);
+      expect(physical.y).toBeGreaterThanOrEqual(0);
+      expect(physical.x + physical.width).toBeLessThanOrEqual(physicalWidth);
+      expect(physical.y + physical.height).toBeLessThanOrEqual(physicalHeight);
+      const cropped = await web.evaluate(
+        async ({ screenshot, physical, width, height, physicalWidth, physicalHeight }) => {
+          // This canvas is never attached to the document. Decode/crop actual
+          // browser screenshot bytes, with no access to app state or elements.
+          const binary = Uint8Array.from(atob(screenshot), (byte) => byte.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([binary], { type: "image/png" }));
+          try {
+            if (bitmap.width !== physicalWidth || bitmap.height !== physicalHeight)
+              throw new Error("实际全视口截图尺寸不符");
+            const canvas = new OffscreenCanvas(width, height);
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("独立截图裁切画布不可用");
+            context.drawImage(bitmap, physical.x, physical.y, physical.width, physical.height, 0, 0, width, height);
+            return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()));
+          } finally {
+            bitmap.close();
+          }
+        },
+        { screenshot: shot.data, physical, width, height, physicalWidth, physicalHeight },
+      );
+      const png = Buffer.from(cropped);
+      expect(png.subarray(0, 8)).toEqual(signature);
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height]);
-      await testInfo.attach("B2-13-30-web-day-drag", { body: png, contentType: "image/png" });
+      return png;
     };
     const box = await slider.boundingBox();
     if (!box) throw new Error("实际全天滑尺不可见");
@@ -700,6 +737,8 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
         });
         const beforeImage = await sample("before-day-image", [810, 1080]);
         await test.step("B13-web-02-day-image", async () => {
+          let png: Buffer;
+          let afterImage: Awaited<ReturnType<typeof sample>>;
           try {
             expect(beforeImage).toMatchObject({
               captures: true,
@@ -717,13 +756,16 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
               samePointer: true,
               leftHeld: true,
             });
-            await captureHeldCard();
+            png = await captureHeldCard();
           } finally {
-            // A failed screenshot or a lost capture is still a real failure.
-            // Keep the observed after sample without resetting the gesture.
-            const afterImage = await sample("after-day-image", [810, 1080]);
-            expect(afterImage).toEqual(beforeImage);
+            // Always record the actual after sample, even if PNG decoding/capture
+            // fails. An assertion here would hide the original screenshot error.
+            afterImage = await sample("after-day-image", [810, 1080]);
           }
+          // Preserve the whole observed gesture unchanged across capture/crop.
+          // Only a qualifying held image is attached; a lost capture remains red.
+          expect(afterImage).toEqual(beforeImage);
+          await testInfo.attach("B2-13-30-web-day-drag", { body: png, contentType: "image/png" });
         });
         await test.step("B13-web-03-evening-move", () => nativeMouse("mouseMoved", x(1080)));
         await sample("after-evening-move", [1080, 1140]);
