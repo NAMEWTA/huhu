@@ -300,7 +300,7 @@ it("goes back to a catalog of the images next to this one and puts focus on its 
   ]);
   expect(tiles().map((item) => item.dataset.imagePath)).toEqual(["shots/a.png", "shots/b.png", "shots/c.jpg"]);
   expect(calls.find((call) => call.capability === "vault.list")!.input).toMatchObject({ dir: "shots" });
-  expect(detailPane().open).toBe(false);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
   expect(tile("a.png").getAttribute("aria-current")).toBe("true");
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(3));
@@ -386,7 +386,7 @@ it("opens its own thumbnail back into the detail and another image through the t
   await waitFor(() => expect(detailPane().open).toBe(true));
   await waitFor(() => expect(document.activeElement).toBe(surface()));
   await act(async () => button("返回图片目录").click());
-  await waitFor(() => expect(detailPane().open).toBe(false));
+  await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
   await act(async () => tile("b.png").click());
   expect(opened).toHaveBeenCalledTimes(1);
   expect(opened).toHaveBeenCalledWith("shots/b.png");
@@ -435,12 +435,12 @@ function fakeViewTransitions() {
 
 it("morphs the cover into its own thumbnail on return and restores focus there", async () => {
   const started = fakeViewTransitions();
-  await openCatalogWithTransition();
+  const oldCover = await openCatalogWithTransition();
   const last = started.at(-1)!;
   const thumb = tile("a.png").querySelector("img")!;
   // While the transition runs the old image has given up its name and the new one carries it.
   expect(thumb.style.viewTransitionName).toMatch(/^hu-shared-image-/);
-  expect(cover()!.style.viewTransitionName).toBe("");
+  expect(oldCover.style.viewTransitionName).toBe("");
   expect(document.activeElement).toBe(tile("a.png"));
   await act(async () => last.finish());
   await flush();
@@ -458,8 +458,10 @@ async function openCatalogWithTransition() {
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(2));
   await act(async () => tile("a.png").click());
   await waitFor(() => expect(detailPane().open).toBe(true));
+  const oldCover = cover()!;
   await act(async () => button("返回图片目录").click());
   await flush();
+  return oldCover;
 }
 
 it("switches directly without any view transition when motion is reduced", async () => {
@@ -472,13 +474,13 @@ it("switches directly without any view transition when motion is reduced", async
   await act(async () => button("返回图片目录").click());
   await waitFor(() => expect(tiles()).toHaveLength(1));
   expect(started).toHaveLength(0);
-  expect(detailPane().open).toBe(false);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
 });
 
 it("works the same when the browser has no view transitions", async () => {
   await openCatalog([entry("a.png")]);
-  expect(detailPane().open).toBe(false);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await act(async () => tile("a.png").click());
   await waitFor(() => expect(detailPane().open).toBe(true));
 });
@@ -514,13 +516,13 @@ it("B10 remembers exactly one real open intent and does not reopen on metadata r
     await show(view("shots/a.png", vaultName, 100, first));
     await waitFor(() => expect(detailPane().open).toBe(true));
     await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
-    await waitFor(() => expect(detailPane().open).toBe(false));
+    await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
     expect(document.activeElement).toBe(origin);
     await waitFor(() => expect(tiles().length).toBe(1));
     await waitFor(() => expect(tile("a.png").querySelector("img")).not.toBeNull());
     const before = readsOf().length;
     await show(view("shots/a.png", vaultName, 101, first));
-    expect(detailPane().open).toBe(false);
+    expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
     expect(readsOf()).toHaveLength(before);
     await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2 }));
     await waitFor(() => expect(detailPane().open).toBe(true));

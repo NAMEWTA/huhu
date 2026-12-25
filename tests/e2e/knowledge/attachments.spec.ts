@@ -182,7 +182,7 @@ test("文件树拖入外部文件：落在被拖到的目录；类型不支持�
   }
 });
 
-test("附件图片从文件树打开为折叠头图详情，返回图片目录后缩略图可读并拿到焦点", async () => {
+test("附件图片从文件树打开为原生图片详情，返回图片目录后缩略图可读并拿到焦点", async () => {
   const { page, vault, close } = await openApp();
   try {
     mkdirSync(path.join(vault, "docs", "attachments"), { recursive: true });
@@ -194,7 +194,7 @@ test("附件图片从文件树打开为折叠头图详情，返回图片目录�
     await treeFolder(page, "attachments").first().click();
     await treeItem(page, "图.png").click();
 
-    const detail = page.getByRole("region", { name: "图.png 图片详情" });
+    const detail = page.getByRole("dialog", { name: "图.png 图片详情" });
     await expect(detail).toBeVisible({ timeout: 30_000 });
     await expect
       .poll(() => page.getByTestId("file-image").evaluate((img: HTMLImageElement) => img.naturalWidth), {
@@ -213,7 +213,7 @@ test("附件图片从文件树打开为折叠头图详情，返回图片目录�
 
     // 同目录另一张：作为新的文件标签打开，详情只显示它
     await page.locator('[data-image-tile][data-image-path="docs/attachments/图二.png"]').click();
-    await expect(page.getByRole("region", { name: "图二.png 图片详情" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "图二.png 图片详情" })).toBeVisible();
     await expect(page.getByTestId("file-image")).toHaveAttribute("alt", "图二.png");
   } finally {
     await close();

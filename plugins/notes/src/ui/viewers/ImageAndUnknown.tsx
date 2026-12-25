@@ -17,6 +17,7 @@ import { FileInspector, FileRevealVault, ViewerPrimaryFileAction } from "./FileC
 import { ImageCatalog } from "./ImageCatalog.js";
 import { recallImage, rememberImage } from "./image-handoff.js";
 import { v } from "./strings.js";
+import "./viewers.css";
 
 type ImageRead = { key: string; src: string } | { key: string; error: string };
 
@@ -25,32 +26,42 @@ type ImageRead = { key: string; src: string } | { key: string; error: string };
  * 图以 data: 地址交给 <img>，没有 object URL，也就没有需要释放的句柄。
  * 入口里刚读过的同一文件（路径、大小、修改时间都相同）可以先作为头图，让共享过渡有目标；读取结果仍以这次读取为准。
  */
-function useImageSource(path: string, ext: string, size: number, mtimeMs: number, enabled: boolean, attempt: number) {
+function useImageSource(
+  path: string,
+  ext: string,
+  size: number,
+  mtimeMs: number,
+  enabled: boolean,
+  attempt: number,
+  isCurrent?: () => boolean,
+) {
   const engine = useEngine();
   const key = `${engine.vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}\u0000${attempt}`;
   const [state, setState] = useState<ImageRead | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || (isCurrent && !isCurrent())) return;
     let alive = true;
     engine
       .call<{ base64: string }>("vault.readBinary", { path })
       .then((r) => {
-        if (!alive) return;
+        if (!alive || (isCurrent && !isCurrent())) return;
         const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${r.base64}`;
         rememberImage(engine.vaultId, path, size, mtimeMs, src);
         setState({ key, src });
       })
-      .catch((e: unknown) => alive && setState({ key, error: e instanceof Error ? e.message : String(e) }));
+      .catch((e: unknown) => {
+        if (alive && (!isCurrent || isCurrent())) setState({ key, error: e instanceof Error ? e.message : String(e) });
+      });
     return () => {
       alive = false;
     };
-  }, [engine, path, ext, key, size, mtimeMs, enabled]);
+  }, [engine, path, ext, key, size, mtimeMs, enabled, isCurrent]);
   const current = state?.key === key ? state : null;
   const src = current
     ? "src" in current
       ? current.src
       : undefined
-    : attempt === 0
+    : attempt === 0 && !isCurrent
       ? recallImage(engine.vaultId, path, size, mtimeMs)
       : undefined;
   return { src, error: current && "error" in current ? current.error : undefined };
@@ -64,6 +75,7 @@ export interface ImageOpenIntent {
   path: string;
   serial: number;
   origin: HTMLElement | null;
+  presentation?: "detail" | "catalog";
   consume?: () => boolean;
 }
 
@@ -87,6 +99,7 @@ export function ImageView({
   mtimeMs,
   onOpenFile,
   openIntent,
+  overlay,
   active = true,
 }: {
   path: string;
@@ -95,6 +108,7 @@ export function ImageView({
   mtimeMs: number;
   onOpenFile?: (path: string) => void;
   openIntent?: ImageOpenIntent | null | undefined;
+  overlay?: { origin: HTMLElement | null; isCurrent(): boolean; onDismiss(): void; onCatalog(): void };
   active?: boolean;
 }) {
   const { reduced } = useMotionPolicy();
@@ -111,14 +125,25 @@ export function ImageView({
   const [infoExpanded, setInfoExpanded] = useState(!compact);
   const engine = useEngine();
   const vaultId = engine.vaultId;
-  const { src, error } = useImageSource(path, ext, size, mtimeMs, active && mode === "detail", attempt);
+  const { src, error } = useImageSource(
+    path,
+    ext,
+    size,
+    mtimeMs,
+    active && mode === "detail",
+    attempt,
+    overlay?.isCurrent,
+  );
   const identity = `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
   const [dimensions, setDimensions] = useState<{ key: string; src: string; width: number; height: number }>();
   const [broken, setBroken] = useState<{ key: string; src: string } | null>(null);
   const decodeFailed = Boolean(src) && broken?.key === identity && broken.src === src;
   const surface = useRef<HTMLDivElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
-  const origin = useRef<HTMLElement | null>(null);
+  const origin = useRef<HTMLElement | null>(overlay?.origin ?? null);
+  const overlayAction = useRef<{ kind: "dismiss" | "catalog" } | { kind: "related"; path: string }>({
+    kind: "dismiss",
+  });
   const seenIntent = useRef<{ vaultId: string; path: string; serial: number } | undefined>(undefined);
   const previousActive = useRef(active);
   const preferCatalog = useRef(false);
@@ -153,7 +178,11 @@ export function ImageView({
       preferCatalog.current = false;
       setFocusTile(undefined);
       setOriginal(false);
-      setMode("detail");
+      if (openIntent.presentation === "catalog") {
+        setCatalogMounted(true);
+        setFocusTile(path);
+        setMode("catalog");
+      } else setMode("detail");
     } else if (becameActive && mode === "detail") {
       // A preserved detail will be presented only while its own workbench pane is active.
       setOriginal(false);
@@ -182,6 +211,11 @@ export function ImageView({
 
   const showCatalog = (explicit: boolean) => {
     if (mode !== "detail") return;
+    if (overlay) {
+      overlayAction.current = { kind: explicit ? "catalog" : "dismiss" };
+      setMode("idle");
+      return;
+    }
     preferCatalog.current = explicit;
     setCatalogMounted(true);
     setFocusTile(undefined);
@@ -201,6 +235,14 @@ export function ImageView({
   };
   const afterClose = () => {
     if (!active) return;
+    if (overlay) {
+      if (!overlay.isCurrent()) return;
+      const action = overlayAction.current;
+      if (action.kind === "catalog") overlay.onCatalog();
+      else if (action.kind === "related") onOpenFile?.(action.path);
+      else overlay.onDismiss();
+      return;
+    }
     if (preferCatalog.current || !availableOrigin(origin.current)) setFocusTile(path);
   };
   const openFromCatalog = (entry: { path: string; size: number; mtimeMs: number }, image: HTMLImageElement | null) => {
@@ -240,7 +282,7 @@ export function ImageView({
 
   return (
     <>
-      {mode === "idle" ? (
+      {mode === "idle" && !overlay ? (
         <section className="hu-empty-state notes-unknown-file">
           <FileIcon name={name} size={36} />
           <h3>{name}</h3>
@@ -359,11 +401,17 @@ export function ImageView({
                 dimensions={
                   dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined
                 }
+                allowRelated={!overlay || Boolean(src && !decodeFailed)}
                 onOpenFile={
                   onOpenFile
                     ? (target) => {
-                        setMode("catalog");
-                        onOpenFile(target);
+                        if (overlay) {
+                          overlayAction.current = { kind: "related", path: target };
+                          setMode("idle");
+                        } else {
+                          setMode("catalog");
+                          onOpenFile(target);
+                        }
                       }
                     : undefined
                 }
@@ -383,6 +431,7 @@ function ImageDetails({
   size,
   mtimeMs,
   dimensions,
+  allowRelated = true,
   onOpenFile,
 }: {
   path: string;
@@ -391,11 +440,16 @@ function ImageDetails({
   size: number;
   mtimeMs: number;
   dimensions: { width: number; height: number } | undefined;
+  allowRelated?: boolean;
   onOpenFile: ((path: string) => void) | undefined;
 }) {
   const { zone } = useWorkbenchTimeZone();
-  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
-  const links = backlinks.data ?? [];
+  const backlinks = useCapability<{ path: string; title: string }[]>(
+    "notes.backlinks",
+    { path },
+    { enabled: allowRelated },
+  );
+  const links = allowRelated ? (backlinks.data ?? []) : [];
   const reference = links[0]?.path;
   const note = useCapability<{ text: string }>("notes.read", { path: reference }, { enabled: reference !== undefined });
   const summary =
