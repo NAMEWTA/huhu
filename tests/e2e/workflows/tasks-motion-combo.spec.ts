@@ -380,15 +380,38 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     if (!box) throw new Error("实际全天滑尺不可见");
     const y = box.y + box.height / 2;
     const x = (minute: number) => box.x + (box.width * minute) / 1440;
-    const nativeMouse = (type: "mousePressed" | "mouseMoved" | "mouseReleased", px: number) =>
-      cdp.send("Input.dispatchMouseEvent", {
-        type,
-        x: px,
-        y,
-        button: type === "mouseMoved" ? "none" : "left",
-        buttons: type === "mouseReleased" ? 0 : 1,
-        clickCount: type === "mouseMoved" ? 0 : 1,
-      });
+    // Use Playwright's real mouse state machine. Locked 1.65.0 forwards the
+    // held left button, mask and pressure on moves. The old hand-written CDP
+    // witness lost capture on its first move (#469/#473); that remains a
+    // recorded failed witness, not a passing gesture. CDP stays for real touch.
+    let nativeX: number | undefined;
+    let nativeHeld = false;
+    // A locator click, or an independent touch interaction, can move the real
+    // cursor outside this gesture. Mark the next physical approach unknown.
+    const forgetMousePosition = () => {
+      expect(nativeHeld).toBe(false);
+      nativeX = undefined;
+    };
+    const nativeMouse = async (type: "mousePressed" | "mouseMoved" | "mouseReleased", px: number) => {
+      if (type === "mousePressed") {
+        expect(nativeHeld).toBe(false);
+        if (nativeX !== px) await web.mouse.move(px, y);
+        nativeX = px;
+        await web.mouse.down({ button: "left" });
+        nativeHeld = true;
+      } else if (type === "mouseMoved") {
+        expect(nativeHeld).toBe(true);
+        await web.mouse.move(px, y);
+        nativeX = px;
+      } else {
+        // Every original release is exactly at its last real move/down. An
+        // unexpected coordinate change is a failing witness, not a new move.
+        expect(nativeHeld).toBe(true);
+        expect(nativeX).toBe(px);
+        await web.mouse.up({ button: "left" });
+        nativeHeld = false;
+      }
+    };
     try {
       // Watch real Chromium pointer ownership only; no synthetic input or product mutator.
       await slider.evaluate((el) => {
@@ -418,13 +441,49 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           captures: boolean;
           previewing: boolean;
           disabled: boolean;
+          leftHeld: boolean;
+          mouse: boolean;
+          pressurePositive: boolean;
+          defaultPrevented: boolean;
+          bubbleObserved: boolean;
+          captureAfterBubble: boolean;
+        }[] = [];
+        type PointerObservation = (typeof events)[number];
+        const observed = new WeakMap<Event, PointerObservation>();
+        const releases: {
+          samePointer: boolean;
+          captures: boolean;
+          previewing: boolean;
+          disabled: boolean;
+          connected: boolean;
         }[] = [];
         let id: number | undefined;
+        // Observe calls made by the pinned production code on this exact
+        // input only. Forward the same `this`, id, return value and exceptions
+        // to the original browser method. Never call it on the product's
+        // behalf, and never install any setPointerCapture replacement.
+        const previousRelease = Object.getOwnPropertyDescriptor(input, "releasePointerCapture");
+        const nativeRelease = input.releasePointerCapture;
+        Object.defineProperty(input, "releasePointerCapture", {
+          configurable: true,
+          writable: true,
+          value: function (this: HTMLInputElement, pointer: number) {
+            if (this === input && releases.length < 8)
+              releases.push({
+                samePointer: pointer === id,
+                captures: input.hasPointerCapture(pointer),
+                previewing: owner.hasAttribute("data-dragging"),
+                disabled: input.disabled,
+                connected: input.isConnected,
+              });
+            return Reflect.apply(nativeRelease, this, [pointer]);
+          },
+        });
         const observation = (event: Event) => {
           if (events.length >= 24) return;
           const p = event as PointerEvent;
           if (p.type === "pointerdown" && id === undefined) id = p.pointerId;
-          events.push({
+          const row = {
             kind: p.type,
             trusted: p.isTrusted,
             primary: p.isPrimary,
@@ -433,7 +492,23 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
             captures: input.isConnected && input.hasPointerCapture(p.pointerId),
             previewing: owner.hasAttribute("data-dragging"),
             disabled: input.disabled,
-          });
+            leftHeld: (p.buttons & 1) === 1,
+            mouse: p.pointerType === "mouse",
+            pressurePositive: p.pressure > 0,
+            defaultPrevented: p.defaultPrevented,
+            bubbleObserved: false,
+            captureAfterBubble: false,
+          };
+          events.push(row);
+          observed.set(event, row);
+        };
+        const afterBubble = (event: Event) => {
+          const row = observed.get(event);
+          if (row) {
+            row.bubbleObserved = true;
+            row.defaultPrevented = event.defaultPrevented;
+            row.captureAfterBubble = input.isConnected && input.hasPointerCapture((event as PointerEvent).pointerId);
+          }
         };
         const kinds = [
           "pointerdown",
@@ -444,7 +519,10 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           "pointerup",
         ];
         const doc = input.ownerDocument;
-        kinds.forEach((kind) => doc.addEventListener(kind, observation, { capture: true, passive: true }));
+        kinds.forEach((kind) => {
+          doc.addEventListener(kind, observation, { capture: true, passive: true });
+          doc.addEventListener(kind, afterBubble, { passive: true });
+        });
         const hit = (point: { x: number; y: number }) => {
           const at = doc.elementFromPoint(point.x, point.y);
           return at === input
@@ -471,9 +549,17 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
               previewing: owner.hasAttribute("data-dragging"),
               ariaChanged: input.getAttribute("aria-valuetext") !== startValue,
               events: events.slice(),
+              explicitReleases: releases.slice(),
             };
           },
-          dispose: () => kinds.forEach((kind) => doc.removeEventListener(kind, observation, true)),
+          dispose: () => {
+            kinds.forEach((kind) => {
+              doc.removeEventListener(kind, observation, true);
+              doc.removeEventListener(kind, afterBubble);
+            });
+            if (previousRelease) Object.defineProperty(input, "releasePointerCapture", previousRelease);
+            else Reflect.deleteProperty(input, "releasePointerCapture");
+          },
         };
       });
       const sample = async (name: "before-press" | "after-press" | "after-move" | "after-capture-check") => {
@@ -490,6 +576,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
         await sample("before-press");
         await nativeMouse("mousePressed", x(435));
         await sample("after-press");
+        await expect.poll(ownsCapture).toBe(true);
         await nativeMouse("mouseMoved", x(810));
         await sample("after-move");
         await expect.poll(ownsCapture).toBe(true);
@@ -514,6 +601,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await capture("B2-19-00-web-night-idle");
 
       await snap.click();
+      forgetMousePosition();
       await expect(snap).not.toBeChecked();
       const tick18 = await card
         .locator("svg.hu-arc-horizon text")
@@ -535,6 +623,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await b13WaitIdle(card);
       await capture("B2-18-00-web-evening-idle");
       await snap.click();
+      forgetMousePosition();
       await expect(snap).not.toBeChecked();
 
       // Actual lostpointercapture while a trusted mouse drag is in progress.
@@ -596,6 +685,9 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await expectDate(field, b13VisualDate + "T23:58");
       // The OS slider uses its native track/thumb geometry. Assert its actual preview and commit,
       // not the decorative SVG coordinate while the high-contrast replacement is visible.
+      // The real touch and shortcut/button clicks intervened since the last
+      // mouse gesture, so make the next approach explicit; retain original coordinates.
+      forgetMousePosition();
       await nativeMouse("mousePressed", x(1439));
       await nativeMouse("mouseMoved", x(720));
       await expect.poll(async () => Number(await slider.inputValue())).toBeLessThan(1439);
@@ -709,8 +801,20 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     const time = dialog.getByRole("group", { name: "本地时间", exact: true });
     await test.step("B13-native-11-start-on", () => fillDate(startOn, "2099-04-13"));
     await test.step("B13-native-12-fill-time", () => fillTime(time, "07:15"));
-    const trigger = time.getByRole("button", { name: "选择本地时间", exact: true });
-    await test.step("B13-native-13-open-clock", () => trigger.click());
+    // React Aria's actual named TimeField group is the DateInput segment
+    // container. The real clock button is its sibling inside this same field.
+    const clockField = dialog.locator(".hu-date-control").filter({
+      has: page.getByRole("group", { name: "本地时间", exact: true }),
+    });
+    const trigger = clockField.getByRole("button", { name: "选择本地时间", exact: true });
+    await test.step("B13-native-13-open-clock", async () => {
+      await expect(clockField).toHaveCount(1);
+      await expect(clockField.getByRole("group", { name: "本地时间", exact: true })).toHaveCount(1);
+      await expect(trigger).toHaveCount(1);
+      await expect(trigger).toBeVisible();
+      await expect(trigger).toBeEnabled();
+      await trigger.click();
+    });
     const clock = page.getByRole("dialog", { name: "选择本地时间", exact: true });
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
     await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
