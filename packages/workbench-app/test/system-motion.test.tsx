@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createRoot } from "react-dom/client";
+import { SettingsSchema } from "@huhu/contracts";
 import { ContributionRegistry } from "@huhu/workbench";
 import { McpSection } from "../../../plugins/mcp/src/ui/McpSection.js";
 import { CrossfadeSwitch, MotionProvider, SlideDrawer } from "@huhu/ui";
@@ -809,7 +810,13 @@ test("J16 全文重建以实际完成回执为准，迟到的取消失败不能�
           cancel = resolve;
         }),
     );
-  await mount(<StoragePage />);
+  fixtures.data.set("settings.get", SettingsSchema.parse({}));
+  const pages = [{ id: "data", plugin: "kernel", title: "数据与存储", icon: null, order: 60, component: StoragePage }];
+  await mount(
+    <SettingsPagesContext.Provider value={pages}>
+      <SettingsModule section="data" onSection={noop} />
+    </SettingsPagesContext.Provider>,
+  );
   await click(button("索引与恢复"));
   await click(button("从原始文件重建索引"));
   await click(button("取消重建"));
