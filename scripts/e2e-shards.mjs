@@ -47,7 +47,7 @@ function canonicalSpecs(files) {
   for (const file of files) {
     if (
       typeof file !== "string" ||
-      !/^[A-Za-z0-9_.\/-]+$/.test(file) ||
+      !/^[A-Za-z0-9_./-]+$/.test(file) ||
       file.split("/").some((part) => !part || part === "." || part === "..") ||
       !isOrdinaryE2ESpec(file)
     )
