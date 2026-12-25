@@ -947,3 +947,68 @@ it.each([true, false])(
     }
   },
 );
+
+it.each(["dismiss", "catalog", "retired", "replaced"] as const)(
+  "B10 the original document model receives only its current ordinary close (%s)",
+  async (kind) => {
+    const fixture = inlineDocumentOwner();
+    const { scroll, editor, markdown, originalImage } = fixture;
+    const successor = document.createElement("button");
+    document.body.append(successor);
+    const replacement = document.createElement("div");
+    replacement.dataset.testid = "editor-scroll-container";
+    let current = true;
+    const dismiss = vi.fn();
+    const catalog = vi.fn();
+    const restoreFocus = vi.fn(() => {
+      editor.focus();
+      // Model a browser's selection reveal at the owner-provided synchronous
+      // focus boundary. The actual PM selection is tested in the editor suite.
+      scroll.scrollTop = 62;
+      return true;
+    });
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      restoreFocus,
+      isCurrent: () => current,
+      canRead: () => current,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: catalog,
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (kind === "retired") {
+        current = false;
+        successor.focus();
+      } else if (kind === "replaced") {
+        markdown.append(replacement);
+        replacement.append(editor);
+        scroll.remove();
+        replacement.scrollTop = 518;
+      }
+      if (kind === "catalog") await act(() => button("返回图片目录").click());
+      else await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      expect(editor.contains(originalImage)).toBe(true);
+      if (kind === "dismiss") {
+        expect(restoreFocus).toHaveBeenCalledTimes(1);
+        expect(scroll.scrollTop).toBe(1439);
+        expect(document.activeElement).toBe(editor);
+        expect(dismiss).toHaveBeenCalledTimes(1);
+      } else {
+        expect(restoreFocus).not.toHaveBeenCalled();
+        if (kind === "catalog") expect(catalog).toHaveBeenCalledTimes(1);
+        if (kind === "retired") {
+          expect(document.activeElement).toBe(successor);
+          expect(dismiss).not.toHaveBeenCalled();
+        }
+        if (kind === "replaced") expect(replacement.scrollTop).toBe(518);
+      }
+    } finally {
+      successor.remove();
+      fixture.module.remove();
+    }
+  },
+);
