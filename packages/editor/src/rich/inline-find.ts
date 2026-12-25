@@ -1,6 +1,5 @@
-import { EditorView } from "@codemirror/view";
 import { Fragment, Slice, type Node } from "@tiptap/pm/model";
-import type { Surface } from "./editor-marks";
+import { isSourceSurface, type Surface } from "./editor-surface";
 
 export type Hit = { from: number; to: number };
 export const normalizeLines = (text: string) => text.replace(/\r\n?/g, "\n");
@@ -73,7 +72,7 @@ function textOnly(doc: Node, { from, to }: Hit) {
 export function replaceRanges(surface: Surface, hits: readonly Hit[], input: string, separateUndo?: () => void) {
   const replacement = normalizeLines(input);
   if (!hits.length) return false;
-  if (surface instanceof EditorView) {
+  if (isSourceSurface(surface)) {
     if (surface.state.readOnly || surface.composing) return false;
     separateUndo?.();
     surface.dispatch({
