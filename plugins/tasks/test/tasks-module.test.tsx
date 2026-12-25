@@ -2631,6 +2631,36 @@ test("切换任务先处理原正文，失败保留草稿，重试保存后才�
   expect(fixture.engine.call.mock.calls[1]?.[1].patch).toEqual({ body: "未保存正文" });
 });
 
+test("A19 同一任务仅有一个已提交详情会话，旧会话卸载后不能再冻结或保存", async () => {
+  const detail = await import("../src/ui/detail-draft.js");
+  const registration = vi.spyOn(detail, "registerTaskDetailSession");
+  try {
+    const task = makeTask("session-owner", { type: "human", version: "initial", editHash: "initial-hash" });
+    fixture.tasks = [task];
+    render();
+    act(() => requestOpenTask(task.id));
+    await settle();
+    expect(registration).toHaveBeenCalledTimes(1);
+    const original = registration.mock.calls[0]![1];
+    const input = get<HTMLInputElement>("detail-title");
+    typeInput(input, "只在原会话保存的标题");
+    render();
+    expect(registration).toHaveBeenCalledTimes(1);
+    expect(original.freeze()).toMatchObject({
+      taskId: task.id,
+      expectedVersion: task.version,
+      patch: { title: "只在原会话保存的标题" },
+    });
+    await act(async () => root.render(null));
+    expect(original.freeze()).toBeNull();
+    expect(await original.flush()).toBe(false);
+    expect(await original.leave(exitRequest("navigation"))).toBe(false);
+    expect(fixture.engine.call).not.toHaveBeenCalledWith("tasks.update", expect.anything(), expect.anything());
+  } finally {
+    registration.mockRestore();
+  }
+});
+
 test("失效同步冻结 Agent 正文差量及在途操作，不触发额外写入", async () => {
   const task = makeTask("T2", { type: "agent", version: "before", editHash: "before-hash" });
   fixture.tasks = [task];
