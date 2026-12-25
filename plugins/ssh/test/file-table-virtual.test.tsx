@@ -232,11 +232,13 @@ test("A20 同次可见文件行复用库区参考年，跨年重绘仍更新真�
   const open = vi.fn();
   const menuActions = () => [];
   let commits = 0;
+  const committedRows: number[] = [];
   const view = (caption: string) => (
     <Profiler
       id="a20-file-date"
       onRender={() => {
         commits++;
+        committedRows.push(element.querySelectorAll('[data-testid="files-row"]').length);
       }}
     >
       <FileTable
@@ -267,7 +269,10 @@ test("A20 同次可见文件行复用库区参考年，跨年重绘仍更新真�
     expect(rows).toBeGreaterThan(0);
     expect(rows).toBeLessThan(60);
     expect(commits).toBeGreaterThan(0);
-    expect(actualDateReads).toBe(rows * commits);
+    expect(committedRows).toHaveLength(commits);
+    expect(committedRows.every((count) => count >= 1)).toBe(true);
+    expect(committedRows.at(-1)).toBe(rows);
+    expect(actualDateReads).toBe(committedRows.reduce((sum, count) => sum + count, 0));
     expect(referenceReads).toBe(commits);
     const time = () => element.querySelector<HTMLElement>('[data-testid="files-row"] [data-file-column="mtime"]')!;
     expect(time().getAttribute("title")).toBe("6月1日 10:03");
@@ -275,6 +280,7 @@ test("A20 同次可见文件行复用库区参考年，跨年重绘仍更新真�
     referenceReads = 0;
     actualDateReads = 0;
     commits = 0;
+    committedRows.length = 0;
     await act(() => root.render(view("同一库区新年")));
     expect(time().getAttribute("title")).toBe("2026年6月1日 10:03");
     expect(commits).toBeGreaterThan(0);

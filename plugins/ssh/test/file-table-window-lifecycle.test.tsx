@@ -10,7 +10,21 @@ import { fileTableWindow } from "../src/ui/file-table-window.js";
 vi.mock("@huhu/workbench", () => ({ useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei" }) }));
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
-) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
+) as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const { hydrateRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
+  hydrateRoot(
+    container: Element,
+    node: ReactNode,
+    options: { onRecoverableError(error: unknown): void },
+  ): ReturnType<typeof createRoot>;
+};
+const { renderToString } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/server",
+) as { renderToString(node: ReactNode): string };
 const entries: FileEntry[] = Array.from({ length: 5000 }, (_, i) => ({
   name: "fixture-" + String(i).padStart(4, "0") + ".txt",
   type: "file",
@@ -51,18 +65,34 @@ class ObservedNodes {
   }
 }
 
-function fixture(withObserver = true) {
+function fixture(withObserver = true, interactive = false, server = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   ObservedNodes.instances = [];
   vi.stubGlobal("ResizeObserver", withObserver ? ObservedNodes : undefined);
   const host = document.createElement("div");
   host.className = "ssh-file-list";
   document.body.append(host);
-  const root = createRoot(host);
+  let root: ReturnType<typeof createRoot> | undefined;
+  const hydrationErrors: unknown[] = [];
+  const menuActions = () => [];
+  const selection = { names: [], disabled: false, toggle: noop, setAll: noop };
+  const content = (items = entries, compact = false, scope = "same-directory") => (
+    <FileTable
+      caption="纯合成目录"
+      entries={items}
+      onOpen={noop}
+      compact={compact}
+      menuScope={scope}
+      {...(interactive ? { menuActions, selection } : {})}
+    />
+  );
+  if (server) host.innerHTML = renderToString(content());
+  else root = createRoot(host);
   const size = { width: 600, height: 320, row: 36, header: 40, offset: 80 };
   Object.defineProperty(host, "clientHeight", { configurable: true, get: () => size.height });
   Object.defineProperty(host, "clientWidth", { configurable: true, get: () => size.width });
   const reads = { host: 0, region: 0, header: 0, rows: [] as Element[] };
+  const measuredWindows: string[][] = [];
   const original = HTMLElement.prototype.getBoundingClientRect;
   const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,
@@ -81,6 +111,9 @@ function fixture(withObserver = true) {
     }
     if (this.matches('[data-testid="files-row"]') && host.contains(this)) {
       reads.rows.push(this);
+      measuredWindows.push(
+        Array.from(host.querySelectorAll<HTMLElement>('[data-testid="files-row"]'), (row) => row.dataset.fileRowName!),
+      );
       return new DOMRect(0, 0, size.width, size.row);
     }
     return original.call(this);
@@ -94,9 +127,11 @@ function fixture(withObserver = true) {
   const removed = (handler: EventListenerOrEventListenerObject) =>
     remove.mock.calls.filter(([event, listener]) => event === "scroll" && listener === handler);
   const render = (items = entries, compact = false, scope = "same-directory") =>
-    act(() =>
-      root.render(<FileTable caption="纯合成目录" entries={items} onOpen={noop} compact={compact} menuScope={scope} />),
-    );
+    act(() => {
+      const node = content(items, compact, scope);
+      if (root) root.render(node);
+      else root = hydrateRoot(host, node, { onRecoverableError: (error) => hydrationErrors.push(error) });
+    });
   const rows = () => [...host.querySelectorAll<HTMLElement>('[data-testid="files-row"]')];
   const assertWindow = (items = entries) => {
     const expected = fileTableWindow(
@@ -124,6 +159,8 @@ function fixture(withObserver = true) {
     host,
     size,
     reads,
+    measuredWindows,
+    hydrationErrors,
     render,
     rows,
     assertWindow,
@@ -133,11 +170,11 @@ function fixture(withObserver = true) {
     unmount: async () => {
       if (!closed) {
         closed = true;
-        await act(() => root.unmount());
+        await act(() => root?.unmount());
       }
     },
     close: async () => {
-      if (!closed) await act(() => root.unmount());
+      if (!closed) await act(() => root?.unmount());
       closed = true;
       add.mockRestore();
       remove.mockRestore();
@@ -361,5 +398,66 @@ test("A20 未打开行菜单不执行实际浮层feature探测，键盘打开与
     restoreNativeCapabilities();
     container.remove();
     vi.unstubAllGlobals();
+  }
+});
+
+// MutationObserver is real, as in the frozen browser E2 first-row marker.
+// The probe is a bona-fide first row only during the same layout-effect commit,
+// never the first complete state that is visible to the marker.
+test.each([
+  { observer: true, compact: false, width: 600, height: 320, row: 36, header: 40 },
+  { observer: true, compact: true, width: 320, height: 260, row: 48, header: 44 },
+  { observer: false, compact: false, width: 530, height: 290, row: 30, header: 39 },
+  { observer: false, compact: true, width: 310, height: 240, row: 44, header: 36 },
+])("A20 首次真实几何只在一条真文件行上读，首次DOM通知已完整可用 ($observer/$compact)", async (config) => {
+  const f = fixture(config.observer, true);
+  const notices: string[][] = [];
+  const mo = new MutationObserver(() => {
+    if (f.rows()[0]?.querySelector('[data-testid="files-open"]')) {
+      notices.push(f.rows().map((row) => row.dataset.fileRowName!));
+    }
+  });
+  mo.observe(f.host, { childList: true, subtree: true });
+  const dates = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+  try {
+    Object.assign(f.size, { width: config.width, height: config.height, row: config.row, header: config.header });
+    await f.render(entries, config.compact);
+    expect(f.measuredWindows).toEqual([[entries[0]!.name]]);
+    const window = f.assertWindow();
+    const expected = entries.slice(window.start, window.end).map((entry) => entry.name);
+    expect(expected.length).toBeGreaterThan(1);
+    expect(notices[0]).toEqual(expected);
+    expect(
+      f.rows().every((row) => row.querySelector('[data-testid="files-open"]')?.textContent === row.dataset.fileRowName),
+    ).toBe(true);
+    // Actual formatter is still called on every visible row; only duplicate
+    // estimated-window values disappear. Two reference-year reads are allowed.
+    expect(dates.mock.calls.length).toBeLessThanOrEqual(expected.length + 3);
+    await f.scroll(f.size.offset + f.size.header + entries.length * f.size.row - f.size.height);
+    expect(f.rows().at(-1)?.dataset.fileRowName).toBe(entries.at(-1)?.name);
+    await f.scroll(0);
+    f.assertWindow();
+    expect(f.rows()[0]?.dataset.fileRowName).toBe(entries[0]?.name);
+  } finally {
+    dates.mockRestore();
+    mo.disconnect();
+    await f.close();
+  }
+});
+
+test("A20 SSR保留原估算可见窗口，实际hydration一致且在首次布局提交真实完整行", async () => {
+  const f = fixture(true, true, true);
+  try {
+    const estimated = fileTableWindow(entries.length, 0, 448, 40, 40);
+    expect(f.rows().map((row) => row.dataset.fileRowName)).toEqual(
+      entries.slice(0, estimated.end).map((entry) => entry.name),
+    );
+    await f.render();
+    expect(f.hydrationErrors).toEqual([]);
+    f.assertWindow();
+    expect(f.measuredWindows[0]).toEqual(entries.slice(0, estimated.end).map((entry) => entry.name));
+    expect(f.rows()[0]?.dataset.fileRowName).toBe(entries[0]?.name);
+  } finally {
+    await f.close();
   }
 });
