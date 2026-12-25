@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Caller } from "@huhu/contracts";
 import { Vault, VaultIndex, OperationLog } from "@huhu/vault";
 import { expect, test } from "vitest";
 import {
@@ -11,7 +12,6 @@ import {
   IdempotencyStore,
   KnowledgeAccessGate,
   registerVaultCapabilities,
-  type Caller,
 } from "../src/index.js";
 
 test("B2 明确新建自建技能目录、保存重开，仅新建正文具有来源，已有目录及普通新增文件永不自动认领", async () => {

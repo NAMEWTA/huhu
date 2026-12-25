@@ -79,8 +79,9 @@ test("同主体原包操作的真实在途字节可只读核对，不向同Vault
     await result;
   }
 
-  const fresh: CapabilityContext = { ...current, idempotencyKey: randomUUID(), requestId: randomUUID() };
+  const freshOperationId = randomUUID();
+  const fresh = { ...current, idempotencyKey: freshOperationId, requestId: randomUUID() } satisfies CapabilityContext;
   const saved = (await call("vault.browserPackage.save", { filename: "完成的数据.zip" }, fresh)) as { path: string };
   expect(existsSync(saved.path)).toBe(true);
-  await expect(snapshot(fresh, fresh.idempotencyKey)).resolves.toBeNull();
+  await expect(snapshot(fresh, freshOperationId)).resolves.toBeNull();
 });
