@@ -1,4 +1,4 @@
-import { writeSync } from "node:fs";
+import { assertSyntheticCrashRoot, holdCrashBoundary } from "../../../../tests/fixtures/owned-crash.ts";
 import { DatabaseSync } from "node:sqlite";
 import { ledgerEngine } from "../fixture.ts";
 import { bookPath, stateSchema } from "../../src/engine/store.ts";
@@ -6,6 +6,7 @@ import { bookPath, stateSchema } from "../../src/engine/store.ts";
 const [root, bookId, phase] = process.argv.slice(2);
 if (!root || !bookId || !["before", "after"].includes(phase))
   throw new Error("invalid synthetic ledger crash arguments");
+assertSyntheticCrashRoot(root);
 const engine = await ledgerEngine(root, false, undefined, { zone: () => "UTC" });
 const prior = await engine.call("ledger.records.list", { bookId });
 await engine.call("ledger.books.update", {
@@ -32,8 +33,7 @@ DatabaseSync.prototype.exec = function (sql) {
       original.call(this, sql);
       if (this.isTransaction) throw new Error("actual derived transaction did not commit");
     }
-    writeSync(1, `ledger-${phase}-actual-source-and-projection\n`);
-    process.exit(7);
+    holdCrashBoundary(root, `ledger-${phase}-actual-source-and-projection`);
   }
   return original.call(this, sql);
 };

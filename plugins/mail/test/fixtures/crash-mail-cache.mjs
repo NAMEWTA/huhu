@@ -1,4 +1,4 @@
-import { writeSync } from "node:fs";
+import { assertSyntheticCrashRoot, holdCrashBoundary } from "../../../../tests/fixtures/owned-crash.ts";
 import { Vault } from "@huhu/vault";
 import { readOverridePath, readOverrides } from "../../src/engine/read-overrides.ts";
 import { identifiers, mail } from "./cache-crash-fixture.ts";
@@ -6,6 +6,7 @@ import { identifiers, mail } from "./cache-crash-fixture.ts";
 const [root, accountId, draftId, phase] = process.argv.slice(2);
 if (!root || !accountId || !draftId || !["marks", "cleared"].includes(phase))
   throw new Error("invalid synthetic mail crash arguments");
+assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const files = vault.files;
 const names = identifiers(accountId, draftId);
@@ -13,8 +14,7 @@ const invoke = mail(files);
 if ((await invoke("mail.cache.usage")).files !== 1) throw new Error("actual original cache entry not found");
 const marked = () => readOverrides(files, accountId).ids.has(names.localMessageId);
 const mark = () => {
-  writeSync(1, `mail-${phase}-actual-cache-boundary\n`);
-  process.exit(7);
+  holdCrashBoundary(root, `mail-${phase}-actual-cache-boundary`);
 };
 if (phase === "marks") {
   const write = files.write.bind(files);

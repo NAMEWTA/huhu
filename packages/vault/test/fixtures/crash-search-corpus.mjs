@@ -1,11 +1,13 @@
-// 子进程只接受父测试传来的合成 Vault；与 crash-op.mjs 一样用真实进程退出模拟中断。
-import { writeFileSync, writeSync } from "node:fs";
+// 子进程只接受父测试传来的合成 Vault；在真实边界停住，等待外部终止。
+import { assertSyntheticCrashRoot, holdCrashBoundary } from "../../../../tests/fixtures/owned-crash.ts";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Vault, VaultIndex } from "../../src/index.ts";
 
 const [root, phase] = process.argv.slice(2);
 if (!root || !["before", "after"].includes(phase)) throw new Error("invalid synthetic crash fixture arguments");
+assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const index = new VaultIndex(vault.root, vault.files);
 if (!(await index.build()) || index.searchIncomplete || index.searchCacheFailure)
@@ -29,10 +31,7 @@ DatabaseSync.prototype.exec = function (sql) {
       original.call(this, sql);
       if (this.isTransaction) throw new Error("actual corpus commit did not settle");
     }
-    writeSync(1, `corpus-${phase}-actual-rows\n`);
-    // No finally, index.close, Vault.close or application cleanup. A failure
-    // before this exact physical boundary is a failed test, not a crash success.
-    process.exit(7);
+    holdCrashBoundary(root, `corpus-${phase}-actual-rows`);
   }
   return original.call(this, sql);
 };

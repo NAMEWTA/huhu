@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { forceOwnedCrash } from "../../../tests/fixtures/owned-crash.js";
 import { existsSync, lstatSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -52,13 +52,7 @@ test.each(["before", "after"])(
     }
     expect(existsSync(lock)).toBe(false);
     expect(existsSync(pid)).toBe(false);
-    const aborted = spawnSync(process.execPath, ["--import", loader, script, root, phase], {
-      encoding: "utf8",
-      timeout: 15_000,
-    });
-    expect(aborted.error).toBeUndefined();
-    expect(aborted.signal).toBeNull();
-    expect(aborted.status, aborted.stderr).toBe(7);
+    const aborted = await forceOwnedCrash(loader, script, root, [phase], `corpus-${phase}-actual-rows`);
     expect(aborted.stdout.trim()).toBe(`corpus-${phase}-actual-rows`);
     // The process really did not run Vault.close or return an acknowledged
     // cache commit. The original admitted source edits survive both boundaries.
