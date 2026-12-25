@@ -61,7 +61,7 @@ const privatePath = (file, directory = false) => {
   if (
     (directory ? !s.isDirectory() : !s.isFile()) ||
     realpathSync(file) !== file ||
-    (process.platform !== "win32" && (Number(s.uid) !== process.getuid() || (s.mode & 0o077n) !== 0n))
+    (process.platform !== "win32" && (Number(s.uid) !== process.getuid?.() || (s.mode & 0o077n) !== 0n))
   )
     throw Error("unsafe control path");
   return [file, String(s.dev), String(s.ino), String(s.birthtimeNs)];
@@ -82,6 +82,7 @@ const within = (root, file) => {
 
 /** @param {string | undefined} file */
 function main(file) {
+  if (file === undefined) throw Error();
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   if (!validId(address) || !path.isAbsolute(file) || path.basename(file) !== "launch.json") throw Error();
@@ -130,9 +131,9 @@ function main(file) {
   function unchanged() {
     return (
       hash([root, home, config, runs].map((p) => privatePath(p, true))) === plan.directories &&
-      fileStamp(command, true) === plan.binaryStamp &&
-      fileStamp(helper, true) === plan.helperStamp &&
-      fileStamp(node, true) === plan.nodeStamp
+      fileStamp(command) === plan.binaryStamp &&
+      fileStamp(helper) === plan.helperStamp &&
+      fileStamp(node) === plan.nodeStamp
     );
   }
   const windows = process.platform === "win32";
@@ -140,9 +141,11 @@ function main(file) {
   const sockets = new Set();
   /** @type {Set<string>} */
   const nonces = new Set();
-  let server,
-    app,
-    ready = false,
+  /** @type {import("node:net").Server | undefined} */
+  let server;
+  /** @type {import("node:child_process").ChildProcessByStdio<import("node:stream").Writable, import("node:stream").Readable, null> | undefined} */
+  let app;
+  let ready = false,
     closing = false;
   const startup = setTimeout(() => stop("claude_initialize_timeout"), 15000);
   function stop(reason = "claude_protocol_failed") {
@@ -151,11 +154,12 @@ function main(file) {
     clearTimeout(startup);
     for (const socket of sockets) socket.destroy();
     server?.close();
-    if (app && app.exitCode === null && !app.signalCode) {
-      app.stdin.destroy();
-      app.kill();
+    const child = app;
+    if (child && child.exitCode === null && !child.signalCode) {
+      child.stdin.destroy();
+      child.kill();
       setTimeout(() => {
-        if (app.exitCode === null && !app.signalCode) app.kill("SIGKILL");
+        if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL");
       }, 1500).unref();
     }
     if (!ready) {
@@ -165,7 +169,7 @@ function main(file) {
   }
   /** @param {unknown} packet */
   const send = (packet) => {
-    if (closing || !app.stdin.writable) throw Error("stream closed");
+    if (closing || !app || !app.stdin.writable) throw Error("stream closed");
     app.stdin.write(JSON.stringify(packet) + "\n");
   };
   function listen() {
@@ -217,7 +221,10 @@ function main(file) {
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
   // The process owns one conversation. Never infer a second submission from missing output.
-  let turn, generation;
+  /** @type {import("./claude-dispatch-helper-types.cjs").ActiveTurn | undefined} */
+  let turn;
+  /** @type {string | undefined} */
+  let generation;
   /** @type {Set<string>} */
   const seen = new Set();
   /** @type {Set<string>} */
@@ -292,59 +299,70 @@ function main(file) {
   }
   /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function assistant(event) {
+    const current = turn;
+    if (!current) return;
     const msg = event.message;
-    const explicitParent = [event.parent_message_id, event.parentUuid, event.parent_uuid].includes(turn.id);
+    const explicitParent = [event.parent_message_id, event.parentUuid, event.parent_uuid].includes(current.id);
     if (
-      (!turn.echo && !explicitParent) ||
+      (!current.echo && !explicitParent) ||
       msg?.role !== "assistant" ||
       event.error ||
       !validId(msg.id) ||
       !Array.isArray(msg.content)
     )
       return;
-    const tools = msg.content.filter((t) => t.type === "tool_use" && validId(t.id) && validId(t.name));
+    /**
+     * @param {import("./claude-dispatch-helper-types.cjs").ContentBlock} t
+     * @returns {t is import("./claude-dispatch-helper-types.cjs").ToolUse}
+     */
+    const isToolUse = (t) => t.type === "tool_use" && validId(t.id) && validId(t.name);
+    const tools = msg.content.filter(isToolUse);
     if (!tools.length && !msg.content.some((t) => t.type === "text" && validText(t.text, 64000))) return;
     const ids = [msg.id, ...(event.uuid ? [event.uuid] : [])];
-    if (ids.some((id) => !validId(id) || (seen.has(id) && !turn.parents.has(id)))) return;
+    if (ids.some((id) => !validId(id) || (seen.has(id) && !current.parents.has(id)))) return;
     for (const id of ids) {
       seen.add(id);
-      turn.parents.add(id);
+      current.parents.add(id);
     }
-    if (!turn.accepted) {
-      save(runFile(turn.execution, "receipt"), {
-        id: hash([threadId, turn.id]),
-        execution: turn.execution,
-        inputSha256: turn.inputSha256,
-        nativeTurnId: turn.id,
+    if (!current.accepted) {
+      save(runFile(current.execution, "receipt"), {
+        id: hash([threadId, current.id]),
+        execution: current.execution,
+        inputSha256: current.inputSha256,
+        nativeTurnId: current.id,
       });
-      turn.accepted = true;
+      current.accepted = true;
     }
     for (const tool of tools) {
       if (seen.has(tool.id)) continue;
       seen.add(tool.id);
-      turn.tools.set(tool.id, { tool, ids });
+      current.tools.set(tool.id, { tool, ids });
     }
   }
   /** @param {import("./claude-dispatch-helper-types.cjs").DeferredQuestion} q */
   function removeQuestion(q) {
+    if (!turn) throw Error("turn unavailable");
     turn.questions.delete(q.nativeRequestId);
     rmSync(artifact(q.file), { force: true });
   }
   /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function user(event) {
+    const current = turn;
+    if (!current) return;
     if (event.message?.role !== "user") return;
     const content = event.message.content;
-    if (event.uuid === turn.id) {
-      const text =
-        Array.isArray(content) && content.length === 1 && content[0].type === "text" ? content[0].text : content;
-      if (typeof text === "string" && createHash("sha256").update(text).digest("hex") === turn.inputSha256)
-        turn.echo = true;
+    if (event.uuid === current.id) {
+      const first = Array.isArray(content) && content.length === 1 ? content[0] : undefined;
+      if (Array.isArray(content) && content.length === 1 && first == null) throw Error("text block unavailable");
+      const text = first?.type === "text" ? first.text : content;
+      if (typeof text === "string" && createHash("sha256").update(text).digest("hex") === current.inputSha256)
+        current.echo = true;
       return;
     }
-    if (!turn.accepted || !Array.isArray(content)) return;
+    if (!current.accepted || !Array.isArray(content)) return;
     for (const block of content) {
       if (block.type !== "tool_result") continue;
-      for (const q of turn.questions.values()) {
+      for (const q of current.questions.values()) {
         if (q.tool.id !== block.tool_use_id || !q.response) continue;
         const { fingerprint, deny, answer } = q.response;
         const value = typeof block.content === "string" ? block.content : JSON.stringify(block.content ?? "");
@@ -356,9 +374,11 @@ function main(file) {
   }
   /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function result(event) {
-    if (!turn.accepted || !validId(event.uuid) || seen.has(event.uuid)) return;
+    const current = turn;
+    if (!current) return;
+    if (!current.accepted || !validId(event.uuid) || seen.has(event.uuid)) return;
     const interrupted =
-      ["aborted_streaming", "aborted_tools", "interrupted"].includes(event.terminal_reason) ||
+      ["aborted_streaming", "aborted_tools", "interrupted"].includes(event.terminal_reason ?? "") ||
       event.subtype === "interrupted";
     if (!interrupted && event.subtype !== "success" && !event.subtype?.startsWith("error_")) return;
     seen.add(event.uuid);
@@ -369,9 +389,9 @@ function main(file) {
         : "failed";
     const message = status === "completed" && validText(event.result, 64000) ? event.result : undefined;
     const allowEmpty =
-      turn.resultMode === "allow_no_update" && typeof event.result === "string" && !event.result.trim();
-    save(runFile(turn.execution, "completed"), { threadId, turnId: turn.id, status, message, allowEmpty });
-    for (const q of turn.questions.values()) removeQuestion(q);
+      current.resultMode === "allow_no_update" && typeof event.result === "string" && !event.result.trim();
+    save(runFile(current.execution, "completed"), { threadId, turnId: current.id, status, message, allowEmpty });
+    for (const q of current.questions.values()) removeQuestion(q);
     rmSync(artifact("active"), { force: true });
     seenQuestions.clear();
     turn = undefined;
@@ -413,17 +433,25 @@ function main(file) {
     if (tool.name === "Read") {
       const file = tool.input?.file_path;
       const stamp = readStamp(file);
-      if (stamp) return { text: "允许 Claude Code 本次读取 " + file + "？", options: ["允许一次", "拒绝"], stamp };
+      if (stamp && typeof file === "string")
+        return { text: "允许 Claude Code 本次读取 " + file + "？", options: ["允许一次", "拒绝"], stamp };
     }
     if (tool.name === "AskUserQuestion") {
       const items = tool.input?.questions;
-      if (!Array.isArray(items) || items.length !== 1 || (tool.input.answers && Object.keys(tool.input.answers).length))
+      if (!Array.isArray(items) || items.length !== 1 || (tool.input?.answers && Object.keys(tool.input.answers).length))
         return;
-      const [{ question: text, multiSelect, options }] = items;
+      const item = items[0];
+      if (!item) throw Error("question unavailable");
+      const { question: text, multiSelect, options } = item;
       if (multiSelect || !validText(text, 4000) || !Array.isArray(options) || options.length < 2 || options.length > 8)
         return;
       const labels = options.map((o) => o?.label);
-      if (labels.every((label) => validText(label, 512)) && new Set(labels).size === labels.length)
+      /**
+       * @param {unknown} label
+       * @returns {label is string}
+       */
+      const isLabel = (label) => validText(label, 512);
+      if (labels.every(isLabel) && new Set(labels).size === labels.length)
         return { text, options: labels };
     }
   }
@@ -432,12 +460,13 @@ function main(file) {
     const { request_id: rpc, request: req } = event;
     if (!validId(rpc) || !req || !belongs(req) || seenRequests.has(rpc)) return;
     const toolId = req.tool_use_id;
-    const source = turn?.tools.get(toolId);
+    const current = turn;
+    const source = toolId === undefined ? undefined : current?.tools.get(toolId);
     const deny = () => reply(rpc, toolId);
     seenRequests.add(rpc);
     if (
-      !turn?.accepted ||
-      turn.stop ||
+      !current?.accepted ||
+      current.stop ||
       req.subtype !== "can_use_tool" ||
       !source ||
       req.tool_name !== source.tool.name ||
@@ -448,20 +477,20 @@ function main(file) {
             (id) => id != null && !source.ids.includes(id),
           ))) ||
       [req.parent_message_id, event.parent_message_id].some(
-        (id) => id != null && id !== turn.id && !source.ids.includes(id),
+        (id) => id != null && id !== current.id && !source.ids.includes(id),
       )
     )
       return deny();
     const { tool } = source;
     const questionId = req.question_id ?? tool.input?.questions?.[0]?.id ?? tool.id;
     if (!validId(questionId)) return deny();
-    const questionKey = hash([turn.id, questionId]);
+    const questionKey = hash([current.id, questionId]);
     if (source.requested || seenQuestions.has(questionKey)) return;
     source.requested = true;
     seenQuestions.add(questionKey);
     const prompt = promptFor(tool);
-    if (!prompt || turn.questions.size) return deny();
-    const nativeRequestId = "claude-request-" + hash([threadId, turn.id, rpc, toolId]);
+    if (!prompt || current.questions.size) return deny();
+    const nativeRequestId = "claude-request-" + hash([threadId, current.id, rpc, toolId]);
     const requestId = "claude-question-" + hash([nativeRequestId, questionId, prompt.text, prompt.options]);
     const payload = {
       mode: "native_deferred",
@@ -473,18 +502,18 @@ function main(file) {
     };
     const receipt = {
       version: 1,
-      receiptId: "claude-" + hash([turn.scope, requestId]),
-      execution: turn.execution,
+      receiptId: "claude-" + hash([current.scope, requestId]),
+      execution: current.execution,
       kind: "question",
       payload,
     };
     const file = "question-" + hash([requestId]);
-    save(file, { threadId, turnId: turn.id, receipt });
-    turn.questions.set(nativeRequestId, { rpc, file, tool, nativeRequestId, requestId, prompt });
+    save(file, { threadId, turnId: current.id, receipt });
+    current.questions.set(nativeRequestId, { rpc, file, tool, nativeRequestId, requestId, prompt });
   }
   /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} command */
   function nativeAnswer({ execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation }) {
-    if (closing || !sameExecution(execution) || turn.stop) return "stale";
+    if (closing || !turn || !sameExecution(execution) || turn.stop) return "stale";
     const q = turn.questions.get(nativeRequestId);
     if (!q || requestVersion !== 1 || requestId !== q.requestId) return "stale";
     if (!validText(replyId, 256) || !q.prompt.options.includes(answer)) return "unsupported";
@@ -499,7 +528,7 @@ function main(file) {
     if (q.response) return q.response.fingerprint === fingerprint ? "unknown" : "stale";
     const { tool, prompt } = q;
     if (operation === "answer.inspect") return "not_sent";
-    if (!unchanged() || (prompt.stamp && readStamp(tool.input.file_path) !== prompt.stamp)) {
+    if (!unchanged() || (prompt.stamp && readStamp(tool.input?.file_path) !== prompt.stamp)) {
       reply(q.rpc, tool.id);
       removeQuestion(q);
       return "stale";
@@ -513,7 +542,7 @@ function main(file) {
   }
   /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
-    if (closing || !sameExecution(execution)) return "stale";
+    if (closing || !turn || !sameExecution(execution)) return "stale";
     if (!turn.accepted) return "unknown";
     if (!validText(stopId, 256)) return "unsupported";
     const fingerprint = hash([...executionFields(execution), stopId]);
@@ -564,14 +593,15 @@ function main(file) {
       } catch {
         return socket.end();
       }
-      if (envelope?.data && authentic(envelope.mac, sign("input", [nonce, envelope.data]))) {
-        const operation = envelope.data?.operation;
+      const command = envelope?.data;
+      if (command && authentic(envelope?.mac, sign("input", [nonce, command]))) {
+        const operation = command.operation;
         const answerOperation = operation === "answer.submit" || operation === "answer.inspect";
         const stopOperation = operation === "stop.submit" || operation === "stop.inspect";
         if (answerOperation || stopOperation) {
           let status;
           try {
-            status = answerOperation ? nativeAnswer(envelope.data) : nativeStop(envelope.data);
+            status = answerOperation ? nativeAnswer(command) : nativeStop(command);
           } catch {
             status = "unknown";
             if (operation === "answer.submit") stop("native answer could not be confirmed");
@@ -584,7 +614,7 @@ function main(file) {
           );
         }
         try {
-          submit(envelope.data);
+          submit(command);
         } catch {
           stop("turn acceptance is unconfirmed");
         }
