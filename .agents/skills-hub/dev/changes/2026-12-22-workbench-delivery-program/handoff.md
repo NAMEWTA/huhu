@@ -270,3 +270,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 ## 建议使用的技能
 
 按 `dev-workflow`、`dev-program` 核对原票及依赖。处理现有失败时先用 `dev-debug`，再按 `dev-build` 实施。用 `dev-review` 做独立审查，`dev-worktree` 核对合并关系，`dev-verify` 验收。仓库入口在 `.agents/skills/<名称>/SKILL.md`。
+
+### 联合普通路径 Linux #483（冻结 f542d45a；不是 A24）
+
+[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)已终止为失败。[原始回执及逐组清单](evidence/linux-483/receipt.json)记录 22 个 Vitest 组完整命名清单 145 项，其中 142 通过、3 失败，所选用例 0 跳过、0 未处理异常；单独 Node 清单 52/52。三个真实失败位于 ImageView、看板草案及显示规则服务。两次原构建以及 lint/类型/格式均非零；因此 16 个浏览器阶段内的 17 项真实宿主见证全部未执行，不能算通过。被刻意排除的其他用例不计入分母。产品原始双父、17 个来源祖先和正常规则均未调整。下一门是根因复现与修复后同源实跑；不是全票签收或发版许可。
