@@ -1,8 +1,8 @@
 diff --git a/dist/render/FileTreeView.js b/dist/render/FileTreeView.js
-index 648639b4b65c1dd797434e3afe189848426f4d53..e0347f160e582691ee219b96d6e07c9ca9d92114 100644
+index 648639b4b65c1dd797434e3afe189848426f4d53..fd5c7064867828fe030585ba95d8bcb238dc257a 100644
 --- a/dist/render/FileTreeView.js
 +++ b/dist/render/FileTreeView.js
-@@ -98,7 +98,16 @@ function getShadowPointElementByGeometry(rootNode, clientX, clientY) {
+@@ -98,7 +98,16 @@
  }
  function resolveDropTargetFromElement(target) {
  	const rowButton = target?.closest?.("[data-type=\"item\"]");
@@ -20,7 +20,63 @@ index 648639b4b65c1dd797434e3afe189848426f4d53..e0347f160e582691ee219b96d6e07c9c
  	const hoveredPath = rowButton.dataset.itemPath ?? null;
  	if (hoveredPath == null) return null;
  	const flattenedSegment = target?.closest?.("[data-item-flattened-subitem]");
-@@ -1771,6 +1780,7 @@ function FileTreeView({ composition, controller, gitStatusByPath, ignoredGitDire
+@@ -395,6 +404,30 @@
+ 			}) : null
+ 		}) : null
+ 	] });
++}
++// A physical pointer focus inside the sticky virtual window must not scroll
++// that window just to reveal a row that the user already sees.
++function isFullyVisibleFlowRow(row, scrollElement, topInset = 0) {
++	if (!(row instanceof HTMLButtonElement) || !(scrollElement instanceof HTMLElement) || !row.isConnected || row.dataset.itemParked === "true" || row.dataset.fileTreeStickyRow === "true" || row.getRootNode() !== scrollElement.getRootNode() || row.closest("[data-file-tree-virtualized-scroll]") !== scrollElement) return false;
++	const viewport = scrollElement.getBoundingClientRect();
++	const rect = row.getBoundingClientRect();
++	return viewport.width > 0 && viewport.height > 0 && rect.width > 0 && rect.height > 0 && rect.top >= viewport.top + topInset && rect.bottom <= viewport.bottom && rect.left >= viewport.left && rect.right <= viewport.right;
++}
++function focusVisibleModifierRow(event) {
++	if (event.defaultPrevented || event.pointerType !== "mouse" || !event.isPrimary || event.button !== 0 || event.altKey || !(event.ctrlKey || event.metaKey || event.shiftKey)) return;
++	const row = event.currentTarget;
++	if (!(row instanceof HTMLButtonElement)) return;
++	const scrollElement = row.closest("[data-file-tree-virtualized-scroll]");
++	if (!(scrollElement instanceof HTMLElement)) return;
++	const viewport = scrollElement.getBoundingClientRect();
++	const sticky = scrollElement.querySelector("[data-file-tree-sticky-overlay-content]")?.getBoundingClientRect();
++	const topInset = sticky != null && sticky.top <= viewport.top ? Math.max(0, Math.min(viewport.height, sticky.bottom - viewport.top)) : 0;
++	if (!isFullyVisibleFlowRow(row, scrollElement, topInset)) return;
++	const rect = row.getBoundingClientRect();
++	if (event.clientX < rect.left || event.clientX >= rect.right || event.clientY < rect.top || event.clientY >= rect.bottom) return;
++	// Focus before native mousedown, without cancelling either mouse default
++	// action or drag initiation. Selection remains exclusively in onRowClick.
++	focusElement(row);
+ }
+ function renderStyledRow(frame, row, key, options = {}) {
+ 	const { controller, renameView, visualFocusPath, contextHoverPath, draggedPathSet, dragTarget, dragAndDropEnabled, shouldSuppressContextMenu, handleRowDragStart, handleRowDragEnd, handleRowTouchStart, instanceId, itemHeight, gitStatusByPath, ignoredGitDirectories, ignoredInheritanceCache, directoriesWithGitChanges, gitLaneActive, contextMenuEnabled, contextMenuTriggerMode, contextMenuButtonTriggerEnabled, contextMenuButtonVisibility, contextMenuRightClickEnabled, registerRenameInput, registerButton, resolveIcon, renderDecorationForRow, openContextMenuForRow, onRowClick, onKeyDown } = frame;
+@@ -493,6 +526,7 @@
+ 		onDragStart: dragAndDropEnabled && !isParked ? (event) => {
+ 			handleRowDragStart(event, row, targetPath);
+ 		} : void 0,
++		onPointerDown: !isSticky && !isParked && !controller.isSearchOpen() ? focusVisibleModifierRow : void 0,
+ 		onMouseDown: (event) => {
+ 			if (isSticky) {
+ 				event.preventDefault();
+@@ -1490,6 +1524,7 @@
+ 		const shouldOwnDomFocus = domFocusOwnerRef.current || focusWithinTree;
+ 		const focusedPathChanged = previousFocusedPathRef.current !== focusedPath;
+ 		const shouldPreserveStickyKeyboardFocusViewport = pendingStickyKeyboardFocusPath != null && pendingStickyKeyboardFocusPath === focusedPath && focusedPath != null;
++		const activeFocusedFlowRowIsVisible = focusedButton != null && activeTreeElement === focusedButton && isFullyVisibleFlowRow(focusedButton, scrollElement, stickyOverlayHeight);
+ 		let shouldSuppressDomFocusForScrollRequest = false;
+ 		let shouldUpdateViewportForScrollRequest = false;
+ 		if (scrollRequest != null && scrollRequest.id !== processedScrollRequestIdRef.current) {
+@@ -1508,7 +1543,7 @@
+ 		const shouldRestoreStickyKeyboardViewportOffset = !shouldSuppressDomFocusForScrollRequest && pendingStickyKeyboardViewportOffset != null && pendingStickyKeyboardViewportOffset.path === focusedPath && scrollFocusedRowToViewportOffset(scrollElement, focusedIndex, itemHeight, resolvedViewportHeight, totalScrollableHeight, pendingStickyKeyboardViewportOffset.viewportOffset);
+ 		const shouldRestoreStickyKeyboardScrollTop = !shouldSuppressDomFocusForScrollRequest && pendingStickyKeyboardScrollTop != null && pendingStickyKeyboardScrollTop.path === focusedPath && scrollElement.scrollTop !== pendingStickyKeyboardScrollTop.scrollTop;
+ 		if (shouldRestoreStickyKeyboardScrollTop) scrollElement.scrollTop = pendingStickyKeyboardScrollTop.scrollTop;
+-		if (shouldRestoreStickyKeyboardScrollTop || shouldUpdateViewportForScrollRequest || shouldRestoreStickyFocusedRowViewportOffset || shouldRestoreStickyKeyboardViewportOffset || shouldRestoreFocusedRowViewportOffset || shouldOwnDomFocus && focusedPathChanged && pendingStickyFocusPath !== focusedPath && !shouldPreserveStickyKeyboardFocusViewport && scrollFocusedRowIntoView(scrollElement, focusedIndex, itemHeight, resolvedViewportHeight, stickyOverlayHeight)) updateViewportRef.current();
++		if (shouldRestoreStickyKeyboardScrollTop || shouldUpdateViewportForScrollRequest || shouldRestoreStickyFocusedRowViewportOffset || shouldRestoreStickyKeyboardViewportOffset || shouldRestoreFocusedRowViewportOffset || shouldOwnDomFocus && focusedPathChanged && pendingStickyFocusPath !== focusedPath && !shouldPreserveStickyKeyboardFocusViewport && !activeFocusedFlowRowIsVisible && scrollFocusedRowIntoView(scrollElement, focusedIndex, itemHeight, resolvedViewportHeight, stickyOverlayHeight)) updateViewportRef.current();
+ 		if (shouldSuppressDomFocusForScrollRequest) {
+ 			previousFocusedPathRef.current = focusedPath;
+ 			return;
+@@ -1771,6 +1806,7 @@
  		"data-file-tree-has-context-menu-action-lane": contextMenuEnabled && contextMenuButtonTriggerEnabled ? "true" : void 0,
  		"data-file-tree-has-git-lane": gitLaneActive ? "true" : void 0,
  		"data-file-tree-virtualized-root": "true",

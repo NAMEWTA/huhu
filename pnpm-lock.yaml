@@ -244,7 +244,7 @@ overrides:
 patchedDependencies:
   '@handlewithcare/remark-prosemirror@0.1.5': a6b60cc8640e04973be2c8123e0dbd73156b54388a57cd2b76191c2fd8ac2865
   '@lingui/core@6.5.0': 126db40cb2224e90abf5f063d3aa005eb1bc84796d77216d5a9e52d5cd28a656
-  '@pierre/trees@1.0.0-beta.4': 86ac804ac75d9f365ee9ef918460463a211ac5201ebc3cf04fc0534c5b3adf88
+  '@pierre/trees@1.0.0-beta.4': 2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc
   '@radix-ui/react-tooltip@1.2.8': 782d82d9e8abae7307ad4b4ab18b1680d374a2ff86f4aaa0a7a1528db1406693
   '@tiptap/core@3.22.3': 619667101b0d5793ac96648288bb6c4b64be7916a816b733f973275dba62119d
   '@tiptap/extension-drag-handle@3.22.3': 1b9619bc7312665109e19145213057775714cfb21879fb32ab1237fbfbffcdc5
@@ -673,7 +673,7 @@ importers:
         version: 4.6.2
       '@pierre/trees':
         specifier: 1.0.0-beta.4
-        version: 1.0.0-beta.4(patch_hash=86ac804ac75d9f365ee9ef918460463a211ac5201ebc3cf04fc0534c5b3adf88)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.0.0-beta.4(patch_hash=2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@standard-schema/spec':
         specifier: 1.1.0
         version: 1.1.0
@@ -1107,7 +1107,7 @@ importers:
         version: 3.12.4
       '@pierre/trees':
         specifier: 1.0.0-beta.4
-        version: 1.0.0-beta.4(patch_hash=86ac804ac75d9f365ee9ef918460463a211ac5201ebc3cf04fc0534c5b3adf88)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 1.0.0-beta.4(patch_hash=2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-popover':
         specifier: 1.1.23
         version: 1.1.23(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -11428,7 +11428,7 @@ snapshots:
       tslib: 2.9.1
       webcrypto-core: 1.9.2
 
-  '@pierre/trees@1.0.0-beta.4(patch_hash=86ac804ac75d9f365ee9ef918460463a211ac5201ebc3cf04fc0534c5b3adf88)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@pierre/trees@1.0.0-beta.4(patch_hash=2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       preact: 11.0.0-beta.0
       preact-render-to-string: 6.6.5(preact@11.0.0-beta.0)
