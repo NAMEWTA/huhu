@@ -32,7 +32,6 @@ import {
   Upload,
   ChevronRight,
 } from "lucide-react";
-import type { Settings } from "@huhu/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";
@@ -44,6 +43,7 @@ import {
 import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
+import { useSettingsData } from "./settings-data.js";
 import { host } from "./host.js";
 import "./storage.css";
 
@@ -112,7 +112,7 @@ export function StoragePage() {
   const viewEngine = useRef(engine);
   viewEngine.current = engine;
   const info = useCapability<Info & { name: string }>("vault.info", {});
-  const settings = useCapability<Settings>("settings.get", {});
+  const { s: settings, update } = useSettingsData();
   const pending = useCapability<
     { opId: string; kind: string; state: string; createdAt: string; attention: string[] }[]
   >("vault.pendingOperations", {});
@@ -124,9 +124,13 @@ export function StoragePage() {
   const [cancelling, setCancelling] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const exporting = useRef(false);
+  const promptRun = useRef<{ engine: typeof engine } | null>(null);
+  const [promptSaving, setPromptSaving] = useState<typeof promptRun.current>(null);
   useEffect(() => {
     mounted.current = true;
     exporting.current = false;
+    promptRun.current = null;
+    setPromptSaving(null);
     setPackageOperation(undefined);
     setExported(null);
     setImported(null);
@@ -139,6 +143,7 @@ export function StoragePage() {
       // Leaving this view merely detaches its display from the original caller.
       mounted.current = false;
       packageRun.current = null;
+      promptRun.current = null;
     };
   }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -154,13 +159,23 @@ export function StoragePage() {
     setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e), testid });
 
   async function setPrompt(v: boolean) {
+    if (promptRun.current?.engine === engine) return;
+    const run = { engine };
+    promptRun.current = run;
+    setPromptSaving(run);
+    const current = () => mounted.current && viewEngine.current === engine && promptRun.current === run;
     try {
-      await engine.call("settings.update", { patch: { storage: { promptBackupBeforeClose: v } } }, { write: true });
-      await qc.invalidateQueries({
-        predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "settings.get",
-      });
+      // Use the same serialized, protected SettingsModule owner as other
+      // system pages. Its receipt updates the canonical settings query and
+      // its existing error surface retains the last accepted value.
+      await update({ storage: { promptBackupBeforeClose: v } });
     } catch (e) {
-      fail(e, "storage-export-msg");
+      if (current()) fail(e, "storage-export-msg");
+    } finally {
+      if (current()) {
+        promptRun.current = null;
+        setPromptSaving(null);
+      }
     }
   }
   async function reindex() {
@@ -548,10 +563,16 @@ export function StoragePage() {
                         </SettingsRow>
                         <SettingsRow
                           title="关闭前提示导出数据包"
-                          description={<p className="hu-hint-text">关闭或切换资料库前先确认备份。</p>}
+                          description={
+                            <>
+                              <p className="hu-hint-text">关闭或切换资料库前先确认备份。</p>
+                              {promptSaving?.engine === engine && <p role="status">正在保存备份提示设置…</p>}
+                            </>
+                          }
                         >
                           <ChoiceSwitch
-                            checked={settings.data?.storage.promptBackupBeforeClose ?? false}
+                            checked={settings.storage.promptBackupBeforeClose}
+                            disabled={promptSaving?.engine === engine}
                             onChange={(v) => void setPrompt(v)}
                             label="关闭前提示导出数据包"
                           />
