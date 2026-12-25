@@ -32,7 +32,7 @@ import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
 import type { AutoSyncConfig } from "./auto-sync.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
 import { loadSession } from "./conflicts/session.js";
-import { GitRunner, gitCancelled } from "./git.js";
+import { GitRunner, gitCancelled, type GitResult } from "./git.js";
 import { allowToolPath, assertToolPath, VaultGit } from "./repo.js";
 import { differentSafePaths, gitTree, isSafePath, SafeGit, safeTree, type SafeGitSnapshots } from "./safe-git.js";
 import {
@@ -184,6 +184,35 @@ export interface SyncPreview {
   behind: number;
 }
 
+// Only the workbench receives these immutable, one-use approval coordinates.
+export const PushHeadApproval = z.strictObject({
+  id: z.uuidv4(),
+  revision: z.string(),
+  repositoryId: z.string(),
+  remote: z.string(),
+  branch: z.string(),
+  localBranch: z.string(),
+  authRevision: z.string().nullable(),
+  head: syncOid.unwrap(),
+  upstream: syncOid,
+});
+export type PushHeadApproval = z.infer<typeof PushHeadApproval>;
+export const PushHeadPreview = z.strictObject({
+  approval: PushHeadApproval,
+  commits: z.array(syncOid.unwrap()),
+  paths: z.array(z.string()),
+});
+export type PushHeadPreview = z.infer<typeof PushHeadPreview>;
+export const PushHeadResult = z.strictObject({
+  head: syncOid.unwrap(),
+  remoteHead: syncOid.unwrap(),
+  pushed: z.literal(true),
+  pulled: z.literal(false),
+  committed: z.literal(false),
+});
+export type PushHeadResult = z.infer<typeof PushHeadResult>;
+type HeadNetwork = { id: string; operation: "read" | "hydrate" | "send" };
+
 export type SyncStatusName =
   | "idle"
   | "conflict"
@@ -223,6 +252,7 @@ export class VaultSync {
   private readonly safeGit: SafeGit;
   private tail: Promise<unknown> = Promise.resolve();
   private readonly lifetime = new AbortController();
+  private approvedPushHead: { owner: string; approval: PushHeadApproval } | undefined;
 
   constructor(
     private readonly root: string,
@@ -338,8 +368,12 @@ export class VaultSync {
     } catch {
       // Legacy settings may contain inline secrets or unsupported transports.
     }
+    return { ...config, remote, revision: this.configRevision(stored) };
+  }
+
+  private configRevision(stored: StoredSyncConfig): string {
     const vault = directoryInstance(this.root) ?? this.root;
-    return { ...config, remote, revision: versionOf(Buffer.from(JSON.stringify([vault, stored]))) };
+    return versionOf(Buffer.from(JSON.stringify([vault, stored])));
   }
 
   update(patch: z.input<typeof SyncConfigPatch>): SyncConfig {
@@ -594,31 +628,98 @@ export class VaultSync {
     signal: AbortSignal,
     source?: string,
     tool = false,
-  ): Promise<void> {
+    headNetwork?: HeadNetwork,
+    beforeSend?: () => void | Promise<void>,
+  ): Promise<GitResult> {
     if (!this.knowledgeSync && existsSync(path.join(this.root, ".huhu", "knowledge")))
       throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
-    const args = (remote: string) =>
-      source
+    const headRemote = headNetwork ? "huhu-head-" + headNetwork.id : undefined;
+    // Explicit pushurl keeps Git's pushInsteadOf from selecting a different target.
+    const headConfig = headRemote
+      ? [
+          "-c",
+          "remote." + headRemote + ".url=" + config.remote,
+          "-c",
+          "remote." + headRemote + ".pushurl=" + config.remote,
+        ]
+      : [];
+    const args = (remote: string) => {
+      if (headNetwork?.operation === "read")
+        return [...headConfig, "ls-remote", "--refs", remote, "refs/heads/" + config.branch];
+      if (headNetwork?.operation === "hydrate")
+        return [
+          ...headConfig,
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--no-recurse-submodules",
+          "--no-write-fetch-head",
+          remote,
+          "refs/heads/" + config.branch,
+        ];
+      return source
         ? [
+            ...headConfig,
             "push",
             "--quiet",
             "--no-follow-tags",
             "--recurse-submodules=no",
             remote,
-            `${source}:refs/heads/${config.branch}`,
+            source + ":refs/heads/" + config.branch,
           ]
         : ["fetch", "--quiet", "--prune", remote, "+refs/heads/*:refs/remotes/origin/*"];
+    };
+    if (headRemote) {
+      // Both directions must resolve to the configured target; do not rewrite origin/pushurl.
+      const normalize = (value: string) => httpTarget(value) ?? value;
+      // Git remote get-url does not recognize a command-only remote on all supported Git versions.
+      // Validate its exact configured values and let ls-remote resolve the command-only fetch URL.
+      for (const setting of ["url", "pushurl"]) {
+        const urls = (
+          await this.git.run([...headConfig, "config", "--get-all", "remote." + headRemote + "." + setting], {
+            signal,
+            privateNetwork: true,
+          })
+        ).stdout
+          .trim()
+          .split(/\r?\n/);
+        if (urls.length !== 1 || normalize(urls[0]!) !== normalize(config.remote))
+          throw errors.invalidInput("Git 实际远端地址与纯推送目标不符");
+      }
+      const resolved = (
+        await this.git.run([...headConfig, "ls-remote", "--get-url", headRemote], { signal, privateNetwork: true })
+      ).stdout.trim();
+      if (normalize(resolved) !== normalize(config.remote))
+        throw errors.invalidInput("Git 实际远端地址与纯推送目标不符");
+      const named = (await this.git.run(["remote"], { signal, privateNetwork: true })).stdout.trim().split(/\r?\n/);
+      if (named.includes("origin")) {
+        for (const push of [false, true]) {
+          const urls = (
+            await this.git.run(["remote", "get-url", "--all", ...(push ? ["--push"] : []), "origin"], {
+              signal,
+              privateNetwork: true,
+            })
+          ).stdout
+            .trim()
+            .split(/\r?\n/);
+          if (urls.length !== 1 || normalize(urls[0]!) !== normalize(config.remote))
+            throw errors.invalidInput("Git origin 的实际地址与同步配置不符");
+        }
+      }
+    }
     if (!auth) {
+      if (headRemote) {
+        await beforeSend?.();
+        return this.git.run(args(headRemote), { signal, privateNetwork: true });
+      }
       if (tool) {
-        await this.git.run(args(toolRemote(config.remote)), {
+        return this.git.run(args(toolRemote(config.remote)), {
           env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: "ssh" },
           signal,
           privateNetwork: true,
         });
-      } else {
-        await this.git.run(args("origin"), { signal });
       }
-      return;
+      return this.git.run(args("origin"), { signal });
     }
     const { scope, summary } = auth;
     const target = scope.target;
@@ -636,21 +737,28 @@ export class VaultSync {
       ...settings(`http.${target}.proxy`, ""),
       ...settings(`http.${target}.cookieFile`, ""),
       ...settings(`http.${target}.saveCookies`, "false"),
-      ...args(target),
+      ...args(headRemote ?? target),
     ];
     try {
-      const urls = await this.git.run(["remote", "get-url", "--all", ...(source ? ["--push"] : []), "origin"], {
-        signal,
-        privateNetwork: true,
-      });
-      const effective = urls.stdout.trim().split(/\r?\n/);
-      if (effective.length !== 1 || httpTarget(effective[0]!) !== target) throw authenticationFailed("target-mismatch");
+      if (!headRemote) {
+        const urls = await this.git.run(["remote", "get-url", "--all", ...(source ? ["--push"] : []), "origin"], {
+          signal,
+          privateNetwork: true,
+        });
+        const effective = urls.stdout.trim().split(/\r?\n/);
+        if (effective.length !== 1 || httpTarget(effective[0]!) !== target)
+          throw authenticationFailed("target-mismatch");
+      }
       if (summary.revision && summary.state !== "unconfigured") {
         if (!canSendAuthentication(target)) throw authenticationFailed("insecure-target");
         if (summary.state !== "configured") throw authenticationFailed(summary.state);
-        await this.credentials!.use(target, (login) => this.authenticatedGit(target, networkArgs, login, signal));
+        await beforeSend?.();
+        return await this.credentials!.use(target, (login) =>
+          this.authenticatedGit(target, networkArgs, login, signal),
+        );
       } else {
-        await this.git.run(networkArgs, {
+        await beforeSend?.();
+        return await this.git.run(networkArgs, {
           env: { ...scrubEnvironment(), GIT_ASKPASS: "", GIT_ALLOW_PROTOCOL: new URL(target).protocol.slice(0, -1) },
           signal,
           privateNetwork: true,
@@ -672,6 +780,261 @@ export class VaultSync {
       this._status = { name: map[e.code] ?? "unknown", detail: e.message };
     }
     throw e;
+  }
+
+  private pushHeadChanged(): HuhuError {
+    return new HuhuError("VERSION_CONFLICT", "推送来源或远端目标已变化，请重新预览", { retryable: false });
+  }
+
+  private async pushHeadSource(signal: AbortSignal) {
+    this.requireWritable();
+    signal.throwIfAborted();
+    const stored = this.readConfig();
+    const { config } = stored;
+    const revision = this.configRevision(stored);
+    if (!config.remote) throw errors.invalidInput("尚未配置推送远端");
+    if (!isPlainSyncRemote(config.remote) || config.remote.startsWith("-") || /[\0\r\n]/.test(config.remote))
+      throw errors.invalidInput("推送远端无效");
+    // Workbench supports a local bare repository as well as the established HTTPS/SSH transports.
+    if (!path.isAbsolute(config.remote) && !httpTarget(config.remote)) toolRemote(config.remote);
+    await this.git.run(["check-ref-format", "refs/heads/" + config.branch], { signal });
+    if (loadSession(this.root)) throw errors.invalidInput("请先处理当前同步冲突");
+    const repositoryId = await new VaultGit(this.root).toolIdentity();
+    if ((await this.git.run(["rev-parse", "--is-shallow-repository"], { signal })).stdout.trim() !== "false")
+      throw errors.invalidInput("浅克隆无法核对全部待发送的历史，请先补全历史");
+    const localBranch = (
+      await this.git.run(["symbolic-ref", "--short", "--quiet", "HEAD"], { signal, okCodes: [1] })
+    ).stdout.trim();
+    const head = await this.head();
+    if (!head || !localBranch) throw errors.invalidInput("当前分支没有可确认的 Git 提交");
+    const auth = await this.networkAuth(stored);
+    if (revision !== this.toolConfig().revision) throw this.pushHeadChanged();
+    return { config, auth, revision, repositoryId, localBranch, head };
+  }
+
+  private matchesPushHead(
+    expected: PushHeadApproval,
+    source: Awaited<ReturnType<VaultSync["pushHeadSource"]>>,
+    local: boolean,
+  ) {
+    return (
+      expected.revision === source.revision &&
+      expected.repositoryId === source.repositoryId &&
+      expected.remote === source.config.remote &&
+      expected.branch === source.config.branch &&
+      expected.authRevision === (source.auth?.scope.revision ?? null) &&
+      (!local || (expected.head === source.head && expected.localBranch === source.localBranch))
+    );
+  }
+
+  private async readPushHeadRemote(
+    source: Awaited<ReturnType<VaultSync["pushHeadSource"]>>,
+    id: string,
+    signal: AbortSignal,
+  ): Promise<string | null> {
+    const { stdout } = await this.network(source.config, source.auth, signal, undefined, false, {
+      id,
+      operation: "read",
+    });
+    if (!stdout.trim()) return null;
+    const rows = stdout.trim().split(/\r?\n/);
+    const fields = rows[0]?.split("\t") ?? [];
+    if (rows.length !== 1 || fields.length !== 2 || fields[1] !== "refs/heads/" + source.config.branch)
+      throw errors.invalidInput("无法确认远端分支");
+    return syncOid.unwrap().parse(fields[0]);
+  }
+
+  private async pushHeadCommits(head: string, upstream: string | null, signal: AbortSignal): Promise<string[]> {
+    if (upstream === head) return [];
+    if (
+      upstream &&
+      (await this.git.run(["merge-base", "--is-ancestor", upstream, head], { signal, okCodes: [1] })).code !== 0
+    )
+      throw this.pushHeadChanged();
+    const { stdout } = await this.git.run(
+      ["rev-list", "--max-count=1001", head, ...(upstream ? ["^" + upstream] : [])],
+      { signal },
+    );
+    const commits = stdout
+      .trim()
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((id) => syncOid.unwrap().parse(id));
+    if (commits.length > 1000) throw errors.invalidInput("待推送历史超过单次完整预览上限");
+    return commits;
+  }
+
+  private async verifyPushHead(
+    source: Awaited<ReturnType<VaultSync["pushHeadSource"]>>,
+    upstream: string | null,
+    signal: AbortSignal,
+  ) {
+    const policy = this.knowledgeSync?.();
+    const issue = await this.validateCandidate(await gitTree(this.git, source.head));
+    if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
+    await this.verifyOutbound(source.head, upstream, source.config.exclude, signal, policy, true);
+    return policy;
+  }
+
+  previewPushHead(signal?: AbortSignal, check?: () => void, owner = "local"): Promise<PushHeadPreview> {
+    return this.exclusive(async () => {
+      const active = this.signal(signal);
+      this.approvedPushHead = undefined;
+      check?.();
+      try {
+        const source = await this.pushHeadSource(active);
+        const id = randomUUID();
+        const upstream = await this.readPushHeadRemote(source, id, active);
+        if (upstream && !(await this.head(upstream))) {
+          // Fetch only the required objects. No tracking ref, FETCH_HEAD, index or worktree update.
+          await this.network(source.config, source.auth, active, undefined, false, { id, operation: "hydrate" });
+          if ((await this.head(upstream)) !== upstream) throw this.pushHeadChanged();
+        }
+        const commits = await this.pushHeadCommits(source.head, upstream, active);
+        if (commits.length) await this.verifyPushHead(source, upstream, active);
+        const paths = new Set<string>();
+        for (const commit of commits) {
+          const { stdout } = await this.git.run(
+            ["diff-tree", "--root", "-m", "-r", "--no-commit-id", "--name-only", "-z", commit, "--"],
+            { signal: active },
+          );
+          for (const file of stdout.split("\0").filter(Boolean)) paths.add(file);
+          if (paths.size > 10000) throw errors.invalidInput("待推送路径超过单次完整预览上限");
+        }
+        const approval: PushHeadApproval = {
+          id,
+          revision: source.revision,
+          repositoryId: source.repositoryId,
+          remote: source.config.remote,
+          branch: source.config.branch,
+          localBranch: source.localBranch,
+          authRevision: source.auth?.scope.revision ?? null,
+          head: source.head,
+          upstream,
+        };
+        const latest = await this.pushHeadSource(active);
+        if (
+          !this.matchesPushHead(approval, latest, true) ||
+          (await this.readPushHeadRemote(latest, id, active)) !== upstream
+        )
+          throw this.pushHeadChanged();
+        check?.();
+        active.throwIfAborted();
+        this.approvedPushHead = { owner, approval };
+        return { approval, commits, paths: [...paths].sort() };
+      } catch (e) {
+        return this.track(e);
+      }
+    });
+  }
+
+  private unknownPushHead(approval: PushHeadApproval): HuhuError {
+    return new HuhuError("INTERNAL", "纯推送的远端结果尚未确认，请回查原推送，不要再次发送", {
+      retryable: false,
+      details: { outcome: "unknown", previewId: approval.id },
+    });
+  }
+
+  private async inspectPushHeadLocked(
+    approval: PushHeadApproval,
+    signal: AbortSignal,
+    check?: () => void,
+  ): Promise<PushHeadResult> {
+    check?.();
+    const source = await this.pushHeadSource(signal);
+    if (!this.matchesPushHead(approval, source, false)) throw this.unknownPushHead(approval);
+    const remoteHead = await this.readPushHeadRemote(source, approval.id, signal);
+    check?.();
+    if (remoteHead !== approval.head) throw this.unknownPushHead(approval);
+    return { head: approval.head, remoteHead, pushed: true, pulled: false, committed: false };
+  }
+
+  // A durable accepted intent may only read back its original destination, never resend.
+  inspectPushHead(approval: PushHeadApproval, signal?: AbortSignal, check?: () => void): Promise<PushHeadResult> {
+    return this.exclusive(async () => {
+      try {
+        const receipt = await this.inspectPushHeadLocked(approval, this.signal(signal), check);
+        this._status = { name: "idle", detail: "" };
+        return receipt;
+      } catch {
+        throw this.unknownPushHead(approval);
+      }
+    });
+  }
+
+  pushHead(
+    approval: PushHeadApproval,
+    signal?: AbortSignal,
+    check?: () => void,
+    owner = "local",
+  ): Promise<PushHeadResult> {
+    return this.exclusive(async () => {
+      const active = this.signal(signal);
+      const accepted = this.approvedPushHead;
+      if (
+        !accepted ||
+        accepted.owner !== owner ||
+        JSON.stringify(PushHeadApproval.parse(accepted.approval)) !== JSON.stringify(PushHeadApproval.parse(approval))
+      )
+        throw this.pushHeadChanged();
+      this.approvedPushHead = undefined;
+      try {
+        check?.();
+        const source = await this.pushHeadSource(active).catch((error: unknown) => {
+          if (this.toolConfig().revision !== approval.revision) throw this.pushHeadChanged();
+          throw error;
+        });
+        if (
+          !this.matchesPushHead(approval, source, true) ||
+          (await this.readPushHeadRemote(source, approval.id, active)) !== approval.upstream
+        )
+          throw this.pushHeadChanged();
+        if (!(await this.pushHeadCommits(source.head, approval.upstream, active)).length)
+          throw errors.invalidInput("没有待推送的已提交内容");
+        const policy = await this.verifyPushHead(source, approval.upstream, active);
+        const latest = await this.pushHeadSource(active);
+        if (
+          !this.matchesPushHead(approval, latest, true) ||
+          (await this.readPushHeadRemote(latest, approval.id, active)) !== approval.upstream
+        )
+          throw this.pushHeadChanged();
+        policy?.assertCurrent();
+        check?.();
+        active.throwIfAborted();
+        // The fixed full refspec has no '+' prefix, force or merge. Normal Git fast-forward checks apply.
+        let mayHaveSent = false;
+        try {
+          await this.network(
+            latest.config,
+            latest.auth,
+            active,
+            approval.head,
+            false,
+            { id: approval.id, operation: "send" },
+            async () => {
+              const atSend = await this.pushHeadSource(active);
+              if (!this.matchesPushHead(approval, atSend, true)) throw this.pushHeadChanged();
+              policy?.assertCurrent();
+              check?.();
+              active.throwIfAborted();
+              mayHaveSent = true;
+            },
+          );
+        } catch (error) {
+          // A preflight rejection is not an unknown delivery. After spawn admission, the read-back decides.
+          if (!mayHaveSent) throw error;
+        }
+        try {
+          const receipt = await this.inspectPushHeadLocked(approval, active, check);
+          this._status = { name: "idle", detail: "" };
+          return receipt;
+        } catch {
+          throw this.unknownPushHead(approval);
+        }
+      } catch (e) {
+        return this.track(e);
+      }
+    });
   }
 
   preview(signal?: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {
@@ -985,6 +1348,7 @@ export class VaultSync {
     exclude: readonly string[],
     signal: AbortSignal,
     policy: KnowledgeSyncPolicy | undefined,
+    strictExclude = false,
   ): Promise<void> {
     const { stdout } = await this.git.run(["rev-list", head, ...(upstream ? [`^${upstream}`] : [])], { signal });
     const checked = new Set<string>();
@@ -992,6 +1356,8 @@ export class VaultSync {
       if (signal.aborted) throw gitCancelled();
       const tree = await gitTree(this.git, oid);
       this.verifyAllowed(tree);
+      if (strictExclude && [...tree.keys()].some((file) => matchingExclude(file, exclude)))
+        throw errors.invalidInput("待推送的 Git 历史含排除范围内的文件，不能只推送其中一部分");
       await this.verifyKnowledgeTree(tree, policy, exclude, checked);
       const safe = safeTree(tree);
       if ([...safe.keys()].some((file) => matchingExclude(file, exclude)))

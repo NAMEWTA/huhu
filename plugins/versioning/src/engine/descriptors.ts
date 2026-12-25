@@ -7,7 +7,14 @@ import {
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
-import { SyncComparison, SyncConfigPatch, SyncConfigSchema } from "./sync.js";
+import {
+  PushHeadApproval,
+  PushHeadPreview,
+  PushHeadResult,
+  SyncComparison,
+  SyncConfigPatch,
+  SyncConfigSchema,
+} from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
 
 const Entry = z.object({
@@ -262,6 +269,31 @@ export const versioningTools = {
       path: gitHistoryPath,
     }),
     output: gitFileVersionsResponse,
+  }),
+  syncPushHeadPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "sync.pushHead.preview",
+    title: "预览只推送已提交的内容",
+    description: "核对当前 HEAD、目标和全部待发送的已提交历史，不提交、拉取或合并工作文件。",
+    risk: "high",
+    scope: "execute",
+    timeoutMs: 120_000,
+    input: z.object({}),
+    output: PushHeadPreview,
+  }),
+  syncPushHead: descriptor({
+    ...common,
+    exposable: false,
+    name: "sync.pushHead",
+    title: "只推送已确认的当前 HEAD",
+    description: "只发送预览确认的 Git 提交，读取远端回执。重复原意图仅回查结果。",
+    risk: "high",
+    scope: "execute",
+    idempotency: "handler",
+    timeoutMs: 10 * 60_000,
+    input: z.strictObject({ approval: PushHeadApproval }),
+    output: PushHeadResult,
   }),
   syncRun: descriptor({
     name: "sync.run",

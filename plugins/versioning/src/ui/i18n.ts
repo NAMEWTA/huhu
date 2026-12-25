@@ -67,7 +67,7 @@ export const t = {
     saved: "已保存",
     preview: "预览",
     pull: "拉取",
-    push: "推送",
+    push: "按范围提交并推送",
     run: "同步",
     willPush: "待推送",
     willPull: "待拉取",
