@@ -10,27 +10,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  resource-admission-only:
-    name: Resource admission only (not verification) / ${{ matrix.os }}
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-w12-admission'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, macos-15, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+  a22-history-first-pass:
+    name: Scoped A22 old-red, history UI and neighboring tests (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      # Use only the runner's already-installed Node. No setup action or dependencies.
-      - name: Read real runner resource floors (admission only, not acceptance)
-        env:
-          HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
-        run: node .github/scripts/workbench-admission.mjs
+          fetch-depth: 0
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial A22 exact UI red/green and four neighbor files
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a22-history-first-pass-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a22-history-first-pass-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -181,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-w12-admission'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

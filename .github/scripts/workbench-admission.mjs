@@ -4,12 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const GiB = 1024n ** 3n;
 const gib = (bytes) => Number(bytes) / Number(GiB);
 const read = (file) => fs.readFileSync(file, "utf8").trim();
 const admissionError = (reason) => Object.assign(new Error(reason), { admissionReason: reason });
-const reason = (error) =>
+export const reason = (error) =>
   error?.admissionReason ??
   (typeof error?.code === "string" && /^[A-Z_0-9]+$/.test(error.code)
     ? error.code
@@ -33,10 +34,10 @@ const exists = (file) => {
     throw error;
   }
 };
-const command = (binary, args, env = process.env) =>
-  execFileSync(binary, args, { encoding: "utf8", timeout: 45_000, windowsHide: true, env }).trim();
+const command = (binary, args, env = process.env, timeout = 45_000) =>
+  execFileSync(binary, args, { encoding: "utf8", timeout, windowsHide: true, env }).trim();
 
-function windows(script, extra = {}) {
+function windows(script, extra = {}, timeout = 45_000) {
   return JSON.parse(
     command(
       "powershell.exe",
@@ -45,6 +46,7 @@ function windows(script, extra = {}) {
         ...process.env,
         ...extra,
       },
+      timeout,
     ),
   );
 }
@@ -84,18 +86,57 @@ function cgroupHierarchy(membership, mounts, type) {
   throw admissionError("cgroup root or actual membership not fully visible");
 }
 
-function linuxMemory() {
+// Verified Linux 6.8 Azure hosted-runner kernel: the init namespace has a reserved
+// inode; new namespaces allocate only above it. This is an independent READ of
+// our own kernel namespace, not a workaround for denied /proc/1/ns access.
+// https://github.com/torvalds/linux/blob/v6.8/include/linux/proc_ns.h
+// https://github.com/torvalds/linux/blob/v6.8/fs/proc/generic.c
+// https://github.com/torvalds/linux/blob/v6.8/kernel/cgroup/namespace.c
+// https://docs.kernel.org/6.8/admin-guide/cgroup-v2.html#the-root-and-views
+function verifiedInitialCgroupNamespace() {
+  const self = "/proc/self/ns/cgroup";
+  if (!/^6\.8\.0-\d+-azure$/.test(os.release()))
+    return { verified: false, status: "kernel outside reviewed Azure 6.8 source" };
+  if (exists("/.dockerenv") || exists("/run/.containerenv"))
+    return { verified: false, status: "container marker observed" };
+  const link = fs.readlinkSync(self);
+  const inode = fs.statSync(self, { bigint: true }).ino;
+  const nsfs = fs.statfsSync(self, { bigint: true }).type;
+  const procfs = fs.statfsSync("/proc/self", { bigint: true }).type;
+  const verified =
+    link === "cgroup:[4026531835]" && inode === 0xeffffffbn && nsfs === 0x6e736673n && procfs === 0x9fa0n;
+  let pid1Membership = "readable";
+  try {
+    read("/proc/1/cgroup");
+  } catch (error) {
+    pid1Membership = reason(error);
+  }
+  return {
+    verified,
+    status: verified ? "native reserved initial cgroup namespace (Linux 6.8)" : "native initial namespace unproven",
+    link,
+    inode: String(inode),
+    nativeNamespaceFs: nsfs.toString(16),
+    nativeProcFs: procfs.toString(16),
+    pid1Membership,
+  };
+}
+
+function linuxMemory(platformProbe = false) {
   const meminfo = read("/proc/meminfo");
   const field = (key) => uint(new RegExp("^" + key + ":\\s+(\\d+) kB$", "m").exec(meminfo)?.[1]) * 1024n;
   const total = field("MemTotal");
   const host = field("MemAvailable");
   let available = host;
   const samples = [];
+  const oomCounters = {};
   let namespace = { verified: false, status: "unverified" };
   try {
     // Never infer namespace ancestry from a readable mount or host MemAvailable.
     // An inability to compare PID 1 is not a reason to seek elevated access.
-    if (exists("/.dockerenv") || exists("/run/.containerenv")) {
+    if (platformProbe) {
+      namespace = verifiedInitialCgroupNamespace();
+    } else if (exists("/.dockerenv") || exists("/run/.containerenv")) {
       namespace = { verified: false, status: "container marker observed" };
     } else if (fs.readlinkSync("/proc/self/ns/cgroup") !== fs.readlinkSync("/proc/1/ns/cgroup")) {
       namespace = { verified: false, status: "different cgroup namespaces" };
@@ -132,6 +173,13 @@ function linuxMemory() {
       if (membership.id === "0" && membership.controllers[0] === "") {
         const groups = cgroupHierarchy(membership.group, mounts, "cgroup2");
         for (const [depth, group] of groups.entries()) {
+          if (platformProbe && exists(path.join(group, "memory.events"))) {
+            const events = read(path.join(group, "memory.events"));
+            for (const key of ["oom", "oom_kill"]) {
+              const count = uint(new RegExp("^" + key + " (\\d+)$", "m").exec(events)?.[1]);
+              oomCounters[`${depth}:${key}`] = String(count);
+            }
+          }
           const currentFile = path.join(group, "memory.current");
           const names = ["memory.high", "memory.max"];
           const present = names.map((name) => exists(path.join(group, name)));
@@ -148,10 +196,13 @@ function linuxMemory() {
             continue;
           }
           if (!present.every(Boolean) || !exists(currentFile)) throw admissionError("incomplete cgroup memory limits");
+          if (platformProbe && !(depth + ":oom_kill" in oomCounters))
+            throw admissionError("cgroup OOM counter missing");
           const usage = uint(read(currentFile));
           for (const name of names) limit(2, depth, name, read(path.join(group, name)), usage);
         }
       } else if (membership.controllers.includes("memory")) {
+        if (platformProbe) throw admissionError("v1 OOM monitoring not qualified for the platform probe");
         const groups = cgroupHierarchy(membership.group, mounts, "cgroup");
         for (const [depth, group] of groups.entries())
           limit(
@@ -177,9 +228,15 @@ function linuxMemory() {
           cgroups: samples,
         },
       };
+    if (platformProbe) {
+      oomCounters.host = String(uint(/^oom_kill (\d+)$/m.exec(read("/proc/vmstat"))?.[1]));
+      if (!memberships.some(({ id, controllers }) => id === "0" && controllers[0] === ""))
+        throw admissionError("unified v2 memory hierarchy not established");
+    }
     return {
       total,
       available,
+      oomCounters,
       detail: {
         source: "Linux MemAvailable, finite visible cgroup ancestors",
         hostAvailableGiB: gib(host),
@@ -207,8 +264,8 @@ function linuxMemory() {
   }
 }
 
-function memory() {
-  if (process.platform === "linux") return linuxMemory();
+function memory(platformProbe = false) {
+  if (process.platform === "linux") return linuxMemory(platformProbe);
   if (process.platform === "darwin") {
     const text = command("/usr/bin/vm_stat", []);
     const size = uint(/page size of (\d+) bytes/.exec(text)?.[1]);
@@ -300,10 +357,14 @@ function resourcePaths() {
   const add = (role, ...parts) => actual.push([role, path.join(...parts)]);
   for (const directory of [
     "node_modules",
+    "apps/cli/dist",
     "apps/desktop/out",
+    "apps/desktop/dist",
     "apps/desktop/release",
     "apps/web/dist",
+    "apps/web/out",
     "apps/server/out",
+    "apps/server/dist",
     "test-results",
   ])
     add("workspace:" + directory, workspace, directory);
@@ -346,6 +407,14 @@ function resourcePaths() {
       );
   }
   if (e.PNPM_HOME) add("pnpm-home-store", e.PNPM_HOME, "store");
+  if (e.HUHU_QA_PRODUCT_DIR) {
+    actual.push(["probe-product-worktree", e.HUHU_QA_PRODUCT_DIR]);
+    add("probe-product-dependencies", e.HUHU_QA_PRODUCT_DIR, "node_modules");
+  }
+  if (e.HUHU_QA_SCRATCH_DIR) actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
+  if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
+  if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
+  if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
   return actual;
 }
 
@@ -407,7 +476,8 @@ function volumes() {
     const aliases = roles.filter((entry) => entry.real === real);
     try {
       const usage = fileUsage(real);
-      let id = String(fs.statSync(real, { bigint: true }).dev);
+      const device = String(fs.statSync(real, { bigint: true }).dev);
+      let id = device;
       let fileSystem = "POSIX";
       let nativeUsed = null;
       if (win) {
@@ -425,6 +495,7 @@ function volumes() {
       const inodeNA = win && fileSystem.toUpperCase() === "NTFS";
       const row = {
         resolvedParent: real,
+        device,
         roles: aliases.map(({ role, existingAncestor }) => ({ role, existingAncestor })),
         freeGiB: gib(usage.free),
         usedPercent: Math.max(percent(usage.used), nativeUsed ? percent(nativeUsed) : 0),
@@ -453,91 +524,208 @@ function volumes() {
   };
 }
 
-const e = process.env;
-const report = {
-  purpose: "admission-only / not CI acceptance",
-  snapshotOnly: true,
-  at: new Date().toISOString(),
-  commit: e.GITHUB_SHA ?? null,
-  runner: {
-    label: e.HUHU_ADMISSION_RUNNER_LABEL ?? null,
-    environment: e.RUNNER_ENVIRONMENT ?? null,
-    os: os.platform(),
-    arch: os.arch(),
-    release: os.release(),
-    reportedOS: e.RUNNER_OS ?? null,
-    reportedArch: e.RUNNER_ARCH ?? null,
-    imageOS: e.ImageOS ?? null,
-    imageVersion: e.ImageVersion ?? null,
-    node: process.version,
-  },
-  thresholds: { memoryGiB: 20, eachVolumeFreeGiB: 40, maximumUsedPercent: 85, maximumInodePercent: 90 },
-  failures: [],
-};
-const expected = { "ubuntu-22.04": "linux", "macos-15": "darwin", "windows-2022": "win32" };
-const runnerOS = { linux: "Linux", darwin: "macOS", win32: "Windows" };
-if (
-  e.GITHUB_ACTIONS !== "true" ||
-  e.GITHUB_EVENT_NAME !== "push" ||
-  e.GITHUB_REF !== "refs/heads/qa/workbench-delivery-w12-admission" ||
-  e.RUNNER_ENVIRONMENT !== "github-hosted" ||
-  expected[e.HUHU_ADMISSION_RUNNER_LABEL] !== process.platform ||
-  runnerOS[process.platform] !== e.RUNNER_OS ||
-  e.RUNNER_ARCH?.toLowerCase() !== process.arch ||
-  !e.ImageOS ||
-  !e.ImageVersion ||
-  !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "")
-)
-  report.failures.push("unverified hosted admission job/image/architecture");
-if (!report.failures.length) {
-  try {
-    if (
-      fs.realpathSync.native(e.GITHUB_WORKSPACE) !== fs.realpathSync.native(process.cwd()) ||
-      command("git", ["rev-parse", "--verify", "HEAD"]) !== e.GITHUB_SHA
-    )
-      throw admissionError("unexpected admission checkout");
-  } catch (error) {
-    report.failures.push(reason(error));
-  }
-}
-if (!report.failures.length) {
-  try {
-    const observed = memory();
-    const qualified =
-      observed.total > 0n &&
-      observed.available !== null &&
-      observed.available <= observed.total &&
-      observed.available >= 20n * GiB;
-    report.memory = {
+export function platformResources() {
+  const observed = memory(true);
+  const disks = volumes();
+  return {
+    memory: {
       ...observed.detail,
       totalGiB: gib(observed.total),
       availableGiB: observed.available === null ? null : gib(observed.available),
-      qualified,
-    };
-    if (!qualified) report.failures.push("physical/cgroup memory floor not established");
-  } catch (error) {
-    report.memory = { qualified: false, status: "unverified", reason: reason(error) };
-    report.failures.push("physical memory or complete cgroup hierarchy cannot be verified");
-  }
-  // Even on a memory failure, measure disk independently for recovery evidence.
-  try {
-    report.volumes = volumes();
-    if (
-      report.volumes.unverified.length ||
-      !report.volumes.observed.length ||
-      report.volumes.observed.some((volume) => !volume.qualified)
-    )
-      report.failures.push("one or more relevant volume floors not established");
-  } catch (error) {
-    report.volumes = { qualified: false, status: "unverified", reason: reason(error) };
-    report.failures.push("one or more relevant write volumes cannot be verified");
-  }
-} else {
-  report.memory = { qualified: false, status: "not run: admission context or checkout unverified" };
-  report.volumes = { qualified: false, status: "not run: admission context or checkout unverified" };
+    },
+    volumes: disks,
+    qualified:
+      observed.total > 0n &&
+      observed.available !== null &&
+      observed.available <= observed.total &&
+      observed.available >= 10n * GiB &&
+      !disks.unverified.length &&
+      disks.observed.length > 0 &&
+      disks.observed.every((v) => v.qualified),
+  };
 }
-report.qualified = report.failures.length === 0;
-console.log(JSON.stringify(report, null, 2));
-// No later job runs heavy work. Future authorization/reserve calculations,
-// resource rechecks and hard stops are independent of this snapshot.
-process.exitCode = report.qualified ? 0 : 1;
+
+/** Periodic check: re-resolve every role and match its preflight device/parent.
+ * Windows full Get-Volume -FilePath mapping is done at each stage admission.
+ * Sample the actual mapped native volume IDs in a single call during the stage. */
+export function samplePlatformResources(preflight) {
+  const win = process.platform === "win32";
+  const baseline = new Map();
+  for (const volume of preflight.volumes.observed)
+    for (const row of volume.paths) for (const { role } of row.roles) baseline.set(role, { volume, row });
+  const ids = preflight.volumes.observed.map(({ volumeId }) => volumeId);
+  let native = null;
+  let available;
+  let oomCounters;
+  if (win) {
+    native = windows(
+      "$o=Get-CimInstance Win32_OperatingSystem;" +
+        "$req=ConvertFrom-Json -InputObject $env:HUHU_ADMISSION_VOLUME_IDS;" +
+        "$v=@(Get-Volume -UniqueId ([string[]]$req.ids));" +
+        "$query=[System.Diagnostics.Eventing.Reader.EventLogQuery]::new('System',[System.Diagnostics.Eventing.Reader.PathType]::LogName,\"*[System[Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004]]\");" +
+        "$query.ReverseDirection=$true;$reader=[System.Diagnostics.Eventing.Reader.EventLogReader]::new($query);" +
+        "try{$entry=$reader.ReadEvent();$oom=if($entry){[string]$entry.RecordId}else{'0'};if($entry){$entry.Dispose()}}finally{$reader.Dispose()};" +
+        "$rows=@(foreach($x in $v){[pscustomobject]@{id=[string]$x.UniqueId;filesystem=[string]$x.FileSystem;size=[string]$x.Size;remaining=[string]$x.SizeRemaining}});" +
+        "[pscustomobject]@{free=[string]$o.FreePhysicalMemory;total=[string]$o.TotalVisibleMemorySize;oom=$oom;volumes=$rows}|ConvertTo-Json -Depth 4 -Compress",
+      { HUHU_ADMISSION_VOLUME_IDS: JSON.stringify({ ids }) },
+      4_500,
+    );
+    const total = uint(native.total);
+    const free = uint(native.free);
+    if (!total || free > total) throw admissionError("unverified Windows memory");
+    available = free * 1024n;
+    oomCounters = { host: String(uint(native.oom)) };
+    if (
+      !Array.isArray(native.volumes) ||
+      native.volumes.length !== ids.length ||
+      new Set(native.volumes.map(({ id }) => id)).size !== ids.length ||
+      native.volumes.some(({ id }) => !ids.includes(id))
+    )
+      throw admissionError("runtime Windows volume mapping changed");
+  } else {
+    const current = memory(true);
+    if (current.available === null || !current.oomCounters || current.available > current.total)
+      throw admissionError("runtime Linux memory hierarchy unverified");
+    available = current.available;
+    oomCounters = current.oomCounters;
+  }
+  const checked = [];
+  for (const [role, input] of resourcePaths()) {
+    const saved = baseline.get(role);
+    if (!saved) throw admissionError("a new write-volume role appeared");
+    const { real } = nearestDirectory(input);
+    const relative = path.relative(saved.row.resolvedParent, real);
+    if (
+      relative === ".." ||
+      relative.startsWith(".." + path.sep) ||
+      path.isAbsolute(relative) ||
+      String(fs.statSync(real, { bigint: true }).dev) !== saved.row.device
+    )
+      throw admissionError("a relevant write volume or canonical parent changed");
+    const usage = fileUsage(real);
+    let nativeUsed = null;
+    let inodeNA = false;
+    if (native) {
+      const volume = native.volumes.find(({ id }) => id === saved.volume.volumeId);
+      const remaining = uint(volume?.remaining);
+      const size = uint(volume?.size);
+      if (!size || remaining > size || volume.filesystem !== saved.volume.fileSystem)
+        throw admissionError("runtime native volume counters changed");
+      usage.free = smaller(usage.free, remaining);
+      nativeUsed = { n: size - remaining, d: size };
+      inodeNA = volume.filesystem.toUpperCase() === "NTFS";
+    }
+    const qualified =
+      usage.free >= 10n * GiB &&
+      within(usage.used, 85) &&
+      (!nativeUsed || within(nativeUsed, 85)) &&
+      (inodeNA || (usage.inode !== null && within(usage.inode, 90)));
+    checked.push({
+      role,
+      volume: saved.volume.volumeId,
+      freeGiB: gib(usage.free),
+      usedPercent: Math.max(percent(usage.used), nativeUsed ? percent(nativeUsed) : 0),
+      inode: inodeNA ? "N/A (NTFS)" : usage.inode ? percent(usage.inode) : "unverified",
+      qualified,
+    });
+  }
+  if (checked.length !== baseline.size) throw admissionError("runtime resource path set changed");
+  return {
+    availableGiB: gib(available),
+    oomCounters,
+    volumes: checked,
+    diskQualified: checked.every((x) => x.qualified),
+  };
+}
+
+function admissionMain() {
+  const e = process.env;
+  const report = {
+    purpose: "admission-only / not CI acceptance",
+    snapshotOnly: true,
+    at: new Date().toISOString(),
+    commit: e.GITHUB_SHA ?? null,
+    runner: {
+      label: e.HUHU_ADMISSION_RUNNER_LABEL ?? null,
+      environment: e.RUNNER_ENVIRONMENT ?? null,
+      os: os.platform(),
+      arch: os.arch(),
+      release: os.release(),
+      reportedOS: e.RUNNER_OS ?? null,
+      reportedArch: e.RUNNER_ARCH ?? null,
+      imageOS: e.ImageOS ?? null,
+      imageVersion: e.ImageVersion ?? null,
+      node: process.version,
+    },
+    thresholds: { memoryGiB: 20, eachVolumeFreeGiB: 40, maximumUsedPercent: 85, maximumInodePercent: 90 },
+    failures: [],
+  };
+  const expected = { "ubuntu-22.04": "linux", "macos-15": "darwin", "windows-2022": "win32" };
+  const runnerOS = { linux: "Linux", darwin: "macOS", win32: "Windows" };
+  if (
+    e.GITHUB_ACTIONS !== "true" ||
+    e.GITHUB_EVENT_NAME !== "push" ||
+    e.GITHUB_REF !== "refs/heads/qa/workbench-delivery-w12-admission" ||
+    e.RUNNER_ENVIRONMENT !== "github-hosted" ||
+    expected[e.HUHU_ADMISSION_RUNNER_LABEL] !== process.platform ||
+    runnerOS[process.platform] !== e.RUNNER_OS ||
+    e.RUNNER_ARCH?.toLowerCase() !== process.arch ||
+    !e.ImageOS ||
+    !e.ImageVersion ||
+    !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "")
+  )
+    report.failures.push("unverified hosted admission job/image/architecture");
+  if (!report.failures.length) {
+    try {
+      if (
+        fs.realpathSync.native(e.GITHUB_WORKSPACE) !== fs.realpathSync.native(process.cwd()) ||
+        command("git", ["rev-parse", "--verify", "HEAD"]) !== e.GITHUB_SHA
+      )
+        throw admissionError("unexpected admission checkout");
+    } catch (error) {
+      report.failures.push(reason(error));
+    }
+  }
+  if (!report.failures.length) {
+    try {
+      const observed = memory();
+      const qualified =
+        observed.total > 0n &&
+        observed.available !== null &&
+        observed.available <= observed.total &&
+        observed.available >= 20n * GiB;
+      report.memory = {
+        ...observed.detail,
+        totalGiB: gib(observed.total),
+        availableGiB: observed.available === null ? null : gib(observed.available),
+        qualified,
+      };
+      if (!qualified) report.failures.push("physical/cgroup memory floor not established");
+    } catch (error) {
+      report.memory = { qualified: false, status: "unverified", reason: reason(error) };
+      report.failures.push("physical memory or complete cgroup hierarchy cannot be verified");
+    }
+    // Even on a memory failure, measure disk independently for recovery evidence.
+    try {
+      report.volumes = volumes();
+      if (
+        report.volumes.unverified.length ||
+        !report.volumes.observed.length ||
+        report.volumes.observed.some((volume) => !volume.qualified)
+      )
+        report.failures.push("one or more relevant volume floors not established");
+    } catch (error) {
+      report.volumes = { qualified: false, status: "unverified", reason: reason(error) };
+      report.failures.push("one or more relevant write volumes cannot be verified");
+    }
+  } else {
+    report.memory = { qualified: false, status: "not run: admission context or checkout unverified" };
+    report.volumes = { qualified: false, status: "not run: admission context or checkout unverified" };
+  }
+  report.qualified = report.failures.length === 0;
+  console.log(JSON.stringify(report, null, 2));
+  // No later job runs heavy work. Future authorization/reserve calculations,
+  // resource rechecks and hard stops are independent of this snapshot.
+  process.exitCode = report.qualified ? 0 : 1;
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) admissionMain();
