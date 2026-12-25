@@ -10,7 +10,58 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  five-owners-ordinary:
+    name: "Mail CSS emitted projection registration repair; original cascade only"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact QA-only approved file bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'FIVE_OWNER_HASHES'
+          3b8f1785349d404ce3c8c2ca09836a6465c367bc96eac93e81332dc06e65d4bd  .github/scripts/five-owner-compare-css-projections.mjs
+          15ac0e70ae0db7a3a07c2b1eaf2fabbb7abd486b9abced49a8dcd23525414df0  .github/scripts/five-owner-compare-mail-source.mjs
+          5d3e1eb3c6fb7bea77072edc98f5597181316116d956df8e931cd13317426b20  .github/scripts/five-owner-guard-controls.py
+          40b36aebec5c80e06f3f94522d203a38eec2ec5db77c7b893db8409b78d0cff7  .github/scripts/five-owner-mail-css-projection.test.ts
+          d32a27fac7faa95a16fec2fc68e0a7085d6a448541e779e11b8d9cc5d295ac0f  .github/scripts/five-owner-old-scale-driver-fragment.txt
+          bbeaea7b7ec1eac2eb4333747b45f099b95b243952932d6aa4c7a42a790bc5c1  .github/scripts/five-owner-original-mail.css
+          48b060fff2bb6b3d83ec0d23e5498816663ef27f53800b2177e1e3f2e0f04abd  .github/scripts/five-owner-special.mjs
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          6eed8e3aef39506f7a0559ce15f7759e7e9d127af1c43d6e98b043abcffd8abd  .github/scripts/workbench-four-owners-controls.test.mjs
+          9e8dc0ded99b44ddd4f02f1249a086e9b5ebdc5c5d35f148211e9ed726c1e1e7  .github/scripts/workbench-joint-scope.json
+          fa0579f186335f383dedd1df71621bedf6c4fe83541172ae6b2c26de824efe53  .github/scripts/workbench-owned-command.py
+          128db4eca0f597072ccebe2b2e4a94c9568af89c29dafd974089f8738408674a  .github/scripts/workbench-platform-probes.mjs
+          47bf70d8718bb56ef51a5fbe7a7387dffb92f84edcda3645038c69fcbe749d27  .github/scripts/workbench-scoped-ordinary-report.mjs
+          FIVE_OWNER_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial old/new emitted CSS projection plus original cascade; no ordinary rerun or release
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: five-owners-css-projection-r2-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h5-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +212,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
