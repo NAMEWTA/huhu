@@ -42,7 +42,8 @@ function catalog(parse, code) {
 }
 
 /**
- * Both shipped editor hosts already activate the complete English fallback before the selected locale.
+ * Canonical unqualified catalogs serve standalone callers with synchronous English fallback.
+ * Workbench-only selected-language entries use Lingui's official ?lingui form instead; no English values are needed there.
  * Share only the compiler-proven equal key order. Dictionaries, translations and activation remain independent.
  */
 export function editorCatalogKeyspace(editorRoot) {

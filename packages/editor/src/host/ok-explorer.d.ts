@@ -54,7 +54,7 @@ export interface OkExplorerProps {
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
   onDelete(paths: string[]): void;
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
-  locale?: "en" | "zh-Hans";
+  locale?: "en" | "zh-Hans" | null;
   refreshToken?: number;
   mode?: "light" | "dark";
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];

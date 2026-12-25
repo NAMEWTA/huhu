@@ -9,6 +9,7 @@ function staticRuntimeEdges(start: string) {
   function visit(file: string) {
     if (local.has(file)) return;
     local.add(file);
+    if (file.endsWith(".css")) return;
     const ast = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     for (const n of ast.statements) {
       if (!ts.isImportDeclaration(n) && !ts.isExportDeclaration(n)) continue;
@@ -38,6 +39,10 @@ function staticRuntimeEdges(start: string) {
         continue;
       }
       const base = path.resolve(path.dirname(file), spec.replace(/\.js$/, ""));
+      if (spec.endsWith(".css")) {
+        if (existsSync(base)) visit(base);
+        continue;
+      }
       const next = [base + ".ts", base + ".tsx", path.join(base, "index.ts"), path.join(base, "index.tsx")].find(
         existsSync,
       );
@@ -62,4 +67,22 @@ test("direct ordinary Notes owns its actual editor and governance; it does not s
   );
   expect(staticRuntimeEdges("ui/KnowledgeWiki.tsx").external).toContain("@huhu/ui/data-table");
   expect(staticRuntimeEdges("ui/NoteInspector.tsx").local).toContain("ui/KnowledgeSources.tsx");
+});
+
+test("the ordinary file never ships the panel body styles, but each real first-use owner does", () => {
+  const styles = (start: string) =>
+    staticRuntimeEdges(start)
+      .local.filter((file) => file.endsWith(".css"))
+      .map((file) => readFileSync(path.join(root, file), "utf8"))
+      .join("\n");
+  const file = styles("ui/index.tsx");
+  expect(file).toContain(".notes-document-toolbar");
+  expect(file).toContain(".notes-archive-view[data-detail-focus]");
+  for (const marker of [".notes-kn-wiki-layout", ".notes-kn-source-memories", ".notes-kn-timeline-range"]) {
+    expect(file, "ordinary document owns " + marker).not.toContain(marker);
+    for (const view of ["ui/KnowledgeWiki.tsx", "ui/KnowledgeMemory.tsx", "ui/NoteInspector.tsx"])
+      expect(styles(view), view + " owns " + marker).toContain(marker);
+  }
+  expect(file).toContain(".notes-restore-notice");
+  expect(file).toContain(".notes-knowledge-model-form");
 });

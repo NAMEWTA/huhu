@@ -1,3 +1,4 @@
+import "./knowledge-surfaces.css";
 import { ContentButton } from "@huhu/ui/controls";
 import {
   decodeKnowledgeRef,

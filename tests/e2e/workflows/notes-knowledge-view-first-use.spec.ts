@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { loadRendererManifest, rendererAssetFile } from "../../../packages/contracts/src/renderer-assets.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { startLocalHost, createWebAccess, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
@@ -31,7 +33,12 @@ function graphInfo(file: string) {
     wiki = chunks("KnowledgeWiki"),
     inspector = chunks("NoteInspector"),
     restore = chunks("KnowledgeRestoreNotice");
-  return { entry, eager, reachable, memory, wiki, inspector, restore };
+  const cssFor = (roots: string[]) => {
+    const visited = new Set<string>();
+    for (const root of roots) visit(root, false, visited);
+    return new Set([...visited].flatMap((key) => graph[key]?.assets ?? []).filter((f) => f.endsWith(".css")));
+  };
+  return { entry, eager, reachable, memory, wiki, inspector, restore, cssFor };
 }
 function admit(info: ReturnType<typeof graphInfo>, host: string) {
   expect(info.entry.length, host + " Notes owner").toBeGreaterThan(0);
@@ -46,6 +53,58 @@ function admit(info: ReturnType<typeof graphInfo>, host: string) {
     info.restore.some((f) => info.eager.has(f)),
     host + " isolation notice stays in the ordinary Notes closure",
   ).toBe(true);
+}
+function emittedPanelSkin(root: string, host: "desktop" | "web") {
+  const manifest = loadRendererManifest(root, host);
+  const cssFiles = Object.entries(manifest.files)
+    .filter(([name]) => name.endsWith(".css"))
+    .map(([name, meta]) => {
+      const bytes = readFileSync(rendererAssetFile(root, name, meta));
+      return { name, meta, bytes, text: bytes.toString("utf8") };
+    });
+  const locate = (markers: string[]) => {
+    const found = cssFiles.filter((asset) => markers.every((marker) => asset.text.includes(marker)));
+    expect(found, host + " one physical owner for " + markers[0]).toHaveLength(1);
+    const { name, meta, bytes } = found[0]!;
+    expect(bytes.length).toBe(meta.size);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(meta.sha256);
+    return { name, bytes: meta.size, sha256: meta.sha256 };
+  };
+  const core = locate([".notes-document-toolbar", ".notes-archive-view[data-detail-focus]"]);
+  const panels = locate([".notes-kn-wiki-layout", ".notes-kn-source-memories", ".notes-kn-timeline-range"]);
+  expect(panels.name, host + " feature cannot ride the ordinary skin").not.toBe(core.name);
+  return { ...panels, core };
+}
+function observePanelSkin(page: Page, site: string, name: string) {
+  const origin = new URL(site);
+  const responses: Promise<boolean>[] = [];
+  const same = (url: URL) =>
+    url.protocol === origin.protocol && url.host === origin.host && url.pathname === "/" + name;
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (keyFrom(req.url()) !== name) return;
+    if (!same(url) || req.method() !== "GET" || req.frame() !== page.mainFrame()) {
+      responses.push(Promise.resolve(false));
+      return;
+    }
+    responses.push(
+      req
+        .response()
+        .then(async (r) => {
+          const status = r?.status() ?? 0;
+          return !!r && ((status >= 200 && status < 300) || status === 304) && !(await r.finished());
+        })
+        .catch(() => false),
+    );
+  });
+  return {
+    same,
+    attempts: () => responses.length,
+    async settled() {
+      const actual = await Promise.all(responses);
+      expect(actual, "one successful same-page stylesheet, including any cached response").toEqual([true]);
+    },
+  };
 }
 function witness() {
   const state: { wiki?: string; memory?: string } = {};
@@ -90,6 +149,7 @@ async function exercise(
   seen: Set<string>,
   owners: ReturnType<typeof graphInfo>,
   delayed: boolean,
+  skin: ReturnType<typeof observePanelSkin>,
 ) {
   const root = page.getByTestId("notes-module");
   const content = root.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"]');
@@ -97,6 +157,7 @@ async function exercise(
   await expect(root).toHaveAttribute("data-knowledge-view", "files");
   for (const f of [...owners.memory, ...owners.wiki, ...owners.inspector])
     expect(seen.has(f), label + " plain fetched " + f).toBe(false);
+  expect(skin.attempts(), label + " plain file requested the panel skin").toBe(0);
   const menu = root.getByRole("tablist", { name: "知识库视图" });
   const memory = menu.getByRole("tab", { name: /记忆/ });
   const wiki = menu.getByRole("tab", { name: /Wiki/ });
@@ -161,7 +222,61 @@ async function exercise(
       files.some((f) => seen.has(f)),
       label + " real feature was observed",
     ).toBe(true);
-  return { label, featureOwners: [...new Set([...owners.memory, ...owners.wiki, ...owners.inspector])], styles };
+  await skin.settled();
+  return {
+    label,
+    firstPanelStyleResponses: skin.attempts(),
+    featureOwners: [...new Set([...owners.memory, ...owners.wiki, ...owners.inspector])],
+    styles,
+  };
+}
+async function holdRealPanelSkin(page: Page, site: string, name: string) {
+  const net = observePanelSkin(page, site, name);
+  const direct = new URL(site);
+  direct.pathname = "/notes/" + encodeURIComponent(first);
+  await page.addInitScript(witness);
+  await page.goto(direct.href);
+  const root = page.getByTestId("notes-module");
+  const content = root.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"]');
+  await expect(content).toContainText("实时正文", { timeout: 40000 });
+  expect(net.attempts()).toBe(0);
+  let began!: () => void, release!: () => void;
+  const started = new Promise<void>((ok) => {
+    began = ok;
+  });
+  const hold = new Promise<void>((ok) => {
+    release = ok;
+  });
+  await page.route(net.same, async (route) => {
+    began();
+    await hold;
+    await route.continue();
+  });
+  try {
+    const tab = root.getByRole("tablist", { name: "知识库视图" }).getByRole("tab", { name: /记忆/ });
+    await tab.click();
+    await started;
+    await expect(root).toHaveAttribute("data-knowledge-view", "files");
+    await expect(content).toBeEditable();
+    await expect(root.getByTestId("knowledge-memory")).toHaveCount(0);
+    const arrived = page.waitForResponse((response) => net.same(new URL(response.url())));
+    release();
+    await (await arrived).finished();
+    await expect(root.getByTestId("knowledge-memory")).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as Window & { notesFirstPanel?: { memory?: string } }).notesFirstPanel?.memory),
+      )
+      .toBe("flex/column/inline-size");
+    await root.getByRole("button", { name: "返回文档" }).click();
+    await expect(content).toBeEditable();
+    await tab.click();
+    await expect(root.getByTestId("knowledge-memory")).toBeVisible();
+    await net.settled();
+  } finally {
+    release();
+    await page.unroute(net.same);
+  }
 }
 test("A14 three builds retain actual ordinary Notes + restore, and route memory/wiki/inspector to their real view owners", () => {
   const artifact = process.env["HUHU_U0_DESKTOP_APP"];
@@ -175,6 +290,11 @@ test("A14 three builds retain actual ordinary Notes + restore, and route memory/
     admit(info, host);
     const projection =
       host === "desktop" ? "out/renderer" : host === "dual-web" ? "../web/dist" : "../web/out/standalone";
+    const layer = emittedPanelSkin(path.resolve(artifact!, projection), host === "desktop" ? "desktop" : "web");
+    expect(info.cssFor(info.entry).has(layer.core.name), host + " genuine ordinary Notes skin").toBe(true);
+    expect(info.cssFor(info.entry).has(layer.name), host + " ordinary file fetched panel layer").toBe(false);
+    for (const route of [info.wiki, info.memory, info.inspector])
+      expect(info.cssFor(route).has(layer.name), host + " earlier than first reveal").toBe(true);
     const manifest = (
       JSON.parse(readFileSync(path.resolve(artifact!, projection, "renderer-assets.json"), "utf8")) as {
         files: Record<string, unknown>;
@@ -200,6 +320,7 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
     }),
   );
   let web: Page | undefined;
+  let cssWeb: Page | undefined;
   let listening = false;
   const records: Awaited<ReturnType<typeof exercise>>[] = [];
   try {
@@ -211,16 +332,23 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
     url.pathname = "/notes/" + encodeURIComponent(first);
     web = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await web.addInitScript(witness);
+    const webSkin = emittedPanelSkin(path.resolve(artifact!, "../web/dist"), "web");
+    const desktopSkin = emittedPanelSkin(path.resolve(artifact!, "out/renderer"), "desktop");
+    const webTraffic = observePanelSkin(web, url.href, webSkin.name);
     const browserSeen = observeRequests(web);
     await web.goto(url.href);
-    records.push(await exercise(web, "web", browserSeen, owners, true));
+    records.push(await exercise(web, "web", browserSeen, owners, true, webTraffic));
     await expect.poll(() => readFileSync(path.join(desktop.vault, first), "utf8")).toContain("等待时继续编写");
+    const desktopTraffic = observePanelSkin(desktop.page, desktop.page.url(), desktopSkin.name);
     const desktopSeen = observeRequests(desktop.page);
     await desktop.page.setViewportSize({ width: 1440, height: 900 });
     await desktop.page.evaluate(witness);
     await desktop.page.getByTestId("rail-module-notes").click();
     await treeItem(desktop.page, first).click();
-    records.push(await exercise(desktop.page, "desktop", desktopSeen, owners, false));
+    records.push(await exercise(desktop.page, "desktop", desktopSeen, owners, false, desktopTraffic));
+    cssWeb = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const cssAccess = await createWebAccess(desktop.page, listener, "知识面板样式首用");
+    await holdRealPanelSkin(cssWeb, cssAccess.link, webSkin.name);
   } finally {
     try {
       await info.attach("a14-knowledge-first-use.json", {
@@ -229,7 +357,7 @@ test("A14 actual plain Notes remains editable while a cold view waits, honors th
       });
     } finally {
       try {
-        await web?.close();
+        await Promise.all([web?.close(), cssWeb?.close()]);
       } finally {
         try {
           if (listening) await stopLocalHost(desktop.page);

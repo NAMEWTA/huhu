@@ -12,10 +12,11 @@ import { FileTree, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { dynamicActivate } from "@/lib/activate-locale";
+import { useEditorLanguage } from "./use-editor-language";
+import { EditorLanguageNotice } from "./editor-language-notice";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { setHostHiddenPaths, setHostMenuExtras } from "@/lib/host-hidden";
-import { i18n } from "@/lib/i18n";
+import { i18n } from "#huhu-editor-locale";
 import { OkFetchContext } from "@/lib/ok-fetch";
 import { HostConfigProvider } from "./config-provider";
 import { DocumentProvider } from "./document-context";
@@ -36,7 +37,7 @@ export interface OkExplorerProps {
   /** “隐藏”菜单：写显示规则偏好（仅树视图）。 */
   onDelete(paths: string[]): void;
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
-  locale?: "en" | "zh-Hans";
+  locale?: "en" | "zh-Hans" | null;
   /** 宿主数据变化（外部 / 内部写入、隐藏规则变化）后递增，树据此重新列举。 */
   refreshToken?: number;
   /** 外观：跟随 Huhu 主题。 */
@@ -78,16 +79,11 @@ export function OkExplorer({
   menuItems,
   hostPathActions,
 }: OkExplorerProps) {
-  const [ready, setReady] = useState(() => i18n.locale === locale);
+  const target = locale ?? "en";
+  const language = useEditorLanguage(target, locale !== null);
+  const { ready, active } = language;
   const known = useMemo(() => new Set<string>(), [deps]);
   const restricted = useMemo(() => new Set<string>(), [deps]);
-  useEffect(() => {
-    let live = true;
-    void dynamicActivate(locale).then(() => live && setReady(true));
-    return () => {
-      live = false;
-    };
-  }, [locale]);
   const [queryClient] = useState(() => new QueryClient());
   const request = useMemo(() => {
     const tracked: FilesRouteDeps = {
@@ -156,42 +152,46 @@ export function OkExplorer({
       openDocument: (docName: string) => openFile("file", resolveDocPath(docName, known)),
     };
   }, [onOpen, activePath, activeFolderPath, known, restricted]);
-  if (!ready) return null;
+  const notice = <EditorLanguageNotice target={target} error={language.error} ready={ready} retry={language.retry} />;
+  if (!ready) return notice;
   return (
-    <I18nProvider i18n={i18n}>
-      <ThemeProvider attribute="class" forcedTheme={mode}>
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider>
-            <HostConfigProvider>
-              <DocumentProvider host={host as never}>
-                <OkFetchContext value={request}>
-                  <PageListProvider>
-                    <ExternalHandoffGateProvider>
-                      <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
-                        <div
-                          className="ok-root ok-explorer-root"
-                          lang={locale}
-                          data-testid="ok-explorer"
-                          style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
-                        >
-                          <FileTree
-                            newNotePrefix={newNotePrefix}
-                            treeCommand={treeCommand}
-                            visibleFilePaths={visibleFilePaths}
-                            requestSystemDelete={onDelete}
-                            folderCount={folderCount}
-                            hostPathActions={hostPathActions}
-                          />
-                        </div>
-                      </SidebarProvider>
-                    </ExternalHandoffGateProvider>
-                  </PageListProvider>
-                </OkFetchContext>
-              </DocumentProvider>
-            </HostConfigProvider>
-          </TooltipProvider>
-        </QueryClientProvider>
-      </ThemeProvider>
-    </I18nProvider>
+    <>
+      {notice}
+      <I18nProvider i18n={i18n}>
+        <ThemeProvider attribute="class" forcedTheme={mode}>
+          <QueryClientProvider client={queryClient}>
+            <TooltipProvider>
+              <HostConfigProvider>
+                <DocumentProvider host={host as never}>
+                  <OkFetchContext value={request}>
+                    <PageListProvider>
+                      <ExternalHandoffGateProvider>
+                        <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
+                          <div
+                            className="ok-root ok-explorer-root"
+                            lang={active ?? target}
+                            data-testid="ok-explorer"
+                            style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
+                          >
+                            <FileTree
+                              newNotePrefix={newNotePrefix}
+                              treeCommand={treeCommand}
+                              visibleFilePaths={visibleFilePaths}
+                              requestSystemDelete={onDelete}
+                              folderCount={folderCount}
+                              hostPathActions={hostPathActions}
+                            />
+                          </div>
+                        </SidebarProvider>
+                      </ExternalHandoffGateProvider>
+                    </PageListProvider>
+                  </OkFetchContext>
+                </DocumentProvider>
+              </HostConfigProvider>
+            </TooltipProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </I18nProvider>
+    </>
   );
 }

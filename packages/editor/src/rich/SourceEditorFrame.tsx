@@ -4,6 +4,8 @@ import { useLayoutEffect, type ComponentProps } from "react";
 import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/editor/full-page-cm-views";
 import { SourceEditor } from "@/editor/SourceEditor";
 
+export { sourceOverlayTools } from "./source-overlays";
+
 const SOURCE_READ_ONLY = new Compartment();
 
 export function SourceEditorFrame({ readOnly, ...props }: ComponentProps<typeof SourceEditor> & { readOnly: boolean }) {
