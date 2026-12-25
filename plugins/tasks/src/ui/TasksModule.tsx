@@ -26,7 +26,6 @@ import {
   type ModuleProps,
   type TaskDestination,
 } from "@huhu/workbench";
-import { Plus } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -38,8 +37,8 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
-import { hasPendingQuickDraft, type QuickSource } from "./task-drafts.js";
-import { taskCreateAndReminder } from "./task-create-and-reminder.js";
+import { hasPendingQuickDraft } from "./task-drafts.js";
+import { useTaskCreateSurface } from "./useTaskCreateSurface.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import {
   COLUMN_WIDTHS,
@@ -57,14 +56,13 @@ import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
 import { summaryKey, useTaskSummaryBatch } from "./task-summary-query.js";
-import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
 import type { FolderMenuOrigin } from "./TaskFolderMenu.js";
 import type { FolderView } from "./TaskFolderViews.js";
 import { NavToggle, type FoldState, type ListStatus } from "./TaskPages.js";
 import { renderTaskPage } from "./TaskPageSurface.js";
 import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
-import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
+import { useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
 import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
@@ -79,14 +77,6 @@ type Folder = TaskFolderTree["folders"][number];
 const EMPTY_FOLDERS: Folder[] = [];
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
-
-type EditorInput = {
-  scope: string;
-  initial: Partial<EditorDraft>;
-  source: QuickSource | undefined;
-  clearQuickDraft(source: QuickSource | undefined): void;
-};
-type EditorState = EditorInput & { open: boolean; session: number };
 
 /**
  * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
@@ -194,10 +184,7 @@ function TasksWorkbench({
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
-  const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const editorSession = useRef(0);
   const [filtering, setFiltering] = useState<"open" | "closing" | null>(null);
   const [deleting, setDeleting] = useState<(RowDeletion & { accepted?: boolean }) | null>(null);
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
@@ -642,67 +629,27 @@ function TasksWorkbench({
     selection: selection && { ...selection, toggle: rowActions.onPick },
   };
 
-  const {
-    draft: quickTitle,
-    folderId: quickFolder,
-    due: quickDue,
-    source: quickSource,
-    isSending,
-    clearSubmittedText,
-  } = quick;
-  const openDetailed = useCallback(() => {
-    if (!writable || detailedOpen.current || isSending()) return;
-    detailedOpen.current = true;
-    const session = ++editorSession.current;
-    setEditor({
-      open: true,
-      session,
-      scope: draftScope,
-      initial: { title: quickTitle, folderId: quickFolder, ...(quickDue && { due: quickDue }) },
-      source: quickSource,
-      clearQuickDraft: clearSubmittedText,
-    });
-  }, [writable, isSending, draftScope, quickTitle, quickFolder, quickDue, quickSource, clearSubmittedText]);
-  const committedCreate = useRef(openDetailed);
-  useLayoutEffect(() => {
-    committedCreate.current = openDetailed;
-  }, [openDetailed]);
-  const createReady = paneActive && !quick.loading && Boolean(vault.data || vault.error);
-  useLayoutEffect(() => {
-    if (!createReady || !onCreateReady) return;
-    let live = true;
-    const unregister = onCreateReady(() => {
-      if (live) committedCreate.current();
-    });
-    return () => {
-      live = false;
-      unregister();
-    };
-  }, [createReady, onCreateReady]);
-
-  const createAction = (
-    <Button
-      icon={Plus}
-      variant="primary"
-      disabled={!writable || quick.loading || quick.checking || quick.sending}
-      aria-haspopup="dialog"
-      data-testid="task-new"
-      onClick={openDetailed}
-    >
-      {t.create}
-    </Button>
-  );
-  const entry = (
-    <TaskQuickAdd
-      {...quick}
-      folders={folders}
-      readOnly={!writable}
-      onSubmit={() => {
-        if (!detailedOpen.current) void quick.onSubmit();
-      }}
-      onDetailed={openDetailed}
-    />
-  );
+  const { createAction, entry, editorNode } = useTaskCreateSurface({
+    engine,
+    folders,
+    tasks,
+    writable,
+    quick,
+    draftScope,
+    createReady: paneActive && !quick.loading && Boolean(vault.data || vault.error),
+    onCreateReady,
+    onReminderFailure: setReminderFailure,
+    onCreated: (saved) => {
+      depart(() => {
+        rememberNew(saved.id);
+        if (page === "completed" && !searching) setPage("next");
+        if (saved.due) setCalendarDay(saved.due);
+        setSelectedId(saved.id);
+      });
+      void refresh();
+      refreshFolders();
+    },
+  });
   const navButton = (
     <NavToggle
       label={narrow ? t.nav.open : sidebarHidden ? t.nav.expand : t.nav.collapse}
@@ -1143,40 +1090,7 @@ function TasksWorkbench({
       {menuNode}
       {folderEditorNode}
       {organizationNode}
-      {editor ? (
-        <TaskEditor
-          key={editor.session}
-          open={editor.open}
-          onClosed={() =>
-            setEditor((current) => (current?.session === editor.session && !current.open ? null : current))
-          }
-          task={null}
-          initial={editor.initial}
-          folders={folders}
-          candidates={tasks}
-          writable={writable}
-          draftScope={editor.scope}
-          quickSource={editor.source}
-          onCreate={taskCreateAndReminder(engine, writable, setReminderFailure)}
-          onClose={() => {
-            detailedOpen.current = false;
-            setEditor({ ...editor, open: false });
-          }}
-          onSaved={(saved, source) => {
-            detailedOpen.current = false;
-            editor.clearQuickDraft(source);
-            setEditor({ ...editor, open: false });
-            depart(() => {
-              rememberNew(saved.id);
-              if (page === "completed" && !searching) setPage("next");
-              if (saved.due) setCalendarDay(saved.due);
-              setSelectedId(saved.id);
-            });
-            void refresh();
-            refreshFolders();
-          }}
-        />
-      ) : null}
+      {editorNode}
     </div>
   );
 }
