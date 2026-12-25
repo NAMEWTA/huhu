@@ -889,6 +889,14 @@ export class VaultIndex {
     }
   }
 
+  /** Invocation-owned fallback for omitted parent groups, in original
+   * row order among all paths that still need checking. It cannot validate a
+   * new generation or disclose paths on its own. */
+  recheckSearchPaths(provenDenied: ReadonlySet<string>, verify: (path: string) => boolean): boolean {
+    if (this.awaitingFirstBuild || this.closed || this.rootUnavailable || this.requested === null) return false;
+    return this.search.recheckSearchPaths(provenDenied, verify);
+  }
+
   query(term: string, opts: SearchOptions = {}): { indexing: boolean; hits: SearchHit[] } {
     if (opts.allow && (this.requested === null || this.search.needsRebuild))
       throw errors.notFound("资料不存在或不可访问");

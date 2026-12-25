@@ -29,6 +29,9 @@ export function counters() {
     early: timer(),
     allowed: 0,
     denied: 0,
+    parentProof: timer(),
+    deniedParentGroups: 0,
+    deniedByParentCoverage: 0,
     realpath: timer(),
     lstat: timer(),
     projectionPaths: timer(),
@@ -149,10 +152,29 @@ export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, 
       : rule;
   });
   config.state = { ...previous, paths };
+  // The corpus is the original synthetic fixture, not the live guard's
+  // conclusion. Report group proofs and physical calls separately.
+  const parentSizes = new Map<string, number>();
+  for (const doc of f.docs) {
+    const parent = doc.path.slice(0, doc.path.lastIndexOf("/"));
+    parentSizes.set(parent, (parentSizes.get(parent) ?? 0) + 1);
+  }
   gate.guard = (...args) => {
     const [actor] = args;
     stats.actors.add(JSON.stringify([actor.caller, actor.subject]));
     const snapshot = time(stats.guards, () => guard.apply(gate, args));
+    const groupSnapshot = snapshot as typeof snapshot & { searchParentDenied?: (parent: string) => boolean };
+    const parentProof = groupSnapshot.searchParentDenied;
+    if (parentProof) {
+      groupSnapshot.searchParentDenied = (parent) => {
+        const denied = time(stats.parentProof, () => parentProof(parent));
+        if (denied) {
+          stats.deniedParentGroups++;
+          stats.deniedByParentCoverage += parentSizes.get(parent) ?? 0;
+        }
+        return denied;
+      };
+    }
     const { allowPath, searchIdentity } = snapshot;
     snapshot.allowPath = (...params) => time(stats.projectionPaths, () => allowPath.apply(snapshot, params));
     snapshot.searchIdentity = (...params) => {

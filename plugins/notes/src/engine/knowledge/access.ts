@@ -14,6 +14,7 @@ import {
   bindCapability,
   defineCapabilityDescriptor,
   durableExternal,
+  publishKnowledgeSearchRules,
   type CapabilityContext,
   type HuhuApi,
   type KnowledgeAccessState,
@@ -270,7 +271,7 @@ export function knowledgeAccessState(
     if (paths.some((rule) => rule.path === relative)) continue;
     paths.push({ path: relative, scope: {}, purposes: [], state: "withdrawn" });
   }
-  return {
+  return publishKnowledgeSearchRules({
     active: true,
     available: true,
     revision: view.commitSeq,
@@ -291,7 +292,7 @@ export function knowledgeAccessState(
             ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose])
             : [],
       })),
-  };
+  });
 }
 
 const base = { plugin: "notes", exposable: false, defaultExposed: false, desktopOnly: true } as const;

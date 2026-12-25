@@ -1,5 +1,6 @@
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SearchCorpus } from "./search-corpus.js";
+import { normalizeRelPath } from "../paths.js";
 
 const CJK = /[㐀-鿿豈-﫿]/;
 
@@ -65,9 +66,32 @@ export interface SearchOptions {
   kind?: string;
   limit?: number;
   allow?: (path: string) => boolean;
+  /** Internal, invocation-owned negative proof only. False/uncertain must
+   * preserve the original per-path live allow check. A positive authorization
+   * is never derived from this callback. */
+  denyParent?: (parent: string) => boolean;
   relaxed?: boolean;
   scopeKey?: string;
   policyStamp?: string;
+}
+
+/**
+ * Structural metadata only. Match the original normalized full logical key's
+ * parent, including Unicode NFC/case behavior. Uncertain or root-level paths
+ * are never put in an eligible shortcut group.
+ */
+function searchParent(relative: string): string | undefined {
+  try {
+    if (normalizeRelPath(relative) !== relative) return;
+    const slash = relative.lastIndexOf("/");
+    if (slash <= 0) return;
+    const parent = relative.slice(0, slash);
+    const fullKey = relative.normalize("NFC").toLowerCase();
+    if (fullKey.slice(0, fullKey.lastIndexOf("/")) !== parent.normalize("NFC").toLowerCase()) return;
+    return parent;
+  } catch {
+    return;
+  }
 }
 
 const insertDoc =
@@ -81,7 +105,9 @@ const insertDoc =
  * 打分用 bm25，标题权重 3、标签 2、正文与路径 1。 */
 export class SearchIndex {
   private db = SearchIndex.open();
-  private ids = new Map<string, { id: number; source?: SearchSource }>();
+  private ids = new Map<string, { id: number; source?: SearchSource; parent?: string }>();
+  // Pure path membership only; never a cached access decision or filesystem identity.
+  private parentCounts = new Map<string, number>();
 
   private uncertain = false;
   get needsRebuild(): boolean {
@@ -143,6 +169,12 @@ export class SearchIndex {
     return this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
   }
 
+  private addPath(relative: string, id: number, source?: SearchSource) {
+    const parent = searchParent(relative);
+    this.ids.set(relative, { id, ...(source && { source }), ...(parent && { parent }) });
+    if (parent) this.parentCounts.set(parent, (this.parentCounts.get(parent) ?? 0) + 1);
+  }
+
   upsert(doc: SearchDoc, source?: SearchSource): void {
     if (this.uncertain) return;
     const id = this.ids.get(doc.path)?.id ?? this.reserved.get(doc.path) ?? ++this.sequence;
@@ -150,7 +182,7 @@ export class SearchIndex {
     const terms = this.documentTerms(doc, source);
     this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
     this.reserved.delete(doc.path);
-    this.ids.set(doc.path, { id, ...(source && { source }) });
+    this.addPath(doc.path, id, source);
   }
 
   /**
@@ -207,7 +239,7 @@ export class SearchIndex {
       }
       return false;
     }
-    this.ids.set(doc.path, { id, source });
+    this.addPath(doc.path, id, source);
     this.reserved.delete(doc.path);
     delete this.token;
     return true;
@@ -216,10 +248,15 @@ export class SearchIndex {
   private drop(p: string) {
     delete this.token;
     this.invalidateVisibility();
-    const id = this.ids.get(p)?.id;
-    if (id !== undefined) {
-      this.remove.run(id);
+    const row = this.ids.get(p);
+    if (row !== undefined) {
+      this.remove.run(row.id);
       this.ids.delete(p);
+      if (row.parent) {
+        const count = this.parentCounts.get(row.parent)! - 1;
+        if (count === 0) this.parentCounts.delete(row.parent);
+        else this.parentCounts.set(row.parent, count);
+      }
     }
   }
 
@@ -242,6 +279,7 @@ export class SearchIndex {
     this.invalidateVisibility();
     this.db.exec("DELETE FROM docs");
     this.ids.clear();
+    this.parentCounts.clear();
   }
 
   /** 释放数据库（索引被新建的一份替换后调用）。 */
@@ -252,6 +290,7 @@ export class SearchIndex {
     this.ranking.delete(this.db);
     if (this.db.isOpen) this.db.close();
     this.ids.clear();
+    this.parentCounts.clear();
   }
 
   get size(): number {
@@ -265,11 +304,44 @@ export class SearchIndex {
     return Number(pages) * Number(pageSize);
   }
 
+  /** If a delivery guard cannot independently confirm an omitted group,
+   * restore its paths in their ORIGINAL global order relative to every other
+   * path still needing examination. The caller owns the generation proof. */
+  recheckSearchPaths(provenDenied: ReadonlySet<string>, verify: (path: string) => boolean): boolean {
+    if (this.uncertain) return false;
+    for (const [relative, { parent }] of this.ids) {
+      if ((!parent || !provenDenied.has(parent)) && !verify(relative)) return false;
+    }
+    return true;
+  }
+
   // 仅缓存最近一个可见集合。每次重算授权，主体键不能替代物理路径与撤权检查。
-  private visible(allow: (path: string) => boolean, key: string): DatabaseSync | undefined {
+  private visible(
+    allow: (path: string) => boolean,
+    key: string,
+    denyParent?: SearchOptions["denyParent"],
+  ): DatabaseSync | undefined {
     const ids: number[] = [];
     try {
-      for (const [path, { id }] of this.ids) if (allow(path)) ids.push(id);
+      let excluded: Set<string> | undefined;
+      let skipped = 0;
+      if (denyParent) {
+        // Recompute negative proofs from this invocation. This is neither a
+        // cached principal nor a positive shortcut for any filesystem check.
+        for (const [parent, count] of this.parentCounts) {
+          if (denyParent(parent)) {
+            (excluded ??= new Set()).add(parent);
+            skipped += count;
+          }
+        }
+      }
+      if (skipped !== this.ids.size) {
+        // Keep the exact original global iteration order for every remaining
+        // row, irrespective of group insertion/rebuild history.
+        for (const [path, { id, parent }] of this.ids) {
+          if ((!parent || !excluded?.has(parent)) && allow(path)) ids.push(id);
+        }
+      }
     } catch (error) {
       this.invalidateVisibility();
       throw error;
@@ -323,7 +395,9 @@ export class SearchIndex {
 
   query(term: string, opts: SearchOptions = {}): SearchHit[] {
     if (this.uncertain) return [];
-    const db = opts.allow ? this.visible(opts.allow, JSON.stringify([opts.scopeKey, opts.policyStamp])) : this.db;
+    const db = opts.allow
+      ? this.visible(opts.allow, JSON.stringify([opts.scopeKey, opts.policyStamp]), opts.denyParent)
+      : this.db;
     if (!db) return [];
     const toks = [...new Set(this.tokenizer.query(term))];
     if (toks.length === 0) return [];

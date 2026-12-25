@@ -46,13 +46,23 @@ test("普通许可及未许可文档逐次访问当前真实路径，保留原�
   }
 });
 
-test("普通文档在真实搜索入口中保持三次完整身份访问顺序、冷暖排名及授权更新", async () => {
+test("普通文档在真实搜索入口中保持三次完整授权覆盖、冷暖排名及授权更新，仅明确否定组可不逐文件", async () => {
   using dir = workspace();
   await using f = await fixture(dir.path, documents);
   const visited: { path: string; allowed: boolean }[] = [];
+  const refusedParents: string[] = [];
   const originalGuard = f.gate.guard;
   f.gate.guard = (...args) => {
     const guard = originalGuard.apply(f.gate, args);
+    const groupGuard = guard as typeof guard & { searchParentDenied?: (parent: string) => boolean };
+    const group = groupGuard.searchParentDenied;
+    if (group) {
+      groupGuard.searchParentDenied = (parent) => {
+        const denied = group(parent);
+        if (denied) refusedParents.push(parent);
+        return denied;
+      };
+    }
     const original = guard.searchIdentity;
     guard.searchIdentity = (...params) => {
       const result = original.apply(guard, params);
@@ -65,11 +75,20 @@ test("普通文档在真实搜索入口中保持三次完整身份访问顺序�
     for (const [revision, percent] of [...rates, 50, 1, 0].entries()) {
       f.config.state = { ...policy(percent), revision: revision + 1 };
       const count = (documents * percent) / 100;
-      const page = f.docs.map((doc, i) => ({ path: doc.path, allowed: i < count }));
+      const allowed = f.docs.slice(0, count).map((doc) => ({ path: doc.path, allowed: true }));
+      const denied = f.docs.slice(count);
+      const parent = (relative: string) => path.posix.dirname(relative);
+      const deniedGroups = [...new Set(denied.map((doc) => parent(doc.path)))];
+      // Independently derive the partition of the original real fixture.
+      // A group proof never stands for a current allowed or uncertain file.
+      expect(f.docs.filter((doc) => deniedGroups.includes(parent(doc.path)))).toEqual(denied);
       for (const query of [wide, rare, wide]) {
         visited.length = 0;
+        refusedParents.length = 0;
         verify(await f.call("cli", query), expected(f.docs.slice(0, count), query));
-        expect(visited).toEqual([...page, ...page, ...page]);
+        expect(visited).toEqual([...allowed, ...allowed, ...allowed]);
+        expect(refusedParents).toEqual([...deniedGroups, ...deniedGroups, ...deniedGroups]);
+        expect(visited.length + 3 * denied.length).toBe(3 * documents);
       }
     }
   } finally {

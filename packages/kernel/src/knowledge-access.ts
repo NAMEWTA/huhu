@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { types } from "node:util";
 import path from "node:path";
 import {
   archiveSegments,
@@ -81,6 +82,27 @@ export interface KnowledgeAccessState {
   scopedSources?: readonly { id: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
   grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
 }
+// Membership means the authoritative producer supplied a fresh immutable
+// logical-rule snapshot, never that any reader or file was authorized.
+const publishedSearchPolicies = new WeakSet<KnowledgeAccessState>();
+
+/** Provider-only contract: publish newly parsed, owned logical policy facts.
+ * Dynamic byte/purpose callbacks stay intact. Clone and freeze the exact facts
+ * used by logical denial; all future calls still load a new state and grants.
+ * Providers not using this contract retain the original dynamic path checks. */
+export function publishKnowledgeSearchRules(state: KnowledgeAccessState): KnowledgeAccessState {
+  const scope = (value: KnowledgeScope) => Object.freeze({ ...value });
+  const paths = state.paths.map((rule) =>
+    Object.freeze({ ...rule, scope: scope(rule.scope), purposes: Object.freeze([...rule.purposes]) }),
+  );
+  const grants = state.grants.map((grant) =>
+    Object.freeze({ ...grant, scope: scope(grant.scope), purposes: Object.freeze([...grant.purposes]) }),
+  );
+  const snapshot = Object.freeze({ ...state, paths: Object.freeze(paths), grants: Object.freeze(grants) });
+  publishedSearchPolicies.add(snapshot);
+  return snapshot;
+}
+
 export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
 export type KnowledgeBinding = {
   paths: string[];
@@ -146,6 +168,31 @@ function scopeFieldsMatch(left: KnowledgeScope, right: KnowledgeScope): boolean 
 
 function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
   return scopeFieldsMatch(scope, grant) && scopeFieldsMatch(grant, scope);
+}
+
+/**
+ * Conservative proof that the original scope snapshot contains only ordinary
+ * static data. Inspect descriptors, never invoke an accessor to qualify a
+ * shortcut. Shared data leaves are fine; exotic shapes, dynamic callbacks
+ * and cyclic structure take the original per-path route.
+ */
+function plainSearchPolicy(value: unknown, active = new WeakSet<object>(), done = new WeakSet<object>()): boolean {
+  if (value === null || value === undefined || ["string", "number", "boolean"].includes(typeof value)) return true;
+  if (typeof value !== "object" || types.isProxy(value)) return false;
+  if (active.has(value)) return false;
+  if (done.has(value)) return true;
+  const prototype = Object.getPrototypeOf(value);
+  const array = Array.isArray(value);
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) return false;
+  active.add(value);
+  for (const key of Reflect.ownKeys(value)) {
+    if (typeof key !== "string" || (array && key !== "length" && !/^(?:0|[1-9][0-9]*)$/.test(key))) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !("value" in descriptor) || !plainSearchPolicy(descriptor.value, active, done)) return false;
+  }
+  active.delete(value);
+  done.add(value);
+  return true;
 }
 
 export function noteSaveVersion(data: unknown): string | undefined {
@@ -326,6 +373,30 @@ export class KnowledgeAccessGate {
       return ancestors.length ? [...ancestors, ...direct].sort((a, b) => a.order - b.order) : direct;
     };
     const scopedSources = new Map(state.scopedSources?.map((source) => [source.id, source]));
+    const deniesLogical = ({ order }: { order: number }, purpose: Purpose) => {
+      const rule = state.paths[order]!;
+      return rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose);
+    };
+    // Qualification lives only in this guard. We neither store decisions
+    // across invocations nor infer a current file identity from a policy stamp.
+    let staticSearchPolicy: boolean | undefined;
+    const searchParentDenied = (relative: string): boolean => {
+      if (!active || owner) return false;
+      try {
+        staticSearchPolicy ??=
+          Number.isSafeInteger(state.revision) &&
+          plainSearchPolicy(selected) &&
+          ((publishedSearchPolicies.has(state) && Object.isFrozen(selected)) || plainSearchPolicy(state));
+        if (!staticSearchPolicy || normalizeRelPath(relative) !== relative) return false;
+        // Any matching ancestor that is logically denied denies all its
+        // canonical immediate children, even if a more specific rule admits
+        // them. The original allowPath uses this exact same prerequisite
+        // before it checks physical names, bytes or dynamic callbacks.
+        return matching(KEY(relative), false).some((entry) => deniesLogical(entry, "recall"));
+      } catch {
+        return false;
+      }
+    };
     const visibleRule = (rule: KnowledgePathRule, purpose: Purpose, check?: SearchCheck) => {
       if (check && (rule.current || rule.externalRestricted || rule.permits)) check.dynamic = true;
       if (
@@ -385,14 +456,7 @@ export class KnowledgeAccessGate {
         const logical = matching(initial, subtree, syntax?.parent);
         // Both the logical and physical names must be permitted. A logical denial
         // is final even for a link. An allowed logical name never skips the disk check.
-        if (
-          !owner &&
-          logical.some(({ order }) => {
-            const rule = state.paths[order]!;
-            return rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose);
-          })
-        )
-          return false;
+        if (!owner && logical.some((entry) => deniesLogical(entry, purpose))) return false;
         const candidates = aliases(
           relative,
           normalized,
@@ -493,6 +557,7 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
+      searchParentDenied,
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
         const check: SearchCheck = { relative, syntaxMemo, dynamic: false };

@@ -390,6 +390,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         const guard = c.knowledge?.filterSearch ? c.knowledge : undefined;
         const syntaxMemo = guard ? createSearchPathSyntaxMemo() : undefined;
         const identities = new Map<string, string | false>();
+        const deniedParents = new Set<string>();
         const check = (current: NonNullable<typeof guard>, path: string) => {
           const access = current.searchIdentity(path, syntaxMemo);
           if (index.searchGeneration !== generation) throw errors.notFound("资料不存在或不可访问");
@@ -407,6 +408,11 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
             // description. Neither digest substitutes for the live allow check.
             scopeKey: JSON.stringify([c.caller, guard.policyStamp]),
             policyStamp: guard.stamp,
+            denyParent: (parent: string) => {
+              if (!guard.searchParentDenied(parent)) return false;
+              deniedParents.add(parent);
+              return true;
+            },
             allow: (path: string) => {
               const identity = check(guard, path);
               identities.set(path, identity);
@@ -417,7 +423,24 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         c.bindSearchVisibility?.((current) => {
           if (index.searchGeneration !== generation || !!guard !== (current.active && current.filterSearch))
             return false;
-          for (const [path, identity] of identities) if (check(current, path) !== identity) return false;
+          // A newly loaded guard must confirm every omitted group again. If
+          // its current proof is unavailable, restore the exact old per-file
+          // comparison for that group instead of accepting stale denial.
+          const provenDenied = new Set<string>();
+          for (const parent of deniedParents) if (current.searchParentDenied(parent)) provenDenied.add(parent);
+          if (provenDenied.size !== deniedParents.size) {
+            // Restoring only the missed groups first would reorder dynamic
+            // callbacks. Revisit every unproven path in original global order.
+            if (
+              !index.recheckSearchPaths(
+                provenDenied,
+                (path) => check(current, path) === (identities.get(path) ?? false),
+              )
+            )
+              return false;
+          } else {
+            for (const [path, identity] of identities) if (check(current, path) !== identity) return false;
+          }
           return index.searchGeneration === generation;
         });
         return { ...r, hits: r.hits.map((h) => ({ ...h, archive: Boolean(archiveSegments(h.path)) })) }; // 档案是普通笔记，另加标记供命令面板分组

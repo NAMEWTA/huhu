@@ -39,7 +39,7 @@ export function registerGateway(context: BuiltinEngineContext, events: EventBus,
   }
   const loadKnowledge = () => knowledgeAccessState(vault.files, knowledgeWriter, plugins.isEnabled("notes"));
   const knowledgeAccess = new KnowledgeAccessGate(vault.root, loadKnowledge, () =>
-    toolResourceIds(exposure.snapshot(), "knowledge.scopes"),
+    Object.freeze([...toolResourceIds(exposure.snapshot(), "knowledge.scopes")]),
   );
   registerSystemCapabilities(
     registry,

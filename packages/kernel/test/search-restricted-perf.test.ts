@@ -287,13 +287,20 @@ test.skipIf(!mode)(
                   assert.equal(stats.auditBytes, entry === "desktop" ? 0 : compact ? fileBytes : fileBytes - before);
                   if (staleSource) assert(stats.different.calls > 0);
                   else if (restricted) {
-                    // Ranking and both delivery barriers independently check every indexed identity.
+                    // Ranking and both delivery barriers independently check full coverage.
+                    // Only exact logical parent denial may replace child visits. In the
+                    // dynamic fixture, and for owner reads, no parent can be elided.
+                    const parentCoverage =
+                      scenario.verified || entry === "desktop"
+                        ? 0
+                        : 3 * (entry === "http" ? 5000 : f.docs.length - percent * 100);
                     assert.equal(stats.allowed, 3 * visible.length);
-                    assert.equal(stats.denied, 3 * (f.docs.length - visible.length));
+                    assert.equal(stats.deniedByParentCoverage, parentCoverage);
+                    assert.equal(stats.denied, 3 * (f.docs.length - visible.length) - parentCoverage);
                     assert(stats.realpath.calls >= stats.allowed * 2);
                     if (!visible.length) assert.equal(stats.realpath.calls, 0);
                     if (scenario.links) assert(stats.early.calls > 0);
-                  } else assert.equal(stats.allowed + stats.denied, 0);
+                  } else assert.equal(stats.allowed + stats.denied + stats.deniedByParentCoverage, 0);
                   if (scenario.verified) assert(stats.current.calls);
                 }
                 record({ ...sample, verified: true });
