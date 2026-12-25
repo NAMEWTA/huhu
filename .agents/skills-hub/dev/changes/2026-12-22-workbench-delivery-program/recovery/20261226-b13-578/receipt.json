@@ -1,0 +1,23 @@
+{
+  "run": 51832880933,
+  "qa": "38ce6e51ea424198ff705c4b99c170367d89ee5e",
+  "productPair": [
+    "e212521f96b4d3c8b8e545dd16c9161d5d6b115f",
+    "fe0c94ccde145060d04be987678c9ab2fb8d9753"
+  ],
+  "archives": {
+    "old": {
+      "artifact": 17866704035,
+      "bytes": 49524,
+      "sha256": "c7bdff6fc45ac5b1c84477fdb88ef69b076116d0b4dc6a8e007fd8e814527af9",
+      "entries": 20
+    },
+    "new": {
+      "artifact": 17866971935,
+      "bytes": 588334,
+      "sha256": "b11c4ceebf96af9934284fa18156c9899e0567ef76613689508651934e2a6b93",
+      "entries": 35
+    }
+  },
+  "content": "Only original public-normalized test, resource, and synthetic fixture image artifacts. No raw process logs or user profile."
+}
