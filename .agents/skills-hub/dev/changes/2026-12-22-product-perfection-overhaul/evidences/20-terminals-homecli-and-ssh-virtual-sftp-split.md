@@ -1,0 +1,24 @@
+# A20 · 20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：HomeCLI/SSH分离、SFTP5000首屏≤50ms、书签/滚动菜单/续传、10大文件拆解。
+- 当前具体收口：后续 SSH native sizing、terminal ownership 候选不在 f542，已由5ebc继承的实际祖先见下。未获得本票同源真实终端/原输入 SFTP/E2 性能证据，不由旧 A13 或 B13 时间组件替代；下一轮有限源码样式、font 和真实SSH原入口仍待正式回执。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a20-ssh-native-cell-sizing-20261225 → [2672fc7c097b240031103b6647aeb37cf5b48aad](https://github.com/NAMEWTA/huhu/commit/2672fc7c097b240031103b6647aeb37cf5b48aad)；tree 4afb3ebe991b92b9eced007493d216109df7416d；Git原始父链顺序 7336bdd8199b701615abd38d50951b268329a5cc；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [7336bdd8199b](https://github.com/NAMEWTA/huhu/commit/7336bdd8199b701615abd38d50951b268329a5cc) 的普通测试登记：plugins/ssh/test/terminal-display-preferences.test.tsx, tests/e2e/ssh/settings.spec.ts；登记不代表执行。
+- 实际本机 remote-tracking fix/a20-terminal-style-owners-20261225 → [6b2f68f20b80755389242ac9fdc096d8d0e5303d](https://github.com/NAMEWTA/huhu/commit/6b2f68f20b80755389242ac9fdc096d8d0e5303d)；tree 881071858b11337d9aedc9c1fcedbd89c8d698b9；Git原始父链顺序 252f5c094c7c1448f8346be260df966aa450bbfb；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [6b2f68f20b80](https://github.com/NAMEWTA/huhu/commit/6b2f68f20b80755389242ac9fdc096d8d0e5303d) 的普通测试登记：plugins/homecli/test/workbench-motion.test.tsx；登记不代表执行。
+  - 叶/直接前置提交 [252f5c094c7c](https://github.com/NAMEWTA/huhu/commit/252f5c094c7c1448f8346be260df966aa450bbfb) 的普通测试登记：packages/ui/test/style-sheet-architecture.test.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：普通 SSH FileTable/FilesPanel 与 tests/e2e/ssh/client-files.spec.ts；HomeCLI普通工作区与现有SFTP E2。
+- 原后续缺口（历史记录，不替代已知新事实）：独立Terminal/SFTP owner；性能走同输入专门E2；无需运行特殊安全复现。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

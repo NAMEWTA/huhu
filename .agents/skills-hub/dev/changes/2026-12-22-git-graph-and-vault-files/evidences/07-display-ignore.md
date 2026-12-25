@@ -1,0 +1,26 @@
+# B07 · B07 在插件设置维护逐行忽略规则 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/07-display-ignore.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：逐行显示规则、预览/保存/清空、移动跟随、10k+200只编译一次。
+- 当前具体收口：冻结含有序matcher和普通偏好/字面路径移动；#483/484 matcher scope与偏好4项3过1红（line636），实际设置树未取得本轮真入口。后续叶进入5ebc不代表当前已过；配置/迁移/真实树仍待验证。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b07-display-ignore-ordered-rules-20261225 → [d10be1e0c83b639fa562197c404bd4e90afb7f5f](https://github.com/NAMEWTA/huhu/commit/d10be1e0c83b639fa562197c404bd4e90afb7f5f)；tree 5864418dd8cc615038b1587ec860538099716c50；Git原始父链顺序 3add51a41ff10ca05c246544bea69c41b0060c1c；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [3add51a41ff1](https://github.com/NAMEWTA/huhu/commit/3add51a41ff10ca05c246544bea69c41b0060c1c) 的普通测试登记：plugins/notes/test/display-literal-actions.test.ts；登记不代表执行。
+- 实际本机 remote-tracking feat/b07-notes-settings-tree-20261225 → [07abef11627571325301fd075c380dd4dff42a6e](https://github.com/NAMEWTA/huhu/commit/07abef11627571325301fd075c380dd4dff42a6e)；tree b9aeaffcf3224f8bf11dc342e87ee136ce26f233；Git原始父链顺序 e9e286fda56e027377e660ccc0c676318898f69a；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-display-ignore：passed；total=1，passed=1，failed=0，skippedOrOther=0；plugins/notes/test/display-ignore-ordinary-rules.test.ts（源码 SHA256 90a4570df7239e961939a75016440bb18d84a2adf6cf659c2b0ecfc201db3870）。
+  - unit-display-ignore-preferences：incomplete；total=4，passed=3，failed=1，skippedOrOther=0；plugins/notes/test/service.test.ts（源码 SHA256 20b8a88888b665ca650c6bc2189cf63274e0cedbfdb6d8fc0ad14dcb0e7a94f4）；另 45 个原登记未选中/未执行；失败 ID f14202d39d7e2321d796a28642c896899047907ae244e99bfc83f2c865127534，源行 636，类别 other。
+
+- [同源原正式诊断 #484](https://github.com/NAMEWTA/huhu/actions/runs/51721646134) QA 816e40e75c3bb4ab35723e950a014ce653c77762，同 f542，原件 SHA256 638866035cac7fa6332aa06bb0bb2ff0dbfeca26eb8f13beb1e838a8bdb295c3。unit-display-ignore-preferences 实际再次 3/4，1失败，0skip；原源行 636；类别 other；固定源码符号 expect, setDisplayRules, rejects, toThrow。一切后续补片需新的真实运行。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/service.test.ts；tests/e2e/knowledge/journey.spec.ts:292为旧hiddenPaths旅程。
+- 原后续缺口（历史记录，不替代已知新事实）：和B06共享树、B08视图，先确规范再同一真实窗口测试。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

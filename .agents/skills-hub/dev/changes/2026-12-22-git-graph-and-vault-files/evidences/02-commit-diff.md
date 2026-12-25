@@ -1,0 +1,37 @@
+# B02 · B02 从提交选文件和比较父版本 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/02-commit-diff.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation partial（非当前已通过）。原要求：双父切列表和差异,根/重命名/快速切换,原Git与字节不变。
+- 当前具体收口：冻结双直接父比较、选择路径子范围通过；实际 Git/Sync graph 与两宿统一差异旅程未跑，须真实切父、迟到响应及只读回读。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b02-compare-direct-parents-20261225 → [51b087dc3a127f38fd7d024095584b3cecb791b0](https://github.com/NAMEWTA/huhu/commit/51b087dc3a127f38fd7d024095584b3cecb791b0)；tree 5180781b41dfae6b86297fd80fa5414c75fc6ea6；Git原始父链顺序 890a998d187312f8fda8cbd21b8ec6115481e1b9；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [51b087dc3a12](https://github.com/NAMEWTA/huhu/commit/51b087dc3a127f38fd7d024095584b3cecb791b0) 的普通测试登记：packages/ui/test/commit-graph-selection.test.tsx, packages/ui/test/commit-graph.test.ts, packages/workbench-app/test/keepalive-business.test.tsx, plugins/homecli/test/target-workspaces.test.ts, plugins/homecli/test/workbench-motion.test.tsx, plugins/versioning/test/workbench-motion.test.tsx；登记不代表执行。
+  - 叶/直接前置提交 [890a998d1873](https://github.com/NAMEWTA/huhu/commit/890a998d187312f8fda8cbd21b8ec6115481e1b9) 的普通测试登记：packages/ui/test/commit-history-parent-comparison.test.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-git-parent：passed；total=1，passed=1，failed=0，skippedOrOther=0；packages/ui/test/commit-history-parent-comparison.test.ts（源码 SHA256 5a92b82f400b73799b3831cafd5320e94bd6f60af1915b64cc10e91cbe1bc9f3）。
+  - unit-graph-model：passed；total=5，passed=5，failed=0，skippedOrOther=0；packages/ui/test/commit-graph.test.ts（源码 SHA256 6daffbe6b798fa123aece2f8b3a90f29840adf1f9b4d6e6467df43129bb0d42c）。
+  - unit-graph-selection：passed；total=8，passed=8，failed=0，skippedOrOther=0；packages/ui/test/commit-graph-selection.test.tsx（源码 SHA256 643a3b2df0dc68b2d987812881df87df6cfe9893ebd5c6491bac06b115acbe16）。
+  - unit-versioning-motion：passed；total=30，passed=30，failed=0，skippedOrOther=0；plugins/versioning/test/workbench-motion.test.tsx（源码 SHA256 d4512dc48597bd857b9c2aa78dc35a8ca3f858429b92ec06ef887214675bd3a8）。
+  - browser-versioning-desktop：not run；原选择 1 项，实际0；workflows/versioning-ux11.spec.ts（源码 SHA256 39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17）。
+  - browser-versioning-web：not run；原选择 1 项，实际0；workflows/versioning-ux11.spec.ts（源码 SHA256 39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17）。
+  - browser-versioning-graph：not run；原选择 1 项，实际0；workflows/versioning-ux11.spec.ts（源码 SHA256 39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17）。
+  - browser-workbench-graph：not run；原选择 2 项，实际0；agents/u01-commit-graph.spec.ts（源码 SHA256 1a513e8f8d60a3daf9e03a84751ae2326f517ed70a3d5531d1bd5bf9d6c16dec）。
+
+## 历史独立回执（用途受限，不替代当前）
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+- unit-git-parent：passed；total=1、passed=1、failed=0、skippedOrOther=0；exactInventory=True。
+- browser-versioning-graph：passed；原见证 1/1；real Electron Git/Sync ordinary graph；exactInventory=True。
+- browser-versioning-desktop：passed；原见证 1/1；real Electron native；exactInventory=True。
+- browser-versioning-web：passed；原见证 1/1；independent Chromium Web；exactInventory=True。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：commit-history-parent-comparison、commit-graph、commit-graph-selection；普通versioning-ux11真Desktop/Web与U01。
+- 原后续缺口（历史记录，不替代已知新事实）：与B01合流后按最终SHA真实入口，旧 fe4 QA不冒充f017。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
