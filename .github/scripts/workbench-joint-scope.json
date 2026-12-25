@@ -1,0 +1,143 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "f542d45abaeb841534f616477c29c57863d7afee",
+  "productTree": "b690f79159814b741abc3f073c3fa6f392d8cd60",
+  "productParents": [
+    "8eaab330d1155bb689c1e2c783e01109fa996fda",
+    "6212accac047b94b97221285759f0c495e80fdd0"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 37,
+    "node": 0,
+    "browser": 0
+  },
+  "qualification": "Triage of original #483 same exact SHA: three red ordinary scopes plus actual full lint/format/typecheck and two builds. No original positive scope or native journey re-run, no A24, no release. Original run remains red.",
+  "cohorts": [
+    {
+      "key": "image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "reads the same image through vault.readBinary directly into a single labelled native viewer",
+        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
+        "never shows an earlier image after a later one was opened, whichever read answers first",
+        "drops an older answer that arrives before the newer one as well",
+        "drops the answer of the previous vault after switching vaults",
+        "ignores a read that finishes after the tab was closed",
+        "keeps a readable error, a way back and a disabled original button when the read fails",
+        "switches actual zoom in the same original dialog without opening another modal or refetching",
+        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
+        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
+        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
+        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
+        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
+        "reports a catalog that cannot be listed and still lets the user get back to the picture",
+        "opens its own thumbnail back into the detail and another image through the tab opener",
+        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
+        "morphs the cover into its own thumbnail on return and restores focus there",
+        "switches directly without any view transition when motion is reduced",
+        "works the same when the browser has no view transitions",
+        "distinguishes a file fragment, a literal path and a folder",
+        "reports the cover to a waiting image transition and takes focus",
+        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
+        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image"
+      ],
+      "mode": "full",
+      "origin": "B10 first + 01b; final overlay additional registrations need exact pin",
+      "count": 23,
+      "hash": "14cd094421ab0265960431c63e08c44c24740c2832f9345dc1a11dd44b58f289"
+    },
+    {
+      "key": "dashboard-draft",
+      "file": "packages/workbench/test/dashboard-draft.test.tsx",
+      "titles": [
+        "取消编辑恢复初始顺序，再次进入编辑从已保存布局开始",
+        "保存失败保留当前草稿并提示可重试；重试只提交当前草稿，同一份草稿沿用同一次写入标识",
+        "保存成功后重开编辑，按实例 ID 读回相同顺序与位置",
+        "无法确认保存结果时不会再次提交，必须先核对已提交布局",
+        "发现标志缺失禁写，未受理的意图必须原键显式重试，不能降级重交",
+        "原操作号与回执必须相符，已完成也只回填最新布局",
+        "保留的看板忽略隐藏时的零宽度，恢复测量，并结束已离开的干净编辑会话",
+        "B15 卡片设置按实例分区；修改标题与尺寸、复制及移除只进入同一个看板草稿",
+        "布局恢复写入单独核实，不会重放备份或转成布局保存 true",
+        "布局恢复写入单独核实，不会重放备份或转成布局保存 false"
+      ],
+      "mode": "full",
+      "origin": "B15 source; review dynamic registrations before pin",
+      "count": 10,
+      "hash": "3c77b651794b43b678aaa599452c28c497533cabcbd0c3378ac00d0a15e582a0"
+    },
+    {
+      "key": "display-ignore-preferences",
+      "file": "plugins/notes/test/service.test.ts",
+      "titles": [
+        "空库、显式保存、重新打开及读取失败不会写回空白",
+        "旧数组不读取、不迁移，显式重新配置才用新专有字段替换",
+        "内部改名、单文件、子树与空目录移动只重定位有序字面规则；通配不改",
+        "两份实际读取的第一份成功，旧版和坏文本不改已存原件；正常笔记可被搜索"
+      ],
+      "count": 4,
+      "mode": "selected",
+      "origin": "17c4b4bd2 ordinary preference and file receipts; no other cases",
+      "hash": "20b8a88888b665ca650c6bc2189cf63274e0cedbfdb6d8fc0ad14dcb0e7a94f4"
+    }
+  ],
+  "nodeCohorts": [],
+  "witnesses": [],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "lint"
+      ],
+      [
+        "pnpm",
+        "typecheck"
+      ],
+      [
+        "pnpm",
+        "format:check"
+      ],
+      [
+        "pnpm",
+        "build"
+      ],
+      [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ]
+    ],
+    "dependencyPlan": "one detached exact product install; serial commands including both builds. Independent ordinary stage receipts; no child after failed prerequisite or resource hard stop. Desktop actual SHA build-info and Web emitted index/asset bytes; strict source SHA + exact runtime identity. Existing #477 owned subreaper and per-stage samples, redacted source lines and counts only. Selected Vitest intended titles have zero retry/skip/unhandled; excluded declarations separately not run. Playwright exact file:line/title/project/retry/case ID; original B12 screenshot digests."
+  },
+  "branch": "qa/workbench-delivery-joint-ordinary-triage-20261225",
+  "version": "0.0.23",
+  "qualityInventoryReviewed": true
+}
