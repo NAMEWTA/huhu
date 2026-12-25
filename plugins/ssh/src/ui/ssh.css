@@ -470,12 +470,12 @@
     }
   }
 
-  .ssh-terminal-scale {
+  .ssh-terminal-viewport {
     position: absolute;
     inset: 0;
   }
 
-  .ssh-terminal-scale > .hu-terminal-wrap {
+  .ssh-terminal-viewport > .hu-terminal-wrap {
     min-block-size: 0;
   }
 }

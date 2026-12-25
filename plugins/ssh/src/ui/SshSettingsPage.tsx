@@ -8,7 +8,6 @@ import {
   useDevicePreferences,
   type DevicePreferences,
 } from "./device-preferences.js";
-import { canScaleTerminal } from "./SshTerminal.js";
 import { SshVaultSettings } from "./SshVaultSettings.js";
 import { SshStartupSettings } from "./SshStartupSettings.js";
 import { authLabels } from "./host-record.js";
@@ -245,12 +244,10 @@ function DeviceForm({ category, filter }: { category: Category; filter: string }
             required
             min={9}
             max={28}
-            disabled={!canScaleTerminal()}
             onChange={(event) => set("fontSize", event.target.valueAsNumber)}
           />
         </SettingsRow>
       )}
-      {shown("fontSize") && !canScaleTerminal() && <p>当前宿主不支持终端布局缩放。</p>}
       {shown("font") && (
         <SettingsRow label title={fields.font}>
           <Select

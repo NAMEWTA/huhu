@@ -1,7 +1,7 @@
-import { DialogPresence, APPEARANCE_CHANGED, appearanceController, Button, Dialog } from "@huhu/ui";
+import { DialogPresence, Button, Dialog } from "@huhu/ui";
 import { MobileTerminalControls, TerminalView, type TerminalInput, type TerminalViewProps } from "@huhu/ui/terminal";
 import { host } from "@huhu/workbench";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { terminalLineHeights, useDevicePreferences } from "./device-preferences.js";
 import { ShortcutPicker } from "./ShortcutPanel.js";
 
@@ -10,8 +10,6 @@ const monospace = {
   jetbrains: '"JetBrains Mono Variable", monospace',
   system: "ui-monospace, Consolas, monospace",
 };
-
-export const canScaleTerminal = () => typeof CSS !== "undefined" && CSS.supports("zoom", "1");
 
 function openTerminalLink(url: string) {
   const desktop = host()?.openExternal;
@@ -49,6 +47,10 @@ export function SshTerminal(props: TerminalViewProps) {
   }, []);
   const displayOptions = useMemo(
     () => ({
+      fontSize,
+      // Omit the theme font override entirely. TerminalView reads the actual host's
+      // current theme and schedules a FitAddon measurement without a new socket.
+      ...(font !== "theme" && { fontFamily: monospace[font] }),
       lineHeight: terminalLineHeights[terminalLineHeight],
       cursorStyle: terminalCursor,
       cursorBlink: terminalCursorBlink,
@@ -58,6 +60,8 @@ export function SshTerminal(props: TerminalViewProps) {
       scrollOnUserInput: terminalScrollOnInput,
     }),
     [
+      fontSize,
+      font,
       terminalLineHeight,
       terminalCursor,
       terminalCursorBlink,
@@ -67,15 +71,6 @@ export function SshTerminal(props: TerminalViewProps) {
       terminalScrollOnInput,
     ],
   );
-  const scale = canScaleTerminal() ? fontSize / 13 : 1;
-  const previous = useRef(font);
-  useEffect(() => {
-    // TerminalView re-reads its inherited font on the standard appearance event.
-    if (previous.current !== font)
-      window.dispatchEvent(new CustomEvent(APPEARANCE_CHANGED, { detail: appearanceController().get() }));
-    previous.current = font;
-  }, [font]);
-  const style = { zoom: scale, "--terminal-font": monospace[font] } as CSSProperties;
   function openCompletion() {
     setCompletionError("");
     setCompleting(true);
@@ -97,7 +92,7 @@ export function SshTerminal(props: TerminalViewProps) {
       )}
       {terminalBellNotice && bells > 0 && <span role="status">终端响铃次数 {bells}</span>}
       <div className="ssh-terminal-preferences" data-testid="ssh-terminal-preferences">
-        <div className="ssh-terminal-scale" style={style} data-font={font}>
+        <div className="ssh-terminal-viewport" data-font={font}>
           <TerminalView
             {...props}
             writeClipboard={host()?.copyText}
