@@ -584,7 +584,7 @@ test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后�
   const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择执行时间"]')!;
   await act(() => trigger.click());
   const range = document.querySelector<HTMLInputElement>('input[type="range"]')!;
-  expect([range.min, range.max]).toEqual(["300", "540"]);
+  expect([range.min, range.max]).toEqual(["0", "1439"]);
   const slide = (minute: number) =>
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, String(minute));
