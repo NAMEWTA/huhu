@@ -16,6 +16,11 @@ export function observeRendererNetwork(
 ) {
   const origin = new URL(site);
   const names = new Set(Object.keys(manifest.files).filter((n) => /\.(?:m?js|css|woff2?)$/i.test(n)));
+  const pages = new Set(context.pages());
+  context.on("page", (page) => {
+    pages.add(page);
+  });
+  let target: Page | undefined;
   const requests = new Set<Request>();
   const receipts: Promise<{ document: boolean; name: string | null; ok: boolean }>[] = [];
   let unknown = 0;
@@ -56,6 +61,8 @@ export function observeRendererNetwork(
     async seed(page: Page) {
       // Subscribe first so requests arriving during the historical lookup are
       // not lost. Playwright 1.65 documents its retained tail as 100 requests.
+      target = page;
+      pages.add(page);
       const history = await page.requests();
       lostPrefix = history.length >= 100;
       for (const r of history) capture(r);
@@ -69,12 +76,20 @@ export function observeRendererNetwork(
         const n = receipts.length;
         const resolved = await Promise.all(receipts.slice());
         if (n !== receipts.length) continue;
+        if (
+          !target ||
+          pages.size !== 1 ||
+          !pages.has(target) ||
+          context.pages().length !== 1 ||
+          context.pages()[0] !== target
+        )
+          throw new Error("A14 ambiguous renderer page ownership");
         if (unknown || resolved.some((r) => !r.ok)) throw new Error("A14 unknown or unsuccessful renderer response");
         const documents = resolved.filter((r) => r.document).length;
         if (!documents) throw new Error("A14 initial renderer document was not observed");
         const responses = new Map<string, number>();
         for (const r of resolved) if (r.name) responses.set(r.name, (responses.get(r.name) ?? 0) + 1);
-        return { documents, responses };
+        return { documents, responses, observedPages: pages.size };
       }
       throw new Error("A14 renderer response set did not settle");
     },

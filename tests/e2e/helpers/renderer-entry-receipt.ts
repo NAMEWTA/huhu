@@ -123,7 +123,8 @@ export async function entryReceipt(
       required: meta.required,
       dashboard,
       editorScope: css && bytes.includes("vendor.ok-rules") && bytes.includes(".ProseMirror"),
-      requests: Math.max(rows.length, chromium.responses.get(name) ?? 0),
+      // Independent observers can overlap; max is only a lower bound, never an inferred wire count.
+      requestCountLowerBound: Math.max(rows.length, chromium.responses.get(name) ?? 0),
       networkResponses: chromium.responses.get(name) ?? 0,
       resourceTimingEntries: rows.length,
       transferSize: rows.length ? rows.reduce((n, r) => n + r.wire, 0) : null,
@@ -138,6 +139,7 @@ export async function entryReceipt(
     host,
     scenario,
     networkDocuments: chromium.documents,
+    observedPages: chromium.observedPages,
     visibleMs: obs.visibleMs,
     cssRaw: size("css"),
     jsGzip9: assets.reduce((n, a) => n + (a.gzip9 ?? 0), 0),

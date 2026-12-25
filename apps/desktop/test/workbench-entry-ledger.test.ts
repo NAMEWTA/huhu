@@ -26,20 +26,29 @@ function request(path: string, doc = false, status = 200, bodyError = false) {
 }
 function harness() {
   let event: ((r: Request) => void) | undefined;
+  let opened: ((p: Page) => void) | undefined;
+  let history: Request[] = [];
+  let during: (() => void) | undefined;
+  const page = {
+    requests: async () => {
+      during?.();
+      return history;
+    },
+  } as unknown as Page;
   const context = {
-    on: (type: string, f: (r: Request) => void) => {
-      if (type === "request") event = f;
+    pages: () => [page],
+    on: (type: string, fn: (arg: never) => void) => {
+      if (type === "request") event = fn as (r: Request) => void;
+      if (type === "page") opened = fn as (p: Page) => void;
     },
   } as unknown as BrowserContext;
   const ledger = observeRendererNetwork(context, "desktop", app, m);
-  const seed = (rows: Request[], during?: () => void) =>
-    ledger.seed({
-      requests: async () => {
-        during?.();
-        return rows;
-      },
-    } as unknown as Page);
-  return { ledger, seed, emit: (r: Request) => event!(r) };
+  const seed = (rows: Request[], next?: () => void) => {
+    history = rows;
+    during = next;
+    return ledger.seed(page);
+  };
+  return { ledger, seed, emit: (r: Request) => event!(r), transientPage: () => opened!({} as Page) };
 }
 test("custom protocol responses survive absent ResourceTiming without guessing them from CSSOM", async () => {
   const h = harness(),
@@ -50,6 +59,7 @@ test("custom protocol responses survive absent ResourceTiming without guessing t
   h.emit(request(font + "?private=not-exported"));
   const actual = await h.ledger.snapshot();
   expect(actual.documents).toBe(1);
+  expect(actual.observedPages).toBe(1);
   expect([...actual.responses]).toEqual([
     [css, 1],
     [js, 1],
@@ -69,4 +79,11 @@ test("network receipt refuses truncated history, absent document, unknown URL or
     await h.seed([doc, bad]);
     await expect(h.ledger.snapshot()).rejects.toThrow("response");
   }
+});
+
+test("a second page that has already closed invalidates per-window attribution", async () => {
+  const h = harness();
+  await h.seed([request("desktop.html", true), request(css)]);
+  h.transientPage();
+  await expect(h.ledger.snapshot()).rejects.toThrow("ambiguous renderer page");
 });
