@@ -409,14 +409,14 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     const snap = card.getByRole("switch", { name: "按 5 分钟吸附" });
     await expect(snap).toBeChecked();
     await slider.scrollIntoViewIfNeeded();
-    const capture = async (label: string) =>
-      testInfo.attach(label, {
-        body: await card.screenshot({ animations: "allow", scale: "css" }),
-        contentType: "image/png",
-      });
+    const capture = async (label: string) => {
+      const png = await card.screenshot({ animations: "allow", scale: "css" });
+      await testInfo.attach(label, { body: png, contentType: "image/png" });
+      return png;
+    };
     await b13CheckArc(card, "07:15", "morning");
     await b13WaitIdle(card);
-    await capture("B2-07-15-web-morning-idle");
+    const morningReference = await capture("B2-07-15-web-morning-idle");
 
     const cdp = await context.newCDPSession(web);
     // Capture the actual current compositor viewport without a CDP clip or
@@ -424,7 +424,8 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     // clipped 0.5-scale screenshot was in flight. Crop only those already
     // rendered PNG pixels in a detached canvas; never scroll, resize, focus,
     // dispatch input or change the product. Retain the exact CSS-card bounds.
-    const captureHeldCard = async () => {
+    let calibration: { factor: number; physicalWidth: number; physicalHeight: number } | undefined;
+    const captureHeldCard = async (reference?: Buffer) => {
       const rect = await card.boundingBox();
       if (!rect) throw new Error("实际时刻卡片不可见");
       const viewport = await web.evaluate(() => ({
@@ -456,14 +457,122 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
       const full = Buffer.from(shot.data, "base64");
       expect(full.subarray(0, 8)).toEqual(signature);
-      const physicalWidth = viewport.width * viewport.dpr;
-      const physicalHeight = viewport.height * viewport.dpr;
-      expect([full.readUInt32BE(16), full.readUInt32BE(20)]).toEqual([physicalWidth, physicalHeight]);
+      const physicalWidth = full.readUInt32BE(16);
+      const physicalHeight = full.readUInt32BE(20);
+      expect(full.length).toBeLessThan(24 * 1024 * 1024);
+      expect(physicalWidth).toBeGreaterThanOrEqual(width);
+      expect(physicalHeight).toBeGreaterThanOrEqual(height);
+      expect(Math.max(physicalWidth, physicalHeight)).toBeLessThanOrEqual(4096);
+      if (reference) {
+        // Headed Chromium's compositor and its emulated page need not have the same
+        // physical framebuffer dimensions. Identify the actual CSS→captured-pixel
+        // transform before any input, using the genuine idle locator screenshot as
+        // an independent reference. Refuse missing or ambiguous image matches.
+        expect(reference.subarray(0, 8)).toEqual(signature);
+        expect([reference.readUInt32BE(16), reference.readUInt32BE(20)]).toEqual([width, height]);
+        const scores = await web.evaluate(
+          async ({ reference, screen, physicalWidth, physicalHeight, left, top, width, height, dpr }) => {
+            const decode = async (value: string) => {
+              const bytes = Uint8Array.from(atob(value), (v) => v.charCodeAt(0));
+              return createImageBitmap(new Blob([bytes], { type: "image/png" }));
+            };
+            const source = await decode(screen);
+            let anchor: ImageBitmap | undefined;
+            try {
+              anchor = await decode(reference);
+              if (
+                source.width !== physicalWidth ||
+                source.height !== physicalHeight ||
+                anchor.width !== width ||
+                anchor.height !== height
+              )
+                throw new Error("原始卡片或合成器尺寸与 PNG 报头不一致");
+              const canvas = new OffscreenCanvas(width, height);
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              if (!ctx) throw new Error("无法读取本次真实截图");
+              ctx.drawImage(anchor, 0, 0);
+              const real = ctx.getImageData(0, 0, width, height).data;
+              return [...new Set([1, dpr])].map((factor) => {
+                const x = left * factor,
+                  y = top * factor,
+                  w = width * factor,
+                  h = height * factor;
+                if (
+                  ![x, y, w, h].every(Number.isInteger) ||
+                  x < 0 ||
+                  y < 0 ||
+                  x + w > source.width ||
+                  y + h > source.height
+                )
+                  return { factor, inside: false, samples: 0, mean: 255, close: 0, distinct: 0 };
+                ctx.clearRect(0, 0, width, height);
+                ctx.drawImage(source, x, y, w, h, 0, 0, width, height);
+                const pixels = ctx.getImageData(0, 0, width, height).data;
+                const colors = new Set<number>();
+                let samples = 0,
+                  total = 0,
+                  close = 0;
+                // Interior samples cover the real digits, ruler, icons and gradient.
+                // No test marker, overlaid pixel, app event or generated frame.
+                for (let row = 4; row < height - 4; row += 2)
+                  for (let col = 4; col < width - 4; col += 2) {
+                    const n = (row * width + col) * 4;
+                    const r = Math.abs(real[n]! - pixels[n]!),
+                      g = Math.abs(real[n + 1]! - pixels[n + 1]!),
+                      b = Math.abs(real[n + 2]! - pixels[n + 2]!);
+                    colors.add((real[n]! >> 4) * 256 + (real[n + 1]! >> 4) * 16 + (real[n + 2]! >> 4));
+                    total += r + g + b;
+                    samples++;
+                    if (Math.max(r, g, b) <= 18) close++;
+                  }
+                return {
+                  factor,
+                  inside: true,
+                  samples,
+                  mean: total / (3 * samples),
+                  close: close / samples,
+                  distinct: colors.size,
+                };
+              });
+            } finally {
+              anchor?.close();
+              source.close();
+            }
+          },
+          {
+            reference: reference.toString("base64"),
+            screen: shot.data,
+            physicalWidth,
+            physicalHeight,
+            left: left - viewport.scrollX,
+            top: top - viewport.scrollY,
+            width,
+            height,
+            dpr: viewport.dpr,
+          },
+        );
+        await testInfo.attach("B13-compositor-reference", {
+          body: JSON.stringify({
+            physicalWidth,
+            physicalHeight,
+            viewport: { width: viewport.width, height: viewport.height, dpr: viewport.dpr },
+            scores,
+          }),
+          contentType: "application/json",
+        });
+        const qualified = scores.filter(
+          (x) => x.inside && x.samples > 16000 && x.distinct >= 24 && x.mean <= 5 && x.close >= 0.965,
+        );
+        expect(qualified).toHaveLength(1);
+        calibration = { factor: qualified[0]!.factor, physicalWidth, physicalHeight };
+      }
+      if (!calibration) throw new Error("没有可核验的初始真实卡片截图映射");
+      expect([physicalWidth, physicalHeight]).toEqual([calibration.physicalWidth, calibration.physicalHeight]);
       const physical = {
-        x: (left - viewport.scrollX) * viewport.dpr,
-        y: (top - viewport.scrollY) * viewport.dpr,
-        width: width * viewport.dpr,
-        height: height * viewport.dpr,
+        x: (left - viewport.scrollX) * calibration.factor,
+        y: (top - viewport.scrollY) * calibration.factor,
+        width: width * calibration.factor,
+        height: height * calibration.factor,
       };
       expect(Object.values(physical).every(Number.isInteger)).toBe(true);
       expect(physical.x).toBeGreaterThanOrEqual(0);
@@ -495,6 +604,9 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height]);
       return png;
     };
+    await test.step("B13-web-00-calibrate-actual-compositor", async () => {
+      await captureHeldCard(morningReference);
+    });
     const box = await slider.boundingBox();
     if (!box) throw new Error("实际全天滑尺不可见");
     const y = box.y + box.height / 2;
