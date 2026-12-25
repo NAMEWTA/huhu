@@ -29,8 +29,10 @@ const cacheRows = (root: string) => {
     db.close();
   }
 };
-async function fixture(root: string) {
+async function fixture(root: string, extraNotes = 0) {
   writeFileSync(path.join(root, original.path), original.body);
+  for (let i = 0; i < extraNotes; i++)
+    writeFileSync(path.join(root, `existing-${String(i).padStart(4, "0")}.md`), "ordinary existing document\n");
   const vault = await Vault.open(root, { create: true });
   const index = new VaultIndex(root, vault.files);
   try {
@@ -248,3 +250,116 @@ test("真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和�
     await vault.close();
   }
 });
+
+function observeProjectionCopy(index: VaultIndex) {
+  // Count only actual reads from this original live map, not other Maps used
+  // by the test or implementation. Leave its iterator values and order intact.
+  const tree = (index as unknown as { tree: Map<string, unknown> }).tree;
+  const treeSize = tree.size;
+  const iterate = tree[Symbol.iterator].bind(tree);
+  let visited = 0;
+  const probe = vi.spyOn(tree, Symbol.iterator).mockImplementation(() => {
+    const it = iterate();
+    const next = it.next.bind(it);
+    Object.defineProperty(it, "next", {
+      value: () => {
+        const value = next();
+        if (!value.done) visited++;
+        return value;
+      },
+    });
+    return it;
+  });
+  return { treeSize, visited: () => visited, restore: () => probe.mockRestore() };
+}
+
+test("已有千篇普通笔记的树和元数据私有复制先分片完成，最终文件确认不阻塞整库复制", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-private-projection-"));
+  const { index, vault, prepare } = await fixture(dir.path, 1024);
+  const probe = observeProjectionCopy(index);
+  const { treeSize } = probe;
+  try {
+    expect(treeSize).toBeGreaterThanOrEqual(1025);
+    const generation = index.searchGeneration;
+    let atApply = -1;
+    let finished = false;
+    let observedPartial = false;
+    const before = vi.fn(() => {
+      atApply = probe.visited();
+      expect(index.entry(docs[0]!.path)).toBeUndefined();
+      expect(index.searchGeneration).toBe(generation);
+    });
+    const pending = prepare(changes, () => true, before);
+    if (!pending) throw new Error("普通新建批次没有接纳私有准备");
+    const done = pending.finally(() => {
+      finished = true;
+    });
+    for (let i = 0; i < 1000 && !finished; i++) {
+      await turn();
+      if (!observedPartial && probe.visited() > 0 && probe.visited() < treeSize) {
+        observedPartial = true;
+        expect(index.entry(docs[0]!.path)).toBeUndefined();
+        expect(index.entry("existing-0000.md")).toBeDefined();
+        expect(index.searchGeneration).toBe(generation);
+        expect(index.query("batchcommon").hits.map((hit) => hit.path)).toEqual([original.path]);
+        expect(cacheRows(dir.path)).toHaveLength(1025);
+      }
+    }
+    await done;
+    expect(before).toHaveBeenCalledOnce();
+    expect(atApply).toBe(treeSize);
+    expect(observedPartial).toBe(true);
+    expect(probe.visited()).toBe(treeSize);
+    expect(index.query("batchcommon", { limit: 100 }).hits).toHaveLength(65);
+    expect(index.entry("existing-0000.md")).toBeDefined();
+    expect(index.backlinks(original.path)).toHaveLength(docs.length);
+    expect(cacheRows(dir.path)).toHaveLength(1025 + docs.length);
+  } finally {
+    probe.restore();
+    await index.close();
+    await vault.close();
+  }
+}, 15_000);
+
+test("私有树复制途中真实普通自写使旧候选取消，既有新正文和完整新批均留在有效代次", async () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-private-projection-cancel-"));
+  const { index, vault, prepare } = await fixture(dir.path, 1024);
+  const probe = observeProjectionCopy(index);
+  const fallback = vi.spyOn(index, "applyChanges");
+  try {
+    const generation = index.searchGeneration;
+    const before = vi.fn();
+    const pending = prepare(changes, () => true, before);
+    if (!pending) throw new Error("普通新建批次没有接纳私有准备");
+    let finished = false;
+    let changedDuringCopy = false;
+    const done = pending.finally(() => {
+      finished = true;
+    });
+    for (let i = 0; i < 1000 && !finished; i++) {
+      await turn();
+      if (!changedDuringCopy && probe.visited() > 0 && probe.visited() < probe.treeSize) {
+        changedDuringCopy = true;
+        writeFileSync(path.join(dir.path, original.path), "ordinary changed while copying\n");
+        expect(index.refreshPaths([original.path]).size).toBe(0);
+        expect(index.searchGeneration).not.toBe(generation);
+        expect(index.query("copying").hits.map((hit) => hit.path)).toEqual([original.path]);
+        expect(index.entry(docs[0]!.path)).toBeUndefined();
+      }
+    }
+    await done;
+    expect(changedDuringCopy).toBe(true);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(changes);
+    expect(before).toHaveBeenCalledOnce();
+    expect(index.query("copying").hits.map((hit) => hit.path)).toEqual([original.path]);
+    expect(index.query("originalmarker").hits).toEqual([]);
+    expect(index.query("batchcommon", { limit: 100 }).hits).toHaveLength(docs.length);
+    expect(index.entry("existing-0000.md")).toBeDefined();
+    expect(cacheRows(dir.path)).toHaveLength(1025 + docs.length);
+  } finally {
+    fallback.mockRestore();
+    probe.restore();
+    await index.close();
+    await vault.close();
+  }
+}, 15_000);

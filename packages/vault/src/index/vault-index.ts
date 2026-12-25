@@ -29,6 +29,9 @@ const WATCH_STAGE_MAX_BYTES = 64 * 1024;
 const WATCH_STAGE_BUDGET_MS = 8;
 const WATCH_STAGE_ROWS = 32;
 const WATCH_STAGE_MAX_ROWS = 4096;
+// The base maps can be much larger than the watcher batch. Copy them in
+// private bounded turns, before the final native confirmation transaction.
+const WATCH_STAGE_PROJECTION_ROWS = 512;
 
 export function searchFileKey(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.birthtimeNs].join("\0");
@@ -142,6 +145,16 @@ type PreparedCreation = {
   source: Extract<SearchSource, { kind: "text" }>;
   note?: NoteMeta;
   stat: BigIntStats;
+};
+
+type PreparedCreationProjection = {
+  rows: PreparedCreation[];
+  sourceTree: Map<string, TreeEntry>;
+  sourceNotes: Map<string, NoteMeta>;
+  sourceFailures: Set<string>;
+  revision: number;
+  tree: Map<string, TreeEntry>;
+  notes: Map<string, NoteMeta>;
 };
 
 export interface BuildProgress {
@@ -606,6 +619,7 @@ export class VaultIndex {
       this.applyChanges(changes);
     };
     const task: Promise<void> = this.stageFreshCreation(changes, owner, current)
+      .then((rows) => (rows && current() ? this.stageCreationProjection(rows, current) : undefined))
       .catch(() => undefined)
       .then((prepared) => {
         if (!prepared || !current() || !this.freshCreationBatch(changes)) return fallback();
@@ -613,7 +627,7 @@ export class VaultIndex {
         // is freshly checked. Same strong identity is an existing index
         // proof; on weak filesystems read the complete bytes and compare SHA
         // using the original guarded reader. A changed path is not a candidate.
-        for (const row of prepared) {
+        for (const row of prepared.rows) {
           let realRelative: string;
           let stat: BigIntStats | undefined;
           try {
@@ -623,7 +637,14 @@ export class VaultIndex {
             const absolute = path.join(this.root, row.doc.path);
             const file = realpathSync.native(absolute);
             const root = realpathSync.native(this.root);
-            realRelative = path.relative(root, file).split(path.sep).join("/");
+            // Both native observations are still fresh for this row. Staging
+            // has already accepted this normalized relative path; equality of
+            // both independently resolved POSIX strings proves the pure
+            // relative-path result without another formatting pass.
+            realRelative =
+              path.sep === "/" && root === this.root && file === absolute
+                ? row.doc.path
+                : path.relative(root, file).split(path.sep).join("/");
             stat = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });
           } catch {
             return fallback();
@@ -687,6 +708,57 @@ export class VaultIndex {
       }
     }
     return current() ? prepared : undefined;
+  }
+
+  /** Clone only the existing in-memory structural maps privately. The original
+   * generation/epoch fence remains authoritative across every yield. Existing
+   * map values are shallow-copied exactly as in the former synchronous clone;
+   * no path, file identity, disk result, authorization or row bytes are saved
+   * in this work. Final per-file confirmation and allocation of all added
+   * entries still happen in their original atomically published transaction. */
+  private async stageCreationProjection(
+    rows: PreparedCreation[],
+    current: () => boolean,
+  ): Promise<PreparedCreationProjection | undefined> {
+    const sourceTree = this.tree;
+    const sourceNotes = this.notes;
+    const sourceFailures = this.failedPaths;
+    const revision = this.revision;
+    const same = () =>
+      current() &&
+      this.tree === sourceTree &&
+      this.notes === sourceNotes &&
+      this.failedPaths === sourceFailures &&
+      sourceFailures.size === 0 &&
+      this.revision === revision &&
+      !this.searchIncomplete &&
+      !this.withdrawn.size;
+    if (!same()) return;
+    const tree = new Map<string, TreeEntry>();
+    const notes = new Map<string, NoteMeta>();
+    let copied = 0;
+    let started = performance.now();
+    const full = () => ++copied >= WATCH_STAGE_PROJECTION_ROWS || performance.now() - started >= WATCH_STAGE_BUDGET_MS;
+    for (const [key, entry] of sourceTree) {
+      tree.set(key, entry);
+      if (full()) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        if (!same()) return;
+        copied = 0;
+        started = performance.now();
+      }
+    }
+    for (const [key, note] of sourceNotes) {
+      notes.set(key, note);
+      if (full()) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        if (!same()) return;
+        copied = 0;
+        started = performance.now();
+      }
+    }
+    if (!same()) return;
+    return { rows, sourceTree, sourceNotes, sourceFailures, revision, tree, notes };
   }
 
   hasFailedWatchRead(path: string): boolean {
@@ -893,7 +965,7 @@ export class VaultIndex {
   }
 
   // 独立清理优先于恢复。普通批写只在自己的事务提交后确认，不能借未完成的重建作回执。
-  private syncProjections(paths: string[], changes?: Changes, prepared?: PreparedCreation[]) {
+  private syncProjections(paths: string[], changes?: Changes, prepared?: PreparedCreationProjection) {
     if (this.rootUnavailable) return { failed: new Set(paths), confirmed: false };
     const disk = this.corpus;
     const suppressed = new Set(paths.filter((p) => this.requested?.has(p)));
@@ -935,8 +1007,13 @@ export class VaultIndex {
       if (changes && newCreations) {
         const admitted =
           prepared &&
-          prepared.length === changes.length &&
-          prepared.every((row, i) => row.doc.path === changes[i]!.path)
+          prepared.sourceTree === this.tree &&
+          prepared.sourceNotes === this.notes &&
+          prepared.sourceFailures === this.failedPaths &&
+          prepared.revision === this.revision &&
+          !this.failedPaths.size &&
+          prepared.rows.length === changes.length &&
+          prepared.rows.every((row, i) => row.doc.path === changes[i]!.path)
             ? prepared
             : undefined;
         // Prepare complete replacement map values before the FTS transaction.
@@ -946,11 +1023,10 @@ export class VaultIndex {
           | { tree: Map<string, TreeEntry>; notes: Map<string, NoteMeta>; failures: Set<string>; revision: number }
           | undefined;
         if (admitted) {
-          const tree = new Map(this.tree);
-          const notes = new Map(this.notes);
-          const failures = new Set(this.failedPaths);
+          const { tree, notes } = admitted;
+          const failures = new Set<string>(); // the admitted failed-path set is still exactly empty
           let revision = this.revision;
-          for (const row of admitted) {
+          for (const row of admitted.rows) {
             const relative = row.doc.path;
             revision += this.updateTreePath(relative, row.stat, tree);
             notes.delete(relative);
@@ -961,7 +1037,7 @@ export class VaultIndex {
         }
         this.search.commitCreationBatch(() => {
           if (admitted) {
-            for (const row of admitted) this.search.upsert(row.doc, row.source);
+            for (const row of admitted.rows) this.search.upsert(row.doc, row.source);
           } else this.applyBatch(changes, removed);
           return undefined;
         });
