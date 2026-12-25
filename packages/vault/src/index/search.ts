@@ -164,8 +164,25 @@ export class SearchIndex {
     return [...new Set(this.tokenizer.index(text))].join(" ");
   }
 
+  private computeDocumentTerms(doc: SearchDoc): string[] {
+    return [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
+  }
+
+  // Weak invocation-owned pure-tokenizer work, bound to this connection and
+  // the exact immutable document, not to a path, policy or mutable source.
+  private readonly preparedTerms = new WeakMap<SearchDoc, string[]>();
+  prepareDocument(doc: SearchDoc): SearchDoc {
+    const exact = Object.freeze({ ...doc });
+    this.preparedTerms.set(exact, this.computeDocumentTerms(exact));
+    return exact;
+  }
+
   private documentTerms(doc: SearchDoc, source?: SearchSource) {
-    const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
+    const prepared = this.preparedTerms.get(doc);
+    this.preparedTerms.delete(doc);
+    const compute = () => prepared ?? this.computeDocumentTerms(doc);
+    // Even for a prepared row, the actual current corpus validates and writes
+    // its own terms in the original transaction; no persisted proof is cached.
     return this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
   }
 

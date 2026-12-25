@@ -17,6 +17,11 @@ export interface WatcherOptions {
   readOnlyRoot?: ReadOnlyRoot | undefined;
   receipts: ReceiptLog;
   onChanges(changes: FileChange[]): void;
+  /** An optional native ordinary batch may own asynchronous private work and
+   * the exact same ordered publication. Return undefined to use onChanges.
+   * While this promise is pending no later batch or directory notification
+   * may overtake it. Rejection is a real failed publication, not a receipt. */
+  prepareChanges?(changes: FileChange[], current: () => boolean): Promise<void> | undefined;
   /**
    * 目录（含空目录）的创建 / 删除 / 改名：只给路径，供资源目录（vault.list）失效。
    * 原生监听可用时才有；轮询回退只比较文件快照，检测不到空目录变化（文件树仍会在下次文件事件或手动刷新时更新）。
@@ -48,11 +53,19 @@ export class VaultWatcher {
   private removeReceiptListener: (() => void) | undefined;
   private confirmedRemoved = new Set<string>();
   private closed = false;
+  private closing = false;
+  private closingWork: Promise<void> | undefined;
+  private preparingStopped = false;
+  private eventRevision = 0;
+  private applying: Promise<void> | undefined;
+  private applyFailure: { error: unknown } | undefined;
+  private flushAfter = false;
+  private pollAfter = false;
   private starting = true;
   private startupDeletes = new Set<string>();
   private subscribing: Promise<void> | undefined;
   private retiring: Promise<void> | undefined;
-  mode: "native" | "polling" = "native";
+  mode: "native" | "polling" | "failed" = "native";
 
   private readonly root: string;
   private baseline = 0;
@@ -74,6 +87,7 @@ export class VaultWatcher {
   }
 
   private discardEvents() {
+    this.eventRevision++;
     this.catchupPending = false;
     this.pending.clear();
     this.nativeCreates.clear();
@@ -92,7 +106,8 @@ export class VaultWatcher {
       this.removeRootListener = this.o.readOnlyRoot?.onLost(() => this.discardEvents());
       this.checkRoot?.();
       this.removeReceiptListener = this.o.receipts.onRemoval((relative) => {
-        if (isIgnored(relative)) return;
+        if (this.closing || this.closed || isIgnored(relative)) return;
+        this.eventRevision++;
         // The item may return before the native delete/create events are flushed.
         const removed = (candidate: string) => candidate === relative || candidate.startsWith(relative + "/");
         this.pending.add(relative);
@@ -149,11 +164,15 @@ export class VaultWatcher {
     const subscription = await watcher.subscribe(
       real,
       (err, events) => {
-        if (this.closed || this.mode !== "native") return;
-        if (err) return this.degrade(String(err.message ?? err));
+        if (this.closed || this.closing || this.mode !== "native") return;
+        if (err) {
+          this.eventRevision++;
+          return this.degrade(String(err.message ?? err));
+        }
         for (const e of events) {
           const rel = path.relative(real, e.path).split(path.sep).join("/");
           if (!rel || rel.startsWith("..") || (isIgnored(rel) && !moduleAncestor(rel))) continue;
+          this.eventRevision++;
           this.pending.add(rel);
           if (e.type === "create") this.nativeCreates.add(rel);
           if (this.starting && e.type === "delete") this.startupDeletes.add(rel);
@@ -187,9 +206,11 @@ export class VaultWatcher {
     this.refreshingSubscription = old
       .unsubscribe()
       .then(async () => {
-        if (this.closed || this.mode !== "native") return;
+        if (this.closed || this.closing || this.mode !== "native") return;
         await this.subscribeNative();
         if (this.subscription) {
+          while (this.applying) await this.applying;
+          if (this.closed || this.closing || this.applyFailure) return;
           this.poll();
           // A file removed during re-subscription may never have entered either snapshot.
           this.checkRoot?.();
@@ -203,7 +224,7 @@ export class VaultWatcher {
   }
 
   private degrade(reason: string): void {
-    if (this.mode === "polling" || this.closed) return;
+    if (this.mode !== "native" || this.closed) return;
     this.mode = "polling";
     this.retiring = this.subscription?.unsubscribe().catch(() => undefined);
     this.subscription = null;
@@ -213,7 +234,12 @@ export class VaultWatcher {
 
   /** 全量 stat 比较（轮询模式与测试使用）。 */
   poll(): void {
-    if (this.closed || this.starting || this.restoring) return;
+    if (this.closed || this.starting || this.restoring || this.applyFailure) return;
+    if (this.applying) {
+      this.eventRevision++;
+      this.pollAfter = true;
+      return;
+    }
     const binding = this.o.readOnlyRoot;
     if (binding) {
       if (!binding.current()) return;
@@ -267,7 +293,7 @@ export class VaultWatcher {
   }
 
   private schedule(): void {
-    if (this.starting || this.closed || this.timer) return;
+    if (this.starting || this.closed || this.closing || this.timer || this.applyFailure) return;
     this.timer = setTimeout(() => {
       this.timer = null;
       this.flush();
@@ -275,11 +301,51 @@ export class VaultWatcher {
   }
 
   private flush(immediate = false, polled?: ReadonlyMap<string, FileInfo>): void {
-    if (this.catchupPending && !polled) return;
+    if (this.applyFailure || (this.catchupPending && !polled)) return;
     if ((this.pending.size === 0 && this.heldCreated.length === 0) || this.closed) return;
+    if (this.applying) {
+      this.flushAfter = true;
+      return;
+    }
     try {
       this.checkRoot?.();
-      this.flushChanges(immediate, polled);
+      const result = this.flushChanges(immediate, polled);
+      if (result) {
+        const settleFailure = (error: unknown) => {
+          this.applyFailure = { error };
+          this.mode = "failed";
+          // Do not report an acknowledged batch or run later callbacks after
+          // a failed prepared publication. Expose degradation and preserve the
+          // original error to the close boundary rather than lose it in a void promise.
+          try {
+            this.o.onDegraded?.("监听批次未确认，请检查索引并重新打开资料库");
+          } catch (diagnostic) {
+            this.applyFailure = { error: new AggregateError([error, diagnostic], "监听批次及错误登记失败") };
+          }
+        };
+        const owned: Promise<void> = result.then(
+          () => {
+            if (this.applying !== owned) return;
+            this.applying = undefined;
+            if (this.closing || this.closed) return;
+            const poll = this.pollAfter,
+              flush = this.flushAfter;
+            this.pollAfter = false;
+            this.flushAfter = false;
+            try {
+              if (poll) this.poll();
+              else if (flush) this.flush();
+            } catch (error) {
+              settleFailure(error);
+            }
+          },
+          (error) => {
+            if (this.applying === owned) this.applying = undefined;
+            settleFailure(error);
+          },
+        );
+        this.applying = owned;
+      }
     } catch (error) {
       if (this.starting || !(error instanceof RootChanged)) throw error;
     }
@@ -392,10 +458,29 @@ export class VaultWatcher {
     }
 
     this.checkRoot?.();
-    if (changes.length) this.o.onChanges(changes);
-    this.checkRoot?.();
-    if (dirs.length) this.o.onDirChanges?.(dirs);
-    if (refreshRoots.size) this.refreshNativeSubscription([...refreshRoots]);
+    const finish = () => {
+      this.checkRoot?.();
+      if (dirs.length) this.o.onDirChanges?.(dirs);
+      if (refreshRoots.size && !this.closing) this.refreshNativeSubscription([...refreshRoots]);
+    };
+    if (changes.length) {
+      const revision = this.eventRevision;
+      const current = () =>
+        this.eventRevision === revision &&
+        !this.preparingStopped &&
+        !this.closing &&
+        !this.closed &&
+        this.mode === "native" &&
+        this.subscription !== null &&
+        this.refreshingSubscription === null;
+      const prepared =
+        !polled && !this.starting && !this.checkRoot && current()
+          ? this.o.prepareChanges?.(changes, current)
+          : undefined;
+      if (prepared) return prepared.then(finish);
+      this.o.onChanges(changes);
+    }
+    finish();
   }
 
   private isEcho(rel: string): boolean {
@@ -411,9 +496,31 @@ export class VaultWatcher {
     }
   }
 
-  async close({ flush = false } = {}): Promise<void> {
+  /** Fence new private work at shutdown, while retaining the already admitted
+   * ordered callback. Synchronous legacy notifications keep their existing path. */
+  stopPreparing(): void {
+    this.preparingStopped = true;
+    this.eventRevision++;
+  }
+
+  async drainPrepared(): Promise<void> {
+    if (this.applying) await this.applying;
+    if (this.applyFailure) throw this.applyFailure.error;
+  }
+
+  close({ flush = false } = {}): Promise<void> {
+    return (this.closingWork ??= this.closeOnce(flush));
+  }
+
+  private async closeOnce(flush: boolean): Promise<void> {
+    this.closing = true;
+    this.stopPreparing();
     try {
-      if (flush) this.flush(true);
+      if (this.applying || this.applyFailure) await this.drainPrepared();
+      if (flush) {
+        if (this.pollAfter) this.poll();
+        this.flush(true);
+      }
     } finally {
       await this.dispose();
     }

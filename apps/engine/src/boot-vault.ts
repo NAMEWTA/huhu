@@ -15,6 +15,7 @@ import {
   SystemDeletion,
   VaultIndex,
   VaultWatcher,
+  type FileChange,
   type SystemTrashPort,
   type Vault,
 } from "@huhu/vault";
@@ -125,26 +126,34 @@ export async function startVaultRuntime(
     retryReads.clear();
     if (retryTimer) clearTimeout(retryTimer);
   });
+  const invalidate = (changes: FileChange[]) =>
+    repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
+  const publish = (changes: FileChange[]) => {
+    for (const c of changes) {
+      if (!stopping && retryReads.size < 32 && !retryReads.has(c.path) && index.hasFailedWatchRead(c.path))
+        retryReads.set(c.path, 0);
+      events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+    }
+    scheduleRead();
+  };
   const watcher = new VaultWatcher({
     root: vault.root,
     readOnlyRoot: vault.files.readOnlyRoot,
     receipts: vault.files.receipts,
     onChanges: (changes) => {
-      repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
+      invalidate(changes);
       index.applyChanges(changes);
-      for (const c of changes) {
-        if (!stopping && retryReads.size < 32 && !retryReads.has(c.path) && index.hasFailedWatchRead(c.path))
-          retryReads.set(c.path, 0);
-        events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
-      }
-      scheduleRead();
+      publish(changes);
     },
+    prepareChanges: (changes, current) =>
+      index.prepareWatchChanges(changes, current, () => invalidate(changes))?.then(() => publish(changes)),
     onDirChanges: (paths) => {
       repo.invalidatePaths(paths);
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
     },
     onDegraded: () => repo.onWatchDegraded(),
   });
+  onStop(() => watcher.stopPreparing());
   defer(() => watcher.close({ flush: true }));
   await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);
   opts.signal?.throwIfAborted();
