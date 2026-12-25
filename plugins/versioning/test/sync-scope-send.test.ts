@@ -58,6 +58,9 @@ function fixture() {
       return new Map(paths.map((p) => [p, Buffer.from(p === index ? "valid index projection fixture" : "detached body projection fixture")]));
     },
     mcp: async () => ({ document: { format: 1, sources: [{ namespace: "fixture", transport: "stdio" }] }, rejectedCount: 0 }),
+    ledgerBackup: vi.fn(async (_files: ReadonlyMap<string, Uint8Array>, _book: string, _attachments: boolean) => ({
+      fileName: "fixture.zip", base64: "dGVzdA==",
+    })),
   };
   const journalPath = path.join(outer, "runtime", "scope-receipts.ndjson");
   const open = () => new VaultSync(root, undefined, {}, undefined, false, undefined, undefined, undefined, undefined, sources, new ScopeSendJournal(journalPath));
@@ -145,4 +148,34 @@ test("实际目标服务拒绝专用ref时不退到heads、不自动重发；本
   await expect(reopened.prepareScopeSend(await reopened.previewScope(selection), undefined, permit, owner)).rejects.toThrow();
   expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
   reopened.dispose();
+});
+
+test("实际VaultSync显式接收入口复用当前绑定目标，只抽选中账本生成原生包，不改变普通仓或调用未选owner", async () => {
+  const f = fixture(), before = f.fingerprint();
+  const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  const sent = await f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner);
+  const reader = await f.sync.previewScopeReceive(undefined, permit, owner);
+  expect(reader).toMatchObject({ commit: sent.candidate, ref: confirmation.ref, remote: f.peer, indexPresent: true,
+    books: [{ id: book, hasBody: true, attachments: 0 }],
+    portableSources: [{ namespace: "fixture", transport: "stdio" }] });
+  expect(f.sources.ledgerBackup).not.toHaveBeenCalled();
+  expect(JSON.stringify(reader)).not.toContain("detached body projection fixture");
+  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, "other-device")).rejects.toThrow();
+  expect(await f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner))
+    .toEqual({ fileName: "fixture.zip", base64: "dGVzdA==" });
+  const [files, chosen, attachments] = f.sources.ledgerBackup.mock.calls[0]!;
+  expect([...files.keys()].sort()).toEqual([index, body].sort());
+  expect(files.get(body)).toEqual(Buffer.from("detached body projection fixture"));
+  expect(chosen).toBe(book); expect(attachments).toBe(false);
+  await f.sync.cancelScopeReceive(reader.id, owner);
+  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner)).rejects.toThrow();
+  expect(f.fingerprint()).toEqual(before);
+  expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
+  const prior = await f.sync.previewScopeReceive(undefined, permit, owner);
+  const another = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+  await f.sync.sendApprovedScope(another.id, undefined, permit, owner);
+  await expect(f.sync.prepareScopeReceiveBook(prior.id, book, undefined, permit, owner)).rejects.toThrow();
+  expect(f.sources.ledgerBackup).toHaveBeenCalledTimes(1);
+  expect(f.fingerprint()).toEqual(before);
+  f.sync.dispose();
 });
