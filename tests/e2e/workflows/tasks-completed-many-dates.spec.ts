@@ -89,7 +89,12 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
           list.evaluate((element, fraction) => {
             element.scrollTop = (element.scrollHeight - element.clientHeight) * fraction;
           }, fraction);
-        await scroll(1);
+        await expect
+          .poll(async () => {
+            await scroll(1);
+            return list.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop);
+          })
+          .toBeLessThanOrEqual(2);
         await expect(openTitle(list, title(totalDays - 1, 0))).toBeInViewport();
         expect(await mountedGroups(list)).toBeLessThan(36);
         await scroll(0.5);
@@ -125,6 +130,8 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
           }
           throw new Error("完成日期窗口未装配连续的可见日期");
         });
+        const dateIndex = (name: string) => Number(/^归档日期 (\d{3})-\d+$/.exec(name)?.[1]);
+        expect(dateIndex(chosen.next)).toBe(dateIndex(chosen.last) + 1);
         const first = openTitle(list, chosen.first);
         const last = openTitle(list, chosen.last);
         const next = openTitle(list, chosen.next);
@@ -150,7 +157,7 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
         await expect(last).toBeFocused();
 
         const group = first.locator('xpath=ancestor::section[@data-testid="task-group"]');
-        const heading = group.getByRole("button", { name: / · / }).first();
+        const heading = group.locator("h2 > button");
         const savedScroll = await list.evaluate((element) => element.scrollTop);
         const groupHeight = (group: Locator) => group.evaluate((element) => element.getBoundingClientRect().height);
         const before = await groupHeight(group);
@@ -172,15 +179,23 @@ test("A19 完成页450个日期三种密度：真实滚动、组折叠、邻接�
         await active.getByRole("button", { name: "批量选择", exact: true }).click();
         await active.getByRole("button", { name: "全选", exact: true }).click();
         await expect(active.getByTestId("task-page-title")).toHaveText("已选 673 项");
+        const accessibleNext = list.getByRole("checkbox", { name: `选择 ${chosen.next}`, exact: true });
         const accessibleFirst = list.getByRole("checkbox", { name: `选择 ${title(0, 0)}`, exact: true });
-        await scroll(0);
-        await expect(accessibleFirst).toBeChecked();
-        await accessibleFirst.focus();
+        await accessibleNext.scrollIntoViewIfNeeded();
+        await expect(accessibleNext).toBeChecked();
+        const selectionScroll = await list.evaluate((element) => element.scrollTop);
+        await accessibleNext.focus();
         await page.keyboard.press("Space");
         await expect(active.getByTestId("task-page-title")).toHaveText("已选 672 项");
-        await scroll(1);
         await scroll(0);
-        await expect(accessibleFirst).not.toBeChecked();
+        await accessibleFirst.focus();
+        await expect(accessibleFirst).toBeChecked();
+        await expect(accessibleNext).toHaveCount(0);
+        await list.evaluate((element, offset) => {
+          element.scrollTop = offset;
+        }, selectionScroll);
+        await expect(accessibleNext).toBeVisible();
+        await expect(accessibleNext).not.toBeChecked();
         expect(await mountedGroups(list)).toBeLessThan(36);
         expect(await mountedRows(list)).toBeLessThan(72);
         await test.info().attach(`completed-dates-${density}`, {
