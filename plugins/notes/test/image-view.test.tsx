@@ -719,8 +719,13 @@ it("returns to the exact authorised tree file after its narrow/wide row remount,
     const wide = install(owner);
     wide.rowAt("other/a.png");
     const remounted = wide.rowAt("shots/a.png");
-    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
-    await waitFor(() => expect(detailPane().open).toBe(false));
+    const firstDialog = detailPane();
+    expect(firstDialog.open).toBe(true);
+    await act(() => firstDialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => {
+      expect(firstDialog.open).toBe(false);
+      expect(firstDialog.isConnected).toBe(false);
+    });
     expect(oldRow.isConnected).toBe(false);
     expect(wide.shadow.activeElement).toBe(remounted);
     expect(foreign.shadow.activeElement).not.toBe(foreignRow);
@@ -738,8 +743,14 @@ it("returns to the exact authorised tree file after its narrow/wide row remount,
     await waitFor(() => expect(detailPane().open).toBe(true));
     remounted.dataset.itemPath = "other/recycled.png";
     const current = wide.rowAt("shots/a.png");
-    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
-    await waitFor(() => expect(detailPane().open).toBe(false));
+    const secondDialog = detailPane();
+    expect(secondDialog.open).toBe(true);
+    expect(secondDialog).not.toBe(firstDialog);
+    await act(() => secondDialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => {
+      expect(secondDialog.open).toBe(false);
+      expect(secondDialog.isConnected).toBe(false);
+    });
     expect(remounted.isConnected).toBe(true);
     expect(wide.shadow.activeElement).toBe(current);
   } finally {
