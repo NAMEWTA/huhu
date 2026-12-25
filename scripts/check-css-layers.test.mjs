@@ -133,3 +133,35 @@ test("Mail 的本地样式分片共享重复选择器预算，不合并其他插
   assert.equal(duplicate.code, 1, duplicate.diagnostic);
   assert.match(duplicate.diagnostic, /plugins\/mail\/src\/ui\/mail\.css：选择器 \.fixture-row 重复 2 次/);
 });
+
+test("Mail and Tasks retain separate synchronous duplicate budgets when both are loaded", () => {
+  const target = fileURLToPath(new URL("./check-css-duplicates.mjs", import.meta.url));
+  const files = {
+    [uiEntry]: order,
+    "packages/workbench/src/shell/shell.css": order,
+    "scripts/css-duplicates-baseline.json": JSON.stringify({ duplicates: {} }),
+  };
+  const leaf = (selector) => order + `@layer modules { .${selector} { display: block; } }\n`;
+  for (const plugin of ["mail", "tasks"]) {
+    const folder = `plugins/${plugin}/src/ui/`;
+    files[folder + plugin + ".css"] = order + '@import "./first.css";\n@import "./second.css";\n';
+    files[folder + "first.css"] = leaf("shared-row");
+    files[folder + "second.css"] = leaf("independent-row");
+    // Neither the other plugin nor an unimported stylesheet shares this budget.
+    files[folder + "unimported.css"] = leaf("shared-row");
+  }
+  const separate = check(files, target);
+  assert.equal(separate.code, 0, separate.diagnostic);
+  const duplicate = check(
+    {
+      ...files,
+      "plugins/mail/src/ui/second.css": leaf("shared-row"),
+      "plugins/tasks/src/ui/second.css": leaf("shared-row"),
+    },
+    target,
+  );
+  assert.equal(duplicate.code, 1, duplicate.diagnostic);
+  assert.ok(duplicate.diagnostic.includes("plugins/mail/src/ui/mail.css：选择器 .shared-row 重复 2 次"));
+  assert.ok(duplicate.diagnostic.includes("plugins/tasks/src/ui/tasks.css：选择器 .shared-row 重复 2 次"));
+  assert.ok(duplicate.diagnostic.includes("2 处新增重复"));
+});
