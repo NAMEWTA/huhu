@@ -185,3 +185,104 @@ test("B08 complete ordinary pages preserve order and same basenames in different
   expect(folderFileCounts(indexed, loaded, hidden, matching)(a.path)).toBe("1");
   expect(folderFileCounts(indexed, loaded, hidden, matching)(b.path)).toBe("1");
 });
+
+test("B08 ordinary dot directory-to-file change crosses a real cursor and preserves the lower bound", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "huhu-b08-dot-list-identity-"));
+  const parent = "outer";
+  const swapped = parent + "/.swap.md";
+  try {
+    mkdirSync(path.join(root, swapped), { recursive: true });
+    writeFileSync(path.join(root, swapped, "old.md"), "original child");
+    writeFileSync(path.join(root, parent, "tail.md"), "tail");
+    const first = listDir(root, parent, { limit: 1 });
+    expect(first.entries.map(({ path, kind }) => [path, kind])).toEqual([[swapped, "dir"]]);
+    expect(first.nextCursor).toBe("0:.swap.md");
+    renameSync(path.join(root, swapped), path.join(root, "retired-original"));
+    writeFileSync(path.join(root, swapped), "now an ordinary dot file");
+    const middle = listDir(root, parent, { limit: 1, cursor: first.nextCursor });
+    expect(middle.entries.map(({ path, kind }) => [path, kind])).toEqual([[swapped, "file"]]);
+    expect(middle.nextCursor).toBe("1:.swap.md");
+    const last = listDir(root, parent, { limit: 1, cursor: middle.nextCursor });
+    expect(last.entries.map(({ path }) => path)).toEqual([parent + "/tail.md"]);
+    expect(last.nextCursor).toBeUndefined();
+    expect(last.total).toBe(2);
+    expect(readFileSync(path.join(root, "retired-original", "old.md"), "utf8")).toBe("original child");
+
+    const { deps, loaded, requests } = pageEngine((request) => {
+      expect(request.dir).toBe(parent);
+      if (request.cursor === undefined) return first;
+      if (request.cursor === first.nextCursor) return middle;
+      if (request.cursor === middle.nextCursor) return last;
+      throw new Error("意外的目录游标");
+    });
+    const result = await deps.list(parent);
+    expect(requests.map(({ cursor }) => cursor)).toEqual([undefined, "0:.swap.md", "1:.swap.md"]);
+    expect(result.entries.map(({ path, kind }) => [path, kind])).toEqual([
+      [swapped, "file"],
+      [parent + "/tail.md", "file"],
+    ]);
+    expect.soft(result.truncated).toBe(true);
+    expect.soft(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("2+");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("B08 defense: a repeated receipt with no exact protected projection removes the previous visible metadata", async () => {
+  // Schema-valid synthetic receipts; current vault.list with workbench-files
+  // omits ordinary protected rows and always marks actual .agents projection.
+  // This tests rejection in the aggregation, not an alternative authorization.
+  const parent = ".agents/docs";
+  const previous: VaultListEntry = { ...file("a.md", parent, 17), protected: "agents", agentsAccess: "text" };
+  const previousOther: VaultListEntry = { ...file("b.md", parent, 18), protected: "agents", agentsAccess: "metadata" };
+  const noProjection: VaultListEntry = { ...file("a.md", parent, 19), protected: "agents" };
+  const denied: VaultListEntry = { ...file("b.md", parent, 20), protected: "internal" };
+  const keep: VaultListEntry = { ...file("c.md", parent), protected: "agents", agentsAccess: "text" };
+  const { deps, loaded } = pageEngine((request) => {
+    if (request.cursor === undefined) return { entries: [previous, previousOther], nextCursor: "1:b.md" };
+    expect(request.cursor).toBe("1:b.md");
+    return { entries: [noProjection, denied, keep] };
+  });
+  const result = await deps.list(parent);
+  expect.soft(result.entries.map(({ path, mtimeMs, agentsAccess }) => [path, mtimeMs, agentsAccess])).toEqual([
+    [keep.path, keep.mtimeMs, "text"],
+  ]);
+  expect.soft(result.truncated).toBe(true);
+  expect.soft(loaded.get(parent)).toEqual(result);
+  expect.soft(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("1+");
+});
+
+test("B08 defense: a later filtered dot directory removes the same-path old ordinary dot file", async () => {
+  // Schema-valid synthetic replay: an actual directory-first cursor places
+  // a file-to-directory change before that old file cursor. It would not
+  // normally return on the later page.
+  const parent = "outer";
+  const previous = file(".swap.md", parent, 17);
+  const filtered = dir(".swap.md", parent);
+  const keep = file("tail.md", parent);
+  const { deps, loaded } = pageEngine((request) => {
+    if (request.cursor === undefined) return { entries: [previous], nextCursor: "1:.swap.md" };
+    expect(request.cursor).toBe("1:.swap.md");
+    return { entries: [filtered, keep] };
+  });
+  const result = await deps.list(parent);
+  expect.soft(result.entries.map(({ path }) => path)).toEqual([keep.path]);
+  expect.soft(result.truncated).toBe(true);
+  expect.soft(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("1+");
+});
+
+test("B08 unique filtered rows and authorized ordinary rows do not mark complete pages partial", async () => {
+  const parent = "outer";
+  const actual = file("a.md", parent);
+  const dot = dir(".hidden", parent);
+  const denied: VaultListEntry = { ...dir("node_modules", parent), protected: "dependency" };
+  const { deps, loaded } = pageEngine((request) => {
+    if (request.cursor === undefined) return { entries: [dot, denied], nextCursor: "0:node_modules" };
+    expect(request.cursor).toBe("0:node_modules");
+    return { entries: [actual] };
+  });
+  const result = await deps.list(parent);
+  expect(result.entries.map(({ path }) => path)).toEqual([actual.path]);
+  expect(result.truncated).toBe(false);
+  expect(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("1");
+});
