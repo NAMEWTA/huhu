@@ -738,6 +738,146 @@ test.each(["search", "completed"] as const)("A19 %s 长列表有界装配，保�
   expect(item(301)?.getAttribute("aria-setsize")).toBe("600");
 });
 
+test("A19 数百个完成日期仅装配可见日，跨日期保留折叠、逻辑多选和原焦点", async () => {
+  const instant = (day: number) => new Date(Date.UTC(2026, 11, 1 - day, 3)).toISOString();
+  const dayId = (day: number) => `done-${instant(day).slice(0, 10)}`;
+  fixture.tasks = Array.from({ length: 450 }, (_, day) =>
+    Array.from({ length: (day % 2) + 1 }, (_, order) =>
+      makeTask(`date-${day}-${order}`, { order, status: "completed", completedAt: instant(day) }),
+    ),
+  ).flat();
+  render();
+  act(() => get("task-nav-completed").click());
+  await settle();
+  const list = host.querySelector<HTMLElement>('.tasks-views > [data-layer="active"] [data-testid="task-list"]')!;
+  const activeDay = (day: number) => list.querySelector<HTMLElement>(`[data-group="${dayId(day)}"]`);
+  const currentRow = (day: number, order = 0) =>
+    list.querySelector<HTMLElement>(`[data-testid="task-row"][data-task-id="date-${day}-${order}"]`);
+  const heading = (day: number) => activeDay(day)?.querySelector<HTMLButtonElement>("h2 button");
+  const first = currentRow(0);
+  expect(first).toBeTruthy();
+  expect(list.querySelectorAll('[data-testid="task-group"]').length).toBeLessThan(30);
+  expect(list.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(60);
+  expect(activeDay(449)).not.toBeNull();
+  expect(activeDay(220)).toBeNull();
+
+  // The jsdom fixture uses the product's initial estimated group dimensions;
+  // real density/row geometry still needs the native browser acceptance.
+  const scrollTo = (offset: number) =>
+    act(() => {
+      list.scrollTop = offset;
+      list.dispatchEvent(new Event("scroll"));
+    });
+  const offset = (day: number) => day * (48 + 58) + Math.floor(day / 2) * 58;
+  scrollTo(offset(210));
+  const control = currentRow(210)?.querySelector<HTMLButtonElement>('[data-testid="task-open"]');
+  expect(control).toBeTruthy();
+  act(() => control!.focus());
+  scrollTo(0);
+  expect(document.activeElement).toBe(control);
+  expect(currentRow(210)?.querySelector('[data-testid="task-open"]')).toBe(control);
+  expect(activeDay(209)).not.toBeNull();
+  expect(activeDay(211)).not.toBeNull();
+  expect(activeDay(300)).toBeNull();
+
+  scrollTo(offset(210));
+  await click(heading(211)!);
+  expect(heading(211)?.getAttribute("aria-expanded")).toBe("false");
+  const controlled = document.getElementById(heading(211)!.getAttribute("aria-controls")!);
+  expect(controlled?.hidden).toBe(true);
+  expect(controlled?.hasAttribute("inert")).toBe(true);
+  act(() => heading(0)!.focus());
+  scrollTo(0);
+  expect(activeDay(211)).toBeNull();
+  scrollTo(offset(210));
+  expect(heading(211)?.getAttribute("aria-expanded")).toBe("false");
+  expect(heading(211)?.textContent).toContain("2");
+
+  await click(button("批量选择"));
+  await click(button("全选"));
+  expect(get("task-page-title").textContent).toBe("已选 673 项"); // 675 minus the two folded rows.
+  const checkbox = currentRow(210)?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  expect(checkbox?.checked).toBe(true);
+  await click(checkbox!);
+  expect(get("task-page-title").textContent).toBe("已选 672 项");
+  act(() => heading(0)!.focus());
+  scrollTo(0);
+  expect(activeDay(210)).toBeNull();
+  scrollTo(offset(210));
+  expect(currentRow(210)?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
+  expect(get("task-page-title").textContent).toBe("已选 672 项");
+  expect(list.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(60);
+});
+
+test("A19 小日期与同日长组混合仍由外层日期和内层任务各自限制装配", async () => {
+  const instant = (day: number) => new Date(Date.UTC(2026, 11, 1 - day, 3)).toISOString();
+  fixture.tasks = Array.from({ length: 180 }, (_, day) =>
+    Array.from({ length: day === 75 ? 600 : 1 }, (_, order) =>
+      makeTask(`mixed-${day}-${String(order).padStart(3, "0")}`, {
+        order,
+        status: "completed",
+        completedAt: instant(day),
+      }),
+    ),
+  ).flat();
+  // jsdom has no layout. Give the two real virtualizers a shared mock
+  // scrollport and the actual positioned date origin from the outer batch.
+  vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
+    let top = 0;
+    if (this.classList.contains("hu-virtual-row-groups")) {
+      const outer = this.closest<HTMLElement>(".tasks-completed-day-batch");
+      const scroll = this.closest<HTMLElement>(".tasks-scroll");
+      top = (outer ? Number.parseFloat(outer.style.insetBlockStart || "0") + 48 : 0) - (scroll?.scrollTop ?? 0);
+    }
+    const width = 1280;
+    return {
+      width,
+      height: 700,
+      top,
+      left: 0,
+      right: width,
+      bottom: top + 700,
+      x: 0,
+      y: top,
+      toJSON: () => ({}),
+    } as DOMRect;
+  });
+  vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+    return (this.classList.contains("hu-virtual-row-groups")
+      ? [this.getBoundingClientRect()]
+      : []) as unknown as DOMRectList;
+  });
+  render();
+  act(() => get("task-nav-completed").click());
+  await settle();
+  const list = host.querySelector<HTMLElement>('.tasks-views > [data-layer="active"] [data-testid="task-list"]')!;
+  const date = (day: number) => list.querySelector<HTMLElement>(`[data-group="done-${instant(day).slice(0, 10)}"]`);
+  expect(date(75)).toBeNull();
+  expect(list.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(36);
+  const scrollTo = (offset: number) =>
+    act(() => {
+      list.scrollTop = offset;
+      list.dispatchEvent(new Event("scroll"));
+    });
+  scrollTo(75 * (48 + 58));
+  const long = date(75);
+  expect(long).toBeTruthy();
+  expect(long!.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(36);
+  expect(long!.querySelector('[aria-posinset="1"]')?.getAttribute("aria-setsize")).toBe("600");
+  expect(long!.querySelector('[aria-posinset="600"]')?.getAttribute("aria-setsize")).toBe("600");
+  expect(long!.querySelector('[aria-posinset="301"]')).toBeNull();
+  scrollTo(75 * (48 + 58) + 48 + 300 * 58);
+  const control = long!.querySelector<HTMLButtonElement>('[aria-posinset="301"] [data-testid="task-open"]');
+  // The two nested windows share the same scrollport, not the origin.
+  expect(control).toBeTruthy();
+  act(() => control!.focus());
+  scrollTo(0);
+  expect(document.activeElement).toBe(control);
+  expect(date(75)).toBe(long);
+  expect(long!.querySelector('[aria-posinset="301"] [data-testid="task-open"]')).toBe(control);
+  expect(list.querySelectorAll('[data-testid="task-row"]').length).toBeLessThan(80);
+});
+
 test("已完成页按完成日分组，新到旧", () => {
   fixture.tasks = [
     makeTask("old", { status: "completed", completedAt: "2026-11-30T03:00:00Z" }),
