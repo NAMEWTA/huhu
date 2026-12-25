@@ -238,7 +238,7 @@ async function openChangesGraph() {
 
 // A20 structural step, independent of the behavior cases below.
 test("A20 提交图谱的读取与浏览生命周期由独立所有者承载", () => {
-  const source = readFileSync(new URL("../src/ui/HomecliModule.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new FileURL("../src/ui/HomecliModule.tsx", import.meta.url), "utf8");
   expect(source).not.toMatch(/\b(?:setGraphScope|setGraphBrowsing|graphReturn)\b/);
   expect(source).toContain("useWorkspaceGraphInspection");
 });
