@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
 
 // Link actual locked CodeMirror/Lezer and their transitive packages, not unused import strings.
 // These are the clipboard and preview-tab edges of these production components, not all Notes.
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} root
+ */
 export async function clipboardPreviewOwners(build, root) {
   const app = path.join(root, "src/vendor/open-knowledge/app/src");
   const dir = path.join(app, "editor");
@@ -31,6 +36,10 @@ export async function clipboardPreviewOwners(build, root) {
     "preview-tab-intent.ts",
   ];
   const known = new Set([...Object.values(input), ...domain.map((file) => path.join(dir, file))].filter(fs.existsSync));
+  /**
+   * @param {string} id
+   * @param {string | undefined} [importer]
+   */
   function internal(id, importer) {
     if (known.has(id)) return id;
     const base = id.startsWith("@/")
@@ -40,7 +49,9 @@ export async function clipboardPreviewOwners(build, root) {
         : undefined;
     if (base) return [base, base + ".ts", base + ".tsx"].find((f) => known.has(f));
   }
+  /** @param {string | undefined} id */
   const installed = (id) => typeof id === "string" && id.includes("/node_modules/.pnpm/");
+  /** @param {string} id */
   const cm = (id) => /^(?:@codemirror\/|@lezer\/)/u.test(id);
   const out = await build({
     root,
@@ -65,18 +76,23 @@ export async function clipboardPreviewOwners(build, root) {
       },
     },
   });
-  const chunks = (Array.isArray(out) ? out : [out]).flatMap((x) => x.output).filter((x) => x.type === "chunk");
+  const chunks = emittedOwnershipChunks(out);
   const by = new Map(chunks.map((c) => [c.fileName, c]));
+  /** @type {Record<string, { codemirror: string[], entry: boolean, imageListener: boolean, wysiwyg: boolean, sourceClipboard: boolean }>} */
   const results = {};
   for (const [key, entry] of Object.entries(input)) {
     const first = chunks.find((c) => c.facadeModuleId === entry);
     if (!first) throw new Error("Missing clipboard/preview entry " + key);
-    const seen = new Set(),
-      emitted = new Set(),
-      pkgs = new Set(),
-      stack = [first.fileName];
+    /** @type {Set<string>} */
+    const seen = new Set();
+    /** @type {Set<string>} */
+    const emitted = new Set();
+    /** @type {Set<string>} */
+    const pkgs = new Set();
+    const stack = [first.fileName];
     while (stack.length) {
       const id = stack.pop();
+      if (id === undefined) throw new Error("Missing queued clipboard/preview asset");
       if (seen.has(id)) continue;
       seen.add(id);
       const c = by.get(id);

@@ -1,5 +1,11 @@
 import path from "node:path";
+import { fixtureChunks, withoutQuery } from "./vite-fixture-output.mjs";
 
+/**
+ * @param {{build: typeof import("vite").build, editorRoot: string,
+ * compiler: import("vite").Plugin[], keyspace: import("vite").Plugin[],
+ * aliases: NonNullable<import("vite").UserConfig["resolve"]>["alias"]}} options
+ */
 export async function measureHostedCatalogEdges({ build, editorRoot, compiler, keyspace, aliases }) {
   const src = path.join(editorRoot, "src"),
     vendor = path.join(src, "vendor/open-knowledge");
@@ -17,6 +23,9 @@ export async function measureHostedCatalogEdges({ build, editorRoot, compiler, k
     "resolve-locale",
     "locales",
   ]);
+  /**
+   * @param {string} id
+   */
   const keep = (id) => {
     const f = id.replaceAll("\\", "/");
     if (
@@ -37,7 +46,7 @@ export async function measureHostedCatalogEdges({ build, editorRoot, compiler, k
     publicDir: false,
     logLevel: "silent",
     plugins: [...compiler, ...keyspace],
-    resolve: { alias: aliases },
+    resolve: aliases === undefined ? {} : { alias: aliases },
     build: {
       write: false,
       minify: true,
@@ -51,23 +60,33 @@ export async function measureHostedCatalogEdges({ build, editorRoot, compiler, k
       },
     },
   });
-  const chunks = (Array.isArray(result) ? result : [result]).flatMap((x) => x.output).filter((x) => x.type === "chunk");
+  const chunks = fixtureChunks(result);
   const by = new Map(chunks.map((c) => [c.fileName, c]));
+  /**
+   * @param {string} x
+   */
   const normalize = (x) => x.replaceAll("\\", "/");
+  /**
+   * @param {string} locale
+   */
   function dictionary(locale) {
     const expected = normalize(path.join(vendor, "app/src/locales", locale, "messages.po"));
-    const out = chunks.filter((c) => Object.keys(c.modules).some((id) => normalize(id.split("?")[0]) === expected));
-    if (out.length !== 1) throw new Error("expected a single real compiled dictionary for " + locale);
-    return out[0];
+    const out = chunks.filter((c) => Object.keys(c.modules).some((id) => normalize(withoutQuery(id)) === expected));
+    const [dictionary] = out;
+    if (out.length !== 1 || !dictionary) throw new Error("expected a single real compiled dictionary for " + locale);
+    return dictionary;
   }
   const en = dictionary("en"),
     zh = dictionary("zh-Hans");
   if (en === zh) throw new Error("both dictionaries shipped as one chunk");
+  /** @param {(typeof chunks)[number]} start */
   function files(start, all = false) {
-    const q = [start.fileName],
-      v = new Set();
+    const q = [start.fileName];
+    /** @type {Set<string>} */
+    const v = new Set();
     while (q.length) {
       const f = q.pop();
+      if (f === undefined) throw new Error("Missing queued hosted catalog asset");
       if (v.has(f)) continue;
       v.add(f);
       const c = by.get(f);

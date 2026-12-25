@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
 
 // Trace emitted ESM imports, not a text search. Other application features are external here:
 // Raw MDX, JSX property controls and other vendor entries have their own CodeMirror budgets.
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} editorRoot
+ */
 export async function measureSourceOverlayOwnership(build, editorRoot) {
   const dir = path.join(editorRoot, "src/rich");
   const names = [
@@ -25,6 +30,10 @@ export async function measureSourceOverlayOwnership(build, editorRoot) {
     passages: "remembered-passages.ts",
     directSource: "SourceEditorFrame.tsx",
   };
+  /**
+   * @param {string} id
+   * @param {string | undefined} [importer]
+   */
   const match = (id, importer) => {
     if (sources.includes(id)) return id;
     if (!id.startsWith(".") || !importer) return;
@@ -62,15 +71,21 @@ export async function measureSourceOverlayOwnership(build, editorRoot) {
       },
     },
   });
-  const chunks = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output).filter((o) => o.type === "chunk");
+  const chunks = emittedOwnershipChunks(result);
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  /**
+   * @param {string} entry
+   * @param {boolean} includeDynamic
+   */
   function runtime(entry, includeDynamic) {
     const first = chunks.find((c) => c.facadeModuleId === entry);
     if (!first) throw new Error("Missing emitted source overlay entry");
     const queue = [first.fileName];
+    /** @type {Set<string>} */
     const seen = new Set();
     while (queue.length) {
       const id = queue.pop();
+      if (id === undefined) throw new Error("Missing queued source-overlay asset");
       if (seen.has(id)) continue;
       seen.add(id);
       const c = byName.get(id);

@@ -4,6 +4,7 @@ import { gzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { fixtureChunks, withoutQuery } from "./vite-fixture-output.mjs";
 
 const observe = `
 import { createHash } from "node:crypto";
@@ -23,6 +24,11 @@ if (profile === "cold-zh-en" || profile === "cold-en-zh") {
 process.stdout.write(JSON.stringify({first,steps}));
 `;
 
+/**
+ * @param {{build: typeof import("vite").build, root: string, editorRoot: string,
+ * compiler: import("vite").Plugin[], keyspace: import("vite").Plugin[],
+ * aliases: NonNullable<import("vite").UserConfig["resolve"]>["alias"], tempParent?: string}} options
+ */
 export async function compareHostedCatalogRuntime({
   build,
   root,
@@ -35,6 +41,10 @@ export async function compareHostedCatalogRuntime({
   const temp = mkdtempSync(join(tempParent, "huhu-hosted-i18n-"));
   try {
     const legacyBase = resolve(editorRoot, "src/vendor/open-knowledge/app/src/lib");
+    /**
+     * @param {string} name
+     * @param {string} code
+     */
     const probe = (name, code) => {
       const f = join(temp, name + ".mjs");
       writeFileSync(f, code);
@@ -47,8 +57,11 @@ export async function compareHostedCatalogRuntime({
       ),
       hosted: probe("hosted-probe", 'export { i18n, dynamicActivate } from "#huhu-editor-locale";'),
     };
-    const report = {};
-    for (const [name, input] of Object.entries(entries)) {
+    /**
+     * @param {string} name
+     * @param {string} input
+     */
+    async function one(name, input) {
       const outDir = join(temp, name);
       const result = await build({
         root,
@@ -58,7 +71,7 @@ export async function compareHostedCatalogRuntime({
         logLevel: "silent",
         cacheDir: join(temp, "vite-cache-" + name),
         plugins: [...compiler, ...keyspace],
-        resolve: { alias: aliases },
+        resolve: aliases === undefined ? {} : { alias: aliases },
         build: {
           outDir,
           emptyOutDir: false,
@@ -73,30 +86,35 @@ export async function compareHostedCatalogRuntime({
           },
         },
       });
-      const chunks = (Array.isArray(result) ? result : [result])
-        .flatMap((x) => x.output)
-        .filter((x) => x.type === "chunk");
+      const chunks = fixtureChunks(result);
       const by = new Map(chunks.map((c) => [c.fileName, c]));
       const entry = chunks.find((x) => x.isEntry);
+      /**
+       * @param {string} locale
+       */
       function find(locale) {
         const path = resolve(editorRoot, "src/vendor/open-knowledge/app/src/locales", locale, "messages.po").replaceAll(
           "\\",
           "/",
         );
         const set = chunks.filter((c) =>
-          Object.keys(c.modules).some((id) => id.split("?")[0].replaceAll("\\", "/") === path),
+          Object.keys(c.modules).some((id) => withoutQuery(id).replaceAll("\\", "/") === path),
         );
-        if (set.length !== 1) throw new Error("missing or duplicated real dictionary: " + locale);
-        return set[0];
+        const [dictionary] = set;
+        if (set.length !== 1 || !dictionary) throw new Error("missing or duplicated real dictionary: " + locale);
+        return dictionary;
       }
       const en = find("en"),
         zh = find("zh-Hans");
       if (!entry || en === zh) throw new Error("missing entry or merged language catalogs");
+      /** @param {Array<(typeof chunks)[number]>} items */
       function closure(items) {
-        const set = new Set(),
-          stack = items.map((c) => c.fileName);
+        /** @type {Set<string>} */
+        const set = new Set();
+        const stack = items.map((c) => c.fileName);
         while (stack.length) {
           const id = stack.pop();
+          if (id === undefined) throw Error("Missing queued hosted locale asset");
           if (set.has(id)) continue;
           set.add(id);
           const c = by.get(id);
@@ -105,7 +123,12 @@ export async function compareHostedCatalogRuntime({
         }
         return set;
       }
-      const bytes = (set) => [...set].reduce((v, id) => v + gzipSync(by.get(id).code, { level: 9 }).byteLength, 0);
+      /** @param {Iterable<string>} set */
+      const bytes = (set) => [...set].reduce((v, id) => {
+        const chunk = by.get(id);
+        if (!chunk) throw Error("missing emitted import");
+        return v + gzipSync(chunk.code, { level: 9 }).byteLength;
+      }, 0);
       const scenarios = Object.fromEntries(
         ["normal", "cold-zh-en", "cold-en-zh"].map((profile) => [
           profile,
@@ -118,7 +141,7 @@ export async function compareHostedCatalogRuntime({
           ),
         ]),
       );
-      report[name] = {
+      return {
         initial: bytes(closure([entry])),
         selectedEnglish: bytes(closure([entry, en])),
         selectedChinese: bytes(closure([entry, zh])),
@@ -127,7 +150,7 @@ export async function compareHostedCatalogRuntime({
         scenarios,
       };
     }
-    return report;
+    return { legacy: await one("legacy", entries.legacy), hosted: await one("hosted", entries.hosted) };
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }

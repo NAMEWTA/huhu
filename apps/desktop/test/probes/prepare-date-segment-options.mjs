@@ -5,15 +5,19 @@ import path from "node:path";
 
 if (process.argv.length !== 4)
   throw new Error("Usage: node prepare-date-segment-options.mjs <apps/desktop> <new diagnostic directory>");
-const source = path.resolve(process.argv[2]);
-const directory = path.resolve(process.argv[3]);
+const [, , sourceArg, directoryArg] = process.argv;
+if (sourceArg === undefined || directoryArg === undefined) throw new Error("Missing diagnostic directory arguments");
+const source = path.resolve(sourceArg);
+const directory = path.resolve(directoryArg);
 const assets = "out/renderer/assets";
 const hook = "() => state.dateFormatter.resolvedOptions(), [state.dateFormatter]";
 const files = readdirSync(path.join(source, assets)).filter(
   (name) => name.endsWith(".js") && readFileSync(path.join(source, assets, name), "utf8").includes(hook),
 );
 if (files.length !== 1) throw new Error("Expected one production useDateSegment chunk; found " + files.join(", "));
-const chunk = path.join(assets, files[0]);
+const [chunkFile] = files;
+if (chunkFile === undefined) throw new Error("Missing unique production useDateSegment chunk");
+const chunk = path.join(assets, chunkFile);
 const original = readFileSync(path.join(source, chunk), "utf8");
 if (original.split(hook).length !== 2) throw new Error("Expected a unique segment memo");
 const replacement = `() => {

@@ -3,13 +3,16 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
+/** @param {boolean} suppress */
 async function configureSpanSelectors(suppress) {
   const selectors = [
     ".shell-recent-note > div:last-child > span",
     ".shell-recent-note > div:last-child > span:last-child",
     ".notes-document-status .row:last-child > span",
   ];
+  /** @type {Set<string>} */
   const found = new Set();
+  /** @param {CSSRuleList} rules */
   function visit(rules) {
     for (const rule of rules) {
       if (rule instanceof CSSStyleRule && selectors.includes(rule.selectorText)) {
@@ -20,6 +23,7 @@ async function configureSpanSelectors(suppress) {
         // editor DOM operations, and button invalidation set remain in place.
         rule.selectorText = suppress ? selector.replace("> span", "> .ux12-absent-span-subject") : selector;
       } else if ("cssRules" in rule) {
+        if (!(rule.cssRules instanceof CSSRuleList)) throw new Error("Expected native CSSRuleList");
         visit(rule.cssRules);
       }
     }
@@ -32,24 +36,79 @@ async function configureSpanSelectors(suppress) {
   return { selectors: [...found], rootLastChild: document.querySelector("#root")?.matches(":last-child") };
 }
 
+/** @param {unknown} value @returns {value is Record<string,unknown>} */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** @param {unknown} value @returns {number | undefined} */
+function numeric(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/** @typedef {{name:string,pid:number|undefined,tid:number|undefined,ts:number|undefined,dur:number|undefined,args:Record<string,unknown>|undefined,data:Record<string,unknown>|undefined}} TraceEvent */
+/** @param {unknown} value @returns {TraceEvent} */
+function traceEvent(value) {
+  if (!isRecord(value) || typeof value.name !== "string") throw new Error("Invalid real trace event");
+  const args = isRecord(value.args) ? value.args : undefined;
+  return {
+    name: value.name,
+    pid: numeric(value.pid),
+    tid: numeric(value.tid),
+    ts: numeric(value.ts),
+    dur: numeric(value.dur),
+    args,
+    data: args && isRecord(args.data) ? args.data : undefined,
+  };
+}
+
+/** @param {TraceEvent} event */
+function requiredData(event) {
+  if (!event.data) throw new Error("Missing real style invalidation payload");
+  return event.data;
+}
+
+/** @param {unknown} value @param {unknown} id */
+function hasInvalidation(value, id) {
+  if (value == null) return false;
+  if (!Array.isArray(value)) throw new Error("Invalid real invalidation list");
+  return value.some((entry) => isRecord(entry) && entry.id === id);
+}
+
+/** @param {string} directory */
 function summarize(directory) {
-  const { traceEvents } = JSON.parse(readFileSync(join(directory, "trace.json"), "utf8"));
-  const actions = JSON.parse(readFileSync(join(directory, "actions.json"), "utf8"));
+  /** @type {unknown} */
+  const trace = JSON.parse(readFileSync(join(directory, "trace.json"), "utf8"));
+  /** @type {unknown} */
+  const rawActions = JSON.parse(readFileSync(join(directory, "actions.json"), "utf8"));
+  if (!isRecord(trace) || !Array.isArray(trace.traceEvents) || !Array.isArray(rawActions))
+    throw new Error("Missing real trace/actions arrays");
+  const traceEvents = trace.traceEvents.map(traceEvent);
+  const actions = rawActions.map((value) => {
+    if (!isRecord(value) || typeof value.mark !== "string" || typeof value.feedbackMs !== "number" || !Number.isFinite(value.feedbackMs))
+      throw new Error("Invalid recorded input feedback action");
+    return { mark: value.mark, feedbackMs: value.feedbackMs };
+  });
   const marks = new Map(
     traceEvents.filter((event) => event.name.endsWith(":input")).map((event) => [event.name, event]),
   );
-  const rootSchedules = traceEvents.filter(
-    ({ name, args }) =>
-      name === "ScheduleStyleInvalidationTracking" &&
-      args.data?.nodeName === "DIV id='root'" &&
-      args.data.changedPseudo === "last-child" &&
-      args.data.stackTrace?.[0]?.functionName === "createLintTooltip",
-  );
+  const rootSchedules = traceEvents.filter((event) => {
+    if (event.name !== "ScheduleStyleInvalidationTracking") return false;
+    if (!event.args) throw new Error("Missing style scheduling arguments");
+    const data = event.data;
+    const top = data && Array.isArray(data.stackTrace) ? data.stackTrace[0] : undefined;
+    return data?.nodeName === "DIV id='root'" &&
+      data.changedPseudo === "last-child" &&
+      isRecord(top) && top.functionName === "createLintTooltip";
+  });
   const windows = actions.map(({ mark, feedbackMs }) => {
     const input = marks.get(mark + ":input");
-    if (!input) throw new Error("Missing input mark: " + mark);
+    if (!input || input.pid === undefined || input.tid === undefined || input.ts === undefined)
+      throw new Error("Missing input mark: " + mark);
+    const [, action] = mark.split(":");
+    if (action === undefined) throw new Error("Missing action identity: " + mark);
     return {
-      action: mark.split(":")[1],
+      action,
       pid: input.pid,
       tid: input.tid,
       start: input.ts,
@@ -58,52 +117,67 @@ function summarize(directory) {
   });
   const batches = [];
   for (const root of rootSchedules) {
-    const set = root.args.data.invalidationSet;
-    const thread = traceEvents.filter((e) => e.pid === root.pid && e.tid === root.tid);
-    const pending = thread.find(
-      (e) =>
-        e.ts >= root.ts &&
-        e.name === "StyleInvalidatorInvalidationTracking" &&
-        e.args.data.reason === "Element has pending invalidation list" &&
-        e.args.data.nodeId === root.args.data.nodeId &&
-        e.args.data.invalidationList?.some((entry) => entry.id === set),
-    );
+    const { pid, tid, ts: rootTs } = root;
+    if (pid === undefined || tid === undefined || rootTs === undefined)
+      throw new Error("Missing real scheduling coordinates");
+    const data = requiredData(root);
+    const set = data.invalidationSet;
+    if (typeof set !== "string" && typeof set !== "number") throw new Error("Missing actual invalidation set identity");
+    const thread = traceEvents.filter((event) => event.pid === pid && event.tid === tid);
+    const pending = thread.find((event) => {
+      if (event.ts === undefined || event.ts < rootTs || event.name !== "StyleInvalidatorInvalidationTracking")
+        return false;
+      const current = requiredData(event);
+      return current.reason === "Element has pending invalidation list" &&
+        current.nodeId === data.nodeId &&
+        hasInvalidation(current.invalidationList, set);
+    });
     if (!pending) continue;
-    const layout = thread.find((e) => e.name === "UpdateLayoutTree" && e.ts <= pending.ts && pending.ts < e.ts + e.dur);
-    if (!layout) throw new Error("Missing enclosing style update");
+    const pendingTs = pending.ts;
+    if (pendingTs === undefined) throw new Error("Missing pending style invalidation timestamp");
+    const layout = thread.find((event) => event.name === "UpdateLayoutTree" && event.ts !== undefined &&
+      event.dur !== undefined && event.ts <= pendingTs && pendingTs < event.ts + event.dur);
+    if (!layout || layout.ts === undefined || layout.dur === undefined) throw new Error("Missing enclosing style update");
+    /** @type {Record<string,number>} */
     const counts = {};
+    /** @type {Record<string,number>} */
     const withinFeedback = {};
     for (const event of thread) {
       if (
-        event.ts < pending.ts ||
+        event.ts === undefined ||
+        event.ts < pendingTs ||
         event.ts >= layout.ts + layout.dur ||
         event.name !== "StyleInvalidatorInvalidationTracking"
-      )
-        continue;
-      const data = event.args.data;
+      ) continue;
+      const current = requiredData(event);
       if (
-        data.reason !== "Invalidation set matched tagName" ||
-        !data.invalidationList?.some((entry) => entry.id === set)
-      )
-        continue;
-      counts[data.selectorPart] = (counts[data.selectorPart] ?? 0) + 1;
+        current.reason !== "Invalidation set matched tagName" ||
+        !hasInvalidation(current.invalidationList, set)
+      ) continue;
+      const selectorPart = current.selectorPart;
+      if (typeof selectorPart !== "string") throw new Error("Missing actual invalidated selector part");
+      counts[selectorPart] = (counts[selectorPart] ?? 0) + 1;
       for (const window of windows) {
         if (window.pid === event.pid && window.tid === event.tid && event.ts >= window.start && event.ts < window.end)
           withinFeedback[window.action] = (withinFeedback[window.action] ?? 0) + 1;
       }
     }
-    batches.push({ scheduleUs: root.ts, pendingUs: pending.ts, updateMs: layout.dur / 1000, counts, withinFeedback });
+    batches.push({ scheduleUs: rootTs, pendingUs: pendingTs, updateMs: layout.dur / 1000, counts, withinFeedback });
   }
   console.log(JSON.stringify({ rootSchedules: rootSchedules.length, batches }, null, 2));
 }
 
 if (process.argv[2] === "--summary") {
-  summarize(resolve(process.argv[3]));
+  const target = process.argv[3];
+  if (target === undefined) throw new Error("Missing diagnostic summary directory");
+  summarize(resolve(target));
   process.exit(0);
 }
 
-const source = resolve(process.argv[2]);
-const destination = resolve(process.argv[3]);
+const [, , sourceArg, destinationArg] = process.argv;
+if (sourceArg === undefined || destinationArg === undefined) throw new Error("Missing diagnostic source/destination");
+const source = resolve(sourceArg);
+const destination = resolve(destinationArg);
 if (dirname(source) !== dirname(destination))
   throw new Error("Use sibling directories so the recorded probe imports still resolve");
 const file = "task-profile.spec.ts";

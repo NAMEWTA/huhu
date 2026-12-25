@@ -1,5 +1,10 @@
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
 
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} editorRoot
+ */
 export async function measureSourceViewOwnership(build, editorRoot) {
   const src = path.join(editorRoot, "src");
   const rich = path.join(src, "rich/RichMarkdownEditor.tsx");
@@ -49,24 +54,35 @@ export async function measureSourceViewOwnership(build, editorRoot) {
       },
     },
   });
-  const chunks = (Array.isArray(graph) ? graph : [graph]).flatMap((x) => x.output).filter((x) => x.type === "chunk");
+  const chunks = emittedOwnershipChunks(graph);
   const by = new Map(chunks.map((c) => [c.fileName, c]));
-  const same = (a, b) => a?.split("?")[0].replaceAll("\\", "/") === b.replaceAll("\\", "/");
+  /**
+   * @param {string | null | undefined} a
+   * @param {string} b
+   */
+  const same = (a, b) => a?.replace(/\?[\s\S]*$/u, "").replaceAll("\\", "/") === b.replaceAll("\\", "/");
   const actual = chunks.filter((c) => Object.keys(c.modules).some((id) => same(id, heavy)));
-  if (actual.length !== 1) throw new Error("expected one actual Markdown SourceEditor");
+  const [sourceChunk] = actual;
+  if (actual.length !== 1 || sourceChunk === undefined) throw new Error("expected one actual Markdown SourceEditor");
+  /**
+   * @param {string} root
+   * @param {boolean} dynamic
+   */
   function seen(root, dynamic) {
     const first = chunks.find((c) => same(c.facadeModuleId, root));
     if (!first) throw new Error("missing real editor entry");
-    const q = [first.fileName],
-      visited = new Set();
+    const q = [first.fileName];
+    /** @type {Set<string>} */
+    const visited = new Set();
     while (q.length) {
       const key = q.pop();
+      if (key === undefined) throw new Error("Missing queued SourceEditor asset");
       if (visited.has(key)) continue;
       visited.add(key);
       const c = by.get(key);
       if (c) q.push(...c.imports, ...(dynamic ? c.dynamicImports : []));
     }
-    return visited.has(actual[0].fileName);
+    return visited.has(sourceChunk.fileName);
   }
   return Object.fromEntries(
     Object.entries({ rich, direct }).map(([k, v]) => [k, { eager: seen(v, false), reachable: seen(v, true) }]),
