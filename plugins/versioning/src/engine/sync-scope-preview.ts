@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { z } from "zod";
 import {
   MCP_PORTABLE_SYNC_PATH,
   SyncScopePreviewSchema,
@@ -11,6 +10,7 @@ import {
 } from "../shared/sync-scope.js";
 import { httpTarget, isPlainSyncRemote, toolRemote } from "./remote-auth.js";
 import type { GitRunner } from "./git.js";
+import { ledgerKind, portableDeclaration } from "./sync-scope-paths.js";
 
 // The owning plugins supply only validated path membership or the strict
 // portable declaration. Raw MCP configuration/ledger contents never cross
@@ -25,31 +25,13 @@ export interface SyncScopeSources {
     attachmentPaths: readonly string[];
     projectedPaths: readonly string[];
   } | null>;
+  captureLedger?(
+    includeAttachments: boolean,
+    expectedRevision: string,
+    paths: readonly string[],
+    signal: AbortSignal,
+  ): Promise<ReadonlyMap<string, Uint8Array> | null>;
   mcp(signal: AbortSignal): Promise<{ document: unknown; rejectedCount: number } | null>;
-}
-const portableDeclaration = z.strictObject({
-  format: z.literal(1),
-  sources: z
-    .array(
-      z.strictObject({
-        namespace: z
-          .string()
-          .max(32)
-          .regex(/^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/u),
-        transport: z.enum(["stdio", "streamable-http", "sse"]),
-      }),
-    )
-    .max(32),
-});
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-type LedgerKind = "ledger-records" | "ledger-attachments";
-function ledgerKind(file: string): LedgerKind | null {
-  if (file === ".huhu/ledger/books.json") return "ledger-records";
-  const parts = file.split("/");
-  if (parts[0] !== ".huhu" || parts[1] !== "ledger" || parts[2] !== "books" || !uuid.test(parts[3] ?? "")) return null;
-  if (parts.length === 5 && parts[4] === "state.json") return "ledger-records";
-  if (parts.length === 6 && parts[4] === "attachments" && uuid.test(parts[5] ?? "")) return "ledger-attachments";
-  return null;
 }
 function sensitive(file: string) {
   const lower = file.toLowerCase();

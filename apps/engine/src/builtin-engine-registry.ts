@@ -497,6 +497,26 @@ export const builtinEngineRegistry = {
                 };
               });
             },
+            async captureLedger(includeAttachments, expectedRevision, paths, signal) {
+              if (!plugins.isEnabled("ledger") || paths.length > 20_000 || new Set(paths).size !== paths.length)
+                return null;
+              return ledger.withLedgerSnapshot(vault.files, () => {
+                signal.throwIfAborted();
+                const selection = ledger.ledgerPackageSelection(vault.files, includeAttachments);
+                if (selection.revision !== expectedRevision) return null;
+                const bytes = new Map<string, Uint8Array>();
+                let total = 0;
+                for (const relative of paths) {
+                  signal.throwIfAborted();
+                  const content = selection.readSnapshotFile(relative);
+                  total += content.byteLength;
+                  if (total > 64 * 1024 * 1024) return null;
+                  bytes.set(relative, content);
+                }
+                signal.throwIfAborted();
+                return plugins.isEnabled("ledger") ? bytes : null;
+              });
+            },
             async mcp(signal) {
               signal.throwIfAborted();
               if (!plugins.isEnabled("mcp")) return null;

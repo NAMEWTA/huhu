@@ -346,6 +346,15 @@ export function ledgerPackageSelection(files: VaultFiles, includeAttachments = t
     paths: [...expected.keys()].sort(),
     attachmentPaths: [...knownAttachmentPaths].sort(),
     computedFiles,
+    // Access only the already validated snapshot selection. When attachments
+    // are detached, the projected bytes (never the raw state) are returned.
+    readSnapshotFile(relative: string): Buffer {
+      const expectedHash = expected.get(relative);
+      if (!expectedHash) throw invalid("此文件不在已选账本快照中");
+      const bytes = computedFiles.get(relative) ?? files.read(relative)?.bytes;
+      if (!bytes || digest(bytes) !== expectedHash) throw invalid("账本快照已变化，请重新预览");
+      return Buffer.from(bytes);
+    },
     includeFile(relative: string) {
       return !ledgerEntry(relative) || expected.has(relative);
     },
