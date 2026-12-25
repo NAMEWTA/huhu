@@ -16,6 +16,7 @@ import { FileText, GitBranch, Search } from "lucide-react";
 import { createPlanIntentId, queryKey, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useApprovedGitMutation, type GitReadback } from "./approved-unstage.js";
+import { approvedCommitStatus, isStaged, isUnmerged, type CommitReview } from "./git-commit-approval.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { t } from "./i18n.js";
@@ -33,46 +34,8 @@ type IndexTransition = {
   intentKey?: string;
   listFilter?: string;
 };
-const isStaged = (file: GitFile) => file.index !== " " && file.index !== "?";
 const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?";
-const unmergedStatuses = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
-const isUnmerged = (file: GitFile) => unmergedStatuses.has(file.index + file.worktree);
-
-function stagedIdentity(status: GitStatus) {
-  return JSON.stringify([
-    status.branch,
-    status.workbenchRepository,
-    status.files.filter(isStaged).map(({ path, from, index }) => [path, from, index]),
-  ]);
-}
-
-type CommitApproval = { expected: WorkbenchRepositoryBaseline; paths: string[]; pin: string };
-type CommitReview = CommitApproval & { message: string; intentKey: string };
 const commitDrafts = new WeakMap<ReturnType<typeof useEngine>, { message: string; intentKey?: string }>();
-function approvedCommitStatus(status: GitStatus | undefined): CommitApproval | null {
-  const expected = status?.workbenchRepository;
-  if (
-    !status?.isRepo ||
-    !expected?.index ||
-    !expected.head ||
-    !status.branch ||
-    expected.symbolicRef !== "refs/heads/" + status.branch ||
-    !/^[0-9a-f]{64}$/u.test(expected.id) ||
-    !/^[0-9a-f]{64}$/u.test(expected.index) ||
-    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(expected.head) ||
-    status.files.some(isUnmerged)
-  )
-    return null;
-  const files = status.files.filter(isStaged).map((file) => ({ ...file }));
-  if (files.some((file) => file.index === "R" && !file.from)) return null;
-  // Native --no-renames staged names include both sides of a rename.
-  // Search/layout never changes this complete approved collection.
-  const paths = [
-    ...new Set(files.flatMap((file) => (file.index === "R" && file.from ? [file.from, file.path] : [file.path]))),
-  ].sort();
-  if (!paths.length || paths.length > 10000) return null;
-  return { expected: { ...expected }, paths, pin: stagedIdentity(status) };
-}
 
 export function GitPage({
   writable,
@@ -164,8 +127,10 @@ export function GitPage({
   const mutation = useApprovedGitMutation(engine, active, refreshGit);
   const receipt = mutation.value;
   const checking = receipt.phase === "sending" && receipt.target.kind === "commit";
-  const currentApproval =
-    status.isSuccess && !status.isError && !status.isFetching ? approvedCommitStatus(status.data) : null;
+  // A previously verified staged set keeps a keyboard target during an ordinary
+  // refetch, but only the current settled read can ever open the review.
+  const knownApproval = status.isSuccess && !status.isError ? approvedCommitStatus(status.data) : null;
+  const currentApproval = status.isFetching ? null : knownApproval;
   useLayoutEffect(() => {
     if (!active || receipt.phase === "idle" || receipt.target.kind !== "commit") return;
     const draft = commitDrafts.get(engine);
@@ -215,6 +180,7 @@ export function GitPage({
   }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
   const unmerged = files.some(isUnmerged);
   const blocked = !active || !writable || unmerged || pending !== null || mutation.blocked;
+  const waitingCommitApproval = !blocked && !!msg.trim() && status.isFetching && !!knownApproval;
   const stale =
     confirmation &&
     (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
@@ -713,6 +679,8 @@ export function GitPage({
                     <p role="status" className="muted small">
                       暂存基线尚未核验，仍可浏览文件；请刷新后再核对提交。
                     </p>
+                  ) : waitingCommitApproval ? (
+                    <p role="status" className="muted small">正在重新核对暂存基线；完成后可继续提交。</p>
                   ) : null}
                   <form
                     className="version-sidebar-actions"
@@ -738,7 +706,9 @@ export function GitPage({
                       ref={commitTrigger}
                       type="submit"
                       variant="primary"
-                      disabled={!msg.trim() || blocked || !currentApproval}
+                      disabled={!msg.trim() || blocked || (!currentApproval && !waitingCommitApproval)}
+                      aria-disabled={waitingCommitApproval || undefined}
+                      aria-busy={waitingCommitApproval || undefined}
                     >
                       {t.git.commit}
                     </Button>
