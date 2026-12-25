@@ -1,3 +1,4 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "../components/workspace-separators.css" layer(components);
 @import "../components/workspace-page-content.css" layer(components);
