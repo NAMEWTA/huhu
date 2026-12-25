@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Dialog, CopyFeedbackButton } from "@huhu/ui";
 import { host, useEngine } from "@huhu/workbench";
 
@@ -23,13 +23,18 @@ const wording = {
 export function HcRuntimeStatus({
   desktop,
   compact = false,
+  autoPrepare = false,
   onReady,
 }: {
   desktop: boolean;
   compact?: boolean;
+  /** Automatic preparation is a caller-authorized action, not a condition for showing manual recovery controls. */
+  autoPrepare?: boolean;
   onReady?(): void;
 }) {
   const engine = useEngine();
+  const connection = engine.connectionGeneration;
+  const attempted = useRef<{ engine: typeof engine; connection: typeof connection } | undefined>(undefined);
   const [status, setStatus] = useState<Status>();
   const [error, setError] = useState<string>();
   const [confirm, setConfirm] = useState<"update" | "restart">();
@@ -43,6 +48,9 @@ export function HcRuntimeStatus({
   );
   const run = useCallback(
     async (intent: "prepare" | "cancel" | "update" | "coreRestart") => {
+      // An explicit user prepare/cancel also settles the automatic intent for
+      // this active compact visit. A later read must not undo that choice.
+      if (compact && (intent === "prepare" || intent === "cancel")) attempted.current = { engine, connection };
       setError(undefined);
       if (intent !== "cancel") setBusy(true);
       try {
@@ -54,12 +62,18 @@ export function HcRuntimeStatus({
         if (intent !== "cancel") setBusy(false);
       }
     },
-    [engine, refresh],
+    [compact, connection, engine, refresh],
   );
 
   useEffect(() => {
-    if (desktop && compact) void run("prepare");
-  }, [compact, desktop, run]);
+    if (!desktop || !compact) {
+      attempted.current = undefined;
+      return;
+    }
+    const past = attempted.current;
+    if (!autoPrepare || (past?.engine === engine && past.connection === connection)) return;
+    void run("prepare");
+  }, [autoPrepare, compact, connection, desktop, engine, run]);
   useEffect(() => {
     const controller = new AbortController();
     let pending = false;

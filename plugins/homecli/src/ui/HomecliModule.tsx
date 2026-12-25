@@ -384,6 +384,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const detected = useCapability<Detected[]>("homecli.runtime.catalog.detect", {});
   const agentSettings = useCapability<{ settings: AgentSettingsFile }>("homecli.runtime.settings.get", {});
   const core = useCapability<{ state: string; version: string | null }>("homecli.runtime.coreStatus", {});
+  const autoPrepareCore =
+    !restoring &&
+    !taskSpace &&
+    !spaceId?.startsWith("space-task") &&
+    core.isSuccess &&
+    !core.isFetching &&
+    !core.isError &&
+    (core.data?.state === "idle" || core.data?.state === "unavailable");
   const refresh = () =>
     qc.invalidateQueries({
       predicate: (q) => q.queryKey[0] === engine.vaultId && String(q.queryKey[1]).startsWith("homecli."),
@@ -3084,7 +3092,12 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                 </div>
               ) : (
                 <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
-                  <HcRuntimeStatus desktop={desktop && workspaceActive} compact onReady={onCoreReady} />
+                  <HcRuntimeStatus
+                    desktop={desktop && workspaceActive}
+                    compact
+                    autoPrepare={autoPrepareCore}
+                    onReady={onCoreReady}
+                  />
                   {presetStatus ? <p role="status">{presetStatus}</p> : null}
                   {space ? (
                     <SpaceDirectoryNotice
