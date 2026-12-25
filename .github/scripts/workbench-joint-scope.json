@@ -1,0 +1,817 @@
+{
+  "status": "BOUND-REVIEWED",
+  "qualityInventoryReviewed": true,
+  "qualificationOnly": true,
+  "productSource": "c63e6204d6f1df169d263eb97dc3bd438d88f520",
+  "productTree": "21a2134c8b32c07b93fa76251f1bd9cf53df5a61",
+  "productParents": [
+    "4914913065c33dd62c4ec312fe75b7981311c430",
+    "6d6b83d0e1efe2395140c510a399e2eebc4d4b74"
+  ],
+  "bindingReceipts": {
+    "priorSource": "1cdf130c3d86d90e32a695ecdccecabfe96d831481b33a27b09f9617093f2b03",
+    "priorCensus": "3d2102a5d456b808572a034101a46db3cc7c9fb494e07a353a37caad0ac1fdb0",
+    "currentSourceCensus": "a8a92198306115314931b5e8c431846e103d1aa2a2a3524448a64d2aeaecc6ae"
+  },
+  "r13ControllerSource": "d4a3b36e2ee98f34d90d479a40f03bc26663dac4",
+  "old": {
+    "source": "1662e6dc6a2294a75789436cd0beef83f20897ec",
+    "tree": "d80f30a797471a9e9e59d6aecd890e596213c8ab",
+    "config": "packages/editor/tsconfig.host.json",
+    "oldConfig": {
+      "blob": "f9f4730e9b1ef0715133811057acd15e17ec57f3",
+      "sha256": "f50c6be66ecb31cc2e4ed456bf89febcceaadff47ca9ce076e572fe0c7c88150",
+      "bytes": 1402
+    },
+    "oldTest": {
+      "blob": "e367ddeaed44ae95ac49011720fd654abcd1735b",
+      "sha256": "d1b8896ecb6f426a5d98e985fc58f4977e6751ecfe309f62930abc0ff4727a28",
+      "bytes": 13830
+    },
+    "target": "the editor Find public declaration and its separately resolved implementation are both direct strict roots"
+  },
+  "expected": {
+    "tracked": 11668,
+    "firstParty": 3469,
+    "upstream": 545,
+    "firstPartyListSHA256": "659ee538c73a97d78a7c2affc269f341a032974d17b06f03c12acfb6879e7d06",
+    "upstreamListSHA256": "bdf49ce6b599dca4a1246d6723202bc971cee09c8faef843e5be98cd8ee63fb2",
+    "regularCount": 28,
+    "supplementalCount": 21,
+    "distinctCount": 49,
+    "ordinaryCallersCount": 26,
+    "controls": 15,
+    "oldControl": 1
+  },
+  "projectConfigs": {
+    "apps/cli/tsconfig.json": {
+      "blob": "0fafe97588f631aa8ff39ce176df4f25c2c2b8a4",
+      "sha256": "c3ee347da70f054536e43a09b4feca56542ad4dc60121df8826d647fa59fea9d",
+      "bytes": 98
+    },
+    "apps/desktop/tsconfig.json": {
+      "blob": "a2ac350abfe156ca9cc1083bcc7b490712e86546",
+      "sha256": "040b21fb1a6ff377632b9fa7229619ef0a862ee0fe89bf0d9640e4fea013adb4",
+      "bytes": 199
+    },
+    "apps/engine/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70
+    },
+    "apps/server/tsconfig.json": {
+      "blob": "173b1b9d062182ce2560a933e5ba1244afe54693",
+      "sha256": "20f6d3879ab6ff2c0526efcb28e37311c0e895286dd0293f949b12547718293d",
+      "bytes": 162
+    },
+    "apps/web/tsconfig.json": {
+      "blob": "76d6287291abd9d39732d1ea9215d9b8aca0ab44",
+      "sha256": "64442e21adfd5d5199557793c7edaaacdd0f744dee7a6228e7ba9f81eb2a151b",
+      "bytes": 213
+    },
+    "packages/contracts/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70
+    },
+    "packages/editor/tsconfig.host.json": {
+      "blob": "5437b749541fc7c5b513e0c7d81172467dd64e6a",
+      "sha256": "65fae81e755f0a46c7bfcf46bd7c305ece4de982058daecc86f7b2544685bc23",
+      "bytes": 1453
+    },
+    "packages/editor/tsconfig.json": {
+      "blob": "b12274ceb3db47ccdda078d4302bf183745a1e07",
+      "sha256": "e8ed942adb3f86913255168b18b7463dfe59710c656ac1f6a7fe06d20aad4270",
+      "bytes": 1500
+    },
+    "packages/editor/tsconfig.vendor.json": {
+      "blob": "1449a43f012f72ecea611107da4de9bbc0eacc78",
+      "sha256": "5a44e66b1a87cc03e5f7f73346da61ee2bf83a85cc97475293c58ecf2c24acb3",
+      "bytes": 19022
+    },
+    "packages/herdr-client/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70
+    },
+    "packages/kernel/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70
+    },
+    "packages/ui/tsconfig.json": {
+      "blob": "faed887030dd9c2edd053678c246b2cf81945370",
+      "sha256": "93b90cd82229012bb5ed54dbd6c195c422e5fc89134be77957e1a67447600da2",
+      "bytes": 196
+    },
+    "packages/vault/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70
+    },
+    "packages/workbench-app/tsconfig.json": {
+      "blob": "cb92bb2bc472d48ddfa9f06203f43ca1c2d2609a",
+      "sha256": "74a5830977358b2beadc57ca42b5f6acf8189de6f9ce9a32037fe74d26e49c54",
+      "bytes": 195
+    },
+    "packages/workbench/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/automations/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/automations/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/automations/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/homecli/tsconfig.engine.json": {
+      "blob": "7e548e25bbe219123db50922a26fb6bdac0383c4",
+      "sha256": "3ea46cc01d42ac6a693bceabf81d07c0d80b19dc3dcded5250d33758e89f07ec",
+      "bytes": 138
+    },
+    "plugins/homecli/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/homecli/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/ledger/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/ledger/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/ledger/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/mail/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/mail/tsconfig.json": {
+      "blob": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+      "sha256": "ed05457e614459888d9eb0f8d7e90bd3ff15675f2985dd9ebe7a58a3c6cda4e0",
+      "bytes": 189
+    },
+    "plugins/mail/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/mcp/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/mcp/tsconfig.json": {
+      "blob": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+      "sha256": "ed05457e614459888d9eb0f8d7e90bd3ff15675f2985dd9ebe7a58a3c6cda4e0",
+      "bytes": 189
+    },
+    "plugins/mcp/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/notes/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/notes/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/notes/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/safe/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/safe/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/safe/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/ssh/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/ssh/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/ssh/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/tasks/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/tasks/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/tasks/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "plugins/versioning/tsconfig.engine.json": {
+      "blob": "380506318367be13c099d2a828ad4c1654b33214",
+      "sha256": "87c9bbf4bdc5bbc2f8fd60a4704ea4b2e18032838e385dbd5e97335491b8b582",
+      "bytes": 69
+    },
+    "plugins/versioning/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171
+    },
+    "plugins/versioning/tsconfig.ui.json": {
+      "blob": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+      "sha256": "7a18e3d1512c0cbbab8a6f4dbf602b9413b563cbbb308d421cba39df330cae8b",
+      "bytes": 65
+    },
+    "tsconfig.json": {
+      "blob": "f894f91af253c6666cbbd8e89d4993f574fe663f",
+      "sha256": "c68fe261e264e6bdf07b9c27afdef079b8cd095dcdc461fb31c4acd2bb459861",
+      "bytes": 2442
+    },
+    "vendor/cordis/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589
+    },
+    "vendor/cosmokit/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589
+    },
+    "vendor/timer/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589
+    }
+  },
+  "ordinary": {
+    "apps/cli/tsconfig.json": "0fafe97588f631aa8ff39ce176df4f25c2c2b8a4",
+    "apps/desktop/tsconfig.json": "a2ac350abfe156ca9cc1083bcc7b490712e86546",
+    "apps/engine/tsconfig.json": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+    "apps/server/tsconfig.json": "173b1b9d062182ce2560a933e5ba1244afe54693",
+    "apps/web/tsconfig.json": "76d6287291abd9d39732d1ea9215d9b8aca0ab44",
+    "packages/contracts/tsconfig.json": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+    "packages/editor/tsconfig.host.json": "5437b749541fc7c5b513e0c7d81172467dd64e6a",
+    "packages/editor/tsconfig.json": "b12274ceb3db47ccdda078d4302bf183745a1e07",
+    "packages/editor/tsconfig.vendor.json": "1449a43f012f72ecea611107da4de9bbc0eacc78",
+    "packages/herdr-client/tsconfig.json": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+    "packages/kernel/tsconfig.json": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+    "packages/ui/tsconfig.json": "faed887030dd9c2edd053678c246b2cf81945370",
+    "packages/vault/tsconfig.json": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+    "packages/workbench-app/tsconfig.json": "cb92bb2bc472d48ddfa9f06203f43ca1c2d2609a",
+    "packages/workbench/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/automations/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/homecli/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/ledger/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/mail/tsconfig.json": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+    "plugins/mcp/tsconfig.json": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+    "plugins/notes/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/safe/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/ssh/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/tasks/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "plugins/versioning/tsconfig.json": "d23b52c6834733a063ade05c945004a32cb016ea",
+    "vendor/cordis/tsconfig.json": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+    "vendor/cosmokit/tsconfig.json": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+    "vendor/timer/tsconfig.json": "7f24c6c9d839c00359801de4aff591f73410a6ca"
+  },
+  "supplemental": {
+    "plugins/automations/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/automations/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/homecli/tsconfig.engine.json": "7e548e25bbe219123db50922a26fb6bdac0383c4",
+    "plugins/homecli/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/ledger/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/ledger/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/mail/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/mail/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/mcp/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/mcp/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/notes/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/notes/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/safe/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/safe/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/ssh/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/ssh/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/tasks/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/tasks/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "plugins/versioning/tsconfig.engine.json": "380506318367be13c099d2a828ad4c1654b33214",
+    "plugins/versioning/tsconfig.ui.json": "ce4c01455abeba03c162a3b36be2003b5d74f218",
+    "tsconfig.json": "f894f91af253c6666cbbd8e89d4993f574fe663f"
+  },
+  "ordinaryCallers": {
+    "apps/cli": {
+      "name": "@huhu/cli",
+      "manifest": {
+        "blob": "13ac818e7b07ab6095ae74b91257de771e014ba8",
+        "sha256": "4427902b12cccb55c44e71958d621f0f59915572f423ef303770cfde0407a717",
+        "bytes": 556
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "apps/cli/tsconfig.json"
+      ]
+    },
+    "apps/desktop": {
+      "name": "@huhu/desktop",
+      "manifest": {
+        "blob": "11d35252f6b6475d459a74979958b827341b811a",
+        "sha256": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705",
+        "bytes": 1395
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "apps/desktop/tsconfig.json"
+      ]
+    },
+    "apps/engine": {
+      "name": "@huhu/engine",
+      "manifest": {
+        "blob": "8be0dd37498dee0c86fd16525840df41d94f4962",
+        "sha256": "aee3c654be6b3e1f7be8bc8b04f8b1e86d0e71311898f38a070d723293c64a45",
+        "bytes": 1103
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "apps/engine/tsconfig.json"
+      ]
+    },
+    "apps/server": {
+      "name": "@huhu/server",
+      "manifest": {
+        "blob": "bc513abd45a3fb0a51b07f4d62dff2f5c07c316c",
+        "sha256": "3b552e01f14900c4edc4f4d764aa3758fb587e9b349f24724d8e8712c408f699",
+        "bytes": 443
+      },
+      "script": "tsc -p tsconfig.json",
+      "configs": [
+        "apps/server/tsconfig.json"
+      ]
+    },
+    "apps/web": {
+      "name": "@huhu/web",
+      "manifest": {
+        "blob": "f7cc281be2b584c5603cf9ee7e0879e32aa6315d",
+        "sha256": "93cf9c241bba25872c7d312fe4b519f287060fa8556f35084b34a4a7dd31d76c",
+        "bytes": 548
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "apps/web/tsconfig.json"
+      ]
+    },
+    "packages/contracts": {
+      "name": "@huhu/contracts",
+      "manifest": {
+        "blob": "896c03bc28028f1400895223605008ee464dc49b",
+        "sha256": "c5b2ddce026d0022419a0aa39dcba63327f545d69f7fb31bfc3531f1c15fa37c",
+        "bytes": 767
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/contracts/tsconfig.json"
+      ]
+    },
+    "packages/editor": {
+      "name": "@huhu/editor",
+      "manifest": {
+        "blob": "d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6",
+        "sha256": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8",
+        "bytes": 7114
+      },
+      "script": "node --test build/typecheck-projects.test.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
+      "configs": [
+        "packages/editor/tsconfig.host.json",
+        "packages/editor/tsconfig.json",
+        "packages/editor/tsconfig.vendor.json"
+      ]
+    },
+    "packages/herdr-client": {
+      "name": "@huhu/herdr-client",
+      "manifest": {
+        "blob": "c804e4890dff496317c9217b572a5d300ccff0bc",
+        "sha256": "aba116d280eee235f7881a34b295e970a65f36f04418d1284ce6325599ae55f4",
+        "bytes": 274
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/herdr-client/tsconfig.json"
+      ]
+    },
+    "packages/kernel": {
+      "name": "@huhu/kernel",
+      "manifest": {
+        "blob": "f55b77df0268086a27aff1a11b22a24123c5abfe",
+        "sha256": "79548abe7dfc68976b82648625562063ab1445135cbd0b0e8f9835a619fc27ad",
+        "bytes": 561
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/kernel/tsconfig.json"
+      ]
+    },
+    "packages/ui": {
+      "name": "@huhu/ui",
+      "manifest": {
+        "blob": "1194d34df93f8c6a01a67d57c57e6ff8fe8fa19c",
+        "sha256": "175cf6b286ef18bcb7106ab5dacf6d9b2ac20f4c951afd41f8e7935c578e6a42",
+        "bytes": 3281
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/ui/tsconfig.json"
+      ]
+    },
+    "packages/vault": {
+      "name": "@huhu/vault",
+      "manifest": {
+        "blob": "c1b7988aa5ecd3781b4329640649eead4555d13b",
+        "sha256": "a82f45a1526362a2f8f3e5c43e0dd2e89e657eaf4bfbbf453ec7c6c9073cead0",
+        "bytes": 675
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/vault/tsconfig.json"
+      ]
+    },
+    "packages/workbench-app": {
+      "name": "@huhu/workbench-app",
+      "manifest": {
+        "blob": "997ce42530d7c77e3eec00c0f3d7fbe789eae59e",
+        "sha256": "03b90844411712a67ae31b73f7b3526f6440e78f3c2a63b263a0f4265c2909e1",
+        "bytes": 1230
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/workbench-app/tsconfig.json"
+      ]
+    },
+    "packages/workbench": {
+      "name": "@huhu/workbench",
+      "manifest": {
+        "blob": "62f8a7cb206d008e09e607437849656bd6d39e2b",
+        "sha256": "a815b081b97b11e09195d8ce3efc78b27f3492579f7991a55e4f83dd08ad56ad",
+        "bytes": 1837
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "packages/workbench/tsconfig.json"
+      ]
+    },
+    "plugins/automations": {
+      "name": "@huhu/plugin-automations",
+      "manifest": {
+        "blob": "8de0e54ca50fb12f09a69b2aac7455e1e0995cef",
+        "sha256": "3eeb0a205986cf4a3b77128fdb0024f078411408cec2a731772098a49be2da3b",
+        "bytes": 1010
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/automations/tsconfig.json"
+      ]
+    },
+    "plugins/homecli": {
+      "name": "@huhu/plugin-homecli",
+      "manifest": {
+        "blob": "40f25440f25426c6ad686390d4496a9985bab83a",
+        "sha256": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0",
+        "bytes": 971
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/homecli/tsconfig.json"
+      ]
+    },
+    "plugins/ledger": {
+      "name": "@huhu/plugin-ledger",
+      "manifest": {
+        "blob": "ee3f3e28060ae338cc3e819e77630164cb4256f7",
+        "sha256": "ae1a63aba3b26174241048b4aedb14de93c066e792210a3c90bf676250124a83",
+        "bytes": 933
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/ledger/tsconfig.json"
+      ]
+    },
+    "plugins/mail": {
+      "name": "@huhu/plugin-mail",
+      "manifest": {
+        "blob": "a00a025083114f910ac63a7e49d451f28945e779",
+        "sha256": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690",
+        "bytes": 1002
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/mail/tsconfig.json"
+      ]
+    },
+    "plugins/mcp": {
+      "name": "@huhu/plugin-mcp",
+      "manifest": {
+        "blob": "1ce6ff2bdc805501dbcd3aefe042a5411a30aa70",
+        "sha256": "07ea83acac15bf57a506c554d9ae2cf3e3a46e93fa1a3115a9cc162ec0bc7b47",
+        "bytes": 834
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/mcp/tsconfig.json"
+      ]
+    },
+    "plugins/notes": {
+      "name": "@huhu/plugin-notes",
+      "manifest": {
+        "blob": "7acb6b6f6347f2db11677f899889d625a6477dcf",
+        "sha256": "738153c2ecd6c885606292dad79eba15b49bf1096f38efabf6cfe0a2bf0a774f",
+        "bytes": 1209
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/notes/tsconfig.json"
+      ]
+    },
+    "plugins/safe": {
+      "name": "@huhu/plugin-safe",
+      "manifest": {
+        "blob": "fb72cf6f5edfd2e6bab0616fcdd923211212c810",
+        "sha256": "5f8233aece302880c53693373ac958cf6e28dc4a41c12e8e8bef9db54529de2e",
+        "bytes": 756
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/safe/tsconfig.json"
+      ]
+    },
+    "plugins/ssh": {
+      "name": "@huhu/plugin-ssh",
+      "manifest": {
+        "blob": "4f8a30441c396659dea5599df5b75f121042f50c",
+        "sha256": "7c04b161fd246c3cdafe6d450e55878eaafe7ebf3cfcf4d42b30e121812d2299",
+        "bytes": 1215
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/ssh/tsconfig.json"
+      ]
+    },
+    "plugins/tasks": {
+      "name": "@huhu/plugin-tasks",
+      "manifest": {
+        "blob": "35f87fee8e962c385ed96b526097c2d95566785a",
+        "sha256": "c0e16e87a8b907e79b810bece601c07be38b82d7d2b6937279e950aeb917bbd4",
+        "bytes": 1192
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/tasks/tsconfig.json"
+      ]
+    },
+    "plugins/versioning": {
+      "name": "@huhu/plugin-versioning",
+      "manifest": {
+        "blob": "5b950068c6f04ee6cbcf72b7ef157db9d274dab5",
+        "sha256": "3c257f738c9ea01d2ec987065e38397cf8acf656973a7c1f378174b7801098f1",
+        "bytes": 884
+      },
+      "script": "tsc --noEmit -p tsconfig.json",
+      "configs": [
+        "plugins/versioning/tsconfig.json"
+      ]
+    },
+    "vendor/cordis": {
+      "name": "@huhu/cordis",
+      "manifest": {
+        "blob": "f0ea8d842e2e93fcc4cad56babe2c7b655ba0a69",
+        "sha256": "40e21346f493718059fbdce21feb2d97213675a5cc95bf901f4a479f5a81d1c5",
+        "bytes": 424
+      },
+      "script": "tsc -p tsconfig.json",
+      "configs": [
+        "vendor/cordis/tsconfig.json"
+      ],
+      "buildTypes": "tsc -p tsconfig.json"
+    },
+    "vendor/cosmokit": {
+      "name": "@huhu/cosmokit",
+      "manifest": {
+        "blob": "a200230e4c10ea7d4eecab268307b0c62b883be0",
+        "sha256": "b62a61317f2a5ce0207226f1ee89543b22c6434b73f006c4daabcb019a55ca74",
+        "bytes": 326
+      },
+      "script": "tsc -p tsconfig.json",
+      "configs": [
+        "vendor/cosmokit/tsconfig.json"
+      ],
+      "buildTypes": "tsc -p tsconfig.json"
+    },
+    "vendor/timer": {
+      "name": "@huhu/cordis-timer",
+      "manifest": {
+        "blob": "1cb5a980702b5670d3fb13e5357a6dd8c68de909",
+        "sha256": "a6234146e48f78da4a9034d1e88654bc5954c0b1dac35cfa291e96124f9137f2",
+        "bytes": 516
+      },
+      "script": "tsc -p tsconfig.json",
+      "configs": [
+        "vendor/timer/tsconfig.json"
+      ],
+      "buildTypes": "tsc -p tsconfig.json"
+    }
+  },
+  "support": {
+    "scripts/check-type-project-coverage.test.mjs": {
+      "blob": "e367ddeaed44ae95ac49011720fd654abcd1735b",
+      "sha256": "d1b8896ecb6f426a5d98e985fc58f4977e6751ecfe309f62930abc0ff4727a28",
+      "bytes": 13830
+    },
+    "scripts/typecheck-supplemental.test.mjs": {
+      "blob": "f63a828cc5dc90badc49caa4f91b04cbb84aed8f",
+      "sha256": "82d46daa9f0342e02986e8c406e4112a5cfcfc6caface519792179acbbfbe63a",
+      "bytes": 4679
+    },
+    "scripts/check-type-project-coverage.mjs": {
+      "blob": "4086e50fca4824d93c2cb55500d6ce9a9ef3a733",
+      "sha256": "93b43c94c2b376a1b209023b78d99e0a7d1b8ea294fe582c6b7e3a37568a7a3f",
+      "bytes": 4726
+    },
+    "scripts/check-workspace-type-roots.mjs": {
+      "blob": "941a448d67e7f3f9b8075cc8449df438318ea23a",
+      "sha256": "ff8871b1da882c31cd25c5e9c288d24ed485190bfa10a4d8bd6fcae5e24db59a",
+      "bytes": 6738
+    },
+    "scripts/typecheck-supplemental.mjs": {
+      "blob": "233a60539c8a22b5e0f7cc8363622e42c4c7f06d",
+      "sha256": "d20fcfd81336959ba5e3acd17a6be053289e881e93210489c3b14cdcc8c12804",
+      "bytes": 2664
+    },
+    "packages/editor/package.json": {
+      "blob": "d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6",
+      "sha256": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8",
+      "bytes": 7114
+    },
+    "packages/editor/src/host/editor-find-shortcut.d.ts": {
+      "blob": "ed0ff728b9ccf02ddcd9ebf345f1d7fcaebf4350",
+      "sha256": "608e05b7575582af8add6f27ab82ac38a510861b19cfed9425f9642aad417fe6",
+      "bytes": 144
+    },
+    "packages/editor/src/host/editor-find-shortcut.ts": {
+      "blob": "c0a460ea33d572166baeeea3d89e4c539c67f905",
+      "sha256": "a34eccdd10759331a086aacf6a46e402985d87670e74b5e33d665f0a4a0c6551",
+      "bytes": 263
+    },
+    "plugins/notes/src/ui/viewers/PdfView.tsx": {
+      "blob": "912e85d8a445fb6e330a0c0f4a5d94a2cba744a2",
+      "sha256": "9d3f55aac78b71e8ab99f238a548d0f81295bee7cb554fac58dd5f74d4ef514a",
+      "bytes": 9710
+    },
+    "packages/editor/build/check-host-types.mjs": {
+      "blob": "af1de8bb59cbd7df7bf87b29120860f455c6c0b7",
+      "sha256": "2f7606bef613b6cbe4b1cd52ba99646cd62f25dba73d2789dffdbed541c0322b",
+      "bytes": 1333
+    },
+    "packages/editor/build/typecheck-projects.test.mjs": {
+      "blob": "08e3af4e88a86047363faea88704b8faa31dd1e6",
+      "sha256": "f5f8e35879ecbdf45866514c87596fc4fbb3492155e717a026a441316c36f688",
+      "bytes": 5735
+    },
+    "package.json": {
+      "blob": "18cf6aa683f496566beaa4d6498dbe0639375399",
+      "sha256": "ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25",
+      "bytes": 2867
+    },
+    "pnpm-lock.yaml": {
+      "blob": "baca2f0fdab0353128e782452b0ca0ee78340149",
+      "sha256": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2",
+      "bytes": 663832
+    },
+    "pnpm-workspace.yaml": {
+      "blob": "94a23e55d83c369a5efb8b43e51a07320b820fb7",
+      "sha256": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985",
+      "bytes": 4011
+    },
+    ".node-version": {
+      "blob": "a45fd52cc5891570d6299fab38643103c3955474",
+      "sha256": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53",
+      "bytes": 3
+    },
+    ".oxfmtrc.json": {
+      "blob": "c1c8eef87c198d79192790827809fc04a5042093",
+      "sha256": "2e63921958b9e0c8bb3fbd283a88fb8422bfa3b710f19f8cdc0ae88bde9ef21f",
+      "bytes": 545
+    },
+    "tsconfig.base.json": {
+      "blob": "adf27a7ab285e80fb863e436d3f00dec05c1654a",
+      "sha256": "abda1baebf18822f1dd6a383f77aca9e4dd40c03f88d0767930b0f62fb5377b1",
+      "bytes": 401
+    },
+    "plugins/ledger/src/ui/contributions.tsx": {
+      "blob": "a674cbe98565ade02aa39aca9a49a0e430069827",
+      "sha256": "abccf22908962f25d411fd6a42fc7250fd8e4ba04deb5c00c245c8162e5c6a68",
+      "bytes": 1564
+    },
+    "plugins/mcp/src/ui/contributions.tsx": {
+      "blob": "f69bf2a491002a227b4c5c0a82d614c1958dc1b1",
+      "sha256": "3419cce51f63dbfd0cf3ecf983ec9ed8b5b5c5e575911a9f6ad22fa5d84eba67",
+      "bytes": 676
+    }
+  },
+  "tests": {
+    "scripts/check-type-project-coverage.test.mjs": [
+      "the actual TS configuration parser verifies all root, server and separate plugin source groups",
+      "missing a real root test or desktop path cannot be hidden by a declared include or exclusion",
+      "server and explicit root test JavaScript cannot be counted in a project with checking disabled",
+      "a combined plugin project cannot stand in for its actual independent engine and UI projects",
+      "discovery rejects disabled strict flags and noCheck even if every path is present",
+      "a tracked JavaScript implementation sharing its declaration stem is not lost to TS glob precedence",
+      "all tracked workspace test JS and fixture sources enter root, including declaration twins",
+      "workspace configuration and editor browser and probe entrypoints have direct root ownership",
+      "a real workspace source cannot pass through transitive imports or an unexecuted compiler project",
+      "the editor Find public declaration and its separately resolved implementation are both direct strict roots"
+    ],
+    "scripts/typecheck-supplemental.test.mjs": [
+      "the public typecheck has two serial phases, including original packages and actual supplemental compilation",
+      "actual parsed root project includes every tracked root test config and the implementations paired with declarations",
+      "the supplemental compiler discovers distinct public roots and stops at the first actual failing project",
+      "the locked compiler must really reject a bad implementation, not accept inventory alone",
+      "the original root test command runs both type gate contract suites and keeps Vitest"
+    ]
+  },
+  "formatFiles": [
+    "scripts/check-type-project-coverage.test.mjs",
+    "scripts/check-workspace-type-roots.mjs"
+  ],
+  "rootCommand": "pnpm --workspace-concurrency=1 --filter \"./vendor/*\" run build:types && pnpm run typecheck:source",
+  "sourceCommand": "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck",
+  "versions": {
+    "nodeMajor": "24",
+    "pnpm": "12.10.1",
+    "typescript": "5.9.3",
+    "oxfmt": "0.78.0"
+  },
+  "stages": [
+    "create-product",
+    "pnpm-version",
+    "pnpm-store",
+    "frozen-install",
+    "instrument-controls",
+    "old-declaration",
+    "new-controls",
+    "membership",
+    "format-proof",
+    "typecheck",
+    "failure-location",
+    "format"
+  ],
+  "workflowOnlyPaths": [
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-a23-type-qualification.mjs",
+    ".github/scripts/workbench-joint-scope.json",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ]
+}

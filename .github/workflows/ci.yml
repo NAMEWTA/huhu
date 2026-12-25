@@ -10,7 +10,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a23-49-projects-r1:
+    name: "A23 exact 49-project Linux hosted qualification"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Actual hosted resource admission and preflight
+        run: |
+          set -euo pipefail
+          node --check .github/scripts/workbench-a23-type-qualification.mjs
+          node --check .github/scripts/workbench-platform-probes.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Actual frozen product, mandatory controls, original root and scoped evidence
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a23-49-projects-r1-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/j0-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +199,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
