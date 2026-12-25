@@ -24,7 +24,11 @@ export async function ledgerEngine(
   directory: string,
   readOnly = false,
   clock?: { now(): number },
-  options?: { notes?: boolean; zone?: () => string; scopeRestoreGuard?: (guard: LedgerScopeRestoreGuard) => void | (() => void) },
+  options?: {
+    notes?: boolean;
+    zone?: () => string;
+    scopeRestoreGuard?: (guard: LedgerScopeRestoreGuard) => void | (() => void);
+  },
 ) {
   const vault = await Vault.open(directory, { create: !readOnly, readOnly });
   const registry = new CapabilityRegistry();

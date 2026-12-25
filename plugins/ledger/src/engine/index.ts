@@ -796,7 +796,10 @@ const descriptors = {
 export const ledgerCapabilityDescriptors = Object.values(descriptors);
 
 export type LedgerScopeRestoreGuard = (
-  context: CapabilityContext, previewId: string, decision: "confirmed" | "abandon", assertOwnerCurrent: () => void,
+  context: CapabilityContext,
+  previewId: string,
+  decision: "confirmed" | "abandon",
+  assertOwnerCurrent: () => void,
 ) => Promise<"confirmed" | "cancelled" | null>;
 
 export function apply(

@@ -14,12 +14,17 @@ export const ScopeSendConfirmation = z.strictObject({
   previous: oid.nullable(),
   selection: SyncScopeSelection,
   sourceRevisions: z.strictObject({ ledger: digest.nullable(), mcp: digest.nullable() }),
-  planned: z.array(z.strictObject({
-    path: z.string(),
-    category: z.enum(["ledger-records", "ledger-attachments", "mcp-portable"]),
-    source: z.enum(["owner-snapshot", "projection", "portable"]),
-    detail: z.string(),
-  })).min(1).max(20_000),
+  planned: z
+    .array(
+      z.strictObject({
+        path: z.string(),
+        category: z.enum(["ledger-records", "ledger-attachments", "mcp-portable"]),
+        source: z.enum(["owner-snapshot", "projection", "portable"]),
+        detail: z.string(),
+      }),
+    )
+    .min(1)
+    .max(20_000),
   manifestPath: z.literal(SCOPE_MANIFEST_PATH),
 });
 export type ScopeSendConfirmation = z.infer<typeof ScopeSendConfirmation>;

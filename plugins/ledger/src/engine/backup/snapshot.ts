@@ -346,10 +346,12 @@ function ledgerSelection(files: VaultFiles, includeAttachments: boolean, explici
       if (!includeAttachments || explicitScope) {
         const bytes = json({
           ...state,
-          ...(!includeAttachments ? {
-            attachments: [],
-            records: state.records.map((row) => ({ ...row, attachmentIds: [] })),
-          } : {}),
+          ...(!includeAttachments
+            ? {
+                attachments: [],
+                records: state.records.map((row) => ({ ...row, attachmentIds: [] })),
+              }
+            : {}),
           ...(explicitScope ? { importReceipts: [] } : {}),
         });
         computedFiles.set(relative, bytes);

@@ -9,14 +9,21 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
-const confirmation = (id: string) => ScopeSendConfirmation.parse({
-  id, revision: "config", remote: "https://example.invalid/fixture", ordinaryBranch: "main",
-  ref: "refs/huhu/explicit-scope-v1/" + "a".repeat(64),
-  previous: null, selection: { includeLedgerRecords: true, includeLedgerAttachments: false, includeMcpPortable: false },
-  sourceRevisions: { ledger: "b".repeat(64), mcp: null },
-  planned: [{ path: ".huhu/ledger/books.json", category: "ledger-records", source: "owner-snapshot", detail: "fixture" }],
-  manifestPath: SCOPE_MANIFEST_PATH,
-});
+const confirmation = (id: string) =>
+  ScopeSendConfirmation.parse({
+    id,
+    revision: "config",
+    remote: "https://example.invalid/fixture",
+    ordinaryBranch: "main",
+    ref: "refs/huhu/explicit-scope-v1/" + "a".repeat(64),
+    previous: null,
+    selection: { includeLedgerRecords: true, includeLedgerAttachments: false, includeMcpPortable: false },
+    sourceRevisions: { ledger: "b".repeat(64), mcp: null },
+    planned: [
+      { path: ".huhu/ledger/books.json", category: "ledger-records", source: "owner-snapshot", detail: "fixture" },
+    ],
+    manifestPath: SCOPE_MANIFEST_PATH,
+  });
 const first = "11111111-1111-4111-8111-111111111111";
 const next = "22222222-2222-4222-8222-222222222222";
 const candidate = "c".repeat(40);

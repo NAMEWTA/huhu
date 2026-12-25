@@ -82,8 +82,13 @@ function assertManifest(manifest: ScopeSnapshotManifest, ref: string) {
 export function requireScopeDraftReady(proposed: SyncScopePreview, ref: string) {
   const draft = SyncScopePreviewSchema.parse(proposed);
   if (draft.destination.status !== "matched" || scopeSnapshotRef(draft.destination.branch) !== ref) throw invalid();
-  if (draft.selection.includeLedgerRecords && draft.selection.includeLedgerAttachments &&
-      draft.skipped.some(({ path, reason }) => ledgerKind(path) === "ledger-attachments" && reason.startsWith("命中现有排除规则")))
+  if (
+    draft.selection.includeLedgerRecords &&
+    draft.selection.includeLedgerAttachments &&
+    draft.skipped.some(
+      ({ path, reason }) => ledgerKind(path) === "ledger-attachments" && reason.startsWith("命中现有排除规则"),
+    )
+  )
     throw errors.invalidInput("现有排除规则影响所选账本凭证，请改选脱附正文或仅附件，再重新确认");
   if (draft.selection.includeMcpPortable && !draft.planned.some(({ path }) => path === MCP_PORTABLE_SYNC_PATH))
     throw errors.invalidInput("MCP 便携声明未纳入本次范围，请核对排除规则或重新选择");
@@ -171,7 +176,10 @@ async function readBoundedBlob(git: GitRunner, object: string, maximum: number, 
 /** Read only the explicitly fetched snapshot tree. No import, writes to the
  * Vault, ordinary Git ref, or model credentials are authorized here. */
 export async function validateScopeSnapshot(
-  git: GitRunner, commit: string, ref: string, signal: AbortSignal,
+  git: GitRunner,
+  commit: string,
+  ref: string,
+  signal: AbortSignal,
   consume?: (entry: ScopeEntry, bytes: Uint8Array) => void,
 ) {
   const entries = await gitTree(git, oid.parse(commit));
@@ -289,7 +297,11 @@ async function buildScopeSnapshotCommit(
   return commit;
 }
 
-export type ScopeInvocation = (git: GitRunner, args: readonly string[], signal: AbortSignal) => Promise<{ stdout: string }>;
+export type ScopeInvocation = (
+  git: GitRunner,
+  args: readonly string[],
+  signal: AbortSignal,
+) => Promise<{ stdout: string }>;
 
 export function scopeReadArgs(remote: string, ref: string) {
   return ["ls-remote", "--refs", remote, ref];

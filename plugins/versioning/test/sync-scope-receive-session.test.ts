@@ -21,25 +21,59 @@ const signal = () => new AbortController().signal;
 function fixture() {
   const remote = mkdtempSync(path.join(tmpdir(), "huhu-scope-reader-"));
   dirs.push(remote);
-  const empty = path.join(remote, "empty-config"); writeFileSync(empty, "");
-  execFileSync("git", ["-C", remote, "init", "--quiet", "--bare", "--template="], { env: {
-    ...process.env, GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_COUNT: "0", GIT_CONFIG_PARAMETERS: undefined,
-  } });
+  const empty = path.join(remote, "empty-config");
+  writeFileSync(empty, "");
+  execFileSync("git", ["-C", remote, "init", "--quiet", "--bare", "--template="], {
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: empty,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_COUNT: "0",
+      GIT_CONFIG_PARAMETERS: undefined,
+    },
+  });
   const ref = scopeSnapshotRef("main");
   const invoke = vi.fn((git: GitRunner, args: readonly string[], active: AbortSignal) =>
-    git.run([...args], { env: { GIT_ALLOW_PROTOCOL: "file" }, signal: active, privateNetwork: true }));
+    git.run([...args], { env: { GIT_ALLOW_PROTOCOL: "file" }, signal: active, privateNetwork: true }),
+  );
   const context = { remote, ref, invoke, checkCurrent: () => {} };
-  const ledgerBackup = vi.fn(async (_files: ReadonlyMap<string, Uint8Array>, _bookId: string, _attachments: boolean, _signal: AbortSignal) => ({ fileName: "fixture.zip", base64: "dGVzdA==" }));
+  const ledgerBackup = vi.fn(
+    async (_files: ReadonlyMap<string, Uint8Array>, _bookId: string, _attachments: boolean, _signal: AbortSignal) => ({
+      fileName: "fixture.zip",
+      base64: "dGVzdA==",
+    }),
+  );
   const sources: SyncScopeSources = {
-    ledger: async (full) => ({ revision: "a".repeat(64), paths: full ? [index, body, attachment] : [index, body],
-      attachmentPaths: [attachment], projectedPaths: full ? [] : [body] }),
-    captureLedger: async (_full, _rev, paths) => new Map(paths.map(p => [p, Buffer.from(p === body ? "body fixture" : p === attachment ? "attachment fixture" : "index fixture")])),
-    mcp: async () => ({ document: { format: 1, sources: [{ namespace: "fixture", transport: "stdio" }] }, rejectedCount: 0 }),
+    ledger: async (full) => ({
+      revision: "a".repeat(64),
+      paths: full ? [index, body, attachment] : [index, body],
+      attachmentPaths: [attachment],
+      projectedPaths: full ? [] : [body],
+    }),
+    captureLedger: async (_full, _rev, paths) =>
+      new Map(
+        paths.map((p) => [
+          p,
+          Buffer.from(p === body ? "body fixture" : p === attachment ? "attachment fixture" : "index fixture"),
+        ]),
+      ),
+    mcp: async () => ({
+      document: { format: 1, sources: [{ namespace: "fixture", transport: "stdio" }] },
+      rejectedCount: 0,
+    }),
     ledgerBackup,
   };
   const publish = async (selection: SyncScopeSelection, previous: string | null) => {
-    const proposed = await buildScopePreview(selection, "r", null, { remote, branch: "main", status: "matched" },
-      { push: [], skipped: [] }, () => undefined, sources, signal());
+    const proposed = await buildScopePreview(
+      selection,
+      "r",
+      null,
+      { remote, branch: "main", status: "matched" },
+      { push: [], skipped: [] },
+      () => undefined,
+      sources,
+      signal(),
+    );
     const material = await captureScopeMaterial(proposed, ref, sources, signal());
     return sendScopeSnapshot(material, remote, ref, previous, signal(), invoke, context.checkCurrent, () => {});
   };
@@ -59,11 +93,16 @@ test("显式远端接收只返回清单与MCP声明；只有选择已收到正�
   const prior = f.invoke.mock.calls.length;
   await expect(session.book(f.context, "device-B", preview.id, book, f.sources, signal())).rejects.toThrow();
   expect(f.invoke.mock.calls).toHaveLength(prior);
-  expect(await session.book(f.context, "device-A", preview.id, book, f.sources, signal())).toEqual({ fileName: "fixture.zip", base64: "dGVzdA==" });
+  expect(await session.book(f.context, "device-A", preview.id, book, f.sources, signal())).toEqual({
+    fileName: "fixture.zip",
+    base64: "dGVzdA==",
+  });
   expect(f.ledgerBackup).toHaveBeenCalledTimes(1);
   const [paths, receivedBook, withAttachments, active] = f.ledgerBackup.mock.calls[0]!;
   expect([...paths.keys()].sort()).toEqual([index, body].sort());
-  expect(receivedBook).toBe(book); expect(withAttachments).toBe(false); expect(active).toBeInstanceOf(AbortSignal);
+  expect(receivedBook).toBe(book);
+  expect(withAttachments).toBe(false);
+  expect(active).toBeInstanceOf(AbortSignal);
   session.cancel("device-A", preview.id);
   await expect(session.book(f.context, "device-A", preview.id, book, f.sources, signal())).rejects.toThrow();
   const previous = await session.preview(f.context, "device-A", signal());

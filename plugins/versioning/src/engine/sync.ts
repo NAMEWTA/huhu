@@ -36,7 +36,14 @@ import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.
 import { ScopeSendConfirmation, SCOPE_MANIFEST_PATH } from "../shared/sync-scope-confirmation.js";
 import type { ScopeSendJournal } from "./sync-scope-journal.js";
 import type { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
-import { captureScopeMaterial, readScopeTip, requireScopeDraftReady, scopeSnapshotRef, sendScopeSnapshot, withPrivateScopeRepository } from "./sync-scope-snapshot.js";
+import {
+  captureScopeMaterial,
+  readScopeTip,
+  requireScopeDraftReady,
+  scopeSnapshotRef,
+  sendScopeSnapshot,
+  withPrivateScopeRepository,
+} from "./sync-scope-snapshot.js";
 import { ScopeReceiveSession, type ScopeReceiveContext } from "./sync-scope-receive-session.js";
 import type { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
@@ -602,7 +609,14 @@ export class VaultSync {
    * 需要联网的 Git 命令（fetch/push）的环境：使用当前远端的本机认证，通过一次性 GIT_ASKPASS 交给系统 Git，
    * Windows 通过命名管道取值，POSIX 通过该次 Git 子进程的环境取值，结束后删除启动器目录。
    */
-  private async authenticatedGit(target: string, args: string[], login: GitLogin, signal: AbortSignal, runner = this.git, finalAuthorize?: () => void) {
+  private async authenticatedGit(
+    target: string,
+    args: string[],
+    login: GitLogin,
+    signal: AbortSignal,
+    runner = this.git,
+    finalAuthorize?: () => void,
+  ) {
     if (process.platform === "win32") {
       const askpass = await openAskpass(target, login);
       try {
@@ -741,8 +755,11 @@ export class VaultSync {
         await beforeSend?.();
         finalAuthorize?.();
         return runner.run(args(headRemote), {
-          signal, privateNetwork: true,
-          ...(invocation ? { env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: path.isAbsolute(config.remote) ? "file" : "ssh" } } : {}),
+          signal,
+          privateNetwork: true,
+          ...(invocation
+            ? { env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: path.isAbsolute(config.remote) ? "file" : "ssh" } }
+            : {}),
         });
       }
       if (tool) {
@@ -1107,9 +1124,7 @@ export class VaultSync {
     return result;
   }
 
-  private async scopeContext(
-    selection: SyncScopeSelection, active: AbortSignal, check: () => void,
-  ) {
+  private async scopeContext(selection: SyncScopeSelection, active: AbortSignal, check: () => void) {
     this.requireWritable();
     if (!this.scopeSources || !this.scopeJournal) throw errors.invalidInput("本机未启用显式资料同步");
     check();
@@ -1117,11 +1132,18 @@ export class VaultSync {
     const stored = this.readConfig();
     const baseline = await new VaultGit(this.root).workbenchBaseline(active);
     const draft = await this.previewScopeLocked(selection, active);
-    if (draft.destination.status !== "matched" || draft.revision !== this.configRevision(stored) || draft.head !== baseline.head)
+    if (
+      draft.destination.status !== "matched" ||
+      draft.revision !== this.configRevision(stored) ||
+      draft.head !== baseline.head
+    )
       throw errors.versionConflict("同步目标或本机工作区已变化");
     const auth = await this.networkAuth(stored);
     const actual = await new VaultGit(this.root).workbenchBaseline(active);
-    if (JSON.stringify(actual) !== JSON.stringify(baseline) || this.configRevision(this.readConfig()) !== draft.revision)
+    if (
+      JSON.stringify(actual) !== JSON.stringify(baseline) ||
+      this.configRevision(this.readConfig()) !== draft.revision
+    )
       throw errors.versionConflict("同步范围或暂存区已变化");
     check();
     active.throwIfAborted();
@@ -1129,26 +1151,46 @@ export class VaultSync {
   }
 
   private scopeTransport(
-    config: SyncConfig, auth: NetworkAuth | null, id: string, target: string,
-    current: () => void | Promise<void>, authorize: () => void, onPush?: () => void,
+    config: SyncConfig,
+    auth: NetworkAuth | null,
+    id: string,
+    target: string,
+    current: () => void | Promise<void>,
+    authorize: () => void,
+    onPush?: () => void,
   ) {
     return (runner: GitRunner, args: readonly string[], signal: AbortSignal) => {
-      if (!["ls-remote", "fetch", "push"].includes(args[0] ?? "") || args.filter((part) => part === target).length !== 1)
+      if (
+        !["ls-remote", "fetch", "push"].includes(args[0] ?? "") ||
+        args.filter((part) => part === target).length !== 1
+      )
         throw errors.invalidInput("显式资料同步传输命令无效");
       // Existing bound-target transport, credentials and redaction. Its Git
       // execution is redirected only to the private projection repository.
-      return this.network(config, auth, signal, undefined, false, { id, operation: "read" }, current, runner,
-        (named) => args.map((part) => part === target ? named : part), () => {
+      return this.network(
+        config,
+        auth,
+        signal,
+        undefined,
+        false,
+        { id, operation: "read" },
+        current,
+        runner,
+        (named) => args.map((part) => (part === target ? named : part)),
+        () => {
           authorize();
           if (args[0] === "push") onPush?.();
-        });
+        },
+      );
     };
   }
 
   private assertApprovalContext(approved: ApprovedScope, actual: Awaited<ReturnType<VaultSync["scopeContext"]>>) {
-    if (JSON.stringify(approved.baseline) !== JSON.stringify(actual.baseline) ||
+    if (
+      JSON.stringify(approved.baseline) !== JSON.stringify(actual.baseline) ||
       JSON.stringify(approved.draft) !== JSON.stringify(actual.draft) ||
-      approved.authRevision !== (actual.auth?.scope.revision ?? null))
+      approved.authRevision !== (actual.auth?.scope.revision ?? null)
+    )
       throw errors.versionConflict("显式同步范围、认证或 Git 工作区已变化");
   }
 
@@ -1158,26 +1200,46 @@ export class VaultSync {
       this.scopeJournal?.assertCanPrepare();
       const active = this.signal(signal);
       const actual = await this.scopeContext(proposed.selection, active, check);
-      if (JSON.stringify(actual.draft) !== JSON.stringify(proposed))
-        throw errors.versionConflict("显式同步预览已变化");
+      if (JSON.stringify(actual.draft) !== JSON.stringify(proposed)) throw errors.versionConflict("显式同步预览已变化");
       const selected = actual.draft.selection;
       const revisions = actual.draft.sourceRevisions;
-      if ((selected.includeLedgerRecords || selected.includeLedgerAttachments) && !revisions.ledger ||
-        selected.includeMcpPortable && !revisions.mcp)
+      if (
+        ((selected.includeLedgerRecords || selected.includeLedgerAttachments) && !revisions.ledger) ||
+        (selected.includeMcpPortable && !revisions.mcp)
+      )
         throw errors.invalidInput("选定的资料快照尚未核验");
       const id = randomUUID();
       const ref = scopeSnapshotRef(actual.config.branch);
       requireScopeDraftReady(actual.draft, ref);
       const remote = actual.draft.destination.remote;
       const previous = await withPrivateScopeRepository(active, (git) =>
-        readScopeTip(git, this.scopeTransport(actual.config, actual.auth, id, remote, check, check), remote, ref, active));
+        readScopeTip(
+          git,
+          this.scopeTransport(actual.config, actual.auth, id, remote, check, check),
+          remote,
+          ref,
+          active,
+        ),
+      );
       const confirmation = ScopeSendConfirmation.parse({
-        id, revision: actual.draft.revision, remote, ordinaryBranch: actual.config.branch, ref, previous,
-        selection: selected, sourceRevisions: revisions, manifestPath: SCOPE_MANIFEST_PATH,
+        id,
+        revision: actual.draft.revision,
+        remote,
+        ordinaryBranch: actual.config.branch,
+        ref,
+        previous,
+        selection: selected,
+        sourceRevisions: revisions,
+        manifestPath: SCOPE_MANIFEST_PATH,
         planned: actual.draft.planned.filter((row) => row.category !== "default"),
       });
-      const approved: ApprovedScope = { owner, confirmation, draft: actual.draft, baseline: actual.baseline,
-        authRevision: actual.auth?.scope.revision ?? null };
+      const approved: ApprovedScope = {
+        owner,
+        confirmation,
+        draft: actual.draft,
+        baseline: actual.baseline,
+        authRevision: actual.auth?.scope.revision ?? null,
+      };
       this.assertApprovalContext(approved, await this.scopeContext(selected, active, check));
       check();
       active.throwIfAborted();
@@ -1218,20 +1280,30 @@ export class VaultSync {
       const { confirmation, draft } = approved;
       let staged = false;
       let invokedPush = false;
-      const current = async () => this.assertApprovalContext(approved, await this.scopeContext(draft.selection, active, check));
+      const current = async () =>
+        this.assertApprovalContext(approved, await this.scopeContext(draft.selection, active, check));
       const latest = await this.scopeContext(draft.selection, active, check);
       this.assertApprovalContext(approved, latest);
       const material = await captureScopeMaterial(draft, confirmation.ref, this.scopeSources, active);
       await current();
       try {
-        const result = await sendScopeSnapshot(material, confirmation.remote, confirmation.ref, confirmation.previous, active,
-          this.scopeTransport(latest.config, latest.auth, id, confirmation.remote, current, check, () => { invokedPush = true; }),
-          current, (commit) => {
+        const result = await sendScopeSnapshot(
+          material,
+          confirmation.remote,
+          confirmation.ref,
+          confirmation.previous,
+          active,
+          this.scopeTransport(latest.config, latest.auth, id, confirmation.remote, current, check, () => {
+            invokedPush = true;
+          }),
+          current,
+          (commit) => {
             check();
             active.throwIfAborted();
             journal.stage(owner, confirmation, commit);
             staged = true;
-          });
+          },
+        );
         if (result.ref !== confirmation.ref || !result.confirmed) throw errors.invalidInput("远端资料快照尚未确认");
         return journal.finish(owner, id, "confirmed");
       } catch (error) {
@@ -1256,8 +1328,12 @@ export class VaultSync {
       const current = async () => {
         check();
         const destination = await readScopeDestination(this.git, config.remote, config.branch, active);
-        if (destination.status !== "matched" || destination.remote !== receipt.remote ||
-          scopeSnapshotRef(config.branch) !== receipt.ref || this.configRevision(this.readConfig()) !== revision)
+        if (
+          destination.status !== "matched" ||
+          destination.remote !== receipt.remote ||
+          scopeSnapshotRef(config.branch) !== receipt.ref ||
+          this.configRevision(this.readConfig()) !== revision
+        )
           throw errors.versionConflict("原显式资料同步目标不再匹配");
         check();
         active.throwIfAborted();
@@ -1265,8 +1341,14 @@ export class VaultSync {
       await current();
       const auth = await this.networkAuth(stored);
       const tip = await withPrivateScopeRepository(active, (git) =>
-        readScopeTip(git, this.scopeTransport(config, auth, randomUUID(), receipt.remote, current, check),
-          receipt.remote, receipt.ref, active));
+        readScopeTip(
+          git,
+          this.scopeTransport(config, auth, randomUUID(), receipt.remote, current, check),
+          receipt.remote,
+          receipt.ref,
+          active,
+        ),
+      );
       await current();
       return tip === receipt.candidate ? journal.finish(owner, receipt.id, "confirmed") : receipt;
     });
@@ -1290,15 +1372,23 @@ export class VaultSync {
       if (this.configRevision(latest) !== revision) throw errors.versionConflict("显式资料读取目标已变化");
       const actual = await readScopeDestination(this.git, config.remote, config.branch, active);
       const nextAuth = await this.networkAuth(latest);
-      if (actual.status !== "matched" || actual.remote !== remote || scopeSnapshotRef(actual.branch) !== ref ||
-        (nextAuth?.scope.revision ?? null) !== (auth?.scope.revision ?? null))
+      if (
+        actual.status !== "matched" ||
+        actual.remote !== remote ||
+        scopeSnapshotRef(actual.branch) !== ref ||
+        (nextAuth?.scope.revision ?? null) !== (auth?.scope.revision ?? null)
+      )
         throw errors.versionConflict("显式资料远端或认证已变化");
       check();
       active.throwIfAborted();
     };
     await current();
-    return { remote, ref, checkCurrent: current,
-      invoke: this.scopeTransport(config, auth, randomUUID(), remote, current, check) };
+    return {
+      remote,
+      ref,
+      checkCurrent: current,
+      invoke: this.scopeTransport(config, auth, randomUUID(), remote, current, check),
+    };
   }
 
   previewScopeReceive(signal: AbortSignal | undefined, check: () => void, owner: string) {
@@ -1308,7 +1398,13 @@ export class VaultSync {
     });
   }
 
-  prepareScopeReceiveBook(id: string, bookId: string, signal: AbortSignal | undefined, check: () => void, owner: string) {
+  prepareScopeReceiveBook(
+    id: string,
+    bookId: string,
+    signal: AbortSignal | undefined,
+    check: () => void,
+    owner: string,
+  ) {
     return this.exclusive(async () => {
       const active = this.signal(signal);
       this.scopeRestoreJournal?.assertCanPrepare();
@@ -1322,7 +1418,12 @@ export class VaultSync {
   }
 
   trackScopeRestore(
-    id: string, bookId: string, previewId: string, signal: AbortSignal | undefined, check: () => void, owner: string,
+    id: string,
+    bookId: string,
+    previewId: string,
+    signal: AbortSignal | undefined,
+    check: () => void,
+    owner: string,
   ) {
     return this.exclusive(async () => {
       this.requireWritable();
@@ -1335,7 +1436,8 @@ export class VaultSync {
       if (context.remote !== pointer.remote || context.ref !== pointer.ref)
         throw errors.versionConflict("显式资料恢复来源已变化");
       const tip = await withPrivateScopeRepository(active, (git) =>
-        readScopeTip(git, context.invoke, context.remote, context.ref, active));
+        readScopeTip(git, context.invoke, context.remote, context.ref, active),
+      );
       if (tip !== pointer.commit) throw errors.versionConflict("显式资料已变化，请重新读取并核对恢复");
       await context.checkCurrent();
       check();
@@ -1354,7 +1456,11 @@ export class VaultSync {
   }
 
   clearScopeRestorePointer(
-    owner: string, previewId: string, decision: "confirmed" | "abandon", context: CapabilityContext, check: () => void,
+    owner: string,
+    previewId: string,
+    decision: "confirmed" | "abandon",
+    context: CapabilityContext,
+    check: () => void,
   ) {
     return this.exclusive(async () => {
       check();

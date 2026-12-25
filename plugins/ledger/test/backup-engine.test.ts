@@ -5,7 +5,14 @@ import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "@huhu/contracts";
 import { exportPackage, importPackage, OperationLog, readBoundedZip, writeBoundedZip } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
-import { exportScopeLedgerBackup, ledgerPackageSelection, ledgerScopeSelection, validateLedgerPackage, withLedgerSnapshot, type LedgerScopeRestoreGuard } from "../src/engine/index.js";
+import {
+  exportScopeLedgerBackup,
+  ledgerPackageSelection,
+  ledgerScopeSelection,
+  validateLedgerPackage,
+  withLedgerSnapshot,
+  type LedgerScopeRestoreGuard,
+} from "../src/engine/index.js";
 import { attachmentPath, bookPath, indexSchema, stateSchema } from "../src/engine/store.js";
 import { backupModules, type BackupPreview, type ExportedBackup } from "../src/shared/backups.js";
 import type { Book, BookList } from "../src/shared/books.js";
@@ -397,17 +404,30 @@ test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱�
   const source = await populate();
   const call = source.engine.call;
   const input = {
-    source: "csv", fileName: "本月账单.csv", sourceTimeZone: "Asia/Taipei",
-    base64: Buffer.from("日期,事项,金额,类型,账户,交易单号\n" +
-      source.businessDate + " 12:00:00,文具,6.10,支出,银行,scope-paper-1\n").toString("base64"),
+    source: "csv",
+    fileName: "本月账单.csv",
+    sourceTimeZone: "Asia/Taipei",
+    base64: Buffer.from(
+      "日期,事项,金额,类型,账户,交易单号\n" + source.businessDate + " 12:00:00,文具,6.10,支出,银行,scope-paper-1\n",
+    ).toString("base64"),
   };
   const preview = await call<ImportPreview>("ledger.imports.preview", { ...source.ref, ...input });
-  await call("ledger.imports.confirm", { ...source.ref, previewId: preview.previewId, expectedRevision: preview.expectedRevision,
-    inputDigest: preview.inputDigest, mappingRevision: preview.mappingRevision, intentKey: randomUUID(),
-    selectedRowIds: [preview.rows[0]!.rowId] });
+  await call("ledger.imports.confirm", {
+    ...source.ref,
+    previewId: preview.previewId,
+    expectedRevision: preview.expectedRevision,
+    inputDigest: preview.inputDigest,
+    mappingRevision: preview.mappingRevision,
+    intentKey: randomUUID(),
+    selectedRowIds: [preview.rows[0]!.rowId],
+  });
   const usual = await call<ExportedBackup>("ledger.backups.export", { ...source.ref, modules: allModules });
   const restored = await call<BackupPreview>("ledger.backups.preview", { base64: usual.base64 });
-  await call<Book>("ledger.backups.confirm", { previewId: restored.previewId, name: "本地旧恢复账本", modules: allModules });
+  await call<Book>("ledger.backups.confirm", {
+    previewId: restored.previewId,
+    name: "本地旧恢复账本",
+    modules: allModules,
+  });
   const file = bookPath(source.book.id);
   const originalIndex = Buffer.from(source.engine.vault.files.read(".huhu/ledger/books.json")!.bytes);
   const originalState = Buffer.from(source.engine.vault.files.read(file)!.bytes);
@@ -422,9 +442,12 @@ test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱�
     const full = ledgerScopeSelection(source.engine.vault.files, true);
     const detached = ledgerScopeSelection(source.engine.vault.files, false);
     const capture = (selection: typeof full) => new Map(selection.paths.map((p) => [p, selection.readSnapshotFile(p)]));
-    const a = capture(full), b = capture(detached);
-    for (const files of [a,b]) {
-      expect(indexSchema.parse(JSON.parse(files.get(".huhu/ledger/books.json")!.toString("utf8"))).restores).toEqual({});
+    const a = capture(full),
+      b = capture(detached);
+    for (const files of [a, b]) {
+      expect(indexSchema.parse(JSON.parse(files.get(".huhu/ledger/books.json")!.toString("utf8"))).restores).toEqual(
+        {},
+      );
       const state = stateSchema.parse(JSON.parse(files.get(file)!.toString("utf8")));
       expect(state.importReceipts).toEqual([]);
       expect(state.records.map((r) => r.id)).toEqual(original.records.map((r) => r.id));
@@ -432,26 +455,42 @@ test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱�
     expect(a.has(attachmentPath(source.book.id, source.file.id))).toBe(true);
     expect(b.has(attachmentPath(source.book.id, source.file.id))).toBe(false);
     expect(stateSchema.parse(JSON.parse(b.get(file)!.toString("utf8"))).attachments).toEqual([]);
-    return { a,b };
+    return { a, b };
   });
   const target = await open();
-  const oldBook = await target.call<Book>("ledger.books.create", { name: "目标已有账本", defaultCurrency: "CNY", firstAccount: { name: "已有账户" } });
+  const oldBook = await target.call<Book>("ledger.books.create", {
+    name: "目标已有账本",
+    defaultCurrency: "CNY",
+    firstAccount: { name: "已有账户" },
+  });
   const oldBytes = Buffer.from(target.vault.files.read(bookPath(oldBook.id))!.bytes);
-  for (const [files, includeAttachments, name] of [[captures.a,true,"显式仓库恢复完整"],[captures.b,false,"显式仓库恢复脱附"]] as const) {
+  for (const [files, includeAttachments, name] of [
+    [captures.a, true, "显式仓库恢复完整"],
+    [captures.b, false, "显式仓库恢复脱附"],
+  ] as const) {
     const archive = exportScopeLedgerBackup(files, source.book.id, includeAttachments);
     const prior = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
     expect(prior.counts.records).toBe(original.records.length);
     expect(prior.modules.includes("attachments")).toBe(includeAttachments);
-    const imported = await target.call<Book>("ledger.backups.confirm", { previewId: prior.previewId, name, modules: prior.modules });
+    const imported = await target.call<Book>("ledger.backups.confirm", {
+      previewId: prior.previewId,
+      name,
+      modules: prior.modules,
+    });
     expect(imported.id).not.toBe(source.book.id);
     expect(imported.id).not.toBe(oldBook.id);
     const state = stateSchema.parse(JSON.parse(target.vault.files.read(bookPath(imported.id))!.bytes.toString("utf8")));
     expect(state.records).toHaveLength(original.records.length);
     expect(state.attachments).toHaveLength(includeAttachments ? 1 : 0);
-    if (includeAttachments) expect(target.vault.files.read(attachmentPath(imported.id, state.attachments[0]!.id))!.bytes.toString("utf8")).toBe("small attachment");
+    if (includeAttachments)
+      expect(
+        target.vault.files.read(attachmentPath(imported.id, state.attachments[0]!.id))!.bytes.toString("utf8"),
+      ).toBe("small attachment");
     expect(target.vault.files.read(bookPath(oldBook.id))!.bytes).toEqual(oldBytes);
   }
-  const attachmentOnly = new Map([[attachmentPath(source.book.id, source.file.id), captures.a.get(attachmentPath(source.book.id, source.file.id))!]]);
+  const attachmentOnly = new Map([
+    [attachmentPath(source.book.id, source.file.id), captures.a.get(attachmentPath(source.book.id, source.file.id))!],
+  ]);
   expect(() => exportScopeLedgerBackup(attachmentOnly, source.book.id, true)).toThrow();
   expect(source.engine.vault.files.read(".huhu/ledger/books.json")!.bytes).toEqual(originalIndex);
   expect(source.engine.vault.files.read(file)!.bytes).toEqual(originalState);
@@ -459,31 +498,58 @@ test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱�
 
 test("显式恢复原指针只能以Ledger owner真实历史回执清除，或在同一恢复队列明确取消未提交preview", async () => {
   const source = await populate();
-  const archive = await source.engine.call<ExportedBackup>("ledger.backups.export", { ...source.ref, modules: allModules });
+  const archive = await source.engine.call<ExportedBackup>("ledger.backups.export", {
+    ...source.ref,
+    modules: allModules,
+  });
   let guard: LedgerScopeRestoreGuard | undefined;
-  const target = await ledgerEngine(root(), false, undefined, { scopeRestoreGuard: (current) => {
-    guard = current;
-    return () => { if (guard === current) guard = undefined; };
-  } });
+  const target = await ledgerEngine(root(), false, undefined, {
+    scopeRestoreGuard: (current) => {
+      guard = current;
+      return () => {
+        if (guard === current) guard = undefined;
+      };
+    },
+  });
   cleanup.push(target.close);
-  const context = { caller: "desktop", subject: "desktop", signal: new AbortController().signal, requestId: randomUUID() };
+  const context = {
+    caller: "desktop",
+    subject: "desktop",
+    signal: new AbortController().signal,
+    requestId: randomUUID(),
+  };
   const current = () => {};
   expect(guard).toBeDefined();
   const cancelled = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
   expect(await guard!(context, cancelled.previewId, "confirmed", current)).toBeNull();
   expect(await target.call("ledger.backups.status", { previewId: cancelled.previewId })).toBeNull();
   // Ordinary second identity must not be able to cancel a still-owned preview.
-  await expect(guard!({ ...context, subject: "another-desktop" }, cancelled.previewId, "abandon", current)).rejects.toThrow();
-  await expect(guard!(context, cancelled.previewId, "abandon", () => { throw new Error("fixture scope revoked"); })).rejects.toThrow();
+  await expect(
+    guard!({ ...context, subject: "another-desktop" }, cancelled.previewId, "abandon", current),
+  ).rejects.toThrow();
+  await expect(
+    guard!(context, cancelled.previewId, "abandon", () => {
+      throw new Error("fixture scope revoked");
+    }),
+  ).rejects.toThrow();
   expect(await guard!(context, cancelled.previewId, "abandon", current)).toBe("cancelled");
-  expect(await target.invoke("ledger.backups.confirm", { previewId: cancelled.previewId, name: "不应恢复", modules: allModules }))
-    .toMatchObject({ ok: false });
+  expect(
+    await target.invoke("ledger.backups.confirm", {
+      previewId: cancelled.previewId,
+      name: "不应恢复",
+      modules: allModules,
+    }),
+  ).toMatchObject({ ok: false });
   expect(await target.call("ledger.backups.status", { previewId: cancelled.previewId })).toBeNull();
 
   // Both actions are ordinary calls on the exact same owner's preview. Whichever
   // enters the Ledger queue first wins; never report cancelled if a restore did commit.
   const competing = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
-  const confirm = target.call<Book>("ledger.backups.confirm", { previewId: competing.previewId, name: "正常竞争恢复", modules: allModules });
+  const confirm = target.call<Book>("ledger.backups.confirm", {
+    previewId: competing.previewId,
+    name: "正常竞争恢复",
+    modules: allModules,
+  });
   const disposition = guard!(context, competing.previewId, "abandon", current);
   const [finalRestore, finalDisposition] = await Promise.allSettled([confirm, disposition]);
   expect(finalDisposition.status).toBe("fulfilled");
@@ -498,8 +564,18 @@ test("显式恢复原指针只能以Ledger owner真实历史回执清除，或�
     expect(actual).toBeNull();
   }
   const committed = await target.call<BackupPreview>("ledger.backups.preview", { base64: archive.base64 });
-  const restored = await target.call<Book>("ledger.backups.confirm", { previewId: committed.previewId, name: "已确认恢复", modules: allModules });
+  const restored = await target.call<Book>("ledger.backups.confirm", {
+    previewId: committed.previewId,
+    name: "已确认恢复",
+    modules: allModules,
+  });
   expect(await guard!(context, committed.previewId, "confirmed", current)).toBe("confirmed");
   expect(await guard!(context, committed.previewId, "abandon", current)).toBe("confirmed");
-  expect(await target.call<Book>("ledger.backups.confirm", { previewId: committed.previewId, name: "已确认恢复", modules: allModules })).toEqual(restored);
+  expect(
+    await target.call<Book>("ledger.backups.confirm", {
+      previewId: committed.previewId,
+      name: "已确认恢复",
+      modules: allModules,
+    }),
+  ).toEqual(restored);
 });
