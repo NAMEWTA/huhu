@@ -17,7 +17,14 @@ export function expectedTypeProjects(files) {
     "apps/desktop/src/renderer/vite-url.d.ts",
     "apps/desktop/src/main/assets.d.ts",
   ]);
+  const workspaceTestJs = (f) => /^(?:apps|packages|plugins)\/[^/]+\/tests?\//u.test(f) && javascript.test(f);
+  const workspaceFixture = (f) =>
+    /^(?:apps|packages|plugins|scripts)\//u.test(f) &&
+    /(?:^|\/)(?:fixtures|test-fixtures|__fixtures__)\//u.test(f) &&
+    source.test(f);
   const rootSource = (f) =>
+    workspaceTestJs(f) ||
+    workspaceFixture(f) ||
     ((f.startsWith("tests/") || f.startsWith("apps/desktop/test/")) && source.test(f)) ||
     (/^scripts\/[^/]+$/u.test(f) && typed.test(f)) ||
     ambient.has(f);

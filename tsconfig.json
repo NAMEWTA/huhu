@@ -7,9 +7,15 @@
     "allowJs": true,
     "checkJs": true,
     "allowImportingTsExtensions": true,
-    "paths": { "@huhu/contracts": ["./packages/contracts/src/index.ts"] }
+    "paths": {
+      "@huhu/contracts": ["./packages/contracts/src/index.ts"]
+    }
   },
-  "files": ["apps/desktop/test/fixtures/notice-presentation-owners.mjs"],
+  "files": [
+    "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+    "packages/editor/test/fixtures/preview-edit-ownership.mjs",
+    "packages/editor/test/fixtures/source-view-ownership.mjs"
+  ],
   "include": [
     "tests/**/*",
     "apps/desktop/test/**/*",
@@ -19,6 +25,42 @@
     "scripts/*.cts",
     "apps/desktop/src/renderer/env.d.ts",
     "apps/desktop/src/renderer/vite-url.d.ts",
-    "apps/desktop/src/main/assets.d.ts"
+    "apps/desktop/src/main/assets.d.ts",
+    "apps/*/test/**/*.js",
+    "apps/*/test/**/*.jsx",
+    "apps/*/test/**/*.mjs",
+    "apps/*/test/**/*.cjs",
+    "apps/*/tests/**/*.js",
+    "apps/*/tests/**/*.jsx",
+    "apps/*/tests/**/*.mjs",
+    "apps/*/tests/**/*.cjs",
+    "packages/*/test/**/*.js",
+    "packages/*/test/**/*.jsx",
+    "packages/*/test/**/*.mjs",
+    "packages/*/test/**/*.cjs",
+    "packages/*/tests/**/*.js",
+    "packages/*/tests/**/*.jsx",
+    "packages/*/tests/**/*.mjs",
+    "packages/*/tests/**/*.cjs",
+    "plugins/*/test/**/*.js",
+    "plugins/*/test/**/*.jsx",
+    "plugins/*/test/**/*.mjs",
+    "plugins/*/test/**/*.cjs",
+    "plugins/*/tests/**/*.js",
+    "plugins/*/tests/**/*.jsx",
+    "plugins/*/tests/**/*.mjs",
+    "plugins/*/tests/**/*.cjs",
+    "apps/**/fixtures/**/*",
+    "apps/**/test-fixtures/**/*",
+    "apps/**/__fixtures__/**/*",
+    "packages/**/fixtures/**/*",
+    "packages/**/test-fixtures/**/*",
+    "packages/**/__fixtures__/**/*",
+    "plugins/**/fixtures/**/*",
+    "plugins/**/test-fixtures/**/*",
+    "plugins/**/__fixtures__/**/*",
+    "scripts/**/fixtures/**/*",
+    "scripts/**/test-fixtures/**/*",
+    "scripts/**/__fixtures__/**/*"
   ]
 }

@@ -128,3 +128,34 @@ test("a tracked JavaScript implementation sharing its declaration stem is not lo
     const explicit = verifyTypeCoverage(root, files);
     assert.equal(explicit.passed, true);
   }));
+
+test("all tracked workspace test JS and fixture sources enter root, including declaration twins", () =>
+  fixture(({ root, files, rootConfig, write }) => {
+    const extra = [
+      "apps/engine/test/fixtures/provider.cjs",
+      "apps/engine/test/plugin-manifests.test.mjs",
+      "packages/editor/test/fixtures/twin.mjs",
+      "packages/editor/test/fixtures/twin.d.mts",
+      "packages/editor/src/vendor/fixtures/generate.ts",
+      "plugins/example/test/fixtures/provider.cjs",
+      "scripts/fixtures/ui-author.mjs",
+    ];
+    for (const name of extra) {
+      write(name, "export {};");
+      files.push(name);
+    }
+    const missing = verifyTypeCoverage(root, files).projects[0].missing;
+    assert(extra.every((name) => missing.includes(name)));
+    const include = [
+      ...rootConfig.include,
+      "apps/*/test/**/*.mjs",
+      "apps/**/fixtures/**/*",
+      "packages/**/fixtures/**/*",
+      "plugins/**/fixtures/**/*",
+      "scripts/**/fixtures/**/*",
+    ];
+    write("tsconfig.json", { ...rootConfig, include, files: [extra[2]] });
+    const result = verifyTypeCoverage(root, files);
+    assert.equal(result.passed, true);
+    assert(extra.every((name) => expectedTypeProjects(files)[0].sources.includes(name)));
+  }));
