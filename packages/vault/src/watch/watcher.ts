@@ -503,27 +503,61 @@ export class VaultWatcher {
     this.eventRevision++;
   }
 
-  async drainPrepared(): Promise<void> {
+  /** The engine waits for already-admitted notifications before releasing
+   * their plugin consumers. Any actual failure remains owned by close(). */
+  async waitForPrepared(): Promise<void> {
     if (this.applying) await this.applying;
-    if (this.applyFailure) throw this.applyFailure.error;
   }
 
   close({ flush = false } = {}): Promise<void> {
-    return (this.closingWork ??= this.closeOnce(flush));
+    if (this.closingWork) return this.closingWork;
+    if (this.closed) return Promise.resolve();
+    // Register the one close before its synchronous initial flush, including
+    // any reentrant close requested from an ordinary event consumer.
+    let resolve!: () => void;
+    let reject!: (reason: unknown) => void;
+    const owned = new Promise<void>((done, fail) => {
+      resolve = done;
+      reject = fail;
+    });
+    this.closingWork = owned;
+    const release = () => {
+      if (this.closingWork === owned) this.closingWork = undefined;
+    };
+    void this.closeOnce(flush).then(
+      () => {
+        release();
+        resolve();
+      },
+      (error) => {
+        release();
+        reject(error);
+      },
+    );
+    return owned;
   }
 
   private async closeOnce(flush: boolean): Promise<void> {
     this.closing = true;
     this.stopPreparing();
+    let primary: { error: unknown } | undefined;
     try {
-      if (this.applying || this.applyFailure) await this.drainPrepared();
+      if (this.applying) await this.waitForPrepared();
+      if (this.applyFailure) throw this.applyFailure.error;
       if (flush) {
         if (this.pollAfter) this.poll();
         this.flush(true);
       }
-    } finally {
-      await this.dispose();
+    } catch (error) {
+      primary = { error };
     }
+    try {
+      await this.dispose();
+    } catch (cleanup) {
+      if (primary) throw new AggregateError([primary.error, cleanup], "监听停止与清理均失败", { cause: primary.error });
+      throw cleanup;
+    }
+    if (primary) throw primary.error;
   }
   private async dispose() {
     this.closed = true;
