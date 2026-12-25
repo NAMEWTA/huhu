@@ -29,7 +29,7 @@ test("显式无覆盖移动在双步事务每次授权时仅一个实际目录�
           throw new Error("fixture final authorization lost");
         },
       }),
-    ).rejects.toThrow("fixture final authorization lost");
+    ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "rolled_back" } });
     expect(observed).toEqual([1, 1, 1]);
     expect(log.load("exclusive-rollback")?.state).toBe("rolled_back");
     expect(existsSync(path.join(root, body))).toBe(false);

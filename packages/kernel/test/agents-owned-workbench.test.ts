@@ -53,7 +53,22 @@ test("工作台本人明确新建的技能文本才能在原实体上跨重开�
       ),
     });
     return (capability: string, input: unknown, caller: Caller = "desktop", subject = "desktop") =>
-      dispatcher.call(caller, { capability, input, requestId: randomUUID() }, undefined, subject);
+      dispatcher.call(
+        caller,
+        {
+          capability,
+          input,
+          requestId: randomUUID(),
+          ...([
+            "vault.agents.createText",
+            "vault.agents.saveText",
+            "vault.agents.draft.save",
+            "vault.agents.draft.discard",
+          ].includes(capability) && { idempotencyKey: randomUUID() }),
+        },
+        undefined,
+        subject,
+      );
   }
   let call = bind();
   const mine = ".agents/personal/SKILL.md";
