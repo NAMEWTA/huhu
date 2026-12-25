@@ -188,6 +188,21 @@ export const versioningTools = {
     input: z.object({ paths: z.array(z.string()).min(1), expected: Repository.optional() }),
     output: z.object({ ok: z.literal(true) }),
   }),
+  gitUnstageApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.unstage.approved",
+    title: "取消已核对文件的暂存",
+    description: "使用当前已核对的仓库、HEAD、分支和索引，原子更新 Git 暂存区，不改变工作副本或分支。",
+    risk: "normal",
+    scope: "write",
+    idempotency: "durable",
+    input: z.strictObject({
+      paths: z.array(z.string().min(1)).min(1).max(10000),
+      expected: WorkbenchRepositoryBaseline,
+    }),
+    output: z.object({ ok: z.literal(true), index: z.string().regex(/^[a-f0-9]{64}$/u) }),
+  }),
   gitCommit: descriptor({
     name: "git.commit",
     title: "创建 Git 提交",

@@ -45,7 +45,7 @@ function physicalDirectory(absolute: string) {
   return { physical, instance };
 }
 
-async function layout(root: string, git: GitRunner, signal?: AbortSignal) {
+export async function workbenchIndexLayout(root: string, git: GitRunner, signal?: AbortSignal) {
   const location = async (...args: string[]) =>
     singleLine((await git.run(["rev-parse", "--path-format=absolute", ...args], { signal })).stdout);
   const worktree = physicalDirectory(root);
@@ -70,7 +70,7 @@ async function layout(root: string, git: GitRunner, signal?: AbortSignal) {
   const id = createHash("sha256")
     .update(JSON.stringify([worktree, gitdir, common, parent, indexPath]))
     .digest("hex");
-  return { id, indexPath };
+  return { id, indexPath, gitdirPath: gitdir.physical, commonPath: common.physical };
 }
 
 async function head(git: GitRunner, signal?: AbortSignal) {
@@ -107,7 +107,7 @@ function revision(info: BigIntStats) {
 }
 
 /** Full bounded index bytes, not a filename/mtime approval. Missing is a distinct observation. */
-async function indexDigest(absolute: string, signal?: AbortSignal): Promise<string | null> {
+export async function workbenchIndexDigest(absolute: string, signal?: AbortSignal): Promise<string | null> {
   const stat = async () => {
     try {
       return await lstat(absolute, { bigint: true });
@@ -159,11 +159,16 @@ export function sameWorkbenchBaseline(a: WorkbenchRepositoryBaseline, b: Workben
   return a.id === b.id && a.head === b.head && a.symbolicRef === b.symbolicRef && a.index === b.index;
 }
 
-async function observe(root: string, git: GitRunner, signal?: AbortSignal): Promise<WorkbenchRepositoryBaseline> {
+/** A single observation; callers that need atomicity must acquire the native locks separately. */
+export async function observeWorkbenchRepository(
+  root: string,
+  git: GitRunner,
+  signal?: AbortSignal,
+): Promise<WorkbenchRepositoryBaseline> {
   try {
-    const location = await layout(root, git, signal);
+    const location = await workbenchIndexLayout(root, git, signal);
     const currentHead = await head(git, signal);
-    const index = await indexDigest(location.indexPath, signal);
+    const index = await workbenchIndexDigest(location.indexPath, signal);
     signal?.throwIfAborted();
     return { id: location.id, ...currentHead, index };
   } catch {
@@ -187,7 +192,7 @@ export async function readWorkbenchStable<T>(
   const { expected, signal, listOnlyFallback } = options;
   let before: WorkbenchRepositoryBaseline;
   try {
-    before = await observe(root, git, signal);
+    before = await observeWorkbenchRepository(root, git, signal);
   } catch (e) {
     signal?.throwIfAborted();
     if (!expected && listOnlyFallback) return { value: await read(), workbenchRepository: null };
@@ -195,7 +200,7 @@ export async function readWorkbenchStable<T>(
   }
   if (expected && !sameWorkbenchBaseline(expected, before)) throw changed();
   const value = await read();
-  const after = await observe(root, git, signal);
+  const after = await observeWorkbenchRepository(root, git, signal);
   if (!sameWorkbenchBaseline(before, after)) throw changed();
   return { value, workbenchRepository: after };
 }

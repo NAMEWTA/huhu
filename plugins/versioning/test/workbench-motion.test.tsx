@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { observedReviewLines } from "../../../packages/ui/test/review-line-spy.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -26,7 +27,18 @@ const call = vi.hoisted(() =>
     ): Promise<unknown> => ({ ok: true }),
   ),
 );
-const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
+const readOperation = vi.hoisted(() =>
+  vi.fn<(_lookup: { capability: string; intentKey: string }, _signal?: AbortSignal) => Promise<unknown>>(),
+);
+const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: number) => ({
+  vaultId,
+  connectionGeneration,
+  call,
+  readOperation,
+  endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
+  onSessionObservation: () => () => {},
+}));
+const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const requestOpenPath = vi.hoisted(() => vi.fn());
@@ -36,6 +48,7 @@ const CapabilityError = vi.hoisted(
       constructor(
         readonly code: string,
         message: string,
+        readonly details?: Record<string, unknown>,
       ) {
         super(message);
       }
@@ -43,6 +56,9 @@ const CapabilityError = vi.hoisted(
 );
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
+  browserSessionLifetime: () => undefined,
+  verifySession: async () => "same",
+  createPlanIntentId: () => "11111111-1111-4111-8111-111111111111",
   host: () => ({}),
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath,
@@ -68,7 +84,9 @@ beforeEach(() => {
   observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
   data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
-  connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
+  connection.engine = newEngine("fixture", 1);
+  readOperation.mockReset();
+  readOperation.mockRejectedValue(new Error("no receipt fixture"));
   call.mockReset();
   call.mockResolvedValue({ ok: true });
   invalidateQueries.mockReset();
@@ -441,7 +459,9 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
 });
 
 test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧", async () => {
-  const status = (files: unknown[]) => data.set("git.status", { isRepo: true, branch: "main", files });
+  const approved = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index: "2".repeat(64) };
+  const status = (files: unknown[]) =>
+    data.set("git.status", { isRepo: true, branch: "main", files, workbenchRepository: approved });
   status([
     { path: "alpha.md", index: " ", worktree: "M" },
     { path: "beta.md", index: "?", worktree: "?" },
@@ -475,8 +495,247 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
   expect(refetchGitStatus).toHaveBeenCalledOnce();
   expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(0);
   await clickButton(button("暂存区"));
+  call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
   await clickButton(button("全部取消暂存"));
-  expect(call).toHaveBeenLastCalledWith("git.unstage", { paths: ["alpha.md", "old.md", "beta.md"] }, { write: true });
+  expect(call).toHaveBeenLastCalledWith(
+    "git.unstage.approved",
+    { paths: ["alpha.md", "beta.md", "old.md"], expected: approved },
+    { write: true, intentKey: expect.any(String) },
+  );
+});
+
+const stagedFixture = (index = "2".repeat(64)) => {
+  const expected = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index };
+  data.set("git.status", {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: [{ path: "alpha.md", index: "M", worktree: "M" }],
+  });
+  return expected;
+};
+const originalIntent = "11111111-1111-4111-8111-111111111111";
+const operationId = "22222222-2222-4222-8222-222222222222";
+const originalLookup = { capability: "git.unstage.approved", intentKey: originalIntent };
+const receipt = (state: string, result?: unknown) => ({
+  capability: originalLookup.capability,
+  operationId,
+  state,
+  ...(result !== undefined ? { result } : {}),
+});
+const receiptNotice = () => container.querySelector('[data-testid="git-unstage-receipt"]')?.textContent;
+const completeReceipt = () =>
+  receipt("completed", { ok: true, opId: operationId, data: { ok: true, index: "3".repeat(64) } });
+
+test("取消暂存回执未知仅回查原意图，已受理时不因暂存基线变化发起第二笔写入", async () => {
+  const expected = stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce(receipt("accepted"));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "git.unstage.approved",
+    { paths: ["alpha.md"], expected },
+    { write: true, intentKey: originalIntent },
+  );
+  expect(readOperation).toHaveBeenCalledExactlyOnceWith(originalLookup, expect.any(AbortSignal));
+  expect(receiptNotice()).toContain("已受理");
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  stagedFixture("4".repeat(64));
+  await mount("git/staged");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  await clickButton(button("全部取消暂存"));
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(true);
+  await clickButton(button("全部暂存"));
+  expect(call).toHaveBeenCalledTimes(1);
+  readOperation.mockResolvedValueOnce(completeReceipt());
+  await click("git-unstage-recheck");
+  expect(readOperation).toHaveBeenLastCalledWith(originalLookup, expect.any(AbortSignal));
+  expect(receiptNotice()).toContain("已取消暂存 1 个文件");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("确定成功后的 Git 状态刷新失败不变成写失败，仅可重新读取状态", async () => {
+  stagedFixture();
+  call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+  refetchGitStatus.mockRejectedValueOnce(new Error("状态暂不可读"));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(receiptNotice()).toContain("已取消暂存 1 个文件");
+  expect(receiptNotice()).toContain("刷新状态失败");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(readOperation).not.toHaveBeenCalled();
+  await click("git-unstage-refresh");
+  expect(refetchGitStatus).toHaveBeenCalledTimes(2);
+  expect(receiptNotice()).not.toContain("刷新状态失败");
+  expect(button("全部取消暂存").disabled).toBe(false);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("离开后旧回查即使迟到成功也不会结算，新页面只读原意图", async () => {
+  stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  let finish!: (value: unknown) => void;
+  readOperation.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(readOperation).toHaveBeenCalledOnce();
+  const signal = readOperation.mock.calls[0]?.[1];
+  expect(signal?.aborted).toBe(false);
+  await click("versioning-nav-history");
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish(completeReceipt()));
+  expect(receiptNotice()).toBeUndefined();
+  await render(null);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  await mount("git/staged");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(receiptNotice()).toContain("回执");
+  readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "没有可读回执"));
+  await click("git-unstage-recheck");
+  expect(receiptNotice()).not.toContain("未受理");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  readOperation.mockResolvedValueOnce(
+    receipt("failed", {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "未受理", details: { outcome: "not-accepted" } },
+    }),
+  );
+  await click("git-unstage-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([originalLookup, originalLookup, originalLookup]);
+  expect(receiptNotice()).toContain("未受理");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(button("全部取消暂存").disabled).toBe(false);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("切换 Engine 后，旧回执既不能显示也不会在新资料库发起查询", async () => {
+  stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  let finish!: (value: unknown) => void;
+  readOperation.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  const signal = readOperation.mock.calls[0]?.[1];
+  connection.engine = newEngine("other", 2);
+  await mount("git/staged");
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish(completeReceipt()));
+  expect(receiptNotice()).toBeUndefined();
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  expect(readOperation).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+function stagedReadback(remaining: boolean) {
+  const expected = stagedFixture("3".repeat(64));
+  data.set("git.status", {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: remaining
+      ? [{ path: "alpha.md", index: "M", worktree: "M" }]
+      : [{ path: "alpha.md", index: " ", worktree: "M" }],
+  });
+}
+const mountFullStaged = () =>
+  act(async () =>
+    root.render(
+      <MotionProvider preference="full">
+        <VersioningModule section="git/staged" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+const exitingStagedRows = () => [
+  ...container.querySelectorAll<HTMLElement>('ul[aria-label="暂存区文件"] li[data-collapsing]'),
+];
+test.each(["direct", "recovered"] as const)("取消暂存 %s 只在原回执与真实刷新一致后退出暂存行", async (mode) => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    if (mode === "direct") call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    else {
+      call.mockRejectedValueOnce(new Error("连接中断"));
+      readOperation.mockResolvedValueOnce(receipt("accepted"));
+    }
+    refetchGitStatus.mockRejectedValueOnce(new Error("状态暂不可读"));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    if (mode === "recovered") {
+      expect(receiptNotice()).toContain("已受理");
+      stagedReadback(false);
+      await mountFullStaged();
+      expect(exits()).toHaveLength(0);
+      readOperation.mockResolvedValueOnce(completeReceipt());
+      await click("git-unstage-recheck");
+      expect(readOperation).toHaveBeenCalledTimes(2);
+    }
+    expect(receiptNotice()).toContain("刷新状态失败");
+    expect(exits()).toHaveLength(0);
+    const refresh = Promise.withResolvers<void>();
+    refetchGitStatus.mockImplementationOnce(async () => {
+      stagedReadback(false);
+      await refresh.promise;
+    });
+    await click("git-unstage-refresh");
+    await mountFullStaged();
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    await act(async () => refresh.resolve());
+    expect(exitingStagedRows()).toHaveLength(1);
+    expect(exitingStagedRows()[0]?.textContent).toContain("alpha.md");
+    expect(exits()).toHaveLength(1);
+    expect(exits()[0]?.target).toBe(exitingStagedRows()[0]);
+    expect(call).toHaveBeenCalledTimes(1);
+    await act(async () => exits()[0]!.finish());
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
+});
+
+test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽灵", async () => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    refetchGitStatus.mockImplementationOnce(async () => stagedReadback(true));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(1);
+    expect(exits()).toHaveLength(0);
+    const finish = Promise.withResolvers<unknown>();
+    call.mockReturnValueOnce(finish.promise);
+    await clickButton(button("全部取消暂存"));
+    await click("versioning-nav-history");
+    stagedReadback(false);
+    await act(async () => finish.resolve({ ok: true, index: "3".repeat(64) }));
+    expect(exits()).toHaveLength(0);
+    await click("versioning-nav-git");
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(exits()).toHaveLength(0);
+    expect(call).toHaveBeenCalledTimes(2);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
 });
 
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
