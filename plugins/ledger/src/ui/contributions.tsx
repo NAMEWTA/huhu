@@ -1,11 +1,12 @@
 import type { ModuleContribution } from "@huhu/workbench";
 import { Wallet } from "lucide-react";
+import type { ComponentProps, ComponentType } from "react";
 import { ledgerSections, type QuickEntry } from "./ledger-navigation.js";
 import { useRecordDeletion } from "./record-deletion.js";
 
 export function createLedgerContributions(
   openRecords: () => void,
-  LedgerModule: typeof import("./index.js").LedgerModule,
+  LedgerModule: ComponentType<ComponentProps<typeof import("./index.js").LedgerModule>>,
 ) {
   let requested = false;
   const listeners = new Set<() => void>();
