@@ -67,7 +67,7 @@ function fixture() {
   put(".huhu/mcp/sources.json", "local-only source config marker");
   let captured = 0;
   const sources = {
-    ledger: async () => ({
+    ledger: async (_includeAttachments: boolean, _signal: AbortSignal) => ({
       revision: "a".repeat(64),
       paths: [index, body],
       attachmentPaths: [],
@@ -313,4 +313,86 @@ test("确认Ledger新账本恢复前持久于本机同一源tip指针，重开�
   expect(f.fingerprint()).toEqual(before);
   expect(f.git(f.peer, "rev-parse", send.ref)).toBe(receipt.candidate);
   reopened.dispose();
+});
+
+test("显式资料owner仍和普通同步共享唯一VaultSync队列，空闲与原owner读数结算一致", async () => {
+  const f = fixture();
+  const before = f.fingerprint();
+  const original = f.sources.ledger;
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const order: string[] = [];
+  vi.spyOn(f.sources, "ledger").mockImplementationOnce(async (includeAttachments, signal) => {
+    order.push("scope-owner-started");
+    enter();
+    await blocked;
+    const result = await original(includeAttachments, signal);
+    order.push("scope-owner-settled");
+    return result;
+  });
+  const scope = f.sync.previewScope(selection);
+  await entered;
+  const ordinary = f.sync.exclusive(async () => {
+    order.push("ordinary-started");
+  });
+  const idle = f.sync.idle().then(() => {
+    order.push("idle");
+  });
+  try {
+    // The actual owner is blocked at a deterministic input boundary, not
+    // a wall-clock delay. Neither the ordinary queue nor idle can pass it.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(order).toEqual(["scope-owner-started"]);
+  } finally {
+    release();
+    await Promise.all([scope, ordinary, idle]);
+  }
+  expect(order).toEqual(["scope-owner-started", "scope-owner-settled", "ordinary-started", "idle"]);
+  expect(f.fingerprint()).toEqual(before);
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
+});
+
+test("显式资料owner的在途只读随VaultSync真实生命周期关闭，不能重新发布或遗留本机批准", async () => {
+  const f = fixture();
+  const before = f.fingerprint();
+  const original = f.sources.ledger;
+  let enter!: () => void;
+  let release!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    enter = resolve;
+  });
+  const blocked = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active: AbortSignal | undefined;
+  vi.spyOn(f.sources, "ledger").mockImplementationOnce(async (includeAttachments, signal) => {
+    active = signal;
+    enter();
+    await blocked;
+    return original(includeAttachments, signal);
+  });
+  const pending = f.sync.previewScope(selection);
+  const result = pending.then(
+    () => "completed",
+    () => "aborted",
+  );
+  await entered;
+  try {
+    f.sync.dispose();
+    expect(active?.aborted).toBe(true);
+  } finally {
+    release();
+    await f.sync.idle();
+  }
+  expect(await result).toBe("aborted");
+  expect(f.sync.scopeReceipt(owner)).toBeNull();
+  expect(f.fingerprint()).toEqual(before);
+  expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
 });
