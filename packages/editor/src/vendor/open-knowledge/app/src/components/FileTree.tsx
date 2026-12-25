@@ -2306,9 +2306,30 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     handleDropCompleteRef.current = handleDropComplete;
   });
 
+  const reopenSelectedAsset = useEffectEvent((path: string) => {
+    activateTreePath(path, documentsRef.current);
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter') {
+        const active = activeTargetRef.current;
+        reopenActiveAssetOnEnter(event, {
+          host: fileTreeHostRef.current,
+          activePath: active?.kind === 'asset' ? active.assetPath : null,
+          selectedPaths: model.getSelectedPaths(),
+          assetPaths: assetTreePathsRef.current,
+          blocked:
+            busyPathRef.current !== null ||
+            suppressSelectionRef.current ||
+            sidebarDragInProgressRef.current ||
+            isOverlayLayerOpen() ||
+            Boolean(document.querySelector('dialog[open]')),
+          open: (path) => reopenSelectedAsset(path),
+        });
+        return;
+      }
       const isPlatformShortcut = (event.metaKey || event.ctrlKey) && !event.altKey;
       const key = event.key.toLowerCase();
       const isSelectAll = isPlatformShortcut && key === 'a';
@@ -3430,6 +3451,57 @@ function hasExpandedAncestry(path: string, expandedPaths: ReadonlySet<string>): 
   return computeTreeAncestorPaths(path)
     .slice(0, -1)
     .every((ancestor) => expandedPaths.has(ancestor));
+}
+
+/** A retained selected asset does not cause a selection-change callback on a
+ * second Enter. Only a physical, focused row in the current tree may own that
+ * new keyboard intent; the ordinary Pierre selection and multi-select path
+ * remain untouched. */
+export function reopenActiveAssetOnEnter(
+  event: KeyboardEvent,
+  context: {
+    host: HTMLElement | null;
+    activePath: string | null;
+    selectedPaths: readonly string[];
+    assetPaths: ReadonlySet<string>;
+    blocked: boolean;
+    open(path: string): void;
+  },
+): boolean {
+  if (
+    event.key !== 'Enter' ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey ||
+    context.blocked ||
+    !context.host ||
+    !context.activePath ||
+    context.selectedPaths.length !== 1
+  ) return false;
+  const chain = event.composedPath();
+  if (!chain.includes(context.host)) return false;
+  const row = chain[0];
+  if (
+    !(row instanceof HTMLElement) ||
+    !row.matches('[role="treeitem"][data-item-type="file"][data-item-path][aria-selected="true"]') ||
+    row.dataset.fileTreeStickyRow === 'true' ||
+    chain.some((node) =>
+      node instanceof Element &&
+      node.matches('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"], :disabled'),
+    )
+  ) return false;
+  const root = row.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot) || root.activeElement !== row) return false;
+  const path = row.dataset.itemPath;
+  if (!path || path !== context.activePath || path !== context.selectedPaths[0] || !context.assetPaths.has(path)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) context.open(path);
+  return true;
 }
 
 function findTreeItemPath(event: MouseEvent): string | null {
