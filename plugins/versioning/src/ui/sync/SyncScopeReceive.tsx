@@ -150,13 +150,15 @@ export function SyncScopeReceive({ writable, onBack, onClose }: { writable: bool
     }
   }
 
-  async function clearPointer(original: ScopeRestorePointer) {
-    const cleared = await engine.call<{ cleared: boolean }>("sync.scope.restore.clear", { previewId: original.previewId },
+  async function clearPointer(original: ScopeRestorePointer, decision: "confirmed" | "abandon") {
+    const cleared = await engine.call<{ cleared: boolean; outcome: "confirmed" | "cancelled" }>("sync.scope.restore.clear", { previewId: original.previewId, decision },
       { write: true, idempotencyKey: original.previewId });
-    if (cleared.cleared !== true) throw new Error("pointer not cleared");
+    if (cleared.cleared !== true || !["confirmed", "cancelled"].includes(cleared.outcome) ||
+      (decision === "confirmed" && cleared.outcome !== "confirmed")) throw new Error("pointer not cleared by owner");
     setPointer(null);
     setPointerReady(true);
     setStatusMissing(false);
+    return cleared.outcome;
   }
 
   async function restore() {
@@ -187,7 +189,7 @@ export function SyncScopeReceive({ writable, onBack, onClose }: { writable: bool
       if (result.id === native.sourceBookId || result.name !== targetName) throw new Error("invalid restored book");
       if (generation !== live.current) return; // reopen will read owner status using the original durable pointer
       setRestored(result);
-      try { await clearPointer(original); }
+      try { await clearPointer(original, "confirmed"); }
       catch { setError("新账本已恢复，但本机原指针仍待清理；请回查同一恢复。"); }
     } catch {
       if (generation === live.current) {
@@ -235,10 +237,15 @@ export function SyncScopeReceive({ writable, onBack, onClose }: { writable: bool
       }
       if (book) {
         setRestored(book);
-        await clearPointer(original);
+        await clearPointer(original, "confirmed");
       } else if (abandon) {
-        await clearPointer(original);
-        setError("已取消原预览并核实尚无已提交新账本。");
+        const outcome = await clearPointer(original, "abandon");
+        if (outcome === "confirmed") {
+          const currentBook = await readOwnerStatus(original, controller.signal);
+          if (!isCurrent(controller)) return;
+          if (currentBook) setRestored(currentBook);
+          else setError("Ledger owner 已确认曾恢复原预览，但当前账本不可读取。不会再次恢复。");
+        } else setError("Ledger owner 已取消原预览并核实尚无已提交新账本。");
       } else {
         setStatusMissing(true);
         setError("账本 owner 尚无已提交恢复回执。可稍后再查，或明确放弃并再次核对原预览。");
