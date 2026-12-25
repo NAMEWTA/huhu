@@ -1473,10 +1473,14 @@ function TasksWorkbench({
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
-                  onOpenNotes={(path) => {
+                  onOpenNotes={(path, stillCurrent) => {
                     const source = captureOpenRequestSource(engine, "notes");
                     depart(() => {
                       if (!source()) return;
+                      if (stillCurrent && !stillCurrent()) {
+                        setFailure("资源已变化，请重新核对后打开。");
+                        return;
+                      }
                       requestOpenPath(path, true);
                       onNavigate?.("notes");
                     });
