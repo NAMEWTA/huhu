@@ -101,13 +101,14 @@ export async function measureNotificationOwners(build, root) {
     const chunks = output.filter((x) => x.type === "chunk"),
       entryChunk = chunks.find((x) => x.isEntry);
     if (!entryChunk) throw Error("Missing renderer entry " + kind);
+    const entryFileName = entryChunk.fileName;
     const chunkMap = new Map(chunks.map((x) => [x.fileName, x])),
       sheets = new Map(
         output.filter((x) => x.type === "asset").filter((x) => css(x.fileName)).map((x) => /** @type {[string,string]} */ ([x.fileName, String(x.source)])),
       );
     /** @param {boolean} dynamic */
     function closure(dynamic) {
-      const queue = [entryChunk.fileName];
+      const queue = [entryFileName];
       /** @type {Set<string>} */
       const seen = new Set();
       /** @type {Set<string>} */
