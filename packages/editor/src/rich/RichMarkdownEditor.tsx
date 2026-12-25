@@ -31,7 +31,7 @@ import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
 import { EmojiInsertPopover } from "@/editor/components/EmojiInsertPopover";
-import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-landing";
+import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-anchor";
 import { peekPendingSourceNavigation } from "@/editor/source-editor-navigation";
 import { VIEW_IN_SOURCE_EVENT, type ViewInSourceDetail } from "@/editor/view-in-source-event";
 import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
