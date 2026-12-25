@@ -13,7 +13,7 @@ import { KnowledgeCore, KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { KnowledgeWiki } from "../src/ui/KnowledgeWiki.js";
 import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
 import { SourceMemories } from "../src/ui/SourceMemories.js";
-import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
+import { KnowledgeMemoryPanel, RememberMemory } from "../src/ui/KnowledgeMemory.js";
 import { usePendingMemories } from "../src/ui/pending-memories.js";
 import { KnowledgeSkillsPanel } from "../src/ui/KnowledgeSkills.js";
 
@@ -726,4 +726,33 @@ test("W04 智能体试运行默认联合检索，用户选择条目后才读取�
   await click(named("独立结论")!);
   await waitFor(() => expect(reads()).toMatchObject([{ ref: REF, freshness: "required" }]));
   expect(calls.some(({ capability }) => capability === "knowledge.cite")).toBe(false);
+});
+
+test("记住独立表单只保存一次，收到真实记忆引用才通知列表，不预读审核或来源", async () => {
+  preference = "reduced";
+  const saved = vi.fn();
+  const close = vi.fn();
+  handlers["memory.remember"] = () => ok({ ref: REF });
+  await act(async () =>
+    root.render(wrap(<RememberMemory draft={{ text: "独立表单的普通记录" }} close={close} saved={saved} />, true)),
+  );
+  await waitFor(() => expect(named("写入记忆")).toBeTruthy());
+  expect(calls.some((c) => c.capability === "memory.remember")).toBe(false);
+  await click(named("写入记忆")!);
+  await waitFor(() => expect(saved).toHaveBeenCalledExactlyOnceWith(REF));
+  expect(close).not.toHaveBeenCalled();
+  expect(calls.filter((c) => c.capability === "memory.remember").map((c) => c.input)).toEqual([
+    {
+      statement: "独立表单的普通记录",
+      type: "decision",
+      scope: {},
+      sourceRefs: [],
+      validFrom: null,
+      validTo: null,
+      core: false,
+    },
+  ]);
+  expect(
+    calls.some((c) => ["knowledge.sources.list", "knowledge.read", "knowledge.search"].includes(c.capability)),
+  ).toBe(false);
 });
