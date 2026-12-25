@@ -66,18 +66,18 @@ test("原位快照读取真实会话中已接受但未落盘的事务，后续�
     if (session.currentText() === "磁盘正文") session.setText("桥内刚接受的事务", "source");
   });
   session.attachDrainer(drainer);
-  const history = delayed<{ kind: string; id: string; text: string }>();
+  const history = delayed<{ text: string }>();
   read.mockReturnValue(history.promise);
   mount();
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
   expect(read.mock.calls[0]?.slice(0, 2)).toEqual([
-    "git.history",
-    { request: { kind: "document-saved", path, entryId: selection.id } },
+    "history.read",
+    { path, entryId: selection.id, currentDocument: true },
   ]);
   const editor = screen.getByRole("textbox", { name: "原编辑器" }) as HTMLTextAreaElement;
   editor.setSelectionRange(1, 3);
   act(() => session.setText("下一次已接受的事务", "source"));
-  await act(async () => history.resolve({ kind: "document-saved", id: selection.id, text: "原记录" }));
+  await act(async () => history.resolve({ text: "原记录" }));
   const diff = await screen.findByLabelText("所选版本与当前快照");
   expect(diff.textContent).toContain("桥内刚接受的事务");
   expect(diff.textContent).not.toContain("下一次已接受的事务");

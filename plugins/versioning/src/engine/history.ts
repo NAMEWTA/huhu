@@ -313,6 +313,15 @@ export class FileHistory {
     }
   }
 
+  /** Listing metadata must not reintroduce a forgotten or currently blocked historical pathname. */
+  canReference(path: string): boolean {
+    const governed = this.resolveManaged(path);
+    return (
+      protectedKindOf(path) !== "agents" &&
+      (governed ? !!governed.id && !governed.blocked : !this.forgottenPaths.has(path))
+    );
+  }
+
   canRecord(path: string, bytes: Uint8Array) {
     if (protectedKindOf(path) === "agents") return false;
     const governed = this.resolveManaged(path);

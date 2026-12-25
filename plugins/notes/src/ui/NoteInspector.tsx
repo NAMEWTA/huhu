@@ -36,6 +36,7 @@ export function NoteInspector({
   onJump,
   onOpenHistory,
   getHistoryBuffer,
+  historyGeneration = 0,
   onNavigate,
 }: {
   id: string;
@@ -56,6 +57,7 @@ export function NoteInspector({
   onJump(line: number): void;
   onOpenHistory(entryId?: string): void;
   getHistoryBuffer?: (() => DocumentSession | undefined) | undefined;
+  historyGeneration?: number;
   /** 跳到其他模块（关联任务 / 档案）。 */
   onNavigate?(module: string): void;
 }) {
@@ -85,6 +87,7 @@ export function NoteInspector({
         ) : null
       ) : tab === "history" ? (
         <NoteSavedTimeline
+          key={historyGeneration}
           open={open && active}
           path={path}
           getHistoryBuffer={getHistoryBuffer}

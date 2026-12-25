@@ -3,6 +3,7 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button, useCrossfadePaneActive } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { History } from "lucide-react";
+import { NoteProjectTimeline } from "./NoteProjectTimeline.js";
 import { Fragment, useState } from "react";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { NoteTimelineCompare, type NoteVersionSelection } from "./NoteTimelineCompare.js";
@@ -39,8 +40,7 @@ function TimelineStatus({ path, onOpenHistory, getHistoryBuffer }: TimelineProps
   const plugin = plugins.data?.find((item) => item.id === "versioning");
   return (
     <section className="notes-inspector-detail" data-testid="note-saved-timeline">
-      <h4>HUHU 保存版本</h4>
-      <p className="small muted">保存版本可与当前文稿原位比较。项目 Git 历史请在全局版本历史中查看。</p>
+      <p className="small muted">项目 Git 提交与 HUHU 保存版本分开显示。选择记录，在原文稿旁比较，不会保存当前编辑。</p>
       {plugins.isError ? (
         <>
           <p role="alert">无法确认版本历史是否可用。</p>
@@ -57,7 +57,11 @@ function TimelineStatus({ path, onOpenHistory, getHistoryBuffer }: TimelineProps
       ) : plugin.runtimeState !== "active" ? (
         <p role="status">版本历史插件暂不可用。</p>
       ) : (
-        <SavedVersions key={path} path={path} getHistoryBuffer={getHistoryBuffer} onOpenHistory={onOpenHistory} />
+        <>
+          <NoteProjectTimeline key={"project:" + path} path={path} getHistoryBuffer={getHistoryBuffer} />
+          <h4>HUHU 保存版本</h4>
+          <SavedVersions key={path} path={path} getHistoryBuffer={getHistoryBuffer} onOpenHistory={onOpenHistory} />
+        </>
       )}
     </section>
   );

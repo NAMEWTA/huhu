@@ -24,6 +24,7 @@ import { AutoSync } from "./auto-sync.js";
 import { versioningTools as caps } from "./descriptors.js";
 import { FileHistory } from "./history.js";
 import type { ResolveManagedHistory } from "./managed-history.js";
+import { readSelectedNoteCheckpoint } from "./selected-note-checkpoint.js";
 import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
@@ -143,6 +144,7 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.historyRead, async (c, i) => {
+      if (i.currentDocument) return readSelectedNoteCheckpoint(c, files.root, history, i.path, i.entryId);
       const rel = historyPath(c, i.path);
       if (!external(c)) return { text: await history.read({ id: i.entryId, path: rel }) };
       const entry = (await history.timeline(rel)).find(({ id }) => id === i.entryId);
@@ -244,30 +246,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
-    bindCapability(caps.gitHistory, async (context, { request }) => {
-      if (request.kind !== "document-saved") return git.history(request, context);
-      if (!isWorkbenchCaller(context.caller)) throw errors.capabilityNotExposed(caps.gitHistory.name);
-      const assertCurrent = () => {
-        context.signal.throwIfAborted();
-        context.assertCapabilityCurrent?.();
-      };
-      const path = assertToolPath(files.root, request.path);
-      const locate = async () => {
-        assertCurrent();
-        const entry = (await history.timeline(path)).find(
-          (entry) => entry.id === request.entryId && allowToolPath(entry.path),
-        );
-        if (!entry) throw errors.notFound("此文件的所选版本不再可读");
-        assertToolPath(files.root, entry.path);
-        assertCurrent();
-        return entry;
-      };
-      const entry = await locate(),
-        text = await history.read(entry);
-      const checked = await locate();
-      if (checked.path !== entry.path || !history.canRecord(entry.path, Buffer.from(text)))
-        throw errors.notFound("此文件的所选版本不再可读");
-      return { kind: "document-saved" as const, id: entry.id, text };
+    bindCapability(caps.gitHistory, (context, { request }) => {
+      if (request.kind === "document-commits" || request.kind === "document-file") {
+        if (!isWorkbenchCaller(context.caller) || context.delegatedBy)
+          throw errors.capabilityNotExposed(caps.gitHistory.name);
+        return git.documentVersion(request, context, history);
+      }
+      return git.history(request, context);
     }),
   );
   api.defineCapability(

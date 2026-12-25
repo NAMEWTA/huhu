@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentSession, SessionSnapshot } from "./documents/DocumentSession.js";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 
-export type NoteVersionSelection = { kind: "saved"; id: string; label: string };
+import type { HistoryFileContent } from "@huhu/contracts/git-history";
+export type NoteVersionSelection =
+  | { kind: "saved"; id: string; label: string }
+  | { kind: "git"; id: string; head: string; limit: number; cursor?: string; label: string };
 type Loaded = {
   owner: ReturnType<typeof useEngine>;
   selection: NoteVersionSelection;
@@ -28,7 +31,7 @@ export function NoteTimelineCompare({
   const engine = useEngine();
   const live = useSyncExternalStore(session.subscribe, session.getComparisonSnapshot, session.getComparisonSnapshot);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
   const attempt = useRef(0);
   const onCloseRef = useRef(onClose);
@@ -41,22 +44,58 @@ export function NoteTimelineCompare({
     }
     const controller = new AbortController();
     const isCurrent = () => !controller.signal.aborted && session.getComparisonSnapshot() !== null;
-    setFailed(false);
+    setFailed("");
     setLoaded(null);
     void (async () => {
       const snapshot = await session.captureComparison(isCurrent);
-      if (!snapshot || !isCurrent()) return;
-      const result = await engine.call<{ kind: string; id: string; text: string }>(
-        "git.history",
-        { request: { kind: "document-saved", path, entryId: selection.id } },
-        { signal: controller.signal },
-      );
       if (!isCurrent()) return;
-      if (result.kind !== "document-saved" || result.id !== selection.id || typeof result.text !== "string")
-        throw Error("所选版本不再可用");
-      setLoaded({ owner: engine, session, selection, before: result.text, snapshot });
+      if (!snapshot) {
+        setFailed("当前文稿已变化，请重新获取快照。");
+        return;
+      }
+      let before: string;
+      if (selection.kind === "saved") {
+        const result = await engine.call<{ text: string }>(
+          "history.read",
+          { path, entryId: selection.id, currentDocument: true },
+          { signal: controller.signal },
+        );
+        if (typeof result.text !== "string") throw Error("所选版本不再可用");
+        before = result.text;
+      } else {
+        const result = await engine.call<{ kind: string; id: string; content: HistoryFileContent }>(
+          "git.history",
+          {
+            request: {
+              kind: "document-file",
+              path,
+              limit: selection.limit,
+              id: selection.id,
+              head: selection.head,
+              ...(selection.cursor ? { cursor: selection.cursor } : {}),
+            },
+          },
+          { signal: controller.signal },
+        );
+        if (!isCurrent()) return;
+        if (result.kind !== "document-file" || result.id !== selection.id) throw Error("所选版本不再可用");
+        if (result.content.kind !== "text") {
+          setFailed(
+            {
+              absent: "该提交中没有此文件。",
+              binary: "所选版本是二进制文件，无法显示文本比较。",
+              truncated: "所选文本超出安全预览大小。",
+              restricted: "此文件的所选版本不可读。",
+              unavailable: "所选文件版本不可用。",
+            }[result.content.kind],
+          );
+          return;
+        }
+        before = result.content.text;
+      }
+      if (isCurrent()) setLoaded({ owner: engine, session, selection, before, snapshot });
     })().catch(() => {
-      if (isCurrent()) setFailed(true);
+      if (isCurrent()) setFailed("无法读取此文件的所选版本。");
     });
     return () => {
       attempt.current++;
@@ -90,7 +129,7 @@ export function NoteTimelineCompare({
     >
       {failed ? (
         <>
-          <p role="alert">无法读取此文件的所选版本。</p>
+          <p role="alert">{failed}</p>
           <Button onClick={() => setRetry((n) => n + 1)}>重试读取所选版本</Button>
         </>
       ) : shown ? (

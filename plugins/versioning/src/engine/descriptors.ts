@@ -77,7 +77,7 @@ export const versioningTools = {
     ...common,
     risk: "high",
     scope: "read",
-    input: Path.extend({ entryId: z.string() }),
+    input: Path.extend({ entryId: z.string(), currentDocument: z.literal(true).optional() }),
     output: z.object({ text: z.string() }),
   }),
   historyCheckpoint: descriptor({
