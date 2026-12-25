@@ -10,7 +10,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { FileTableDataRow } from "./FileTableDataRow.js";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
+import { createVaultInstantFormatter } from "@huhu/contracts/vault-time";
 import { ActionMenu, Button, type ActionMenuProps, type MenuAction } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
@@ -62,6 +62,7 @@ export function FileTable({
   fit?: boolean;
 }) {
   const { zone } = useWorkbenchTimeZone();
+  const formatModified = createVaultInstantFormatter(zone);
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
   const shown = columns.filter(
@@ -372,7 +373,7 @@ export function FileTable({
                 showSize={!hiddenFileColumns.includes("size")}
                 showModified={!hiddenFileColumns.includes("mtime")}
                 showMode={!hiddenFileColumns.includes("mode") && !compact && !fit}
-                modified={hiddenFileColumns.includes("mtime") ? "" : formatVaultInstant(entry.mtime, zone)}
+                modified={hiddenFileColumns.includes("mtime") ? "" : formatModified(entry.mtime)}
                 openMenu={openMenu}
                 onOpen={onOpen}
               />
