@@ -800,3 +800,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/wiki-link.ts`
 - `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`
 - `app/src/editor/plugins/wiki-link-source.ts`
+
+## 工作台 A23：性能夹具的类型不变量
+
+- `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。
