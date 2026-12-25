@@ -126,7 +126,7 @@ function CatalogCard({
   );
 }
 
-export function DashboardCatalog({
+function CatalogBody({
   open,
   definitions,
   instances,
@@ -135,8 +135,7 @@ export function DashboardCatalog({
   sourceName,
   onAdd,
   onRestore,
-  onClose,
-}: DashboardCatalogProps) {
+}: Omit<DashboardCatalogProps, "onClose">) {
   const grid = useRef<HTMLDivElement>(null);
   useEdgeLight(grid, open);
   const [search, setSearch] = useState("");
@@ -154,7 +153,7 @@ export function DashboardCatalog({
   });
 
   return (
-    <Dialog open={open} wide compact title="添加卡片" onClose={onClose}>
+    <>
       <div role="search" aria-label="卡片目录" className="hu-dashboard-catalog-filters">
         <input
           className="hu-input"
@@ -188,6 +187,14 @@ export function DashboardCatalog({
           );
         })}
       </div>
+    </>
+  );
+}
+
+export function DashboardCatalog({ open, onClose, ...catalog }: DashboardCatalogProps) {
+  return (
+    <Dialog open={open} wide compact title="添加卡片" onClose={onClose}>
+      <CatalogBody open={open} {...catalog} />
     </Dialog>
   );
 }

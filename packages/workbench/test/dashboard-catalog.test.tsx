@@ -5,6 +5,7 @@ import { defaultDashboardBoard, homeWidgetType, kernelHomeWidgets, type HomeWidg
 import { MotionProvider, controlMotion } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { installFakeAnimate, removeFakeAnimate } from "../../ui/test/fake-animate.js";
 import { DashboardCatalog } from "../src/home/DashboardCatalog.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -229,4 +230,78 @@ test("搜索仍按来源与说明筛选，空结果提示保持", async () => {
   });
   expect(container.textContent).toContain("没有符合条件的卡片。");
   expect(container.querySelectorAll("article")).toHaveLength(0);
+});
+
+test("关闭的卡片目录不枚举定义或检查权限，实际打开时按最新定义和权限渲染", async () => {
+  const catalog = new Map(definitions);
+  const values = vi.spyOn(catalog, "values");
+  const sourceName = vi.fn((owner: string) => (owner === "kernel" ? "工作台" : owner));
+  const allowed = vi.fn((type: string) => type !== habitsType);
+  const props = await open({ open: false, definitions: catalog, allowed, sourceName });
+  await open({ ...props, instances: [...props.instances] });
+  expect(container.querySelector("dialog")).toBeNull();
+  expect(values).not.toHaveBeenCalled();
+  expect(sourceName).not.toHaveBeenCalled();
+  expect(allowed).not.toHaveBeenCalled();
+
+  catalog.delete(focusType);
+  await open({ ...props, open: true });
+  expect(values).toHaveBeenCalled();
+  expect(sourceName).toHaveBeenCalledWith("kernel");
+  expect(allowed).toHaveBeenCalledWith(habitsType);
+  expect(allowed).not.toHaveBeenCalledWith(focusType);
+  expect(container.querySelectorAll("article")).toHaveLength(1);
+  expect(card("习惯").querySelector<HTMLButtonElement>('[aria-label="当前不可用 习惯"]')?.disabled).toBe(true);
+
+  await open({ ...props, open: false });
+  expect(container.querySelector("dialog")).toBeNull();
+  values.mockClear();
+  allowed.mockClear();
+  sourceName.mockClear();
+  await open({ ...props, instances: [...props.instances] });
+  expect(values).not.toHaveBeenCalled();
+  expect(allowed).not.toHaveBeenCalled();
+  expect(sourceName).not.toHaveBeenCalled();
+});
+
+test("卡片目录的原生退出保留筛选，快速重开复用输入节点并在最终关闭后归焦", async () => {
+  const animations = installFakeAnimate();
+  const invoker = document.body.appendChild(document.createElement("button"));
+  const finish = () =>
+    act(async () => {
+      for (const animation of animations) animation.finish();
+    });
+  try {
+    invoker.focus();
+    const props = await open();
+    await finish();
+    const field = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(document.activeElement).toBe(field);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "专注");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.querySelectorAll("article")).toHaveLength(1);
+
+    await open({ ...props, open: false });
+    const dialog = container.querySelector("dialog")!;
+    expect(dialog.hasAttribute("data-closing")).toBe(true);
+    expect(dialog.contains(field)).toBe(true);
+    expect(field.value).toBe("专注");
+    await open({ ...props, open: true });
+    expect(container.querySelector("dialog")).toBe(dialog);
+    expect(container.querySelector('input[type="search"]')).toBe(field);
+    expect(field.value).toBe("");
+    expect(container.querySelectorAll("article")).toHaveLength(2);
+    expect(document.activeElement).toBe(field);
+    await finish();
+
+    await open({ ...props, open: false });
+    await finish();
+    expect(container.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(invoker);
+  } finally {
+    invoker.remove();
+    removeFakeAnimate();
+  }
 });
