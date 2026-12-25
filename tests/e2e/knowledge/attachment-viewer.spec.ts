@@ -1,4 +1,4 @@
-import { chromium, expect, test, type Page } from "@playwright/test";
+import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
@@ -41,7 +41,91 @@ async function enter(page: Page) {
   await page.getByRole("button", { name: "知识库", exact: true }).first().click();
   await expect(treeItem(page, photo)).toBeVisible();
 }
-async function viewer(page: Page, resize: (w: number, h: number) => Promise<void>) {
+type AttachmentHost = "desktop" | "web";
+type ImageIdentity = {
+  sourceKind: "blob" | "root-relative" | "other" | "missing";
+  matches: boolean;
+  width: number;
+  height: number;
+};
+
+async function imageIdentity(image: Locator, expected: string): Promise<ImageIdentity> {
+  return image.evaluate((el: HTMLImageElement, name: string) => {
+    const src = el.getAttribute("src") ?? "";
+    const sourceKind = src.startsWith("blob:")
+      ? "blob"
+      : src.startsWith("/") && !src.startsWith("//")
+        ? "root-relative"
+        : src
+          ? "other"
+          : "missing";
+    let matches = false;
+    if (sourceKind === "blob") matches = el.getAttribute("data-vault-path") === name;
+    else if (sourceKind === "root-relative") {
+      try {
+        matches = decodeURIComponent(src) === "/" + name;
+      } catch {}
+    }
+    return { sourceKind, matches, width: el.naturalWidth, height: el.naturalHeight };
+  }, expected);
+}
+
+// Record only fixed scenario identity and bounded counts/booleans from the
+// two known synthetic assets. No raw href, path, note text, error or screenshot.
+async function observeFirstB10Failure(
+  page: Page,
+  host: AttachmentHost,
+  phase: "tree-reopen" | "inline-first-identity" | "inline-second-identity",
+) {
+  const row = treeItem(page, photo);
+  const matches = await row.count().catch(() => null);
+  const rowState =
+    matches === 1
+      ? await row
+          .evaluate((el) => {
+            const root = el.getRootNode();
+            return {
+              isFile: el.getAttribute("data-item-type") === "file",
+              selected: el.getAttribute("aria-selected") === "true",
+              focused: (root instanceof ShadowRoot || root instanceof Document) && root.activeElement === el,
+            };
+          })
+          .catch(() => null)
+      : null;
+  const imgs = page
+    .getByTestId("note-document")
+    .getByTestId("markdown-editor")
+    .locator(".ProseMirror")
+    .getByTestId("image-slot")
+    .locator("img");
+  const imageCount = await imgs.count().catch(() => null);
+  const identities =
+    imageCount === 2
+      ? await Promise.all([
+          imageIdentity(imgs.nth(0), photo).catch(() => null),
+          imageIdentity(imgs.nth(1), second).catch(() => null),
+        ])
+      : null;
+  const viewerCount = await page
+    .locator('dialog[data-testid="notes-image-viewer"][open]')
+    .count()
+    .catch(() => null);
+  await test.info().attach("b10-first-failure", {
+    contentType: "application/json",
+    body: JSON.stringify({
+      protocol: 1,
+      host,
+      phase,
+      rowMatches: matches,
+      rowState,
+      imageCount,
+      identities,
+      viewerCount,
+    }),
+  });
+}
+
+async function viewer(page: Page, resize: (w: number, h: number) => Promise<void>, host: AttachmentHost) {
   const row = treeItem(page, photo),
     dialog = page.getByTestId("notes-image-viewer"),
     surface = dialog.getByTestId("notes-image-surface"),
@@ -96,9 +180,17 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   await expect(row).toBeFocused();
-  // The current file remains the selected tab: clicking that exact row again is a real new open intent.
-  await row.press("Enter");
-  await expect(dialog).toBeVisible();
+  // The current file remains the selected tab: pressing Enter on that exact focused row is a real new open intent.
+  try {
+    await expect(row).toHaveAttribute("aria-selected", "true");
+    await row.press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(dialog.getByTestId("file-image")).toHaveAttribute("alt", photo);
+  } catch (failure) {
+    await observeFirstB10Failure(page, host, "tree-reopen").catch(() => undefined);
+    throw failure;
+  }
   await dialog.getByRole("button", { name: "返回图片目录", exact: true }).click();
   const thumb = page.locator('[data-image-tile][data-image-path="' + photo + '"]');
   await expect(thumb).toBeFocused();
@@ -169,7 +261,7 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
     };
     await resize(1280, 850);
     await enter(desktop.page);
-    await viewer(desktop.page, resize);
+    await viewer(desktop.page, resize, "desktop");
     await documentViewer(desktop.page);
     // Keep the real renderer→preload→native host path, but never open or execute the ordinary .cmd fixture.
     await desktop.app.evaluate(({ shell }) => {
@@ -233,7 +325,7 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
       const web = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: "reduce" });
       await connectWebWorkbench(web, access.link);
       await enter(web);
-      await viewer(web, (width, height) => web.setViewportSize({ width, height }));
+      await viewer(web, (width, height) => web.setViewportSize({ width, height }), "web");
       await documentViewer(web);
       await treeItem(web, script).click();
       const empty = web.getByTestId("file-unknown");
@@ -284,7 +376,7 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
   }
 });
 
-async function delayedNativeDocumentViewer(page: Page) {
+async function delayedNativeDocumentViewer(page: Page, host: AttachmentHost) {
   await treeItem(page, pendingNote).click();
   const rich = page.getByTestId("note-document").getByTestId("markdown-editor").locator(".ProseMirror");
   const slots = rich.getByTestId("image-slot");
@@ -293,10 +385,27 @@ async function delayedNativeDocumentViewer(page: Page) {
   // Inline assets are intentionally loaded lazily. Bring each actual slot into view before decoding it.
   await slots.nth(0).scrollIntoViewIfNeeded();
   await expect.poll(() => imgs.nth(0).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1200);
-  await expect(imgs.nth(0)).toHaveAttribute("data-vault-path", photo);
+  // Native bare images use the real root-relative asset href; only the
+  // independent browser host materializes a blob with a resolved vault path.
+  const sourceKind = host === "web" ? "blob" : "root-relative";
+  try {
+    await expect
+      .poll(() => imageIdentity(imgs.nth(0), photo))
+      .toEqual({ sourceKind, matches: true, width: 1200, height: 900 });
+  } catch (failure) {
+    await observeFirstB10Failure(page, host, "inline-first-identity").catch(() => undefined);
+    throw failure;
+  }
   await slots.nth(1).scrollIntoViewIfNeeded();
   await expect.poll(() => imgs.nth(1).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
-  await expect(imgs.nth(1)).toHaveAttribute("data-vault-path", second);
+  try {
+    await expect
+      .poll(() => imageIdentity(imgs.nth(1), second))
+      .toEqual({ sourceKind, matches: true, width: 640, height: 480 });
+  } catch (failure) {
+    await observeFirstB10Failure(page, host, "inline-second-identity").catch(() => undefined);
+    throw failure;
+  }
   const tabCount = await page.getByTestId("document-tabs").getByRole("tab").count();
   let waiting = 0,
     delivered = 0,
@@ -359,14 +468,14 @@ test("B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web
   const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
   try {
     await enter(desktop.page);
-    await delayedNativeDocumentViewer(desktop.page);
+    await delayedNativeDocumentViewer(desktop.page, "desktop");
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "B10 普通在途图");
     const browser = await chromium.launch();
     try {
       const web = await browser.newPage({ viewport: { width: 1280, height: 850 }, reducedMotion: "reduce" });
       await connectWebWorkbench(web, access.link);
       await enter(web);
-      await delayedNativeDocumentViewer(web);
+      await delayedNativeDocumentViewer(web, "web");
     } finally {
       await browser.close();
     }

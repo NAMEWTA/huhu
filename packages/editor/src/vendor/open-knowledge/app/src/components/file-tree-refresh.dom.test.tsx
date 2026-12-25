@@ -268,7 +268,7 @@ vi.doMock('@/lib/refresh-scheduler', () => ({
   createRefreshScheduler: createRefreshSchedulerMock,
 }));
 
-const { FileTree } = await import('./FileTree');
+const { FileTree, reopenActiveAssetOnEnter } = await import('./FileTree');
 
 describe('FileTree document-list refresh scheduling', () => {
   let setIntervalSpy: ReturnType<typeof vi.spyOn>;
@@ -319,4 +319,83 @@ describe('FileTree document-list refresh scheduling', () => {
     expect(unsubscribeDocumentsChangedMock).toHaveBeenCalledTimes(1);
     expect(documentsChangedListener).toBeNull();
   });
+});
+
+
+test('an explicit selected asset Enter belongs to exactly one current file owner, never multiselection or other input', () => {
+  const host = document.createElement('div');
+  const other = document.createElement('div');
+  document.body.append(host, other);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const foreign = other.attachShadow({ mode: 'open' });
+  const rowAt = (root: ShadowRoot, path: string) => {
+    const row = document.createElement('button');
+    row.setAttribute('role', 'treeitem');
+    row.setAttribute('aria-selected', 'true');
+    row.dataset.itemType = 'file';
+    row.dataset.itemPath = path;
+    root.append(row);
+    return row;
+  };
+  const row = rowAt(shadow, 'portrait.svg');
+  const otherRow = rowAt(foreign, 'portrait.svg');
+  const open = vi.fn();
+  let selected = ['portrait.svg'];
+  let activePath: string | null = 'portrait.svg';
+  let blocked = false;
+  const assetPaths = new Set(['portrait.svg', 'other.svg']);
+  const listener = (event: KeyboardEvent) => {
+    reopenActiveAssetOnEnter(event, {
+      host, activePath, selectedPaths: selected, assetPaths, blocked, open,
+    });
+  };
+  document.addEventListener('keydown', listener, true);
+  const press = (target: HTMLElement, options: KeyboardEventInit = {}) => {
+    target.focus();
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true, ...options });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  try {
+    expect(press(row)).toBe(true);
+    expect(open).toHaveBeenCalledExactlyOnceWith('portrait.svg');
+    expect(press(row, { repeat: true })).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+    for (const options of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }, { altKey: true }, { isComposing: true }, { keyCode: 229 }]) {
+      expect(press(row, options)).toBe(false);
+    }
+    expect(press(otherRow)).toBe(false);
+    row.setAttribute('inert', '');
+    expect(press(row)).toBe(false);
+    row.removeAttribute('inert');
+    const nested = document.createElement('input');
+    shadow.append(nested);
+    expect(press(nested)).toBe(false);
+    nested.remove();
+    selected = ['portrait.svg', 'other.svg'];
+    expect(press(row)).toBe(false);
+    selected = ['other.svg'];
+    expect(press(row)).toBe(false);
+    selected = ['portrait.svg'];
+    activePath = 'other.svg';
+    expect(press(row)).toBe(false);
+    activePath = 'portrait.svg';
+    blocked = true;
+    expect(press(row)).toBe(false);
+    blocked = false;
+    row.dataset.itemPath = 'other.svg';
+    expect(press(row)).toBe(false);
+    row.dataset.itemPath = 'portrait.svg';
+    row.setAttribute('aria-selected', 'false');
+    expect(press(row)).toBe(false);
+    row.setAttribute('aria-selected', 'true');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(press(row)).toBe(true);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(selected).toEqual(['portrait.svg']);
+  } finally {
+    document.removeEventListener('keydown', listener, true);
+    host.remove();
+    other.remove();
+  }
 });
