@@ -1,8 +1,17 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
-import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { GripVertical, MoreVertical } from "lucide-react";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import { FileTableDataRow } from "./FileTableDataRow.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { ActionMenu, Button, FileIcon, IconButton, type ActionMenuProps, type MenuAction } from "@huhu/ui";
+import { ActionMenu, Button, type ActionMenuProps, type MenuAction } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import {
@@ -17,8 +26,6 @@ import { FileColumnResize } from "./FileColumnResize.js";
 import { t } from "./i18n.js";
 import { useFileTableWindow } from "./file-table-window.js";
 
-const fmtSize = (n: number) =>
-  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 const columns = [
   { key: "name", label: t.files.name },
   { key: "size", label: t.files.size },
@@ -146,14 +153,17 @@ export function FileTable({
     );
   };
   const stillOwned = (target: MenuTarget) => belongsTo(target, latest.current);
-  const openMenu = (entry: FileEntry, anchor: HTMLButtonElement) => {
-    if (disabled || !menuActions) return;
-    setMenu((previous) =>
-      previous?.open && previous.entry === entry && previous.anchor === anchor
-        ? { ...previous, open: false }
-        : { entry, scope: menuScope, anchor, open: true },
-    );
-  };
+  const openMenu = useCallback(
+    (entry: FileEntry, anchor: HTMLButtonElement) => {
+      if (disabled || !menuActions) return;
+      setMenu((previous) =>
+        previous?.open && previous.entry === entry && previous.anchor === anchor
+          ? { ...previous, open: false }
+          : { entry, scope: menuScope, anchor, open: true },
+      );
+    },
+    [disabled, menuActions, menuScope],
+  );
   const owned = !!menu && belongsTo(menu, observed);
   const activeMenu = !!menu && menu.open && owned;
   useLayoutEffect(() => {
@@ -346,112 +356,27 @@ export function FileTable({
           </thead>
           <tbody>
             {virtual.enabled ? spacer(visible.before) : null}
-            {sorted.slice(visible.start, visible.end).map((entry, index) => {
-              const modified = formatVaultInstant(entry.mtime, zone);
-              const selectable = entry.type === "file" || entry.type === "dir";
-              return (
-                <tr
-                  key={menuScope + "\0" + entry.name}
-                  data-row-actions=""
-                  data-testid="files-row"
-                  data-file-row-name={entry.name}
-                  aria-rowindex={virtual.enabled ? visible.start + index + 2 : undefined}
-                  tabIndex={-1}
-                  data-selected={selectable && selected.has(entry.name) ? "true" : undefined}
-                  onContextMenu={(event) => {
-                    const menu = event.currentTarget.querySelector<HTMLButtonElement>(
-                      'button[aria-haspopup="menu"]:not(:disabled)',
-                    );
-                    if (!menu || (event.target as HTMLElement).closest("[popover]")) return;
-                    event.preventDefault();
-                    openMenu(entry, menu);
-                  }}
-                >
-                  {selection && (
-                    <td>
-                      {selectable && (
-                        <div className="ssh-file-selection">
-                          <input
-                            type="checkbox"
-                            aria-label={`选择 ${entry.name}`}
-                            checked={selected.has(entry.name)}
-                            disabled={selection.disabled}
-                            onChange={() => selection.toggle(entry.name)}
-                          />
-                          {selection.handle && (
-                            <span
-                              aria-hidden="true"
-                              className="ssh-file-drag-handle"
-                              data-testid="ssh-file-drag-handle"
-                              data-drag-enabled={selection.canDrag}
-                              {...selection.handle(entry.name)}
-                            >
-                              <GripVertical size={14} />
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  )}
-                  <td className="ssh-file-value">
-                    {entry.type === "dir" || menuActions ? (
-                      <Button
-                        variant="ghost"
-                        type="button"
-                        layout="item"
-                        controlSize={compact ? "micro" : "compact"}
-                        disabled={disabled}
-                        aria-current={current === entry.name ? "location" : undefined}
-                        onClick={() => onOpen(entry)}
-                        title={entry.name}
-                        data-testid="files-open"
-                      >
-                        <FileIcon name={entry.name} dir={entry.type === "dir"} />
-                        <span>{entry.name}</span>
-                      </Button>
-                    ) : (
-                      entry.name
-                    )}
-                  </td>
-                  {!hiddenFileColumns.includes("size") && (
-                    <td className="ssh-file-value" data-file-column="size">
-                      {entry.type === "dir" ? "—" : fmtSize(entry.size)}
-                    </td>
-                  )}
-                  {!hiddenFileColumns.includes("mtime") && (
-                    <td className="ssh-file-value" data-file-column="mtime" title={modified}>
-                      {modified}
-                    </td>
-                  )}
-                  {!hiddenFileColumns.includes("mode") && !compact && !fit && (
-                    <td className="ssh-file-value">
-                      <code>{entry.mode}</code>
-                    </td>
-                  )}
-                  {menuActions && (
-                    <td>
-                      <IconButton
-                        icon={MoreVertical}
-                        label={"操作 " + entry.name}
-                        controlSize="compact"
-                        rowAction="on-interaction"
-                        aria-haspopup="menu"
-                        aria-expanded={activeMenu && menu?.entry === entry}
-                        aria-controls={activeMenu && menu?.entry === entry ? menuId : undefined}
-                        disabled={disabled}
-                        onClick={(event) => openMenu(entry, event.currentTarget)}
-                        onKeyDown={(event) => {
-                          if (event.key !== "ArrowDown") return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          openMenu(entry, event.currentTarget);
-                        }}
-                      />
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+            {sorted.slice(visible.start, visible.end).map((entry, index) => (
+              <FileTableDataRow
+                key={menuScope + "\0" + entry.name}
+                entry={entry}
+                rowIndex={virtual.enabled ? visible.start + index + 2 : undefined}
+                selected={selected.has(entry.name)}
+                current={current === entry.name}
+                disabled={disabled}
+                compact={compact}
+                selection={selection}
+                hasMenu={!!menuActions}
+                expanded={activeMenu && menu?.entry === entry}
+                menuId={menuId}
+                showSize={!hiddenFileColumns.includes("size")}
+                showModified={!hiddenFileColumns.includes("mtime")}
+                showMode={!hiddenFileColumns.includes("mode") && !compact && !fit}
+                modified={hiddenFileColumns.includes("mtime") ? "" : formatVaultInstant(entry.mtime, zone)}
+                openMenu={openMenu}
+                onOpen={onOpen}
+              />
+            ))}
             {virtual.enabled ? spacer(visible.after) : null}
           </tbody>
         </table>
