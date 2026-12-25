@@ -3863,9 +3863,10 @@ test("自动化运行：扫描计划经 Tasks 派遣，运行页显示结果并�
   const userData = path.join(sandbox, "desktop");
   const title = "整理周报";
   const result = "周报已整理";
+  const coreExecutable = await candidateHostHc();
   const env: Record<string, string> = {
     ...candidateEnvironment(),
-    HUHU_HOMECLI_HC_BIN: await candidateHostHc(),
+    ...(coreExecutable === undefined ? {} : { HUHU_HOMECLI_HC_BIN: coreExecutable }),
     HUHU_VAULT: vault,
     HOME: home,
     USERPROFILE: home,
@@ -4663,7 +4664,7 @@ test("P04 三个清单的首次扫描与自然默认", async () => {
     const { version, digest } = samplePackage(
       path.join(vault, ".huhu/plugins/external", id, "1.0.0"),
       id,
-      { defaultEnabled },
+      defaultEnabled === undefined ? {} : { defaultEnabled },
       marker,
     );
     records[id] = { version, grants: [] };
@@ -4738,7 +4739,9 @@ test("P38 全关后重新开启，P30 首屏等待权威列表，P08 两库选�
           typeof init?.body === "string" &&
           JSON.parse(init.body).capability === "plugins.list"
         ) {
-          await (window as Window & { holdPluginList(): Promise<void> }).holdPluginList();
+          if (!("holdPluginList" in window) || typeof window.holdPluginList !== "function")
+            throw new Error("插件列表暂停探针未安装");
+          await window.holdPluginList();
         }
         return fetch(input, init);
       };
