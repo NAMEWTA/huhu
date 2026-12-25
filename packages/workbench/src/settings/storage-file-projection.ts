@@ -9,13 +9,12 @@ export const formatStorageSize = (n: number) =>
   n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 export function matchingManagedFiles(files: ManagedFile[], domain: string, query: string): ManagedFile[] {
-  return files.filter(
-    (f) =>
-      (domain === "all" || f.domain === domain) &&
-      (query.trim() === "" || f.path.toLowerCase().includes(query.trim().toLowerCase())),
+  const needle = query.trim().toLowerCase();
+  return files.filter((file) =>
+    (domain === "all" || file.domain === domain) && (!needle || file.path.toLowerCase().includes(needle)),
   );
 }
 
 export function selectedManagedFile(files: ManagedFile[], selected: string | null): ManagedFile | null {
-  return files.find((f) => f.path === selected) ?? null;
+  return selected === null ? null : files.find((file) => file.path === selected) ?? null;
 }
