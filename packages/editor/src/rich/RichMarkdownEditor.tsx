@@ -97,7 +97,12 @@ function ReadonlyProperties({
   const snapshot = useCallback(() => stripFrontmatter(ytext.toString()).frontmatter, [ytext]);
   const frontmatter = useSyncExternalStore(subscribe, snapshot, snapshot);
   return (
-    <DeferredReadonlyPropertyPanel text={frontmatter} heading={heading} managedKeys={managedKeys} managedHint={managedHint} />
+    <DeferredReadonlyPropertyPanel
+      text={frontmatter}
+      heading={heading}
+      managedKeys={managedKeys}
+      managedHint={managedHint}
+    />
   );
 }
 

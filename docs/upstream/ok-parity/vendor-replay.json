@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "e090ca4d3721c4bd68b0f0c24a505647d5e465cf134a400cdea782ed6ce69c3d",
+      "sha256": "766ba0dfa6492520d5817469539fdb037ef007c32bc06274b1150e554748eecd",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -580,6 +580,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/components/DeferredPropertyPanel.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "282334d298c5a1314210f99b0a9c0a5bcdcc3159c77fb8d620da22734d1c7705",
+      "method": "local",
+      "description": "PATCHES.md:840 - `app/src/components/DeferredPropertyPanel.tsx`"
+    },
+    {
       "target": "app/src/components/DeleteConfirmationDialog.tsx",
       "upstream": "packages/app/src/components/DeleteConfirmationDialog.tsx",
       "blob": "59bff025716dde7b2dc3f9e0c5671d0bbce06c40",
@@ -648,8 +656,9 @@
       "target": "app/src/components/FrontmatterRow.tsx",
       "upstream": "packages/app/src/components/FrontmatterRow.tsx",
       "blob": "a2dbd21c3af3a90be862d0eab62f1bff9852ccbb",
-      "sha256": "d74bd209c2d6b55c3e721101320ffb0b48a0ff09209e8322bf02772573fce9dd",
-      "method": "copy"
+      "sha256": "12ac0364459cd95f2e965693dae91df49e6e7b570e8f2b2020b2e3a01d9a46f7",
+      "method": "patch",
+      "description": "PATCHES.md:841 - `app/src/components/FrontmatterRow.tsx`"
     },
     {
       "target": "app/src/components/GraphLegend.test.tsx",
@@ -692,9 +701,9 @@
       "target": "app/src/components/LinksPanel.tsx",
       "upstream": "packages/app/src/components/LinksPanel.tsx",
       "blob": "604a80c7c80d5c73f27a0cf472e45c59a5ebe579",
-      "sha256": "c2a0bf3c86d6ca271e66772946eebb5bce5c5dfb617c0c15d626c6c97788b1e5",
+      "sha256": "49832497bfa3aa9c97095c5974911744880b42fabaaa2d394ef1542b2246f6ba",
       "method": "patch",
-      "description": "PATCHES.md:343 - `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:343 - `app/src/components/LinksPanel.tsx`：通过 OK 的局部请求入口访问宿主路由；链接定位只读取纯检查导航协议，不依赖问题面板实现。"
     },
     {
       "target": "app/src/components/NewItemDialog.test.ts",
@@ -744,9 +753,9 @@
       "target": "app/src/components/OutlinePanel.tsx",
       "upstream": "packages/app/src/components/OutlinePanel.tsx",
       "blob": "a2520b387ee64cbacd0d8ac074860a3f48b78830",
-      "sha256": "6808c1685c463435920bdfc5e2a1e52aa3918342765a9d1196531d0a73ccda35",
+      "sha256": "42f297c3deb8504560e6b0acaca130c32076bf492de382d27c39373c257cba34",
       "method": "patch",
-      "description": "PATCHES.md:344 - `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。"
+      "description": "PATCHES.md:344 - `app/src/components/OutlinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由，保留原事件命名导出，实际面板与事件协议分开。"
     },
     {
       "target": "app/src/components/PageHeaderWidgets.tsx",
@@ -782,9 +791,17 @@
       "target": "app/src/components/ProblemsPanel.tsx",
       "upstream": "packages/app/src/components/ProblemsPanel.tsx",
       "blob": "1031d43110675342d0601de171fd5989b057829c",
-      "sha256": "7ab5200c044edaea9f9e692e512fc9b7b679e07c223163b0fac13c3d7de36405",
+      "sha256": "f124a46f6d9871e9d65524c45bc3a71b89451d2b8acd012087057095de79fe77",
       "method": "patch",
       "description": "PATCHES.md:710 - 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。"
+    },
+    {
+      "target": "app/src/components/PropertyAddFooter.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "d812e34bfe46e7f2f694aff1d88008279c5efbb5ff51fcd03621f368b3f3b212",
+      "method": "local",
+      "description": "PATCHES.md:842 - `app/src/components/PropertyAddFooter.tsx`"
     },
     {
       "target": "app/src/components/PropertyContext.tsx",
@@ -847,9 +864,25 @@
       "target": "app/src/components/PropertyPanel.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.tsx",
       "blob": "3fa97714cb55d3f52319132e5433ce9dd61cf013",
-      "sha256": "79d3995a0c87b696e4cd8dc575a729bb3608c82230d12ed96fdb559d974a966c",
+      "sha256": "f49fa30d8a2e53588b1b7d6574c4b8f33415620446949642f7774fa99ceb923d",
       "method": "patch",
       "description": "PATCHES.md:594 - `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。"
+    },
+    {
+      "target": "app/src/components/PropertyPanelController.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "30f71632330644f5ca13746d0e4814d4881ff712160309adf1fbf977e7b3fad0",
+      "method": "local",
+      "description": "PATCHES.md:844 - `app/src/components/PropertyPanelController.tsx`"
+    },
+    {
+      "target": "app/src/components/PropertyPanelRows.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "8bd1973936de8b38c60d43a27a8be27f4cc5250e3e61f96f4c6c81d1096e6f89",
+      "method": "local",
+      "description": "PATCHES.md:845 - `app/src/components/PropertyPanelRows.tsx`"
     },
     {
       "target": "app/src/components/PropertyWidgets.dom.test.tsx",
@@ -871,7 +904,7 @@
       "target": "app/src/components/PropertyWidgets.tsx",
       "upstream": "packages/app/src/components/PropertyWidgets.tsx",
       "blob": "e2c9d6cb6e4e14f130209d4076d452af863b8f6c",
-      "sha256": "fc73f9923adbeceebb87695f0d7716f006f7a99abeda51410527499b198769ab",
+      "sha256": "baa88d683e26996ff83559e58b444e899516a144fc1d37839e3be07dce160d46",
       "method": "patch",
       "description": "PATCHES.md:596 - `app/src/components/PropertyWidgets.tsx`：属性列表的标签以文本块展示，复用只读复杂值的简要表示。文本属性按内容和宽度伸缩，输入法组合期间不提交。"
     },
@@ -886,9 +919,25 @@
       "target": "app/src/components/ReadonlyPropertyPanel.tsx",
       "upstream": "packages/app/src/components/ReadonlyPropertyPanel.tsx",
       "blob": "cca2ca4f36db83328800b6caaa09dc2ca0184a0e",
-      "sha256": "d952016c430ce1170a58e840695364466f944d6eda9332e0dd6a2a1c234f6d7b",
+      "sha256": "5b8fc28d8fc63eb1e1403d75665f78aa833d70854150b452cb57c9c34ebdba3a",
       "method": "patch",
       "description": "PATCHES.md:589 - `app/src/components/ReadonlyPropertyPanel.tsx`：阅读属性接受宿主标题、受管键与提示，受管复杂值按文本展示。"
+    },
+    {
+      "target": "app/src/components/ReadonlyPropertyPanelController.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "073e7f462630ba208e0582aa7f5ee803360bdf15f9973d5c4f5fa1ce0c8afcf9",
+      "method": "local",
+      "description": "PATCHES.md:848 - `app/src/components/ReadonlyPropertyPanelController.tsx`"
+    },
+    {
+      "target": "app/src/components/ReadonlyPropertyRows.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "e087c6f151650e521c366923a3a54c0e94944cdc081ec190a7f7642c25be5076",
+      "method": "local",
+      "description": "PATCHES.md:849 - `app/src/components/ReadonlyPropertyRows.tsx`"
     },
     {
       "target": "app/src/components/RestartServerButton.tsx",
@@ -1489,6 +1538,14 @@
       "description": "PATCHES.md:348 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。"
     },
     {
+      "target": "app/src/components/hosted-property-row-demand.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "b253452e3bc405801b33ec2710fbec447b6528c4f4b319e751d5eacc0dcda676",
+      "method": "local",
+      "description": "PATCHES.md:850 - `app/src/components/hosted-property-row-demand.dom.test.tsx`"
+    },
+    {
       "target": "app/src/components/icons/AgentIcon.tsx",
       "upstream": "packages/app/src/components/icons/AgentIcon.tsx",
       "blob": "56e198f05a0698cbbb6169bfb357adf03db431c2",
@@ -1714,6 +1771,22 @@
       "blob": "cbd7e1c5ccb88caf1f56bbc92006ffe2cba37a9e",
       "sha256": "d277681eb183b732a7e749fbb0a4549a824574271f921a4bccb7a128d26de458",
       "method": "copy"
+    },
+    {
+      "target": "app/src/components/property-rows-contract.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "fd6d03649880e1cbe796364c12d524ba2130f9e18c10d94c9204216094ee872e",
+      "method": "local",
+      "description": "PATCHES.md:851 - `app/src/components/property-rows-contract.ts`"
+    },
+    {
+      "target": "app/src/components/property-value-model.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "f98c3b86a9d6a2ed59e1f6445e986ad48d66c4369a76b95938de2d8f334a7b54",
+      "method": "local",
+      "description": "PATCHES.md:852 - `app/src/components/property-value-model.ts`"
     },
     {
       "target": "app/src/components/reusable-session-store.test.ts",
@@ -2273,17 +2346,17 @@
       "target": "app/src/editor/SourceEditor.tsx",
       "upstream": "packages/app/src/editor/SourceEditor.tsx",
       "blob": "215ddcd7c554201341b0ee5533bc9f81b908ecee",
-      "sha256": "e0699e46c46c99e30ed7b6fc28148ad08176a930bfc67d8465ffc505c212597e",
+      "sha256": "7a59f31879a7e4a2cd8455e4558acf8365dd9bc10aeed182e46b38321c021b95",
       "method": "patch",
-      "description": "PATCHES.md:349 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期。"
+      "description": "PATCHES.md:349 - `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期；大纲/检查定位同步协议不装入两个面板。"
     },
     {
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "4e309973d8590617a69844f022cd3a59b52840c5cb867b2e085dc3cd5dda297f",
+      "sha256": "434c1d81efb676615acccb4eb092d2bd705cea9706b4ff3d051d8790d2d41f84",
       "method": "patch",
-      "description": "PATCHES.md:323 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
+      "description": "PATCHES.md:323 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。 大纲导航同步事件来自纯协议，不静态载入大纲面板。"
     },
     {
       "target": "app/src/editor/active-editor.test.ts",
@@ -4235,7 +4308,7 @@
       "target": "app/src/editor/extensions/markdown-lint-decorations.ts",
       "upstream": "packages/app/src/editor/extensions/markdown-lint-decorations.ts",
       "blob": "5639997e070ec697888615d77ab8d69b05d32473",
-      "sha256": "b13c50451957b314d6f8698e11453e5df583127f6808f6bee7bb436497dd29cf",
+      "sha256": "9ed37eacbe0124026ea0043a24df4a137e47523e9bbbfbd754b262e7437b55ce",
       "method": "patch",
       "description": "PATCHES.md:329 - P-H02-01 `app/src/editor/bubble-menu/BubbleMenuBar.tsx`、`app/src/editor/link-path-suggestions.tsx`、`app/src/editor/extensions/suggestion-floating-ui.ts`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/extensions/list-item-drag.ts`、`app/src/editor/components/Image.tsx`、`app/src/editor/extensions/ImageInlineZoomView.tsx`、`app/src/editor/extensions/ImageReferenceView.tsx`：气泡菜单、路径建议、编辑器候选、检查提示、拖拽预览和图片缩放对话框在原本的位置标记 `.ok-root`。这些浮层由组件或第三方包直接挂到 body，需要自己的作用域以使用 OK 工具类与变量。"
     },
@@ -5217,6 +5290,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/navigation-event-contract.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "33983c7cd829ee86d9d1c6d89e9137e7f17a6411183df8f2d965cfabdf47703a",
+      "method": "local",
+      "description": "PATCHES.md:831 - `app/src/editor/navigation-event-contract.ts`：原五个常量、两种事件detail的逐字静态定义移入无运行时依赖的共同协议。保持编辑器事务即时注册、事件名及回调身份。"
+    },
+    {
       "target": "app/src/editor/observer-sync.test.ts",
       "upstream": "packages/app/src/editor/observer-sync.test.ts",
       "blob": "51e6b163c52dccc3155785024eb90379c1be7342",
@@ -5708,8 +5789,9 @@
       "target": "app/src/editor/source-editor-navigation.ts",
       "upstream": "packages/app/src/editor/source-editor-navigation.ts",
       "blob": "48b46ba250a101edeeeb1a348d3db8e4736909ce",
-      "sha256": "8b43c3619e90b693498124d9ff5dfbb8d829a70957c26c74d3e08866ee2c1bd3",
-      "method": "copy"
+      "sha256": "9c02ba27814a80497835565dbfe89fbe6eea2f199de0d6f8962990b9ea010e26",
+      "method": "patch",
+      "description": "PATCHES.md:832 - `app/src/editor/source-editor-navigation.ts`：原跳转存储仅引用协议类型，保留同一TTL、Yjs锚和模式清理。"
     },
     {
       "target": "app/src/editor/source-heading-lines.test.ts",

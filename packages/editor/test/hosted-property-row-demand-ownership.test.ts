@@ -19,12 +19,23 @@ const body = component("PropertyPanelRows.tsx");
 const readonlyBody = component("ReadonlyPropertyRows.tsx");
 const demand = component("DeferredPropertyPanel.tsx");
 const model = component("property-value-model.ts");
-const selected = new Set([
-  ...Object.values(inputs), widget, row, body, readonlyBody, demand, model,
-  component("ObjectWidget.tsx"), component("PropertyPanelController.tsx"),
-  component("ReadonlyPropertyPanelController.tsx"), component("PropertyAddFooter.tsx"),
-  component("AddPropertyNameField.tsx"), path.join(app, "comments/PropertyCommentButton.tsx"),
-].map(normalized));
+const selected = new Set(
+  [
+    ...Object.values(inputs),
+    widget,
+    row,
+    body,
+    readonlyBody,
+    demand,
+    model,
+    component("ObjectWidget.tsx"),
+    component("PropertyPanelController.tsx"),
+    component("ReadonlyPropertyPanelController.tsx"),
+    component("PropertyAddFooter.tsx"),
+    component("AddPropertyNameField.tsx"),
+    path.join(app, "comments/PropertyCommentButton.tsx"),
+  ].map(normalized),
+);
 function normalized(id: string) {
   return id.replace(/\?[\s\S]*$/u, "").replaceAll("\\", "/");
 }
@@ -49,11 +60,15 @@ test("hosted rich entry leaves actual property rows for property use, including 
     envDir: false,
     publicDir: false,
     logLevel: "silent",
-    plugins: [{
-      name: "actual-property-owner",
-      enforce: "pre",
-      resolveId(id, importer) { return owner(id, importer); },
-    }],
+    plugins: [
+      {
+        name: "actual-property-owner",
+        enforce: "pre",
+        resolveId(id, importer) {
+          return owner(id, importer);
+        },
+      },
+    ],
     build: {
       write: false,
       minify: false,
@@ -62,7 +77,9 @@ test("hosted rich entry leaves actual property rows for property use, including 
       rolldownOptions: {
         input: inputs,
         preserveEntrySignatures: "strict",
-        external(id, importer) { return owner(id, importer) === null; },
+        external(id, importer) {
+          return owner(id, importer) === null;
+        },
         output: { format: "esm", entryFileNames: "[name].js", chunkFileNames: "properties-[hash].js" },
       },
     },
@@ -70,8 +87,9 @@ test("hosted rich entry leaves actual property rows for property use, including 
   const chunks = emittedOwnershipChunks(result);
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   function entry(name: keyof typeof inputs) {
-    const match = chunks.find((chunk) =>
-      chunk.facadeModuleId && normalized(chunk.facadeModuleId) === normalized(inputs[name]));
+    const match = chunks.find(
+      (chunk) => chunk.facadeModuleId && normalized(chunk.facadeModuleId) === normalized(inputs[name]),
+    );
     if (!match) throw new Error("missing real property entry " + name);
     return match;
   }
@@ -100,7 +118,10 @@ test("hosted rich entry leaves actual property rows for property use, including 
   // imports, not because an implementation file is absent.
   for (const name of ["host", "rich"] as const) {
     const cold = closure(name, false);
-    expect({ row: cold.has(normalized(row)), widget: cold.has(normalized(widget)) }).toEqual({ row: false, widget: false });
+    expect({ row: cold.has(normalized(row)), widget: cold.has(normalized(widget)) }).toEqual({
+      row: false,
+      widget: false,
+    });
     expect(cold.has(normalized(inputs.eager))).toBe(false);
     expect(cold.has(normalized(inputs.eagerReadonly))).toBe(false);
     expect(cold.has(normalized(demand))).toBe(true);

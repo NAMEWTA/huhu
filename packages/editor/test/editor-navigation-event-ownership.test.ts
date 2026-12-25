@@ -47,13 +47,15 @@ test("closed ordinary and source editor navigation does not ship either hidden u
     envDir: false,
     publicDir: false,
     logLevel: "silent",
-    plugins: [{
-      name: "actual-navigation-owner",
-      enforce: "pre",
-      resolveId(id, importer) {
-        return owner(id, importer);
+    plugins: [
+      {
+        name: "actual-navigation-owner",
+        enforce: "pre",
+        resolveId(id, importer) {
+          return owner(id, importer);
+        },
       },
-    }],
+    ],
     build: {
       write: false,
       minify: false,
@@ -72,8 +74,8 @@ test("closed ordinary and source editor navigation does not ship either hidden u
   const chunks = emittedOwnershipChunks(result);
   const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
   function entry(name: keyof typeof inputs) {
-    const found = chunks.find((chunk) =>
-      chunk.facadeModuleId && normalized(chunk.facadeModuleId) === normalized(inputs[name])
+    const found = chunks.find(
+      (chunk) => chunk.facadeModuleId && normalized(chunk.facadeModuleId) === normalized(inputs[name]),
     );
     if (!found) throw new Error("missing real navigation owner " + name);
     return found;
@@ -100,16 +102,21 @@ test("closed ordinary and source editor navigation does not ship either hidden u
   const observation = Object.fromEntries(
     (["rich", "source", "lint", "links"] as const).map((name) => {
       const members = closure(name);
-      return [name, {
-        outline: members.has(normalized(outline)),
-        problems: members.has(normalized(problems)),
-        events: members.has(normalized(eventOwner)),
-      }];
+      return [
+        name,
+        {
+          outline: members.has(normalized(outline)),
+          problems: members.has(normalized(problems)),
+          events: members.has(normalized(eventOwner)),
+        },
+      ];
     }),
   );
-  expect(observation).toEqual(Object.fromEntries(
-    Object.keys(observation).map((name) => [name, { outline: false, problems: false, events: true }]),
-  ));
+  expect(observation).toEqual(
+    Object.fromEntries(
+      Object.keys(observation).map((name) => [name, { outline: false, problems: false, events: true }]),
+    ),
+  );
 
   // The leaf must stay completely synchronous: only exact typed event data and
   // literal constants, no React/UI import or lazy promise on an editor transaction.
@@ -124,7 +131,11 @@ test("closed ordinary and source editor navigation does not ship either hidden u
       expect(ts.isVariableStatement(statement)).toBe(true);
       if (!ts.isVariableStatement(statement)) continue;
       for (const declaration of statement.declarationList.declarations) {
-        if (!ts.isIdentifier(declaration.name) || !declaration.initializer || !ts.isStringLiteral(declaration.initializer))
+        if (
+          !ts.isIdentifier(declaration.name) ||
+          !declaration.initializer ||
+          !ts.isStringLiteral(declaration.initializer)
+        )
           throw new Error("navigation event contract contains a runtime computation");
         values.set(declaration.name.text, declaration.initializer.text);
       }

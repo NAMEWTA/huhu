@@ -126,11 +126,9 @@ async function firstSourceStyleWitness(page: Page, arm: boolean): Promise<Source
         for (const rule of Array.from(rules)) {
           if (rule instanceof CSSStyleRule && rule.selectorText.includes(".source-editor")) {
             const isPanel =
-              rule.selectorText.includes(".cm-panel.cm-search") &&
-              rule.style.getPropertyValue("display") === "flex";
+              rule.selectorText.includes(".cm-panel.cm-search") && rule.style.getPropertyValue("display") === "flex";
             const isInput =
-              rule.selectorText.includes("input.cm-textfield") &&
-              rule.style.getPropertyValue("height") === "32px";
+              rule.selectorText.includes("input.cm-textfield") && rule.style.getPropertyValue("height") === "32px";
             if (isPanel) panel++;
             if (isInput) input++;
             if ((isPanel || isInput) && href) links.add(href);
@@ -209,9 +207,7 @@ test("SourceEditor owns its search-panel stylesheet before the first real source
       await expect(cm).toContainText(original);
       await expect(cm).toBeVisible();
       await expect.poll(() => page.getAttribute("html", "data-a14-cm-first-css")).not.toBeNull();
-      const first = JSON.parse(
-        (await page.getAttribute("html", "data-a14-cm-first-css"))!,
-      ) as SourceStyleWitness;
+      const first = JSON.parse((await page.getAttribute("html", "data-a14-cm-first-css"))!) as SourceStyleWitness;
       expect(first.unreadable).toBe(0);
       expect(first.panel).toBeGreaterThan(0);
       expect(first.input).toBeGreaterThan(0);

@@ -3,7 +3,8 @@
 import selectorParser from "postcss-selector-parser";
 
 const TARGET = /ok-globals\.css$/;
-const SOURCE_PANEL = /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/]cmd-f\.css$/;
+const SOURCE_PANEL =
+  /(?:^|[\\/])packages[\\/]editor[\\/]src[\\/]vendor[\\/]open-knowledge[\\/]app[\\/]src[\\/]cmd-f\.css$/;
 const OK_TARGET = selectorParser().astSync(":where(.ok-root, .ok-root *)").first.first;
 const LEGACY_PSEUDO_ELEMENT = /^:(before|after|first-line|first-letter)$/i;
 
