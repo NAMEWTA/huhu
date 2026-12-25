@@ -1,7 +1,7 @@
 import { Button, ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { flushTaskDetail, taskDetailDrafts } from "./detail-draft.js";
-import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
+import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
 import { TaskRelatedReferences } from "./TaskReferenceRows.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
@@ -14,6 +14,7 @@ import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./comp
 import { TaskCompletion } from "./TaskRows.js";
 import { readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
+import type { DispatchSummaryView } from "./task-summary-query.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
 import { TaskReminderPlans } from "./TaskReminderPlans.js";
@@ -55,6 +56,7 @@ function stateLabel(task: TaskDto, previewStatus: TaskStatus | undefined): strin
 export function TaskDetail({
   id,
   task,
+  dispatchSummary,
   tasks,
   today,
   writable,
@@ -81,6 +83,7 @@ export function TaskDetail({
 }: {
   id: string;
   task: TaskDto;
+  dispatchSummary: DispatchSummaryView;
   tasks: readonly TaskDto[];
   today: string;
   writable: boolean;
@@ -109,18 +112,14 @@ export function TaskDetail({
   const engine = useEngine();
   const [more, setMore] = useState<HTMLButtonElement | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
-  const summary = useCapability<TaskDispatchSummary[]>(
-    "tasks.dispatch.summaries",
-    { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] },
-    { enabled: task.type === "agent" },
-  );
-  const occupied = summary.data?.[0]?.occupied;
-  const locked = task.type === "agent" && (!!occupied || summary.isLoading || !!summary.error);
+  const { value: summary, loading: summaryLoading, error: summaryError } = dispatchSummary;
+  const occupied = summary?.occupied;
+  const locked = task.type === "agent" && (occupied === true || summaryLoading || !!summaryError || !summary);
   const lockReason = occupied ? (
     <Button
       variant="ghost"
       onClick={() => {
-        const target = summary.data?.[0]?.latest?.runId;
+        const target = summary?.latest?.runId;
         const run = target ? detail.current?.querySelector<HTMLElement>(`[data-run-id="${CSS.escape(target)}"]`) : null;
         (run ?? detail.current?.querySelector<HTMLElement>(".tasks-task-run"))?.focus();
       }}
@@ -128,7 +127,9 @@ export function TaskDetail({
       任务正在运行，查看运行记录
     </Button>
   ) : locked ? (
-    <span role="status">{summary.error ? "无法核对运行状态，暂时不能更换目标。" : "正在核对运行状态…"}</span>
+    <span role="status">
+      {summaryError || (!summary && !summaryLoading) ? "无法核对运行状态，暂时不能更换目标。" : "正在核对运行状态…"}
+    </span>
   ) : null;
 
   useLayoutEffect(() => {
@@ -340,6 +341,7 @@ export function TaskDetail({
                 <h3>{t.detail.agentSection}</h3>
               </div>
               <RunRecords
+                dispatchSummary={dispatchSummary}
                 task={writable ? task : { ...task, readOnly: true }}
                 zone={zone}
                 destination={destination}
@@ -559,6 +561,7 @@ function CommentComposer({
 }
 
 function RunRecords({
+  dispatchSummary,
   task,
   zone,
   onOpenAgent,
@@ -566,6 +569,7 @@ function RunRecords({
   destination,
 }: {
   task: TaskDto;
+  dispatchSummary: DispatchSummaryView;
   zone: string | undefined;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
@@ -575,6 +579,7 @@ function RunRecords({
   const managed = useCapability<TaskDispatchView[]>("tasks.dispatch.list", { taskId: task.id });
   return (
     <TaskDispatchPanel
+      dispatchSummary={dispatchSummary}
       task={task}
       zone={zone}
       destination={destination}
