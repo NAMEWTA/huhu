@@ -19,7 +19,6 @@ import {
   useNarrowNavigation,
   type StripTab,
 } from "@huhu/ui";
-import { type CommitGraphSelection } from "@huhu/ui/git-history";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
   Activity,
@@ -52,7 +51,6 @@ import {
   requestOpenTask,
   useCapability,
   useEngine,
-  useEngineEvents,
   useModuleIcons,
   useQueryClient,
   type ExitRequest,
@@ -80,7 +78,7 @@ import {
 } from "./history/HistoryPanel.js";
 import { ReviewPanel } from "./ReviewPanel.js";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
-import { HcMachinesDialog, machineStateLabel } from "./HcMachinesDialog.js";
+import { HcMachinesDialog } from "./HcMachinesDialog.js";
 import { SpaceDirectoryNotice } from "./SpaceDirectoryNotice.js";
 import { WorkspaceFilesPanel, type WorkspaceFileBrowsing } from "./WorkspaceFilesPanel.js";
 import {
@@ -102,8 +100,10 @@ import {
   storePreset,
   type WorkbenchCommand,
 } from "./WorkbenchPalette.js";
-import { WorkbenchChanges, WorkspaceChangeGraph, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
+import { WorkbenchChanges, type WorkspaceChangeBrowsing } from "./WorkbenchChanges.js";
+import { useWorkspaceGraphInspection, WorkspaceGraphInspection } from "./WorkspaceGraphInspection.js";
 import { useWorkspaceTabs } from "./WorkspaceTabs.js";
+import { useWorkspaceTabMemory } from "./workspace-tab-memory.js";
 import {
   detachPane,
   locatePane,
@@ -181,7 +181,6 @@ interface LaunchIntent {
   split?: Extract<WorkspaceTarget, { kind: "leaf" }> | null;
   preferredTemplate?: string;
 }
-type ViewSelection = { tab: string; leaf: string; zoom: string | null };
 // ConPTY can leave the current prompt untouched after a resize. Let xterm wrap it before trimming cells.
 const windowsShellDisplay = { reflowCursorLine: true };
 const spaceViews = [
@@ -245,8 +244,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const tabsId = useId();
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const closeWaiting = useRef(false);
-  const focusByTab = useRef(new Map<string, ViewSelection>());
-  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<string>>(() => new Set());
   const [requestedSession, setRequestedSession] = useState<{
     spaceId: string;
     sessionId: string;
@@ -259,7 +256,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [targetLaunch, setTargetLaunch] = useState<{ spaceId: string; name?: string }>();
   const [targetReady, setTargetReady] = useState<string>();
   const headingLaunch = useRef<HTMLButtonElement>(null);
-  const [selections, setSelections] = useState<Record<string, ViewSelection | null>>({});
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const [moveSource, setMoveSource] = useState<{
     spaceId: string;
@@ -366,11 +362,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const [presetStatus, setPresetStatus] = useState<string>();
   const workspaceFileBrowsing = useRef(new Map<string, WorkspaceFileBrowsing>());
   const [workspaceChangeBrowsing, setWorkspaceChangeBrowsing] = useState<Record<string, WorkspaceChangeBrowsing>>({});
-  // Graph browsing is disposable read state, not a workspace change draft.
-  const [graphBrowsing, setGraphBrowsing] = useState<{
-    revision: number;
-    selections: Record<string, CommitGraphSelection>;
-  }>({ revision: 0, selections: {} });
   const auxiliaryScroll = useRef(new Map<string, number>());
   const [fileLink, setFileLink] = useState<{ path: string; line?: number; request: string; scope: string }>();
   useEffect(() => {
@@ -616,24 +607,31 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }, [workspaceActive, remote, machine, openNewSpace]);
   const view = space && workspace.data?.spaceId === space.id ? workspace.data : undefined;
   const recovery = space ? recoveries[space.id] : null;
-  const tabKey = (id: string) => JSON.stringify([space?.machineId, space?.id, space?.revision, id]);
   const focusSpaceId = space?.id;
   const savedFocus = useMemo(
     () =>
       focusSpaceId && view ? resolveSavedFocus(view.layout, readSpaceFocus(engine.vaultId, focusSpaceId)) : undefined,
     [engine.vaultId, focusSpaceId, view],
   );
-  const inSpace = space ? (selections[space.id] ?? (savedFocus ? { ...savedFocus, zoom: null } : null)) : null;
-  const tabOrder = view?.layout.tabs ?? [];
+  const tabMemory = useWorkspaceTabMemory({
+    vaultId: engine.vaultId,
+    connectionGeneration: engine.connectionGeneration,
+    space,
+    view,
+    confirmed:
+      !!view &&
+      workspace.isSuccess &&
+      !workspace.isFetching &&
+      !workspace.isError &&
+      !busy &&
+      !writeReceipt.current &&
+      !moveSource,
+    active: workspaceActive,
+    suspended: !!browserRestore,
+    savedFocus,
+  });
+  const { tabOrder, tab, remembered, currentLeaf, openLeaves, cached } = tabMemory;
   const visibleTabs = tabOrder;
-  const tab = browserRestore
-    ? undefined
-    : (visibleTabs.find(({ id }) => id === inSpace?.tab) ??
-      visibleTabs.find(({ pane }) => leaves(pane).some(({ sessionId }) => sessionId !== null)) ??
-      visibleTabs[0]);
-  const openLeaves = tab ? leaves(tab.pane) : [];
-  const remembered = tab?.id === inSpace?.tab ? inSpace : tab && focusByTab.current.get(tabKey(tab.id));
-  const currentLeaf = openLeaves.find(({ id }) => id === remembered?.leaf) ?? openLeaves[0];
   const currentPaneTarget: WorkspaceTarget | null =
     tab && currentLeaf
       ? { kind: "leaf", tab: tab.id, leaf: currentLeaf.id, ...(currentLeaf.sessionId && { direction: "right" }) }
@@ -801,81 +799,27 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const directoryKey = JSON.stringify([...directoryScope, graphCoreId]);
   // 本机记录来自目录。Core 信息晚到时重新核对来源，仍从同一目录恢复浏览位置。
   const localHistoryKey = JSON.stringify(directoryScope);
-  // Distinguish the user's open intent from a read's fully identified source.
-  // Only an unknown local Core becoming known can preserve that intent.
-  const graphIntentKey = JSON.stringify([localHistoryKey, toolSpace?.root, toolKey]);
-  const [graphScope, setGraphScope] = useState<{
-    intentKey: string;
-    coreId: string | undefined;
-    review: boolean;
-    trigger: HTMLButtonElement;
-  }>();
-  const graphReturn = useRef<typeof graphScope>(undefined);
-  const graphKey = JSON.stringify([graphIntentKey, graphCoreId]);
-  const adoptingLocalCore =
-    !remote && !!graphScope && graphScope.coreId === undefined && graphCoreId !== undefined && hosts.isSuccess;
-  const graphShown =
-    !!graphScope &&
-    graphScope.intentKey === graphIntentKey &&
-    (graphScope.coreId === graphCoreId || adoptingLocalCore) &&
-    !(remote ? remoteSpaces.isError : spaces.isError) &&
-    !sessionPage &&
-    (graphScope.review ? showReview : aux === "changes") &&
-    !checkoutUnavailable &&
-    spaceCanLaunch(toolSpace);
-  // A newly known source gets its own graph and selection; no unknown-source
-  // result is transferred. The keyed graph aborts its old reads on unmount.
-  const graphMemoryKey = JSON.stringify([
+  const graph = useWorkspaceGraphInspection({
+    vaultId: engine.vaultId,
+    toolSpace,
     directoryKey,
-    toolSpace?.root,
-    checkoutListing.data?.repository,
-    graphScope?.review,
-  ]);
-  const graphSelection = graphBrowsing.selections[graphMemoryKey];
+    localHistoryKey,
+    toolKey,
+    graphCoreId,
+    repository: checkoutListing.data?.repository,
+    remote: !!remote,
+    hostsKnown: hosts.isSuccess,
+    scopeError: remote ? remoteSpaces.isError : spaces.isError,
+    sessionPageOpen: !!sessionPage,
+    reviewOpen: showReview,
+    changesOpen: aux === "changes",
+    checkoutUnavailable,
+    workspaceActive,
+  });
+  const graphShown = graph.shown;
   const overlay = bodyWidth > 0 && bodyWidth < 600;
   const maxInspector = Math.min(560, Math.max(220, bodyWidth - inspectorGutter - 320));
   const inspector = overlay ? Math.min(bodyWidth, inspectorWidth) : Math.min(maxInspector, inspectorWidth);
-  function openGraph(trigger: HTMLButtonElement, review: boolean) {
-    setGraphScope({ intentKey: graphIntentKey, coreId: graphCoreId, review, trigger });
-  }
-  const graphConnected = remote ? remoteOnline : !core.isError && core.data?.state === "connected";
-  const graphMachineState = graphConnected
-    ? "connected"
-    : machine && machine.state !== "connected"
-      ? machine.state
-      : "disconnected";
-  useLayoutEffect(() => {
-    if (graphScope && !graphShown) setGraphScope(undefined);
-    else if (graphScope && adoptingLocalCore)
-      // Latch the first identified Core; subsequent replacement/loss is not
-      // an unknown-to-known transition and cannot carry this intent forward.
-      setGraphScope((current) => (current === graphScope ? { ...current, coreId: graphCoreId } : current));
-    // Return focus as soon as the inspector is unhidden. A later frame could dismiss a newly opened pane menu.
-    const pending = graphReturn.current;
-    graphReturn.current = undefined;
-    if (
-      !graphScope &&
-      workspaceActive &&
-      pending?.intentKey === graphIntentKey &&
-      pending.coreId === graphCoreId &&
-      pending.trigger.isConnected
-    ) {
-      pending.trigger.focus({ preventScroll: true });
-    }
-  }, [graphScope, graphShown, graphIntentKey, graphCoreId, adoptingLocalCore, workspaceActive]);
-  function closeGraph() {
-    graphReturn.current = graphScope;
-    setGraphScope(undefined);
-  }
-  useEngineEvents((event) => {
-    if (event.vaultId !== engine.vaultId) return;
-    // EngineProvider emits this same event for a real stream epoch change,
-    // history gap or policy change. Ordinary reconnect alone emits none.
-    if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
-    graphReturn.current = undefined;
-    setGraphScope(undefined);
-    setGraphBrowsing((previous) => ({ revision: previous.revision + 1, selections: {} }));
-  });
   const currentToolKey = useRef(toolKey);
   const [toolCounts, setToolCounts] = useState<
     Partial<Record<CountedTool, { scope: string; count: number | undefined }>>
@@ -925,8 +869,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   const writable = Boolean(view?.writable && !busy && !workspace.isError);
   const editable = writable && !workspace.isFetching;
   const canOpenLocalLaunch = writable && boundSpace && !checkoutUnavailable;
-  if (tab && !visitedTabs.has(tab.id)) setVisitedTabs(new Set([...visitedTabs, tab.id]));
-  const cached = tabOrder.filter(({ id }) => id !== tab?.id && visitedTabs.has(id)).flatMap(({ pane }) => leaves(pane));
 
   useEffect(() => {
     const check = (request: ExitRequest) => {
@@ -948,10 +890,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (event.key !== "Escape" || writeReceipt.current) return;
       event.preventDefault();
       setMoveSource(null);
-      setSelections((previous) => ({
-        ...previous,
-        [moving.spaceId]: { tab: moving.tab, leaf: moving.leaf.id, zoom: null },
-      }));
+      if (space) tabMemory.rememberSelection(space, { tab: moving.tab, leaf: moving.leaf.id, zoom: null });
       setActive(moving.leaf.sessionId);
       setFocusTarget(moving.leaf.id);
     };
@@ -1221,7 +1160,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
         if (result.placement) {
           const { tab, leaf } = result.placement;
           if (!desktop) setBrowserTarget(workspacePaneLocation(space.id, { tab, leaf, sessionId: result.sessionId }));
-          setSelections((previous) => ({ ...previous, [space.id]: { tab, leaf, zoom: null } }));
+          tabMemory.rememberSelection(space, { tab, leaf, zoom: null });
           setFocusTarget(leaf);
         } else setNotice(`原终端 ${result.receipt.address} 已核对。`);
       }
@@ -1418,12 +1357,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (!browserTarget || tabId !== tab?.id || leafId !== currentLeaf?.id || active !== sessionId)
         setBrowserTarget(workspacePaneLocation(space.id, { tab: tabId, leaf: leafId, sessionId }));
     }
-    focusByTab.current.set(tabKey(tabId), { tab: tabId, leaf: leafId, zoom: zoomId });
-    setSelections((previous) => {
-      const remembered = previous[space.id];
-      if (remembered?.tab === tabId && remembered.leaf === leafId && remembered.zoom === zoomId) return previous;
-      return { ...previous, [space.id]: { tab: tabId, leaf: leafId, zoom: zoomId } };
-    });
+    tabMemory.rememberTabFocus(space, { tab: tabId, leaf: leafId, zoom: zoomId });
     setActive(sessionId);
   }
 
@@ -1446,10 +1380,14 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       if (navigation.current === generation && onSaved) {
         const focus = onSaved(view);
         setActive(focus?.leaf.sessionId ?? null);
-        setSelections((previous) => ({
-          ...previous,
-          [view.spaceId]: focus ? { tab: focus.tab, leaf: focus.leaf.id, zoom: null } : null,
-        }));
+        const owner =
+          toolSpace?.id === view.spaceId
+            ? toolSpace
+            : space?.id === view.spaceId
+              ? space
+              : [...availableSpaces, ...(remoteSpaces.data ?? [])].find(({ id }) => id === view.spaceId);
+        if (owner)
+          tabMemory.rememberSelection(owner, focus ? { tab: focus.tab, leaf: focus.leaf.id, zoom: null } : null);
         setFocusTarget(focus?.leaf.id ?? null);
       }
       return true;
@@ -1785,7 +1723,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setShowReview(false);
     setRequestedSession(null);
     dismissMenu(false);
-    const previous = focusByTab.current.get(tabKey(id));
+    const previous = tabMemory.focusFor(id);
     const leavesInTab = leaves(destination.pane);
     const target = leavesInTab.find(({ id }) => id === previous?.leaf) ?? leavesInTab[0]!;
     tabFocus(id, target.id, target.sessionId, previous?.zoom ?? null);
@@ -1808,7 +1746,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     const selected =
       entry.id === tab?.id
         ? currentLeaf
-        : (leavesInTab.find(({ id }) => id === focusByTab.current.get(tabKey(entry.id))?.leaf) ?? first);
+        : (leavesInTab.find(({ id }) => id === tabMemory.focusFor(entry.id)?.leaf) ?? first);
     const session = list.find(({ id }) => id === selected?.sessionId);
     const status = session && sessionStatus(session);
     const waiting = session?.state === "running" && session.waiting?.active;
@@ -2015,7 +1953,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           location.tab,
           location.leaf,
           sessionId,
-          focusByTab.current.get(tabKey(location.tab))?.zoom === location.leaf ? location.leaf : null,
+          tabMemory.focusFor(location.tab)?.zoom === location.leaf ? location.leaf : null,
           false,
         );
         if (!liveTerminal.retainNavigationFocus)
@@ -2412,7 +2350,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
       view &&
       locatePane(view.layout, active.sessionId);
     if (placement && active) {
-      const saved = focusByTab.current.get(tabKey(placement.tab));
+      const saved = tabMemory.focusFor(placement.tab);
       tabFocus(placement.tab, placement.leaf, active.sessionId, saved?.zoom === placement.leaf ? placement.leaf : null);
       setFocusTarget(placement.leaf);
     } else if (active) chooseAgent(active, item);
@@ -3081,7 +3019,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           checkoutRoot={checkoutRoot}
           browsing={workspaceChangeBrowsing[toolKey]}
           onChangeCount={countChanges}
-          onOpenGraph={(trigger) => openGraph(trigger, false)}
+          onOpenGraph={(trigger) => graph.open(trigger, false)}
           remember={(patch) =>
             setWorkspaceChangeBrowsing((previous) => ({ ...previous, [toolKey]: { ...previous[toolKey], ...patch } }))
           }
@@ -3929,7 +3867,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                         onToggle={canReviewPane ? () => setShowReview(!showReview) : undefined}
                       >
                         {reviewOpen && !checkoutUnavailable && (
-                          <Button icon={GitBranch} onClick={(event) => openGraph(event.currentTarget, true)}>
+                          <Button icon={GitBranch} onClick={(event) => graph.open(event.currentTarget, true)}>
                             提交图谱
                           </Button>
                         )}
@@ -3956,40 +3894,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                     {aux === "history" && toolContent}
                   </WorkbenchAuxiliary>
                   {graphShown && (
-                    <div className="homecli-graph-main homecli-machine-connection" data-state={graphMachineState}>
-                      {remote && !remoteOnline ? (
-                        <div role="status">
-                          目标机离线，无法读取提交图谱。<Button onClick={closeGraph}>返回工作区变更</Button>
-                        </div>
-                      ) : (
-                        <WorkspaceChangeGraph
-                          key={graphKey}
-                          scopeKey={graphMemoryKey}
-                          review={graphScope?.review === true}
-                          space={toolSpace}
-                          remote={!!remote}
-                          device={{
-                            name: machine?.name ?? (remote ? "机器待绑定" : "本机"),
-                            icon: remote ? Server : Monitor,
-                            connected: graphConnected,
-                            status: machineStateLabel[graphMachineState] ?? "需要更新",
-                          }}
-                          checkoutRoot={checkoutRoot}
-                          selection={graphSelection}
-                          onSelectionChange={(graph) =>
-                            setGraphBrowsing((previous) =>
-                              previous.revision === graphBrowsing.revision
-                                ? {
-                                    revision: previous.revision,
-                                    selections: { ...previous.selections, [graphMemoryKey]: graph },
-                                  }
-                                : previous,
-                            )
-                          }
-                          onClose={closeGraph}
-                        />
-                      )}
-                    </div>
+                    <WorkspaceGraphInspection
+                      inspection={graph}
+                      space={toolSpace}
+                      remote={!!remote}
+                      remoteOnline={remoteOnline}
+                      localConnected={!core.isError && core.data?.state === "connected"}
+                      machine={machine}
+                      checkoutRoot={checkoutRoot}
+                    />
                   )}
                 </div>
               ) : null}

@@ -171,14 +171,22 @@ const toolTab = (label: string) =>
   )!;
 const click = (node: HTMLElement) => act(async () => node.click());
 const dialog = () => outer.querySelector<HTMLDialogElement>("dialog[open]")!;
-const dismiss = (kind: "escape" | "backdrop") =>
-  act(async () => {
-    dialog().dispatchEvent(
-      kind === "escape"
-        ? new Event("cancel", { cancelable: true })
-        : new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 }),
-    );
-  });
+const dismiss = async (kind: "escape" | "backdrop") => {
+  const target = dialog();
+  if (kind === "escape") {
+    await act(async () => target.dispatchEvent(new Event("cancel", { cancelable: true })));
+    return;
+  }
+  const point = (name: "pointerdown" | "pointerup") =>
+    act(async () => {
+      target.dispatchEvent(
+        new PointerEvent(name, { pointerId: 1, button: 0, bubbles: true, clientX: -10, clientY: -10 }),
+      );
+    });
+  await point("pointerdown");
+  expect(dialog()).toBe(target);
+  await point("pointerup");
+};
 const fill = (node: HTMLInputElement, value: string) =>
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(node, value);
