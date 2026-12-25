@@ -222,18 +222,57 @@
   }
 
   .tasks-more,
-  .tasks-reminder-panel,
   .tasks-reminder-form {
     display: grid;
     gap: var(--space-2);
     min-inline-size: 0;
   }
+  .hu-form-surface[data-task-reminder-surface] {
+    display: flex;
+    flex-direction: column;
+    inline-size: min(360px, var(--hu-popup-max-width, calc(100dvw - 16px)));
+    max-block-size: min(520px, var(--hu-popup-max-height, calc(100dvh - 16px)));
+    min-inline-size: 0;
+    padding: 0;
+    overflow: visible;
+  }
   .tasks-reminder-panel {
-    inline-size: min(360px, calc(100vw - 48px));
-    max-block-size: min(520px, calc(100dvh - 64px));
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .tasks-reminder-panel > header {
+    flex-shrink: 0;
+  }
+  .tasks-reminder-panel > header > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .tasks-reminder-panel > header > button,
+  .tasks-reminder-read > button {
+    flex-shrink: 0;
+  }
+  .tasks-reminder-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .tasks-reminder-body > * {
+    flex-shrink: 0;
+    min-inline-size: 0;
   }
   .tasks-reminder-panel > header,
   .tasks-reminder-read,
@@ -247,9 +286,8 @@
     margin-inline-end: auto;
   }
   .tasks-reminder-list {
+    min-inline-size: 0;
     min-block-size: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
   }
   .tasks-reminder-read {
     padding-block: var(--space-2);
@@ -263,6 +301,8 @@
     font-size: var(--fs-body);
   }
   .tasks-reminder-read time {
+    display: block;
+    min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
