@@ -1,10 +1,19 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
-import { OperationLog, VaultFiles } from "@huhu/vault";
+import { OperationLog, VaultFiles, type CreationPeerProof } from "@huhu/vault";
 import { afterEach, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
 import { captureWorkbenchBaseline } from "../src/engine/workbench-baseline.js";
@@ -143,10 +152,61 @@ test("已跟踪但工作副本被删除：明确确认仅恢复现有 index 原�
   unlinkSync(path.join(f.root, f.selected));
   const review = await f.prepare();
   expect(review.before).toBeNull();
-  await f.perform(review);
+  expect(await f.perform(review)).toMatchObject({ ok: true, restoredSha256: sha("暂存版本\n") });
   expect(f.get(f.selected)).toBe("暂存版本\n");
   expect(f.index()).toEqual(index);
   expect(f.get(f.other)).toBe("邻项未暂存修改\n");
+  expect(f.get(f.untracked)).toBe("未跟踪原字节\n");
+  expect(lstatSync(path.join(f.root, f.selected)).nlink).toBe(1);
+  const record = f.operations.load("discard-fixture");
+  expect(record?.state).toBe("committed");
+  expect(record?.steps[0]?.beforeVersion).toBeNull();
+  expect(record?.steps[0]?.creationStage).toBeTruthy();
+  expect(existsSync(path.join(f.root, record!.steps[0]!.creationStage!))).toBe(false);
+  expect(existsSync(f.indexPath + ".lock")).toBe(false);
+}, 30_000);
+
+test("普通独占创建的临时双名仅由本次发布回调证明，关闭回调后不再拥有该证明", async () => {
+  const f = fixture(),
+    created = "普通新建.md",
+    bytes = Buffer.from("本次创建原字节\n");
+  const callbacks: ("published" | "finalize")[] = [];
+  const proofs: CreationPeerProof[] = [];
+  const check = (phase: "published" | "finalize", proof: CreationPeerProof) => {
+    callbacks.push(phase);
+    proofs.push(proof);
+    const info = lstatSync(path.join(f.root, created), { bigint: true });
+    const stage = f.operations.load("ordinary-create-proof")!.steps[0]!.creationStage!;
+    // Windows and native no-replace rename may publish without the temporary
+    // second name. Only the actual registered same-operation hardlink can prove two names.
+    if (info.nlink === 2n) {
+      const peer = lstatSync(path.join(f.root, stage), { bigint: true });
+      expect(peer.nlink).toBe(2n);
+      expect(peer.ino).toBe(info.ino);
+      expect(peer.dev).toBe(info.dev);
+      expect(proof(created, info, sha(bytes).slice(0, 16))).toBe(true);
+    } else {
+      expect(info.nlink).toBe(1n);
+      expect(proof(created, info, sha(bytes).slice(0, 16))).toBe(false);
+    }
+    expect(proof(f.other, info, sha(bytes).slice(0, 16))).toBe(false);
+    if (phase === "finalize") expect(proofs[0]!(created, info, sha(bytes).slice(0, 16))).toBe(false);
+  };
+  const result = await f.operations.run(
+    "ordinary-create-proof",
+    "ordinary-create",
+    [{ action: "write", path: created, bytes, expectedVersion: null }],
+    {
+      afterPublish: (_index, proof) => check("published", proof),
+      beforeFinalize: (proof) => check("finalize", proof),
+    },
+  );
+  expect(result.state).toBe("committed");
+  expect(callbacks).toEqual(["published", "finalize"]);
+  expect(f.get(created)).toBe("本次创建原字节\n");
+  const info = lstatSync(path.join(f.root, created), { bigint: true });
+  expect(info.nlink).toBe(1n);
+  expect(proofs.every((proof) => !proof(created, info, sha(bytes).slice(0, 16)))).toBe(true);
 }, 30_000);
 
 test("确认期间同名同状态的工作字节变化或 index 内容变化，拒绝且完整保留新版本", async () => {
