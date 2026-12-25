@@ -214,3 +214,94 @@ test("SSH 保存真实读回迟到时，不给已经切换的 Engine 冒领授�
     vi.unstubAllGlobals();
   }
 });
+
+test("同一 Engine 表单卸载重挂：只保留原已受理操作的最终读回，不重复写或冒领后来策略", async () => {
+  refresh.mockReset();
+  refresh.mockResolvedValue(undefined);
+  let finishRead!: (response: Response) => void;
+  const observed: string[] = [];
+  const request = vi.fn(async (_url: RequestInfo | URL, opts?: RequestInit) => {
+    const { capability, input } = JSON.parse(String(opts?.body));
+    observed.push(capability);
+    if (capability === "gateway.policy.preview") {
+      expect(input).toEqual({ expectedRevision: 4, resources: { "ssh.hosts": ["host-fixture"] } });
+      return Response.json({ ok: true, data: { revision: 4, catalogRevision: "fixture-catalog", targets: [] } });
+    }
+    if (capability === "gateway.policy.update") {
+      expect(input).toEqual({
+        expectedRevision: 4,
+        catalogRevision: "fixture-catalog",
+        resources: { "ssh.hosts": ["host-fixture"] },
+      });
+      return Response.json({ ok: true, data: { revision: 5, changed: true } });
+    }
+    if (capability === "gateway.get") {
+      expect(input).toEqual({});
+      return new Promise<Response>((resolve) => {
+        finishRead = resolve;
+      });
+    }
+    throw Error("unexpected synthetic request");
+  });
+  engine = new EngineClient(
+    { baseUrl: "http://localhost", vaultId: "same-session-fixture", host: { kind: "desktop", token: "fixture" } },
+    request,
+  );
+  const confirmed: ToolAccessSnapshot = {
+    state: "ready",
+    revision: 5,
+    choices: {},
+    resources: { "knowledge.scopes": ["scope-fixture"], "ssh.hosts": ["host-fixture"] },
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const mount = (value: ToolAccessSnapshot, writable = true) =>
+    act(async () => root.render(<SshHostGrants policy={value} writable={writable} desktop={false} tokens={[]} />));
+  const unmountForm = () => act(async () => root.render(null));
+  const save = () =>
+    [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent?.trim() === "保存主机授权",
+    )!;
+  const status = () => host.querySelector('[role="status"]')?.textContent ?? "";
+  try {
+    await mount(policy);
+    await act(async () => host.querySelector<HTMLInputElement>('input[name="ssh.hosts"]')!.click());
+    await act(async () => save().click());
+    expect(observed).toEqual(["gateway.policy.preview", "gateway.policy.update", "gateway.get"]);
+    expect(status()).not.toContain("已保存 SSH 主机授权");
+    await unmountForm();
+    await mount(confirmed);
+    // The owner has a write receipt but the original authorized verification
+    // is still pending. A new view must not discard/replay that operation.
+    expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(true);
+    expect(save().disabled).toBe(true);
+    expect(status()).not.toContain("已保存 SSH 主机授权");
+    await act(async () => finishRead(Response.json({ ok: true, data: { toolAccess: confirmed } })));
+    expect(observed).toEqual(["gateway.policy.preview", "gateway.policy.update", "gateway.get"]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(status()).toContain("已保存 SSH 主机授权");
+    expect(host.querySelector<HTMLFieldSetElement>("fieldset")?.disabled).toBe(false);
+    await unmountForm();
+    await mount(confirmed);
+    expect(status()).toContain("已保存 SSH 主机授权");
+    await mount(confirmed, false);
+    expect(status()).not.toContain("已保存 SSH 主机授权");
+    await mount({
+      ...confirmed,
+      revision: 6,
+      resources: { "knowledge.scopes": ["scope-fixture"], "ssh.hosts": [] },
+    });
+    expect(status()).not.toContain("已保存 SSH 主机授权");
+    await unmountForm();
+    await mount(confirmed);
+    // A previously invalidated result cannot return from a transient stale
+    // view of the previous revision.
+    expect(status()).not.toContain("已保存 SSH 主机授权");
+    expect(observed).toEqual(["gateway.policy.preview", "gateway.policy.update", "gateway.get"]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
