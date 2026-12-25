@@ -139,7 +139,7 @@ textarea::placeholder {
   }
 }
 a {
-  color: var(--info-text);
+  color: var(--link);
 }
 h1,
 h2,
@@ -151,18 +151,18 @@ p {
 /* The OK editor and its portals supply their own typography. */
 h1:where(:not([class~="ok-root"] *)) {
   font-size: var(--fs-page);
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: var(--title-weight);
+  line-height: 1.3;
 }
 h2:where(:not([class~="ok-root"] *)) {
-  font-size: var(--fs-page-title);
-  line-height: 1.54;
-  font-weight: 600;
+  font-size: var(--fs-heading);
+  line-height: 1.35;
+  font-weight: var(--title-weight);
 }
 :is(h3, h4):where(:not([class~="ok-root"] *, .markdown *)) {
-  font-size: var(--fs-section);
-  line-height: 1.34;
-  font-weight: 600;
+  font-size: var(--fs-heading);
+  line-height: 1.35;
+  font-weight: var(--title-weight);
 }
 p {
   line-height: 1.7;
@@ -184,7 +184,7 @@ kbd {
 code,
 pre,
 .mono {
-  font-family: var(--font-ui);
+  font-family: var(--font-code);
   font-size: var(--fs-mono);
 }
 pre {
@@ -386,7 +386,7 @@ pre {
   height: auto;
 }
 .markdown a {
-  color: var(--info-text);
+  color: var(--link);
   text-decoration: none;
 }
 .markdown a:hover {
@@ -441,7 +441,7 @@ pre {
   gap: 20px;
 }
 .hu-settings-section > h2 {
-  font-size: var(--fs-section);
+  font-size: var(--fs-heading);
   line-height: 1.34;
 }
 .hu-settings-section > p {

@@ -253,7 +253,7 @@ test("T3 四主题设置组 12px 与 32rem 断点", async () => {
               )
               .toBe(true);
             await expect.poll(metrics).toMatchObject({
-              radii: Array(4).fill({ claude: "15px", apple: "14px", notion: "8px", vercel: "9px" }[theme]),
+              radii: Array(4).fill({ claude: "14px", apple: "14px", notion: "10px", vercel: "9px" }[theme]),
               rowRadius: "0px",
               rowPad: ["12px", "12px", "16px", "16px"],
               gap: "32px",
@@ -376,5 +376,120 @@ test("P7 系统明暗保留菜单焦点，键盘切换明暗后底片按实宽�
     await expect(page.getByTestId("home-dashboard")).toBeVisible();
   } finally {
     await close();
+  }
+});
+
+test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬", async () => {
+  test.setTimeout(120_000);
+  const desktop = await openApp();
+  const observations: unknown[] = [];
+  const inspect = async (page: Page, theme: string, mode: string, forced: boolean, focused: boolean) => {
+    // Read the rendered titlebar and resolve tokens through the actual browser cascade.
+    const title = page.getByTestId("window-titlebar");
+    const result = await title.evaluate((element) => {
+      const actual = getComputedStyle(element);
+      const probe = document.createElement("span");
+      document.body.append(probe);
+      try {
+        const color = (value: string) => {
+          probe.style.backgroundColor = value;
+          return getComputedStyle(probe).backgroundColor;
+        };
+        return {
+          supportsBlur: CSS.supports("backdrop-filter", "blur(1px)"),
+          forced: matchMedia("(forced-colors: active)").matches,
+          backdrop: actual.backdropFilter,
+          background: actual.backgroundColor,
+          border: actual.borderBlockEndStyle,
+          opaque: color("var(--chrome)"),
+          glass: color("var(--chrome-glass)"),
+          canvas: color("Canvas"),
+        };
+      } finally {
+        probe.remove();
+      }
+    });
+    observations.push({ theme, mode, expectedForced: forced, focused, ...result });
+    expect(result.forced).toBe(forced);
+    if (forced) {
+      expect(result.backdrop || "none").toBe("none");
+      expect(result.background).toBe(result.canvas);
+      expect(result.border).toBe("solid");
+    } else if (theme === "apple" && focused && result.supportsBlur) {
+      expect(result.backdrop).toContain("blur(20px)");
+      expect(result.background).toBe(result.glass);
+      expect(result.glass).not.toBe(result.opaque);
+    } else {
+      // This branch checks an actual non-supporting browser if one is available;
+      // otherwise only non-Apple and the native unfocused fallback are exercised.
+      expect(result.backdrop || "none").toBe("none");
+      expect(result.background).toBe(result.opaque);
+    }
+  };
+  const choose = async (page: Page, theme: string, mode: "light" | "dark") => {
+    const appearance = await openAppearance(page);
+    await appearance.getByTestId(`theme-${theme}`).click();
+    await appearance.getByRole("tab", { name: mode === "light" ? "浅色" : "深色", exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+  };
+  try {
+    await engineReady(desktop.page);
+    const id = await desktop.app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0]!;
+      win.focus();
+      return win.id;
+    });
+    const title = desktop.page.getByTestId("window-titlebar");
+    await expect(title).toHaveAttribute("data-window-focused", "true");
+    for (const theme of ["claude", "apple", "notion", "vercel"]) {
+      for (const mode of ["light", "dark"] as const) {
+        await choose(desktop.page, theme, mode);
+        await inspect(desktop.page, theme, mode, false, true);
+        await desktop.page.emulateMedia({ forcedColors: "active" });
+        await inspect(desktop.page, theme, mode, true, true);
+        await desktop.page.emulateMedia({ forcedColors: "none" });
+        if (theme !== "apple") continue;
+        const other = await desktop.app.evaluate(({ BrowserWindow }) => {
+          const win = new BrowserWindow({ width: 320, height: 220 });
+          win.focus();
+          return win.id;
+        });
+        try {
+          await expect(title).toHaveAttribute("data-window-focused", "false");
+          await inspect(desktop.page, theme, mode, false, false);
+          await desktop.page.emulateMedia({ forcedColors: "active" });
+          await inspect(desktop.page, theme, mode, true, false);
+        } finally {
+          await desktop.page.emulateMedia({ forcedColors: "none" });
+          await desktop.app.evaluate(({ BrowserWindow }, ids) => {
+            BrowserWindow.fromId(ids.other)?.destroy();
+            BrowserWindow.fromId(ids.id)?.focus();
+          }, { id, other });
+        }
+        await expect(title).toHaveAttribute("data-window-focused", "true");
+        await inspect(desktop.page, theme, mode, false, true);
+      }
+    }
+    const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "A15 主题材料");
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 930 } });
+      await connectWebWorkbench(page, access.link);
+      for (const theme of ["claude", "apple", "notion", "vercel"]) {
+        for (const mode of ["light", "dark"] as const) {
+          await choose(page, theme, mode);
+          await inspect(page, theme, mode, false, true);
+          await page.emulateMedia({ forcedColors: "active" });
+          await inspect(page, theme, mode, true, true);
+          await page.emulateMedia({ forcedColors: "none" });
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await test.info().attach("a15-computed-materials", { body: JSON.stringify(observations, null, 2), contentType: "application/json" });
+    await desktop.close();
   }
 });

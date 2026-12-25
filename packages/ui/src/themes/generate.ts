@@ -61,13 +61,14 @@ export function modeVars(m: ModeTokens, mode: ModeName): VarMap {
   v["danger-fg"] = contrast("#ffffff", hex(c.danger)) >= 4.5 ? "#ffffff" : "#111111";
   const accentSoft = m.overrides?.["accent-soft"];
   v["accent-soft"] = accentSoft ? hex(accentSoft) : mix(c.accent, bg, 0.14);
-  v["accent-text"] = readable(c.accent, text, [bg, panel, v["accent-soft"]]);
+  v["selection"] = m.overrides?.["selection"] ?? mix(c.accent, bg, 0.22);
+  v["accent-text"] = readable(c.accent, text, [bg, panel, c.chrome, v["accent-soft"], v["selection"]]);
   v["accent-hover"] = mix(c.accentStrong, text, 0.88);
   v["accent-pressed"] = mix(c.accentStrong, text, 0.76);
   v["rail-over"] = mix(c.accentStrong, c.railBase, 0.08);
   v["rail-active"] = mix(c.accentStrong, c.railBase, 0.18);
-  v["selection"] = m.overrides?.["selection"] ?? mix(c.accent, bg, 0.22);
-  v["chrome-glass"] = alpha(c.chrome, 0.8);
+  // Only the glass material uses alpha; its opaque floor maintains text contrast over any backdrop.
+  v["chrome-glass"] = m.chromeBackdrop === "none" ? hex(c.chrome) : alpha(c.chrome, 0.94);
   const soften = (name: string, color: string) => {
     const given = m.overrides?.[`${name}-bg`]; // 主题指定的底色（例如 Notion 的 card-tint）优先，文字色再按它搜索
     const soft = given ? hex(given) : mix(color, bg, dark ? 0.22 : 0.14);
@@ -124,15 +125,12 @@ export function themeVars(def: ThemeDefinition): VarMap {
     "title-tracking": t.titleTracking,
     "body-leading": String(t.bodyLeading),
     "strong-weight": String(t.strongWeight),
-    "label-transform": t.labelTransform,
     "label-tracking": t.labelTracking,
     "radius-control": s.control,
     "radius-card": s.card,
     "radius-popover": s.popover,
     "radius-badge": s.badge,
     "radius-button-primary": s.buttonPrimary,
-    "press-transform": s.pressTransform,
-    "focus-ring": s.focusHalo === "none" ? "0 0 0 2px var(--focus)" : `0 0 0 2px var(--focus), ${s.focusHalo}`,
   };
 }
 

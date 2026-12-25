@@ -57,7 +57,7 @@
 .hu-graph-page-heading h2 {
   grid-area: title;
   margin: 3px 0;
-  font-size: var(--fs-section);
+  font-size: var(--fs-heading);
   line-height: 1.25;
   letter-spacing: -0.04em;
   overflow-wrap: anywhere;
@@ -303,7 +303,7 @@
 }
 .hu-graph-details h2 {
   margin-block: 8px 4px;
-  font-size: var(--fs-section);
+  font-size: var(--fs-heading);
 }
 .hu-graph-details dl {
   display: grid;

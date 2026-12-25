@@ -75,7 +75,7 @@
     gap: 7px;
     padding: 17px 15px 12px;
     overflow-wrap: anywhere;
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
     font-weight: 600;
   }
   .version-sidebar-title > span {
@@ -114,7 +114,7 @@
     flex: 1;
   }
   .version-diff-heading strong {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
     font-weight: 550;
     overflow-wrap: anywhere;
     max-block-size: 4.5em;

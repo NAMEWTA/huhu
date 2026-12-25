@@ -9,11 +9,11 @@
     flex-wrap: wrap;
   }
   .shell-interfaces-view :is(.hu-gateway-overview, .shell-card-head) h2 {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
   }
   .hu-gateway-overview p {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-top: 5px;
   }
   .hu-gateway-overview .hu-flex-fill {
@@ -44,14 +44,14 @@
     padding: 11px 14px;
     justify-content: space-between;
     border-bottom: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-label);
     letter-spacing: 1px;
     color: var(--faint);
   }
   .shell-tester-output > pre {
     padding: 14px;
     margin: 0;
-    font-size: 12px;
+    font-size: var(--fs-mono);
     overflow: auto;
     flex: 1;
   }
@@ -63,7 +63,7 @@
     flex-direction: column;
     gap: 14px;
     color: var(--faint);
-    font-size: 12px;
+    font-size: var(--fs-label);
     text-align: center;
   }
   .shell-cli-suggestions {
@@ -73,7 +73,7 @@
     margin: 18px 0;
   }
   .shell-cli-suggestions code {
-    font-size: 12px;
+    font-size: var(--fs-mono);
   }
   @media (max-width: 1250px) {
     .shell-tester-grid {
@@ -97,7 +97,7 @@
   }
   @media (max-width: 760px) {
     .hu-gateway-overview h2 {
-      font-size: 14px;
+      font-size: var(--fs-body);
     }
   }
   @media (max-width: 760px) {

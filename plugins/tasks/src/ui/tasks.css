@@ -524,7 +524,7 @@
     min-block-size: 32px;
     padding-inline: 4px;
     margin-block-end: 6px;
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
   }
   .tasks-search {
     display: flex;
@@ -639,7 +639,7 @@
   .tasks-headingline h1 {
     margin: 0;
     min-width: 0;
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-page);
     line-height: 1.4;
     font-weight: 600;
     letter-spacing: -0.03em;
@@ -1056,7 +1056,7 @@
   }
   .tasks-detail-heading {
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }

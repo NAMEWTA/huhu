@@ -61,7 +61,6 @@ export const ThemeDefinition = z.object({
     titleTracking: Css,
     bodyLeading: z.number(),
     strongWeight: z.number(),
-    labelTransform: z.enum(["none", "uppercase"]),
     labelTracking: Css,
   }),
   shape: z.object({
@@ -70,9 +69,6 @@ export const ThemeDefinition = z.object({
     popover: Css,
     badge: Css,
     buttonPrimary: Css,
-    pressTransform: Css,
-    /** 焦点环外的柔光（box-shadow 片段），可以为 "none"。 */
-    focusHalo: Css,
   }),
   modes: z.object({ light: ModeTokens, dark: ModeTokens }),
 });

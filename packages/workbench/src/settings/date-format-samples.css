@@ -15,7 +15,7 @@
     justify-content: space-between;
     gap: 20px;
     padding: 8px 0;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .shell-date-format-samples > div + div {
@@ -23,6 +23,6 @@
   }
   .shell-date-format-samples code {
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--fs-mono);
   }
 }

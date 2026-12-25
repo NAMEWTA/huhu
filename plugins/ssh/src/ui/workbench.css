@@ -501,7 +501,7 @@
     flex: 1;
     min-inline-size: 3em;
     gap: 8px;
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
   }
 
   .ssh-session-identity > :is(strong, code),

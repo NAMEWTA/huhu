@@ -13,7 +13,7 @@
     background: var(--muted);
   }
   .shell-tw-empty-group {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     padding: 15px 8px 20px;
     margin: 0;
@@ -107,6 +107,23 @@
     flex: none;
     padding-block-start: var(--shell-title-y);
     background: var(--chrome);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    @media (forced-colors: none) {
+      :root[data-theme="apple"] .shell-window-titlebar:not([data-window-focused="false"]) {
+        background: var(--chrome-glass);
+        backdrop-filter: var(--chrome-backdrop);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .shell-window-titlebar {
+      background: Canvas;
+      color: CanvasText;
+      border-block-end: 1px solid CanvasText;
+      backdrop-filter: none;
+      box-shadow: none;
+    }
   }
   .shell-window-titlebar[data-platform]:not([data-window-fullscreen="true"]) {
     --shell-title-x: env(titlebar-area-x, var(--shell-title-fallback-left, 0px));
@@ -204,7 +221,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    font-size: 15px;
+    font-size: var(--fs-heading);
     font-weight: 650;
     letter-spacing: -0.35px;
   }
@@ -482,7 +499,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 17px 7px 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 600;
     color: var(--muted);
   }
@@ -944,7 +961,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--fs-heading);
     font-weight: 600;
   }
   .shell-card-head h2 > svg {
@@ -973,10 +990,10 @@
     display: block;
     font-family: var(--font-ui);
     font-weight: 500;
-    font-size: 23px;
+    font-size: var(--fs-display);
   }
   .shell-metric-grid span {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .shell-command-results {
@@ -1034,7 +1051,7 @@
     min-inline-size: 0;
   }
   .shell-notice-copy strong {
-    font-size: 13px;
+    font-size: var(--fs-list);
     font-weight: 500;
   }
   .shell-notice-dot {
@@ -1065,7 +1082,7 @@
     min-width: 0;
   }
   .shell-task-open strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 450;
     display: block;
     white-space: nowrap;
@@ -1074,7 +1091,7 @@
   }
   .shell-task-open span {
     display: block;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--faint);
     margin-top: 4px;
   }
@@ -1090,9 +1107,6 @@
   }
   .hu-focus-card .shell-card-head {
     padding-bottom: 8px;
-  }
-  .hu-focus-card .shell-card-head h2 {
-    font-size: 12px;
   }
   .shell-timer-display {
     font-variant-numeric: tabular-nums;
@@ -1122,7 +1136,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     padding: 6px 18px;
     width: 100%;
@@ -1144,7 +1158,7 @@
     justify-content: center;
     gap: 8px;
     color: var(--faint);
-    font-size: 12px;
+    font-size: var(--fs-label);
     letter-spacing: 0.7px;
   }
   .shell-activity-feed {
@@ -1193,13 +1207,13 @@
     z-index: 1;
   }
   .shell-activity-row strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 450;
     display: block;
   }
   .shell-activity-row .hu-flex-fill > div {
     color: var(--faint);
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-top: 3px;
   }
   .shell-activity-row .hu-flex-fill > div span {
@@ -1268,7 +1282,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     cursor: pointer;
   }
@@ -1299,7 +1313,7 @@
     align-items: center;
     gap: 6px;
     padding: 13px 14px;
-    font-size: 12px;
+    font-size: var(--fs-meta);
     color: var(--faint);
     border-top: 1px solid var(--line);
     line-height: 1.6;
@@ -1329,7 +1343,7 @@
     margin: 8px 0 12px;
   }
   .shell-permission-tags code {
-    font-size: 12px;
+    font-size: var(--fs-mono);
     padding: 3px 6px;
     background: var(--muted-bg);
     border: 1px solid var(--line);
@@ -1361,18 +1375,18 @@
     margin-bottom: 23px;
   }
   .shell-desktop-layer h3 {
-    font-size: 13px;
+    font-size: var(--fs-list);
     font-family: var(--font-ui);
     margin-bottom: 10px;
   }
   .shell-desktop-layer strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
     display: block;
     margin-bottom: 6px;
   }
   .shell-desktop-layer p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .shell-desktop-action-grid {
@@ -1401,10 +1415,10 @@
     border-radius: 22px;
   }
   .hu-health-hero h1 {
-    font-size: 21px;
+    font-size: var(--fs-display);
   }
   .hu-health-hero p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     margin-top: 8px;
   }
@@ -1438,11 +1452,11 @@
     color: var(--warning-text);
   }
   .hu-health-check h3 {
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
   }
   .hu-health-check p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     margin-top: 5px;
   }
@@ -1463,10 +1477,10 @@
     color: var(--tag-4-text);
   }
   .hu-health-notification h3 {
-    font-size: 13px;
+    font-size: var(--fs-list);
   }
   .hu-health-notification p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     margin-top: 5px;
   }
@@ -1511,7 +1525,7 @@
   }
   @media (max-width: 1250px) {
     .hu-health-hero h1 {
-      font-size: 18px;
+      font-size: var(--fs-page);
     }
   }
   @media (max-width: 1250px) {
@@ -1590,12 +1604,12 @@
   }
   @media (max-width: 760px) {
     .hu-health-hero h1 {
-      font-size: 16px;
+      font-size: var(--fs-page);
     }
   }
   @media (max-width: 760px) {
     .hu-health-hero p {
-      font-size: 12px;
+      font-size: var(--fs-label);
     }
   }
   @media (max-width: 760px) {
@@ -1623,7 +1637,7 @@
   }
   @media (max-width: 520px) {
     .shell-system-layout .hu-resource-head {
-      font-size: 12px;
+      font-size: var(--fs-label);
       padding-left: 10px;
       padding-right: 10px;
     }
@@ -1636,7 +1650,7 @@
   }
   @media (max-width: 520px) {
     .shell-resource-footer {
-      font-size: 12px;
+      font-size: var(--fs-meta);
       padding: 10px;
     }
   }
@@ -1662,7 +1676,7 @@
   }
   @media (max-width: 520px) {
     .shell-metric-grid strong {
-      font-size: 19px;
+      font-size: var(--fs-page);
     }
   }
   .shell-vault-title {
@@ -1675,7 +1689,7 @@
     padding: 4px 8px;
     max-width: 34vw;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   [data-vault-switch-trigger] {
@@ -1699,14 +1713,14 @@
     min-block-size: 32px;
     padding: 0 4px;
     margin-block-end: 8px;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     font-weight: 600;
   }
   .hu-primary-nav .shell-section-nav {
     gap: 2px;
   }
   .shell-nav-module-description {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--faint);
     line-height: 1.8;
     padding: 0 8px;
@@ -1732,10 +1746,10 @@
     margin-top: 18px;
   }
   .shell-date-help-grid strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .shell-date-help-grid p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     margin-top: 7px;
     color: var(--muted);
   }
@@ -1798,7 +1812,7 @@
     gap: 12px;
   }
   .shell-card-head h2 {
-    font-size: 14px;
+    font-size: var(--fs-heading);
     font-weight: 600;
     gap: 9px;
   }
@@ -1829,11 +1843,8 @@
   .hu-focus-card {
     background: var(--sidebar);
   }
-  .hu-focus-card .shell-card-head h2,
   .shell-habit-row {
     font-size: var(--fs-list);
-  }
-  .shell-habit-row {
     min-height: 34px;
     padding: 7px 20px;
   }
@@ -2001,7 +2012,7 @@
   }
   .shell-command-results .shell-command-group {
     padding: 4px 10px 2px;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     font-weight: 600;
     color: var(--muted);
   }
@@ -2073,7 +2084,7 @@
   /* 设置导航的分组标题（系统 / 插件） */
   .shell-section-nav-group {
     padding: 10px 9px 4px;
-    font-size: 11px;
+    font-size: var(--fs-meta);
     letter-spacing: 0.5px;
     color: var(--faint);
   }
@@ -2122,7 +2133,7 @@
     stroke-width: 1.2;
   }
   .shell-tour-page h3 {
-    font-size: 16px;
+    font-size: var(--fs-heading);
     font-weight: 600;
   }
   .shell-tour-page p {

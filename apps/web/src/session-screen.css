@@ -11,7 +11,13 @@
     padding-block: max(clamp(24px, 10dvh, 82px), env(safe-area-inset-top, 0px))
       max(24px, env(safe-area-inset-bottom, 0px));
     padding-inline: max(12px, env(safe-area-inset-left, 0px)) max(12px, env(safe-area-inset-right, 0px));
-    background: var(--bg);
+    background: var(--launch-backdrop);
+  }
+  @media (forced-colors: active) {
+    .shell-web-access {
+      background: Canvas;
+      color: CanvasText;
+    }
   }
   .shell-web-access-card {
     box-sizing: border-box;

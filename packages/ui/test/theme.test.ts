@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { converter, wcagLuminance } from "culori";
 import { themesCss } from "../scripts/gen-themes.js";
 import {
   APPEARANCE_CHANGED,
@@ -10,7 +11,7 @@ import {
   resolveMode,
   resolveMotionPreference,
 } from "../src/theme.js";
-import { contrast } from "../src/themes/color.js";
+import { contrast, mix } from "../src/themes/color.js";
 import {
   THEMES,
   THEME_IDS,
@@ -26,15 +27,17 @@ import {
 const styles = path.resolve(import.meta.dirname, "../src/styles");
 const MODES: ModeName[] = ["light", "dark"];
 
-test("共享字阶按 14px 基准缩放，页面、列表和辅助文字保留下限，编辑器独立", () => {
+test("A15 确认版七级字阶按 14px 基准缩放，保留低字号下限和独立编辑器", () => {
   const css = readFileSync(path.join(styles, "tokens.css"), "utf8");
   expect(css).toContain("--font-size: 14px;");
-  expect(css).toContain("--fs-page: max(14px, calc(var(--font-size) * 15 / 14));");
-  expect(css).toContain("--fs-list: max(12px, calc(var(--font-size) * 12 / 14));");
-  expect(css).toContain("--fs-meta: max(11px, calc(var(--font-size) * 11 / 14));");
-  for (const [role, size] of Object.entries({ "page-title": 13, section: 12, body: 13, mono: 12, editor: 16 })) {
-    expect(css).toContain(`--fs-${role}: calc(var(--font-size) * ${size} / 14);`);
+  const roles = { display: [20, 24], page: [16, 20], heading: [14, 16], body: [12.5, 14], list: [12, 13], label: [12, 12], meta: [11, 11], mono: [12, 12.5] };
+  for (const [role, [floor, size]] of Object.entries(roles)) {
+    expect(css).toContain(`--fs-${role}: max(${floor}px, ${floor! / 16}rem, calc(var(--font-size) * ${size} / 14));`);
   }
+  expect(css).toContain("--fs-editor: calc(var(--font-size) * 16 / 14);");
+  expect(css).not.toMatch(/--fs-(?:page-title|section):/);
+  const shell = readFileSync(path.resolve(styles, "../../../workbench/src/shell/shell.css"), "utf8");
+  expect(shell).not.toMatch(/font-size:\s*\d+(?:\.\d+)?px/);
 });
 
 describe("主题定义", () => {
@@ -80,9 +83,38 @@ describe.each(THEME_IDS.flatMap((id) => MODES.map((mode) => [id, mode] as const)
       on("rail-dot", ["rail-base"], 3);
       on("text", ["rail-active"], 4.5);
     });
+    test("A15 选中与禁用内容、暗色五级表面以及独立链接色", () => {
+      on("accent-text", ["selection"], 4.5);
+      on("faint", ["muted-bg"], 4.5);
+      on("text", ["hover", "pressed"], 7);
+      if (mode === "dark") {
+        const ladder = ["bg", "panel", "hover", "elevated", "pressed"].map((key) => wcagLuminance(v[key]!));
+        for (let i = 1; i < ladder.length; i++) expect(ladder[i]!).toBeGreaterThan(ladder[i - 1]!);
+      }
+      if (id === "vercel") expect(v["link"]).toBe(mode === "light" ? "#0055cc" : "#68b5ff");
+    });
+    test("A15 Apple 半透明标题底衬在极端背景上仍有清晰叠字", () => {
+      if (id !== "apple") {
+        expect(v["chrome-glass"]).toBe(v["chrome"]);
+        return;
+      }
+      const rgb = converter("rgb")(v["chrome-glass"]!);
+      expect(rgb?.alpha).toBeGreaterThan(0);
+      expect(rgb?.alpha).toBeLessThan(1);
+      const a = rgb!.alpha!;
+      for (const behind of [0, 1]) {
+        const composite = `rgb(${[rgb!.r, rgb!.g, rgb!.b].map((channel) => Math.round((a * channel + (1 - a) * behind) * 255)).join(" ")})`;
+        for (const fg of ["text", "muted", "accent-text"]) expect(contrast(v[fg]!, composite), fg).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(v["focus"]!, composite)).toBeGreaterThanOrEqual(3);
+      }
+    });
     test("按钮、链接与强调文字", () => {
       on("accent-fg", ["accent-strong", "accent-hover", "accent-pressed"], 4.5);
       on("danger-fg", ["danger"], 4.5);
+      // These are the actual danger button hover / press blends in btn.css.
+      for (const fraction of [0.9, 0.8]) {
+        expect(contrast(v["danger-fg"]!, mix(v["danger"]!, v["text"]!, fraction))).toBeGreaterThanOrEqual(4.5);
+      }
       on("link", ["bg", "panel"], 4.5);
       on("accent-text", ["bg", "panel", "accent-soft", "chrome"], 4.5);
     });
@@ -172,6 +204,27 @@ describe("生成与漂移（DS-04）", () => {
     const css = themesCss();
     expect(css).toContain(":root:not([data-theme]) {");
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\s+:root:not\(\[data-theme\]\)/);
+  });
+  test("A15 四主题的悬停色独立，退役变量未再生成", () => {
+    for (const mode of MODES) {
+      const hover = THEME_IDS.map((id) => modeVars(THEMES[id].modes[mode], mode)["hover"]);
+      expect(new Set(hover).size).toBe(THEME_IDS.length);
+    }
+    const css = themesCss();
+    expect(css).not.toMatch(/--(?:press-transform|focus-ring|label-transform):/);
+    const shell = readFileSync(path.resolve(styles, "../../../workbench/src/shell/shell.css"), "utf8");
+    const launch = readFileSync(path.resolve(styles, "../../../workbench/src/launch/launch.css"), "utf8");
+    expect(shell).toContain("background: var(--chrome);");
+    expect(shell).toContain("@supports (backdrop-filter: blur(1px))");
+    expect(shell).toContain("backdrop-filter: var(--chrome-backdrop);");
+    expect(shell).toContain('data-window-focused="false"');
+    expect(shell).toContain("background: var(--chrome-glass);");
+    expect(shell).toContain("@media (forced-colors: none)");
+    const buttons = readFileSync(path.join(styles, "components/btn.css"), "utf8");
+    expect(buttons).toMatch(/:is\(:disabled, \[aria-disabled="true"\]\) \{\s*background: var\(--muted-bg\);\s*color: var\(--faint\);/);
+    expect(buttons).toMatch(/:is\(:disabled, \[aria-disabled="true"\]\) \{\s*color: GrayText;/);
+    expect(launch).toContain("background: var(--launch-backdrop);");
+    expect(shell).toMatch(/@media \(forced-colors: active\)[\s\S]*?backdrop-filter: none;/);
   });
   test("CSS 里没有 Pearl / SuliWorld / Soft 的残留", () => {
     expect(themesCss()).not.toMatch(/pearl|suliworld|data-theme="soft"/i);

@@ -9,7 +9,7 @@
     flex-wrap: wrap;
   }
   .shell-plugin-v3 .shell-resource-footer {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
   .shell-plugin-mini-icon {
     width: 31px;
@@ -167,7 +167,7 @@
   }
 
   .shell-plugin-center-summary h2 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
 
   .shell-plugin-center-summary .shell-plugin-hero-icon {

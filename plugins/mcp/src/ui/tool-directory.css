@@ -48,7 +48,7 @@
 
   .hu-mcp-overview h2 {
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
 
   .hu-mcp-overview p {

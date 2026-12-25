@@ -20,10 +20,10 @@
     flex-shrink: 0;
   }
   .shell-storage-ownership h2 {
-    font-size: 17px;
+    font-size: var(--fs-heading);
   }
   .shell-storage-ownership p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     line-height: 1.8;
     color: var(--muted);
     margin: 5px 0 0;
@@ -40,12 +40,12 @@
     gap: 6px;
   }
   .shell-storage-metrics strong {
-    font-size: 22px;
+    font-size: var(--fs-display);
     font-weight: 500;
     letter-spacing: -0.6px;
   }
   .shell-storage-metrics span {
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .hu-storage-local-tabs {
@@ -86,14 +86,14 @@
   }
   .shell-storage-file-list > button strong {
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .shell-storage-file-list > button small {
-    font-size: 12px;
+    font-size: var(--fs-meta);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -118,7 +118,7 @@
     min-height: 47px;
   }
   .shell-storage-preview-head > code {
-    font-size: 12px;
+    font-size: var(--fs-mono);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -130,7 +130,7 @@
     flex: 1;
     overflow: auto;
     font-family: var(--font-ui);
-    font-size: 12px;
+    font-size: var(--fs-mono);
     line-height: 1.85;
     tab-size: 2;
     white-space: pre;
@@ -142,14 +142,14 @@
     justify-content: space-between;
     align-items: center;
     border-top: 1px solid var(--line);
-    font-size: 12px;
+    font-size: var(--fs-meta);
     color: var(--muted);
   }
   .shell-storage-browser-foot {
     padding: 11px 15px;
     border-top: 1px solid var(--line);
     background: var(--sidebar);
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
     line-height: 1.7;
   }
@@ -169,7 +169,7 @@
   }
   .shell-storage-two-cards p {
     line-height: 1.9;
-    font-size: 12px;
+    font-size: var(--fs-label);
     color: var(--muted);
   }
   .shell-storage-steps {
@@ -181,7 +181,7 @@
     padding: 0 0 12px 5px;
   }
   .shell-storage-steps strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
     font-weight: 600;
   }
   .shell-storage-steps p {
@@ -203,10 +203,10 @@
     gap: 10px;
   }
   .shell-storage-export-grid strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .shell-storage-export-grid p {
-    font-size: 12px;
+    font-size: var(--fs-label);
     line-height: 1.9;
     margin: 0;
     color: var(--muted);
@@ -216,7 +216,7 @@
   }
   .shell-storage-rules td {
     line-height: 1.8;
-    font-size: 12px;
+    font-size: var(--fs-label);
     vertical-align: top;
   }
   .shell-storage-rules td:first-child {
@@ -227,7 +227,7 @@
     overflow-wrap: anywhere;
   }
   .shell-storage-rules code {
-    font-size: 12px;
+    font-size: var(--fs-mono);
   }
   @media (max-width: 1100px) {
     .shell-storage-ownership {
@@ -305,10 +305,10 @@
     line-height: 1.65;
   }
   .shell-storage-file-list > button strong {
-    font-size: 12px;
+    font-size: var(--fs-label);
   }
   .shell-storage-file-list > button small {
-    font-size: 12px;
+    font-size: var(--fs-meta);
   }
 }
 

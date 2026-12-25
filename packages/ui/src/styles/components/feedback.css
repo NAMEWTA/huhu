@@ -22,7 +22,7 @@
   line-height: 1.5;
 }
 .hu-empty-state[data-variant="page"] h3 {
-  font-size: var(--fs-page-title);
+  font-size: var(--fs-heading);
   font-weight: 600;
 }
 .hu-empty-state p {
