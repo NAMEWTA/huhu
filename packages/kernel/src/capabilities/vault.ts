@@ -10,6 +10,7 @@ import {
   VaultIndexSnapshotSchema,
   VaultListInput,
   VaultListOutput,
+  WorkbenchAgentsText,
   VaultReadRangeInput,
   VaultReadRangeOutput,
 } from "@huhu/contracts";
@@ -22,13 +23,16 @@ import {
   OperationLog,
   protectedKindOf,
   readAsset,
+  readWorkbenchAgentsText,
+  workbenchAgentsOrigin,
   resolveReadableAsset,
   VaultIndex,
   type Vault,
 } from "@huhu/vault";
 import { z } from "zod";
 import { createSearchPathSyntaxMemo } from "../search-path-syntax.js";
-import type { CapabilityRegistry } from "./define.js";
+import type { CapabilityRegistry, CapabilityContext } from "./define.js";
+import { readSkillBundle } from "@huhu/vault/bundled-skills";
 import { durableExternal, registerKernelCapability } from "./system.js";
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
@@ -132,6 +136,38 @@ function walkState(root: string, dir: string, out: { path: string; size: number;
 
 /** 注册内核 vault.* 能力（interfaces.md §2 kernel 行）。返回注销函数。 */
 export function registerVaultCapabilities(registry: CapabilityRegistry, vault: Vault, index: VaultIndex): () => void {
+  let bundledDirectories: readonly string[] | null | undefined;
+  const installedDirectories = () => {
+    if (bundledDirectories === undefined) {
+      try {
+        bundledDirectories = readSkillBundle().map(({ directory }) => directory);
+      } catch {
+        bundledDirectories = null;
+      }
+    }
+    return bundledDirectories;
+  };
+  const assertFilesWorkbench = (c: CapabilityContext) => {
+    c.signal.throwIfAborted();
+    c.assertCapabilityCurrent?.();
+    if (
+      !isWorkbenchCaller(c.caller) ||
+      c.delegatedBy ||
+      !c.subject ||
+      (c.caller === "desktop" && c.subject !== "desktop")
+    )
+      throw errors.permissionDenied("工作台文件用途");
+  };
+  const filesPathPermission = (c: CapabilityContext) => {
+    const current = c.currentKnowledge?.();
+    return (relative: string) => {
+      const agents = relative.split("/")[0] === ".agents";
+      // Knowledge scopes govern a narrower projection. A non-owner whose
+      // scope gate is active has no new entitlement from a protected-tree purpose.
+      if (agents && c.caller !== "desktop" && (c.knowledge?.active || current?.active)) return false;
+      return (c.knowledge?.allowPath(relative) ?? true) && (!agents || (current?.allowPath(relative) ?? true));
+    };
+  };
   let indexGeneration = randomUUID();
   let activeReindex: string | undefined;
   const infoVersion = () => vault.files.read(VAULT_INFO_PATH)?.version;
@@ -254,13 +290,55 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       defaultExposed: false,
       handler: (c, i) => {
         if (!isWorkbenchCaller(c.caller) && i.includeProtected) throw errors.invalidInput("外部入口不能列出受保护目录");
-        return listDir(vault.root, i.dir, {
+        const workbenchFiles = i.purpose === "workbench-files";
+        if (workbenchFiles) {
+          assertFilesWorkbench(c);
+          if (i.includeProtected) throw errors.invalidInput("工作台文件用途不支持通用受保护目录");
+        }
+        const allow = workbenchFiles ? filesPathPermission(c) : undefined;
+        const result = listDir(vault.root, i.dir, {
           archive: isWorkbenchCaller(c.caller),
           cursor: i.cursor,
           limit: i.limit,
           includeProtected: i.includeProtected,
-          ...(c.knowledge && { allow: c.knowledge.allowPath }),
+          ...(workbenchFiles
+            ? { workbenchAgents: true as const, ...(allow && { allow }) }
+            : c.knowledge && { allow: c.knowledge.allowPath }),
         });
+        if (workbenchFiles) {
+          assertFilesWorkbench(c);
+          const currentAllow = filesPathPermission(c);
+          const requested = i.dir
+            ? i.dir
+                .split("/")
+                .filter((part) => part && part !== ".")
+                .join("/")
+            : "";
+          if (
+            (requested.split("/")[0] === ".agents" && !currentAllow(requested)) ||
+            result.entries.some((entry) => entry.agentsAccess && !currentAllow(entry.path))
+          )
+            throw errors.permissionDenied("工作台技能目录");
+        }
+        return result;
+      },
+    }),
+    registerKernelCapability(registry, {
+      name: "vault.agents.readText",
+      plugin: "kernel",
+      scope: "read",
+      input: z.strictObject({ path: z.string().min(1).max(1000) }),
+      output: WorkbenchAgentsText,
+      exposable: false,
+      defaultExposed: false,
+      handler: (c, i) => {
+        assertFilesWorkbench(c);
+        if (!filesPathPermission(c)(i.path)) throw errors.permissionDenied("工作台技能文件");
+        const file = readWorkbenchAgentsText(vault.files, i.path);
+        const origin = workbenchAgentsOrigin(file.path, installedDirectories());
+        assertFilesWorkbench(c);
+        if (!filesPathPermission(c)(i.path)) throw errors.permissionDenied("工作台技能文件");
+        return { ...file, origin, readOnly: true as const };
       },
     }),
     registerKernelCapability(registry, {

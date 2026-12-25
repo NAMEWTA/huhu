@@ -21,6 +21,8 @@ export const VaultListInput = z.object({
   limit: z.number().int().min(1).max(VAULT_LIST_MAX_LIMIT).default(VAULT_LIST_DEFAULT_LIMIT),
   /** 是否包含受保护目录（`.huhu` `.git` `.agents` `node_modules`）；默认不含。 */
   includeProtected: z.boolean().default(false),
+  /** The authenticated first-party Files tree, not a general protected override. */
+  purpose: z.literal("workbench-files").optional(),
 });
 export type VaultListInput = z.infer<typeof VaultListInput>;
 
@@ -31,6 +33,8 @@ export const VaultListEntry = z.object({
   size: z.number().optional(),
   mtimeMs: z.number().optional(),
   protected: z.enum(PROTECTED_KINDS).optional(),
+  /** Narrow root .agents projection; protection is retained. */
+  agentsAccess: z.enum(["directory", "text", "metadata"]).optional(),
   /** 链接条目：目标是否仍在 Vault 内。越界 / 失效 / 循环时 kind 保持 'symlink'、inside=false，且不跟随。 */
   linkTarget: z.object({ inside: z.boolean(), cycle: z.literal(true).optional() }).optional(),
 });
@@ -45,6 +49,15 @@ export const VaultListOutput = z.object({
   counts: z.object({ files: z.number(), dirs: z.number() }).optional(),
 });
 export type VaultListOutput = z.infer<typeof VaultListOutput>;
+
+export const WorkbenchAgentsText = z.strictObject({
+  path: z.string(),
+  text: z.string(),
+  version: z.string(),
+  origin: z.enum(["bundled", "unmanaged", "unknown"]),
+  readOnly: z.literal(true),
+});
+export type WorkbenchAgentsText = z.infer<typeof WorkbenchAgentsText>;
 
 export const VaultReadRangeInput = z.object({
   path: z.string(),
@@ -95,7 +108,7 @@ export const LiteralDisplayWrite = z.object({
 export type LiteralDisplayWrite = z.infer<typeof LiteralDisplayWrite>;
 
 /** 标签：文件 + 三类档案视图（design §7）。 */
-export type DocView = "rich" | "source" | "read" | "viewer";
+export type DocView = "rich" | "source" | "read" | "viewer" | "agents";
 export type DocTab =
   | { kind: "file"; vaultId: string; path: string; view: DocView }
   | { kind: "archives-home"; vaultId: string }

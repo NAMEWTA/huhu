@@ -12,6 +12,7 @@ export interface HostFsEntry {
   size?: number;
   mtimeMs?: number;
   protected?: string;
+  agentsAccess?: "directory" | "text" | "metadata" | undefined;
   /** symlink 且目标越界 / 失效 */
   linkOutside?: boolean;
   linkCycle?: boolean;
@@ -103,7 +104,9 @@ export function toDocumentEntry(e: HostFsEntry): Record<string, unknown> {
       ...metadata,
     };
   }
-  if (!isSymlink && MD_EXT.test(e.name)) {
+  // Workbench skill files stay asset rows even for Markdown: they must
+  // never register as OK pages or enter the non-tree document catalog.
+  if (!isSymlink && MD_EXT.test(e.name) && !e.agentsAccess) {
     return {
       kind: "document",
       docName: docNameOf(e.path),

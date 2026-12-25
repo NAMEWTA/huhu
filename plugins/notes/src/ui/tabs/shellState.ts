@@ -54,7 +54,7 @@ export function archiveRecordTab(vaultId: string, archivePath: string): DocTab |
 export const fileTab = (
   vaultId: string,
   path: string,
-  view: "rich" | "source" | "read" | "viewer" = "rich",
+  view: "rich" | "source" | "read" | "viewer" | "agents" = "rich",
 ): DocTab => ({ kind: "file", vaultId, path, view });
 
 /** 档案标签在侧栏的“选中键”：记录 = `<类型>/<名称>`，类型 = `<类型>`，首页 = 档案根。 */
@@ -86,7 +86,15 @@ export function parseTabs(raw: unknown, vaultId: string): PersistedTabs | null {
     if (x.vaultId !== vaultId) continue;
     if (x.kind === "file" && typeof x.path === "string" && x.path)
       tabs.push(
-        fileTab(vaultId, x.path, x.view === "source" || x.view === "read" || x.view === "viewer" ? x.view : "rich"),
+        fileTab(
+          vaultId,
+          x.path,
+          x.view === "agents"
+            ? "viewer"
+            : x.view === "source" || x.view === "read" || x.view === "viewer"
+              ? x.view
+              : "rich",
+        ),
       );
     else if (x.kind === "archives-home") tabs.push(archivesHomeTab(vaultId));
     else if (x.kind === "archive-type" && typeof x.type === "string" && x.type)
