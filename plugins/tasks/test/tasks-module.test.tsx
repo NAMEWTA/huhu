@@ -3604,6 +3604,47 @@ test.each(["desktop", "browser"])("%s 从存储独立恢复的详情 A 不消费
   ]);
 });
 
+test("标签输入法确认和停留的标点不提前建标签或提交，结束后仅确认按钮创建", async () => {
+  fixture.engine.call.mockResolvedValue(makeTask("created"));
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "组合输入标签");
+  const group = get("task-tags");
+  const input = group.querySelector<HTMLInputElement>("input")!;
+  await act(async () => input.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+  typeInput(input, "候选，");
+  await act(async () =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        isComposing: true,
+        keyCode: 229,
+        bubbles: true,
+        cancelable: true,
+      }),
+    ),
+  );
+  expect(group.querySelector(".tasks-tag")).toBeNull();
+  expect(input.value).toBe("候选，");
+  typeInput(input, "选定标签");
+  await act(async () => input.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true })));
+  const imeConfirm = new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true, cancelable: true });
+  await act(async () => input.dispatchEvent(imeConfirm));
+  expect(group.querySelector(".tasks-tag")).toBeNull();
+  const confirmTag = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  await act(async () => input.dispatchEvent(confirmTag));
+  expect(confirmTag.defaultPrevented).toBe(true);
+  expect(group.querySelector(".tasks-tag")?.textContent).toBe("选定标签");
+  expect(input.value).toBe("");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+  await click(get("task-save"));
+  expect(fixture.engine.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.create",
+    expect.objectContaining({ title: "组合输入标签", tags: ["选定标签"] }),
+    expect.objectContaining({ write: true }),
+  );
+});
+
 test("新建详情空标签、加标签后再回车及原生隐式提交都不建单，确认按钮才创建", async () => {
   fixture.engine.call.mockResolvedValue(makeTask("created"));
   render();
