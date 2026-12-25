@@ -1,7 +1,6 @@
 import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import {
   DialogPresence,
-  type DialogPresentation,
   Banner,
   useRetainedValue,
   useWorkbenchFeedback,
@@ -18,7 +17,7 @@ import { DataTable } from "@huhu/ui/data-table";
 import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
 import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
-import { Fragment, memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import {
@@ -36,6 +35,7 @@ import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
 import { RecordAdvancedFields } from "./RecordAdvancedFields.js";
+import { LinkedRecord } from "./LinkedRecord.js";
 import { RecordActions } from "./RecordActions.js";
 import { useFinancialRecordRoute } from "./financial-record-route.js";
 import { ImportWizard } from "./ImportWizard.js";
@@ -900,74 +900,3 @@ const RecordsList = memo(function RecordsList({
     </LedgerLayout>
   );
 });
-
-function LinkedRecord({
-  presentation,
-  book,
-  view,
-  recordId,
-  close,
-}: { book: Book; view: AccountsView; recordId: string; close(): void } & { presentation?: DialogPresentation }) {
-  const result = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
-  const record = result.data?.record;
-  const account = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="查看流水"
-      error={result.error?.message}
-      onClose={close}
-      actions={<Button onClick={close}>返回流水</Button>}
-    >
-      {result.isPending && <p role="status">正在读取流水…</p>}
-      {result.data && (
-        <div className="hu-stack">
-          <h3>{result.data.title}</h3>
-          <p>
-            <time dateTime={result.data.businessDate}>{result.data.businessDate}</time> ·{" "}
-            <RecordAmount record={result.data.record} />
-          </p>
-          {record && (
-            <dl className="ledger-book-details">
-              <dt>账本</dt>
-              <dd>{book.name}</dd>
-              <dt>{recordKinds[record.type]}</dt>
-              <dd>
-                {record.type === "transfer"
-                  ? account(record.fromAccountId) + " → " + account(record.toAccountId)
-                  : account(record.accountId)}
-              </dd>
-              {record.categoryId && (
-                <>
-                  <dt>分类</dt>
-                  <dd>{view.dictionary.find((item) => item.id === record.categoryId)?.name ?? "原分类已缺失"}</dd>
-                </>
-              )}
-              {record.payee && (
-                <>
-                  <dt>交易对方</dt>
-                  <dd>{record.payee}</dd>
-                </>
-              )}
-              {record.memo && (
-                <>
-                  <dt>备注</dt>
-                  <dd>{record.memo}</dd>
-                </>
-              )}
-              {result.data.attachments.map((item) => (
-                <Fragment key={item.id}>
-                  <dt>凭证</dt>
-                  <dd>
-                    {item.fileName}
-                    {item.missing && "（缺失）"}
-                  </dd>
-                </Fragment>
-              ))}
-            </dl>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
-}
