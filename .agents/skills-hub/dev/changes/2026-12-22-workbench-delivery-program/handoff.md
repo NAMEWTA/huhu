@@ -1,5 +1,7 @@
 # 工作台云端交接
 
+**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
+
 ## 2026-12-25 09:18 UTC+8 · 原SHA远端保全与#446最终实证
 
 最新接续优先于下方历史记录。实际通过 GitHub 正常非强制推送并回读原 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103) ：原始 commit `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，唯一父 `a14878971a8c81d9dfd2d6ffc8f23842160e6a40`，官方 Actions 查此SHA为0；这是未验收保存提交，不算通过。原 [branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv) 的29/29真实本地开发分支原SHA全部精确可恢复，13个实际远端refs覆盖了所有原始祖先；29组有序parents及实际祖先关系已逐一再核验。两实际worktree均可依原分支获取，无需旧电脑。接收者从[恢复说明](reproduction/cross-computer-2026-12-25/README.md)进入，原 bundle 仍作为独立精确恢复的备份。
