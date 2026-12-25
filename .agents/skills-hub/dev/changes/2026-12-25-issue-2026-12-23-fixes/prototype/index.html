@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Huhu Workbench · 2026-12-23 实机反馈真实布局确认原型 v3</title>
+<title>Huhu Workbench · 2026-12-23 实机反馈真实布局确认原型 v4</title>
 <style>
-  /* ===== Huhu Exact Design System Tokens (from packages/ui/src/styles/tokens.css & themes.generated.css) ===== */
+  /* ===== Huhu Exact Design System Tokens (packages/ui/src/styles/tokens.css & themes.generated.css) ===== */
   :root {
     --font-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -31,7 +31,7 @@
     --control-h: 30px;
     --field-h: 32px;
     --motion-fast: 140ms cubic-bezier(0.16, 1, 0.3, 1);
-    --motion-med: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-med: 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
   [data-mode="light"] {
     color-scheme: light;
@@ -118,34 +118,36 @@
     color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased;
   }
 
-  /* ===== Top Slim Prototype Review Strip (32px) ===== */
+  /* ===== Top Slim Prototype Review Strip (34px) ===== */
   .proto-strip {
-    height: 34px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    height: 36px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
     background: #1f1e1c; color: #eceae4; font-size: 11px; border-bottom: 1px solid #35332f;
-    flex-shrink: 0; overflow-x: auto;
+    flex-shrink: 0; overflow-x: auto; scrollbar-width: thin;
   }
-  .proto-strip-left { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .proto-strip-left { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
   .proto-pill {
     padding: 1px 7px; border-radius: 999px; background: #984226; color: #fff; font-weight: 600; font-size: 10px;
   }
-  .proto-jumps { display: flex; align-items: center; gap: 4px; }
+  .proto-jumps { display: flex; align-items: center; gap: 3px; }
   .proto-jump {
     border: 1px solid #3d3a35; background: #2a2825; color: #d8d5ce; border-radius: 5px;
-    padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
+    padding: 3px 7px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
     transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
   }
   .proto-jump:hover { background: #383530; color: #fff; }
   .proto-jump.active { background: #faeee8; color: #984226; border-color: #d9a08a; font-weight: 600; }
-  .proto-strip-right { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .proto-jump.new-tag::after { content: " 新"; font-size: 9px; opacity: 0.85; }
+  .proto-strip-right { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .proto-ctl {
     border: 1px solid #44413b; background: transparent; color: #d8d5ce; border-radius: 5px;
     padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer;
   }
   .proto-ctl:hover { background: #34322d; color: #fff; }
+  .proto-ctl.on { background: #4b2b22; border-color: #c96d51; color: #ffd4c4; }
 
   /* ===== Desktop Shell Viewport Wrapper ===== */
   .viewport-host {
-    height: calc(100vh - 34px); width: 100%; display: flex; justify-content: center;
+    height: calc(100vh - 36px); width: 100%; display: flex; justify-content: center;
     background: color-mix(in srgb, var(--bg) 82%, #000 18%);
     overflow: hidden;
   }
@@ -157,14 +159,10 @@
     transition: max-width var(--motion-med);
     container-type: inline-size;
   }
-  .viewport-host.narrow .app-shell {
-    max-width: 760px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover);
-  }
-  .viewport-host.phone .app-shell {
-    max-width: 440px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover);
-  }
+  .viewport-host.narrow .app-shell { max-width: 780px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover); }
+  .viewport-host.phone .app-shell { max-width: 440px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover); }
 
-  /* ===== 1. Window Title Bar (40px, spanning full width) ===== */
+  /* ===== 1. Window Title Bar (40px) ===== */
   .win-titlebar {
     grid-column: 1 / -1; grid-row: 1;
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
@@ -177,7 +175,7 @@
     background: var(--rail-base); border: 1px solid var(--line); color: var(--accent); font-size: 11px; font-weight: 700;
   }
   .win-name { font-weight: 700; letter-spacing: -0.01em; }
-  .win-sub { color: var(--muted); font-size: 11px; font-weight: 400; }
+  .win-sub { color: var(--muted); font-size: 11px; }
   .win-vault {
     display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 6px;
     color: var(--muted); font-size: 12px; cursor: pointer;
@@ -201,12 +199,9 @@
     background: var(--panel); color: var(--muted); font-family: var(--font-ui);
   }
   .win-ctrls { display: inline-flex; align-items: center; margin-left: 6px; color: var(--muted); }
-  .win-ctrl {
-    width: 34px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
-    font-size: 12px; border-radius: 5px;
-  }
+  .win-ctrl { width: 34px; height: 28px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
 
-  /* ===== 2. Left Functional Rail (45px, warm beige #f5f0e8) ===== */
+  /* ===== 2. Left 45px Functional Rail ===== */
   .shell-rail {
     grid-column: 1; grid-row: 2 / 4;
     display: flex; flex-direction: column; align-items: center; justify-content: space-between;
@@ -229,26 +224,23 @@
   }
   .rail-btn svg { width: 15px; height: 15px; stroke-width: 1.75; flex-shrink: 0; }
   .rail-label { display: none; }
-  .rail-btn.active .rail-label { display: block; color: var(--text); font-size: 10px; font-weight: 500; }
+  .rail-btn.active .rail-label { display: block; color: var(--text); font-size: 10px; font-weight: 500; text-align: center; }
 
-  /* ===== 3. Main Module Area (Grid: Top Tabstrip + Inline Tools + Module Content) ===== */
+  /* ===== 3. Main Module Area ===== */
   .shell-module-area {
     grid-column: 2; grid-row: 2;
     display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr);
     min-width: 0; min-height: 0; background: var(--bg);
   }
-  /* Inline status mode (FIXED S1) */
   .shell-module-area[data-inline-status] > .hu-tabstrip { grid-column: 1; grid-row: 1; }
   .shell-module-area[data-inline-status] > .hu-breadcrumb-bar {
     grid-column: 2; grid-row: 1; align-self: stretch;
     border-bottom: 1px solid var(--line); padding: 3px 10px 3px 4px;
   }
   .shell-module-area[data-inline-status] .hu-breadcrumb { display: none; }
-  /* Broken mode (BUG demo S1) */
   .shell-module-area:not([data-inline-status]) > .hu-tabstrip { grid-column: 1 / -1; grid-row: 1; }
   .shell-module-area:not([data-inline-status]) > .hu-breadcrumb-bar {
-    grid-column: 1 / -1; grid-row: 2;
-    justify-content: space-between; padding: 4px 12px;
+    grid-column: 1 / -1; grid-row: 2; justify-content: space-between; padding: 4px 12px;
     background: color-mix(in srgb, var(--danger-bg) 55%, var(--chrome));
     border-bottom: 1px solid color-mix(in srgb, var(--danger-text) 28%, var(--line));
   }
@@ -258,7 +250,7 @@
 
   .hu-tabstrip {
     display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 4px 6px 4px 8px;
-    background: var(--chrome); border-bottom: 1px solid var(--line); overflow-x: auto;
+    background: var(--chrome); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
   }
   .ws-tab {
     display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 9px;
@@ -267,18 +259,20 @@
     transition: background var(--motion-fast), color var(--motion-fast);
   }
   .ws-tab:hover { background: var(--hover); color: var(--text); }
-  .ws-tab.active {
-    background: var(--panel); color: var(--text); font-weight: 500;
-    border-color: var(--line); box-shadow: var(--shadow-card);
-  }
-  .ws-tab svg { width: 13px; height: 13px; stroke-width: 1.75; opacity: 0.8; }
+  .ws-tab.active { background: var(--panel); color: var(--text); font-weight: 500; border-color: var(--line); box-shadow: var(--shadow-card); }
   .ws-tab .tab-x { opacity: 0.55; font-size: 11px; margin-left: 2px; }
   .ws-tab:hover .tab-x { opacity: 1; }
-  .hu-breadcrumb-bar {
-    display: flex; align-items: center; gap: 3px; min-height: 36px;
-    background: var(--chrome); color: var(--muted); font-size: 12px;
-  }
+  .hu-breadcrumb-bar { display: flex; align-items: center; gap: 3px; min-height: 36px; background: var(--chrome); color: var(--muted); font-size: 12px; }
   .hu-breadcrumb { font-weight: 500; color: var(--danger-text); }
+
+  /* S11 bug demo highlight */
+  .s11-bug-pill {
+    display: none; align-items: center; gap: 4px; padding: 1px 6px 1px 4px; border-radius: 6px;
+    border: 1.5px solid var(--danger-text); background: var(--danger-bg); color: var(--danger-text);
+    font-size: 11px; cursor: pointer;
+  }
+  body.s11-bug .s11-bug-pill { display: inline-flex; }
+  body.s11-bug .s11-unified-btn { opacity: 0.25; outline: 1.5px dashed var(--warning-text); }
 
   /* ===== 4. Bottom Status Bar (28px) ===== */
   .shell-status-bar {
@@ -290,15 +284,20 @@
   .status-left, .status-right { display: flex; align-items: center; gap: 10px; }
   .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success-text); display: inline-block; }
 
-  /* ===== Shared Huhu Controls ===== */
+  /* ===== Shared Controls ===== */
   .hu-icon-btn {
-    width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+    width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--muted);
     display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
-    transition: background var(--motion-fast), color var(--motion-fast);
+    transition: background var(--motion-fast), color var(--motion-fast), transform var(--motion-fast);
   }
   .hu-icon-btn:hover { background: var(--hover); color: var(--text); }
+  .hu-icon-btn:active { transform: scale(0.92); }
   .hu-icon-btn.active { background: var(--accent-soft); color: var(--accent-text); }
   .hu-icon-btn svg { width: 15px; height: 15px; stroke-width: 1.75; }
+  .hu-icon-btn.s11-reopen {
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: var(--shadow-card);
+  }
+  .hu-icon-btn.s11-reopen:hover { border-color: var(--line-strong); background: var(--hover); }
 
   .hu-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -339,6 +338,7 @@
   .hu-badge-accent { background: var(--accent-soft); color: var(--accent-text); }
   .hu-badge-danger { background: var(--danger-bg); color: var(--danger-text); }
   .hu-badge-warn { background: var(--warning-bg); color: var(--warning-text); }
+  .hu-badge-info { background: var(--info-bg); color: var(--info-text); }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
   .hu-switch {
@@ -368,46 +368,49 @@
   .muted { color: var(--muted); }
   .small { font-size: var(--fs-list); }
 
-  /* ===== Module View Switching ===== */
+  /* ===== Module View & Unified Collapsible Left Secondary Sidebars (S11) ===== */
   .mod-view { display: none; width: 100%; height: 100%; min-width: 0; min-height: 0; }
   .mod-view.active { display: flex; }
 
-  /* ===== Generic Left Module Sidebar (Settings & Ledger) ===== */
-  .mod-sidebar {
-    width: 204px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line);
-    padding: 14px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  .sec-sidebar {
+    width: var(--sec-w, 212px); flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    transition: width var(--motion-med), opacity var(--motion-fast), border-color var(--motion-fast);
   }
-  @container (width < 680px) { .mod-sidebar { display: none; } }
-  .mod-sidebar-title { font-size: 13px; font-weight: 600; padding: 0 10px 8px; }
+  .mod-view[data-sec-collapsed="true"] > .sec-sidebar {
+    width: 0; opacity: 0; border-right-color: transparent; pointer-events: none;
+  }
+  .mod-view[data-sec-collapsed="false"] .sec-reopen-slot { display: none; }
+  .mod-view[data-sec-collapsed="true"] .sec-reopen-slot { display: inline-flex; }
+  @container (width < 680px) { .sec-sidebar { display: none; } .sec-reopen-slot { display: inline-flex !important; } }
+
+  .sec-sidebar-inner {
+    width: var(--sec-w, 212px); flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
+  }
+  .sec-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    min-height: 38px; padding: 8px 8px 6px 12px; flex-shrink: 0;
+  }
+  .sec-head-title { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec-head-tools { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+  .mod-nav-list { padding: 4px 10px 14px; display: flex; flex-direction: column; gap: 2px; }
   .mod-sidebar-sec { font-size: 11px; color: var(--faint); padding: 10px 10px 4px; font-weight: 500; }
   .mod-nav-item {
     display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px;
     border-radius: 8px; color: var(--text); font-size: 12.5px; cursor: pointer; border: 0; background: transparent;
-    text-align: left; width: 100%;
+    text-align: left; width: 100%; transition: background var(--motion-fast), color var(--motion-fast);
   }
   .mod-nav-item:hover { background: var(--hover); }
   .mod-nav-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
-  .mod-nav-item svg { width: 14px; height: 14px; opacity: 0.78; flex-shrink: 0; }
 
-  .mod-scroll {
-    flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 20px 28px 40px;
-    container-type: inline-size;
-  }
+  .mod-scroll { flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 18px 26px 40px; container-type: inline-size; }
   @container (width < 560px) { .mod-scroll { padding: 14px 14px 32px; } }
   .mod-stack { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
 
   /* =====================================================================
-     MODULE A: NOTES (S1 Multi-row Tabs + S5 Properties + S7 Attachments/AI)
+     MODULE A: NOTES (S1 + S5 + S7 + S11)
      ===================================================================== */
-  .notes-explorer {
-    width: 236px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line);
-    display: flex; flex-direction: column; min-height: 0;
-  }
-  @container (width < 680px) { .notes-explorer { display: none; } }
-  .explorer-head {
-    display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 12px;
-  }
-  .explorer-title { font-size: 13px; font-weight: 600; }
   .explorer-search { padding: 0 10px 8px; }
   .explorer-search input { height: 28px; font-size: 12px; }
   .explorer-seg {
@@ -419,7 +422,7 @@
     padding: 4px 2px; border-radius: 6px; cursor: pointer;
   }
   .explorer-seg button.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: var(--shadow-card); }
-  .explorer-tree { flex: 1; overflow-y: auto; padding: 6px 6px; font-size: 12px; }
+  .explorer-tree { flex: 1; overflow-y: auto; padding: 6px; font-size: 12px; }
   .tree-row {
     display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 6px;
     cursor: pointer; color: var(--text); user-select: none;
@@ -442,9 +445,7 @@
     display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
     padding: 5px 10px; background: var(--chrome); border-bottom: 1px solid var(--line);
   }
-  .notes-doctabs-list {
-    display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; align-items: center;
-  }
+  .notes-doctabs-list { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; align-items: center; }
   .notes-doctabs-list.single { flex-wrap: nowrap; overflow-x: auto; }
   .doc-tab {
     display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
@@ -453,23 +454,18 @@
   }
   .doc-tab:hover { background: var(--hover); color: var(--text); }
   .doc-tab.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
-  .notes-doctabs-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-top: 1px; }
+  .notes-doctabs-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
   .notes-toolbar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     padding: 6px 14px; border-bottom: 1px solid var(--hairline); background: var(--bg); font-size: 12px;
   }
-  .notes-mode-seg {
-    display: inline-flex; background: var(--muted-bg); padding: 2px; border-radius: 7px; gap: 2px;
-  }
-  .notes-mode-seg button {
-    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px;
-    padding: 3px 9px; border-radius: 5px; cursor: pointer;
-  }
+  .notes-mode-seg { display: inline-flex; background: var(--muted-bg); padding: 2px; border-radius: 7px; gap: 2px; }
+  .notes-mode-seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px; padding: 3px 9px; border-radius: 5px; cursor: pointer; }
   .notes-mode-seg button.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: var(--shadow-card); }
   .copy-menu-wrap { position: relative; }
   .copy-dropdown {
-    position: absolute; right: 0; top: calc(100% + 5px); width: 270px; z-index: 40;
+    position: absolute; right: 0; top: calc(100% + 5px); width: 274px; z-index: 40;
     background: var(--elevated); border: 1px solid var(--line); border-radius: var(--radius-popover);
     box-shadow: var(--shadow-popover); padding: 6px; display: none;
   }
@@ -484,113 +480,49 @@
 
   .notes-editor-scroll { flex: 1; overflow-y: auto; padding: 18px 28px 40px; container-type: inline-size; }
   .notes-editor-inner { max-width: 760px; margin: 0 auto; }
-
-  /* S5 Property Panel inside realistic note header */
-  .ok-prop-panel {
-    margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline);
-    container-type: inline-size;
-  }
-  .ok-prop-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;
-  }
+  .ok-prop-panel { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); container-type: inline-size; }
+  .ok-prop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .ok-prop-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .ok-prop-row {
-    display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 4px; border-radius: 6px;
-  }
+  .ok-prop-row { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 4px; border-radius: 6px; }
   .ok-prop-row:hover { background: var(--hover); }
   .ok-prop-icon { width: 22px; text-align: center; color: var(--faint); font-size: 12px; font-weight: 600; flex-shrink: 0; }
   .ok-prop-key { width: 128px; flex-shrink: 0; font-size: 13px; color: var(--muted); }
-  .ok-prop-val-input {
-    flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; border: 1px solid transparent;
-    background: transparent; color: var(--text); font: inherit; font-size: 13px;
-  }
+  .ok-prop-val-input { flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
   .ok-prop-val-input:hover { background: var(--muted-bg); }
   .ok-prop-val-input:focus { background: var(--panel); border-color: var(--line-strong); outline: none; }
-
-  /* FIXED S5 AddPropertyRow */
-  .ok-add-row-wrap {
-    margin-top: 6px; padding: 6px 8px; border-radius: 8px;
-    border: 1px dashed var(--line-strong); background: color-mix(in srgb, var(--muted-bg) 45%, var(--bg));
-  }
+  .ok-add-row-wrap { margin-top: 6px; padding: 6px 8px; border-radius: 8px; border: 1px dashed var(--line-strong); background: color-mix(in srgb, var(--muted-bg) 45%, var(--bg)); }
   .ok-add-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-  .ok-add-type {
-    width: 30px; height: 28px; padding: 0; text-align: center; border-radius: 6px;
-    border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; flex-shrink: 0;
-  }
-  .ok-add-type:hover { background: var(--muted-bg); color: var(--text); }
-  .ok-add-name {
-    flex: 0 0 144px; min-width: 96px; max-width: 180px; height: 28px; padding: 0 8px;
-    border: 1px solid transparent; border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
-  }
+  .ok-add-type { width: 30px; height: 28px; padding: 0; text-align: center; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+  .ok-add-name { flex: 0 0 144px; min-width: 96px; max-width: 180px; height: 28px; padding: 0 8px; border: 1px solid transparent; border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
   .ok-add-name:focus { border-color: var(--accent); outline: none; }
-  .ok-add-val {
-    flex: 1 1 120px; min-width: 90px; height: 28px; padding: 0 8px;
-    border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
-  }
-  .ok-add-val:focus { border-color: var(--accent); outline: none; }
+  .ok-add-val { flex: 1 1 120px; min-width: 90px; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
   .ok-add-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   @container (max-width: 28rem) {
     .ok-add-row { flex-wrap: wrap; }
     .ok-add-name { flex: 1 1 120px; max-width: none; }
     .ok-add-val { flex: 1 1 100%; order: 3; }
   }
-  /* Contrast: simulate the old core.css width:100% bug */
-  .ok-add-row-wrap.bug-demo .ok-add-name {
-    flex: 1 0 82%; max-width: none; height: 32px; border: 2px solid var(--accent); border-radius: 7px;
-  }
+  .ok-add-row-wrap.bug-demo .ok-add-name { flex: 1 0 82%; max-width: none; height: 32px; border: 2px solid var(--accent); border-radius: 7px; }
   .ok-add-row-wrap.bug-demo .ok-add-val { flex: 0 0 28px; min-width: 28px; padding: 0 2px; overflow: hidden; }
   .ok-add-row-wrap.bug-demo .ok-add-actions { margin-left: -14px; }
-
-  .note-doc-h1 { font-size: 24px; font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; }
-  .note-img-chip {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
-    margin: 8px 0; font-size: 12px;
-  }
-  .ai-copy-drawer {
-    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
-    background: var(--accent-soft);
-  }
-  .ai-copy-pre {
-    margin: 8px 0 0; padding: 10px; border-radius: 7px; background: var(--panel);
-    border: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px;
-    white-space: pre-wrap; word-break: break-all; color: var(--text);
-  }
-  .notes-footer-bar {
-    padding: 5px 16px; border-top: 1px solid var(--hairline); font-size: 11px; color: var(--faint);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-
-  /* Attachment Preview & Backlinks View (S7) */
-  .att-preview-hero {
-    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
-    height: 170px; border-radius: 12px; border: 1px solid var(--line); background: var(--muted-bg);
-    color: var(--muted); margin-bottom: 16px;
-  }
-  .ref-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 14px; border-bottom: 1px solid var(--hairline);
-  }
+  .note-doc-h1 { font-size: 24px; font-weight: 700; margin: 0 0 12px; }
+  .note-img-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); margin: 8px 0; font-size: 12px; }
+  .ai-copy-drawer { margin-top: 14px; padding: 12px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); background: var(--accent-soft); }
+  .ai-copy-pre { margin: 8px 0 0; padding: 10px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-all; }
+  .notes-footer-bar { padding: 5px 16px; border-top: 1px solid var(--hairline); font-size: 11px; color: var(--faint); display: flex; align-items: center; justify-content: space-between; }
+  .att-preview-hero { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; height: 165px; border-radius: 12px; border: 1px solid var(--line); background: var(--muted-bg); color: var(--muted); margin-bottom: 16px; }
+  .ref-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--hairline); }
   .ref-row:last-child { border-bottom: none; }
   .ref-row:hover { background: var(--hover); }
 
   /* =====================================================================
-     MODULE B: SETTINGS -> HOST ACCESS (S2, 1:1 with image-15.png)
+     MODULE B: SETTINGS (S2 + S11)
      ===================================================================== */
-  .settings-page-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-bottom: 16px;
-  }
+  .settings-page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .settings-page-head-left { display: flex; align-items: center; gap: 8px; }
   .settings-page-head h1 { font-size: var(--fs-page); font-weight: 600; margin: 0; }
-  .settings-group-label {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
-    font-size: 12px; font-weight: 600; color: var(--muted);
-  }
-  .settings-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 16px; border-bottom: 1px solid var(--hairline);
-  }
+  .settings-group-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); }
   .settings-row:last-child { border-bottom: none; }
   .settings-row-t { font-size: 13px; font-weight: 500; }
   .settings-row-d { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -606,90 +538,47 @@
   }
   .hu-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .hu-field label { font-size: 12px; font-weight: 500; color: var(--muted); }
-  .host-form-foot {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
-  }
-  .addr-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 16px; border-bottom: 1px solid var(--hairline);
-  }
+  .host-form-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .addr-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--hairline); }
   .addr-item:last-child { border-bottom: none; }
   .addr-meta { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
   .addr-k { font-size: 12.5px; font-weight: 500; min-width: 106px; flex-shrink: 0; }
   .addr-v { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* =====================================================================
-     MODULE C: MCP MANAGEMENT (S3, 1:1 with image-16.png)
+     MODULE C: MCP MANAGEMENT (S3)
      ===================================================================== */
-  .mcp-tool-row {
-    display: grid; grid-template-columns: 24px 160px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px;
-    padding: 8px 14px; border-bottom: 1px solid var(--hairline); font-size: 12px;
-  }
+  .mcp-tool-row { display: grid; grid-template-columns: 24px 160px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--hairline); font-size: 12px; }
   .mcp-tool-row:last-child { border-bottom: none; }
-  .mcp-grant-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-  }
-  .mcp-empty-box {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 11px 14px; border-radius: 10px; border: 1px dashed var(--line-strong);
-    background: var(--bg); color: var(--muted); font-size: 12px;
-  }
-  .mcp-undo {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-top: 10px; padding: 8px 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px;
-  }
+  .mcp-grant-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .mcp-empty-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 14px; border-radius: 10px; border: 1px dashed var(--line-strong); background: var(--bg); color: var(--muted); font-size: 12px; }
+  .mcp-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; }
   .mcp-subsec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline); }
   .mcp-subsec-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
   .hu-table-box { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
   .hu-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .hu-table th {
-    text-align: left; font-weight: 600; color: var(--muted); padding: 9px 12px;
-    background: var(--muted-bg); border-bottom: 1px solid var(--line); white-space: nowrap;
-  }
+  .hu-table th { text-align: left; font-weight: 600; color: var(--muted); padding: 9px 12px; background: var(--muted-bg); border-bottom: 1px solid var(--line); white-space: nowrap; }
   .hu-table td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
   .hu-table tbody tr:last-child td { border-bottom: none; }
   .hu-table tbody tr:hover td { background: var(--hover); }
-  .mcp-callout {
-    display: flex; align-items: center; gap: 10px; padding: 11px 14px;
-    border-radius: 11px; border: 1px solid var(--line); background: var(--sidebar);
-    font-size: 12px; color: var(--muted);
-  }
+  .mcp-callout { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--sidebar); font-size: 12px; color: var(--muted); }
 
   /* =====================================================================
-     MODULE D: LEDGER OVERVIEW (S6, 1:1 with image-19.png)
+     MODULE D: LEDGER (S6 BI TREND + S9 WECHAT/ALIPAY IMPORT + S11)
      ===================================================================== */
-  .ledger-top-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding-bottom: 12px; border-bottom: 1px solid var(--hairline); margin-bottom: 12px;
-  }
-  .ledger-period-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    margin-bottom: 14px;
-  }
-  .ledger-tx-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
-  }
+  .ledger-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); margin-bottom: 12px; }
+  .ledger-top-left { display: flex; align-items: center; gap: 8px; }
+  .ledger-period-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ledger-tx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); }
+  .ledger-tx-row:last-child { border-bottom: none; }
   .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
   @container (width < 520px) { .kpi-grid { grid-template-columns: 1fr; } }
   .kpi-box { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
   .kpi-k { font-size: 11px; color: var(--muted); }
   .kpi-v { font-size: 15px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .chart-surface {
-    position: relative; border: 1px solid var(--line); border-radius: 11px; background: var(--bg);
-    padding: 12px 14px 8px; margin-bottom: 10px;
-  }
-  .chart-tip {
-    position: absolute; pointer-events: none; opacity: 0; transition: opacity 110ms ease;
-    background: var(--elevated); border: 1px solid var(--line-strong); border-radius: 9px;
-    padding: 8px 10px; box-shadow: var(--shadow-popover); font-size: 12px; z-index: 6; min-width: 152px;
-  }
-  .bi-disclosure {
-    width: 100%; display: flex; align-items: center; justify-content: space-between;
-    padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px;
-    background: var(--bg); color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
-  }
+  .chart-surface { position: relative; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); padding: 12px 14px 8px; margin-bottom: 10px; }
+  .chart-tip { position: absolute; pointer-events: none; opacity: 0; transition: opacity 110ms ease; background: var(--elevated); border: 1px solid var(--line-strong); border-radius: 9px; padding: 8px 10px; box-shadow: var(--shadow-popover); font-size: 12px; z-index: 6; min-width: 152px; }
+  .bi-disclosure { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
   .bi-disclosure:hover { background: var(--hover); }
   .bi-table { width: 100%; border-collapse: collapse; font-size: 12px; }
   .bi-table th { padding: 8px 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--muted-bg); }
@@ -699,13 +588,174 @@
   .bi-table tbody tr:hover :is(th, td) { background: var(--hover); }
   .bi-table .lbl { text-align: left; }
   .bi-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .drill-link {
-    border: 0; background: transparent; color: inherit; font: inherit; padding: 3px 6px; margin: -3px -6px;
-    border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums;
-  }
+  .drill-link { border: 0; background: transparent; color: inherit; font: inherit; padding: 3px 6px; margin: -3px -6px; border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums; }
   .drill-link:hover { background: var(--accent-soft); color: var(--accent-text); }
   .ledger-bottom-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   @container (width < 560px) { .ledger-bottom-2 { grid-template-columns: 1fr; } }
+
+  /* S9 Ledger Records & Import Wizard Dialog */
+  .ledger-rec-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90; background: rgba(18, 17, 15, 0.45);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-dialog {
+    width: min(860px, 96vw); max-height: 88vh; display: flex; flex-direction: column;
+    background: var(--elevated); border: 1px solid var(--line-strong); border-radius: 16px;
+    box-shadow: var(--shadow-popover); overflow: hidden;
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 18px; border-bottom: 1px solid var(--line);
+  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 18px; border-top: 1px solid var(--line); background: var(--chrome);
+  }
+  .imp-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .imp-step { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; color: var(--muted); background: var(--muted-bg); }
+  .imp-step.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .imp-step.done { background: var(--success-bg); color: var(--success-text); }
+  .imp-sources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 680px) { .imp-sources { grid-template-columns: repeat(2, 1fr); } }
+  .imp-src-card {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; background: var(--bg);
+    text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+    transition: border-color var(--motion-fast), background var(--motion-fast);
+  }
+  .imp-src-card:hover { background: var(--hover); border-color: var(--line-strong); }
+  .imp-src-card.active { border-color: var(--accent); background: var(--accent-soft); }
+  .imp-src-card strong { font-size: 12.5px; color: var(--text); }
+  .imp-src-card span { font-size: 11px; color: var(--muted); }
+  .imp-dropzone {
+    border: 1.5px dashed var(--line-strong); border-radius: 12px; padding: 18px 16px;
+    background: color-mix(in srgb, var(--muted-bg) 45%, var(--bg));
+    display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+    transition: border-color var(--motion-fast), background var(--motion-fast);
+  }
+  .imp-dropzone.has-file { border-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg)); }
+  .imp-guide { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); padding: 9px 12px; font-size: 12px; }
+  .imp-guide summary { cursor: pointer; font-weight: 500; color: var(--text); list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  .imp-guide[open] summary { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+  .imp-batch-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warning-text) 30%, var(--line));
+    background: var(--warning-bg); font-size: 12px;
+  }
+
+  /* =====================================================================
+     MODULE E: REMOTE SSH SIDEBAR REDESIGN (S10 + S11)
+     ===================================================================== */
+  .ssh-search-wrap { padding: 0 10px 8px; }
+  .ssh-search-wrap input { height: 28px; font-size: 12px; }
+  .ssh-tree-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 10px; }
+  .ssh-sec-kicker {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 600; color: var(--faint); padding: 6px 8px 4px; letter-spacing: 0.02em;
+  }
+  /* FIXED S10 Tree Group Toggle — NEVER turns warm terracotta on aria-expanded="true"! */
+  .ssh-group-toggle {
+    width: 100%; height: 26px; padding: 0 7px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 500;
+    display: flex; align-items: center; gap: 6px; cursor: pointer; text-align: left;
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .ssh-group-toggle:hover { background: var(--hover); color: var(--text); }
+  .ssh-chev { width: 12px; height: 12px; flex-shrink: 0; transition: transform var(--motion-fast); }
+  .ssh-group-toggle[aria-expanded="true"] .ssh-chev { transform: rotate(90deg); }
+  .ssh-grp-count {
+    margin-left: auto; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums;
+    padding: 0 5px; border-radius: 99px; background: var(--muted-bg);
+  }
+  /* Smooth grid-template-rows collapse (dev-ui-motion disclosure + Modern Web Guidance) */
+  .ssh-fold {
+    display: grid; grid-template-rows: 0fr; opacity: 0;
+    transition: grid-template-rows var(--motion-med), opacity 160ms ease;
+  }
+  .ssh-fold.open { grid-template-rows: 1fr; opacity: 1; }
+  .ssh-fold-inner { overflow: hidden; min-height: 0; }
+  .ssh-group-children {
+    margin: 2px 0 6px 11px; padding-left: 8px; border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 2px;
+    transition: border-color var(--motion-fast);
+  }
+  .ssh-group-wrap:hover > .ssh-fold .ssh-group-children { border-left-color: var(--line-strong); }
+
+  /* FIXED S10 Full-width Host Row + Floating Actions Overlay (ZERO 28px right notch!) */
+  .ssh-host-row {
+    position: relative; width: 100%; display: flex; align-items: center;
+    border-radius: 7px; transition: background var(--motion-fast);
+  }
+  .ssh-host-row:hover { background: var(--hover); }
+  .ssh-host-row.selected { background: var(--selection); }
+  .ssh-host-row.selected::before {
+    content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2.5px;
+    border-radius: 99px; background: var(--accent-strong);
+  }
+  .ssh-host-main-btn {
+    flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; text-align: left;
+    padding: 6px 8px; display: flex; align-items: center; gap: 9px; cursor: pointer; color: inherit; font: inherit;
+  }
+  .ssh-host-icon {
+    position: relative; width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+    background: var(--muted-bg); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .ssh-host-row.selected .ssh-host-icon { background: var(--accent-soft); color: var(--accent-text); }
+  .ssh-host-row[data-state="on"] .ssh-host-icon { background: var(--success-bg); color: var(--success-text); }
+  .ssh-status-badge {
+    position: absolute; right: -2px; bottom: -2px; width: 8px; height: 8px; border-radius: 50%;
+    border: 1.5px solid var(--sidebar); background: var(--line-strong);
+  }
+  .ssh-host-row.selected .ssh-status-badge { border-color: var(--selection); }
+  .ssh-status-badge.on { background: var(--success-text); }
+  .ssh-status-badge.busy { background: var(--warning-text); animation: sshPulse 1.1s infinite; }
+  .ssh-status-badge.off { background: var(--danger-text); }
+  @keyframes sshPulse {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--warning-text) 55%, transparent); }
+    50% { box-shadow: 0 0 0 4px transparent; }
+  }
+  .ssh-host-text { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.3; }
+  .ssh-host-name { font-size: 12.5px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ssh-host-row.selected .ssh-host-name { color: var(--accent-text); font-weight: 600; }
+  .ssh-host-sub { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ssh-host-actions {
+    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    display: inline-flex; align-items: center; gap: 2px; padding-left: 14px;
+    background: linear-gradient(90deg, transparent, var(--hover) 32%);
+    opacity: 0; pointer-events: none; transition: opacity var(--motion-fast);
+  }
+  .ssh-host-row.selected .ssh-host-actions { background: linear-gradient(90deg, transparent, var(--selection) 32%); }
+  .ssh-host-row:hover .ssh-host-actions,
+  .ssh-host-row:focus-within .ssh-host-actions { opacity: 1; pointer-events: auto; }
+  @media (hover: none) { .ssh-host-actions { opacity: 1; pointer-events: auto; } }
+
+  /* BUG DEMO MODE for S10 (exact reproduction of image-22-ssh-sidebar-layout.png) */
+  .ssh-bug-tree .ssh-bug-grp {
+    width: 100%; height: 28px; padding: 0 8px; border-radius: 7px; border: 0;
+    background: var(--selection); color: var(--accent-text); font-size: 12px; font-weight: 500;
+    display: flex; align-items: center; justify-content: space-between; margin: 4px 0;
+  }
+  .ssh-bug-tree .ssh-bug-row { display: flex; align-items: center; gap: 4px; margin: 3px 0; }
+  .ssh-bug-tree .ssh-bug-pill {
+    flex: 1; background: var(--selection); color: var(--accent-text); border-radius: 7px;
+    padding: 5px 8px; display: flex; align-items: center; gap: 8px;
+  }
+  .ssh-bug-tree .ssh-bug-slot { width: 26px; flex-shrink: 0; display: inline-flex; justify-content: center; color: var(--muted); }
+
+  .ssh-foot-nav { border-top: 1px solid var(--line); padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+  .ssh-foot-status {
+    border-top: 1px solid var(--line); padding: 6px 10px; font-size: 11px; color: var(--muted);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; white-space: nowrap;
+  }
+  .ssh-ov-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @container (width < 580px) { .ssh-ov-grid { grid-template-columns: 1fr; } }
+  .ssh-kv { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px 12px; font-size: 12.5px; }
+  .ssh-kv dt { color: var(--muted); }
+  .ssh-kv dd { margin: 0; overflow-wrap: anywhere; }
 
   /* Toast */
   .toast {
@@ -721,20 +771,24 @@
   <!-- Slim Prototype Scenario Switcher Strip -->
   <div class="proto-strip">
     <div class="proto-strip-left">
-      <span class="proto-pill">原型 v3 · 1:1 真实工作台复刻</span>
+      <span class="proto-pill">原型 v4 · 全场景 1:1 工作台</span>
       <div class="proto-jumps" role="tablist" aria-label="快捷定位走查场景">
-        <button class="proto-jump active" data-scene="s1">S1 多行标签页</button>
-        <button class="proto-jump" data-scene="s2">S2 网页与远程访问</button>
-        <button class="proto-jump" data-scene="s3">S3 MCP 管理</button>
+        <button class="proto-jump active" data-scene="s1">S1 多行标签</button>
+        <button class="proto-jump" data-scene="s2">S2 网页访问</button>
+        <button class="proto-jump" data-scene="s3">S3 MCP管理</button>
         <button class="proto-jump" data-scene="s5">S5 笔记属性</button>
-        <button class="proto-jump" data-scene="s6">S6 账本 BI 趋势</button>
-        <button class="proto-jump" data-scene="s7">S7 附件反链 &amp; AI 复制</button>
+        <button class="proto-jump" data-scene="s6">S6 账本BI</button>
+        <button class="proto-jump" data-scene="s7">S7 附件/AI复制</button>
+        <button class="proto-jump new-tag" data-scene="s9">S9 微信/支付宝导入</button>
+        <button class="proto-jump new-tag" data-scene="s10">S10 SSH侧栏</button>
+        <button class="proto-jump new-tag" data-scene="s11">S11 二级导航统一</button>
       </div>
     </div>
     <div class="proto-strip-right">
       <button class="proto-ctl" id="ctl-viewport">视口: 桌面宽屏</button>
       <button class="proto-ctl" id="ctl-motion">降动效: 关</button>
-      <button class="proto-ctl" id="ctl-bug-s1" title="在知识库多行标签页下对比修复前的顶栏空白行缺陷">S1 缺陷对照: 关</button>
+      <button class="proto-ctl" id="ctl-bug-s1">S1 缺陷对照</button>
+      <button class="proto-ctl" id="ctl-bug-s11">S11 缺陷对照</button>
     </div>
   </div>
 
@@ -761,16 +815,15 @@
       <!-- 2. Left 45px Functional Rail -->
       <nav class="shell-rail" aria-label="主功能栏">
         <div class="rail-group">
-          <button class="rail-btn" title="工作台" onclick="showToast('演示聚焦本次改动的 4 个真实模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="rail-label">工作台</span></button>
-          <button class="rail-btn" title="任务" onclick="showToast('任务模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="rail-label">任务</span></button>
+          <button class="rail-btn" title="工作台" onclick="showToast('点击下方模块图标可体验 S1–S11 真实布局')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="rail-label">工作台</span></button>
           <button class="rail-btn active" data-mod="notes" title="知识库"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="rail-label">知识库</span></button>
           <button class="rail-btn" data-mod="ledger" title="账本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span class="rail-label">账本</span></button>
-          <button class="rail-btn" title="邮件" onclick="showToast('邮件模块：S4 为后端凭据存储 KEK/DEK 架构修复，无界面变更')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span class="rail-label">邮件</span></button>
-          <button class="rail-btn" title="保险箱" onclick="showToast('保险箱模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span class="rail-label">保险箱</span></button>
+          <button class="rail-btn" data-mod="ssh" title="远程连接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="6" rx="2"/><rect x="2" y="14" width="20" height="6" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg><span class="rail-label">远程<br/>连接</span></button>
+          <button class="rail-btn" title="邮件" onclick="showToast('S4 邮件模块凭据保存采用 KEK/DEK 后端架构修复')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span class="rail-label">邮件</span></button>
           <button class="rail-btn" data-mod="mcp" title="MCP 管理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M12 7.5V13m0 0-4.5 4M12 13l4.5 4"/></svg><span class="rail-label">MCP<br/>管理</span></button>
         </div>
         <div class="rail-group">
-          <button class="rail-btn" title="插件中心" onclick="showToast('插件中心')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="rail-label">插件</span></button>
+          <button class="rail-btn" title="插件中心" onclick="showToast('插件中心：同样适用 S11 统一左侧导航收起规范')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="rail-label">插件</span></button>
           <button class="rail-btn" data-mod="settings" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="rail-label">设置</span></button>
         </div>
       </nav>
@@ -778,16 +831,21 @@
       <!-- 3. Main Module Area -->
       <div class="shell-module-area" id="shell-module-area" data-inline-status="true">
         <div class="hu-tabstrip" role="tablist" aria-label="已打开的功能">
-          <button class="ws-tab" data-mod="settings">⚙ 设置 <span class="tab-x">×</span></button>
           <button class="ws-tab active" data-mod="notes">📖 知识库 <span class="tab-x">×</span></button>
-          <button class="ws-tab" data-mod="mcp">❖ MCP 管理 <span class="tab-x">×</span></button>
           <button class="ws-tab" data-mod="ledger">💳 账本 <span class="tab-x">×</span></button>
+          <button class="ws-tab" data-mod="ssh">🖥 远程连接 <span class="tab-x">×</span></button>
+          <button class="ws-tab" data-mod="mcp">❖ MCP 管理 <span class="tab-x">×</span></button>
+          <button class="ws-tab" data-mod="settings">⚙ 设置 <span class="tab-x">×</span></button>
           <button class="hu-icon-btn" title="打开功能标签" onclick="showToast('打开功能选择菜单')">+</button>
           <button class="hu-icon-btn active" id="btn-tablayout" title="切换单行 / 多行文档标签（当前：多行）">↕</button>
         </div>
+        <!-- FIXED S11: Top-right bar ONLY has global right-aligned controls — NO left-sidebar collapse icon! -->
         <div class="hu-breadcrumb-bar">
-          <span class="hu-breadcrumb">知识库（⚠ 原缺陷：多行模式误取消 data-inline-status 挤出此空白行）</span>
-          <div style="display:flex; align-items:center; gap:2px;">
+          <span class="hu-breadcrumb">知识库（⚠ S1 原缺陷：多行模式误取消 data-inline-status 挤出此空白行）</span>
+          <div style="display:flex; align-items:center; gap:3px;">
+            <button class="s11-bug-pill" onclick="toggleCurrentSidebar()" title="S11 原缺陷：把控制最左侧二级导航的按钮错放到了顶栏最右侧">
+              ← ⚠ 旧位: 收起导航
+            </button>
             <button class="hu-icon-btn" title="专注模式" onclick="showToast('切换专注模式')">⛶</button>
             <button class="hu-icon-btn" title="全局快捷新建" onclick="showToast('打开全局快捷新建')">+</button>
             <button class="hu-icon-btn" id="btn-theme" title="切换浅色 / 深色主题">☀</button>
@@ -795,57 +853,52 @@
         </div>
 
         <div class="shell-module-body">
-          <!-- ==================== VIEW 1: NOTES (S1 + S5 + S7) ==================== -->
-          <section class="mod-view active" id="mod-notes">
-            <aside class="notes-explorer">
-              <div class="explorer-head">
-                <span class="explorer-title">文件资源管理器</span>
-                <div style="display:flex; gap:2px;">
-                  <button class="hu-icon-btn" id="btn-new-note" title="新建空白笔记（验证 S5 默认状态属性）">+</button>
-                  <button class="hu-icon-btn" title="新建文件夹" onclick="showToast('新建文件夹')">📁</button>
+          <!-- ==================== VIEW 1: NOTES (S1 + S5 + S7 + S11) ==================== -->
+          <section class="mod-view active" id="mod-notes" data-sec-collapsed="false">
+            <aside class="sec-sidebar" style="--sec-w: 238px;" aria-label="文件资源管理器">
+              <div class="sec-sidebar-inner">
+                <div class="sec-head">
+                  <span class="sec-head-title">文件资源管理器</span>
+                  <div class="sec-head-tools">
+                    <button class="hu-icon-btn" id="btn-new-note" title="新建空白笔记（验证 S5 默认状态）">+</button>
+                    <button class="hu-icon-btn" title="全部收起" onclick="showToast('全部收起目录')">⇳</button>
+                    <button class="hu-icon-btn s11-unified-btn" title="收起导航（S11 统一位置）" onclick="toggleSidebar('notes')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div class="explorer-search">
-                <input class="hu-input" placeholder="筛选名称、路径或标签…" />
-              </div>
-              <div class="explorer-seg">
-                <button class="active">文件</button><button>星标</button><button>日记</button><button>档案</button>
-              </div>
-              <div class="explorer-tree" id="notes-tree"></div>
-              <div class="explorer-foot">
-                <div class="tag-pills">
-                  <span class="tag-pill active">全部标签</span>
-                  <span class="tag-pill"># 学习</span>
-                  <span class="tag-pill"># 参考</span>
-                  <span class="tag-pill"># 工作</span>
-                </div>
-                <div style="display:flex; justify-content:space-between;">
-                  <span>182 个文件</span>
-                  <span>标签列表</span>
+                <div class="explorer-search"><input class="hu-input" placeholder="筛选名称、路径或标签…" /></div>
+                <div class="explorer-seg"><button class="active">文件</button><button>星标</button><button>日记</button><button>档案</button></div>
+                <div class="explorer-tree" id="notes-tree"></div>
+                <div class="explorer-foot">
+                  <div class="tag-pills"><span class="tag-pill active">全部标签</span><span class="tag-pill"># 学习</span><span class="tag-pill"># 参考</span><span class="tag-pill"># 工作</span></div>
+                  <div style="display:flex; justify-content:space-between;"><span>182 个文件</span><span>标签列表</span></div>
                 </div>
               </div>
             </aside>
 
             <div class="notes-main">
-              <!-- Multi-row / Single-row Document Tabs (S1) -->
               <div class="notes-doctabs-bar">
+                <span class="sec-reopen-slot">
+                  <button class="hu-icon-btn s11-reopen" title="展开文件资源管理器（S11 统一左缘展开）" onclick="toggleSidebar('notes')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
+                  </button>
+                </span>
                 <div class="notes-doctabs-list" id="notes-doctabs"></div>
                 <div class="notes-doctabs-right">
-                  <button class="hu-icon-btn" title="更多标签" onclick="showToast('已打开 6 篇文档')">☰</button>
-                  <button class="hu-icon-btn" id="btn-new-note-2" title="新建笔记（默认状态: 未完成）">+</button>
+                  <button class="hu-icon-btn" id="btn-new-note-2" title="新建笔记">+</button>
                   <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('Wiki 视图')">Wiki</button>
                   <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('记忆视图')">记忆</button>
-                  <button class="hu-btn hu-btn-sm" onclick="showToast('记住当前内容')">记住…</button>
+                  <button class="hu-icon-btn" title="右侧信息面板（PanelRight 保留在右侧）" onclick="showToast('右侧检视器面板：右管右，保持 PanelRight 在右侧')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+                  </button>
                 </div>
               </div>
 
-              <!-- Editor Toolbar -->
               <div class="notes-toolbar">
                 <div class="mono muted" id="notes-crumb">10_项目/huhu &gt; 2026-12-23-ISSUE.md</div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <div class="notes-mode-seg">
-                    <button class="active">实时预览</button><button>阅读</button><button>源码</button>
-                  </div>
+                  <div class="notes-mode-seg"><button class="active">实时预览</button><button>阅读</button><button>源码</button></div>
                   <div class="copy-menu-wrap">
                     <button class="hu-btn hu-btn-primary hu-btn-sm" id="btn-copy-menu">复制给 AI ▾</button>
                     <div class="copy-dropdown" id="copy-dropdown" role="menu">
@@ -866,41 +919,55 @@
                 </div>
               </div>
 
-              <!-- Document OR Attachment Surface -->
-              <div class="notes-editor-scroll">
-                <div class="notes-editor-inner" id="notes-surface"></div>
-              </div>
+              <div class="notes-editor-scroll"><div class="notes-editor-inner" id="notes-surface"></div></div>
               <div class="notes-footer-bar">
                 <span id="notes-word-stat">• 已保存 · 365 字 · 24 行</span>
-                <span>点击左侧 attachments/ 下任意附件可查看反向引用</span>
+                <span>左侧栏顶栏最右端可一键收起/展开导航（S11）</span>
               </div>
             </div>
           </section>
 
-          <!-- ==================== VIEW 2: SETTINGS -> HOST ACCESS (S2) ==================== -->
-          <section class="mod-view" id="mod-settings">
-            <aside class="mod-sidebar">
-              <div class="mod-sidebar-title">设置</div>
-              <div class="mod-sidebar-sec">系统</div>
-              <button class="mod-nav-item">🎨 外观</button>
-              <button class="mod-nav-item">📁 当前资料库</button>
-              <button class="mod-nav-item">✎ 编辑器</button>
-              <button class="mod-nav-item">🕒 日期与时间</button>
-              <button class="mod-nav-item">⌨ 快捷键</button>
-              <button class="mod-nav-item active">🌐 网页与远程访问</button>
-              <button class="mod-nav-item">💾 数据与存储</button>
-              <button class="mod-nav-item">ℹ 关于</button>
-              <div class="mod-sidebar-sec">插件</div>
-              <button class="mod-nav-item">🛡 保险箱</button>
-              <button class="mod-nav-item">🔄 版本与同步</button>
-              <button class="mod-nav-item">⌘ SSH 设置</button>
-              <button class="mod-nav-item">🤖 智能体</button>
-              <button class="mod-nav-item">⚡ 自动化</button>
+          <!-- ==================== VIEW 2: SETTINGS (S2 + S11) ==================== -->
+          <section class="mod-view" id="mod-settings" data-sec-collapsed="false">
+            <aside class="sec-sidebar" style="--sec-w: 208px;" aria-label="设置导航">
+              <div class="sec-sidebar-inner">
+                <div class="sec-head">
+                  <span class="sec-head-title">设置</span>
+                  <div class="sec-head-tools">
+                    <button class="hu-icon-btn s11-unified-btn" title="收起导航（S11 统一位置）" onclick="toggleSidebar('settings')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="mod-nav-list">
+                  <div class="mod-sidebar-sec">系统</div>
+                  <button class="mod-nav-item">🎨 外观</button>
+                  <button class="mod-nav-item">📁 当前资料库</button>
+                  <button class="mod-nav-item">✎ 编辑器</button>
+                  <button class="mod-nav-item">🕒 日期与时间</button>
+                  <button class="mod-nav-item">⌨ 快捷键</button>
+                  <button class="mod-nav-item active">🌐 网页与远程访问</button>
+                  <button class="mod-nav-item">💾 数据与存储</button>
+                  <button class="mod-nav-item">ℹ 关于</button>
+                  <div class="mod-sidebar-sec">插件</div>
+                  <button class="mod-nav-item">🛡 保险箱</button>
+                  <button class="mod-nav-item">🔄 版本与同步</button>
+                  <button class="mod-nav-item">⌘ SSH 设置</button>
+                  <button class="mod-nav-item">🤖 智能体</button>
+                </div>
+              </div>
             </aside>
             <div class="mod-scroll">
               <div class="mod-stack">
                 <div class="settings-page-head">
-                  <h1>网页与远程访问</h1>
+                  <div class="settings-page-head-left">
+                    <span class="sec-reopen-slot">
+                      <button class="hu-icon-btn s11-reopen" title="展开导航（S11 统一左缘展开）" onclick="toggleSidebar('settings')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
+                      </button>
+                    </span>
+                    <h1>网页与远程访问</h1>
+                  </div>
                   <input class="hu-input" style="max-width:240px; height:30px; font-size:12px;" placeholder="查找设置…" />
                 </div>
 
@@ -924,8 +991,6 @@
                       </div>
                       <span class="hu-badge">临时</span>
                     </div>
-
-                    <!-- FIXED S2: Flat 3-column adaptive row, NO "高级选项" disclosure, LAN selectable -->
                     <div class="host-form-area" id="s2-form-wrap">
                       <div class="host-grid">
                         <div class="hu-field">
@@ -960,22 +1025,16 @@
                         </div>
                       </div>
                     </div>
-
                     <div id="s2-addr-list"></div>
                   </div>
                 </div>
 
-                <!-- Real lower card from image-15.png: Access Keys -->
                 <div>
                   <div class="settings-group-label">
                     <span>访问密钥</span>
                     <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="showToast('打开创建访问密钥弹窗')">+ 创建密钥</button>
                   </div>
                   <div class="hu-card" style="padding:14px 16px;">
-                    <div style="display:grid; grid-template-columns: 1fr 220px; gap:12px; margin-bottom:12px;">
-                      <div class="hu-field"><label>查找密钥</label><input class="hu-input" placeholder="🔍 输入名称" /></div>
-                      <div class="hu-field"><label>用途</label><select class="hu-select"><option>全部用途</option><option>网页访问密钥</option><option>外部工具访问密钥</option></select></div>
-                    </div>
                     <div class="hu-table-box">
                       <table class="hu-table">
                         <thead><tr><th>名称</th><th>用途</th><th>浏览器会话</th><th>创建时间</th><th style="text-align:right;">操作</th></tr></thead>
@@ -996,45 +1055,30 @@
             </div>
           </section>
 
-          <!-- ==================== VIEW 3: MCP MANAGEMENT (S3, 1:1 with image-16.png) ==================== -->
-          <section class="mod-view" id="mod-mcp">
+          <!-- ==================== VIEW 3: MCP MANAGEMENT (S3) ==================== -->
+          <section class="mod-view" id="mod-mcp" data-sec-collapsed="false">
             <div class="mod-scroll">
               <div class="mod-stack">
                 <h1 style="font-size:var(--fs-page); font-weight:600; margin:0;">HUHU MCP 服务</h1>
-
-                <!-- Real upper card 1: Built-in tools list -->
                 <div class="hu-card">
                   <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.addFile</span><span class="hu-badge">notes</span><span class="muted">添加档案附件。</span><button class="hu-switch" role="switch" aria-checked="false" onclick="toggleSw(this)"></button></div>
                   <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.create</span><span class="hu-badge">notes</span><span class="muted">创建档案。</span><button class="hu-switch" role="switch" aria-checked="false" onclick="toggleSw(this)"></button></div>
-                  <div class="mcp-tool-row"><span></span><span class="mono muted">archives.createFile</span><span class="hu-badge">notes</span><span class="muted">在指定档案及其子目录内新建一个空文件，不能覆盖已有条目。</span><span class="small muted">不可开放</span></div>
+                  <div class="mcp-tool-row"><span></span><span class="mono muted">archives.createFile</span><span class="hu-badge">notes</span><span class="muted">在指定档案及其子目录内新建一个空文件。</span><span class="small muted">不可开放</span></div>
                   <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.list</span><span class="hu-badge">notes</span><span class="muted">列出档案。</span><button class="hu-switch" role="switch" aria-checked="true" onclick="toggleSw(this)"></button></div>
                 </div>
-
-                <!-- Real upper card 2: SSH Host Authorization -->
                 <div class="hu-card">
                   <div class="hu-card-head">
-                    <div>
-                      <h2 class="hu-card-title">允许外部工具访问的 SSH 主机</h2>
-                      <p class="hu-card-sub">勾选后允许受限外部主体连接所选主机。</p>
-                    </div>
+                    <div><h2 class="hu-card-title">允许外部工具访问的 SSH 主机</h2><p class="hu-card-sub">勾选后允许受限外部主体连接所选主机。</p></div>
                     <span class="hu-badge" id="s3-ssh-count">已授权 0 台</span>
                   </div>
                   <div style="padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                    <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
-                      <input type="checkbox" id="s3-ssh-check" />
-                      <span class="mono">172.16.105.8 · root@172.16.105.8:22</span>
-                    </label>
+                    <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" id="s3-ssh-check" /><span class="mono">172.16.105.8 · root@172.16.105.8:22</span></label>
                     <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-ssh-save" disabled>保存主机授权</button>
                   </div>
                 </div>
-
-                <!-- REDESIGNED S3 BLOCK 1: Vault SSH Config Management -->
                 <div class="hu-card">
                   <div class="hu-card-head">
-                    <div>
-                      <h2 class="hu-card-title">Vault SSH 配置管理权</h2>
-                      <p class="hu-card-sub">可创建 SSH 主机并修改端点和路由。工具开放、任务委派、主机信任和设备权限仍适用。</p>
-                    </div>
+                    <div><h2 class="hu-card-title">Vault SSH 配置管理权</h2><p class="hu-card-sub">可创建 SSH 主机并修改端点和路由。工具开放、任务委派、主机信任和设备权限仍适用。</p></div>
                     <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-grant-btn">授予管理权</button>
                   </div>
                   <div style="padding:14px 16px;">
@@ -1051,14 +1095,9 @@
                     </div>
                   </div>
                 </div>
-
-                <!-- REDESIGNED S3 BLOCK 2: External MCP Services -->
                 <div class="hu-card">
                   <div class="hu-card-head">
-                    <div>
-                      <h2 class="hu-card-title">外部 MCP 服务</h2>
-                      <p class="hu-card-sub">接入外部 MCP 工具源，统一查看传输地址、连接状态与认证。</p>
-                    </div>
+                    <div><h2 class="hu-card-title">外部 MCP 服务</h2><p class="hu-card-sub">接入外部 MCP 工具源，统一查看传输地址、连接状态与认证。</p></div>
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                       <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-ext-add">+ 添加服务</button>
                       <button class="hu-btn hu-btn-sm" onclick="showToast('打开导入 JSON 弹窗')">导入 JSON</button>
@@ -1072,8 +1111,6 @@
                     </table>
                   </div>
                 </div>
-
-                <!-- REDESIGNED S3 BLOCK 3: Security Policy Callout -->
                 <div class="mcp-callout">
                   <span class="hu-badge hu-badge-accent">🛡 安全策略</span>
                   <span>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</span>
@@ -1082,97 +1119,206 @@
             </div>
           </section>
 
-          <!-- ==================== VIEW 4: LEDGER OVERVIEW (S6, 1:1 with image-19.png) ==================== -->
-          <section class="mod-view" id="mod-ledger">
-            <aside class="mod-sidebar">
-              <div class="mod-sidebar-title">账本</div>
-              <button class="mod-nav-item active">⊞ 总览</button>
-              <button class="mod-nav-item">☰ 流水</button>
-              <button class="mod-nav-item">💳 账户</button>
-              <button class="mod-nav-item">◎ 预算</button>
-              <button class="mod-nav-item">🔁 固定收支与贷款</button>
-              <button class="mod-nav-item">📅 日历</button>
-              <button class="mod-nav-item">📊 报表</button>
-              <button class="mod-nav-item">⚙ 账本设置</button>
-              <button class="mod-nav-item">⬇ 导入与恢复</button>
+          <!-- ==================== VIEW 4: LEDGER (S6 + S9 + S11) ==================== -->
+          <section class="mod-view" id="mod-ledger" data-sec-collapsed="false">
+            <aside class="sec-sidebar" style="--sec-w: 204px;" aria-label="账本导航">
+              <div class="sec-sidebar-inner">
+                <!-- FIXED S11: Yellow box location from image-23! -->
+                <div class="sec-head">
+                  <span class="sec-head-title">账本</span>
+                  <div class="sec-head-tools">
+                    <button class="hu-icon-btn s11-unified-btn" title="收起导航（S11 统一在左侧栏标题最右端）" onclick="toggleSidebar('ledger')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="mod-nav-list">
+                  <button class="mod-nav-item active" data-lsec="overview" onclick="setLedgerSub('overview')">⊞ 总览</button>
+                  <button class="mod-nav-item" data-lsec="records" onclick="setLedgerSub('records')">☰ 流水 <span class="hu-badge hu-badge-accent" style="margin-left:auto;">S9</span></button>
+                  <button class="mod-nav-item" onclick="showToast('账户管理')">💳 账户</button>
+                  <button class="mod-nav-item" onclick="showToast('预算管理')">◎ 预算</button>
+                  <button class="mod-nav-item" onclick="showToast('固定收支与贷款')">🔁 固定收支与贷款</button>
+                  <button class="mod-nav-item" onclick="showToast('账本日历')">📅 日历</button>
+                  <button class="mod-nav-item" onclick="showToast('财务报表')">📊 报表</button>
+                  <button class="mod-nav-item" onclick="showToast('账本设置')">⚙ 账本设置</button>
+                  <button class="mod-nav-item" onclick="openImportModal()">⬇ 导入与恢复</button>
+                </div>
+              </div>
             </aside>
             <div class="mod-scroll">
               <div class="mod-stack">
                 <div class="ledger-top-bar">
-                  <select class="hu-select" style="width:190px; height:30px; font-size:12.5px;"><option>📖 个人账户</option><option>🏠 家庭账本</option></select>
+                  <div class="ledger-top-left">
+                    <span class="sec-reopen-slot">
+                      <button class="hu-icon-btn s11-reopen" title="展开导航（S11 收起后自动停靠主区左上角）" onclick="toggleSidebar('ledger')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
+                      </button>
+                    </span>
+                    <select class="hu-select" style="width:190px; height:30px; font-size:12.5px;"><option>📖 个人账户</option><option>🏠 家庭账本</option></select>
+                  </div>
                   <div style="display:flex; gap:8px;">
                     <button class="hu-btn hu-btn-sm" onclick="showToast('打开新增账户弹窗')">新增账户</button>
                     <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="showToast('打开记一笔弹窗')">+ 记一笔</button>
                   </div>
                 </div>
-                <div class="ledger-period-row">
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <strong style="font-size:14px;">总览</strong>
-                    <button class="hu-icon-btn">‹</button>
-                    <strong class="tabular">2026-12</strong>
-                    <button class="hu-icon-btn">›</button>
-                    <span class="small muted">本月 · 12/01 至 12/24 · 1 笔流水</span>
-                  </div>
-                  <div style="display:flex; gap:6px;">
-                    <button class="hu-btn hu-btn-sm" onclick="showToast('打开本月财务笔记')">财务笔记</button>
-                    <button class="hu-btn hu-btn-sm" onclick="showToast('调整总览卡片顺序')">调整总览卡片</button>
-                  </div>
-                </div>
 
-                <!-- Real card 1: Recent Transactions -->
-                <div class="hu-card">
-                  <div class="hu-card-head">
-                    <h2 class="hu-card-title">最近流水</h2>
-                    <button class="hu-btn hu-btn-ghost hu-btn-sm">全部流水</button>
-                  </div>
-                  <div class="ledger-tx-row">
-                    <div style="display:flex; align-items:center; gap:14px;">
-                      <span class="small muted tabular">12/24</span>
-                      <div><div style="font-weight:500;">11月公司饭堂</div><div class="small muted">微信支付宝</div></div>
+                <!-- Ledger Subpage 1: Overview (S6) -->
+                <div id="ledger-sub-overview" style="display:flex; flex-direction:column; gap:16px;">
+                  <div class="ledger-period-row">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong style="font-size:14px;">总览</strong>
+                      <button class="hu-icon-btn">‹</button><strong class="tabular">2026-12</strong><button class="hu-icon-btn">›</button>
+                      <span class="small muted">本月 · 12/01 至 12/25 · 2 笔流水</span>
                     </div>
-                    <strong class="tabular" style="color:var(--danger-text);">CNY -162.00</strong>
-                  </div>
-                </div>
-
-                <!-- Real card 2: Category Spending -->
-                <div class="hu-card">
-                  <div class="hu-card-head"><h2 class="hu-card-title">本月支出分类 · CNY</h2></div>
-                  <div class="ledger-tx-row">
-                    <span>未分类</span>
-                    <div style="display:flex; align-items:center; gap:20px;">
-                      <span class="small muted">1 笔</span>
-                      <strong class="tabular">CNY 162.00</strong>
+                    <div style="display:flex; gap:6px;">
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('打开本月财务笔记')">财务笔记</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('调整总览卡片顺序')">调整总览卡片</button>
                     </div>
                   </div>
+                  <div class="hu-card">
+                    <div class="hu-card-head"><h2 class="hu-card-title">最近流水</h2><button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="setLedgerSub('records')">全部流水</button></div>
+                    <div class="ledger-tx-row">
+                      <div style="display:flex; align-items:center; gap:14px;"><span class="small muted tabular">12/25</span><div><div style="font-weight:500;">打车到广数所</div><div class="small muted">微信支付宝</div></div></div>
+                      <strong class="tabular" style="color:var(--danger-text);">CNY -10.90</strong>
+                    </div>
+                    <div class="ledger-tx-row">
+                      <div style="display:flex; align-items:center; gap:14px;"><span class="small muted tabular">12/24</span><div><div style="font-weight:500;">11月公司饭堂</div><div class="small muted">微信支付宝</div></div></div>
+                      <strong class="tabular" style="color:var(--danger-text);">CNY -162.00</strong>
+                    </div>
+                  </div>
+                  <div class="hu-card">
+                    <div class="hu-card-head">
+                      <div>
+                        <h2 class="hu-card-title">近六个月收支趋势 · CNY</h2>
+                        <p class="hu-card-sub">2026-07 至 2026-12 · 点击柱条或数值可下钻查看对应月份流水</p>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                        <button class="hu-btn hu-btn-sm seg-active" id="s6-btn-single">单月数据(原截图)</button>
+                        <button class="hu-btn hu-btn-sm" id="s6-btn-multi">多月数据</button>
+                        <button class="hu-btn hu-btn-sm" id="s6-btn-empty">无收支</button>
+                        <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('跳转报表页')">查看报表</button>
+                      </div>
+                    </div>
+                    <div style="padding:14px 16px;" id="s6-body"></div>
+                  </div>
+                  <div class="ledger-bottom-2">
+                    <div class="hu-card"><div class="hu-card-head"><h2 class="hu-card-title">当月预算</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看本月预算</button></div><div style="padding:14px 16px;" class="muted small">本月暂无预算。</div></div>
+                    <div class="hu-card"><div class="hu-card-head"><h2 class="hu-card-title">固定收支下一期</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看固定收支</button></div><div style="padding:14px 16px;" class="muted small">暂无已排定的下一期。</div></div>
+                  </div>
                 </div>
 
-                <!-- REDESIGNED S6 CARD: 6-Month BI Trend -->
-                <div class="hu-card">
-                  <div class="hu-card-head">
+                <!-- Ledger Subpage 2: Records + S9 WeChat/Alipay Bill Import -->
+                <div id="ledger-sub-records" style="display:none; flex-direction:column; gap:14px;">
+                  <div class="ledger-rec-toolbar">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong style="font-size:15px;">流水</strong>
+                      <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="openImportModal()">⬇ 导入账单（微信/支付宝/CSV）</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('已导出筛选 CSV')">导出筛选 CSV</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('去重检查完成：无重复')">去重</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('查找平账')">查找平账</button>
+                    </div>
+                    <label style="display:inline-flex; align-items:center; gap:8px; font-size:12px; cursor:pointer;">
+                      <button class="hu-switch" role="switch" aria-checked="true" onclick="toggleSw(this)"></button>
+                      <span>包含已平账流水</span>
+                    </label>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input class="hu-input" style="max-width:220px; height:30px; font-size:12px;" placeholder="🔍 搜索备注、交易方…" />
+                    <button class="hu-btn hu-btn-sm">⌄ 类型</button>
+                    <button class="hu-btn hu-btn-sm">⌄ 账户</button>
+                    <button class="hu-btn hu-btn-sm">☰ 更多筛选</button>
+                  </div>
+                  <div class="small muted" id="ledger-rec-summary"></div>
+                  <div class="hu-card">
+                    <div class="hu-table-box" style="border:0; border-radius:0;">
+                      <table class="hu-table">
+                        <thead><tr><th style="width:36px;"><input type="checkbox" /></th><th>事项</th><th>业务日</th><th>类型</th><th>资金账户</th><th>来源</th><th style="text-align:right;">金额</th></tr></thead>
+                        <tbody id="ledger-rec-tbody"></tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 5: REMOTE SSH (S10 + S11) ==================== -->
+          <section class="mod-view" id="mod-ssh" data-sec-collapsed="false">
+            <aside class="sec-sidebar" style="--sec-w: 236px;" aria-label="远程连接主机目录">
+              <div class="sec-sidebar-inner">
+                <div class="sec-head">
+                  <span class="sec-head-title">远程连接</span>
+                  <div class="sec-head-tools">
+                    <button class="hu-icon-btn" title="快速连接" onclick="showToast('打开快速连接弹窗')">⚡</button>
+                    <button class="hu-icon-btn" title="新建主机" onclick="showToast('打开新建主机对话框')">+</button>
+                    <button class="hu-icon-btn s11-unified-btn" title="收起主机目录（S11 统一位置）" onclick="toggleSidebar('ssh')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="ssh-search-wrap">
+                  <input class="hu-input" id="ssh-search" placeholder="搜索主机、地址、备注…" />
+                </div>
+                <div class="ssh-tree-scroll" id="ssh-tree-area"></div>
+                <div class="ssh-foot-nav">
+                  <button class="mod-nav-item" style="height:28px; font-size:12px;" onclick="showToast('打开 SSH 设置')">⚙ 设置</button>
+                  <button class="mod-nav-item" style="height:28px; font-size:12px; justify-content:space-between;" onclick="showToast('打开 SSH 命令面板')"><span>⌘ 命令</span><span class="kbd">Ctrl K</span></button>
+                </div>
+                <div class="ssh-foot-status" id="ssh-foot-status"></div>
+              </div>
+            </aside>
+            <div class="mod-scroll">
+              <div class="mod-stack">
+                <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                  <div style="display:flex; align-items:flex-start; gap:10px;">
+                    <span class="sec-reopen-slot" style="margin-top:2px;">
+                      <button class="hu-icon-btn s11-reopen" title="展开主机目录（S11 统一左缘展开）" onclick="toggleSidebar('ssh')">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
+                      </button>
+                    </span>
                     <div>
-                      <h2 class="hu-card-title">近六个月收支趋势 · CNY</h2>
-                      <p class="hu-card-sub">2026-07 至 2026-12 · 点击柱条或数值可下钻查看对应月份流水</p>
-                    </div>
-                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
-                      <button class="hu-btn hu-btn-sm seg-active" id="s6-btn-single">单月数据(原截图)</button>
-                      <button class="hu-btn hu-btn-sm" id="s6-btn-multi">多月数据</button>
-                      <button class="hu-btn hu-btn-sm" id="s6-btn-empty">无收支</button>
-                      <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('跳转报表页')">查看报表</button>
+                      <div style="display:flex; align-items:center; gap:8px;">
+                        <h1 style="font-size:16px; font-weight:600; margin:0;" id="ssh-ov-title">172.16.105.8</h1>
+                        <span class="hu-badge" id="ssh-ov-state">未连接</span>
+                      </div>
+                      <div class="mono muted small" id="ssh-ov-endpoint" style="margin-top:2px;">🌐 root@172.16.105.8:22</div>
                     </div>
                   </div>
-                  <div style="padding:14px 16px;" id="s6-body"></div>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="hu-btn hu-btn-sm seg-active" id="ssh-mode-fixed" onclick="setSshBugDemo(false)">修复后树形精修</button>
+                    <button class="hu-btn hu-btn-sm" id="ssh-mode-bug" onclick="setSshBugDemo(true)">对比修复前缺陷(原截图)</button>
+                  </div>
                 </div>
 
-                <!-- Real bottom 2 cards -->
-                <div class="ledger-bottom-2">
-                  <div class="hu-card">
-                    <div class="hu-card-head"><h2 class="hu-card-title">当月预算</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看本月预算</button></div>
-                    <div style="padding:14px 16px;" class="muted small">本月暂无预算。</div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button class="hu-btn hu-btn-primary hu-btn-sm" id="ssh-ov-connect" onclick="toggleSshConnect(sshSelectedId)">▷ 连接</button>
+                  <select class="hu-select" style="width:170px; height:30px; font-size:12px;" id="ssh-host-picker"></select>
+                  <button class="hu-btn hu-btn-sm" onclick="showToast('打开 SFTP 独立文件管理')">📁 SFTP</button>
+                  <button class="hu-btn hu-btn-sm" onclick="showToast('编辑主机配置')">✎ 编辑</button>
+                  <button class="hu-icon-btn" style="margin-left:auto;" title="右侧监控/SFTP 面板（PanelRight 保留在右侧）" onclick="showToast('右侧连接抽屉：右管右，保留 PanelRight 在右侧')">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+                  </button>
+                </div>
+
+                <div class="ssh-ov-grid">
+                  <div class="hu-card" style="padding:14px 16px;">
+                    <h2 class="hu-card-title" style="margin-bottom:10px;">🖥 连接信息</h2>
+                    <dl class="ssh-kv" id="ssh-ov-kv"></dl>
                   </div>
-                  <div class="hu-card">
-                    <div class="hu-card-head"><h2 class="hu-card-title">固定收支下一期</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看固定收支</button></div>
-                    <div style="padding:14px 16px;" class="muted small">暂无已排定的下一期。</div>
+                  <div class="hu-card" style="padding:14px 16px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                      <h2 class="hu-card-title">路由</h2>
+                      <button class="hu-btn hu-btn-ghost hu-btn-sm">编辑路由</button>
+                    </div>
+                    <div style="padding-left:14px; border-left:1.5px solid var(--line-strong); display:flex; flex-direction:column; gap:14px;">
+                      <div><strong>服务端</strong><div class="small muted">本机</div></div>
+                      <div><strong id="ssh-route-target">172.16.105.8</strong><div class="mono small muted" id="ssh-route-ep">root@172.16.105.8:22</div><span class="hu-badge" style="margin-top:4px;">目标</span></div>
+                    </div>
                   </div>
+                </div>
+                <div class="hu-card">
+                  <div class="hu-card-head"><h2 class="hu-card-title">隧道规则</h2><button class="hu-btn hu-btn-primary hu-btn-sm" onclick="showToast('新建端口转发规则')">+ 新建规则</button></div>
+                  <div style="padding:22px; text-align:center;" class="muted small">尚未保存转发规则</div>
                 </div>
               </div>
             </div>
@@ -1182,16 +1328,24 @@
 
       <!-- 4. Bottom Status Bar (28px) -->
       <footer class="shell-status-bar">
-        <div class="status-left">
-          <span><span class="status-dot"></span> 引擎就绪</span>
-        </div>
-        <div class="status-right">
-          <span>10 个插件</span>
-          <span>MCP 已关闭</span>
-          <span>⌘ 命令面板</span>
-          <span>⌨</span>
-        </div>
+        <div class="status-left"><span><span class="status-dot"></span> 引擎就绪</span></div>
+        <div class="status-right"><span>10 个插件</span><span>MCP 已关闭</span><span>⌘ 命令面板</span><span>⌨</span></div>
       </footer>
+    </div>
+  </div>
+
+  <!-- ==================== S9 MODAL: UPGRADED BILL IMPORT WIZARD ==================== -->
+  <div class="modal-backdrop" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="imp-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <h2 id="imp-title" style="font-size:15px; font-weight:600; margin:0;">导入账单</h2>
+          <div class="small muted">目标账本「个人账户」 · CNY · 支持微信/支付宝/京东/银行 CSV 与 XLSX</div>
+        </div>
+        <button class="hu-icon-btn" onclick="closeImportModal()" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body" id="imp-body"></div>
+      <div class="modal-foot" id="imp-foot"></div>
     </div>
   </div>
 
@@ -1202,202 +1356,148 @@
   const toastEl = document.getElementById("toast");
   let toastTimer = null;
   function showToast(msg) {
-    toastEl.textContent = msg;
-    toastEl.classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+    toastEl.textContent = msg; toastEl.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
   }
-  window.toggleSw = (el) => {
-    const next = el.getAttribute("aria-checked") !== "true";
-    el.setAttribute("aria-checked", String(next));
-  };
+  window.toggleSw = (el) => el.setAttribute("aria-checked", String(el.getAttribute("aria-checked") !== "true"));
   window.copyWithCheck = (btn, text) => {
-    const orig = btn.dataset.orig || btn.textContent;
-    btn.dataset.orig = orig;
-    btn.textContent = "✓ 已复制";
-    showToast("已复制：" + text);
-    clearTimeout(btn._t);
-    btn._t = setTimeout(() => { btn.textContent = orig; }, 1100);
+    const orig = btn.dataset.orig || btn.textContent; btn.dataset.orig = orig;
+    btn.textContent = "✓ 已复制"; showToast("已复制：" + text);
+    clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = orig; }, 1100);
   };
 
-  // ===== Global Shell & Scene Routing =====
+  // ===== Global Shell, Routing & S11 Unified Sidebar Collapse =====
   const moduleArea = document.getElementById("shell-module-area");
   let activeMod = "notes";
   function activateModule(mod) {
     activeMod = mod;
     document.querySelectorAll(".mod-view").forEach((el) => el.classList.toggle("active", el.id === "mod-" + mod));
-    document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => {
-      el.classList.toggle("active", el.dataset.mod === mod);
-    });
+    document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => el.classList.toggle("active", el.dataset.mod === mod));
   }
-  document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => {
-    el.addEventListener("click", () => activateModule(el.dataset.mod));
-  });
+  document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => el.addEventListener("click", () => activateModule(el.dataset.mod)));
 
-  // Theme toggle (sun/moon button inside the real shell!)
+  window.toggleSidebar = (mod) => {
+    const sec = document.getElementById("mod-" + mod);
+    if (!sec) return;
+    const next = sec.dataset.secCollapsed !== "true";
+    sec.dataset.secCollapsed = String(next);
+    showToast(next ? "已收起左侧二级导航（展开按钮已停靠主区左上角）" : "已展开左侧二级导航");
+  };
+  window.toggleCurrentSidebar = () => {
+    if (["notes", "settings", "ledger", "ssh"].includes(activeMod)) toggleSidebar(activeMod);
+    else showToast("当前页面无左侧二级导航栏");
+  };
+
+  // Theme / Viewport / Motion / Bug Contrast Toggles
   const themeBtn = document.getElementById("btn-theme");
   themeBtn.addEventListener("click", () => {
-    const html = document.documentElement;
-    const toDark = html.dataset.mode === "light";
-    html.dataset.mode = toDark ? "dark" : "light";
+    const toDark = document.documentElement.dataset.mode === "light";
+    document.documentElement.dataset.mode = toDark ? "dark" : "light";
     themeBtn.textContent = toDark ? "🌙" : "☀";
     showToast(toDark ? "已切换为 Claude 深色主题" : "已切换为 Claude 浅色主题");
   });
-
-  // Viewport & Motion controls
   const vpHost = document.getElementById("viewport-host");
   const vpStates = ["desktop", "narrow", "phone"];
   const vpLabels = { desktop: "视口: 桌面宽屏", narrow: "视口: 平板窄屏", phone: "视口: 手机窄屏" };
   let vpIdx = 0;
   document.getElementById("ctl-viewport").addEventListener("click", (e) => {
     vpIdx = (vpIdx + 1) % vpStates.length;
-    const mode = vpStates[vpIdx];
-    vpHost.classList.toggle("narrow", mode === "narrow");
-    vpHost.classList.toggle("phone", mode === "phone");
-    e.target.textContent = vpLabels[mode];
+    vpHost.classList.toggle("narrow", vpStates[vpIdx] === "narrow");
+    vpHost.classList.toggle("phone", vpStates[vpIdx] === "phone");
+    e.target.textContent = vpLabels[vpStates[vpIdx]];
   });
   document.getElementById("ctl-motion").addEventListener("click", (e) => {
-    const html = document.documentElement;
-    const r = html.dataset.motion === "normal";
-    html.dataset.motion = r ? "reduced" : "normal";
+    const r = document.documentElement.dataset.motion === "normal";
+    document.documentElement.dataset.motion = r ? "reduced" : "normal";
     e.target.textContent = r ? "降动效: 开" : "降动效: 关";
   });
 
-  // S1 Bug toggle & multi/single tab toggle
-  let s1BugMode = false;
-  let notesMultiRow = true;
+  let s1BugMode = false, notesMultiRow = true;
   document.getElementById("ctl-bug-s1").addEventListener("click", (e) => {
     s1BugMode = !s1BugMode;
     if (s1BugMode) moduleArea.removeAttribute("data-inline-status");
     else moduleArea.setAttribute("data-inline-status", "true");
-    e.target.textContent = s1BugMode ? "S1 缺陷对照: 开(原空白行)" : "S1 缺陷对照: 关";
+    e.target.classList.toggle("on", s1BugMode);
+    e.target.textContent = s1BugMode ? "S1 缺陷对照: 开" : "S1 缺陷对照";
     activateModule("notes");
+  });
+  document.getElementById("ctl-bug-s11").addEventListener("click", (e) => {
+    const on = document.body.classList.toggle("s11-bug");
+    e.target.classList.toggle("on", on);
+    e.target.textContent = on ? "S11 缺陷对照: 开" : "S11 缺陷对照";
+    if (on) showToast("已开启 S11 旧位对照：红框标出原错放在右上角的「收起导航」");
   });
   document.getElementById("btn-tablayout").addEventListener("click", (e) => {
     notesMultiRow = !notesMultiRow;
     document.getElementById("notes-doctabs").classList.toggle("single", !notesMultiRow);
     e.target.classList.toggle("active", notesMultiRow);
-    showToast(notesMultiRow ? "已开启多行文档标签（主顶栏与右侧按钮位置保持不变）" : "已切换单行文档标签");
+    showToast(notesMultiRow ? "已开启多行文档标签（主顶栏位置不变）" : "已切换单行文档标签");
   });
 
-  // Top strip quick scenario jump
+  // Top Scenario Quick Jump
   document.querySelectorAll(".proto-jump").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".proto-jump").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const sc = btn.dataset.scene;
-      if (sc === "s1") {
-        activateModule("notes");
-        notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md";
-        notesMultiRow = true; document.getElementById("notes-doctabs").classList.remove("single");
-        renderNotes();
-      } else if (sc === "s2") {
-        activateModule("settings");
-      } else if (sc === "s3") {
-        activateModule("mcp");
-      } else if (sc === "s5") {
-        activateModule("notes");
-        notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md";
-        s5ShowAdd = true; renderNotes();
-        setTimeout(() => document.getElementById("s5-add-name")?.focus(), 40);
-      } else if (sc === "s6") {
-        activateModule("ledger");
-      } else if (sc === "s7") {
-        activateModule("notes");
-        notesMode = "attachment"; activeAttIdx = 0; renderNotes();
+      closeImportModal();
+      if (sc === "s1") { activateModule("notes"); notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md"; notesMultiRow = true; document.getElementById("notes-doctabs").classList.remove("single"); renderNotes(); }
+      else if (sc === "s2") { activateModule("settings"); }
+      else if (sc === "s3") { activateModule("mcp"); }
+      else if (sc === "s5") { activateModule("notes"); notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md"; s5ShowAdd = true; renderNotes(); setTimeout(() => document.getElementById("s5-add-name")?.focus(), 40); }
+      else if (sc === "s6") { activateModule("ledger"); setLedgerSub("overview"); }
+      else if (sc === "s7") { activateModule("notes"); notesMode = "attachment"; activeAttIdx = 0; renderNotes(); }
+      else if (sc === "s9") { activateModule("ledger"); setLedgerSub("records"); openImportModal(); }
+      else if (sc === "s10") { activateModule("ssh"); setSshBugDemo(false); }
+      else if (sc === "s11") {
+        activateModule("ledger"); setLedgerSub("overview");
+        document.getElementById("mod-ledger").dataset.secCollapsed = "false";
+        showToast("S11：请点击左侧「账本」标题最右端的收起图标，或点右上角「S11 缺陷对照」对比旧位置");
       }
     });
   });
 
-  // ===== MODULE A: NOTES LOGIC (S1 + S5 + S7) =====
-  const docTabs = [
-    "2026-11-09-ISSUE", "2026-12-23-ISSUE", "2026-11-18-ISSUE2",
-    "2026-11-13-ISSUE3", "2026-12-22-ISSUE01", "2026-11-12-任务和自动化…"
-  ];
+  // ===== MODULE A: NOTES (S1 + S5 + S7) =====
+  const docTabs = ["2026-11-09-ISSUE", "2026-12-23-ISSUE", "2026-11-18-ISSUE2", "2026-11-13-ISSUE3", "2026-12-22-ISSUE01", "2026-11-12-任务和自动化…"];
   const attachments = [
     { name: "20261225_2026-12-23-ISSUE_01.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png", size: "221 KB", refs: ["10_项目/huhu/2026-12-23-ISSUE.md"] },
     { name: "20261225_2026-12-23-ISSUE_02.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_02.png", size: "271 KB", refs: ["10_项目/huhu/2026-12-23-ISSUE.md", "10_项目/huhu/00_目录-huhu.md"] },
     { name: "image-13.png", path: "10_项目/huhu/attachments/image-13.png", size: "423 KB", refs: [] },
   ];
-  let attSeq = 2;
-  let notesMode = "note"; // "note" | "attachment"
-  let activeNoteId = "2026-12-23-ISSUE.md";
-  let activeAttIdx = 0;
+  let attSeq = 2, notesMode = "note", activeNoteId = "2026-12-23-ISSUE.md", activeAttIdx = 0;
   let noteProps = [{ type: "T", name: "状态", val: "未完成" }];
-  let s5ShowAdd = true;
-  let s5BugDemo = false;
-  let aiCopyPreview = null;
+  let s5ShowAdd = true, s5BugDemo = false, aiCopyPreview = null;
 
   function renderNotes() {
-    // 1. Document tabs
     document.getElementById("notes-doctabs").innerHTML = docTabs.map((t) => {
       const isAct = notesMode === "note" && activeNoteId.startsWith(t.slice(0, 12));
       return `<button class="doc-tab ${isAct ? "active" : ""}" onclick="openNote('${t}.md')">📄 ${t} <span style="opacity:.5;">×</span></button>`;
     }).join("");
-
-    // 2. Explorer tree
     document.getElementById("notes-tree").innerHTML = `
       <div class="tree-row"><span>▸</span><span>📁</span><span class="tree-name">00_收件箱</span><span class="tree-count">1</span></div>
       <div class="tree-row"><span>▾</span><span>📁</span><span class="tree-name">10_项目</span><span class="tree-count">2371</span></div>
       <div class="tree-row" style="padding-left:18px;"><span>▾</span><span>📁</span><span class="tree-name">huhu</span><span class="tree-count">22</span></div>
       <div class="tree-row att-folder" style="padding-left:32px;"><span>▾</span><span>📁</span><span class="tree-name">attachments</span><span class="tree-count">${attachments.length}</span></div>
-      ${attachments.map((a, i) => `
-        <div class="tree-row ${notesMode === "attachment" && activeAttIdx === i ? "selected" : ""}" style="padding-left:46px;" onclick="openAtt(${i})" title="${a.name}">
-          <span>🖼</span><span class="tree-name mono" style="font-size:11px;">${a.name}</span><span class="tree-count">${a.refs.length}</span>
-        </div>
-      `).join("")}
+      ${attachments.map((a, i) => `<div class="tree-row ${notesMode === "attachment" && activeAttIdx === i ? "selected" : ""}" style="padding-left:46px;" onclick="openAtt(${i})" title="${a.name}"><span>🖼</span><span class="tree-name mono" style="font-size:11px;">${a.name}</span><span class="tree-count">${a.refs.length}</span></div>`).join("")}
       <div class="tree-row" style="padding-left:32px;" onclick="openNote('00_目录-huhu.md')"><span>📄</span><span class="tree-name">00_目录-huhu</span></div>
       <div class="tree-row ${notesMode === "note" && activeNoteId === "2026-12-23-ISSUE.md" ? "selected" : ""}" style="padding-left:32px;" onclick="openNote('2026-12-23-ISSUE.md')"><span>📄</span><span class="tree-name">2026-12-23-ISSUE</span></div>
-      <div class="tree-row ${notesMode === "note" && activeNoteId.startsWith("未命名笔记") ? "selected" : ""}" style="padding-left:32px; ${activeNoteId.startsWith("未命名笔记") ? "" : "display:none;"}" onclick="openNote('${activeNoteId}')"><span>📄</span><span class="tree-name">${activeNoteId.replace(/\.md$/,"")}</span></div>
-      <div class="tree-row" style="padding-left:18px;"><span>▸</span><span>📁</span><span class="tree-name">交付管理平台</span><span class="tree-count">1377</span></div>
-      <div class="tree-row" style="padding-left:18px;"><span>▸</span><span>📁</span><span class="tree-name">产权登记平台</span><span class="tree-count">670</span></div>
     `;
-
-    // 3. Surface
     const surface = document.getElementById("notes-surface");
     if (notesMode === "attachment") {
       const a = attachments[activeAttIdx];
       document.getElementById("notes-crumb").textContent = a.path;
       surface.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
-          <div>
-            <h1 style="font-size:16px; font-weight:600; margin:0;" class="mono">${a.name}</h1>
-            <div class="small muted">${a.path} · ${a.size}</div>
-          </div>
-          <div style="display:flex; gap:6px;">
-            <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">模拟粘贴新截图</button>
-            <button class="hu-btn hu-btn-sm" onclick="openNote('2026-12-23-ISSUE.md')">返回笔记</button>
-          </div>
+          <div><h1 style="font-size:16px; font-weight:600; margin:0;" class="mono">${a.name}</h1><div class="small muted">${a.path} · ${a.size}</div></div>
+          <div style="display:flex; gap:6px;"><button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">模拟粘贴新截图</button><button class="hu-btn hu-btn-sm" onclick="openNote('2026-12-23-ISSUE.md')">返回笔记</button></div>
         </div>
-        <div class="att-preview-hero">
-          <div style="font-size:28px;">🖼</div>
-          <div class="mono">${a.name}</div>
-          <div class="small muted">附件预览区（历史旧附件保持原名，新粘贴自动按 YYYYMMDD_&lt;source_name&gt;_01.ext 命名）</div>
-        </div>
+        <div class="att-preview-hero"><div style="font-size:28px;">🖼</div><div class="mono">${a.name}</div><div class="small muted">新粘贴自动按 YYYYMMDD_&lt;source_name&gt;_01.ext 命名，历史旧附件不动</div></div>
         <div class="hu-card">
-          <div class="hu-card-head">
-            <div>
-              <h2 class="hu-card-title">反向引用 · 引用此附件的笔记</h2>
-              <p class="hu-card-sub">自动索引 Markdown、HTML &lt;img&gt; 与 Wiki 嵌入引用。</p>
-            </div>
-            <span class="hu-badge ${a.refs.length ? "hu-badge-accent" : ""}">被 ${a.refs.length} 篇笔记引用</span>
-          </div>
-          ${a.refs.length
-            ? a.refs.map((r) => `
-                <div class="ref-row">
-                  <div>
-                    <div style="font-weight:500;">${r.split("/").pop().replace(/\.md$/, "")}</div>
-                    <div class="mono muted" style="font-size:11px;">${r}</div>
-                  </div>
-                  <button class="hu-btn hu-btn-sm" onclick="openNote('${r.split("/").pop()}')">打开笔记 →</button>
-                </div>
-              `).join("")
-            : `<div style="padding:16px;"><div class="mcp-empty-box"><span>暂无笔记引用此附件（历史孤立附件，可安心评估清理）。</span><span class="hu-badge">0 引用</span></div></div>`}
-        </div>
-      `;
+          <div class="hu-card-head"><div><h2 class="hu-card-title">反向引用 · 引用此附件的笔记</h2><p class="hu-card-sub">自动索引 Markdown、HTML &lt;img&gt; 与 Wiki 嵌入引用。</p></div><span class="hu-badge ${a.refs.length ? "hu-badge-accent" : ""}">被 ${a.refs.length} 篇笔记引用</span></div>
+          ${a.refs.length ? a.refs.map((r) => `<div class="ref-row"><div><div style="font-weight:500;">${r.split("/").pop().replace(/\.md$/, "")}</div><div class="mono muted" style="font-size:11px;">${r}</div></div><button class="hu-btn hu-btn-sm" onclick="openNote('${r.split("/").pop()}')">打开笔记 →</button></div>`).join("") : `<div style="padding:16px;"><div class="mcp-empty-box"><span>暂无笔记引用此附件（历史孤立附件）。</span><span class="hu-badge">0 引用</span></div></div>`}
+        </div>`;
       return;
     }
-
     document.getElementById("notes-crumb").textContent = `10_项目/huhu > ${activeNoteId}`;
     surface.innerHTML = `
       <div class="ok-prop-panel">
@@ -1408,294 +1508,156 @@
             <button class="hu-btn hu-btn-sm ${s5BugDemo ? "seg-active" : ""}" onclick="setS5Bug(true)">对比原重叠缺陷</button>
           </div>
         </div>
-        ${noteProps.map((p, i) => `
-          <div class="ok-prop-row">
-            <span class="ok-prop-icon">${p.type}</span>
-            <span class="ok-prop-key">${p.name}</span>
-            <input class="ok-prop-val-input" value="${p.val}" oninput="noteProps[${i}].val=this.value" />
-            <button class="hu-icon-btn" title="删除属性" onclick="delNoteProp(${i})">🗑</button>
-          </div>
-        `).join("")}
-        ${s5ShowAdd ? `
-          <div class="ok-add-row-wrap ${s5BugDemo ? "bug-demo" : ""}">
-            <div class="ok-add-row">
-              <select class="ok-add-type" id="s5-add-type" aria-label="属性类型">
-                <option value="T">T</option><option value="☰">☰</option><option value="📅">📅</option>
-              </select>
-              <input class="ok-add-name" id="s5-add-name" placeholder="属性名" />
-              <input class="ok-add-val" id="s5-add-val" placeholder="空" />
-              <div class="ok-add-actions">
-                <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="commitNoteProp()">添加</button>
-                <button class="hu-icon-btn" title="取消" onclick="toggleAddProp(false)">✕</button>
-              </div>
-            </div>
-          </div>
-        ` : `<button class="hu-btn hu-btn-ghost hu-btn-sm" style="margin-top:4px;" onclick="toggleAddProp(true)">+ 添加笔记属性</button>`}
+        ${noteProps.map((p, i) => `<div class="ok-prop-row"><span class="ok-prop-icon">${p.type}</span><span class="ok-prop-key">${p.name}</span><input class="ok-prop-val-input" value="${p.val}" oninput="noteProps[${i}].val=this.value" /><button class="hu-icon-btn" title="删除属性" onclick="delNoteProp(${i})">🗑</button></div>`).join("")}
+        ${s5ShowAdd ? `<div class="ok-add-row-wrap ${s5BugDemo ? "bug-demo" : ""}"><div class="ok-add-row"><select class="ok-add-type" id="s5-add-type"><option value="T">T</option><option value="☰">☰</option><option value="📅">📅</option></select><input class="ok-add-name" id="s5-add-name" placeholder="属性名" /><input class="ok-add-val" id="s5-add-val" placeholder="空" /><div class="ok-add-actions"><button class="hu-btn hu-btn-primary hu-btn-sm" onclick="commitNoteProp()">添加</button><button class="hu-icon-btn" onclick="toggleAddProp(false)">✕</button></div></div></div>` : `<button class="hu-btn hu-btn-ghost hu-btn-sm" style="margin-top:4px;" onclick="toggleAddProp(true)">+ 添加笔记属性</button>`}
       </div>
-
       <h1 class="note-doc-h1">${activeNoteId.replace(/\.md$/, "")}</h1>
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">📋 模拟粘贴新截图（自动按规则命名）</button>
-        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(true)">♻ 模拟粘贴相同截图（同内容去重）</button>
+        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">📋 模拟粘贴新截图（自动递增命名）</button>
+        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(true)">♻ 模拟粘贴相同截图（去重）</button>
       </div>
-      ${attachments.filter((a) => a.refs.some((r) => r.endsWith(activeNoteId))).map((a) => `
-        <div class="note-img-chip">
-          <div>
-            <strong>🖼 ${a.name}</strong>
-            <div class="mono muted" style="font-size:11px;">attachments/${a.name}</div>
-          </div>
-          <button class="hu-btn hu-btn-sm" onclick="openAtt(${attachments.indexOf(a)})">查看反向引用 (${a.refs.length})</button>
-        </div>
-      `).join("")}
-      <p class="muted" style="margin-top:12px;">输入 “/” 打开命令。点击右上角「复制给 AI ▾」可直接体验两种 AI 友好复制结果。</p>
-      ${aiCopyPreview ? `
-        <div class="ai-copy-drawer">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>${aiCopyPreview.title}</strong>
-            <button class="hu-icon-btn" onclick="aiCopyPreview=null;renderNotes();">✕</button>
-          </div>
-          <pre class="ai-copy-pre">${aiCopyPreview.text}</pre>
-        </div>
-      ` : ""}
-    `;
+      ${attachments.filter((a) => a.refs.some((r) => r.endsWith(activeNoteId))).map((a) => `<div class="note-img-chip"><div><strong>🖼 ${a.name}</strong><div class="mono muted" style="font-size:11px;">attachments/${a.name}</div></div><button class="hu-btn hu-btn-sm" onclick="openAtt(${attachments.indexOf(a)})">查看反向引用 (${a.refs.length})</button></div>`).join("")}
+      ${aiCopyPreview ? `<div class="ai-copy-drawer"><div style="display:flex; justify-content:space-between; align-items:center;"><strong>${aiCopyPreview.title}</strong><button class="hu-icon-btn" onclick="aiCopyPreview=null;renderNotes();">✕</button></div><pre class="ai-copy-pre">${aiCopyPreview.text}</pre></div>` : ""}`;
   }
-  window.openNote = (name) => { notesMode = "note"; activeNoteId = name; renderNotes(); };
+  window.openNote = (n) => { notesMode = "note"; activeNoteId = n; renderNotes(); };
   window.openAtt = (i) => { notesMode = "attachment"; activeAttIdx = i; renderNotes(); };
   window.setS5Bug = (v) => { s5BugDemo = v; s5ShowAdd = true; renderNotes(); };
   window.toggleAddProp = (v) => { s5ShowAdd = v; renderNotes(); };
   window.delNoteProp = (i) => { noteProps.splice(i, 1); renderNotes(); };
   window.commitNoteProp = () => {
-    const n = document.getElementById("s5-add-name").value.trim();
-    const v = document.getElementById("s5-add-val").value.trim();
+    const n = document.getElementById("s5-add-name").value.trim(), v = document.getElementById("s5-add-val").value.trim();
     if (!n) return showToast("请输入属性名");
     noteProps.push({ type: document.getElementById("s5-add-type").value, name: n, val: v || "未设置" });
     renderNotes(); showToast(`已添加属性「${n}」`);
   };
   window.pasteScreenshot = (dup) => {
-    if (dup) {
-      showToast("同内容去重命中：直接复用 20261225_2026-12-23-ISSUE_01.png");
-      return;
-    }
+    if (dup) return showToast("同内容去重命中：直接复用 20261225_2026-12-23-ISSUE_01.png");
     attSeq += 1;
-    const stem = activeNoteId.replace(/\.md$/, "");
-    const name = `20261225_${stem}_${String(attSeq).padStart(2, "0")}.png`;
+    const name = `20261225_${activeNoteId.replace(/\.md$/, "")}_${String(attSeq).padStart(2, "0")}.png`;
     attachments.unshift({ name, path: `10_项目/huhu/attachments/${name}`, size: "198 KB", refs: [`10_项目/huhu/${activeNoteId}`] });
-    renderNotes();
-    showToast(`已按新规则写入附件：${name}`);
+    renderNotes(); showToast(`已按新规则写入附件：${name}`);
   };
   function createBlankNote() {
-    activeNoteId = "未命名笔记-01.md";
-    notesMode = "note";
-    noteProps = [{ type: "T", name: "状态", val: "未完成" }];
-    aiCopyPreview = null;
-    renderNotes();
-    showToast("已新建空白笔记：自动带有默认属性「状态: 未完成」");
+    activeNoteId = "未命名笔记-01.md"; notesMode = "note"; noteProps = [{ type: "T", name: "状态", val: "未完成" }]; aiCopyPreview = null;
+    renderNotes(); showToast("已新建空白笔记：自动带默认属性「状态: 未完成」");
   }
   document.getElementById("btn-new-note").addEventListener("click", createBlankNote);
   document.getElementById("btn-new-note-2").addEventListener("click", createBlankNote);
-
-  // Copy for AI dropdown
   const copyDd = document.getElementById("copy-dropdown");
-  document.getElementById("btn-copy-menu").addEventListener("click", (e) => {
-    e.stopPropagation(); copyDd.classList.toggle("open");
-  });
+  document.getElementById("btn-copy-menu").addEventListener("click", (e) => { e.stopPropagation(); copyDd.classList.toggle("open"); });
   document.addEventListener("click", () => copyDd.classList.remove("open"));
   document.getElementById("act-copy-abs").addEventListener("click", () => {
-    notesMode = "note";
-    aiCopyPreview = {
-      title: "✓ 已写入剪贴板：复制给 AI（已转换 2 个本机绝对路径）",
-      text: "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_02.png)"
-    };
-    renderNotes(); showToast("已复制给 AI（已转换 2 个本机绝对路径）");
+    notesMode = "note"; aiCopyPreview = { title: "✓ 已写入剪贴板：复制给 AI（已转换 2 个本机绝对路径）", text: "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)" };
+    renderNotes(); showToast("已复制给 AI（含绝对路径）");
   });
   document.getElementById("act-copy-rich").addEventListener("click", () => {
-    notesMode = "note";
-    aiCopyPreview = {
-      title: "✓ 已写入剪贴板：连带图片富文本（HTML + Markdown）",
-      text: '[text/html]\n<h1>2026-12-23-ISSUE</h1>\n<p><img src="data:image/png;base64,iVBORw0KGgo..." /></p>\n\n[text/plain]\n# 2026-12-23-ISSUE\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)'
-    };
-    renderNotes(); showToast("已连带 2 张图片复制为富文本");
+    notesMode = "note"; aiCopyPreview = { title: "✓ 已写入剪贴板：连带图片富文本（HTML + Markdown）", text: '[text/html] <img src="data:image/png;base64,..." />\n[text/plain] ![](D:/Desktop/wta-notebooks/...)' };
+    renderNotes(); showToast("已连带图片复制为富文本");
   });
   document.getElementById("act-copy-raw").addEventListener("click", () => {
-    notesMode = "note";
-    aiCopyPreview = {
-      title: "✓ 已写入剪贴板：笔记原文（相对路径不变）",
-      text: "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](attachments/20261225_2026-12-23-ISSUE_01.png)"
-    };
+    notesMode = "note"; aiCopyPreview = { title: "✓ 已写入剪贴板：笔记原文（相对路径不变）", text: "![](attachments/20261225_2026-12-23-ISSUE_01.png)" };
     renderNotes(); showToast("已复制笔记原文");
   });
   renderNotes();
 
-  // ===== MODULE B: SETTINGS -> HOST ACCESS (S2) =====
+  // ===== MODULE B: SETTINGS (S2) =====
   const s2 = { enabled: true, bind: "0.0.0.0", port: "2580", origin: "" };
-  const s2Sw = document.getElementById("s2-enabled");
-  const s2Bind = document.getElementById("s2-bind");
-  const s2Port = document.getElementById("s2-port");
-  const s2Origin = document.getElementById("s2-origin");
-  const s2CustomRow = document.getElementById("s2-custom-row");
-  const s2CustomIp = document.getElementById("s2-custom-ip");
-  const s2Err = document.getElementById("s2-err");
+  const s2Sw = document.getElementById("s2-enabled"), s2Bind = document.getElementById("s2-bind"), s2Port = document.getElementById("s2-port"), s2Origin = document.getElementById("s2-origin"), s2CustomRow = document.getElementById("s2-custom-row"), s2CustomIp = document.getElementById("s2-custom-ip"), s2Err = document.getElementById("s2-err");
   function renderS2() {
-    const b = document.getElementById("s2-badge");
-    const list = document.getElementById("s2-addr-list");
-    if (!s2.enabled) {
-      b.className = "hu-badge"; b.innerHTML = '<span class="dot"></span>已停止';
-      list.innerHTML = '<div class="addr-item"><span class="small muted">网页与远程访问已停止。</span></div>';
-      return;
-    }
+    const b = document.getElementById("s2-badge"), list = document.getElementById("s2-addr-list");
+    if (!s2.enabled) { b.className = "hu-badge"; b.innerHTML = '<span class="dot"></span>已停止'; list.innerHTML = '<div class="addr-item"><span class="small muted">网页与远程访问已停止。</span></div>'; return; }
     b.className = "hu-badge hu-badge-success"; b.innerHTML = '<span class="dot"></span>运行中';
     const p = s2.port === "0" || !s2.port ? "2580" : s2.port;
     const rows = [
       { k: "本机地址", v: `http://127.0.0.1:${p}`, copy: true },
-      ...(s2.bind === "0.0.0.0"
-        ? [{ k: "局域网 (WLAN)", v: `http://192.168.1.24:${p}`, copy: true }, { k: "局域网 (以太网)", v: `http://10.0.0.18:${p}`, copy: true }]
-        : s2.bind !== "127.0.0.1" ? [{ k: "局域网地址", v: `http://${s2.bind}:${p}`, copy: true }] : []),
+      ...(s2.bind === "0.0.0.0" ? [{ k: "局域网 (WLAN)", v: `http://192.168.1.24:${p}`, copy: true }, { k: "局域网 (以太网)", v: `http://10.0.0.18:${p}`, copy: true }] : s2.bind !== "127.0.0.1" ? [{ k: "局域网地址", v: `http://${s2.bind}:${p}`, copy: true }] : []),
       ...(s2.origin ? [{ k: "外部访问域名", v: s2.origin, copy: true }] : []),
       { k: "外部 MCP 地址", v: "MCP 未启用。", copy: false },
       { k: "本机 MCP 地址", v: "仅本机可用。", copy: false },
     ];
-    list.innerHTML = rows.map((r) => `
-      <div class="addr-item">
-        <div class="addr-meta">
-          <span class="addr-k">${r.k}</span>
-          <span class="${r.copy ? "mono" : "small"} addr-v" title="${r.v}">${r.v}</span>
-        </div>
-        ${r.copy ? `<button class="hu-btn hu-btn-sm" onclick="copyWithCheck(this, '${r.v}')">复制</button>` : ""}
-      </div>
-    `).join("");
+    list.innerHTML = rows.map((r) => `<div class="addr-item"><div class="addr-meta"><span class="addr-k">${r.k}</span><span class="${r.copy ? "mono" : "small"} addr-v" title="${r.v}">${r.v}</span></div>${r.copy ? `<button class="hu-btn hu-btn-sm" onclick="copyWithCheck(this,'${r.v}')">复制</button>` : ""}</div>`).join("");
   }
-  s2Sw.addEventListener("click", () => {
-    const n = s2Sw.getAttribute("aria-checked") !== "true";
-    s2Sw.setAttribute("aria-checked", String(n));
-    document.getElementById("s2-form-wrap").style.opacity = n ? "1" : "0.5";
-  });
-  s2Bind.addEventListener("change", () => {
-    const v = s2Bind.value;
-    s2CustomRow.style.display = v === "custom" ? "flex" : "none";
-    document.getElementById("s2-hint").textContent = v === "127.0.0.1"
-      ? "仅允许本机浏览器访问，局域网设备无法连接。"
-      : v === "custom" ? "请输入合法的 IPv4 或 IPv6 地址。" : "局域网监听开启后，同网段设备可通过下方局域网地址访问。";
-  });
+  s2Sw.addEventListener("click", () => { const n = s2Sw.getAttribute("aria-checked") !== "true"; s2Sw.setAttribute("aria-checked", String(n)); document.getElementById("s2-form-wrap").style.opacity = n ? "1" : "0.5"; });
+  s2Bind.addEventListener("change", () => { s2CustomRow.style.display = s2Bind.value === "custom" ? "flex" : "none"; });
   document.getElementById("s2-apply").addEventListener("click", () => {
-    s2Err.style.display = "none"; s2Port.removeAttribute("aria-invalid"); s2Origin.removeAttribute("aria-invalid");
-    if (!/^\d+$/.test(s2Port.value) || Number(s2Port.value) > 65535) {
-      s2Err.textContent = "端口应为 0 到 65535 的整数。0 代表自动选择。"; s2Err.style.display = "block";
-      s2Port.setAttribute("aria-invalid", "true"); s2Port.focus(); return;
-    }
-    const o = s2Origin.value.trim();
-    if (o && !/^https?:\/\/[^/\s]+$/i.test(o)) {
-      s2Err.textContent = "外部访问域名只能包含 HTTP 或 HTTPS 协议、主机和可选端口。"; s2Err.style.display = "block";
-      s2Origin.setAttribute("aria-invalid", "true"); s2Origin.focus(); return;
-    }
-    s2.enabled = s2Sw.getAttribute("aria-checked") === "true";
-    s2.bind = s2Bind.value === "custom" ? (s2CustomIp.value.trim() || "0.0.0.0") : s2Bind.value;
-    s2.port = s2Port.value.trim() || "0"; s2.origin = o;
+    s2Err.style.display = "none";
+    if (!/^\d+$/.test(s2Port.value) || Number(s2Port.value) > 65535) { s2Err.textContent = "端口应为 0 到 65535 的整数。"; s2Err.style.display = "block"; s2Port.focus(); return; }
+    s2.enabled = s2Sw.getAttribute("aria-checked") === "true"; s2.bind = s2Bind.value === "custom" ? (s2CustomIp.value.trim() || "0.0.0.0") : s2Bind.value; s2.port = s2Port.value.trim() || "0"; s2.origin = s2Origin.value.trim();
     renderS2(); showToast("已更新网页与远程访问设置");
   });
-  document.getElementById("s2-cancel").addEventListener("click", () => {
-    s2Err.style.display = "none";
-    s2Bind.value = ["127.0.0.1", "0.0.0.0", "192.168.1.24", "10.0.0.18"].includes(s2.bind) ? s2.bind : "custom";
-    s2Port.value = s2.port; s2Origin.value = s2.origin;
-    s2CustomRow.style.display = s2Bind.value === "custom" ? "flex" : "none";
-    showToast("已恢复已保存配置");
-  });
+  document.getElementById("s2-cancel").addEventListener("click", () => { s2Port.value = s2.port; s2Origin.value = s2.origin; showToast("已恢复已保存配置"); });
   renderS2();
 
   // ===== MODULE C: MCP MANAGEMENT (S3) =====
   let s3Granted = false, s3Undo = false, s3HostAuth = false;
   const s3Exts = [];
-  const s3HostChk = document.getElementById("s3-ssh-check");
-  const s3HostSave = document.getElementById("s3-ssh-save");
+  const s3HostChk = document.getElementById("s3-ssh-check"), s3HostSave = document.getElementById("s3-ssh-save");
   s3HostChk.addEventListener("change", () => { s3HostSave.disabled = s3HostChk.checked === s3HostAuth; });
-  s3HostSave.addEventListener("click", () => {
-    s3HostAuth = s3HostChk.checked; s3HostSave.disabled = true;
-    document.getElementById("s3-ssh-count").textContent = `已授权 ${s3HostAuth ? 1 : 0} 台`;
-    renderS3(); showToast("已保存 SSH 主机授权");
-  });
+  s3HostSave.addEventListener("click", () => { s3HostAuth = s3HostChk.checked; s3HostSave.disabled = true; document.getElementById("s3-ssh-count").textContent = `已授权 ${s3HostAuth ? 1 : 0} 台`; renderS3(); showToast("已保存 SSH 主机授权"); });
   function renderS3() {
     document.getElementById("s3-grants-area").innerHTML = s3Granted
       ? `<div class="mcp-grant-item"><div style="display:flex; align-items:center; gap:10px;"><strong>CLI（本机）</strong><span class="hu-badge hu-badge-success"><span class="dot"></span>有效</span><span class="small muted">长期有效</span></div><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" id="s3-revoke">撤销</button></div>`
       : `<div class="mcp-empty-box"><span>没有配置管理授权。受限主体仅能使用已选主机。</span><span class="hu-badge">未授权</span></div>`;
-    if (document.getElementById("s3-revoke")) {
-      document.getElementById("s3-revoke").addEventListener("click", () => { s3Granted = false; s3Undo = true; renderS3(); showToast("已撤销 SSH 配置管理权"); });
-    }
-    document.getElementById("s3-undo-area").innerHTML = s3Undo && !s3Granted
-      ? `<div class="mcp-undo"><span>已撤销 CLI（本机）的配置管理权。</span><button class="hu-btn hu-btn-sm" id="s3-restore">恢复管理权</button></div>` : "";
-    if (document.getElementById("s3-restore")) {
-      document.getElementById("s3-restore").addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已恢复管理权"); });
-    }
-    document.getElementById("s3-perm-body").innerHTML = `
-      <tr>
-        <td><strong>CLI（本机）</strong></td>
-        <td class="${s3HostAuth ? "" : "muted"}">${s3HostAuth ? "172.16.105.8（1 台已授权）" : "未授权主机"}</td>
-        <td>${s3Granted ? '<span class="hu-badge hu-badge-success"><span class="dot"></span>允许管理 · 有效</span>' : '<span class="hu-badge">不可管理 · 尚未授权</span>'}</td>
-      </tr>
-    `;
-    document.getElementById("s3-ext-body").innerHTML = s3Exts.length
-      ? s3Exts.map((x, i) => `
-          <tr>
-            <td><strong>${x.name}</strong></td>
-            <td class="mono muted">${x.addr}</td>
-            <td><span class="hu-badge hu-badge-success"><span class="dot"></span>已连接</span></td>
-            <td><span class="hu-badge">${x.auth}</span></td>
-            <td style="text-align:right;"><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" onclick="rmExt(${i})">移除</button></td>
-          </tr>
-        `).join("")
-      : `<tr><td colspan="5" style="text-align:center; padding:26px 14px;" class="muted">还没有外部来源。点击右上角「+ 添加服务」或「导入 JSON」接入。</td></tr>`;
+    document.getElementById("s3-revoke")?.addEventListener("click", () => { s3Granted = false; s3Undo = true; renderS3(); showToast("已撤销 SSH 配置管理权"); });
+    document.getElementById("s3-undo-area").innerHTML = s3Undo && !s3Granted ? `<div class="mcp-undo"><span>已撤销 CLI（本机）的配置管理权。</span><button class="hu-btn hu-btn-sm" id="s3-restore">恢复管理权</button></div>` : "";
+    document.getElementById("s3-restore")?.addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已恢复管理权"); });
+    document.getElementById("s3-perm-body").innerHTML = `<tr><td><strong>CLI（本机）</strong></td><td class="${s3HostAuth ? "" : "muted"}">${s3HostAuth ? "172.16.105.8（1 台已授权）" : "未授权主机"}</td><td>${s3Granted ? '<span class="hu-badge hu-badge-success"><span class="dot"></span>允许管理 · 有效</span>' : '<span class="hu-badge">不可管理 · 尚未授权</span>'}</td></tr>`;
+    document.getElementById("s3-ext-body").innerHTML = s3Exts.length ? s3Exts.map((x, i) => `<tr><td><strong>${x.name}</strong></td><td class="mono muted">${x.addr}</td><td><span class="hu-badge hu-badge-success"><span class="dot"></span>已连接</span></td><td><span class="hu-badge">${x.auth}</span></td><td style="text-align:right;"><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" onclick="rmExt(${i})">移除</button></td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center; padding:24px;" class="muted">还没有外部来源。点击右上角「+ 添加服务」或「导入 JSON」接入。</td></tr>`;
   }
-  window.rmExt = (i) => { s3Exts.splice(i, 1); renderS3(); showToast("已移除外部 MCP 服务"); };
-  document.getElementById("s3-grant-btn").addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已授予 CLI（本机）SSH 配置管理权"); });
-  document.getElementById("s3-ext-add").addEventListener("click", () => {
-    s3Exts.push({ name: `context7-${s3Exts.length + 1}`, addr: "stdio · npx -y @upstash/context7-mcp", auth: "无" });
-    renderS3(); showToast("已添加外部 MCP 服务");
-  });
+  window.rmExt = (i) => { s3Exts.splice(i, 1); renderS3(); };
+  document.getElementById("s3-grant-btn").addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已授予管理权"); });
+  document.getElementById("s3-ext-add").addEventListener("click", () => { s3Exts.push({ name: `context7-${s3Exts.length + 1}`, addr: "stdio · npx -y @upstash/context7-mcp", auth: "无" }); renderS3(); });
   renderS3();
 
-  // ===== MODULE D: LEDGER BI TREND (S6) =====
+  // ===== MODULE D: LEDGER (S6 BI TREND + S9 BILL IMPORT) =====
+  window.setLedgerSub = (sub) => {
+    document.getElementById("ledger-sub-overview").style.display = sub === "overview" ? "flex" : "none";
+    document.getElementById("ledger-sub-records").style.display = sub === "records" ? "flex" : "none";
+    document.querySelectorAll("[data-lsec]").forEach((b) => b.classList.toggle("active", b.dataset.lsec === sub));
+    if (sub === "records") renderLedgerRecords();
+  };
+
+  const ledgerRecords = [
+    { title: "打车到广数所", date: "2026-12-25", kind: "支出", account: "微信支付宝", source: "手工记账", amount: -10.90 },
+    { title: "11月公司饭堂", date: "2026-12-24", kind: "支出", account: "微信支付宝", source: "手工记账", amount: -162.00 },
+  ];
+  function renderLedgerRecords() {
+    const inc = ledgerRecords.filter((r) => r.amount > 0).reduce((a, b) => a + b.amount, 0);
+    const exp = ledgerRecords.filter((r) => r.amount < 0).reduce((a, b) => a + Math.abs(b.amount), 0);
+    document.getElementById("ledger-rec-summary").innerHTML = `<strong>流水明细 ${ledgerRecords.length} 笔</strong> · CNY · 收入 CNY ${inc.toFixed(2)} · 支出 CNY ${exp.toFixed(2)} · 净收入 CNY ${(inc - exp).toFixed(2)}`;
+    document.getElementById("ledger-rec-tbody").innerHTML = ledgerRecords.map((r) => `
+      <tr>
+        <td><input type="checkbox" /></td>
+        <td><strong>${r.title}</strong></td>
+        <td class="tabular muted">${r.date}</td>
+        <td><span class="hu-badge ${r.kind === "收入" ? "hu-badge-success" : r.kind === "转账" ? "hu-badge-info" : ""}">${r.kind}</span></td>
+        <td>${r.account}</td>
+        <td><span class="hu-badge">${r.source}</span></td>
+        <td class="tabular" style="text-align:right; font-weight:600; color:${r.amount > 0 ? "var(--success-text)" : r.kind === "转账" ? "var(--info-text)" : "var(--danger-text)"}">CNY ${r.amount > 0 ? "+" : ""}${r.amount.toFixed(2)}</td>
+      </tr>
+    `).join("");
+  }
+  renderLedgerRecords();
+
+  // S6 BI Trend Chart
   const s6Sets = {
-    single: [
-      { m: "2026-07", inc: 0, exp: 0 }, { m: "2026-08", inc: 0, exp: 0 }, { m: "2026-09", inc: 0, exp: 0 },
-      { m: "2026-10", inc: 0, exp: 0 }, { m: "2026-11", inc: 0, exp: 0 }, { m: "2026-12", inc: 0, exp: 162 },
-    ],
-    multi: [
-      { m: "2026-07", inc: 18500, exp: 6420 }, { m: "2026-08", inc: 19200, exp: 7850 }, { m: "2026-09", inc: 18500, exp: 5910 },
-      { m: "2026-10", inc: 21000, exp: 9240 }, { m: "2026-11", inc: 18500, exp: 6880 }, { m: "2026-12", inc: 20400, exp: 5162 },
-    ],
-    empty: [
-      { m: "2026-07", inc: 0, exp: 0 }, { m: "2026-08", inc: 0, exp: 0 }, { m: "2026-09", inc: 0, exp: 0 },
-      { m: "2026-10", inc: 0, exp: 0 }, { m: "2026-11", inc: 0, exp: 0 }, { m: "2026-12", inc: 0, exp: 0 },
-    ],
+    single: [{ m: "2026-07", inc: 0, exp: 0 }, { m: "2026-08", inc: 0, exp: 0 }, { m: "2026-09", inc: 0, exp: 0 }, { m: "2026-10", inc: 0, exp: 0 }, { m: "2026-11", inc: 0, exp: 0 }, { m: "2026-12", inc: 0, exp: 172.9 }],
+    multi: [{ m: "2026-07", inc: 18500, exp: 6420 }, { m: "2026-08", inc: 19200, exp: 7850 }, { m: "2026-09", inc: 18500, exp: 5910 }, { m: "2026-10", inc: 21000, exp: 9240 }, { m: "2026-11", inc: 18500, exp: 6880 }, { m: "2026-12", inc: 20400, exp: 5172.9 }],
+    empty: [{ m: "2026-07", inc: 0, exp: 0 }, { m: "2026-08", inc: 0, exp: 0 }, { m: "2026-09", inc: 0, exp: 0 }, { m: "2026-10", inc: 0, exp: 0 }, { m: "2026-11", inc: 0, exp: 0 }, { m: "2026-12", inc: 0, exp: 0 }],
   };
   let s6Mode = "single";
   const fmtCny = (n) => "CNY " + n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function renderS6() {
     ["single", "multi", "empty"].forEach((k) => document.getElementById("s6-btn-" + k).classList.toggle("seg-active", s6Mode === k));
-    const el = document.getElementById("s6-body");
-    const rows = s6Sets[s6Mode];
-    const sumInc = rows.reduce((a, b) => a + b.inc, 0);
-    const sumExp = rows.reduce((a, b) => a + b.exp, 0);
-    if (!sumInc && !sumExp) {
-      el.innerHTML = `<div class="mcp-empty-box"><span>近六个月暂无收入或支出记录。记一笔后此处自动呈现 BI 趋势图。</span><span class="hu-badge">无收支</span></div>`;
-      return;
-    }
-    const net = sumInc - sumExp;
-    const maxV = Math.max(100, ...rows.flatMap((d) => [d.inc, d.exp, Math.abs(d.inc - d.exp)])) * 1.15;
-    const W = 680, H = 186, pL = 52, pR = 16, pT = 14, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
-    const step = pw / rows.length, bw = Math.min(20, step * 0.24);
-    const grid = [0, 0.5, 1].map((r) => {
-      const y = pT + ph * (1 - r);
-      return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3" />
-              <text x="${pL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--faint)">${Math.round(maxV * r)}</text>`;
-    }).join("");
-    const line = rows.map((d, i) => `${pL + step * i + step / 2},${pT + ph - (Math.max(0, d.inc - d.exp) / maxV) * ph}`).join(" ");
+    const el = document.getElementById("s6-body"), rows = s6Sets[s6Mode];
+    const sumInc = rows.reduce((a, b) => a + b.inc, 0), sumExp = rows.reduce((a, b) => a + b.exp, 0);
+    if (!sumInc && !sumExp) { el.innerHTML = `<div class="mcp-empty-box"><span>近六个月暂无收入或支出记录。</span><span class="hu-badge">无收支</span></div>`; return; }
+    const net = sumInc - sumExp, maxV = Math.max(100, ...rows.flatMap((d) => [d.inc, d.exp])) * 1.15;
+    const W = 680, H = 182, pL = 52, pR = 16, pT = 14, pB = 26, pw = W - pL - pR, ph = H - pT - pB, step = pw / rows.length, bw = Math.min(20, step * 0.24);
+    const grid = [0, 0.5, 1].map((r) => `<line x1="${pL}" y1="${pT + ph * (1 - r)}" x2="${W - pR}" y2="${pT + ph * (1 - r)}" stroke="var(--line)" stroke-dasharray="3 3" /><text x="${pL - 8}" y="${pT + ph * (1 - r) + 4}" text-anchor="end" font-size="10" fill="var(--faint)">${Math.round(maxV * r)}</text>`).join("");
     const bars = rows.map((d, i) => {
-      const cx = pL + step * i + step / 2;
-      const hi = (d.inc / maxV) * ph, he = (d.exp / maxV) * ph;
-      return `<g class="s6-bar" data-idx="${i}" style="cursor:pointer;">
-        <rect x="${cx - bw - 2}" y="${pT + ph - Math.max(2, hi)}" width="${bw}" height="${Math.max(2, hi)}" rx="4" fill="var(--success-text)" opacity="${d.inc ? 0.9 : 0.14}" />
-        <rect x="${cx + 2}" y="${pT + ph - Math.max(2, he)}" width="${bw}" height="${Math.max(2, he)}" rx="4" fill="var(--danger-text)" opacity="${d.exp ? 0.9 : 0.14}" />
-        <text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="11" fill="var(--muted)">${d.m}</text>
-      </g>`;
+      const cx = pL + step * i + step / 2, hi = (d.inc / maxV) * ph, he = (d.exp / maxV) * ph;
+      return `<g class="s6-bar" data-idx="${i}" style="cursor:pointer;"><rect x="${cx - bw - 2}" y="${pT + ph - Math.max(2, hi)}" width="${bw}" height="${Math.max(2, hi)}" rx="4" fill="var(--success-text)" opacity="${d.inc ? 0.9 : 0.14}" /><rect x="${cx + 2}" y="${pT + ph - Math.max(2, he)}" width="${bw}" height="${Math.max(2, he)}" rx="4" fill="var(--danger-text)" opacity="${d.exp ? 0.9 : 0.14}" /><text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="11" fill="var(--muted)">${d.m}</text></g>`;
     }).join("");
     el.innerHTML = `
       <div class="kpi-grid">
@@ -1703,62 +1665,314 @@
         <div class="kpi-box"><div class="kpi-k">近六个月总支出</div><div class="kpi-v" style="color:var(--danger-text)">${fmtCny(sumExp)}</div></div>
         <div class="kpi-box"><div class="kpi-k">期间净结余</div><div class="kpi-v" style="color:${net > 0 ? "var(--success-text)" : net < 0 ? "var(--danger-text)" : "var(--text)"}">${net < 0 ? "-" : ""}${fmtCny(Math.abs(net))}</div></div>
       </div>
-      <div class="chart-surface">
-        <div style="display:flex; justify-content:flex-end; gap:14px; font-size:11px; color:var(--muted); margin-bottom:4px;">
-          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--success-text);"></span>收入</span>
-          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--danger-text);"></span>支出</span>
-          ${s6Mode === "multi" ? '<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px;border-top:2px dashed var(--accent);"></span>净结余</span>' : ""}
-        </div>
-        <div id="s6-svg-wrap"><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${bars}${s6Mode === "multi" ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3" points="${line}" />` : ""}</svg></div>
-        <div class="chart-tip" id="s6-tip"></div>
-      </div>
-      <button class="bi-disclosure" id="s6-disc" aria-expanded="true">
-        <span>▾ 月度趋势数据 <span class="hu-badge" style="margin-left:6px;">6</span></span>
-        <span class="small muted">收起明细</span>
-      </button>
-      <div class="hu-table-box" id="s6-tbl-wrap" style="margin-top:8px;" role="region" aria-label="月度趋势数据" tabindex="0">
-        <table class="bi-table">
-          <thead><tr><th class="lbl" scope="col">月份</th><th class="num" scope="col">收入</th><th class="num" scope="col">支出</th><th class="num" scope="col">净结余</th></tr></thead>
-          <tbody>
-            ${rows.map((d) => {
-              const n = d.inc - d.exp;
-              return `<tr>
-                <th class="lbl mono" scope="row">${d.m}</th>
-                <td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 收入明细')">${fmtCny(d.inc)}</button></td>
-                <td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 支出明细')">${fmtCny(d.exp)}</button></td>
-                <td class="num" style="color:${n > 0 ? "var(--success-text)" : n < 0 ? "var(--danger-text)" : "var(--muted)"}">${n < 0 ? "-" : ""}${fmtCny(Math.abs(n))}</td>
-              </tr>`;
-            }).join("")}
-          </tbody>
-        </table>
-      </div>
-    `;
-    const svgWrap = document.getElementById("s6-svg-wrap");
-    const tip = document.getElementById("s6-tip");
-    svgWrap.querySelectorAll(".s6-bar").forEach((g) => {
-      const d = rows[Number(g.dataset.idx)];
-      const n = d.inc - d.exp;
-      g.addEventListener("mouseenter", (ev) => {
-        tip.innerHTML = `<strong>${d.m}</strong><div style="color:var(--success-text)">收入：${fmtCny(d.inc)}</div><div style="color:var(--danger-text)">支出：${fmtCny(d.exp)}</div><div class="muted">结余：${n < 0 ? "-" : ""}${fmtCny(Math.abs(n))}</div>`;
-        tip.style.opacity = "1";
-        tip.style.left = Math.max(8, Math.min(svgWrap.clientWidth - 168, ev.offsetX + 10)) + "px";
-        tip.style.top = "10px";
-      });
-      g.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
-      g.addEventListener("click", () => showToast(`下钻打开 ${d.m} 收支明细`));
-    });
+      <div class="chart-surface"><div id="s6-svg-wrap"><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${bars}</svg></div><div class="chart-tip" id="s6-tip"></div></div>
+      <button class="bi-disclosure" id="s6-disc" aria-expanded="true"><span>▾ 月度趋势数据 <span class="hu-badge" style="margin-left:6px;">6</span></span><span class="small muted">收起明细</span></button>
+      <div class="hu-table-box" id="s6-tbl-wrap" style="margin-top:8px;"><table class="bi-table"><thead><tr><th class="lbl">月份</th><th class="num">收入</th><th class="num">支出</th><th class="num">净结余</th></tr></thead><tbody>${rows.map((d) => { const n = d.inc - d.exp; return `<tr><th class="lbl mono" scope="row">${d.m}</th><td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 收入')">${fmtCny(d.inc)}</button></td><td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 支出')">${fmtCny(d.exp)}</button></td><td class="num" style="color:${n > 0 ? "var(--success-text)" : n < 0 ? "var(--danger-text)" : "var(--muted)"}">${n < 0 ? "-" : ""}${fmtCny(Math.abs(n))}</td></tr>`; }).join("")}</tbody></table></div>`;
     document.getElementById("s6-disc").addEventListener("click", (e) => {
-      const w = document.getElementById("s6-tbl-wrap");
-      const open = w.style.display !== "none";
-      w.style.display = open ? "none" : "block";
-      e.currentTarget.setAttribute("aria-expanded", String(!open));
-      e.currentTarget.lastElementChild.textContent = open ? "展开明细" : "收起明细";
+      const w = document.getElementById("s6-tbl-wrap"), open = w.style.display !== "none";
+      w.style.display = open ? "none" : "block"; e.currentTarget.lastElementChild.textContent = open ? "展开明细" : "收起明细";
     });
   }
   document.getElementById("s6-btn-single").addEventListener("click", () => { s6Mode = "single"; renderS6(); });
   document.getElementById("s6-btn-multi").addEventListener("click", () => { s6Mode = "multi"; renderS6(); });
   document.getElementById("s6-btn-empty").addEventListener("click", () => { s6Mode = "empty"; renderS6(); });
   renderS6();
+
+  // ===== S9 INTERACTIVE WECHAT / ALIPAY BILL IMPORT WIZARD =====
+  const impSamples = {
+    "wechat-csv": {
+      fileName: "微信支付账单(20261201-20261225).csv", source: "wechat", sourceLabel: "微信账单 (CSV / XLSX)", encoding: "UTF-8 (去 BOM)", size: "48 KB",
+      rows: [
+        { id: "w1", line: 18, title: "瑞幸咖啡 · 美式", date: "2026-12-25 08:42:10", kind: "支出", amount: -16.90, srcAcc: "零钱", mappedAcc: "微信支付宝", state: "ready", note: "正常解析（已剥离 ¥）", checked: true },
+        { id: "w2", line: 19, title: "滴滴出行 · 快车", date: "2026-12-25 09:15:02", kind: "支出", amount: -10.90, srcAcc: "零钱", mappedAcc: "微信支付宝", state: "duplicate", note: "疑似重复：同日同金额已有「打车到广数所」", checked: false },
+        { id: "w3", line: 20, title: "转入零钱通", date: "2026-12-24 20:10:00", kind: "转账", amount: 500.00, srcAcc: "招商银行储蓄卡(1234)", mappedAcc: null, state: "pending", note: "中性交易已自动识别为转账 · 请映射「招商银行储蓄卡(1234)」", checked: false },
+        { id: "w4", line: 21, title: "商户退款 · 京东自营", date: "2026-12-23 14:20:31", kind: "收入", amount: 89.00, srcAcc: "零钱", mappedAcc: "微信支付宝", state: "ready", note: "「已全额退款」自动转为退款入账", checked: true },
+      ]
+    },
+    "alipay-gbk": {
+      fileName: "alipay_record_20261225_1012.csv", source: "alipay", sourceLabel: "支付宝账单 (CSV / XLSX)", encoding: "GB18030 (旧版 16 列)", size: "62 KB",
+      rows: [
+        { id: "a1", line: 6, title: "盒马鲜生 · 每日蔬果", date: "2026-12-24 18:22:00", kind: "支出", amount: -68.50, srcAcc: "招商银行储蓄卡(1234)&红包", mappedAcc: null, state: "pending", note: "已提取主支付方式「招商银行储蓄卡(1234)」，红包保留在备注", checked: false },
+        { id: "a2", line: 7, title: "花呗自动还款", date: "2026-12-20 09:00:00", kind: "转账", amount: 320.00, srcAcc: "余额宝", mappedAcc: "微信支付宝", state: "ready", note: "「不与收支有关」已识别为还款转账", checked: true },
+        { id: "a3", line: 8, title: "已关闭订单 · 未付款", date: "2026-12-19 11:02:00", kind: "支出", amount: -199.00, srcAcc: "支付宝", mappedAcc: "微信支付宝", state: "skipped", note: "交易状态为「交易关闭」，自动跳过", checked: false },
+      ]
+    },
+    "wechat-xlsx": {
+      fileName: "微信支付账单(20261201-20261225).xlsx", source: "wechat", sourceLabel: "微信账单 (CSV / XLSX)", encoding: "XLSX (ZIP 安全校验通过)", size: "34 KB",
+      rows: [
+        { id: "x1", line: 18, title: "山姆会员商店", date: "2026-12-22 15:40:12", kind: "支出", amount: -258.40, srcAcc: "零钱", mappedAcc: "微信支付宝", state: "ready", note: "XLSX 序列日期已精准还原", checked: true },
+        { id: "x2", line: 19, title: "微信红包收款", date: "2026-12-21 19:08:44", kind: "收入", amount: 88.00, srcAcc: "零钱", mappedAcc: "微信支付宝", state: "ready", note: "正常解析", checked: true },
+      ]
+    }
+  };
+  let impState = { step: 0, selectedSource: "wechat", sampleKey: null, zipErr: false, rows: [], filter: "all", importedCount: 0 };
+
+  window.openImportModal = () => {
+    impState = { step: 0, selectedSource: "wechat", sampleKey: null, zipErr: false, rows: [], filter: "all", importedCount: 0 };
+    document.getElementById("import-modal").classList.add("open");
+    renderImportModal();
+  };
+  window.closeImportModal = () => document.getElementById("import-modal").classList.remove("open");
+  window.pickImpSource = (src) => { impState.selectedSource = src; renderImportModal(); };
+  window.loadImpSample = (key) => {
+    if (key === "zip-err") { impState.sampleKey = null; impState.zipErr = true; renderImportModal(); return; }
+    impState.zipErr = false; impState.sampleKey = key;
+    impState.selectedSource = impSamples[key].source;
+    impState.rows = impSamples[key].rows.map((r) => ({ ...r }));
+    renderImportModal();
+    showToast(`已自动识别：${impSamples[key].sourceLabel} · ${impSamples[key].encoding}`);
+  };
+  window.applyBatchMap = () => {
+    const target = document.getElementById("imp-batch-target").value;
+    impState.rows.forEach((r) => {
+      if (r.state === "pending") { r.mappedAcc = target; r.state = "ready"; r.checked = true; r.note = `已批量映射至「${target}」并保存规则`; }
+    });
+    renderImportModal();
+    showToast(`已批量映射并记住规则 → 「${target}」`);
+  };
+  window.toggleImpRow = (id) => {
+    const r = impState.rows.find((x) => x.id === id);
+    if (r && (r.state === "ready" || r.state === "duplicate")) { r.checked = !r.checked; renderImportModal(); }
+  };
+  function renderImportModal() {
+    const body = document.getElementById("imp-body"), foot = document.getElementById("imp-foot");
+    const stepBar = `<div class="imp-steps">
+      <span class="imp-step ${impState.step === 0 ? "active" : impState.step > 0 ? "done" : ""}">1. 选择账单</span>
+      <span class="muted">›</span>
+      <span class="imp-step ${impState.step === 1 ? "active" : impState.step > 1 ? "done" : ""}">2. 核对与批量映射</span>
+      <span class="muted">›</span>
+      <span class="imp-step ${impState.step === 2 ? "active" : ""}">3. 导入结果</span>
+    </div>`;
+
+    if (impState.step === 0) {
+      const sample = impState.sampleKey ? impSamples[impState.sampleKey] : null;
+      body.innerHTML = `${stepBar}
+        <div class="imp-sources">
+          <button class="imp-src-card ${impState.selectedSource === "wechat" ? "active" : ""}" onclick="pickImpSource('wechat')"><strong>微信账单</strong><span>CSV (UTF-8) / XLSX</span></button>
+          <button class="imp-src-card ${impState.selectedSource === "alipay" ? "active" : ""}" onclick="pickImpSource('alipay')"><strong>支付宝账单</strong><span>新版/旧版 CSV &amp; XLSX</span></button>
+          <button class="imp-src-card ${impState.selectedSource === "jd" ? "active" : ""}" onclick="pickImpSource('jd')"><strong>京东金融</strong><span>GB18030 / UTF-8 CSV</span></button>
+          <button class="imp-src-card ${impState.selectedSource === "csv" ? "active" : ""}" onclick="pickImpSource('csv')"><strong>通用 / 银行 CSV</strong><span>自动表头 / 自定义列映射</span></button>
+        </div>
+        <div class="imp-dropzone ${sample ? "has-file" : ""}">
+          ${sample
+            ? `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:center;">
+                 <span class="hu-badge hu-badge-success"><span class="dot"></span>已自动识别：${sample.sourceLabel}</span>
+                 <span class="hu-badge">${sample.encoding}</span>
+                 <span class="hu-badge">${sample.size}</span>
+               </div>
+               <div class="mono" style="font-weight:500;">📄 ${sample.fileName}</div>`
+            : `<div style="font-weight:500;">将微信、支付宝、京东或银行账单（.csv / .xlsx）拖到此处</div>
+               <div class="small muted">系统自动通过文件魔数与表头识别来源及 UTF-8 / GB18030 编码，无需手工转换</div>`}
+          <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+            <button class="hu-btn hu-btn-sm" onclick="loadImpSample('wechat-csv')">体验：微信 UTF-8 CSV</button>
+            <button class="hu-btn hu-btn-sm" onclick="loadImpSample('wechat-xlsx')">体验：微信 XLSX</button>
+            <button class="hu-btn hu-btn-sm" onclick="loadImpSample('alipay-gbk')">体验：支付宝旧版 GB18030 CSV</button>
+            <button class="hu-btn hu-btn-sm" onclick="loadImpSample('zip-err')">体验：误传加密 ZIP 引导</button>
+          </div>
+        </div>
+        ${impState.zipErr ? `<div style="padding:10px 12px; border-radius:9px; background:var(--warning-bg); color:var(--warning-text); font-size:12px;">⚠ 检测到 ZIP 压缩包：微信或支付宝邮件发送的账单压缩包通常受 <strong>6 位密码</strong> 保护，请先在本地解压出其中的 <code>.csv</code> 或 <code>.xlsx</code> 文件再导入。</div>` : ""}
+        <details class="imp-guide">
+          <summary><span>📖 如何导出微信 / 支付宝账单？</span><span class="small muted">点击展开 ▾</span></summary>
+          <div class="small muted" style="display:flex; flex-direction:column; gap:5px;">
+            <div><strong>微信支付</strong>：我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账（邮件收到加密 ZIP，用微信发送的 6 位密码解压出 <code>.xlsx</code> 或 <code>.csv</code>）。</div>
+            <div><strong>支付宝</strong>：我的 → 账单 → 右上角「⋯」→ 开具交易流水证明 → 用于个人对账（解压出 <code>.csv</code>，Huhu 原生兼容 GB18030/GBK 与新旧版 12/16 列表头）。</div>
+            <div style="margin-top:4px;"><button class="hu-btn hu-btn-sm" onclick="showToast('已下载通用标准 CSV 示例模板（含 UTF-8 BOM）')">⬇ 下载通用标准 CSV 模板</button></div>
+          </div>
+        </details>`;
+      foot.innerHTML = `<span class="small muted">导入前可完整核对与去重，不会直接写入账本</span>
+        <div style="display:flex; gap:8px;">
+          <button class="hu-btn" onclick="closeImportModal()">取消</button>
+          <button class="hu-btn hu-btn-primary" ${sample ? "" : "disabled"} onclick="impState.step=1; renderImportModal();">预览账单 →</button>
+        </div>`;
+      return;
+    }
+
+    if (impState.step === 1) {
+      const counts = { all: impState.rows.length, ready: 0, pending: 0, duplicate: 0, skipped: 0 };
+      impState.rows.forEach((r) => { if (counts[r.state] !== undefined) counts[r.state]++; });
+      const pendingList = impState.rows.filter((r) => r.state === "pending");
+      const visible = impState.filter === "all" ? impState.rows : impState.rows.filter((r) => r.state === impState.filter);
+      const checkedCount = impState.rows.filter((r) => r.checked).length;
+      body.innerHTML = `${stepBar}
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          ${[["all", `全部 (${counts.all})`], ["ready", `可导入 (${counts.ready})`], ["pending", `待处理 (${counts.pending})`], ["duplicate", `疑似重复 (${counts.duplicate})`], ["skipped", `已跳过 (${counts.skipped})`]].map(([k, l]) => `<button class="hu-btn hu-btn-sm ${impState.filter === k ? "seg-active" : ""}" onclick="impState.filter='${k}'; renderImportModal();">${l}</button>`).join("")}
+        </div>
+        ${pendingList.length ? `<div class="imp-batch-bar">
+          <div><strong>快捷批量映射未匹配账户</strong>：检测到来源账户 <code>${pendingList[0].srcAcc}</code></div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <select id="imp-batch-target" class="hu-select" style="width:140px; height:28px; font-size:12px;"><option value="微信支付宝">微信支付宝</option><option value="卡">卡（银行账户）</option></select>
+            <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="applyBatchMap()">一键映射并记住</button>
+          </div>
+        </div>` : ""}
+        <div class="hu-table-box">
+          <table class="hu-table">
+            <thead><tr><th style="width:36px;">选</th><th>来源行 / 事项</th><th>交易时间</th><th>类型</th><th>账户</th><th style="text-align:right;">金额</th><th>解析状态</th></tr></thead>
+            <tbody>
+              ${visible.map((r) => `<tr>
+                <td><input type="checkbox" ${r.checked ? "checked" : ""} ${r.state === "ready" || r.state === "duplicate" ? "" : "disabled"} onchange="toggleImpRow('${r.id}')" /></td>
+                <td><div><strong>${r.title}</strong></div><div class="small muted">第 ${r.line} 行 · ${r.srcAcc}</div></td>
+                <td class="mono small muted">${r.date}</td>
+                <td><span class="hu-badge">${r.kind}</span></td>
+                <td>${r.mappedAcc ? r.mappedAcc : '<span class="hu-badge hu-badge-warn">待映射</span>'}</td>
+                <td class="tabular" style="text-align:right; font-weight:500;">CNY ${r.amount.toFixed(2)}</td>
+                <td><span class="hu-badge ${r.state === "ready" ? "hu-badge-success" : r.state === "pending" ? "hu-badge-warn" : r.state === "duplicate" ? "hu-badge-danger" : ""}">${{ ready: "可导入", pending: "待处理", duplicate: "疑似重复", skipped: "已跳过" }[r.state]}</span><div class="small muted" style="margin-top:2px;">${r.note}</div></td>
+              </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>`;
+      foot.innerHTML = `<button class="hu-btn" onclick="impState.step=0; renderImportModal();">← 更换文件</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="small muted">已勾选 ${checkedCount} 笔</span>
+          <button class="hu-btn hu-btn-primary" ${checkedCount ? "" : "disabled"} onclick="commitImport()">确认导入 ${checkedCount} 笔流水</button>
+        </div>`;
+      return;
+    }
+
+    body.innerHTML = `${stepBar}
+      <div style="padding:26px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <span class="hu-badge hu-badge-success" style="font-size:12px; padding:4px 12px;">✓ 导入完成</span>
+        <div style="font-size:15px; font-weight:600;">已成功导入 ${impState.importedCount} 笔账单流水至「个人账户」</div>
+        <div class="small muted">外部交易单号已写入幂等索引，再次导入同一份账单将自动识别为「已导入」避免重复入账。</div>
+      </div>`;
+    foot.innerHTML = `<span></span><button class="hu-btn hu-btn-primary" onclick="closeImportModal()">完成并查看流水</button>`;
+  }
+  window.commitImport = () => {
+    const picked = impState.rows.filter((r) => r.checked);
+    const srcLabel = impSamples[impState.sampleKey].source === "wechat" ? "微信导入" : "支付宝导入";
+    picked.forEach((r) => {
+      ledgerRecords.unshift({ title: r.title, date: r.date.slice(0, 10), kind: r.kind, account: r.mappedAcc || "微信支付宝", source: srcLabel, amount: r.amount });
+    });
+    impState.importedCount = picked.length;
+    impState.step = 2;
+    renderLedgerRecords();
+    renderImportModal();
+    showToast(`已成功导入 ${picked.length} 笔流水`);
+  };
+
+  // ===== MODULE E: SSH SIDEBAR REDESIGN (S10) =====
+  const sshGroups = [
+    { id: "prod", name: "生产环境", open: true },
+    { id: "ungrouped", name: "未分组", open: true },
+  ];
+  const sshHosts = [
+    { id: "h1", name: "172.16.105.8", host: "172.16.105.8", user: "root", port: 22, group: "ungrouped", state: "idle", fp: "SHA256:50gf9LIHceSVpjXjlgM/LS6pgPYQXt..." },
+    { id: "h2", name: "生产跳板机", host: "10.20.8.12", user: "ops", port: 2222, group: "prod", state: "on", fp: "SHA256:9xK2mPqR8vT1bN4cL7wF0zJ3hD..." },
+    { id: "h3", name: "日志归档节点", host: "10.20.8.45", user: "ubuntu", port: 22, group: "prod", state: "idle", fp: "SHA256:3aB8cD2eF9gH1iJ5kL7mN0pQ4r..." },
+  ];
+  let sshSelectedId = "h1", sshBugDemo = false, sshQuery = "";
+  window.setSshBugDemo = (v) => {
+    sshBugDemo = v;
+    document.getElementById("ssh-mode-fixed").classList.toggle("seg-active", !v);
+    document.getElementById("ssh-mode-bug").classList.toggle("seg-active", v);
+    renderSsh();
+  };
+  window.selectSshHost = (id) => { sshSelectedId = id; renderSsh(); };
+  window.toggleSshGroup = (gid) => {
+    const g = sshGroups.find((x) => x.id === gid);
+    if (g) { g.open = !g.open; renderSsh(); }
+  };
+  window.toggleSshConnect = (id) => {
+    const h = sshHosts.find((x) => x.id === id);
+    if (!h) return;
+    if (h.state === "on") { h.state = "idle"; renderSsh(); showToast(`已断开 ${h.name}`); return; }
+    h.state = "busy"; renderSsh(); showToast(`正在连接 ${h.user}@${h.host}:${h.port}…`);
+    setTimeout(() => { h.state = "on"; renderSsh(); showToast(`已连接 ${h.name}`); }, 800);
+  };
+  document.getElementById("ssh-search").addEventListener("input", (e) => { sshQuery = e.target.value.trim().toLowerCase(); renderSsh(); });
+
+  function sshSubLabel(h) {
+    // Smart deduplication: never repeat raw IP twice!
+    if (h.name === h.host) return `${h.user}@${h.host}:${h.port}`;
+    return h.port === 22 ? `${h.user}@${h.host}` : `${h.user}@${h.host}:${h.port}`;
+  }
+  function renderSsh() {
+    const tree = document.getElementById("ssh-tree-area");
+    const connected = sshHosts.filter((h) => h.state === "on");
+    if (sshBugDemo) {
+      tree.innerHTML = `<div class="ssh-bug-tree">
+        <div class="ssh-sec-kicker"><span>主机目录（⚠ 原截图缺陷对照）</span></div>
+        <div class="small muted" style="padding:4px 8px;">⏱ 最近</div>
+        <div class="ssh-bug-row">
+          <div class="ssh-bug-pill"><span style="width:7px;height:7px;border-radius:50%;background:var(--line-strong);"></span><div><div style="font-size:12px;font-weight:500;">172.16.105.8</div><div style="font-size:11px;color:var(--muted);">172.16.105.8</div></div></div>
+          <span class="ssh-bug-slot">▷</span>
+        </div>
+        <div class="ssh-bug-grp"><span>⌄ 未分组（展开误亮红底！）</span><span>1</span></div>
+        <div class="ssh-bug-row">
+          <div class="ssh-bug-pill"><span style="width:7px;height:7px;border-radius:50%;background:var(--line-strong);"></span><div><div style="font-size:12px;font-weight:500;">172.16.105.8</div><div style="font-size:11px;color:var(--muted);">172.16.105.8</div></div></div>
+          <span class="ssh-bug-slot" title="隐藏按钮仍占 28px 造成锯齿缺口"></span>
+        </div>
+        <div class="small muted" style="padding:10px 8px; line-height:1.5;">问题汇总：① <code>未分组</code> 展开触发全局选中红底；② 同一主机两处同时高亮；③ 右侧隐藏按钮占位导致 28px 锯齿缺口；④ 重复显示两行相同 IP。</div>
+      </div>`;
+    } else {
+      const filtered = sshHosts.filter((h) => !sshQuery || `${h.name} ${h.host} ${h.user}`.toLowerCase().includes(sshQuery));
+      const hostRowHtml = (h) => `
+        <div class="ssh-host-row ${h.id === sshSelectedId ? "selected" : ""}" data-state="${h.state}">
+          <button class="ssh-host-main-btn" onclick="selectSshHost('${h.id}')">
+            <span class="ssh-host-icon" aria-hidden="true">
+              ${h.state === "on"
+                ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>`
+                : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>`}
+              <span class="ssh-status-badge ${h.state}"></span>
+            </span>
+            <span class="ssh-host-text">
+              <span class="ssh-host-name">${h.name}</span>
+              <span class="ssh-host-sub">${sshSubLabel(h)}</span>
+            </span>
+          </button>
+          <div class="ssh-host-actions">
+            <button class="hu-icon-btn" title="${h.state === "on" ? "断开连接" : "一键连接"}" onclick="event.stopPropagation(); toggleSshConnect('${h.id}')">${h.state === "on" ? "■" : "▶"}</button>
+            <button class="hu-icon-btn" title="更多操作" onclick="event.stopPropagation(); showToast('${h.name}：连接 / 编辑 / 复制 / 删除')">⋯</button>
+          </div>
+        </div>`;
+
+      tree.innerHTML = `
+        ${connected.length && !sshQuery ? `<div class="ssh-sec-kicker"><span>已连接</span><span class="hu-badge hu-badge-success">${connected.length}</span></div>
+          <div style="display:flex; flex-direction:column; gap:2px; margin-bottom:6px;">${connected.map(hostRowHtml).join("")}</div>` : ""}
+        <div class="ssh-sec-kicker"><span>主机目录</span><span>${filtered.length} 台</span></div>
+        ${sshGroups.map((g) => {
+          const members = filtered.filter((h) => h.group === g.id);
+          if (!members.length) return "";
+          const open = Boolean(sshQuery) || g.open;
+          return `<div class="ssh-group-wrap">
+            <button class="ssh-group-toggle" aria-expanded="${open}" onclick="toggleSshGroup('${g.id}')">
+              <svg class="ssh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="flex-shrink:0;">${open ? '<path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>' : '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>'}</svg>
+              <span>${g.name}</span>
+              <span class="ssh-grp-count">${members.length}</span>
+            </button>
+            <div class="ssh-fold ${open ? "open" : ""}">
+              <div class="ssh-fold-inner">
+                <div class="ssh-group-children">${members.map(hostRowHtml).join("")}</div>
+              </div>
+            </div>
+          </div>`;
+        }).join("") || `<div class="mcp-empty-box" style="margin-top:8px;"><span>没有匹配的主机</span></div>`}
+      `;
+    }
+
+    // Update Overview & Single-line Footer
+    const cur = sshHosts.find((h) => h.id === sshSelectedId) || sshHosts[0];
+    document.getElementById("ssh-ov-title").textContent = cur.name;
+    const stMap = { idle: ["未连接", "hu-badge"], busy: ["连接中…", "hu-badge hu-badge-warn"], on: ["已连接", "hu-badge hu-badge-success"] };
+    const stEl = document.getElementById("ssh-ov-state");
+    stEl.textContent = stMap[cur.state][0]; stEl.className = stMap[cur.state][1];
+    document.getElementById("ssh-ov-endpoint").textContent = `🌐 ${cur.user}@${cur.host}:${cur.port}`;
+    document.getElementById("ssh-ov-connect").textContent = cur.state === "on" ? "■ 断开" : cur.state === "busy" ? "连接中…" : "▷ 连接";
+    document.getElementById("ssh-route-target").textContent = cur.name;
+    document.getElementById("ssh-route-ep").textContent = `${cur.user}@${cur.host}:${cur.port}`;
+    document.getElementById("ssh-ov-kv").innerHTML = `
+      <dt>地址</dt><dd class="mono">${cur.host}</dd>
+      <dt>端口</dt><dd class="tabular">${cur.port}</dd>
+      <dt>用户名</dt><dd class="mono">${cur.user}</dd>
+      <dt>已保存指纹</dt><dd class="mono small">${cur.fp}</dd>
+      <dt>分组</dt><dd>${cur.group === "prod" ? "生产环境" : "未分组"}</dd>`;
+    document.getElementById("ssh-host-picker").innerHTML = sshHosts.map((h) => `<option value="${h.id}" ${h.id === cur.id ? "selected" : ""}>${h.name}</option>`).join("");
+    document.getElementById("ssh-foot-status").innerHTML = `
+      <span style="display:inline-flex; align-items:center; gap:5px;"><span class="status-dot"></span><span>${connected.length} 连接 · ${sshHosts.length} 主机</span></span>
+      <button class="hu-btn hu-btn-ghost hu-btn-sm" style="min-height:20px; padding:0 5px; font-size:11px;" onclick="showToast('打开传输中心')">传输中心</button>`;
+  }
+  document.getElementById("ssh-host-picker").addEventListener("change", (e) => selectSshHost(e.target.value));
+  renderSsh();
 </script>
 </body>
 </html>
