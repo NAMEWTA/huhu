@@ -1,6 +1,6 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { useDiscoveredCapabilities, useHasCapability } from "@huhu/workbench";
+import { useDiscoveredCapabilities } from "@huhu/workbench";
 import {
   useCrossfadePaneActive,
   useTextCopy,
@@ -17,14 +17,12 @@ import {
   ARCHIVE_ROOT,
   isKnowledgeWikiPath,
   type EventPayload,
-  type KnowledgeRef,
   type Settings,
 } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
   onOpenRequest,
-  takeAutomationSource,
   takeOpenRequest,
   useCapability,
   useEngine,
@@ -32,7 +30,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { BookOpen, Brain, FileText, Folder, PanelRight, Plus } from "lucide-react";
+import { FileText, Folder, PanelRight, Plus } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -71,8 +69,8 @@ import {
 } from "./NotesModuleExplorer.js";
 import { docNameOf } from "./comments/commentAdapter.js";
 import type { InspectorTab } from "./NoteInspector.js";
-import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
-import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
+import { inspectorViewAssets } from "./knowledge-view-assets.js";
+import { useNotesSecondaryViews } from "./useNotesSecondaryViews.js";
 import { ArchivesHome } from "./archives/ArchivesHome.js";
 import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
 import { ArchiveRecordView } from "./archives/ArchiveRecordView.js";
@@ -80,12 +78,6 @@ import { validateName } from "../shared/templates.js";
 import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
 import { noteTemplateInput } from "@huhu/contracts";
-import type { RememberDraft } from "./KnowledgeMemory.js";
-import { usePendingMemories } from "./pending-memories.js";
-import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
-import type { WikiPages } from "../shared/wiki.js";
-import { VaultTextIndex } from "./VaultTextIndex.js";
-import { KnowledgeJobs } from "./KnowledgeJobs.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 
@@ -155,60 +147,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const documentTabId = useId();
   const notesRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [knowledgeView, commitKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
-  const featureScope = JSON.stringify([vaultId, engine.connectionGeneration, active, paneActive]);
-  const routeIntent = useNotesFeatureIntent(featureScope, setError);
-  const documentFeatureScope = JSON.stringify([featureScope, selected, knowledgeView]);
-  const inspectorIntent = useNotesFeatureIntent(featureScope, setError);
-  const rememberIntent = useNotesFeatureIntent(documentFeatureScope, setError);
-  const setKnowledgeView = useCallback(
-    (view: typeof knowledgeView) => {
-      // A user requesting the file view while a cold wiki/memory view loads wins.
-      inspectorIntent.cancel();
-      routeIntent.run(view === "files" ? null : view === "wiki" ? wikiViewAssets : memoryViewAssets, () =>
-        commitKnowledgeView(view),
-      );
-    },
-    [inspectorIntent, routeIntent],
-  );
-  const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
-  if (!visitedViews.has(knowledgeView)) setVisitedViews(new Set([...visitedViews, knowledgeView]));
-  const [wikiPage, setWikiPage] = useState<string | null>(null);
-  const [wikiProject, setWikiProject] = useState("");
-  const configureGranted = useHasCapability("knowledge.sources.configure");
-  const writable = engine.endpoint.host.kind === "desktop" && configureGranted;
-  const reviewGranted = useHasCapability("memory.review");
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
-  const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
-  const pendingMemories = usePendingMemories(canReview && knowledgeView === "memory");
-  const wikiBadges = useCapability<WikiPages>(
-    "wiki.pages",
-    wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {},
-  );
-  const wikiNeedsAttention = wikiBadges.error
-    ? 0
-    : (wikiBadges.data?.pages.filter(
-        (page) =>
-          ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) &&
-          (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0),
-      ).length ?? 0);
-  const [rememberDraft, commitRememberDraft] = useState<RememberDraft | null>(null);
-  const setRememberDraft = (draft: RememberDraft | null) => {
-    rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
-  };
-  const [rememberPending, setRememberPending] = useState(false);
+  const secondaryViews = useNotesSecondaryViews(engine, active, paneActive, selected, setError);
+  const {
+    knowledgeView, setKnowledgeView, inspectorIntent, writable, vault, rememberPending,
+    setSearchRequest, setMemoryRef, setWikiPage, setWikiProject, views,
+  } = secondaryViews;
   const [historyGeneration, invalidateHistory] = useReducer((n: number) => n + 1, 0);
-  const [rememberError, setRememberError] = useState("");
-  const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
   const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
   const completeSourceLocation = useCallback(() => setSourceLocation(undefined), []);
-  const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
-  const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
-  useEffect(() => {
-    if (!active) return;
-    const source = takeAutomationSource(engine, "notes");
-    if (source) setKnowledgeView(source.source.object.kind === "wiki" ? "wiki" : "memory");
-  }, [active, engine]);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
       invalidateHistory();
@@ -411,30 +357,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     setHasSourceSelection(false);
   }, [editorPort, selected, knowledgeView]);
   const updateSourceSelection = () => setHasSourceSelection(!!editorPort?.getSourceSelection()?.quote.trim());
-  const rememberFromEditor = async () => {
-    setRememberError("");
-    const selection = editorPort?.getSourceSelection();
-    const text = selection?.quote.trim();
-    if (!text || !selection || !selected) {
-      setRememberDraft({ text: "" });
-      return;
-    }
-    setRememberPending(true);
-    try {
-      if (!(await flushForComments())) {
-        setRememberError("请先处理笔记的保存问题，再记住所选内容。");
-        return;
-      }
-      const current = activeTabRef.current;
-      if (vaultRef.current === vaultId && current && tabFilePath(current) === selected) {
-        setRememberDraft({ text, sourcePath: selected, selection });
-      }
-    } catch (failure) {
-      setRememberError(failure instanceof Error ? failure.message : String(failure));
-    } finally {
-      setRememberPending(false);
-    }
-  };
+  const rememberFromEditor = () =>
+    secondaryViews.rememberFromEditor({ editorPort, flushForComments, activeTabRef, vaultRef });
   const explorerSearch = useNotesExplorerSearch(explorerFilters, explorerLists, shell.sidebar.context);
   const { indexEntries, fileRefs } = explorerSearch;
   const current = (every.data ?? []).find((x) => x.path === selected) ?? null;
@@ -740,10 +664,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     </Button>
   );
   const NoteInspector = inspectorViewAssets.peek()?.NoteInspector;
-  const KnowledgeWiki = wikiViewAssets.peek()?.KnowledgeWiki;
-  const memoryViews = memoryViewAssets.peek();
-  const KnowledgeMemoryPanel = memoryViews?.KnowledgeMemoryPanel;
-  const RememberMemory = memoryViews?.RememberMemory;
+  const availableViews = secondaryViews.availableViews();
+  const secondaryStatus = secondaryViews.renderStatus(onNavigate);
   const detail =
     NoteInspector && visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
       <NoteInspector
@@ -785,10 +707,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     engine,
     feedback,
   }, { tab, allowCreate, menu, locale, calendarWeekStart: settings.data?.dateTime.weekStartsOn ?? 1 });
-  const views = [
-    { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
-    { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
-  ] as const;
   function chooseView(view: typeof knowledgeView) {
     cancelPendingArchive();
     setKnowledgeView(view);
@@ -841,25 +759,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
           hasSourceSelection={hasSourceSelection}
           onRemember={() => void rememberFromEditor()}
         />
-        {visitedViews.size > 1 && (
-          <div className="notes-kn-head" hidden={knowledgeView === "files"}>
-            <div className="notes-kn-head-actions">
-              <VaultTextIndex key={vaultId} />
-            </div>
-            {knowledgeView !== "files" && writable && (
-              <KnowledgeJobs
-                writable={vault.data?.readOnly === false}
-                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
-              />
-            )}
-          </div>
-        )}
-        {rememberError && knowledgeView === "files" && (
-          <p role="alert" className="hu-field-error">
-            {rememberError}
-          </p>
-        )}
-        {writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />}
+        {secondaryStatus.header}
+        {secondaryStatus.rememberError}
+        {secondaryStatus.restoreNotice}
         {error ? (
           <div role="alert" className="hu-field-error">
             {error}
@@ -1060,65 +962,12 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                 </div>
               ),
             },
-            ...(KnowledgeWiki && visitedViews.has("wiki")
-              ? [
-                  {
-                    key: "wiki",
-                    node: (
-                      <KnowledgeWiki
-                        writable={writable && vault.data?.readOnly === false}
-                        selectedFile={selected}
-                        pageId={wikiPage}
-                        select={setWikiPage}
-                        project={wikiProject}
-                        setProject={setWikiProject}
-                        open={openKnowledgePath}
-                        {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            ...(KnowledgeMemoryPanel && visitedViews.has("memory")
-              ? [
-                  {
-                    key: "memory",
-                    node: (
-                      <KnowledgeMemoryPanel
-                        key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
-                        sourceAction={manageKnowledgeSource}
-                        writable={writable && vault.data?.readOnly === false}
-                        canReview={canReview}
-                        pendingCount={pendingMemories}
-                        selection={memoryRef}
-                        searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
-                        select={setMemoryRef}
-                        remember={() => setRememberDraft({ text: "" })}
-                        open={openKnowledgePath}
-                        {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
-                      />
-                    ),
-                  },
-                ]
-              : []),
+            ...secondaryViews.renderPanes(availableViews, { openKnowledgePath, manageKnowledgeSource, onNavigate }),
           ]}
         />
       </div>
       {renderDocumentImageOverlay(openNote, openLinked)}
-      {RememberMemory && rememberDraft && (
-        <RememberMemory
-          draft={rememberDraft}
-          close={() => setRememberDraft(null)}
-          saved={(ref) => {
-            setRememberDraft(null);
-            setSearchRequest(undefined);
-            resetMemoryPanel();
-            setMemoryRef(ref);
-            setKnowledgeView("memory");
-            void refresh();
-          }}
-        />
-      )}
+      {secondaryViews.renderRememberDialog(availableViews, refresh)}
       <NoteContextMenu
         menu={menu}
         onOpen={openNote}

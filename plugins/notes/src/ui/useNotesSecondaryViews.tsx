@@ -1,0 +1,214 @@
+import type { DocTab, KnowledgeRef } from "@huhu/contracts";
+import type { RichEditorPort } from "@huhu/editor/rich";
+import { takeAutomationSource, useCapability, useHasCapability, type ModuleProps, type useEngine } from "@huhu/workbench";
+import { BookOpen, Brain } from "lucide-react";
+import { useCallback, useEffect, useReducer, useState, type RefObject } from "react";
+import type { WikiPages } from "../shared/wiki.js";
+import type { RememberDraft } from "./KnowledgeMemory.js";
+import { KnowledgeJobs } from "./KnowledgeJobs.js";
+import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
+import { VaultTextIndex } from "./VaultTextIndex.js";
+import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
+import { usePendingMemories } from "./pending-memories.js";
+import { tabFilePath } from "./tabs/docTabs.js";
+import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
+
+type Navigate = ModuleProps["onNavigate"];
+interface RememberSource {
+  editorPort: RichEditorPort | null;
+  flushForComments(): Promise<boolean>;
+  activeTabRef: RefObject<DocTab | null>;
+  vaultRef: RefObject<string>;
+}
+interface SecondaryActions {
+  openKnowledgePath(path: string, quote?: string): void;
+  manageKnowledgeSource(path: string, action: "purposes" | "delete"): void;
+  onNavigate: Navigate;
+}
+
+/** Wiki/memory visit state, lazy intent arbitration and their presentation.
+ * The document/tab/buffer owner remains in NotesModule. */
+export function useNotesSecondaryViews(
+  engine: ReturnType<typeof useEngine>,
+  active: boolean,
+  paneActive: boolean,
+  selected: string | null,
+  setError: (error: string | null) => void,
+) {
+  const vaultId = engine.vaultId;
+  const [knowledgeView, commitKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
+  const featureScope = JSON.stringify([vaultId, engine.connectionGeneration, active, paneActive]);
+  const routeIntent = useNotesFeatureIntent(featureScope, setError);
+  const documentFeatureScope = JSON.stringify([featureScope, selected, knowledgeView]);
+  const inspectorIntent = useNotesFeatureIntent(featureScope, setError);
+  const rememberIntent = useNotesFeatureIntent(documentFeatureScope, setError);
+  const setKnowledgeView = useCallback(
+    (view: typeof knowledgeView) => {
+      // A user requesting the file view while a cold wiki/memory view loads wins.
+      inspectorIntent.cancel();
+      routeIntent.run(view === "files" ? null : view === "wiki" ? wikiViewAssets : memoryViewAssets, () =>
+        commitKnowledgeView(view),
+      );
+    },
+    [inspectorIntent, routeIntent],
+  );
+  const [visitedViews, setVisitedViews] = useState<ReadonlySet<typeof knowledgeView>>(() => new Set(["files"]));
+  if (!visitedViews.has(knowledgeView)) setVisitedViews(new Set([...visitedViews, knowledgeView]));
+  const [wikiPage, setWikiPage] = useState<string | null>(null);
+  const [wikiProject, setWikiProject] = useState("");
+  const configureGranted = useHasCapability("knowledge.sources.configure");
+  const writable = engine.endpoint.host.kind === "desktop" && configureGranted;
+  const reviewGranted = useHasCapability("memory.review");
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
+  const pendingMemories = usePendingMemories(canReview && knowledgeView === "memory");
+  const wikiBadges = useCapability<WikiPages>(
+    "wiki.pages",
+    wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {},
+  );
+  const wikiNeedsAttention = wikiBadges.error
+    ? 0
+    : (wikiBadges.data?.pages.filter(
+        (page) =>
+          ["entity", "topic", "relation", "metric", "open-question"].includes(page.category) &&
+          (page.freshness.state !== "current" || page.gapCount > 0 || page.conflictCount > 0),
+      ).length ?? 0);
+  const [rememberDraft, commitRememberDraft] = useState<RememberDraft | null>(null);
+  const setRememberDraft = (draft: RememberDraft | null) => {
+    rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
+  };
+  const [rememberPending, setRememberPending] = useState(false);
+  const [rememberError, setRememberError] = useState("");
+  const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
+  const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
+  const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
+  useEffect(() => {
+    if (!active) return;
+    const source = takeAutomationSource(engine, "notes");
+    if (source) setKnowledgeView(source.source.object.kind === "wiki" ? "wiki" : "memory");
+  }, [active, engine]);
+  const views = [
+    { id: "wiki", label: "Wiki", icon: BookOpen, count: wikiNeedsAttention },
+    { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
+  ] as const;
+  const rememberFromEditor = async ({ editorPort, flushForComments, activeTabRef, vaultRef }: RememberSource) => {
+    setRememberError("");
+    const selection = editorPort?.getSourceSelection();
+    const text = selection?.quote.trim();
+    if (!text || !selection || !selected) {
+      setRememberDraft({ text: "" });
+      return;
+    }
+    setRememberPending(true);
+    try {
+      if (!(await flushForComments())) {
+        setRememberError("请先处理笔记的保存问题，再记住所选内容。");
+        return;
+      }
+      const current = activeTabRef.current;
+      if (vaultRef.current === vaultId && current && tabFilePath(current) === selected) {
+        setRememberDraft({ text, sourcePath: selected, selection });
+      }
+    } catch (failure) {
+      setRememberError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setRememberPending(false);
+    }
+  };
+  const availableViews = () => {
+    const KnowledgeWiki = wikiViewAssets.peek()?.KnowledgeWiki;
+    const memoryViews = memoryViewAssets.peek();
+    const KnowledgeMemoryPanel = memoryViews?.KnowledgeMemoryPanel;
+    const RememberMemory = memoryViews?.RememberMemory;
+    return { KnowledgeWiki, KnowledgeMemoryPanel, RememberMemory };
+  };
+  type AvailableViews = ReturnType<typeof availableViews>;
+  const renderStatus = (onNavigate: Navigate) => ({
+    header: (visitedViews.size > 1 && (
+          <div className="notes-kn-head" hidden={knowledgeView === "files"}>
+            <div className="notes-kn-head-actions">
+              <VaultTextIndex key={vaultId} />
+            </div>
+            {knowledgeView !== "files" && writable && (
+              <KnowledgeJobs
+                writable={vault.data?.readOnly === false}
+                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+              />
+            )}
+          </div>
+        )),
+    rememberError: (rememberError && knowledgeView === "files" && (
+          <p role="alert" className="hu-field-error">
+            {rememberError}
+          </p>
+        )),
+    restoreNotice: (writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />),
+  });
+  const renderPanes = (
+    { KnowledgeWiki, KnowledgeMemoryPanel }: AvailableViews,
+    { openKnowledgePath, manageKnowledgeSource, onNavigate }: SecondaryActions,
+  ) => [
+            ...(KnowledgeWiki && visitedViews.has("wiki")
+              ? [
+                  {
+                    key: "wiki",
+                    node: (
+                      <KnowledgeWiki
+                        writable={writable && vault.data?.readOnly === false}
+                        selectedFile={selected}
+                        pageId={wikiPage}
+                        select={setWikiPage}
+                        project={wikiProject}
+                        setProject={setWikiProject}
+                        open={openKnowledgePath}
+                        {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+            ...(KnowledgeMemoryPanel && visitedViews.has("memory")
+              ? [
+                  {
+                    key: "memory",
+                    node: (
+                      <KnowledgeMemoryPanel
+                        key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
+                        sourceAction={manageKnowledgeSource}
+                        writable={writable && vault.data?.readOnly === false}
+                        canReview={canReview}
+                        pendingCount={pendingMemories}
+                        selection={memoryRef}
+                        searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
+                        select={setMemoryRef}
+                        remember={() => setRememberDraft({ text: "" })}
+                        open={openKnowledgePath}
+                        {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
+                      />
+                    ),
+                  },
+                ]
+              : []),
+  ];
+  const renderRememberDialog = ({ RememberMemory }: AvailableViews, refresh: () => Promise<unknown>) => (
+    RememberMemory && rememberDraft && (
+        <RememberMemory
+          draft={rememberDraft}
+          close={() => setRememberDraft(null)}
+          saved={(ref) => {
+            setRememberDraft(null);
+            setSearchRequest(undefined);
+            resetMemoryPanel();
+            setMemoryRef(ref);
+            setKnowledgeView("memory");
+            void refresh();
+          }}
+        />
+      )
+  );
+  return {
+    knowledgeView, setKnowledgeView, inspectorIntent, writable, vault, rememberPending,
+    setSearchRequest, setMemoryRef, setWikiPage, setWikiProject, views,
+    rememberFromEditor, availableViews, renderStatus, renderPanes, renderRememberDialog,
+  };
+}
