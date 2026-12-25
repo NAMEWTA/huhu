@@ -49,14 +49,15 @@ type Request = { capability: string; idempotencyKey?: string; intentKey?: string
 function fixture(vaultId: string, state: ForwardRun["state"] = "stopped") {
   const requests: Request[] = [];
   const server = { state, seq: 1, name: rule.name, pending: undefined as Promise<void> | undefined,
-    pendingRules: undefined as Promise<void> | undefined };
+    pendingRules: undefined as Promise<void> | undefined,
+    traffic: undefined as Partial<Pick<ForwardRun, "listener" | "active" | "accepted" | "uploaded" | "downloaded">> | undefined };
   const client = new EngineClient({
     baseUrl: "http://fixture.test", vaultId, host: { kind: "desktop", token: "fixture" },
   }, async (_url, init) => {
     const body = init?.body ? JSON.parse(String(init.body)) as Request : undefined;
     if (!body) return new Response(JSON.stringify({ ok: true, data: [] }));
     requests.push({ ...body, ...(init?.signal && { signal: init.signal }) });
-    const mark = server.seq, snapshot = run(server.state), savedRule = { ...rule, name: server.name };
+    const mark = server.seq, snapshot = { ...run(server.state), ...server.traffic }, savedRule = { ...rule, name: server.name };
     let data: unknown = [];
     if (body.capability === RUNS) {
       const waiting = server.pending;
@@ -272,5 +273,38 @@ test("returning from retained forwarding settings leaves only the actual host vi
   await tick(2500);
   expect(f.runs()).toHaveLength(baseline);
   expect(f.rules()).toHaveLength(ruleBase);
+  f.assertNoWrite();
+});
+
+test("real retained forwarding reads keep precise byte counts until the next authoritative visible snapshot", async () => {
+  const f = fixture("vault-traffic", "running");
+  f.server.traffic = {
+    listener: { device: "local", host: "127.0.0.1", port: 43190 },
+    active: 1, accepted: 1, uploaded: 1536, downloaded: 7,
+  };
+  await draw(f, panel(true));
+  const socket = await hello(f);
+  const row = () => element.querySelector('[data-testid="ssh-forward-rule"]')!;
+  const exact = (direction: "uploaded" | "downloaded") =>
+    row().querySelector(`[data-testid="ssh-forward-${direction}"]`)?.getAttribute("title");
+  expect(row().textContent).toContain("1.5 KB");
+  expect(exact("uploaded")).toBe("1536 B");
+  expect(exact("downloaded")).toBe("7 B");
+  const current = row();
+  await draw(f, panel(false));
+  const before = f.runs().length;
+  f.server.traffic = { ...f.server.traffic, uploaded: 3 * 1024 ** 2, downloaded: 0 };
+  await change(f, socket);
+  await tick(2200);
+  expect(f.runs()).toHaveLength(before);
+  expect(exact("uploaded")).toBe("1536 B");
+  expect(exact("downloaded")).toBe("7 B");
+  await draw(f, panel(true));
+  expect(row()).toBe(current);
+  expect(f.runs().length).toBeGreaterThan(before);
+  expect(row().textContent).toContain("3.0 MB");
+  expect(exact("uploaded")).toBe("3145728 B");
+  expect(exact("downloaded")).toBe("0 B");
+  expect(row().querySelector("[role='status']")?.textContent).toBe("监听中");
   f.assertNoWrite();
 });
