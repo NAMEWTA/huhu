@@ -957,6 +957,86 @@ describe("查询失效", () => {
       }
     }
   });
+  test("Mail 事件只更新受影响同库读取，停放查询标记失效而复活后才读取", async () => {
+    const qc = new QueryClient();
+    const global = queryKey("vault-a", "mail.accounts.list", { includeMailboxSummary: true });
+    const active = queryKey("vault-a", "mail.conversations.list", { accountId: "a" });
+    const parked = queryKey("vault-a", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const otherAccount = queryKey("vault-a", "mail.conversations.list", { accountId: "b" });
+    const otherVault = queryKey("vault-b", "mail.conversations.list", { accountId: "a" });
+    const delivery = queryKey("vault-a", "mail.outbox.list");
+    for (const key of [global, active, parked, otherAccount, otherVault, delivery]) qc.setQueryData(key, "old");
+    const readActive = vi.fn(async () => "new");
+    const readParked = vi.fn(async () => "new");
+    const activeWatch = new QueryObserver(qc, { queryKey: active, staleTime: Infinity, queryFn: readActive });
+    const parkedOptions = { queryKey: parked, staleTime: Infinity, enabled: false, queryFn: readParked };
+    const parkedWatch = new QueryObserver(qc, parkedOptions);
+    const stopActive = activeWatch.subscribe(() => {});
+    const stopParked = parkedWatch.subscribe(() => {});
+    try {
+      await invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-message", id: "a", op: "updated" },
+      });
+      expect(readActive).toHaveBeenCalledTimes(1);
+      expect(qc.getQueryData(active)).toBe("new");
+      expect(readParked).not.toHaveBeenCalled();
+      expect(qc.getQueryState(parked)?.isInvalidated).toBe(true);
+      expect(qc.getQueryState(global)?.isInvalidated).toBe(true);
+      for (const key of [otherAccount, otherVault, delivery]) expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+      parkedWatch.setOptions({ ...parkedOptions, enabled: true });
+      await vi.waitFor(() => expect(qc.getQueryData(parked)).toBe("new"));
+      expect(readParked).toHaveBeenCalledTimes(1);
+      const schedule = queryKey("vault-a", "mail.sync.settings");
+      const otherSchedule = queryKey("vault-b", "mail.sync.settings");
+      qc.setQueryData(schedule, {});
+      qc.setQueryData(otherSchedule, {});
+      await invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-sync", id: "schedule", op: "updated" },
+      });
+      expect(qc.getQueryState(schedule)?.isInvalidated).toBe(true);
+      expect(qc.getQueryState(otherSchedule)?.isInvalidated).toBe(false);
+      expect(readActive).toHaveBeenCalledTimes(1);
+      expect(readParked).toHaveBeenCalledTimes(1);
+    } finally {
+      stopActive();
+      stopParked();
+      qc.clear();
+    }
+  });
+
+  test("Mail缓存清理立即丢弃停放的已缓存读取，未激活时不重新请求", async () => {
+    const qc = new QueryClient();
+    const mailbox = queryKey("vault-a", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const other = queryKey("vault-b", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const draft = queryKey("vault-a", "mail.drafts.list");
+    qc.setQueryData(mailbox, { synthetic: "old mail" });
+    qc.setQueryData(other, { synthetic: "other Vault" });
+    qc.setQueryData(draft, { synthetic: "draft" });
+    const read = vi.fn(async () => ({ synthetic: "fresh mail" }));
+    const options = { queryKey: mailbox, enabled: false, staleTime: Infinity, queryFn: read };
+    const observer = new QueryObserver(qc, options);
+    const stop = observer.subscribe(() => {});
+    try {
+      const event = invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-cache", id: "all", op: "updated" },
+      });
+      expect(qc.getQueryData(mailbox)).toBeUndefined();
+      await event;
+      expect(read).not.toHaveBeenCalled();
+      expect(qc.getQueryData(other)).toEqual({ synthetic: "other Vault" });
+      expect(qc.getQueryData(draft)).toEqual({ synthetic: "draft" });
+      observer.setOptions({ ...options, enabled: true });
+      await vi.waitFor(() => expect(qc.getQueryData(mailbox)).toEqual({ synthetic: "fresh mail" }));
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      qc.clear();
+    }
+  });
+
   test("entity.changed(mail-ai-settings) 让同 Vault 的邮件 AI 设置读取失效，邮件列表不动", async () => {
     const qc = new QueryClient();
     qc.setQueryData(queryKey("vault-a", "mail.ai.getSettings"), {});

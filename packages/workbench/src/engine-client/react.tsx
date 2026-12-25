@@ -21,6 +21,7 @@ import { dashboardSession } from "../home/dashboard-session.js";
 import { type EventCursor, browserSessionLifetime, EngineClient, EventStream, type EngineEndpoint } from "./client.js";
 import {
   businessDay,
+  clearMailCacheReadState,
   refreshDay,
   invalidateForEvent,
   invalidateVaultQueries,
@@ -33,6 +34,39 @@ const Ctx = createContext<EngineClient | null>(null);
 /** Keep invalidations on parked panels, but postpone fetching until they become visible. */
 export const ModuleReadsActive = createContext(true);
 const EventsCtx = createContext<{ subscribe(fn: (e: HuhuEvent) => void): () => void } | null>(null);
+
+export type EngineEventStreamState = "connecting" | "connected" | "reconnecting";
+function eventStreamObservation() {
+  let state: EngineEventStreamState = "connecting";
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => state,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    set(next: EngineEventStreamState) {
+      if (next === state) return;
+      state = next;
+      for (const listener of Array.from(listeners)) listener();
+    },
+  };
+}
+const StreamCtx = createContext<ReturnType<typeof eventStreamObservation> | null>(null);
+const initialStreamState = (): EngineEventStreamState => "connecting";
+const inactiveStream = () => () => undefined;
+
+/** Read the existing EngineSession event-stream state. No additional WS or heartbeat. */
+export function useEngineEventStreamState(): EngineEventStreamState {
+  const stream = useContext(StreamCtx);
+  return useSyncExternalStore(
+    stream?.subscribe ?? inactiveStream,
+    stream?.getSnapshot ?? initialStreamState,
+    initialStreamState,
+  );
+}
 
 /** 订阅 Engine 事件（例如主机密钥提示）。组件卸载时自动取消。 */
 export function useEngineEvents(handler: (e: HuhuEvent) => void): void {
@@ -98,6 +132,7 @@ function EngineSession({
     notify.current = onConnection;
   }, [onConnection]);
   const listeners = useMemo(() => new Set<(e: HuhuEvent) => void>(), []);
+  const streamObservation = useMemo(eventStreamObservation, []);
   const bus = useMemo(
     () => ({
       subscribe: (fn: (e: HuhuEvent) => void) => {
@@ -176,7 +211,7 @@ function EngineSession({
         }
       }
     };
-    const resync = (gap?: EventCursor) => {
+    const resync = (gap?: EventCursor, eventContinuityLost = false) => {
       if (lifetime?.aborted) return;
       refreshes.abort();
       refreshes = new AbortController();
@@ -185,6 +220,7 @@ function EngineSession({
         dashboard.boundary(gap);
         client.observeSession();
         purge(false);
+        if (eventContinuityLost) clearMailCacheReadState(qc, vaultId);
         publish({
           id: "knowledge-resync",
           vaultId,
@@ -265,9 +301,10 @@ function EngineSession({
         }
         publish(e);
       },
-      onResync: resync,
+      onResync: (gap) => resync(gap, true),
       onState: (state, hello) => {
         if (lifetime?.aborted) return;
+        streamObservation.set(state);
         if (state === "connected") {
           if (refreshes.signal.aborted) refreshes = new AbortController();
           today = businessDay(qc, vaultId);
@@ -275,7 +312,7 @@ function EngineSession({
           serverDay = undefined;
           if (first && hello) {
             const scope = refreshes.signal;
-            reconcileSnapshots(qc, vaultId, hello, scope, resync);
+            reconcileSnapshots(qc, vaultId, hello, scope, () => resync(undefined, true));
             if (!scope.aborted) client.reconcileSnapshot(hello);
           } else recover();
         } else commitBoundary(() => client.observeSession());
@@ -331,12 +368,14 @@ function EngineSession({
         qc.getMutationCache().clear();
       }
     };
-  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary, dashboard]);
+  }, [client, endpoint, qc, lifetime, revoked, listeners, commitBoundary, dashboard, streamObservation]);
   if (revoked) return null;
   return (
     <Ctx.Provider value={client}>
       <EventsCtx.Provider value={bus}>
-        <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        <StreamCtx.Provider value={streamObservation}>
+          <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        </StreamCtx.Provider>
       </EventsCtx.Provider>
     </Ctx.Provider>
   );

@@ -2,6 +2,7 @@ import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Dialog } from 
 import { Button, ContentButton, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMailDocumentVisible, useMailReadRevision } from "./mail-observation.js";
 import type { ReplySeed } from "../engine/prepare-reply.js";
 import type { ForwardSeed, NewTopicSeed } from "../engine/prepare-forward.js";
 import { MailAiAssistant } from "./MailAiAssistant.js";
@@ -79,6 +80,8 @@ export function MailReader({
   const identity = useMemo(() => ({ accountId, folder, localMessageId }), [accountId, folder, localMessageId]);
   const lastCommand = useRef<ReaderCommand | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const readRevision = useMailReadRevision();
+  const documentVisible = useMailDocumentVisible();
   const [visible, setVisible] = useState(false);
   const [body, setBody] = useState<(Body & { sourceDigest: string }) | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
@@ -145,7 +148,7 @@ export function MailReader({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible || !documentVisible) return;
     const controller = new AbortController();
     const capability = view === "conversation" ? "mail.conversations.loadBody" : "mail.messages.loadBody";
     void engine.call<BodyReply>(capability, identity, { signal: controller.signal }).then(
@@ -170,7 +173,7 @@ export function MailReader({
       },
     );
     return () => controller.abort();
-  }, [engine, identity, attempt, view, visible]);
+  }, [engine, identity, attempt, readRevision, view, visible, documentVisible]);
 
   const currentDigest = body?.sourceDigest;
   useEffect(() => {

@@ -1678,6 +1678,79 @@ test("新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
   }
 });
 
+test("A21 邮件搜索可见健康六十秒不轮询，新信事件更新实际缓存搜索", async () => {
+  test.setTimeout(180_000);
+  const message = (uid: number, subject: string): FixtureImapMessage => ({
+    uid,
+    uidValidity: 42,
+    subject,
+    seen: true,
+    source:
+      "From: Sender <sender@example.test>\r\nTo: a21@example.test\r\nSubject: " +
+      subject +
+      "\r\nDate: " +
+      new Date().toUTCString() +
+      "\r\n\r\nA21 ordinary fixture\r\n",
+  });
+  const messages = [message(1, "A21 observation first")];
+  const imap = await openImapFixture({ windows: { INBOX: { uidValidity: 42, messages } }, allowIdle: false });
+  try {
+    const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
+    try {
+      const call = await desktopMailCalls(page);
+      const account = await createDesktopFixtureAccount(call, "a21", "A21 observation mailbox", imap.port);
+      const folder = { accountId: account.accountId, folder: "INBOX" };
+      await call("mail.sync.refresh", folder);
+      await page.setViewportSize({ width: 1500, height: 950 });
+      const observed = new Map<string, number>();
+      const names = new Set([
+        "mail.accounts.list",
+        "mail.sync.settings",
+        "mail.sync.status",
+        "mail.conversations.list",
+        "mail.conversations.messages",
+        "mail.conversations.search",
+        "mail.messages.latest",
+        "mail.messages.loadBody",
+        "mail.conversations.loadBody",
+      ]);
+      page.on("request", (request) => {
+        if (!request.url().endsWith("/api/v1/call") || request.method() !== "POST") return;
+        const name = (request.postDataJSON() as { capability?: string })?.capability;
+        if (name && names.has(name)) observed.set(name, (observed.get(name) ?? 0) + 1);
+      });
+      await page.getByRole("button", { name: "邮件", exact: true }).first().click();
+      await expect(page.getByRole("button", { name: "A21 observation mailbox", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "搜索邮件", exact: true }).first().click();
+      const search = page.getByRole("dialog", { name: "搜索已缓存邮件" });
+      await search.getByRole("combobox", { name: "主题、联系人或正文" }).fill("A21 observation");
+      await expect(search).toContainText("A21 observation first");
+      const prior = Object.fromEntries([...observed].sort());
+      const fetches = imap.fetchRequests.length;
+      expect(await page.evaluate(() => document.visibilityState)).toBe("visible");
+
+      // Real wall-clock idle observation, not a readiness delay or simulated clock.
+      const at = performance.now();
+      await new Promise<void>((resolve) => setTimeout(resolve, 60_000));
+      expect(performance.now() - at).toBeGreaterThanOrEqual(60_000);
+      await expect(search).toBeVisible();
+      expect(await page.evaluate(() => document.visibilityState)).toBe("visible");
+      expect(Object.fromEntries([...observed].sort())).toEqual(prior);
+      expect(imap.fetchRequests).toHaveLength(fetches);
+
+      messages.push(message(2, "A21 observation second"));
+      await call("mail.sync.refresh", folder); // explicit synthetic local mailbox action; true engine event follows
+      await expect(search).toContainText("A21 observation second");
+      await expect(search).toContainText("A21 observation first");
+      expect(observed.get("mail.conversations.search")).toBeGreaterThan(prior["mail.conversations.search"] ?? 0);
+    } finally {
+      await close();
+    }
+  } finally {
+    await imap.close();
+  }
+});
+
 test("工作台命令从首页打开邮件缓存搜索并交接焦点", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ mail: true }));
   try {

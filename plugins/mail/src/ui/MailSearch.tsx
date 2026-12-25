@@ -4,6 +4,7 @@ import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
+import { useMailDocumentVisible } from "./mail-observation.js";
 import type { MailAccount } from "./mail-types.js";
 
 const searchLimit = 8;
@@ -34,6 +35,7 @@ export function MailSearch({
   onLocate(target: MailLocationTarget, signal: AbortSignal): Promise<(() => void) | null>;
 }) {
   const engine = useEngine();
+  const visible = useMailDocumentVisible();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const locate = useRef<AbortController | null>(null);
@@ -55,7 +57,7 @@ export function MailSearch({
   const waiting = !!match && !current;
 
   useEffect(() => {
-    if (!open || !match) return;
+    if (!open || !match || !visible) return;
     const request = new AbortController();
     const timer = setTimeout(
       () => {
@@ -78,7 +80,7 @@ export function MailSearch({
       clearTimeout(timer);
       request.abort();
     };
-  }, [engine, match, offset, open, query, sourceRevision]);
+  }, [engine, match, offset, open, query, sourceRevision, visible]);
   useEffect(() => {
     locate.current?.abort();
     locate.current = null;

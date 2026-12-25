@@ -23,6 +23,8 @@ import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { Button, ContentButton } from "@huhu/ui/controls";
 import {
   useHasCapability,
+  ModuleReadsActive,
+  mailCacheObservation,
   browserSessionLifetime,
   queryKey,
   CapabilityError,
@@ -42,6 +44,8 @@ import {
 import { ChevronRight, Folder, Mail, MoreHorizontal, Plus, Search } from "lucide-react";
 import {
   useCallback,
+  useContext,
+  useSyncExternalStore,
   useEffect,
   useId,
   useLayoutEffect,
@@ -63,7 +67,7 @@ import type {
 } from "../engine/conversations.js";
 import type { MailFolderSyncStatus } from "../engine/message-cache.js";
 import { mailPreset, type MailProvider } from "../shared/presets.js";
-import { mailDayWindow, type MailPeriod } from "../shared/mail-calendar.js";
+import type { mailDayWindow, MailPeriod } from "../shared/mail-calendar.js";
 import { isPublicMailFolder } from "../shared/mail-folder-visibility.js";
 import { MailAccountDialog } from "./MailAccountDialog.js";
 import { MailAccountNameDialog } from "./MailAccountNameDialog.js";
@@ -86,6 +90,12 @@ import { onMailNotificationRequest } from "./mail-notification-command.js";
 import { onMailSearchRequest } from "./mail-search-command.js";
 import type { DeliverySummary, Draft, DraftSummary, MailAccount, MailAccountRowData } from "./mail-types.js";
 import { useMailPaneWidths } from "./useMailPaneWidths.js";
+import {
+  MailReadRevision,
+  useMailDayWindow,
+  useMailDocumentVisible,
+  useMailReadObservation,
+} from "./mail-observation.js";
 
 const emptyAccounts: MailAccountRowData[] = [];
 const isMailboxQuery = (name: unknown) =>
@@ -191,13 +201,17 @@ export function MailModule({
   onNavigate,
 }: Pick<ModuleProps, "registerLeaveGuard" | "registerProtection" | "onNavigate">) {
   const engine = useEngine();
+  const active = useContext(ModuleReadsActive);
+  const visible = useMailDocumentVisible();
   return (
-    <MailWorkspace
-      key={engine.vaultId}
-      {...(registerLeaveGuard && { registerLeaveGuard })}
-      {...(registerProtection && { registerProtection })}
-      {...(onNavigate && { onNavigate })}
-    />
+    <ModuleReadsActive.Provider value={active && visible}>
+      <MailWorkspace
+        key={engine.vaultId}
+        {...(registerLeaveGuard && { registerLeaveGuard })}
+        {...(registerProtection && { registerProtection })}
+        {...(onNavigate && { onNavigate })}
+      />
+    </ModuleReadsActive.Provider>
   );
 }
 
@@ -208,6 +222,12 @@ function MailWorkspace({
 }: Pick<ModuleProps, "registerLeaveGuard" | "registerProtection" | "onNavigate">) {
   const engine = useEngine();
   const query = useQueryClient();
+  const cacheObservation = useMemo(() => mailCacheObservation(query, engine.vaultId), [query, engine]);
+  const cacheRevision = useSyncExternalStore(
+    cacheObservation.subscribe,
+    cacheObservation.getSnapshot,
+    cacheObservation.getSnapshot,
+  );
   const access = useCapability<{ readOnly: boolean }>("vault.info");
   const accounts = useCapability<{
     available: boolean;
@@ -220,9 +240,9 @@ function MailWorkspace({
   const settings = useCapability<Settings>("settings.get");
   const configuredZone = settings.data?.dateTime?.zone;
   const zone = isValidVaultTimeZone(configuredZone) ? configuredZone : null;
-  const [clock, setClock] = useState(() => new Date());
   const [period, setPeriod] = useState<MailPeriod>("all");
-  const time = useMemo(() => (zone ? mailDayWindow(period, zone, clock) : undefined), [period, zone, clock]);
+  const time = useMailDayWindow(period, zone);
+  const readRevision = useMailReadObservation();
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFromPlan, setSettingsFromPlan] = useState(false);
@@ -245,7 +265,11 @@ function MailWorkspace({
     setSettingsFromPlan(true);
     setSettingsOpen(true);
   }, [engine]);
-  const [navigation, setNavigation] = useState<{ revision: number; location: LocatedMessage | null }>({
+  const [navigation, setNavigation] = useState<{
+    revision: number;
+    location: LocatedMessage | null;
+    cacheRevision?: number;
+  }>({
     revision: 0,
     location: null,
   });
@@ -293,6 +317,7 @@ function MailWorkspace({
   useEffect(() => () => routeLookup.current?.abort(), []);
   const [readingMessage, setReadingMessage] = useState<string | null>(null);
   const [accountEpoch, setAccountEpoch] = useState(0);
+  const [searchRevision, setSearchRevision] = useState(0);
   const composing = useRef(false);
   const returnToComposeTrigger = useRef(false);
   const composerSender = useRef<string | null>(null);
@@ -418,6 +443,12 @@ function MailWorkspace({
   const periodControl = useRef<HTMLSelectElement>(null);
   const accountList = useRef<HTMLElement>(null);
   const rememberedConversations = useRef(new Map<string, ConversationSelection>());
+  const rememberedCacheRevision = useRef(cacheRevision);
+  useEffect(() => {
+    if (rememberedCacheRevision.current === cacheRevision) return;
+    rememberedCacheRevision.current = cacheRevision;
+    rememberedConversations.current.clear();
+  }, [cacheRevision]);
   const switchAccounts = useRef<HTMLButtonElement>(null);
   const draftsTrigger = useRef<HTMLButtonElement>(null);
   const [loadingDraft, setLoadingDraft] = useState(false);
@@ -431,9 +462,13 @@ function MailWorkspace({
       ? selectedFolder.path
       : "INBOX";
   const conversationScope = account?.accountId ?? "";
-  const selectionKey = JSON.stringify([conversationScope, time]);
+  const selectionKey = JSON.stringify([conversationScope, time, cacheRevision]);
   const location =
-    navigation.location?.message.accountId === accountId && period === "all" ? navigation.location : null;
+    navigation.cacheRevision === cacheRevision &&
+    navigation.location?.message.accountId === accountId &&
+    period === "all"
+      ? navigation.location
+      : null;
   const groups = new Map<MailProvider, MailAccountRowData[]>();
   for (const row of rows) {
     const { provider } = row.definition.settings;
@@ -454,27 +489,26 @@ function MailWorkspace({
   const canRefreshAll = !readOnly && rows.some((row) => canRefreshAccount(row) && !isSyncing(row.accountId));
 
   const refetchAccounts = accounts.refetch;
+  // EngineSession owns precise Mail query invalidation, including parked panels.
+  // These effects only settle local presentation against the authoritative receipt.
+  useEffect(() => {
+    const data = syncSettings.data;
+    if (!data) return;
+    setRowSync((current) => {
+      const recovered = data.accounts.filter(
+        ({ accountId, phase, at }) =>
+          phase === "ready" && at !== null && Date.parse(at) > (current.get(accountId)?.failedAt ?? Infinity),
+      );
+      return recovered.length
+        ? new Map([...current].filter(([accountId]) => !recovered.some((entry) => entry.accountId === accountId)))
+        : current;
+    });
+  }, [syncSettings.data]);
   useEngineEvents((event) => {
     if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    if (event.payload.kind === "mail-sync") {
-      const { id } = event.payload;
-      void syncSettings.refetch().then(({ data }) => {
-        if (id !== "schedule" || !data) return;
-        setRowSync((current) => {
-          const recovered = data.accounts.filter(
-            ({ accountId, phase, at }) =>
-              phase === "ready" && at !== null && Date.parse(at) > (current.get(accountId)?.failedAt ?? Infinity),
-          );
-          return recovered.length
-            ? new Map([...current].filter(([accountId]) => !recovered.some((entry) => entry.accountId === accountId)))
-            : current;
-        });
-      });
-    }
     if (event.payload.kind === "mail-account") {
       noticeNavigation.current?.abort();
       setAccountEpoch((epoch) => epoch + 1);
-      void refetchAccounts();
     }
     if (event.payload.kind === "mail-mailbox") {
       noticeNavigation.current?.abort();
@@ -485,18 +519,10 @@ function MailWorkspace({
       noticeNavigation.current?.abort();
       setAccountEpoch((epoch) => epoch + 1);
       setNavigation(({ revision }) => ({ revision: revision + 1, location: null }));
-      const predicate = (entry: { queryKey: readonly unknown[] }) =>
-        entry.queryKey[0] === engine.vaultId && isMailboxQuery(entry.queryKey[1]);
-      void query.cancelQueries({ predicate });
-      void query.resetQueries({ predicate });
-      void refetchAccounts();
     }
-    if (event.payload.kind === "mail-message" || event.payload.kind === "mail-mailbox") {
-      void query.invalidateQueries({
-        predicate: (entry) => entry.queryKey[0] === engine.vaultId && isMailboxQuery(entry.queryKey[1]),
-      });
-      void refetchAccounts();
-    }
+    // The search is an imperative local-cache read. New messages can change its
+    // result without changing an account's configuration revision.
+    if (searchOpen && event.payload.kind === "mail-message") setSearchRevision((current) => current + 1);
   });
   useEffect(() => {
     const requests = rowRequests.current;
@@ -506,22 +532,7 @@ function MailWorkspace({
       requests.clear();
     };
   }, [engine]);
-  useEffect(() => {
-    if (!readingMessage && !searchOpen) return;
-    const timer = setInterval(() => void refetchAccounts(), 1500);
-    return () => clearInterval(timer);
-  }, [readingMessage, refetchAccounts, searchOpen]);
-  useEffect(() => {
-    void query.invalidateQueries({
-      predicate: (entry) =>
-        entry.queryKey[0] === engine.vaultId && String(entry.queryKey[1]).startsWith("mail.conversations."),
-    });
-  }, [accountVersions, engine, query]);
   useEffect(() => onMailSearchRequest(openSearch), [openSearch]);
-  useEffect(() => {
-    const timer = setInterval(() => setClock(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
 
   const changed = useCallback(
     (message: string, kind: "success" | "info" = "success") => {
@@ -696,15 +707,17 @@ function MailWorkspace({
   );
 
   async function locate(target: MailLocationTarget, signal: AbortSignal) {
+    const observedCache = cacheObservation.getSnapshot();
     const result = await engine.call<LocatedMessage | null>(
       "mail.conversations.findMessage",
       { target, limit: conversationPageSize },
       { signal },
     );
     const owner = rows.find(({ accountId }) => accountId === target.accountId);
-    if (!result || !owner || signal.aborted) return null;
+    if (!result || !owner || signal.aborted || observedCache !== cacheObservation.getSnapshot()) return null;
     return () => {
-      rememberedConversations.current.set(JSON.stringify([target.accountId, undefined]), {
+      if (observedCache !== cacheObservation.getSnapshot()) return;
+      rememberedConversations.current.set(JSON.stringify([target.accountId, undefined, observedCache]), {
         id: result.conversationId,
         offset: result.contactOffset,
         contactFilter: "",
@@ -719,7 +732,7 @@ function MailWorkspace({
       setError("");
       setLibrary(null);
       setPeriod("all");
-      setNavigation(({ revision }) => ({ revision: revision + 1, location: result }));
+      setNavigation(({ revision }) => ({ revision: revision + 1, location: result, cacheRevision: observedCache }));
     };
   }
 
@@ -1130,7 +1143,7 @@ function MailWorkspace({
           open={searchOpen}
           zone={zone}
           accounts={rows}
-          sourceRevision={`${accountEpoch}:${accountVersions}`}
+          sourceRevision={`${accountEpoch}:${accountVersions}:${searchRevision}:${readRevision}:${cacheRevision}`}
           returnFocusRef={searchReturn}
           onClose={() => setSearchOpen(false)}
           onLocate={locate}
@@ -1190,48 +1203,50 @@ function MailWorkspace({
                 onResize={(width) => resizePane("accountWidth", width)}
               />
             )}
-            <Mailbox
-              key={`${selectionKey}:${navigation.revision}`}
-              account={account}
-              folder={folder}
-              accounts={rows}
-              zone={zone}
-              period={period}
-              time={time}
-              location={location}
-              periodControl={periodControl}
-              onPeriod={(next) => {
-                clearLocation();
-                setPeriod(next);
-                requestAnimationFrame(() => periodControl.current?.focus());
-              }}
-              readOnly={readOnly}
-              contactWidth={contactWidth}
-              onContactWidth={(width) => resizePane("contactWidth", width)}
-              externalSyncing={account ? !!isSyncing(account.accountId) : false}
-              onFolderSync={setSync}
-              onCompose={composeFromMessage}
-              onCheckDelivery={openDelivery}
-              onReading={setReadingMessage}
-              onReadingTarget={setReadingTarget}
-              remembered={rememberedConversations.current.get(selectionKey)}
-              onConversation={(selection) => rememberedConversations.current.set(selectionKey, selection)}
-              listActions={listActions}
-              detailActions={
-                <div className="hu-mail-detail-actions">
-                  <Button ref={detailSearch} icon={Search} onClick={openSearch}>
-                    搜索邮件
-                  </Button>
-                  <Button
-                    variant="primary"
-                    disabled={readOnly}
-                    onClick={(event) => showComposer(null, undefined, event.currentTarget)}
-                  >
-                    写信
-                  </Button>
-                </div>
-              }
-            />
+            <MailReadRevision.Provider value={readRevision}>
+              <Mailbox
+                key={`${selectionKey}:${navigation.revision}`}
+                account={account}
+                folder={folder}
+                accounts={rows}
+                zone={zone}
+                period={period}
+                time={time}
+                location={location}
+                periodControl={periodControl}
+                onPeriod={(next) => {
+                  clearLocation();
+                  setPeriod(next);
+                  requestAnimationFrame(() => periodControl.current?.focus());
+                }}
+                readOnly={readOnly}
+                contactWidth={contactWidth}
+                onContactWidth={(width) => resizePane("contactWidth", width)}
+                externalSyncing={account ? !!isSyncing(account.accountId) : false}
+                onFolderSync={setSync}
+                onCompose={composeFromMessage}
+                onCheckDelivery={openDelivery}
+                onReading={setReadingMessage}
+                onReadingTarget={setReadingTarget}
+                remembered={rememberedConversations.current.get(selectionKey)}
+                onConversation={(selection) => rememberedConversations.current.set(selectionKey, selection)}
+                listActions={listActions}
+                detailActions={
+                  <div className="hu-mail-detail-actions">
+                    <Button ref={detailSearch} icon={Search} onClick={openSearch}>
+                      搜索邮件
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={readOnly}
+                      onClick={(event) => showComposer(null, undefined, event.currentTarget)}
+                    >
+                      写信
+                    </Button>
+                  </div>
+                }
+              />
+            </MailReadRevision.Provider>
           </div>
         ) : accounts.isSuccess && !rows.length ? (
           <section className="hu-mail-no-accounts" data-testid="mail-no-accounts" aria-labelledby={accountPaneId}>
