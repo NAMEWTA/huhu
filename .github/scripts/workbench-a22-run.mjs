@@ -1,0 +1,686 @@
+// Exact hosted A22 owner and native journey runner. Private JSON is never published.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { spawnSync, execFileSync } from "node:child_process";
+import { stripVTControlCharacters } from "node:util";
+
+export const bound = JSON.parse(fs.readFileSync(new URL("./workbench-a22-scope.json", import.meta.url), "utf8"));
+const self = fileURLToPath(import.meta.url);
+const hash = (v) => createHash("sha256").update(v).digest("hex");
+const blob = (v) =>
+  createHash("sha1")
+    .update("blob " + v.length + "\0")
+    .update(v)
+    .digest("hex");
+const host = () => (process.platform === "win32" ? "win32" : process.platform === "linux" ? "linux" : null);
+const label = (h) => (h === "win32" ? "windows-2022" : "ubuntu-22.04");
+const stageName = (key, g) => (g.kind === "vitest" ? "unit-" : "browser-") + key;
+export const selectedGroups = (h) => Object.entries(bound.groups).filter(([, g]) => g.hosts.includes(h));
+const equal = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+const id = (f, t) => JSON.stringify([f, t]);
+const skipped = (s) => ["pending", "skipped"].includes(s);
+const knownStatus = (s) => ["passed", "failed", "pending", "skipped", "todo"].includes(s);
+function fileName(value, files, product, playwright = false) {
+  if (typeof value !== "string") throw Error("invalid report file");
+  const relative = path.isAbsolute(value)
+    ? path.relative(product, value).replaceAll("\\", "/")
+    : value.replaceAll("\\", "/").replace(/^\.\//, "");
+  const normalized = files.includes(relative)
+    ? relative
+    : playwright && files.includes("tests/e2e/" + relative)
+      ? "tests/e2e/" + relative
+      : null;
+  if (!normalized) throw Error("report outside exact inventory");
+  return normalized;
+}
+function privateJson(file) {
+  const stat = fs.lstatSync(file);
+  if (!stat.isFile() || stat.isSymbolicLink() || fs.realpathSync.native(file) !== file || stat.size > 64 * 1024 * 1024)
+    throw Error("unverified private report");
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+function exactContext() {
+  const e = process.env,
+    h = host(),
+    product = e.HUHU_QA_PRODUCT_DIR,
+    qa = e.GITHUB_WORKSPACE;
+  if (
+    !h ||
+    bound.status !== "BOUND-REVIEWED" ||
+    !bound.qualityInventoryReviewed ||
+    e.GITHUB_ACTIONS !== "true" ||
+    e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" ||
+    e.GITHUB_REF !== "refs/heads/" + bound.branch ||
+    e.GITHUB_EVENT_NAME !== "push" ||
+    e.RUNNER_ENVIRONMENT !== "github-hosted" ||
+    e.RUNNER_ARCH !== "X64" ||
+    e.RUNNER_OS !== (h === "win32" ? "Windows" : "Linux") ||
+    e.HUHU_ADMISSION_RUNNER_LABEL !== label(h) ||
+    e.HUHU_QA_CASE_SHA !== bound.productSource ||
+    fs.realpathSync.native(process.cwd()) !== product ||
+    fs.realpathSync.native(self) !== path.join(fs.realpathSync.native(qa), ".github/scripts/workbench-a22-run.mjs") ||
+    e.HUHU_QA_REPORT_DIR !==
+      path.join(
+        fs.realpathSync.native(e.RUNNER_TEMP),
+        "huhu-a22-native-scope-r2-" + e.GITHUB_RUN_ID + "-" + e.GITHUB_RUN_ATTEMPT,
+      ) ||
+    product !== path.join(e.HUHU_QA_REPORT_DIR, "product")
+  )
+    throw Error("A22 exact host, product and owned run binding invalid");
+  return { e, h, root: e.HUHU_QA_REPORT_DIR, product };
+}
+/**
+ * Use only the audited exact file paths. Full-tree stdout exceeded the default
+ * Node subprocess buffer in official #508 before Vitest was ever started.
+ * The list and byte bound below remain independently checked.
+ */
+export function frozenInventory(git, revision, sources) {
+  if (
+    !/^[a-f0-9]{40}$/.test(revision) ||
+    !Array.isArray(sources) ||
+    !sources.length ||
+    new Set(sources).size !== sources.length ||
+    sources.some(
+      (p) =>
+        typeof p !== "string" ||
+        !/^[A-Za-z0-9_./-]+$/.test(p) ||
+        p.startsWith("/") ||
+        p.split("/").some((part) => part === ".." || part === "." || part === ""),
+    )
+  )
+    throw Error("A22 invalid frozen path inventory");
+  const output = git("--literal-pathspecs", "ls-tree", "-r", "-z", revision, "--", ...sources);
+  if (!Buffer.isBuffer(output) || output.length > 256 * 1024)
+    throw Error("A22 frozen Git inventory exceeds byte limit");
+  const tree = new Map(
+    output
+      .toString()
+      .split("\0")
+      .filter(Boolean)
+      .map((row) => {
+        const [prefix, file] = row.split("\t");
+        const [mode, kind, oid] = prefix.split(" ");
+        if (!file || kind !== "blob" || !["100644", "100755"].includes(mode) || !/^[a-f0-9]{40}$/.test(oid ?? ""))
+          throw Error("A22 invalid frozen tree entry");
+        return [file, oid];
+      }),
+  );
+  if (tree.size !== sources.length || !sources.every((p) => tree.has(p)))
+    throw Error("A22 missing or extra frozen tree entry");
+  return tree;
+}
+function exactSource(product) {
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: product,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 15000,
+      maxBuffer: 256 * 1024,
+    });
+  if (
+    git("rev-parse", "HEAD").toString().trim() !== bound.productSource ||
+    git("rev-parse", "HEAD^{tree}").toString().trim() !== bound.productTree ||
+    git("rev-parse", "--show-object-format").toString().trim() !== "sha1"
+  )
+    throw Error("A22 exact detached source differs");
+  const tree = frozenInventory(git, bound.productSource, [
+    ...Object.keys(bound.sourceBlobs),
+    ...Object.keys(bound.e2eAdditions),
+  ]);
+  for (const [file, expected] of Object.entries(bound.sourceBlobs)) {
+    if (tree.get(file) !== expected || blob(fs.readFileSync(path.join(product, file))) !== expected)
+      throw Error("frozen A22 source differs");
+  }
+  for (const [file, expected] of Object.entries(bound.e2eAdditions)) {
+    const bytes = fs.readFileSync(path.join(product, file));
+    if (hash(bytes) !== expected || blob(bytes) !== tree.get(file))
+      throw Error("exact explicit-scope E2E source not committed");
+  }
+}
+function directoryIdentity(directory) {
+  const stat = fs.lstatSync(directory, { bigint: true });
+  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync.native(directory) !== directory)
+    throw Error("A22 preflight directory is not canonical");
+  return hash([stat.dev, stat.ino, stat.birthtimeNs].map(String).join(":"));
+}
+export function preflightLayoutReceipt(own) {
+  const expected = ["public", "preflight-scratch"];
+  if (!equal(fs.readdirSync(own), expected)) throw Error("A22 unexpected preflight root entries");
+  return Object.fromEntries(expected.map((name) => [name, directoryIdentity(path.join(own, name))]));
+}
+export function assertPreflightLayout(own, prior) {
+  const actual = preflightLayoutReceipt(own);
+  if (
+    !prior ||
+    !equal(Object.keys(prior), Object.keys(actual)) ||
+    !Object.entries(actual).every(([key, value]) => prior[key] === value)
+  )
+    throw Error("A22 preflight directory identity differs");
+}
+const guardReasonCodes = Object.freeze({
+  "A22 exact host, product and owned run binding invalid": "host-product-context",
+  "A22 exact detached source differs": "product-head-tree",
+  "A22 invalid frozen path inventory": "frozen-path-inventory",
+  "A22 frozen Git inventory exceeds byte limit": "git-inventory-output-limit",
+  "A22 invalid frozen tree entry": "git-inventory-entry",
+  "A22 missing or extra frozen tree entry": "git-inventory-membership",
+  "frozen A22 source differs": "frozen-source-bytes",
+  "exact explicit-scope E2E source not committed": "frozen-native-spec-bytes",
+  "installed native runners unverified": "runner-version",
+  "native desktop and CLI build source unverified": "native-build-source",
+  "unexpected chromium context": "chromium-stage-context",
+  "unexpected keyring context": "keyring-stage-context",
+  "unexpected A22 fixed group": "fixed-group-context",
+  "stale A22 private output": "stale-group-output",
+  "A22 preflight directory is not canonical": "preflight-directory-type",
+  "A22 unexpected preflight root entries": "preflight-root-entries",
+  "A22 preflight directory identity differs": "preflight-directory-identity",
+});
+const safeCodes = new Set([
+  ...Object.values(guardReasonCodes),
+  "git-inventory-output-limit",
+  "missing-fixed-path",
+  "access-fixed-path",
+  "guard-unclassified",
+]);
+export function guardFailureCode(error) {
+  if (error?.code === "ENOBUFS") return "git-inventory-output-limit";
+  if (error?.code === "ENOENT") return "missing-fixed-path";
+  if (["EACCES", "EPERM"].includes(error?.code)) return "access-fixed-path";
+  return Object.hasOwn(guardReasonCodes, error?.message) ? guardReasonCodes[error.message] : "guard-unclassified";
+}
+export function safeGuardLine(log) {
+  const matches = [...log.matchAll(/^A22 guard blocked: ([a-z-]+)\r?$/gm)].map((x) => x[1]);
+  return matches.length === 1 && safeCodes.has(matches[0]) ? matches[0] : null;
+}
+function installed(product) {
+  const v = JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version;
+  const pw = JSON.parse(
+    fs.readFileSync(path.join(product, "node_modules/@playwright/test/package.json"), "utf8"),
+  ).version;
+  if (v !== "3.2.7" || pw !== "1.65.0") throw Error("installed native runners unverified");
+  return {
+    v,
+    pw,
+    vitest: path.join(product, "node_modules/vitest/vitest.mjs"),
+    playwright: path.join(product, "node_modules/@playwright/test/cli.js"),
+  };
+}
+function buildInfo(product) {
+  const info = privateJson(path.join(product, "apps/desktop/out/build-info.json"));
+  if (
+    info.commit !== bound.productSource ||
+    info.version !== privateJson(path.join(product, "package.json")).version ||
+    !fs.existsSync(path.join(product, "apps/desktop/out/main/index.js")) ||
+    !fs.existsSync(path.join(product, "apps/cli/dist"))
+  )
+    throw Error("native desktop and CLI build source unverified");
+  return { commit: info.commit, version: info.version };
+}
+const resultCode = (v) => (Number.isInteger(v.status) && !v.signal && !v.error ? v.status : 125);
+function processCall(bin, args, product, env) {
+  return resultCode(spawnSync(bin, args, { cwd: product, env, stdio: "inherit", shell: false, windowsHide: true }));
+}
+function reportFiles(root, stage) {
+  return {
+    raw: path.join(root, stage + ".json"),
+    collect: path.join(root, stage + "-collection.json"),
+    independent: path.join(root, stage + "-vitest-receipt.json"),
+    execution: path.join(root, stage + "-cases.json"),
+  };
+}
+const writeNew = (file, value) => fs.writeFileSync(file, JSON.stringify(value) + "\n", { flag: "wx", mode: 0o600 });
+function runCli() {
+  const { e, h, root, product } = exactContext(),
+    program = installed(product);
+  exactSource(product);
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === "--version") {
+    process.exitCode = processCall(process.execPath, [program.vitest, "--version"], product, e);
+    return;
+  }
+  if (args.length === 1 && args[0] === "--chromium") {
+    if (e.HUHU_QA_COMMAND_STAGE !== "chromium") throw Error("unexpected chromium context");
+    process.exitCode = processCall(
+      process.execPath,
+      [program.playwright, "install", ...(h === "linux" ? ["--with-deps"] : []), "chromium"],
+      product,
+      e,
+    );
+    return;
+  }
+  if (args.length === 1 && args[0] === "--keyring") {
+    if (h !== "linux" || e.HUHU_QA_COMMAND_STAGE !== "keyring") throw Error("unexpected keyring context");
+    // Same system prerequisite as normal Linux CI; only on disposable hosted runner.
+    process.exitCode = processCall(
+      "sudo",
+      ["apt-get", "install", "-y", "--no-install-recommends", "gnome-keyring"],
+      product,
+      e,
+    );
+    return;
+  }
+  const key = args[1],
+    group = bound.groups[key],
+    stage = group && stageName(key, group);
+  if (
+    args.length !== 2 ||
+    args[0] !== "--run" ||
+    !group ||
+    !group.hosts.includes(h) ||
+    e.HUHU_QA_COMMAND_STAGE !== stage ||
+    e.HUHU_QA_CASE_STAGE !== stage
+  )
+    throw Error("unexpected A22 fixed group");
+  const r = reportFiles(root, stage);
+  if (Object.values(r).some((f) => fs.existsSync(f))) throw Error("stale A22 private output");
+  const childEnv = { ...e, HUHU_QA_CASE_GROUP: key, HUHU_QA_VITEST_RECEIPT: r.independent };
+  // The standard optional real Codex integration requires a separately pinned
+  // native binary. This A22-only lane keeps its original skip visible; the
+  // complete standard suite and Codex fixture remain required for A24.
+  delete childEnv.HUHU_P6_CODEX_BIN;
+  let collectExit = null,
+    runExit = null,
+    build = null;
+  if (group.kind === "vitest") {
+    collectExit = processCall(
+      process.execPath,
+      [program.vitest, "list", ...group.files, "--maxWorkers=1", "--minWorkers=1", "--json=" + r.collect],
+      product,
+      childEnv,
+    );
+    if (collectExit === 0) {
+      runExit = processCall(
+        process.execPath,
+        [
+          program.vitest,
+          "run",
+          ...group.files,
+          "--maxWorkers=1",
+          "--minWorkers=1",
+          "--reporter=default",
+          "--reporter=json",
+          "--reporter=" + self,
+          "--outputFile.json=" + r.raw,
+        ],
+        product,
+        childEnv,
+      );
+    }
+  } else {
+    build = buildInfo(product);
+    childEnv.PLAYWRIGHT_JSON_OUTPUT_FILE = r.raw;
+    childEnv.HUHU_MCP_KEYRING_ACCEPTANCE = h === "linux" ? "1" : "0";
+    const pw = [process.execPath, program.playwright, "test", ...group.files, "--workers=1", "--reporter=list,json"];
+    // The existing Linux native CI establishes a new D-Bus runtime and
+    // disposable Secret Service only for this fixture session; the script
+    // and command vector are fixed, not interpolated from a report.
+    runExit =
+      h === "linux"
+        ? processCall(
+            "dbus-run-session",
+            [
+              "--",
+              "bash",
+              "-c",
+              'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec "$@"',
+              "huhu-a22-native",
+              "xvfb-run",
+              "-a",
+              ...pw,
+            ],
+            product,
+            childEnv,
+          )
+        : processCall(pw[0], pw.slice(1), product, childEnv);
+  }
+  writeNew(r.execution, {
+    protocol: 1,
+    product: bound.productSource,
+    platform: h,
+    stage,
+    key,
+    collectExit,
+    runExit,
+    build,
+    runner: { vitest: program.v, playwright: program.pw },
+    raw: fs.existsSync(r.raw) ? hash(fs.readFileSync(r.raw)) : null,
+    collection: fs.existsSync(r.collect) ? hash(fs.readFileSync(r.collect)) : null,
+    independent: fs.existsSync(r.independent) ? hash(fs.readFileSync(r.independent)) : null,
+  });
+  process.exitCode = collectExit !== null && collectExit !== 0 ? collectExit : (runExit ?? 125);
+}
+// Preserve the proven independent Vitest reporter: actual registered modules,
+// both official completion callbacks and the actual unhandled error state.
+export default class A22UnhandledReporter {
+  onInit(ctx) {
+    if (this.ctx) throw Error("duplicate A22 reporter");
+    this.ctx = ctx;
+  }
+  onFinished(files, errors) {
+    if (this.finished || !Array.isArray(files) || !Array.isArray(errors)) throw Error("unverified Vitest onFinished");
+    const { e, product } = exactContext(),
+      g = bound.groups[e.HUHU_QA_CASE_GROUP];
+    if (!g || g.kind !== "vitest") throw Error("unknown A22 report group");
+    this.finished = {
+      fileCount: files.length,
+      errors: errors.length,
+      fileVerified: equal(
+        files.map((file) => fileName(file.filepath, g.files, product)),
+        g.files,
+      ),
+    };
+    this.writeIfComplete();
+  }
+  onTestRunEnd(modules, errors, state) {
+    if (
+      this.ended ||
+      !Array.isArray(modules) ||
+      !Array.isArray(errors) ||
+      !["passed", "failed", "interrupted"].includes(state)
+    )
+      throw Error("unverified Vitest run end");
+    this.ended = { moduleCount: modules.length, errors: errors.length, state };
+    this.writeIfComplete();
+  }
+  writeIfComplete() {
+    if (!this.finished || !this.ended) return;
+    const { e, h, root, product } = exactContext(),
+      g = bound.groups[e.HUHU_QA_CASE_GROUP],
+      stage = e.HUHU_QA_CASE_STAGE;
+    const errors = this.ctx?.state?.getUnhandledErrors(),
+      dest = e.HUHU_QA_VITEST_RECEIPT;
+    if (
+      !g ||
+      g.kind !== "vitest" ||
+      stage !== stageName(e.HUHU_QA_CASE_GROUP, g) ||
+      !Array.isArray(errors) ||
+      dest !== reportFiles(root, stage).independent ||
+      installed(product).v !== "3.2.7"
+    )
+      throw Error("independent A22 report binding failure");
+    writeNew(dest, {
+      protocol: 1,
+      version: "3.2.7",
+      platform: h,
+      stage,
+      product: bound.productSource,
+      finished: this.finished,
+      ended: this.ended,
+      stateErrors: errors.length,
+    });
+  }
+}
+function safeFailure(caseValue, file, product, fallback = null) {
+  const raw = stripVTControlCharacters(JSON.stringify(caseValue ?? [])).replaceAll("\\\\", "/");
+  const escaped = file.replace(/[.*+?^\$(){}|[\]\\]/g, "\\$&");
+  const m = new RegExp(escaped + ":(\\d+):(\\d+)").exec(raw);
+  const max = fs.readFileSync(path.join(product, file), "utf8").split(/\r?\n/).length;
+  const line = m ? Number(m[1]) : null;
+  const kind = /TimeoutError|timed out|test timeout/i.test(raw)
+    ? "timeout"
+    : /Cannot find module|ERR_MODULE_NOT_FOUND|Failed to load url/i.test(raw)
+      ? "missing-module"
+      : /AssertionError|expect\(/i.test(raw)
+        ? "assertion"
+        : /\bEBUSY\b/.test(raw)
+          ? "busy"
+          : /\bENOSPC\b/.test(raw)
+            ? "no-space"
+            : "other";
+  return {
+    file,
+    sourceLine: Number.isSafeInteger(line) && line > 0 && line <= max ? line : null,
+    declaredTestLine: Number.isSafeInteger(fallback) && fallback > 0 && fallback <= max ? fallback : null,
+    kind,
+  };
+}
+function exactSkip(allowed) {
+  return Object.entries(allowed ?? {}).flatMap(([file, titles]) => titles.map((title) => id(file, title)));
+}
+function counts(cases) {
+  return {
+    registered: cases.length,
+    passed: cases.filter((x) => x.status === "passed").length,
+    skipped: cases.filter((x) => skipped(x.status)).length,
+    failed: cases.filter((x) => x.status === "failed").length,
+    todo: cases.filter((x) => x.status === "todo").length,
+  };
+}
+function grouped(cases) {
+  const files = {};
+  for (const c of cases) {
+    const f = (files[c.file] ??= { registered: 0, passed: 0, skipped: 0, failed: 0, todo: 0 });
+    f.registered++;
+    if (c.status === "passed") f.passed++;
+    if (skipped(c.status)) f.skipped++;
+    if (c.status === "failed") f.failed++;
+    if (c.status === "todo") f.todo++;
+  }
+  return files;
+}
+function redact(cases, product) {
+  return cases.map((c) => ({
+    file: c.file,
+    titleId: hash(c.title),
+    status: knownStatus(c.status) ? c.status : "unknown",
+    ...(c.status === "failed" ? { failure: safeFailure(c.errors, c.file, product, c.line) } : {}),
+  }));
+}
+export function verifyVitest(g, product, collection, result, independent, execution, h, exit) {
+  if (!Array.isArray(collection) || !collection.length || !Array.isArray(result.testResults))
+    throw Error("missing official Vitest inventory");
+  const collected = collection.map((c) => {
+    if (typeof c.name !== "string") throw Error("invalid Vitest collection identity");
+    return id(fileName(c.file, g.files, product), c.name);
+  });
+  const files = [],
+    cases = [];
+  for (const f of result.testResults) {
+    const file = fileName(f.name, g.files, product);
+    if (!Array.isArray(f.assertionResults) || !f.assertionResults.length || files.includes(file))
+      throw Error("missing or duplicate actual Vitest file");
+    files.push(file);
+    for (const c of f.assertionResults) {
+      if (
+        typeof c.title !== "string" ||
+        !Array.isArray(c.ancestorTitles) ||
+        !c.ancestorTitles.every((t) => typeof t === "string")
+      )
+        throw Error("invalid actual Vitest identity");
+      const title = [...c.ancestorTitles, c.title].join(" > ");
+      cases.push({ file, title, status: c.status, errors: c.failureMessages });
+    }
+  }
+  const actual = cases.map((c) => id(c.file, c.title)),
+    passInventory = cases.filter((c) => !skipped(c.status)).map((c) => id(c.file, c.title));
+  const skips = cases.filter((c) => skipped(c.status)).map((c) => id(c.file, c.title));
+  const exactAllowed = exactSkip(g.allowedSkips),
+    c = counts(cases),
+    byFile = grouped(cases);
+  const inventoryComplete =
+    equal(files, g.files) &&
+    (equal(collected, actual) ||
+      (exactAllowed.length > 0 && equal(skips, exactAllowed) && equal(collected, passInventory))) &&
+    equal(skips, exactAllowed) &&
+    Object.entries(g.static_exact_counts ?? {}).every(([f, n]) => byFile[f]?.registered === n);
+  const clean =
+    independent.protocol === 1 &&
+    independent.version === "3.2.7" &&
+    independent.platform === h &&
+    independent.stage === execution.stage &&
+    independent.product === bound.productSource &&
+    independent.finished?.fileCount === g.files.length &&
+    independent.finished.fileVerified === true &&
+    independent.ended?.moduleCount === g.files.length &&
+    independent.ended.state === (exit === 0 ? "passed" : "failed") &&
+    [independent.finished.errors, independent.ended.errors, independent.stateErrors].every((n) => n === 0);
+  const aggregates =
+    result.numTotalTests === c.registered &&
+    result.numPassedTests === c.passed &&
+    result.numFailedTests === c.failed &&
+    result.numPendingTests === c.skipped &&
+    result.numTodoTests === c.todo &&
+    result.numPendingTestSuites === 0;
+  const passed =
+    execution.collectExit === 0 &&
+    execution.runExit === exit &&
+    exit === 0 &&
+    result.success === true &&
+    inventoryComplete &&
+    clean &&
+    aggregates &&
+    c.failed === 0 &&
+    c.todo === 0 &&
+    c.registered === c.passed + c.skipped &&
+    cases.every((x) => knownStatus(x.status)) &&
+    result.numFailedTestSuites === 0 &&
+    result.testResults.every((f) => f.status === "passed") &&
+    cases.every((x) => !x.errors?.length);
+  return {
+    verdict: passed ? "passed" : "incomplete",
+    reason: passed ? null : "actual Vitest exit, exact collection, original skip inventory or reporter did not qualify",
+    counts: c,
+    files: byFile,
+    exactInventory: inventoryComplete,
+    independentZeroUnhandled: clean,
+    expectedSkipped: exactAllowed.length,
+    cases: redact(cases, product),
+    caseMultisetSha256: hash(JSON.stringify(actual.sort())),
+  };
+}
+export function verifyPlaywright(g, product, result, execution, h, exit) {
+  const expected = Object.entries(g.titles).flatMap(([f, titles]) => titles.map((title) => id(f, title)));
+  const allowed = exactSkip(g.allowedSkipsByHost?.[h]),
+    cases = [],
+    suites = [...(result.suites ?? [])];
+  let oneAttempt = true;
+  while (suites.length) {
+    const suite = suites.pop();
+    suites.push(...(suite.suites ?? []));
+    for (const spec of suite.specs ?? []) {
+      const file = fileName(spec.file ?? suite.file, g.files, product, true);
+      if (typeof spec.title !== "string" || !Array.isArray(spec.tests) || spec.tests.length !== 1)
+        throw Error("unexpected Playwright project or test identity");
+      const test = spec.tests[0],
+        attempts = test.results ?? [],
+        a = attempts[0];
+      if (attempts.length !== 1 || !a) oneAttempt = false;
+      const isSkip = test.status === "skipped" && a?.status === "skipped" && test.expectedStatus === "skipped";
+      const isPass = test.status === "expected" && a?.status === "passed" && test.expectedStatus === "passed";
+      cases.push({
+        file,
+        title: spec.title,
+        status: isSkip ? "skipped" : isPass ? "passed" : "failed",
+        errors: a?.errors ?? a?.error,
+        line: spec.line,
+      });
+    }
+  }
+  const actual = cases.map((x) => id(x.file, x.title)),
+    observed = cases.filter((c) => skipped(c.status)).map((c) => id(c.file, c.title));
+  const c = counts(cases),
+    stats = result.stats ?? {};
+  const inventoryComplete =
+    equal(actual, expected) && equal(observed, allowed) && new Set(actual).size === actual.length;
+  const passed =
+    execution.runExit === exit &&
+    execution.collectExit === null &&
+    exit === 0 &&
+    oneAttempt &&
+    inventoryComplete &&
+    Array.isArray(result.errors) &&
+    result.errors.length === 0 &&
+    stats.expected === c.passed &&
+    stats.skipped === c.skipped &&
+    stats.unexpected === 0 &&
+    stats.flaky === 0 &&
+    c.failed === 0 &&
+    c.todo === 0 &&
+    c.registered === c.passed + c.skipped;
+  return {
+    verdict: passed ? "passed" : "incomplete",
+    reason: passed
+      ? null
+      : "actual Playwright exit, original exact identity, expected host skips or one-attempt evidence did not qualify",
+    counts: c,
+    files: grouped(cases),
+    exactInventory: inventoryComplete,
+    expectedSkipped: allowed.length,
+    cases: redact(cases, product),
+    caseMultisetSha256: hash(JSON.stringify(actual.sort())),
+  };
+}
+export function summarizeStage(stage, exit, product, sha, h) {
+  const r = reportFiles(process.env.HUHU_QA_REPORT_DIR, stage.name),
+    g = bound.groups[stage.key],
+    execution = privateJson(r.execution);
+  if (
+    !g ||
+    execution.protocol !== 1 ||
+    execution.product !== sha ||
+    execution.platform !== h ||
+    execution.stage !== stage.name ||
+    execution.key !== stage.key ||
+    execution.runner?.vitest !== "3.2.7" ||
+    execution.runner?.playwright !== "1.65.0" ||
+    execution.raw !== hash(fs.readFileSync(r.raw))
+  )
+    throw Error("private execution receipt does not bind official report");
+  let summary;
+  if (g.kind === "vitest") {
+    if (
+      execution.collection !== hash(fs.readFileSync(r.collect)) ||
+      execution.independent !== hash(fs.readFileSync(r.independent))
+    )
+      throw Error("collection or independent raw receipt digest differs");
+    summary = verifyVitest(
+      g,
+      product,
+      privateJson(r.collect),
+      privateJson(r.raw),
+      privateJson(r.independent),
+      execution,
+      h,
+      exit,
+    );
+    const log = path.join(process.env.HUHU_QA_REPORT_DIR, stage.name + ".log");
+    if (
+      fs.statSync(log).size > 64 * 1024 * 1024 ||
+      /Unhandled Errors|Unhandled Rejection|Uncaught Exception|Unhandled Reporter Error|Vitest caught \d+ unhandled error/i.test(
+        stripVTControlCharacters(fs.readFileSync(log, "utf8")),
+      )
+    ) {
+      summary = {
+        ...summary,
+        independentZeroUnhandled: false,
+        verdict: "incomplete",
+        reason: "independent unhandled-error log did not qualify",
+      };
+    }
+  } else {
+    const actual = buildInfo(product);
+    if (execution.build?.commit !== actual.commit || execution.build?.version !== actual.version)
+      throw Error("native build binding differs");
+    summary = verifyPlaywright(g, product, privateJson(r.raw), execution, h, exit);
+  }
+  return {
+    ...summary,
+    product: sha,
+    platform: h,
+    stage: stage.name,
+    officialReportSha256: execution.raw,
+    collectionSha256: execution.collection ?? null,
+    independentSha256: execution.independent ?? null,
+    nativeBuild: execution.build,
+  };
+}
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(self))
+  try {
+    runCli();
+  } catch (error) {
+    console.error("A22 guard blocked: " + guardFailureCode(error));
+    process.exitCode = 125;
+  }
