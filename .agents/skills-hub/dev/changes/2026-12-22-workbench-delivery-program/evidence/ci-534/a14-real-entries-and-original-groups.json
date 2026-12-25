@@ -1,0 +1,3934 @@
+{
+  "scope": "Linux A14 pre-R16/R17/R18 exact stock product proof, not certifying those subsequent changes. Complete inventory and observed load totals; failures remain failures. Renderer graph files alone and incremental Home bytes are not an all-entry budget pass.",
+  "runUrl": "https://github.com/NAMEWTA/huhu/actions/runs/51773560143",
+  "source": "b90b90ae26ce1af01f7caaaccb5a3482403c980b",
+  "tree": "58e03905c8cff0355e46e609039bf4652b230f07",
+  "qa": "b8d04ac82f7e433feb5e59d0299b8520df689e77",
+  "attempt": "1",
+  "platform": "6.8.0-1077-azure",
+  "artifact": {
+    "id": 17843343747,
+    "sha256": "04fcbf4b5df25f33430fc20c2575be96d400bca90aced71802aa3cf48f864e14",
+    "bytes": 486560,
+    "membersWithCRCRechecked": 62,
+    "expiresAt": "2027-01-08T11:02:52Z"
+  },
+  "ordinaryCI": "stock verify/vendor skipped",
+  "stages": {
+    "install": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "quality-format-full": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "quality-lint": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "quality-typecheck": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "quality-lint-set": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 11,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "quality-typecheck-set": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "a14-targeted-vitest": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "ui-author-fixtures": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "build": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "web-build": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "renderer-structure": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "source-asset-inventory": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "feature-widgets-css": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "system-page-first-use": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 8,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "chromium-headless": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "home-route-first-use": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 13,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "notes-math-first-use": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 14,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "notes-knowledge-first-use": {
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 9,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "notes-source-mode-first-use": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 9,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "notes-locale-first-use": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 9,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    "observed-and-structural-budgets": {
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "owner": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    }
+  },
+  "ordinaryTests": {
+    "passed": 497,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "total": 497
+  },
+  "ordinaryFiles": [
+    "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+    "apps/desktop/test/editor-lint-runtime.test.ts",
+    "apps/desktop/test/home-plugin-style-owners.test.ts",
+    "apps/desktop/test/math-renderer-assets.test.ts",
+    "apps/desktop/test/owned-desktop-close.test.ts",
+    "apps/desktop/test/renderer-first-paint.test.ts",
+    "apps/desktop/test/renderer-style-slot-order.test.ts",
+    "apps/desktop/test/resource-tree-feedback-link.test.ts",
+    "apps/desktop/test/workbench-catalog-keyspace.test.ts",
+    "apps/desktop/test/workbench-entry-ledger.test.ts",
+    "apps/desktop/test/workbench-font-assets.test.ts",
+    "apps/desktop/test/workbench-hosted-catalog.test.ts",
+    "apps/desktop/test/workbench-theme-css.test.ts",
+    "packages/editor/test/hosted-editor-language.test.tsx",
+    "packages/editor/test/node-property-panel-intent.test.tsx",
+    "packages/editor/test/node-property-panel-ownership.test.ts",
+    "packages/editor/test/preview-edit-ownership.test.ts",
+    "packages/editor/test/source-overlay-lifetime.test.tsx",
+    "packages/editor/test/source-overlay-ownership.test.ts",
+    "packages/editor/test/source-view-admission.test.tsx",
+    "packages/editor/test/source-view-ownership.test.ts",
+    "packages/ui/test/access-style-topology.test.ts",
+    "packages/ui/test/date-css-ownership.test.ts",
+    "packages/ui/test/date-fields.test.tsx",
+    "packages/ui/test/notes-feature-ownership.test.ts",
+    "packages/ui/test/style-sheet-architecture.test.ts",
+    "packages/ui/test/workbench-renderer-style-owners.test.ts",
+    "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+    "packages/workbench-app/test/deferred-ui.test.tsx",
+    "packages/workbench-app/test/keepalive-business.test.tsx",
+    "packages/workbench-app/test/renderer-style-slots.test.ts",
+    "packages/workbench-app/test/system-motion.test.tsx",
+    "packages/workbench-app/test/web-logout.test.tsx",
+    "packages/workbench/src/gateway/SshHostGrants.test.tsx",
+    "plugins/automations/test/motion-adoption.test.tsx",
+    "plugins/automations/test/plan-presentation.test.ts",
+    "plugins/ledger/test/motion-adoption.test.tsx",
+    "plugins/mail/test/motion-adoption.test.tsx",
+    "plugins/notes/test/knowledge-detail-pane.test.tsx",
+    "plugins/notes/test/knowledge-memory-ownership.test.ts",
+    "plugins/notes/test/notes-feature-intent.test.ts",
+    "plugins/notes/test/source-mode-admission.test.tsx",
+    "plugins/ssh/test/workbench-motion.test.tsx",
+    "plugins/tasks/test/task-reminder-plans.test.tsx",
+    "plugins/tasks/test/tasks-module.test.tsx"
+  ],
+  "ordinaryCaseIdentities": [
+    {
+      "path": "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+      "titleSha256": "181d86974f8f55e0ca810d821afebccb3f290c5d24f56a087f4df0a8bb03ace0",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/deferred-ui.test.tsx",
+      "titleSha256": "88ae434b4277de7e2560b85d8b16f89aede31d85e27ab5bbfea4534ae28702b6",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/deferred-ui.test.tsx",
+      "titleSha256": "7ceff24f7b3621323fe76ce2f3518ced903cc893355b06d899da968f77b9912b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "dab8884e1a8176f2f81d041812861094e0cd5cb88b13ca1889fa4e2a980b4189",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "da9c74dcc2076b6e4e7b900c1ed3817fad8e3d2c645e9533cbfa6a95ee557ca1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "475acf1c9853516fb1dbc5f23a29dbf91b6fda7608ea705b515be4711c8b46de",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "a2df4a378ee93e751f6396d9e75f4731c8217472c3b730729879412cba9848c6",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "11621fb051d35a765b3007ec5b45f167471959ac90652b6843d2dda0319a6f45",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "0c582f5f1ee360d2c58704c4afa9b87f981c6d562805c81a5dfe827df4f15489",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "b51935b4882646090ba33868293ef1cba062893ce647720a91abfdeff694960f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "1b1858ddb1c5a06527276df48a03dcb7dd90d2417ac87826142921ad6e81a3d2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "ed8399f364fba0c53d88f8341df4fe8a153e1ab9735a1381d1b7791d5d0438dd",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "cdd7b93da92d76fba499d3028dd687244d0faec1c9ca0ea88c46d738177506be",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "2ef9a3d88395895324834e228312d6ac7d7b43157b3d4d6a434efa4b6f1be09f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "9620cf30d9b2359fe08ef449e75bf9a9b9278726b07dd42bd9b83d54064210df",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e3fa11e76d99fcecf1889f49db6e8a4d9c0ad8dd17448b86f9000b67ae589fb1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "fd02becd681970c1d3e8c95cae7b7218683158e4c0d0492d857e066cf5233d9f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "6786129e7d2036870e5b93c912306b2ff8a6f83b3842398338651b62af9301ca",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "4fc4a167b447b2a031729346eb99830c745221b2fc8e2b569df6277bb99b5c63",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "912e8e531a27c5afac50f9bda0111b849f47e0994b080bc2fc3ab833105432ef",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "d3200b20e8f96645496eb153b1e7cfa600e0364e39ee55faf6b54e2753ce7353",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "b0946b4b404b9b60390fc859ddb234fc49cd2e116248c02fa8fba323fa37ade5",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "1840494b675bf3646600e59d2c91223139e7f87dfe14a4c4aaaa458e0564e230",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e66b99b6491cad7e837f1512f05d7c75588744d5df8c143d7d371e941872b068",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "9b47df4931df9fd0b1d98e3f85260937db43c689ce8e9db7f944b3177256edb2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "d612e9ed86d497d14649543574467c4c3c74bba09e15285dc236f0c5402b36a0",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "bf1a48156861758bf315ec8c581d96372d5591ffeb8fdd334300b0236483d6e9",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "49b5ae24fadd00fec258673e402edef3432ec1041722153418703c93e03dad98",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "857c09691c7c9124925ab5c874a46f2ff3da97b7df677ceafb3825f08ff38863",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "280cc54d295c154366482e46ecc04abd87a611c8002d2f2ad2b920fa94db3426",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "6b83cf706230f44fbceac6c5e4ea1f0f97ffbf4bd50919cb330aabf94f8f809f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "1140d5e5c889bc8271fc0b4dd8e218a312138129f413f804deaadd2773396e2e",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "6a20536da411f6b47e60d2158bceaf5f6e7629faf58f4cd8e6ca9d4174226100",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e2d3e1257a589fbc4cb10f7c2a9f3a536bc50c702c42a01f3c0e70a2f6e9819f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "7f986113c66efece4e20d6de6a3a7fbb32745f44dab5e8a7c33be40b34fccc02",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "35d1162fdc88be13971c1b7c8f63e2d5cb82e3a1e23f574d6ac344424e81b494",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "bcb20e2b6022638923378e69113ef1f86b216f901d522767acbb8772801fe637",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "d85afc1ac228bfce3683af8fdcd7c084ba39b8093430527ebf32a0ccba00bc40",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "1477c5f9fe5a9a93c0545f36c2c53462a18ab659ccec40f6f7286e56d1eb63b2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "25a9716f48bc8fbd046d83270df2e9b1777c043753f4bd8b6665de48f8385bde",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "15b40bf1a74fceba3f3250473335a0ebbb48010456ee0c557f056f744688e7a5",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "bde5c059f4730f688850f674b12ac080a7dd854ee70cc8d1ded4aadf5209ded8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "b47e6a81c6d4c4ab6d494da4c50ceabf2fb68608ecbfc4ae2fc79ee9a49a9a84",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "94872869a4b97cff39e18f5d47c65ce15aaf7cf20c49eab7446606f93db9d338",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "c1cb262e4f61cdd978d627a63bc10c3b4c5c5af90f423e3229cc55bcf1e8df47",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "b547eeb77eae6659a1a130d32f7da73d253f83db03b5178846f8659de1400fac",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "ad6400a00572b4702d152de70966681ebd0634c96c1611543c929319c6b8991a",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "bfda926d5691ec439cdd023281fac0873b50d81415c88c21d8d86cb5a73e7f89",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "bc9e3fbc5d8236001bd699f1d7cc64ad0a521f26fb7cec2c76b8a4476dd40644",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "65a436c8abed1a8beb29aa4bef914cc71c13b507611dc97f093e44b22fcfc7e1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "db984b22a696e57b8bd52620893e3366267e22d8eb2b3bf53e6e55aaa3f79148",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "2a9df1cdfc637e974d6ae081890e20a55712fb7ceba0889194276b76f1d73f22",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "28c5f9b73dc2b4eb04a84bdd1078c778041268a5317d9b69e1fe1b2cb6fe0fac",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "5c45954d3d5e8c2d8fcb737f70eee7672c227df7e9936d42ef3934bd52e24ffb",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "ef6c043f7ee5d35a001f44d47e635172b60db40a7db0aeaf6d6c9a42382853f7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "6a515be98a742a7bd8782ce8e923b2a3e1edc7caed9c7e333744e16be54bc14d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "0370acc08612a4651c017e677cc9e05e0ac1e8e575a3c536f5232f872a54d4c8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "9020adf79988249281e13cbd702f769bea3b23bc2488f908f8e57160967a1c06",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "987bc2acad1461619ec73bc3df64050447a08780165a372b1501e0c22d51cf1c",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "5763687f3f4658224ec487074c64b1ec5756e4283ec0a689b33cdd1c20c1dd4f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "7f0a659347cd564d6a7d2e74af68619a28d8e872ef5b9533ae6152a9c56dd3df",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e5846792d3fc1cb9a1acf15a2df504069f9927b4c708467c9de26c9f5dbfbfe5",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "90db3b65f640ddd8f2dec78461600a3f58ceeb31467e7b847678445a2c4d740f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "ac8fd8ad3435886775c8b09fc5def3c306c4eb9c373af26b9e23ef0921a0b2b2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e3160122578cfaf4df4dda17e0d8ac81fdc356fc9e49b69f127a09b729d899ab",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e012bc50bce1642021f52e461e544146fd47faa1ed25a184f9b9fd2085d7381b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "b6aac9f6cc85b17a4c9dd323a9d89497971f3080c3bed377aba69d0cbf0edb3b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "269916aef7d83baacf72d1152dcf8bef05113323666756c63ae69d291ae8cc73",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "e1f2e1edf18f3e3bf077ec460f8eff85d54362bf24de61be3bc61c1c6a953127",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "7c68d0f0933f1358e3d50604e450291da4407ad8bb4750cbbbfd0b2c601e259d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "titleSha256": "826f8c7cdbd34ba3f6f9efa951db1d15b1c938e936bccbb31820ea31e1ddbdc1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/renderer-style-slots.test.ts",
+      "titleSha256": "ab68068ad76e97a25cbf802ee8c85dfa7317d8334fb39ba4d9bd40d01ece5b26",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/renderer-style-slots.test.ts",
+      "titleSha256": "f0441d1eb4c2fec06c2aa192d585135d8577c9ea25d8aac12711936b43244144",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/renderer-style-slots.test.ts",
+      "titleSha256": "311c5f9a70f7e53fa7d5f8771f87e9fc5c217766ae75ad889f3ed87ea77906ec",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/renderer-style-slots.test.ts",
+      "titleSha256": "b47afc38934a47600bff83ec454ab991fa80504f7111aa476a30f52452f13bb8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/renderer-style-slots.test.ts",
+      "titleSha256": "31a1d5575e88f21309a465f442e6f442b985808a8904e1cc458f58db30fa0c80",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "e8ac8416c29c589671016dd1da14aea7cc42a155b9a4f134def80adc9fef44c4",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "d23d4e89f4b413744adb06a395a47d26d005c18346d1c007a1715c4f91b6c9e8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "0118598ff7f6bdc6e03683435dae07f9cd84ee760848d527527a231766c4cbb6",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "15ffe3e41ae421c771f1a11f488032f2282c02b3eec1d38c41786970e08f29d6",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "d28736f5a28198918ecb687f6aad8a04374e7fb0b57c2061eb1ddf6db8d65e07",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "95d50112ae1c8c332ccf9a086e4fa0126774d8d2390b319c7e74812dfa24fbb9",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "48f5d4946a788c87d0c6f1aa5fdd8dbb9a0980dd28ef6868218862dee0adf870",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "2feb8d163ac40ea2f6ea53a481cff790dd2e31410b8a7020aa6ceda345d7190b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "eec8a186f4cd94850879b3315968044041d3fcc155b197efee228149e364a745",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "f1dbb61300fab4c3fe0cb4acd3f2aa90e01523d095f356b9de02d2a0ec751be7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "94d8ab14868545c4f9c8991b795332a75f9462023cb3851a66d2cbdbdcfd0297",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "1081ad0eec0a48dfa58b8c4c72e499deed14801d6cebcae77394fbba54a47781",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "1623c48d293d7f651b32c6019165f8df00599461178e2b356b9f669bbff4fc98",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "7210755c58bdb874cefa3331c467c78543caf3a53e49991e12227efebb03e3bb",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "37ed756916c490782b26a90b0c841162ed440f9f59bc10b2f4f1d74771717ab3",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "96444c5d29ed1eda50608703bf7af6d380faadf1f375424960ce2588aae3859c",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "54a28fd8b52b9eded94a97e834b7e78564fb5d49a74e63a04cc584e362edc9a8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "55f34ce406951197c931c74492c91250adf2ae486c6b114dd4490b8f27158596",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "9b16d050ce1f09e2e6eb0cc5f67433ac734c79e4626f859e620263c105a0ab43",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "057dac700e03e3a60ae4460e5bbde434286e8f692d6cfacbc301afdbb8c57c88",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "bd8d07070115b37c2ff521bfed654f7b5549f50388903bc6f386f3fad3840bb5",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "bd204d44bbc7214d16524e3d941f6769c1b3aa092cf4e7d2a066c6876b6020b8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/system-motion.test.tsx",
+      "titleSha256": "f8896658459b578d5581a91bb0e8572c2d2c8cb9b8daf7ff0befe9fd93d9dfee",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "f79142fc6e4e74c559782607915332ed945c604f78f9774c58187cc00d1b539f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "c28614d1f20c73b824b2b713a10b2fe38c1f5298b45a9689c44477c49699eccf",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "f8f1d3a964e2f1525f9d9f4fb5b6823d28dad5533083a07244b8b92356f5b1f7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "b2b2490f4a606c725875b9808bf72be844a60569ff63a0204774051f8a24076d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "22b8d16c4d1b06ee01b27d8b17478eb1a393a1ea556e008960ac8ea88837233d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "0ad4bf356535d71b001a1dd1d6fc127acc4dabe03d706458373deab878d0e898",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "f7b8ee50bedae2f2550b77d4dac5add28b7a7b60e400e440b0ac31488c2520b4",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "e728859de133e8aa770c10937dcbeb2aab46cd3064d03be95709183135d65261",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "59c6997089e912fe5905a8c02033a3f4367f5594f7617f9eadc478016537ecab",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "3f58fa37929cff7c3e7cc85df031100a8d98803fbd74deeec3c1031405fa950e",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "59839945217f5b5e12dc7c537831e73a66f2e622c8dc89571e042affe3695f20",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "e54f5303d2d1d3fb5299e635acb5b893b6ce1e8600d4029204342ed20dfe66df",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "9934b264c1e56f41744fce357139f2a11f7416f089cb259c3756b02cc2bbf530",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "1fc1562364f76da22fa9b639d4b1065fd7bb3a0e6fff657548e56cc942cbe758",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "413c460aa1d9fa78d1df580eac382e0185585cbe1d24d3841eba92315bb98db7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "799d7c13abdc9ae56340d632583bd5b3286049ff9c4a8b12ee1fcf1b6f40c3a1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "2abfa4be9eda9c7c63422029aa7383b0cac898c17e6d487152a3ae3ea6e48cb2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "b5283a5444bee72991dbdf5669b02d637d2af15f35ee5347532953679d6604a5",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "0abdda5314fc58d746c1603ee533c52d3b0036af26e81a55a3745e5eb1870ffa",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "363fd6f28b20f4a9049ef002fc912ce94f5c21ca358fd0f8a1e871ae42fda85a",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "15a5458bd9949d9ee7e73b343c2c5dc22c329a96faaaa070effaff1dc975a2b2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "810043b3eec6b68d8c80f046580214e421ffbe16992cb9751cd78ee38acee7af",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "ccdc51fddcd852b0bc8de8eb7c1f4e985974506c6669be13e6acec0da095667f",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "c93fa2c81ab0f790a6f227deb379fd42362a68f0e0a94d87c6e17cdef9c6b331",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "79d1c6083826165ba6d6dc01c701d28cf308d0592a127ce3adceaf8821cb5d03",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "fb04099b9479c0856a54cf79f0d544cf854b65c67b2707e2f845d71f42a91e45",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "55c494bf86430afe03bd4e954391b610a7f87d77a17d691d2f1cc98b3300d056",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "f4f8150c1924fbd9b39c571b1810eecf00611eb4035696854ce4e088b4200f99",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "04fa8111b765c5f131628fde07d739a27ad173479791407fd2a750ee9356c0f0",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "ad4bc129d82d25c4c7d307815cc4088a50e84adf1c802eb85890dc99460a1f17",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "3d3ffffa67d6a0e52076a4629234e23cdecd91a4bd92f63355d67246abf5ef6e",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "7a53278f6da4ffae49d63e18b2f586b7f1efc29bfb7b941dc5c383286175e2fb",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "f0ea8e8fda0bfd681546e182cc75fea1c8d704a182694b0315f7b41fc50b8dc1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "bce295099f3c76229abf8093842534bab703bfb38292a016f8620a40e32000e2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "ff4ff226a713fb70735c004513867109cc743c5e98c0c4a161a5f45d0b9148c1",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "e36b9c408336fe699f209acd9e4a6aa5a319f4a680b6174cc5fc6ef33398e008",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "fcafd3bee420c055464c3b649ba0142f84cdffd1fa63a205caa0bbb4f37a2886",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench-app/test/web-logout.test.tsx",
+      "titleSha256": "ac6a6a6ca16daf3f762524bc4ac8ad0746243a700fb71820fbe3ee321dd5d222",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "101c5560f3221214bf6790a5866031528cb993354421fa86bfe11aaea4e481a5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "3a11d0d9f5ad2fb7787c618c00a0de0fe2d043024f6e51811ef40bc5724af600",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "81f3dd67d89073105279d17c5fb692dbf9e72053245bfc473f49521e0796fa5a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "89779ca9c03df03d67bf302c0a9360c911b9e5344dd78df620116101a55bc415",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "47e6905deaf406f295766d77caff086a91da0364c2dd13080274455c6dc99449",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "73db28da91aac414539d1f870971ef62941813c2b057fe16fe0b2ff2888e81e6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "1d8fe974b899a9f290aadad001dafc1e3568b2fcdf737ffc57f1057c6a53aece",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "fb6f5fb29c39b9f4feefc7b8c8a2d72020302e3c08710bf1d278d64bfb78642c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "46d050a721cee94a983322423fee7e9a7da02a359b4fbb7778ba9e2b18992c2a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "0731777418c8c85f1eebebe99248adeac5a89a538f7bd71a165772186a0dd6e1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "43630ad28c5011516a6191a7f2524b435b2112fb2881788dbecbdc8a40e8b689",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "dd8f73c449446f3b1d9b669858459479ece212b88cac50f7a0be407a723d9470",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "2bfa73bef26a1693bad69466d025e848c5a06564166ba40a84dc8e99468aac95",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "d32e705e8f764a8ff59a03287af17ef55b1764652d21c32c39359054360ac69d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "012363610b3532844845f292db04b0b3a4c8d7253ee54b572cea3cb3729e1762",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "78629d5ccd66d20a0a1b80b5489c3642e24858fd5affaed8687eef3e8046878b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "d96069110a79fd2b9fe05cdce6e3604de023b2b61ce99e8cdf24b45863ae403f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "29c23b5d2d8f5ab500056fcead30f1ba588694290fe24ea2bc7d95ff3f64cc6f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "9ec33484b770aa9ebee40cbe70fdef7e1216899701b18f2ca0ec54857231b589",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "5cbcf640728261500487bfccd8ec67e058a1aa03f48c80ffc48fffcfbc941dc6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "179778e4b4fbfe090d2623cdedb16fe052d4691c291ef5f316fc766c921efa66",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "9bb99e3bb5850a4ee42478031f06e0aff113f10cda77c5eb2205fd90755145ee",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "934eca249ba8f61fd2142159e9b3c044e4a74b2f420f665c9b01b3b7c6e4060f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "3421f19a38ca3e6c7d75733e9749ca9dc710ef6eda08ad3946ae15016ccc2fca",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "ad1c825998b7a769dd4530bafd2a45c9b197ceb8b49dbd41d6fb840b8e44383c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "98179cf81cc8a1b32f0b5555aba0d94c21e1a4b0709715e3dc42c8a811030912",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/motion-adoption.test.tsx",
+      "titleSha256": "9a0c4a9923b91965a53a20e6a550f482ad3efbeb87dc168d61ccee7c382e2592",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/plan-presentation.test.ts",
+      "titleSha256": "204664385741adcccbf61e03a33bcd47331dfa2bc6606b08f9be1fe43e934787",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/automations/test/plan-presentation.test.ts",
+      "titleSha256": "aa8070fde4c2144087f1b87b4b857a059563e37d291d1a05180a3e12a3099ee5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "27d065b064b3343c5a2c2e4dba79e23eb2fa6a49980ffb42aeb3bbe849af7ef0",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "8d613ace97b09bca8726bf1327fd258ff35b78d0813fba73f86809921024cca9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "af991c88f9f863d696e8c487cd37f8e61bd088e3b3fed3e3fc544b271e60e194",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "f7d418d8e4afef722b9b659b1aeb6c60ac85972f2fad1f1da1c179f6644132f9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "4ea2a26eacf76534dd096f40b922176e56276d899accd60da93b62ec62f6ac4a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/mail/test/motion-adoption.test.tsx",
+      "titleSha256": "3ece047bf5d94f24c2d8af187c0b65bcc19805a35420a8d5927f8e11ba5fbf7e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "772a52e8dd0ce8a7029b723d21f8090169abd88a3fd4fa56b3bbce48c97231f5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "cf0c8b48d2ca158636d1ebad3f51d25901972a3f3ddc580b0872f82ea24e2735",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "eb659625552fc7ff23f5a49d831ebefaa8b788c831b0239a77600f0e28eca3e3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "b30924f70c56552d9dff5a4f29930464af54ac1c91fcbb768bd359522b745baf",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "dc7c79a6bd68f54835ece331a7fd956cdbc752a343e92cedda8a08847b24b24c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "3a9267752e3843b36115af879f94c6abb198a50067ae50d19b668080bf9d1dfe",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "37eb940b9751c81d41e1ade4218f38c6c6788b73ea87ddd5ef982dd24eea01a6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "1d090696d5025fc13998b763e663f2b7a15419c41c865288a64a1f34b8105b75",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "d3035efef7350bea89a0d006c1b016b3679c52af62617bb8e46e8495d0ee189b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "336d742bf59ff7dd40b6525688dce257c37737398265da01916b76185e21e0a8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "6176fd3455e385497b2ed61656e612440e35c2570cb8b5915d86b9fd41667741",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "87dec4e78490e074940718f0ef3ffa6c3512eda7c834da468142fd3c486e5dc8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "908587642565503766d0d135ac857b0f62988329bdde3a81adec3ef2d7d123d3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "bda002eb792d929f648360f5026da67c9a8fbf35e599b369f8ca1b3c16d81bb6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "2846500076e9de54a76782fa4773f413cc58bc119ac6994df8dc1089f10a4052",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "3b39495ff770a3151d013ca20a679cd20fa994078aaa65aabfc4d4786fc15e3b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "941b7476c8a773795a12aefb1441b5dc1dce9632762274f0fb0a986c7a48008c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "a90d233456c09b7fb680c11caee067c5f0645591f60fb8de65f07c75bb6b5f5a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "700bf8be5d6d3d1a008b62d4c3d54d339e6249f3fb61dd1674e0dd1a0549f343",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "dd93490b7a1e99c342450ce0b691b858234f039a22b63154f811f55da0a0842f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "a50385e3940d604607cfd86080ddbb0c74640763af8cfab9eca8f129594f50ee",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titleSha256": "4fc0609d1a94638b8b7de9494ce950eec1cab834454d2b54537b4878757773be",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "d869a53e98a6191a9ef16fcb6923a912f7addc257c00e758b4691ec512aa57a5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "87051b0ee21f63c8d9caebfd84920696be2fd858a4dac662ef2d69b932a961c3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "87866f3c284539fab2f6e493beacd1b477398a6830e56896281970e24be1521e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "7fe67aeafbac9c7bd53bf78308465e7cdfb109f0e073c8d19062772e1ba6aac0",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "1f7fed6a6683028b8d0c106e58bd038c6075d52530b70c9dd9269f2a74ed4b13",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "766ae509b819b4cce124546e9eb43b84cce6eaf82d1054411868c6d162fdfdfc",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c7d0c0642e5bbde83133f38bcbb28900e9a1ec373f72edbb18b9b6cae3f5db4c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "821ab1bd14a6c5b1649e74769ccdecf7f09f633e5b5dcde2c481aa2d05a0cb07",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "6beb4f8076569010e5bf7f1644d279af9a8a633ad9d87b1242722d47b87d04b4",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "a41a8cb7e0c1d5d7c6feb7c397c0a55d3a5e4277ebc2c6efa45b49975db65d02",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9a210e1f5373d364469088f02998d127be137322c5b365b9d72562c5470b022d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0adff32b779966178e5eddb2c77208a4f91a0898a7b27ebb1f3c88f476129e5b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "596c95d2263868058d5eb0b0a11e3f1bcee2c7b596ae5cf0c783d73466709418",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c70c7b5fc83474b416a1a21b9c6525d1396b918950afe445fbb2fdef17f063bf",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "95ae9b73a6ff60789b4d9dbeb9765da39acbc18f2f1213741408543e73d1d16c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9597773755496c063e58815ec1dc4c776aadbdb45adda305bb11523364b1580f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "e23e0c3753bd988a3fdd53823006d0d1cab2c676b023b8bfb7a71ce5ab104fa8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "79ca2549dc444031fed86dc0a45cc5a559b3b54a6d34d907db0ddd8f4872bee6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "36458ec6a07c3ed1228cb0ae2d7526cccb8b96eba1c00975c0e3b43dc0f94321",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "39a0b7925e9693591b901b7e46d6bf330d6ffed11b34bec18ae687254081dc77",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "625266f66906fd0ab22c6fc29fc65a9d2140f2613af667deca9daf12468129fa",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "e9858065cffd89b4f63bf94eff383200bf00e5063202297cb8acc1cdcf9308ee",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "4ae16f02250c79b51b2135d2ebf954897c3461bc174415d3f6ac66e45a801774",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "928302b48c2480a58860bf050848642a8a50a25833eb7c7c8c2f3e04c4018250",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "75f602de8d565f02e4f1c243f29ddc4530df0bded2b2005c4b3e3ca5deec8f2d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "46fd845f8379cc34d2124838aa0dcb1b9b1edc7addddbd6b1213573b71194388",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "361fd5603df7eb3f54ac24f2f21bbdaf21d431b0aff735f6b8ffccf645eaa4ef",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "4c45c781124f96ab1ee3ef7b7cd84168457f0657b4257de4b6971af76ff00dd0",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "1f698cb2b9f5cb8e9e11e99d8bc56b6ff04e1b132b93b20db1f80a86f884c9e2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "fb2ec6c628f16ed82a76912609ca6b061a336a53e77f0dfd6e2b9ca40988083e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "7f8964721d5a1ef7f1678fa0f8a784607d0d7f79a2b99a2bffa933f408f4503b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "898566cd0d32609044b293566da1c5305202ca96757e8e02843a2aa1d6926b52",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "cd06137575241f4e9c348b8e1b74178c0f41abec4d322fb11293a26e43d6180a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9f44125830e1ab4b6b4f958228c64a39933507aa317ed36d5aff3687400b7297",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c36eb724d2d8554021c40f2a49ba9b3e05ce6ad96468cc4e5a28e82af868b1c6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "8e456944153373324d51f3ada96f99f563822e7b1580f6689e5dde2a5cf8e096",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "cf8f34dcf347d7be244d6f4f09101249abca84f43cf2f2f810dea3902385d5a7",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c2b56e5b4a220161a9750486fee2bf0335d4d2655f51bf47cde85fd4b0ddd2bf",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "69f16c66fa3bd59d241ec6a065ac580f2d859e47c5160913b1110c76edee084b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "85068fcd0e8ac88a8a160606864ea5c63144c424adf1fca7b3059480e49b8ec2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0bec4aade3d17ebe8e8a4c9059611a4df74885884504c2f22c81ade5a7cf893f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "45fdafb5c8e1925afd865a23082f3503fc545ad5681416701b1a92c60d043ee3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "b35ad109232bcbb126a3ed4b689439eed0f997570f9b5bbdcae197167efa6129",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c845873cd57ac55f11f5cc9c9b6302a14d8e2cfa3d46db4311c1c9a4b0c90ab7",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "706b623e2bb68596740a2967877ea5e4f71be6a4a47ef2fd2a766205c5fdbe07",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0a3fe30af3f2945d864e9931ae27a8f6d4340b10a1af4e63aee3468519fda7f1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c76e950d6f44938240725a075d283cd627f0255e9cc2ed91b157f932f25b3823",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "cfeeec22cef4ee6d6cca97a6a5bf025e4dc60615e55386e9537f555a59dd4a98",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "385ca8837f8aed70abbe4068006f106875687578e26f909981c696025cb41a20",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "8a36a3808b9c1b5d57171e06b3dc5ea8bacf8ca6868250318aba9c7045f9c3c1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0b6398f0dc578e06cf418c6aca1860f822f497ce8200d4af33195751ffb1d51c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "a88f5f6bff7484188a5f817d7f21b2eb4c7c4e7ddae3bce307c76e9f59da4fa6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9c334966d685141ecee98bd9f819e80f319bdb837b133da4301e1635a45a0109",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0a967e3ea9615f8e57c09d7d3281822863e686e11460fa1ccfffaa622f64ec15",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "761584ac75600bfd24dad7f4d9c18c8c15d82f7c9a9ff430141b7f9542f73323",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ae7fbcb7ba014ba3eb3afd5d498e4213f259688ff99db65bd7429051df0e78a9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "f45ce0c0e2ef0a832026f2f3eb95843ba8b65f8b1d5f5fc643e15be816e0389b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "f77ec66c75f1e9b2d4fce18467d84d463fc285584285f6e8311993714e79b354",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "684fadc661906913480d5cc6b75c49e48eacf8dce83f9d2dc1ef09920f5c91c8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "4eef48a28cf647c5603eac87fdd19fc0f07bf02f743d52ea9b2507ae8bdd1603",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ee92f26ee01226ef1795e7d00748a3449725c58b5d84d5a1db7f6fe1b317b69f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3fabe9867c209754e3ac5aee87146312471f7c86976e4cdc5c974a1877eb8cbe",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "fbd1475c79b573d68147f11e76034ffc9b518094f67699e7c265a682eeff92a9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "b64df77dcea91e8d17d361fd52bda49764761ed0d5c34b6adfdf0a95dcdef243",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "52496f0036734ed6422c4634f4477e130845653400c5ecc5e45df9be12b2c42d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "11d0c019f722c230d882180f2b46fd581fe39fde791c3db18e5358e7c38867ab",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "32872367428f14b038a1a88e33b9d80f8665c7ab2975ffd9964ea355b8cf5c2a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3c56ffe6e4dc0e531da48b1f563d52d5b7ec5f15987209009b7b311286f5914d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ef9b26743e3eae50d7ce45e45a033c0904bd56cce41d7e2caf6f9428ab636561",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ee14c7ac260d114ec54d4d3187b2601b53a8d64b2b97141170e1368e59408efb",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3ed194ef308c39378f52a740cfdbb9d2d1178d5fd4d70b1ae80a93655b58f6d2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "dbbfe2c0e8dd440b5cfd741b7b132e24455c588c8a41d772aba5d5fb3a05dff9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ea4b83cbe9c5e2b4a2269f66634edf704b762c211136c0f0e223412f8ab733ad",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "b84478a09008e6e6281e69be7033d03910531f8a9608fcfc99282645396f6bce",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3066a7b31405075bb5298b16a6e43fb65b9b849a5970a7db9dc49177bd19e858",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "e33f7ef4a33b645267ff5b5d29413dc428272a14b425daca1acb453590ba55e2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "fa8f2d80e6d85eaf2c11cd150a5f923793745c2b003ff8b9999c95ded897adf2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "469673c50ec4e0e3ec25afa7cc75a1672a5d9dbd5e93d24178055ea8bf481886",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "67d1cc118e3f440f2ff7c3d09d79529844ee83cf90e22edffa50550201fe6de6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "2596d003fb9f5474df388b17d2a0f6dd0006902ce965794caf4916913165a3a2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "43f54157ac88be0fed66ab213358a34dde4788d58040cfeb0be0590507dd3c1b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "dbde6521af1be6760828d0c9b5582461d8911575eda9a6f3cbbc2688052ecfbe",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "8458fc58316e3dfb560b796895cdd4e32e2d5625c905e53b07ecb361745b4d41",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "748c20dff68911c3d722123fc11e1336f89a1102e29d63a0b3d6fda06d096c4c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0c719f24e89c6e6077f37511c90c79e50fc283ff90545c8406377dca758d51eb",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "491d65a16d7bdf5f1fa767dd276e5785800c346872bf72119a64fea19f349360",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ce8ec5fd476ff441f3f192fc93145614004651ca12077b94cfb8c593beca5c8b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "25c5b6d94329021f47778624950b88ab0712004634a9cabcf54e0b49d42be7d0",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "019dfd5de2d63a5a68009d96be82b0c21533474656ad7b9705e2c898abaffa80",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c469cbf6b0b5f2a43c458e07c9b72460e4dbfbb366513ee5b3529227fe98c16b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "b8681cc9d921ae6adad93d7470b54e2f2ba93697cab4e3f7cea407a59fc4ed7e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "0ed341c0b6269dafe4edae07052b0606e0e2308b2257e350600aa1facfc71792",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "14c99124b374fea73ba6c6013d0488f21801a6bbf4d91d55404bef11a9de1c57",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "d06570fe0b8e9c2b52c548f6905166bf4bbd858a1a55a16a1ec3b66ffb4d2895",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "c509c96ab55a185a6f58ca96bdb135c4c154f646b6c1dea3c0377e92098aa48c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9cdfb89d93dcb03b55719c9190b14b57eb1c9fffacc6fa981b79694313c4d1a2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "86d2a0ed0ad2f97cede8f0b46271945dcc1e61f1b83c60b7dbaaaedea0cf2e4e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3375c9b5798d0e1fe178cc355c42e8d9ae88a39823f0471c26855c9f881998ea",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "36aafcbb1962e02940a57970c5c49f4d24239fc5138ceae9106614becb231123",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "26411017c60c892403ae4a5952118eabd082703b943074ac716061224edd5105",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "2ae9ebec26b2feffa186daa2ff60fcdb41b4dfa6f6b13caf1bd0e586847bd8c2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "03fbe03e5b84077a4128b2e756c986972c0b36900e053aad85de443d911a26cc",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "bc413d2e98b65ef6adf266283c4ea2c4dd513fa09b254aa63eee6f6b1c759e74",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "3641eec2cd20c1194961675c6d439e6c1fb7f83c2e2b3b5c534a18aafb999bda",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "64c7e19e5133426a7baedee0886c00e332d9d9098f0eb42537bcb28ac9556f15",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "24a9065ef2474927d8e23fa61789012230465fc3b56813b8e483f01fd346c956",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "6f1f8ac91428b7b032202b6aec3d12e6c6cee55a0dff7415f3a9326885b9e56c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "23a9707f9624c9f5f2b5d55b1b4392f07ba373eafb3010f229931594f6b69932",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "b52dbc110721bfcf10278585f335b924ef476a590af38dae490e55d1e134d7a4",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ee7b62c75cd0ba16134e8c189feef6d676ba81e7037ef5a210ab3f2288da1138",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "bed0c5a36651a9f5b6aebfacd832993073a2ce0693cd525d80dcd3b069658354",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "61fe479f383c241e73b7597a4f33b219ad34b7a4a1e9d849a70637a81abd0c97",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "5198ead9af7aefd698749141ad6b858a15db9ea862f690c25ba00a2abae61cf7",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "72b3a4f1d1d1fa8d944f743f5f26e5e377a382118a4a1308dcaefdafa2560d1d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "8a76decc18dc50da29e0dcc2d08224bb49a4aa802966e9be41ebafa71b42937a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "e1d1f11bed0ef4a37a55926a0f000a1ccdaf7d60e6028218f948122f34067ae1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "ede8da8fdaba846e61acbff3add60fc8008b006b0dca206cc571c313f48a80f0",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "9e836c6fe72fdd3c89cd8d80e6752a5c24f87ccd6cf94147a57b0cf385923854",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "54bc46d3a6aec90d17bffa80a70b5bcb2032aeadd5eeb375b04dae381e4a7044",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "4f88609a33632c27fbf431f0c0da1caf4c34d982256abe6ee41d722d475c1a4d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "f5afbc082c7c8932c3cf63d30c444141854c6e82c51434e770d2a0d6458ad365",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "6f7f94a1287a5941a1b794c4ac69f3e7c872490ece1c0ba62159a3e6f15eae31",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "f51a207a0bdd5fb4d5e4337f215cb00ea30be64115b6f2db26f45d3069dbaecd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "397f9781372d6497ff6dd1fde7ca31968fb6295a67fdd8378701063fbdd07446",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "4aa821ab0f2e780c62cd1f46c17f2f3ac29d1b3eb723ded38cea6cccf046b486",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "de8e2a784a5be5ec6686f013b779d0a0fe77d647d9c34c25662359657dd80b0f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "f88499abb02a943276d24bb287c82d0a0aedb44166ab1322b74b7861356b4787",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "99d799d7e74f28d9f0e1ce8193446e507498ad8d730604e67d6d284850f45b1b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "d056c14b0a947ff349a1aaff42bc7a0a7085a431b645b239c74aae3958423caf",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/tasks/test/tasks-module.test.tsx",
+      "titleSha256": "304de0c6b90b78a7fce5a25f833976ed293df44de993b51f011faa65ee58cf44",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/access-style-topology.test.ts",
+      "titleSha256": "e6b1cce26404b7bb53a4c4a433f1b367c31014ff925086c54970435abc6de607",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/access-style-topology.test.ts",
+      "titleSha256": "cc2a733603a7abd2714d1afb0bee4fbeb7dcb60a92855e545fe48021129335e7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-css-ownership.test.ts",
+      "titleSha256": "9e38c514202454f7c987cef86b05ba3c6567c54d196dcfbb3538bf0fe4177326",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-css-ownership.test.ts",
+      "titleSha256": "7386f818527223f23184d75ee445bcfa6de1205a59da96ee28136ee1b1f80557",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "d6d764c78b4b6b9cdda100b2a45e2af66034128454610bdf72ac6b19baaed0c7",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "b3b87f1872f81042bd610c9c3316c8f1705571ad437853f574398c36fa64addb",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "3b7a417cb16609e5cf4d0be3d6d0cb1d68a2071221b1a74e9f5a1bb8ee9dd401",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "0d5b764ca107df7de6a5ea8e67fcfe0397cc86175a604f5b35b908e8cbfc210d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "77b122c0f38c724d1bee87302226d4d262b06b964aa70b9a0fbabdc76ed6d958",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "31c3e603b1eb2a772fd87f155ef7a2c3330a73460217039410cd82852b12e243",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "aa5879a33e1539376dca0e20d808e179b6b1411c811755891189ac8f87d6798c",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "1f0e6cb487f38b63ca6858b82b7d81f964800ae73b67f6afdc5235c44a3dcac4",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "7e68c20b0bbde074afbb064c671246ace2aa6586d2b9235e21faf44fc0566504",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "8f4e9e57b17671f04a50ef5465ce3207a9032ab7e785eab578457f18f69f163c",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "de1cab991b82d1fcbfda6f8a01a9f4aeeeccceb0dcd24310e14260bd313e43d9",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "cd1bf99950f55b1f717e2006838657c1610fe108334a8d7ca5156b02e8a4e331",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "c8ed2de99b825c37685e32930f9ab6440c11b1b3c6eafa1718889229bd36a078",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "7385712d618dc094368cce33bd10369cb58d40ee950c0310921ad17ad741f637",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "15241d2aaac5b2d19e8061824cc5caddacd86239614f6b1094cd9d925743d07d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "eb0f020b2d7aa85ee7ed0d6047fa161677e0c8cb39df3357a43d5f458385d58b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "223b0a6aaf683170caecdc6f655dc762e5e5afd58d419a362b2f1601dfe0def4",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "bbb6ca6af97c5462151fc00e1b8960f9a25a06c3332d704d39c757e4bbf884d4",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "07bf0e9847872769fe54442388da3aed887df7565c4d8ea7177bec061d12b88e",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "6c93df4b32a282844e3393d86325640516a2fddfc41db86d9a931b4fa9d89e09",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "6ef754aa36760d7918634e7b43c8d7a9de05ed0321fb16b42e96dff269d79fc3",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "5227b81149b3c38f8360ca50dd64cfad02d5dbd38f739c3f45a27dbfeafea83a",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "ba0a60749a532453a557117258cce8b9fbb80907601c9a233d74cabb87707fc8",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/date-fields.test.tsx",
+      "titleSha256": "9fb242a949edb474be5c9e8da7b4fbc6f767a281740429ab13b029afa30ba12d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/notes-feature-ownership.test.ts",
+      "titleSha256": "74a08955d93ca9836a47ad11933111580c9e67cad129afe102ed1140f186f430",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/notes-feature-ownership.test.ts",
+      "titleSha256": "584aca76b4c14d7efc839e00e4d232622c4289237e9b46aae1e731735b10a805",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titleSha256": "a646754e722f1dbad0e73d1c0113a41b909bd5169f961aa81785d766053cd00c",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titleSha256": "11aa5ce9fb1e84e4d2871e57c14a3780e726d1f28083ad0232d96d7e72824553",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titleSha256": "26b53765ba9f080330f0ebd042c0952d9d82e2b5cfda53c83431d0fa38187562",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titleSha256": "19430f196f2291e7ee610a1b101f3945ae72dd6aaf0bbaa06687ff992016051b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/ui/test/workbench-renderer-style-owners.test.ts",
+      "titleSha256": "3519e5d1335f7c6d190050d89669e2f45fb0f113a4c87d4daa7eaeb4182eafee",
+      "status": "passed"
+    },
+    {
+      "path": "packages/workbench/src/gateway/SshHostGrants.test.tsx",
+      "titleSha256": "931a46d1bf0a2ae9d742664ae0222ad2f7bf1dcb799e5679233fe5a5cae2e0fe",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "178421b827e804ac4ed47f276aeada9cbbc4edd5c334ab6fdac116a57b1ff1e9",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "c4988550445b3e49821ca8a17a2b640e05c581fbff882cd919b33e9a6b6f20c6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "b3ca94b1c7c3bb2653fc49427a535d38f5a22bbc617f1ede1db2f2a1523a0b85",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "d51b7914909bd3f6293e79b63a7376d8b2d79b826aaec51b6418a185502629c5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "72ec02d1f38f971a7d3f0f756e047b69ec4fdeea416c471ace3d969e2f5d50d6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "2febd93fd3c586b218ad365bc7c5776751c760bc377ecca578a387dd87637488",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "f7c2fd329d27380016e834b4a5d47ef81f513a5c1147731701e58b21cfc50429",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "b6860102b0352ef52fdd1d73c567947bca0c763525c2ab63419faa2948b12f3b",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "06f0e351c8aa9c30f136fb69d94403b8f9445027235eb70a9ab60a01a2a49bbd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "9c4b7d0d852c50178384d4cb2bcb9cd93e2cde08ff587768e9a404ae541952a1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "708f9edf78754e9f28d285530979ca280586de810d477d42b502c339f3221b75",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "939e2463780db11b1321f148e01a52f72bc4a93f9f341350dbc03719e9d2d20c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "dc34e6f620d85a2e9c2ba57e3c3ff2cea74e9cdd3a3bec2291cd4287981b9fa3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "8a2456fd9bd78a82bc2d107d06508af3fdd2c94ceb42ae5ac0e7eeb9ad9d6dd8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "1e1fa6f630e0b7fae955533270d1f7e941740612ab5f369f00d50cf30adab8fd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "120f06052845239f39c431ffc896fc0404cdf8d1b62e850228b38a91803df5ff",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "31f5c3adfd02730b86a8fd457b1481406707c6ea748fe3cb55287d3340b768e3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "5da33509115e87a314b5dde73f312ad37f0c688655ad46d9f94163945e6f6fbf",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "189741d5bfe769de86e7798bdc9b346441cff129baa5bfbe2b60e9dbb9826bb2",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "0ee38e6269692bc78c5a329110f59d172646154db6c46c6ea4e57cac3e807f10",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "09c9e96a39bd5a35567d8a6d0aa34fdc2c5f449fbbf9281a2be9c56acc517bc5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "b77a110befd8ac7070eac89a4ca2a9045abe07c4a9dbe98bcaf00f5d05b1977c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "2a8bee48826da6eaf5bd9b5241bcb91e2662dd428b9b6628fb5537bdd470e925",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "e4d277ffe000df89a88ab725f358ba177c00400a1d2dd0aec4317da8a273a03a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ledger/test/motion-adoption.test.tsx",
+      "titleSha256": "c425eb3788f26dfc9dde94b10f7a5406f587465ced8ae91a809628aa7e67cc11",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "1135b17bbbfa46a593c0ab358ff04b433daf5f3e2857a315c1454847d9631c46",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "6cd8b3884747c112e0afa258107d7933caa8f019e17ea0e7005c584f0d3d498d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "939fd3cb31767087707f129ac409ff86e4232f7d4ed275382e1b83a53e623615",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "ccc036ecce54e70cc086711cd3758185415182cf0d96f891550f8443f614568c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "e92cf339b15d0bb2a8b70fd4af70d717c4d7bcafd905e723cd44129d7ee5b8f5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "8fb582f5959ed65491065ffee97bb33c6aa4e5684c6fb8fc701f8354dd9d0a14",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "33c7d5ad636303d7b9897e5540f735c0fb3c6f587c81a0ea9483f52310d48605",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "a6a1eef9cacf56f1afa7398df394ba333c8cb0903d67734d73f2574732ab719a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "6fbeddc4484af00c7eb898b21ccca45d029b53234d6c1f6bc699cd0a277e8a4e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "e44ba4632215fa2bc7a6f84d75b819eba5eff8e43092fee7b0bf8a1a2858eb0a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "46d80d23f5d459c723da933f1ffe73cd2b94fdb28954c558cad629a3fad3ba0c",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "9a062dabedfb9e6346dbfde505976771976a7ea3d879ec804a2c0ef77c25e91d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "f8ad1d821305c1e67d420e58ad62cc32afa069e92a4ae2e6e399059b93e25338",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "bdc8b977c7410be7f511116cbe1caf3bfc47b1a728479f88ccd9f24e8764c5cd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "e0a9ad56bade7486c76fab8b2db61cfb0dcfc7a814b64a7129651ecb261c899a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "b98082794cc3597b0395984861f710aaece3f51905f3920909e8189cac2c070d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "a31ddf3fc9800bec9ba96ee7896e3ab1b2f41ace07713b614d50eca9afd92974",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "6b637ed2d5c5a3aad0e4029b2577c2bb5b6e05271ae9f2f7a44f128fa3b005d3",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/ssh/test/workbench-motion.test.tsx",
+      "titleSha256": "ed31d51cc94edbd66a4a4587575e396bb066c8343fcfe0bb057d86874f6e4579",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/hosted-editor-language.test.tsx",
+      "titleSha256": "b7a086766a60fb35126a35a1ca31199ecc47ad504485c3aaf7fa830a714d514e",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "02ba569e4187f0be1bf971f1e63edc29955384d3da0535bc9f548158c24fc670",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "ac7f5a9a5f6e410345cd72e3c7b37c54add42a882bdfb3df1cc978b2eab8cc09",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "cf5a7c2c6e336724c5264cfbd2f78e0ed2230615cccd0a5a29ca644ed0721699",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "7407bb6fdd2613dfbd869fab1055b508efa15e8fb3038350d53036627bffa738",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "08181cff03af4498baca25d9be23da4f8e6b57d9fa193fb844c75120829a78bf",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "059516f8c13e788e6fdd9237e0dd526a85121c0a74c9c6370eedeed911c8f001",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "b07f3d869149252ae1d583b7e2de6239776fd0b8d0d53f6ccd5024c30f6a8e39",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "1231fa0ca9883a63f2099e5c33b51557c8e200ae582bcc56c676b3dde7cfeb58",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "3fa61140f7d56c55b2523853b43e863ecbdcc7087a3c6869cea7087ef6a1a029",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-intent.test.tsx",
+      "titleSha256": "cd346a77904b56940d6e5b885ba197da377de1195d146833ea5e2470a70a9e20",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/node-property-panel-ownership.test.ts",
+      "titleSha256": "2f571962cb8023061da1f9155c1e56e6c9eaea291a422dbd45cffa37cd50766d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/preview-edit-ownership.test.ts",
+      "titleSha256": "bd024156962607a00e8f80a01bbdfef4be67cf919d30c0f5778f9bb9395d3699",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-overlay-lifetime.test.tsx",
+      "titleSha256": "42c20d1d60c4f83d214af567646fda68b201f238a86aea727abc6ef508f0897b",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-overlay-ownership.test.ts",
+      "titleSha256": "3b85c48895fb3aef0f7fad24cf651a5712c47df250f3e4f269115d782779926d",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-view-admission.test.tsx",
+      "titleSha256": "f945163d0c81e6c86479a276ef1995495a7f8087de1af67c216892817f621f01",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-view-admission.test.tsx",
+      "titleSha256": "2cf10025488bc2601cfd95ce6be31f5ba6fa1501f6ce578984fd9f206e97dcc2",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-view-admission.test.tsx",
+      "titleSha256": "a36980e4a0111dc91a30fb26dc1d564d34d4c30e8face5f32921756518c7ef1a",
+      "status": "passed"
+    },
+    {
+      "path": "packages/editor/test/source-view-ownership.test.ts",
+      "titleSha256": "78f6a72a8557198507f7f71ac52f1e9da5422ab244b42015f1036098f2d64f1d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "924c0ac5fe9e4081fa057d91f60e6f11530f546050c580aa264b4214ac35d945",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "c757d638a82783726f1942eb5f83b00ae905db4a7b73e6270d212925a3a8d324",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "52c1bb068daee5a42ce63df790bd323afdb0ce11991210197d27d3aec7d446bd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "7ce7f29631f8c776803eb5418a7e8573260a9fb36e226cf76f81b59792906d70",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "447fd1752477250792c904e49220d360063e4f8fbc34ff18be5f13556464f1e1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "2d608ffe62c5b087ab934d38b8ee080e25166054c9fe7505c3b100852e64a6c8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "cdbbb6bab81ad6534d9197415682c453c503cec6c63ac6fe253e814726740bfd",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "4a33cc65a032dfb6c090313a5089e0ed97e04bde9f1d7ab4f61509a30655248f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "5345501a29ebbd4965e74a89446b6e7c77ff714ec3ef194141e280e2f2594bc6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "4262aba3565ea4a1fbeee57448a3776fad803bb8ab71bbfdd8feb66495f0e15a",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "35a0cfa3f390d3060a2c878a9d39c448b795ff728007423cc785bfb9b5f057b8",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "ea038752fc410dc8a9b2cb160a6ea2440543079cee1a72e0fe3a1545569cc394",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "9d326868fbb4c50991ee6f7de5b94f8a3f8f25b63b7acf43255060d6d1b2426d",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "8868c564521aa0505bbe97c24505b591967b7fcdb4c9c078559c94ee3bb8b169",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "7b2e8fc8c4a8b2079c8870dd22c2a407d75766abba344ec78a55cafd67dbc3e1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "7a577860bb030fae39b282000515113fa2410543d839922e76bf1fd011e5cfd1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "abeae09f33e172e10922fcdb0406c68bf2acb0289587277f452c14d143d84d9e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "4f71e21ea762300976dd894cd71539b1c830fe620ca4c6f1dfe1cd9d3541781e",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "b28dae58f5ce83c67f7aaafcca854c5c23def26e99549ba8fc24f1fd539d3d75",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "af692f01bcd02c744bd1a19eee0a4cade2a417dfd2139db9f9a8e217cc1cea74",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "3fe1bfc47da97ef1a18c79c1d5b9082116d02042b9439af060c05ed3a34bc272",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "c35fb09933ce0eb75320aa33bb251f4fa1a289bf24621400bdc7f0ab407ef335",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "f717cee92d6cecaf3488007214edd3c8b4e14872ed56a7eb0dae719b0864ca5f",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "16bd52632b24cb28fa2d3a723b9dd9bbf5ebd9ec12bd6defd91fb98bfe8f7da6",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "titleSha256": "2d3b91b8e077f0bcacdd34a15248feda1246eacecb4b77d28ca577adb974e307",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/knowledge-memory-ownership.test.ts",
+      "titleSha256": "7c5901200f88740f764ed2039d0b041e6400094ddc50e87d8fa9e2924316f403",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/notes-feature-intent.test.ts",
+      "titleSha256": "b04bdb93715118d7b436e18c9ee25d85555049ad0cd3ef4ffb8625adbaaa85f4",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/notes-feature-intent.test.ts",
+      "titleSha256": "6f60ae399572bafd0ca00f14bebc1e0f0f5f4ce1a10e664fcdd2b260547c64a5",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/source-mode-admission.test.tsx",
+      "titleSha256": "bfef5c914630133561e74acaa31e27e6f35bb7aafd5aa1461862e30fd32b06b1",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/source-mode-admission.test.tsx",
+      "titleSha256": "e8a9398439b06869b381d61919480195c6dbec9feec122ee2174d35f8ea56d46",
+      "status": "passed"
+    },
+    {
+      "path": "plugins/notes/test/source-mode-admission.test.tsx",
+      "titleSha256": "d254d2d740147a0791c39d9740c604b43eb15fb2fe1257845f4e4715b9d57f59",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "ca549757aca24ce9f49254ed002298870898231f4c7b8f4941140733887de9ec",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "1ca4abbc50a429f95b6bc4cb2260af462bc2f4fe165e91585a5075833d0d0a93",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "81a2358c56d2600618786092fd83003cb170b20c3c97280fcad77769e4f3c3e3",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "d53ea49d19c520338c8779c2e9d68cf8e75790aebdeb6a1539ffe3fa66373860",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "471d27fdf7227b8b8014e27abbc7e08a60590d62eef32a4758caa4706ba0fb2c",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+      "titleSha256": "b0454885d40868c8d2fad4abdfbbfc01bbe53e2c843501adf8c7290b15a62b86",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "0782deb3de98d769735692148ee398675ce02cf6e39354a757cec2d458be7043",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "9485429b078619c694e7842e9c84df6a512374b06f54bad25d798d03253fd78d",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "624dd1303c9d8b6d297f8497559f7e3e649ba7661492cc2178db95f84a133e86",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "b0f0477b9485446dff47b99b9fa2f207f22c7b166f642bc78f47751346023919",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "c27c0825c2d393e61812504eb165462757e8b79498933de366aade8989718698",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "4ad78451c0052f963a085200eb105c4d5da26dd74354474a2b00a1428ed01bde",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "18ddbd687ce067ef16be4d1e29f81cef978919c46ee00e966faddbcf46d499bd",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "titleSha256": "abd95d32bf7cbb0977fb68b180e3d6710a94b99cd571c38bdffbf1bebce9058d",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/home-plugin-style-owners.test.ts",
+      "titleSha256": "aa397baadf1664bed5b8f7adac0c8a64f037df9572543fe00475d5b431abebe4",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/math-renderer-assets.test.ts",
+      "titleSha256": "866c00cf47c3a30df9821054ca6b0bf710da25d9a0995090327221e9394ff06b",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/math-renderer-assets.test.ts",
+      "titleSha256": "7d400c7f930ec25aa845111b25bf63be50d071a06567ab0396d82d7987e1ab6e",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titleSha256": "ff5b3d497acf486c46b31ae73568ed1272d2f27498c3f9f1967010aed381cf17",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titleSha256": "eade92a0cf218233f2d09170b3c807127f06acc028ccfd2ae4736c1a768f8118",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titleSha256": "c191866babc9b715da4bc32651607ac8577f509e3fb1408c02e9d98d74edb4ee",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titleSha256": "bb60753b590a4e8ced013352da47139349763a24af839c2fa587ab1e70415902",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/owned-desktop-close.test.ts",
+      "titleSha256": "698892b95d959601c5d5c43f48b96d3011f2bce8ea5b22fbe2c3f15abd3c4f55",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/renderer-first-paint.test.ts",
+      "titleSha256": "e8499a6260d832de8838922fa1c29b80dfee07f7ef290e33664f023f6f2e5c7a",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/renderer-first-paint.test.ts",
+      "titleSha256": "80d87b757e556bd91246f93dd07555a16b250a5911a9eb786efcf2d266f4c62c",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/renderer-first-paint.test.ts",
+      "titleSha256": "d04ccce16730a840576624f55ef70de9455854999636cf12f68a914610c73926",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/renderer-first-paint.test.ts",
+      "titleSha256": "930f9a55f99e874175397cfc93a0aa92cfb35513d4fbab6a84e3f3b923856f5d",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/renderer-style-slot-order.test.ts",
+      "titleSha256": "a2ef7d18f4837690b0293cef070ae412d095fcf78288da42ad6fe7b91e5edb74",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/resource-tree-feedback-link.test.ts",
+      "titleSha256": "2f403e843df46022a3e769109eefe3f271b194a73285f27120848ee1d7c143ea",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/resource-tree-feedback-link.test.ts",
+      "titleSha256": "03cb6d85c8a796bab97dd2654087f406cb376da3b5e4be6870c9b2d7a2227698",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-catalog-keyspace.test.ts",
+      "titleSha256": "9c53413cf84f4dfb9961cb654b8c342bfcfe0c15dce2b2e931e80ac6114d83a6",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-catalog-keyspace.test.ts",
+      "titleSha256": "3511c615eaf0d1499a39a9881bf8a1a29dd70a9ed67f3ff816cf6302688712f2",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-entry-ledger.test.ts",
+      "titleSha256": "7e67eee34a378d9520c6a6ff936056534d2118d8404338ef199d92b9c3f3724f",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-entry-ledger.test.ts",
+      "titleSha256": "c53eb948420ed7709db5452934ea6bffd4d1b453d40a367c7fdb94cb584a2297",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-entry-ledger.test.ts",
+      "titleSha256": "5c1c4bb1e5d56f6d7c0fdb54590db172e303875743b2882087a661cb1ed32931",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-font-assets.test.ts",
+      "titleSha256": "fd09067fdb02702023e9dffeed673f61f4cdee0c135647dc46d873407b815956",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-hosted-catalog.test.ts",
+      "titleSha256": "a5cc3e403d566d8c9b940e5f1e55346b6e2e5485a8544109afb09eac7deb16d9",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-hosted-catalog.test.ts",
+      "titleSha256": "7f5989ed52466e83cc3be87a1616de8db4e5d889b32bf41280ad1559ffc7f725",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "54affb5fdbff7a93951c2e830ffb25afb5bcff36395d838e38b99e7cdec7baa1",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "d051395ef5f5392398ee066643ac53b706d0e9a92afc1f117ed2b2a9b62c3f6c",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "44f46c848833aba3c85fc06dfb1207cd4a766594ab7f164cdae95cc66a166de3",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "afca3e825bdb370c56c893879fe2a8dce0b7e25de62f4b2111df4ec5cf01319b",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "c4647cb16627edd9ca3af7aedae83251326d45fd092a9c772d5aab63509a90bd",
+      "status": "passed"
+    },
+    {
+      "path": "apps/desktop/test/workbench-theme-css.test.ts",
+      "titleSha256": "8c6e9d1841b46c264873cb1611ba1cd5ca6e49445463f8fb0a4b7a1a2f7892a8",
+      "status": "passed"
+    }
+  ],
+  "uiAuthorFixtures": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "sevenBrowserGroups": {
+    "feature-widgets-css-cases.json": {
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "cases": [
+        {
+          "file": "workflows/feature-widgets-css.spec.ts",
+          "line": 9,
+          "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 370
+            }
+          ]
+        },
+        {
+          "file": "workflows/feature-widgets-css.spec.ts",
+          "line": 23,
+          "name": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 456
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "398451b3ebc7de4968ea290393e7d7e0bf4d4497efeb737f9cbda71ab2e735c0"
+    },
+    "home-route-first-use-cases.json": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "file": "workflows/home-route-style-first-use.spec.ts",
+          "line": 48,
+          "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 10457
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "03a83c369714dd1d514ec5c387bfc048ea8413c07b8d96e65d2396a399cb0ed1"
+    },
+    "notes-knowledge-first-use-cases.json": {
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "cases": [
+        {
+          "file": "workflows/notes-knowledge-view-first-use.spec.ts",
+          "line": 281,
+          "name": "A14 three builds retain actual ordinary Notes + restore, and route memory/wiki/inspector to their real view owners",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 101
+            }
+          ]
+        },
+        {
+          "file": "workflows/notes-knowledge-view-first-use.spec.ts",
+          "line": 307,
+          "name": "A14 actual plain Notes remains editable while a cold view waits, honors the newer file, and first panels are styled on both hosts",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 11928
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "ce603fecda5c78741b96875e499e1ea359a21c66b6db5297d5595b2305552327"
+    },
+    "notes-locale-first-use-cases.json": {
+      "counts": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "file": "workflows/notes-first-catalog.spec.ts",
+          "line": 42,
+          "name": "both persisted languages show the first real rich body and file tree in that language, without downloading the other catalog",
+          "status": "unexpected",
+          "outcomes": [
+            {
+              "status": "failed",
+              "duration": 9234
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "84fbdb46f143d7dd5123d39afbcf820966d96821d7ed92faa29a4ef253d2b7d5"
+    },
+    "notes-math-first-use-cases.json": {
+      "counts": {
+        "passed": 1,
+        "failed": 2,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "cases": [
+        {
+          "file": "workflows/notes-math-style-first-use.spec.ts",
+          "line": 79,
+          "name": "A14 普通笔记立即可编辑；含公式文档的第一笔行内和块公式已带真实 KaTeX 样式",
+          "status": "unexpected",
+          "outcomes": [
+            {
+              "status": "failed",
+              "duration": 38668
+            }
+          ]
+        },
+        {
+          "file": "workflows/notes-math-style-first-use.spec.ts",
+          "line": 192,
+          "name": "A14 三个构建投影将数学样式静态绑定至实际公式入口而非普通编辑代码",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 331
+            }
+          ]
+        },
+        {
+          "file": "workflows/notes-math-style-first-use.spec.ts",
+          "line": 268,
+          "name": "A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块不抢焦点，重开才显示可编辑首字段",
+          "status": "unexpected",
+          "outcomes": [
+            {
+              "status": "timedOut",
+              "duration": 150001
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "c4fe02c47f53c3564739ceb062445a72bb42249d9dfca08af9b5a7322e9d0da1"
+    },
+    "notes-source-mode-first-use-cases.json": {
+      "counts": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "file": "workflows/notes-source-mode-first-use.spec.ts",
+          "line": 9,
+          "name": "direct Notes stays genuinely editable while a cold source-mode request waits or is cancelled",
+          "status": "unexpected",
+          "outcomes": [
+            {
+              "status": "failed",
+              "duration": 10025
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "fdc5caf09fd985d0b256c6c617d8dabd8836a1e236d2f462f0c549c63c4fbe77"
+    },
+    "system-page-first-use-cases.json": {
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "file": "workflows/system-page-style-first-use.spec.ts",
+          "line": 5,
+          "name": "A14 系统页面在实际首用时具备自己的布局，往返后仍可操作",
+          "status": "expected",
+          "outcomes": [
+            {
+              "status": "passed",
+              "duration": 6855
+            }
+          ]
+        }
+      ],
+      "reportMemberSha256": "7cc9f71ec05634fae8e8a3f70da9ff136c8adf2c0418a4d6b9c4cefe9c68d348"
+    }
+  },
+  "browserTotals": {
+    "passed": 7,
+    "failed": 4,
+    "total": 11,
+    "skipped": 0,
+    "todo": 0
+  },
+  "privateStyleOwnerRecords": {
+    "expected": 9,
+    "complete": true,
+    "crossCheckedHosts": [
+      "desktop",
+      "dual-web",
+      "standalone-web"
+    ],
+    "records": [
+      {
+        "test": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+        "host": "desktop",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-data-table-root": {
+            "assets/data-table-xZ3FvgGI.css": false
+          },
+          ".hu-step-flow": {
+            "assets/step-flow-BoAVrs4k.css": false
+          },
+          ".hu-swipe-categories": {
+            "assets/swipe-categories-BxAWzgYG.css": false
+          },
+          ".hu-swipe-row-scroller": {
+            "assets/swipe-row-R_ZqdG3P.css": false
+          },
+          ".hu-master-detail": {
+            "assets/master-detail-D0ZdufTF.css": false
+          },
+          ".hu-collapsible-header": {
+            "assets/ImageAndUnknown-C8F-d993.css": false
+          },
+          ".hu-table": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          },
+          ".hu-sortable-list": {
+            "assets/workbench-workspace-details-DbWNy5Iq.css": false
+          },
+          ".hu-settings-row": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-collapsible-row[data-collapse-finished]": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+        "host": "dual-web",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-data-table-root": {
+            "assets/data-table-xZ3FvgGI.css": false
+          },
+          ".hu-step-flow": {
+            "assets/step-flow-BoAVrs4k.css": false
+          },
+          ".hu-swipe-categories": {
+            "assets/swipe-categories-BxAWzgYG.css": false
+          },
+          ".hu-swipe-row-scroller": {
+            "assets/swipe-row-R_ZqdG3P.css": false
+          },
+          ".hu-master-detail": {
+            "assets/master-detail-D0ZdufTF.css": false
+          },
+          ".hu-collapsible-header": {
+            "assets/ImageAndUnknown-C8F-d993.css": false
+          },
+          ".hu-table": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          },
+          ".hu-sortable-list": {
+            "assets/workbench-workspace-details-DbWNy5Iq.css": false
+          },
+          ".hu-settings-row": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-collapsible-row[data-collapse-finished]": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+        "host": "standalone-web",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-data-table-root": {
+            "assets/data-table-xZ3FvgGI.css": false
+          },
+          ".hu-step-flow": {
+            "assets/step-flow-BoAVrs4k.css": false
+          },
+          ".hu-swipe-categories": {
+            "assets/swipe-categories-BxAWzgYG.css": false
+          },
+          ".hu-swipe-row-scroller": {
+            "assets/swipe-row-R_ZqdG3P.css": false
+          },
+          ".hu-master-detail": {
+            "assets/master-detail-D0ZdufTF.css": false
+          },
+          ".hu-collapsible-header": {
+            "assets/ImageAndUnknown-C8F-d993.css": false
+          },
+          ".hu-table": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          },
+          ".hu-sortable-list": {
+            "assets/workbench-workspace-details-DbWNy5Iq.css": false
+          },
+          ".hu-settings-row": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-collapsible-row[data-collapse-finished]": {
+            "assets/workbench-workspace-tabs-DyV3Hyio.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "desktop",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-date-control": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-box": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-time-layout": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-time-arc": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-schedule-summary": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-month-calendar th": {
+            "assets/month-calendar-Cod0fb6l.css": false
+          },
+          ".hu-calendar-scroll": {
+            "assets/calendar-surface-entry-BEOSD6IZ.css": false
+          },
+          ".hu-dashboard": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-storage-symbol": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-source-link-list": {
+            "assets/AboutPage-DJ-9ExXn.css": false
+          },
+          ".shell-capability-tester": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-mini-icon": {
+            "assets/PluginCenterModule-Dh8Frm-v.css": false
+          },
+          ".hu-storage-local-tabs .hu-segmented-alt": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-desktop-action-grid": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-large-icon": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-metric-grid": {
+            "assets/VaultPage-iVlg06Gl.css": false
+          },
+          ".shell-timer-display": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-habit-row": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-activity-marker": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".notes-home-widget-list": {
+            "assets/widget-entry-Cn85OHbA.css": false
+          },
+          ".notes-create-form": {
+            "assets/ui-BfLY1_MO.css": false
+          },
+          ".tasks-home-widget-row": {
+            "assets/widget-entry-_mLs2uWU.css": false
+          },
+          ".tasks-detail-subsection": {
+            "assets/TaskDispatchPanel-cIim70hD.css": false
+          },
+          ".hu-date-box:has(:focus-visible)": {
+            "assets/workbench-control-surfaces-BRVgPlcj.css": true
+          },
+          ".hu-date-popup[role=dialog]": {
+            "assets/workbench-overlays-CAk-6DVq.css": true
+          },
+          ".hu-view-content": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-select": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "dual-web",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-date-control": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-box": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-time-layout": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-time-arc": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-schedule-summary": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-month-calendar th": {
+            "assets/month-calendar-Cod0fb6l.css": false
+          },
+          ".hu-calendar-scroll": {
+            "assets/calendar-surface-entry-BEOSD6IZ.css": false
+          },
+          ".hu-dashboard": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-storage-symbol": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-source-link-list": {
+            "assets/AboutPage-DJ-9ExXn.css": false
+          },
+          ".shell-capability-tester": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-mini-icon": {
+            "assets/PluginCenterModule-Dh8Frm-v.css": false
+          },
+          ".hu-storage-local-tabs .hu-segmented-alt": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-desktop-action-grid": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-large-icon": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-metric-grid": {
+            "assets/VaultPage-iVlg06Gl.css": false
+          },
+          ".shell-timer-display": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-habit-row": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-activity-marker": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".notes-home-widget-list": {
+            "assets/widget-entry-Cn85OHbA.css": false
+          },
+          ".notes-create-form": {
+            "assets/ui-BfLY1_MO.css": false
+          },
+          ".tasks-home-widget-row": {
+            "assets/widget-entry-_mLs2uWU.css": false
+          },
+          ".tasks-detail-subsection": {
+            "assets/TaskDispatchPanel-cIim70hD.css": false
+          },
+          ".hu-date-box:has(:focus-visible)": {
+            "assets/workbench-control-surfaces-BRVgPlcj.css": true
+          },
+          ".hu-date-popup[role=dialog]": {
+            "assets/workbench-overlays-CAk-6DVq.css": true
+          },
+          ".hu-view-content": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-select": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "standalone-web",
+        "type": "widget-css",
+        "evidence": {
+          ".hu-date-control": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-box": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-date-time-layout": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-time-arc": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-schedule-summary": {
+            "assets/date-controls-PfkDt8xM.css": false
+          },
+          ".hu-month-calendar th": {
+            "assets/month-calendar-Cod0fb6l.css": false
+          },
+          ".hu-calendar-scroll": {
+            "assets/calendar-surface-entry-BEOSD6IZ.css": false
+          },
+          ".hu-dashboard": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-storage-symbol": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-source-link-list": {
+            "assets/AboutPage-DJ-9ExXn.css": false
+          },
+          ".shell-capability-tester": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-mini-icon": {
+            "assets/PluginCenterModule-Dh8Frm-v.css": false
+          },
+          ".hu-storage-local-tabs .hu-segmented-alt": {
+            "assets/StoragePage-BYl0skWe.css": false
+          },
+          ".shell-desktop-action-grid": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-plugin-large-icon": {
+            "assets/GatewayModule-DJvimZSK.css": false
+          },
+          ".shell-metric-grid": {
+            "assets/VaultPage-iVlg06Gl.css": false
+          },
+          ".shell-timer-display": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-habit-row": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".shell-activity-marker": {
+            "assets/HomeModule-Dg9JSN6q.css": false
+          },
+          ".notes-home-widget-list": {
+            "assets/widget-entry-Cn85OHbA.css": false
+          },
+          ".notes-create-form": {
+            "assets/ui-BfLY1_MO.css": false
+          },
+          ".tasks-home-widget-row": {
+            "assets/widget-entry-_mLs2uWU.css": false
+          },
+          ".tasks-detail-subsection": {
+            "assets/TaskDispatchPanel-cIim70hD.css": false
+          },
+          ".hu-date-box:has(:focus-visible)": {
+            "assets/workbench-control-surfaces-BRVgPlcj.css": true
+          },
+          ".hu-date-popup[role=dialog]": {
+            "assets/workbench-overlays-CAk-6DVq.css": true
+          },
+          ".hu-view-content": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          },
+          ".hu-select": {
+            "assets/workbench-workspace-settings-BiuCIaFh.css": false
+          }
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "desktop",
+        "type": "calendar-graph",
+        "evidence": {
+          "explorer": "assets/ui-C5Y60r4m.js",
+          "calendar": "assets/month-calendar-OfMiqi8k.js",
+          "fields": "assets/date-controls-DJZvrDYz.js",
+          "clock": "assets/date-controls-DJZvrDYz.js",
+          "formEntry": "assets/date-controls-DJZvrDYz.js",
+          "dailyEntries": [
+            "assets/month-calendar-OfMiqi8k.js"
+          ],
+          "formCss": [
+            "assets/date-controls-PfkDt8xM.css"
+          ],
+          "monthCss": "assets/month-calendar-Cod0fb6l.css",
+          "geometryCss": "assets/calendar-surface-entry-BEOSD6IZ.css",
+          "ordinaryNotesAlsoUsesDateForms": false,
+          "systemPages": [
+            {
+              "marker": ".shell-storage-symbol",
+              "module": "assets/StoragePage-BimYO3s1.js",
+              "entries": [
+                "assets/StoragePage-BimYO3s1.js"
+              ],
+              "css": "assets/StoragePage-BYl0skWe.css"
+            },
+            {
+              "marker": ".shell-source-link-list",
+              "module": "assets/AboutPage-8ygG_BAV.js",
+              "entries": [
+                "assets/AboutPage-8ygG_BAV.js"
+              ],
+              "css": "assets/AboutPage-DJ-9ExXn.css"
+            },
+            {
+              "marker": ".shell-capability-tester",
+              "module": "assets/GatewayModule-BoP6A9lN.js",
+              "entries": [
+                "assets/GatewayModule-BoP6A9lN.js"
+              ],
+              "css": "assets/GatewayModule-DJvimZSK.css"
+            },
+            {
+              "marker": ".shell-plugin-mini-icon",
+              "module": "assets/PluginCenterModule-DU3edbql.js",
+              "entries": [
+                "assets/PluginCenterModule-DU3edbql.js"
+              ],
+              "css": "assets/PluginCenterModule-Dh8Frm-v.css"
+            },
+            {
+              "marker": ".shell-metric-grid",
+              "module": "assets/VaultPage-C0WXtfXn.js",
+              "entries": [
+                "assets/VaultPage-C0WXtfXn.js"
+              ],
+              "css": "assets/VaultPage-iVlg06Gl.css"
+            }
+          ]
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "dual-web",
+        "type": "calendar-graph",
+        "evidence": {
+          "explorer": "assets/ui-C5Y60r4m.js",
+          "calendar": "assets/month-calendar-OfMiqi8k.js",
+          "fields": "assets/date-controls-DJZvrDYz.js",
+          "clock": "assets/date-controls-DJZvrDYz.js",
+          "formEntry": "assets/date-controls-DJZvrDYz.js",
+          "dailyEntries": [
+            "assets/month-calendar-OfMiqi8k.js"
+          ],
+          "formCss": [
+            "assets/date-controls-PfkDt8xM.css"
+          ],
+          "monthCss": "assets/month-calendar-Cod0fb6l.css",
+          "geometryCss": "assets/calendar-surface-entry-BEOSD6IZ.css",
+          "ordinaryNotesAlsoUsesDateForms": false,
+          "systemPages": [
+            {
+              "marker": ".shell-storage-symbol",
+              "module": "assets/StoragePage-BimYO3s1.js",
+              "entries": [
+                "assets/StoragePage-BimYO3s1.js"
+              ],
+              "css": "assets/StoragePage-BYl0skWe.css"
+            },
+            {
+              "marker": ".shell-source-link-list",
+              "module": "assets/AboutPage-8ygG_BAV.js",
+              "entries": [
+                "assets/AboutPage-8ygG_BAV.js"
+              ],
+              "css": "assets/AboutPage-DJ-9ExXn.css"
+            },
+            {
+              "marker": ".shell-capability-tester",
+              "module": "assets/GatewayModule-BoP6A9lN.js",
+              "entries": [
+                "assets/GatewayModule-BoP6A9lN.js"
+              ],
+              "css": "assets/GatewayModule-DJvimZSK.css"
+            },
+            {
+              "marker": ".shell-plugin-mini-icon",
+              "module": "assets/PluginCenterModule-DU3edbql.js",
+              "entries": [
+                "assets/PluginCenterModule-DU3edbql.js"
+              ],
+              "css": "assets/PluginCenterModule-Dh8Frm-v.css"
+            },
+            {
+              "marker": ".shell-metric-grid",
+              "module": "assets/VaultPage-C0WXtfXn.js",
+              "entries": [
+                "assets/VaultPage-C0WXtfXn.js"
+              ],
+              "css": "assets/VaultPage-iVlg06Gl.css"
+            }
+          ]
+        }
+      },
+      {
+        "test": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+        "host": "standalone-web",
+        "type": "calendar-graph",
+        "evidence": {
+          "explorer": "assets/ui-DfVUDnxU.js",
+          "calendar": "assets/month-calendar-OfMiqi8k.js",
+          "fields": "assets/date-controls-DJZvrDYz.js",
+          "clock": "assets/date-controls-DJZvrDYz.js",
+          "formEntry": "assets/date-controls-DJZvrDYz.js",
+          "dailyEntries": [
+            "assets/month-calendar-OfMiqi8k.js"
+          ],
+          "formCss": [
+            "assets/date-controls-PfkDt8xM.css"
+          ],
+          "monthCss": "assets/month-calendar-Cod0fb6l.css",
+          "geometryCss": "assets/calendar-surface-entry-BEOSD6IZ.css",
+          "ordinaryNotesAlsoUsesDateForms": false,
+          "systemPages": [
+            {
+              "marker": ".shell-storage-symbol",
+              "module": "assets/StoragePage-BimYO3s1.js",
+              "entries": [
+                "assets/StoragePage-BimYO3s1.js"
+              ],
+              "css": "assets/StoragePage-BYl0skWe.css"
+            },
+            {
+              "marker": ".shell-source-link-list",
+              "module": "assets/AboutPage-8ygG_BAV.js",
+              "entries": [
+                "assets/AboutPage-8ygG_BAV.js"
+              ],
+              "css": "assets/AboutPage-DJ-9ExXn.css"
+            },
+            {
+              "marker": ".shell-capability-tester",
+              "module": "assets/GatewayModule-Ba81WPb2.js",
+              "entries": [
+                "assets/GatewayModule-Ba81WPb2.js"
+              ],
+              "css": "assets/GatewayModule-DJvimZSK.css"
+            },
+            {
+              "marker": ".shell-plugin-mini-icon",
+              "module": "assets/PluginCenterModule-DU3edbql.js",
+              "entries": [
+                "assets/PluginCenterModule-DU3edbql.js"
+              ],
+              "css": "assets/PluginCenterModule-Dh8Frm-v.css"
+            },
+            {
+              "marker": ".shell-metric-grid",
+              "module": "assets/VaultPage-Br08POJI.js",
+              "entries": [
+                "assets/VaultPage-Br08POJI.js"
+              ],
+              "css": "assets/VaultPage-iVlg06Gl.css"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "independentLintChecks": [
+    {
+      "id": "oxlint",
+      "exit": 0
+    },
+    {
+      "id": "check-lint-rules",
+      "exit": 0
+    },
+    {
+      "id": "stylelint",
+      "exit": 0
+    },
+    {
+      "id": "check-ui-colors",
+      "exit": 0
+    },
+    {
+      "id": "check-css-layers",
+      "exit": 0
+    },
+    {
+      "id": "check-css-classes",
+      "exit": 0
+    },
+    {
+      "id": "check-css-ownership",
+      "exit": 0
+    },
+    {
+      "id": "check-css-duplicates",
+      "exit": 0
+    },
+    {
+      "id": "check-ui-authors",
+      "exit": 1
+    },
+    {
+      "id": "check-homecli-terminal-boundary",
+      "exit": 0
+    }
+  ],
+  "primaryLoadTargets": {
+    "cssRawIncludingInline": 120000,
+    "jsGzip9": 600000
+  },
+  "threeRendererGraphs": [
+    {
+      "kind": "desktop",
+      "css": 105470,
+      "js": 300021,
+      "within": true
+    },
+    {
+      "kind": "dual-web",
+      "css": 107012,
+      "js": 303212,
+      "within": true
+    },
+    {
+      "kind": "standalone-web",
+      "css": 107012,
+      "js": 300854,
+      "within": true
+    }
+  ],
+  "actualSevenCases": [
+    {
+      "host": "desktop",
+      "scenario": "no-vault",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "electron-huhu-app",
+      "visibleMs": 521.5999999999767,
+      "cssRaw": 105470,
+      "jsGzip9": 300021,
+      "fontRaw": 423684,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 120386,
+      "cssWithin120000": false,
+      "jsWithin600000": true,
+      "ownershipMatches": true,
+      "ownedAssetCount": 59,
+      "assetRecordDigest": "5f0576060864e462455dfca9e892cc9027fa991418e3027490202f78ae1a7d33"
+    },
+    {
+      "host": "desktop",
+      "scenario": "vault-to-home",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "electron-huhu-app",
+      "visibleMs": 2654,
+      "cssRaw": 176073,
+      "jsGzip9": 425808,
+      "fontRaw": 668468,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 190989,
+      "cssWithin120000": false,
+      "jsWithin600000": true,
+      "ownershipMatches": true,
+      "ownedAssetCount": 131,
+      "assetRecordDigest": "fdc92a46540cb82afd229d4bf6a4f8b7b594ffd27ef606e8d1c418ed37574d03"
+    },
+    {
+      "host": "desktop",
+      "scenario": "restored-home",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "electron-huhu-app",
+      "visibleMs": 1392.4000000000233,
+      "cssRaw": 176073,
+      "jsGzip9": 425808,
+      "fontRaw": 611008,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 190989,
+      "cssWithin120000": false,
+      "jsWithin600000": true,
+      "ownershipMatches": true,
+      "ownedAssetCount": 130,
+      "assetRecordDigest": "440c564e3ac685d4e469fe1e9624f843a77446667f53c03137c59131e477bb75"
+    },
+    {
+      "host": "web",
+      "scenario": "login",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "chromium-http",
+      "visibleMs": 366.30000000004657,
+      "cssRaw": 107012,
+      "jsGzip9": 303212,
+      "fontRaw": 428668,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 121928,
+      "cssWithin120000": false,
+      "jsWithin600000": true,
+      "ownershipMatches": true,
+      "ownedAssetCount": 60,
+      "assetRecordDigest": "0ede56be9f33b3ba0308d0d8196e1ffe043873e496ee8d4c105ca5fc52b73e18"
+    },
+    {
+      "host": "web",
+      "scenario": "login-to-home",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "chromium-http",
+      "visibleMs": 950.4000000000233,
+      "cssRaw": 177615,
+      "jsGzip9": 424568,
+      "fontRaw": 673452,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 192531,
+      "cssWithin120000": false,
+      "jsWithin600000": true,
+      "ownershipMatches": true,
+      "ownedAssetCount": 128,
+      "assetRecordDigest": "2dc028c6cec8693ed3f9591d0214b3e24baba435e8e353384f278ff013973aa6"
+    },
+    {
+      "host": "web",
+      "scenario": "direct-notes",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "chromium-http",
+      "visibleMs": 1892.4000000000233,
+      "cssRaw": 528332,
+      "jsGzip9": 1819263,
+      "fontRaw": 612220,
+      "injectedStyleTextBytes": 16245,
+      "cssIncludingInjected": 544577,
+      "cssWithin120000": false,
+      "jsWithin600000": false,
+      "ownershipMatches": true,
+      "ownedAssetCount": 212,
+      "assetRecordDigest": "58f1a720e58ca55ef1f826ce7980c7d193fb46e9251952e5e45858839b060059"
+    },
+    {
+      "host": "web",
+      "scenario": "notes-to-home",
+      "observedPages": 1,
+      "networkDocuments": 1,
+      "navigationMechanism": "chromium-http",
+      "visibleMs": 2693.0999999999767,
+      "cssRaw": 544865,
+      "jsGzip9": 1867116,
+      "fontRaw": 673408,
+      "injectedStyleTextBytes": 16245,
+      "cssIncludingInjected": 561110,
+      "cssWithin120000": false,
+      "jsWithin600000": false,
+      "ownershipMatches": true,
+      "ownedAssetCount": 227,
+      "assetRecordDigest": "0ca8819141fbc41f03eff83e50dab3c0287d7ea78850b9b16975e06c56a5bc2a"
+    }
+  ],
+  "coldExceeded": [
+    "no-vault",
+    "restored-home",
+    "login",
+    "direct-notes"
+  ],
+  "demandedHomeReveals": [
+    {
+      "from": "no-vault",
+      "to": "vault-to-home",
+      "host": "desktop",
+      "consistent": true,
+      "revealedHome": true,
+      "addedAssets": 72,
+      "cssRaw": 70603,
+      "jsGzip9": 125787,
+      "positiveInlineDelta": 0,
+      "beforeInline": 14916,
+      "afterInline": 14916,
+      "cumulativeCssIncludingInjected": 190989,
+      "cumulativeJsGzip9": 425808,
+      "within": true
+    },
+    {
+      "from": "login",
+      "to": "login-to-home",
+      "host": "web",
+      "consistent": true,
+      "revealedHome": true,
+      "addedAssets": 68,
+      "cssRaw": 70603,
+      "jsGzip9": 121356,
+      "positiveInlineDelta": 0,
+      "beforeInline": 14916,
+      "afterInline": 14916,
+      "cumulativeCssIncludingInjected": 192531,
+      "cumulativeJsGzip9": 424568,
+      "within": true
+    }
+  ],
+  "notesToHomeCumulative": {
+    "from": "direct-notes",
+    "to": "notes-to-home",
+    "host": "web",
+    "consistent": true,
+    "revealedHome": true,
+    "addedAssets": 15,
+    "cssRaw": 16533,
+    "jsGzip9": 47853,
+    "positiveInlineDelta": 0,
+    "beforeInline": 16245,
+    "afterInline": 16245,
+    "cumulativeCssIncludingInjected": 561110,
+    "cumulativeJsGzip9": 1867116,
+    "within": true
+  },
+  "failureEvidenceLimit": "The published GUI summary stores the original test declaration, status and duration, not a failed assertion or locator. Do not infer a root cause from duration.",
+  "all39SameSha": false
+}
