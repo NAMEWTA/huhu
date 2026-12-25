@@ -351,6 +351,121 @@ async function documentViewer(page: Page, host: AttachmentHost) {
   const count = await tabs.getByRole("tab").count();
   await sample("before-right-click");
   const dialog = page.getByTestId("notes-image-viewer");
+  const watchCloseBoundary = () =>
+    dialog
+      .evaluateHandle((node, editor) => {
+        if (!(node instanceof HTMLDialogElement) || !(editor instanceof HTMLElement)) return null;
+        const owner = editor.closest<HTMLElement>('[data-testid="editor-scroll-container"]');
+        if (!owner || !owner.contains(editor)) return null;
+        const doc = editor.ownerDocument;
+        type Phase =
+          | "attached"
+          | "native-close-before"
+          | "native-close-after"
+          | "editor-focus-before"
+          | "editor-focus-after"
+          | "focus-in"
+          | "owner-scroll"
+          | "selection-change";
+        const rows: {
+          phase: Phase;
+          sameOwner: boolean;
+          connected: boolean;
+          top: number | null;
+          open: boolean;
+          focus: "rich" | "inside-rich" | "viewer" | "other" | "none";
+          selection: "editor" | "outside" | "mixed" | "none";
+        }[] = [];
+        let overflow = false;
+        const sample = (phase: Phase) => {
+          try {
+            if (rows.length >= 24) {
+              overflow = true;
+              return;
+            }
+            let active = doc.activeElement;
+            while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+            const s = doc.getSelection();
+            const anchor = s?.anchorNode,
+              head = s?.focusNode;
+            const inAnchor = Boolean(anchor && editor.contains(anchor)),
+              inHead = Boolean(head && editor.contains(head));
+            const top = owner.scrollTop;
+            rows.push({
+              phase,
+              sameOwner: editor.closest('[data-testid="editor-scroll-container"]') === owner,
+              connected: owner.isConnected && editor.isConnected,
+              top: Number.isFinite(top) && Math.abs(top) <= 1_000_000 ? top : null,
+              open: node.open,
+              focus: !active
+                ? "none"
+                : active === editor
+                  ? "rich"
+                  : editor.contains(active)
+                    ? "inside-rich"
+                    : node.contains(active)
+                      ? "viewer"
+                      : "other",
+              selection:
+                !anchor || !head ? "none" : inAnchor && inHead ? "editor" : inAnchor || inHead ? "mixed" : "outside",
+            });
+          } catch {
+            /* optional evidence cannot change the original action */
+          }
+        };
+        // Scope the call-through to these two actual fixture instances; do not
+        // patch a prototype, delay native close, or replace any browser action.
+        const close = node.close,
+          focus = editor.focus;
+        const ownClose = Object.getOwnPropertyDescriptor(node, "close");
+        const ownFocus = Object.getOwnPropertyDescriptor(editor, "focus");
+        const closeCall = function (this: HTMLDialogElement, ...args: Parameters<HTMLDialogElement["close"]>) {
+          sample("native-close-before");
+          try {
+            return close.apply(this, args);
+          } finally {
+            sample("native-close-after");
+          }
+        };
+        const focusCall = function (this: HTMLElement, ...args: Parameters<HTMLElement["focus"]>) {
+          sample("editor-focus-before");
+          try {
+            return focus.apply(this, args);
+          } finally {
+            sample("editor-focus-after");
+          }
+        };
+        const onFocus = () => sample("focus-in");
+        const onScroll = () => sample("owner-scroll");
+        const onSelection = () => sample("selection-change");
+        const dispose = () => {
+          doc.removeEventListener("focusin", onFocus, true);
+          doc.removeEventListener("selectionchange", onSelection);
+          owner.removeEventListener("scroll", onScroll);
+          if (node.close === closeCall) {
+            if (ownClose) Object.defineProperty(node, "close", ownClose);
+            else Reflect.deleteProperty(node, "close");
+          }
+          if (editor.focus === focusCall) {
+            if (ownFocus) Object.defineProperty(editor, "focus", ownFocus);
+            else Reflect.deleteProperty(editor, "focus");
+          }
+        };
+        try {
+          Object.defineProperty(node, "close", { configurable: true, writable: true, value: closeCall });
+          Object.defineProperty(editor, "focus", { configurable: true, writable: true, value: focusCall });
+          doc.addEventListener("focusin", onFocus, true);
+          doc.addEventListener("selectionchange", onSelection);
+          owner.addEventListener("scroll", onScroll, { passive: true });
+          sample("attached");
+          return { read: () => ({ protocol: 1, rows: [...rows], overflow }), dispose };
+        } catch {
+          dispose();
+          return null;
+        }
+      }, savedDom)
+      .catch(() => null);
+  let boundary: Awaited<ReturnType<typeof watchCloseBoundary>> = null;
   let reopened: Awaited<ReturnType<typeof image.boundingBox>> = null;
   let originalConnected: boolean | null = null;
   try {
@@ -368,6 +483,7 @@ async function documentViewer(page: Page, host: AttachmentHost) {
     await sample("viewer-visible");
     await expect(tabs.getByRole("tab")).toHaveCount(count);
     await expect(tabs.getByRole("tab", { name: "B10-原文", exact: true })).toHaveAttribute("aria-selected", "true");
+    boundary = await watchCloseBoundary();
     await page.keyboard.press("Escape");
     await sample("escape-sent");
     await expect(dialog).not.toBeVisible();
@@ -393,8 +509,19 @@ async function documentViewer(page: Page, host: AttachmentHost) {
         }),
       })
       .catch(() => {});
+    const facts = await boundary?.evaluate((watch) => watch?.read() ?? null).catch(() => null);
+    if (facts)
+      await test
+        .info()
+        .attach("B10-inline-image-close-boundary", {
+          contentType: "application/json",
+          body: JSON.stringify({ host, ...facts }),
+        })
+        .catch(() => {});
     throw failure;
   } finally {
+    await boundary?.evaluate((watch) => watch?.dispose()).catch(() => {});
+    await boundary?.dispose().catch(() => {});
     await imageDom?.dispose().catch(() => {});
   }
   // The same actual link opens again, without changing document/scroll/draft or adding a tab.
