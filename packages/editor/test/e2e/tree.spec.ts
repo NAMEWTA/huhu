@@ -58,14 +58,30 @@ const pick = async (page: Page, p: string, item: string) => {
   await row(page, p).click({ button: "right" });
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 };
-const tree = <T>(page: Page, fn: () => T) => page.evaluate(fn);
+type TreeRead = "hidden" | "log" | { path: string };
+const tree = (page: Page, query: TreeRead) =>
+  page.evaluate((query) => {
+    const harness: unknown = "__tree" in window ? window.__tree : undefined;
+    if (typeof harness !== "object" || harness === null) throw new Error("缺少实际文件树 harness");
+    if (query === "hidden") {
+      if (!("hidden" in harness) || !Array.isArray(harness.hidden) || !harness.hidden.every((value: unknown) => typeof value === "string"))
+        throw new Error("实际文件树隐藏规则记录无效");
+      return harness.hidden;
+    }
+    if (query === "log") {
+      if (!("log" in harness) || !Array.isArray(harness.log)) throw new Error("缺少实际文件树操作记录");
+      return JSON.stringify(harness.log);
+    }
+    if (!("files" in harness) || !(harness.files instanceof Map)) throw new Error("缺少实际合成文件映射");
+    return harness.files.has(query.path);
+  }, query);
 
 test("A02 / A03：隐藏只改 hiddenPaths，树里消失；文件仍真实存在", async () => {
   const { app, page, errors } = await boot();
   await pick(page, "Archives/", "Hide folder");
   await expect(row(page, "Archives/")).toBeHidden({ timeout: 10_000 });
-  expect(await tree(page, () => window.__tree.hidden)).toEqual(["Archives"]);
-  expect(await tree(page, () => window.__tree.files.has("Archives/x.md"))).toBe(true); // 文件未动
+  expect(await tree(page, "hidden")).toEqual(["Archives"]);
+  expect(await tree(page, { path: "Archives/x.md" })).toBe(true); // 文件未动
   expect(errors).toEqual([]);
   await app.close();
 });
@@ -73,10 +89,10 @@ test("A02 / A03：隐藏只改 hiddenPaths，树里消失；文件仍真实存�
 test("A07：复制与删除交给宿主", async () => {
   const { app, page } = await boot();
   await pick(page, "readme.md", "Duplicate");
-  await expect.poll(() => tree(page, () => JSON.stringify(window.__tree.log))).toContain("duplicate");
+  await expect.poll(() => tree(page, "log")).toContain("duplicate");
   await pick(page, "data.json", "Delete");
-  await expect.poll(() => tree(page, () => window.__tree.files.has("data.json"))).toBe(false);
-  expect(await tree(page, () => JSON.stringify(window.__tree.log))).toContain('"delete"');
+  await expect.poll(() => tree(page, { path: "data.json" })).toBe(false);
+  expect(await tree(page, "log")).toContain('"delete"');
   await app.close();
 });
 
@@ -86,7 +102,7 @@ test("A07：重命名（Markdown 与非 Markdown）经 rename 能力", async () 
   await page.keyboard.press("Control+A");
   await page.keyboard.type("paper2"); // 上游保持扩展名
   await page.keyboard.press("Enter");
-  await expect.poll(() => tree(page, () => window.__tree.files.has("paper2.pdf"))).toBe(true);
-  expect(await tree(page, () => window.__tree.files.has("paper.pdf"))).toBe(false);
+  await expect.poll(() => tree(page, { path: "paper2.pdf" })).toBe(true);
+  expect(await tree(page, { path: "paper.pdf" })).toBe(false);
   await app.close();
 });

@@ -1,6 +1,11 @@
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
 import { existsSync, statSync } from "node:fs";
 import { okAliases } from "../../build/aliases.mjs";
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} root
+ */
 export async function observeRawMdxOwners(build, root) {
   const vendor = path.join(root, "src/vendor/open-knowledge/app/src/editor");
   const keys = {
@@ -25,6 +30,10 @@ export async function observeRawMdxOwners(build, root) {
   ];
   const allow = new Set(local);
   const aliases = okAliases(root);
+  /**
+   * @param {string} id
+   * @param {string} par
+   */
   function resolve(id, par) {
     let file = path.isAbsolute(id) ? id : undefined;
     if (!file && id.startsWith(".")) file = path.resolve(path.dirname(par), id);
@@ -70,24 +79,34 @@ export async function observeRawMdxOwners(build, root) {
       },
     },
   });
-  const chunks = (Array.isArray(res) ? res : [res]).flatMap((x) => x.output).filter((x) => x.type === "chunk");
+  const chunks = emittedOwnershipChunks(res);
   const chunkMap = new Map(chunks.map((x) => [x.fileName, x]));
   const targetFile = path.join(vendor, "extensions/RawMdxFallbackCMView.tsx");
+  /** @param {ReturnType<typeof emittedOwnershipChunks>[number]} x */
   const hasTarget = (x) =>
     Object.keys(x.modules)
       .map((x) => path.normalize(x))
       .includes(path.normalize(targetFile));
   const target = chunks.filter(hasTarget);
-  if (target.length !== 1) throw Error("real raw editing view must be emitted exactly once");
+  const [targetChunk] = target;
+  if (target.length !== 1 || targetChunk === undefined) throw Error("real raw editing view must be emitted exactly once");
+  /**
+   * @param {ReturnType<typeof emittedOwnershipChunks>[number]} s
+   * @param {boolean} dynamic
+   */
   const walk = (s, dynamic) => {
-    const q = [s],
-      seen = new Set();
+    const q = [s];
+    /** @type {Set<string>} */
+    const seen = new Set();
     while (q.length) {
       const c = q.pop();
+      if (c === undefined) throw Error("Missing queued raw editor chunk");
       if (seen.has(c.fileName)) continue;
       seen.add(c.fileName);
-      for (const n of [...c.imports, ...(dynamic ? c.dynamicImports : [])])
-        if (chunkMap.has(n)) q.push(chunkMap.get(n));
+      for (const n of [...c.imports, ...(dynamic ? c.dynamicImports : [])]) {
+        const next = chunkMap.get(n);
+        if (next !== undefined) q.push(next);
+      }
     }
     return seen;
   };
@@ -97,7 +116,7 @@ export async function observeRawMdxOwners(build, root) {
       if (!head) throw Error("missing product entry");
       return [
         id,
-        { static: walk(head, false).has(target[0].fileName), reachable: walk(head, true).has(target[0].fileName) },
+        { static: walk(head, false).has(targetChunk.fileName), reachable: walk(head, true).has(targetChunk.fileName) },
       ];
     }),
   );

@@ -35,7 +35,10 @@ async function touchEdge(cdp: CDPSession, target: Locator, neighbor: Locator, ed
   try {
     changedWidth = await target.evaluate((node) => getComputedStyle(node).outlineWidth);
   } finally {
-    await changed.evaluate((node) => node.remove());
+    await changed.evaluate((node) => {
+      if (!(node instanceof HTMLStyleElement)) throw new Error("实际样式夹具元素身份无效");
+      node.remove();
+    });
   }
   const sample = await target.evaluate((node) => {
     const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
@@ -433,7 +436,10 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
       await expect(right).toHaveCSS("width", "48px");
       expect((await checkTrack(master, right, detail)).left).toBe(320);
     } finally {
-      await wider.evaluate((node) => node.remove());
+      await wider.evaluate((node) => {
+        if (!(node instanceof HTMLStyleElement)) throw new Error("实际样式夹具元素身份无效");
+        node.remove();
+      });
     }
     await expect(left).toHaveAttribute("aria-valuenow", "252");
   }

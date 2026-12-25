@@ -182,7 +182,7 @@ async function documentNodes(editor: Locator): Promise<EditorNode[]> {
   });
 }
 
-const slashEffects: Record<string, object> = {
+const slashEffects: Record<string, Record<string, unknown>> = {
   heading1: { type: "heading", attrs: expect.objectContaining({ level: 1 }) },
   heading2: { type: "heading", attrs: expect.objectContaining({ level: 2 }) },
   heading3: { type: "heading", attrs: expect.objectContaining({ level: 3 }) },
@@ -231,7 +231,7 @@ const htmlStarters: Record<string, RegExp> = {
   "interactive-control": /type=["']range["']/,
 };
 
-function slashEffect(command: string): object {
+function slashEffect(command: string): Record<string, unknown> {
   const explicit = slashEffects[command];
   if (explicit) return explicit;
   if (command.startsWith("embed-starter-")) {

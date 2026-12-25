@@ -110,8 +110,11 @@ for (const { name, navigate, editor, plugins } of editableScenarios) {
         editor,
         { polling: "raf", timeout: 20_000 },
       );
-      const initializationMs = (await ready.jsonValue()).milliseconds;
+      const initialized = await ready.jsonValue();
       await ready.dispose();
+      if (!initialized || typeof initialized !== "object" || !("milliseconds" in initialized) || typeof initialized.milliseconds !== "number")
+        throw new Error("缺少真实初始化时长");
+      const initializationMs = initialized.milliseconds;
       const afterBytes = await heapUsage(cdp);
       const result = {
         name,

@@ -842,6 +842,7 @@ test("桌面编辑 SSH 主机授权，受邀浏览器只读并同步授权变化
       expectedRevision: null,
     });
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary, headless: true });
     const web = await browser.newPage();
     await web.goto(link);

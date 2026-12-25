@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "46ec61e1d2a445dfa3c535d0a4c8c1baa11680dd9c3553dc56452bd933ac1dfe",
+      "sha256": "c6892a422d6694b98d5bba717c5f8bfb200bd7941f599d2dbc5e62b93265dc44",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -9450,8 +9450,9 @@
       "target": "core/src/markdown/fixtures/perf/generate.ts",
       "upstream": "packages/core/src/markdown/fixtures/perf/generate.ts",
       "blob": "c81ad5fa41968225a86de95363e29fc08abf30b0",
-      "sha256": "09aa98e80ee15a7df47ff8cf03b34f6e44cc6d80b00be5ba722ae15acf777504",
-      "method": "copy"
+      "sha256": "65e7201d87649b0ae769b62c97650488f26928a7f77f294023d78eb8f0326e45",
+      "method": "patch",
+      "description": "PATCHES.md:806 - `core/src/markdown/fixtures/perf/generate.ts`：明确权重候选末项与随机词索引的存在性不变量；保留固定种子、权重分布、随机调用次数、原循环次数与合法输入输出。"
     },
     {
       "target": "core/src/markdown/fixtures/perf/large-realistic.md",

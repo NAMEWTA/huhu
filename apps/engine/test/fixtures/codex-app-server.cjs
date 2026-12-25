@@ -5,13 +5,16 @@ const { appendFileSync, existsSync, readFileSync } = require("node:fs");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
-const directory = process.argv[2];
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.171.0\n");
 } else {
+  const directory = process.argv[2];
+  if (directory === undefined) throw new TypeError("Missing isolated provider directory");
   let threadId = "thread-" + process.pid;
   const turnId = "turn-" + process.pid;
+  /** @param {unknown} value */
   const send = (value) => process.stdout.write(JSON.stringify(value) + "\n");
+  /** @param {unknown} value */
   const record = (value) => appendFileSync(path.join(directory, "provider.jsonl"), JSON.stringify(value) + "\n");
   createInterface({ input: process.stdin }).on("line", (line) => {
     const message = JSON.parse(line);

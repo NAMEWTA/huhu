@@ -38,6 +38,7 @@ const fake = vi.hoisted(() => ({
   connectionGeneration: 1,
   data: new Map<string, unknown>(),
   fetching: new Set<string>(),
+  historyCountReads: vi.fn<(input: unknown, enabled: boolean | undefined) => void>(),
   errors: new Map<string, Error>(),
   call: vi.fn(
     async (
@@ -83,7 +84,9 @@ vi.mock("@huhu/workbench", async (original) => {
     useEngineEvents: () => undefined,
     useQueryClient: () => fake.qc,
     useHasCapability: (name: string) => fake.data.get(name) !== false,
-    useCapability: (name: string, input?: { spaceId?: string }) => {
+    useCapability: (name: string, input?: { spaceId?: string; limit?: number }, options?: { enabled?: boolean }) => {
+      if (name === "homecli.history.local.list" && input?.limit === 1)
+        fake.historyCountReads(input, options?.enabled);
       const data = fake.data.get(`${name}:${input?.spaceId}`) ?? fake.data.get(name);
       const error = fake.errors.get(name);
       return {
@@ -114,6 +117,7 @@ beforeEach(() => {
   fake.data.clear();
   localStorage.clear();
   fake.fetching.clear();
+  fake.historyCountReads.mockClear();
   fake.errors.clear();
   fake.call.mockReset();
   fake.call.mockImplementation(async (name) =>
@@ -1456,6 +1460,71 @@ test("触屏不显示未绑定目录的缓存或推测数量，只读空间仍�
   expect(button("新建会话").disabled).toBe(true);
   expect(button("新建 Space").disabled).toBe(true);
   expect(dialog().textContent).toContain("暂无运行中的 Agent");
+});
+
+test("会话导航历史数量只来自当前授权目录的在前台读取，失效与后台均不显示缓存数量", async () => {
+  stubNarrowNavigation();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected" });
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: false, version: 0, layout: { tabs: [] } });
+  fake.data.set("homecli.sessions.agents", []);
+  fake.data.set("vault.info", { readOnly: true });
+  const result = { total: 7, entries: [], nextOffset: null, skipped: 0, limitedProviders: [] };
+  fake.data.set("homecli.history.local.list", result);
+  const render = (active = true) => mount(<HomecliModule section="" onSection={() => {}} active={active} />);
+  const latestCount = () => fake.historyCountReads.mock.calls.at(-1);
+  await render();
+  expect(latestCount()?.[1]).toBe(false);
+  await click(button("会话导航"));
+  expect(latestCount()?.[0]).toMatchObject({ spaceId: space.id, allSpaces: false, offset: 0, limit: 1 });
+  expect(latestCount()?.[1]).toBe(true);
+  expect(button("会话历史").querySelector("small")?.textContent).toBe("7");
+  expect(button("会话历史").disabled).toBe(false);
+  expect(button("新建会话").disabled).toBe(true);
+  fake.fetching.add("homecli.history.local.list");
+  await render();
+  expect(latestCount()?.[1]).toBe(true);
+  expect(button("会话历史").querySelector("small")).toBeNull();
+  expect(button("会话历史").getAttribute("aria-description")).toBeNull();
+  fake.fetching.clear();
+  fake.errors.set("homecli.history.local.list", new Error("本次目录数量未核实"));
+  await render();
+  expect(button("会话历史").querySelector("small")).toBeNull();
+  fake.errors.delete("homecli.history.local.list");
+  fake.data.set("homecli.history.local.list", { ...result, total: 0 });
+  await render();
+  expect(button("会话历史").querySelector("small")?.textContent).toBe("0");
+  await render(false);
+  expect(latestCount()?.[1]).toBe(false);
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+});
+
+test("任务临时目录只展示真实受控会话的唯一位置，选择后不成为普通启动空间", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected" });
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  const valid = {
+    id: "task-one", spaceId: "space-task" + "1".repeat(32), name: "任务终端", provider: "shell",
+    cwd: "/fixture/authorized-task", terminalId: "terminal-one", generation: "generation-one", controlled: true,
+    state: "running",
+  };
+  fake.data.set("homecli.sessions.list", [
+    valid,
+    { ...valid, id: "same-owner", cwd: "/fixture/duplicate-task" },
+    { ...valid, id: "not-controlled", spaceId: "space-task" + "2".repeat(32), cwd: "/fixture/not-controlled", controlled: false },
+    { ...valid, id: "no-generation", spaceId: "space-task" + "3".repeat(32), cwd: "/fixture/no-generation", generation: undefined },
+    { ...valid, id: "no-terminal", spaceId: "space-task" + "4".repeat(32), cwd: "/fixture/no-terminal", terminalId: null },
+    { ...valid, id: "not-task", spaceId: "ordinary", cwd: "/fixture/not-task" },
+  ]);
+  await mount(<HomecliModule section="" onSection={() => {}} />);
+  const directory = outer.querySelector<HTMLElement>('section[aria-label="任务临时目录"]')!;
+  expect([...directory.querySelectorAll("button")].map((row) => row.textContent?.trim())).toEqual(["authorized-task"]);
+  await click(directory.querySelector<HTMLButtonElement>("button")!);
+  expect(directory.querySelector("button")?.getAttribute("aria-current")).toBe("page");
+  expect(outer.querySelector<HTMLButtonElement>('.homecli-space-heading button[aria-label="新建会话"]')?.disabled).toBe(true);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
 });
 
 test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理", async () => {

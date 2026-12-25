@@ -16,8 +16,9 @@ const codexSha256 = "880819aab735adcf16f36cd628940b9f1e652a36c01d10a5d32f83cc849
 
 export async function openExternalAgentDesktop(config: string, enableMcp: boolean) {
   const candidate = await candidatePackage();
-  const coreExecutable = await candidateHostHc();
-  if (!coreExecutable) throw new Error("请为候选 Agent 验收准备宿主官方 HC");
+  const discoveredCore = await candidateHostHc();
+  if (!discoveredCore) throw new Error("请为候选 Agent 验收准备宿主官方 HC");
+  const coreExecutable = discoveredCore;
   const configuredProvider = process.env["HUHU_CODEX_DISPATCH_BIN"];
   if (!configuredProvider || !path.isAbsolute(configuredProvider))
     throw new Error("需要 HUHU_CODEX_DISPATCH_BIN 指定锁定的原生 Codex");

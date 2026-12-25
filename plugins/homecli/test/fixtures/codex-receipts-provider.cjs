@@ -4,8 +4,12 @@ const { appendFileSync, existsSync } = require("node:fs");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
-const directory = process.argv[2];
+const directoryArgument = process.argv[2];
+if (directoryArgument === undefined) throw new TypeError("Missing isolated provider directory");
+const directory = directoryArgument;
+/** @param {string} event */
 const log = (event) => appendFileSync(path.join(directory, "native-events.log"), event + "\n");
+/** @param {unknown} frame */
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threadId = "thread-" + process.pid;
 const turnId = "turn-" + process.pid;
@@ -13,16 +17,32 @@ const noProofFenceId = "fixture-no-proof-" + process.pid;
 const taskReplyFixture = existsSync(path.join(directory, "tasks-reply-fixture"));
 const answerFixture = taskReplyFixture || existsSync(path.join(directory, "native-answer-fixture"));
 const stopFixture = existsSync(path.join(directory, "native-stop-fixture"));
+/** @type {string | undefined} */
 let stopScenario;
 
+/**
+ * @param {string} event
+ * @param {Record<string, unknown>} [fields]
+ */
 function stopEvent(event, fields = {}) {
+  if (stopScenario === undefined) throw new Error("Stop fixture has not started");
   appendFileSync(path.join(directory, stopScenario + ".jsonl"), JSON.stringify({ event, ...fields }) + "\n");
 }
 
+/**
+ * @param {string} thread
+ * @param {string} turn
+ * @param {"interrupted" | "failed" | "completed"} status
+ * @param {unknown} [error]
+ */
 function finishTurn(thread, turn, status, error) {
   send({ method: "turn/completed", params: { threadId: thread, turn: { id: turn, status, error } } });
 }
 
+/**
+ * @param {string} file
+ * @param {() => void} fn
+ */
 function waitFor(file, fn) {
   const timer = setInterval(() => {
     if (!existsSync(path.join(directory, file))) return;
@@ -39,11 +59,14 @@ if (process.argv.includes("--version")) {
     if (message.method === "initialize") send({ id: message.id, result: {} });
     else if (message.method === "thread/start") send({ id: message.id, result: { thread: { id: threadId } } });
     else if (stopFixture && message.method === "turn/start") {
-      stopScenario = JSON.parse(message.params.input[0].text).scenario;
-      if (!/^[a-z-]+$/.test(stopScenario)) throw new Error("Invalid isolated stop scenario");
+      const scenario = JSON.parse(message.params.input[0].text).scenario;
+      if (typeof scenario !== "string" || !/^[a-z-]+$/.test(scenario))
+        throw new Error("Invalid isolated stop scenario");
+      stopScenario = scenario;
       stopEvent("turn-start", { threadId, turnId });
       send({ id: message.id, result: { turn: { id: turnId } } });
       waitFor(stopScenario + ".finish", () => {
+        if (stopScenario === undefined) throw new Error("Stop fixture has not started");
         const status = ["held-interrupt", "workbench-stop", "external-interrupt"].includes(stopScenario)
           ? "interrupted"
           : stopScenario.startsWith("failed-")
@@ -126,6 +149,13 @@ if (process.argv.includes("--version")) {
         ],
       };
       const ask = { threadId, turnId, itemId: "fixture-question", isBlocking: true, questions: [question] };
+      /**
+       * @param {string} thread
+       * @param {string} turn
+       * @param {string} id
+       * @param {"final_answer" | "commentary"} phase
+       * @param {string} text
+       */
       const item = (thread, turn, id, phase, text) =>
         send({
           method: "item/completed",
@@ -201,6 +231,12 @@ if (process.argv.includes("--version")) {
       if (!answerFixture) return;
       log(JSON.stringify({ nativeAnswer: message }));
       if (message.id !== 0) return;
+      /**
+       * @param {"item/completed" | "rawResponseItem/completed"} method
+       * @param {string} thread
+       * @param {string} turn
+       * @param {unknown} item
+       */
       const output = (method, thread, turn, item) => send({ method, params: { threadId: thread, turnId: turn, item } });
       const consumed = {
         type: "functionCallOutput",

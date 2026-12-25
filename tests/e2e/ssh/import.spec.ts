@@ -367,6 +367,7 @@ test("SSH Web 入口可查看已保存主机和分组，导入入口仅出现在
     await submit(page).click();
     await expect(modal(page)).toBeHidden();
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary, headless: true });
     const tab = await browser.newPage();
     await tab.goto(link);

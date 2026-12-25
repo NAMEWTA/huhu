@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
 
 // Compile the real callers and the mode-switch implementation. Other editor branches have
 // separate owners; this graph deliberately makes no assertion about their CodeMirror usage.
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} root
+ */
 export async function traceModeSwitchOwners(build, root) {
   const src = path.join(root, "src");
   const app = path.join(src, "vendor/open-knowledge/app/src");
@@ -18,6 +23,10 @@ export async function traceModeSwitchOwners(build, root) {
   const known = [...Object.values(input), owner, feedback, path.join(dir, "mode-switch-anchor.ts")].filter((f) =>
     fs.existsSync(f),
   );
+  /**
+   * @param {string} id
+   * @param {string | undefined} [importer]
+   */
   const resolve = (id, importer) => {
     if (known.includes(id)) return id;
     const stem = id.startsWith("@/")
@@ -47,17 +56,21 @@ export async function traceModeSwitchOwners(build, root) {
       },
     },
   });
-  const chunks = (Array.isArray(result) ? result : [result]).flatMap((o) => o.output).filter((o) => o.type === "chunk");
+  const chunks = emittedOwnershipChunks(result);
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
+  /** @type {Record<string, { packages: string[], nativeFlash: boolean, entryRendered: boolean }>} */
   const owners = {};
   for (const [name, rootFile] of Object.entries(input)) {
     const first = chunks.find((c) => c.facadeModuleId === rootFile);
     if (!first) throw new Error("Mode-switch entry was not emitted: " + name);
+    /** @type {Set<string>} */
     const seen = new Set();
+    /** @type {Set<string>} */
     const mods = new Set();
     const queue = [first.fileName];
     while (queue.length) {
       const id = queue.pop();
+      if (id === undefined) throw new Error("Missing queued mode-switch asset");
       if (seen.has(id)) continue;
       seen.add(id);
       const c = byName.get(id);

@@ -6,7 +6,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TaskDispatchSummary, TaskDto } from "@huhu/contracts";
 import type { TaskDispatchView, TaskRunSummary } from "../src/engine/dispatch-store.js";
-import { TaskDispatchPanel } from "../src/ui/TaskDispatchPanel.js";
+import { TaskDispatchPanel, TaskRunDetails } from "../src/ui/TaskDispatchPanel.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -53,6 +53,7 @@ vi.mock("@huhu/workbench", () => ({
     refetch: fixture.refetch,
   }),
   createRequestId: () => "intent-fixture",
+  host: () => undefined,
 }));
 vi.mock("../src/ui/compact.js", () => ({ TaskRunMarkdownView: () => null }));
 
@@ -464,4 +465,89 @@ test("授权已撤销时关闭对话框并刷新详情", async () => {
   expect(fixture.call.mock.calls.map(([name]) => name)).toEqual(["tasks.mcp.authorize", "tasks.read"]);
   expect(fixture.queries.invalidateQueries).toHaveBeenCalledOnce();
   expect(container.querySelector("dialog[open]")).toBeNull();
+});
+
+test("运行深链只聚焦当前问题，刷新详情保持同一原回答和核对标识", async () => {
+  const question = {
+    runId: receipt.runId,
+    sessionId: "question-session",
+    requestId: "question-request",
+    requestVersion: 3,
+    mode: "normal",
+    status: "awaiting",
+    text: "请核对中文任务",
+    options: ["保留原稿", "继续"],
+    at,
+  };
+  fixture.mcpCatalogs = {
+    "tasks.questions.list": [question, { ...question, runId: "other-run", text: "不属于本轮的问题" }],
+  };
+  const destination = { runId: receipt.runId, questionId: question.requestId };
+  const refresh = (item: TaskDto) =>
+    act(() =>
+      root.render(
+        <TaskDispatchPanel
+          task={item}
+          dispatchSummary={summaryFor(item)}
+          zone="UTC"
+          rows={[receipt]}
+          runs={[run]}
+          readError={null}
+          destination={destination}
+          onOpenAgent={() => {}}
+        />,
+      ),
+    );
+  await refresh(task);
+  const form = container.querySelector<HTMLFormElement>('[data-testid="task-run-question"]')!;
+  expect(form).toBeTruthy();
+  expect(document.activeElement).toBe(form);
+  expect(container.querySelectorAll('[data-testid="task-run-question"]')).toHaveLength(1);
+  expect(container.textContent).not.toContain("不属于本轮的问题");
+  const option = form.querySelector<HTMLInputElement>('input[value="保留原稿"]')!;
+  await act(() => option.click());
+  expect(option.checked).toBe(true);
+  fixture.call.mockRejectedValueOnce(new Error("synthetic acknowledgement pending"));
+  await act(() => button("发送回答")!.click());
+  expect(container.textContent).toContain("未收到回答确认");
+  const expectedInput = {
+    taskId: task.id, runId: receipt.runId, sessionId: question.sessionId,
+    requestId: question.requestId, requestVersion: question.requestVersion,
+    replyId: "intent-fixture", answer: "保留原稿",
+  };
+  const options = { write: true, idempotencyKey: "intent-fixture" };
+  expect(fixture.call).toHaveBeenNthCalledWith(1, "tasks.reply", expectedInput, options);
+  await refresh({ ...task, version: "task-version-refreshed" });
+  expect(container.querySelector('[data-testid="task-run-question"]')).toBe(form);
+  expect(option.checked).toBe(true);
+  expect(option.disabled).toBe(true);
+  fixture.call.mockResolvedValueOnce({
+    taskId: task.id, runId: receipt.runId, sessionId: question.sessionId,
+    requestId: question.requestId, requestVersion: question.requestVersion,
+    replyId: "intent-fixture", acceptedAt: at, status: "accepted",
+  });
+  await act(() => button("核对原回答")!.click());
+  expect(fixture.call).toHaveBeenNthCalledWith(2, "tasks.reply", expectedInput, options);
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+  expect(form.textContent).toContain("已送达");
+  expect(form.querySelector('textarea')).toBeNull();
+});
+
+test("独立运行详情只取消原排队派遣；同入口只读禁用、使用原幂等标识", async () => {
+  const queued = { ...receipt, state: "pending", reason: "waiting_schedule" } satisfies TaskDispatchView;
+  const renderDetails = (item: TaskDto) =>
+    act(() => root.render(<TaskRunDetails task={item} taskRefreshing={false} row={queued} run={null} showQueue />));
+  await renderDetails({ ...task, readOnly: true });
+  expect(container.textContent).toContain("等最早派遣时间");
+  expect(button("取消排队")?.disabled).toBe(true);
+  expect(fixture.call).not.toHaveBeenCalled();
+  await renderDetails(task);
+  fixture.call.mockResolvedValueOnce({});
+  await act(() => button("取消排队")!.click());
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "tasks.dispatch.cancel",
+    { taskId: task.id, dispatchId: queued.dispatchId },
+    { write: true, idempotencyKey: queued.dispatchId },
+  );
+  expect(fixture.queries.invalidateQueries).toHaveBeenCalledTimes(1);
 });

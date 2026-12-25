@@ -4,12 +4,14 @@ import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { listDir, SearchIndex, VaultIndex } from "../../packages/vault/src/index.js";
 import {
+  captureScaleStep,
   children,
   hitPath,
   inventory,
   prefix,
   prefixFailures,
   query,
+  requireScaleSteps,
   schedule,
   sha256,
   summarize,
@@ -170,4 +172,50 @@ test.skipIf(process.platform === "win32")("空目录、隐藏、链接和受保�
   const index = new VaultIndex(root);
   await index.build();
   expect(index.entries().map((entry) => entry.path)).toEqual([".hidden.md"]);
+});
+
+test("采样和回执失败各保留原异常，后续发布仍执行一次", () => {
+  const command = new Error("isolated command failed");
+  const receipt = new Error("invalid sample");
+  const writes: string[] = [];
+  const ran = captureScaleStep(() => {
+    writes.push("run");
+    throw command;
+  });
+  const read = captureScaleStep(() => {
+    writes.push("read");
+    throw receipt;
+  });
+  const published = captureScaleStep(() => {
+    writes.push("publish");
+  });
+  let reason: unknown;
+  try {
+    requireScaleSteps(ran, read, published);
+  } catch (error) {
+    reason = error;
+  }
+  expect(reason).toBeInstanceOf(AggregateError);
+  if (!(reason instanceof AggregateError)) throw new Error("Missing both scale failures");
+  expect(reason.errors).toEqual([command, receipt]);
+  expect(reason.cause).toBe(command);
+  expect(writes).toEqual(["run", "read", "publish"]);
+});
+
+test("正常完成不会制造错误，独立采样或发布失败按原对象抛出", () => {
+  const ok = captureScaleStep(() => undefined);
+  expect(() => requireScaleSteps(ok, ok, ok)).not.toThrow();
+  for (const at of [0, 1, 2]) {
+    const problem = new Error("owned step " + at);
+    const fail = captureScaleStep(() => {
+      throw problem;
+    });
+    let seen: unknown;
+    try {
+      requireScaleSteps(...[0, 1, 2].map((i) => (i === at ? fail : ok)));
+    } catch (error) {
+      seen = error;
+    }
+    expect(seen).toBe(problem);
+  }
 });

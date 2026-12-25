@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import type { ManagedHost } from "../../../plugins/ssh/src/ui/host-record.js";
+import type { Host } from "../../../plugins/ssh/src/ui/host-record.js";
 import type { RecordingContent, RecordingSummary } from "../../../plugins/ssh/src/shared/recordings.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import type { WorkspaceRun } from "../../../plugins/ssh/src/shared/workspace.js";
@@ -566,7 +566,7 @@ test("H3.2 路由页批量关联、覆盖与启停，旧 Shell 保留原连接�
     const beforeJump = await saveHost(page, "跳板一", jump.port, password);
     const selectedJump = await saveHost(page, "跳板二", jump.port, password);
     const list = async () =>
-      new Map((await desktopCall<ManagedHost[]>(page, "ssh.hosts.list")).map((entry) => [entry.id, entry]));
+      new Map((await desktopCall<Host[]>(page, "ssh.hosts.list")).map((entry) => [entry.id, entry]));
     const initial = await list();
     const aHost = initial.get(a.hostId)!;
     await desktopCall(page, "ssh.hosts.configure", {
@@ -911,6 +911,7 @@ test("A06 独立 Web 通过键盘切换 SSH 标签，保留桌面原分栏会话
     await expect.poll(async () => (await currentRun()).panes.map(({ phase }) => phase)).toEqual(["ready", "ready"]);
     const original = (await currentRun()).panes.map(({ paneId, sessionId }) => ({ paneId, sessionId }));
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ viewport: { width: 1000, height: 800 } });
     await web.goto(link);

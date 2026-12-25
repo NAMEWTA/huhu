@@ -170,6 +170,7 @@ for (const width of [800, 1024, 1280, 1439, 1440, 1920]) {
           win.webContents.setZoomFactor(factor);
           return win.getContentSize()[0];
         }, zoom);
+        if (contentWidth === undefined) throw new Error("窗口未返回真实内容宽度");
         await expect
           .poll(async () => Math.abs((await page.evaluate(() => innerWidth)) - contentWidth / zoom))
           .toBeLessThanOrEqual(1);

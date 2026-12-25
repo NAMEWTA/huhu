@@ -38,7 +38,14 @@ function localSheetFamily(entry, result = new Set()) {
 const shellFamily = localSheetFamily(shellEntry);
 const uiFamily = localSheetFamily("packages/ui/src/styles/index.css");
 const componentGroup = "packages/ui/src/styles/components/";
-const groupOf = (f) => (f.startsWith(componentGroup) ? componentGroup + "*" : shellFamily.has(f) ? shellEntry : f);
+// Synchronously imported Mail modules keep the exact duplicate budget of the original sheet.
+const mailEntry = "plugins/mail/src/ui/mail.css";
+const mailFamily = files.includes(mailEntry) ? localSheetFamily(mailEntry) : new Set();
+const groupOf = (f) => {
+  if (f.startsWith(componentGroup)) return componentGroup + "*";
+  if (shellFamily.has(f)) return shellEntry;
+  return mailFamily.has(f) ? mailEntry : f;
+};
 const counts = new Map();
 for (const f of files) {
   const root = postcss.parse(fs.readFileSync(f, "utf8"));

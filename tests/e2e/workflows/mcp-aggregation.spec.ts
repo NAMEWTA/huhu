@@ -1220,7 +1220,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
         ["无能力来源", "检查成功 · 发现 0 个工具"],
         ["拒绝认证来源", "上游拒绝了认证"],
         ["协议不兼容来源", "上游需要 Huhu 未提供的 MCP 客户端能力（listing roots）"],
-      ]) {
+      ] as const) {
         await table.getByRole("button", { name: `查看 ${name}` }).click();
         const check = detail.getByRole("button", { name: "检查连接" });
         await check.scrollIntoViewIfNeeded();
@@ -1441,7 +1441,7 @@ test("A09 三页签键盘导航、脱敏诊断复制与配置变更重授", asyn
     // Observe only this test's write. Do not replace the user's clipboard.
     await app.evaluate(({ clipboard }) => {
       const write = clipboard.writeText;
-      clipboard.writeText = (text) => {
+      clipboard.writeText = async (text) => {
         clipboard.writeText = write;
         Object.assign(globalThis, { a09Copy: text });
       };

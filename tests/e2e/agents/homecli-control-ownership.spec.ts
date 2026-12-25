@@ -64,7 +64,10 @@ async function expectKeyboardFocus(target: Locator) {
   try {
     await expect(target).toHaveCSS("outline-width", "4px");
   } finally {
-    await change.evaluate((style) => style.remove());
+    await change.evaluate((style) => {
+      if (!(style instanceof HTMLStyleElement)) throw new Error("焦点夹具样式元素身份无效");
+      style.remove();
+    });
   }
   await expect(target).toHaveCSS("outline-width", "2px");
 }

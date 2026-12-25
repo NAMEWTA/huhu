@@ -17,6 +17,7 @@ const prefixes = [
   "is-",
   ...Object.values(builtinPluginMeta).map(({ cssPrefix }) => cssPrefix),
 ];
+/** @param {string} name */
 export const hasCssClassPrefix = (name) => prefixes.some((prefix) => name.startsWith(prefix));
 
 if (import.meta.main) checkCssClasses();
@@ -50,7 +51,9 @@ function checkCssClasses() {
       !f.includes("/vendor/"),
   );
 
+  /** @type {Set<string>} */
   const defined = new Set();
+  /** @type {string[]} */
   const errors = [];
   for (const f of cssFiles) {
     const root = postcss.parse(fs.readFileSync(f, "utf8"), { from: f });
@@ -62,8 +65,10 @@ function checkCssClasses() {
           defined.add(n.value);
           const c = n.value;
           if (THIRD.test(c) || STATE.test(c) || hasCssClassPrefix(c) || allowed.has(c)) return;
+          const line = rule.source?.start?.line;
+          if (line === undefined) throw new Error(`${f}: 无法定位 CSS 选择器来源`);
           errors.push(
-            `${f}:${rule.source.start.line} 类名 .${c} 不符合前缀规则（共享组件 hu-，工作台 shell-，插件用插件前缀）；历史遗留请登记到 scripts/css-class-exceptions.json`,
+            `${f}:${line} 类名 .${c} 不符合前缀规则（共享组件 hu-，工作台 shell-，插件用插件前缀）；历史遗留请登记到 scripts/css-class-exceptions.json`,
           );
         }),
       ).processSync(rule.selector);
@@ -71,6 +76,10 @@ function checkCssClasses() {
   }
 
   const CALLS = new Set(["cn", "clsx", "classNames", "cx"]);
+  /**
+   * @param {ts.Node} n
+   * @returns {n is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail}
+   */
   const isStr = (n) =>
     ts.isStringLiteral(n) ||
     ts.isNoSubstitutionTemplateLiteral(n) ||
@@ -86,6 +95,7 @@ function checkCssClasses() {
       true,
       f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
+    /** @param {ts.Node} n */
     const check = (n) => {
       if (isStr(n)) {
         for (const t of n.text.split(/\s+/)) {
@@ -100,7 +110,9 @@ function checkCssClasses() {
       }
       ts.forEachChild(n, check);
     };
+    /** @param {ts.Expression} e */
     const callee = (e) => (ts.isIdentifier(e) ? e.text : ts.isPropertyAccessExpression(e) ? e.name.text : "");
+    /** @param {ts.Node} n */
     const visit = (n) => {
       if (ts.isJsxAttribute(n) && ["className", "class"].includes(n.name.getText()) && n.initializer)
         check(n.initializer);

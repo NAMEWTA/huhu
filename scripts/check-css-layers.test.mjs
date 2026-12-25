@@ -13,7 +13,7 @@ const component = "packages/ui/src/styles/components/child.css";
 const importComponent = order + '@import "./components/child.css";\n';
 const layer = (name) => `@layer ${name} { .sample { display: block; } }\n`;
 
-function check(files) {
+function check(files, target = checker) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-css-layers-"));
   try {
     const env = { ...process.env };
@@ -27,7 +27,7 @@ function check(files) {
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, css);
     }
-    const result = spawnSync(process.execPath, [checker], { cwd: root, env, encoding: "utf8" });
+    const result = spawnSync(process.execPath, [target], { cwd: root, env, encoding: "utf8" });
     assert.equal(result.error, undefined);
     assert.equal(result.signal, null);
     return { code: result.status, diagnostic: result.stderr + result.stdout };
@@ -112,4 +112,24 @@ test("a missing or another owner's target does not receive the standalone except
   });
   assert.equal(foreign.code, 1, foreign.diagnostic);
   assert.match(foreign.diagnostic, /packages\/workbench\/src\/shell\/shell\.css:2/);
+});
+
+test("Mail 的本地样式分片共享重复选择器预算，不合并其他插件的同名选择器", () => {
+  const target = fileURLToPath(new URL("./check-css-duplicates.mjs", import.meta.url));
+  const mail = "plugins/mail/src/ui/";
+  const rule = (name) => order + `@layer modules { .fixture-${name} { display: block; } }\n`;
+  const files = {
+    [uiEntry]: order,
+    "packages/workbench/src/shell/shell.css": order,
+    "scripts/css-duplicates-baseline.json": JSON.stringify({ duplicates: {} }),
+    [mail + "mail.css"]: order + '@import "./mail-first.css";\n@import "./mail-last.css";\n',
+    [mail + "mail-first.css"]: rule("row"),
+    [mail + "mail-last.css"]: rule("other"),
+    "plugins/example/src/ui/example.css": rule("row"),
+  };
+  const separate = check(files, target);
+  assert.equal(separate.code, 0, separate.diagnostic);
+  const duplicate = check({ ...files, [mail + "mail-last.css"]: rule("row") }, target);
+  assert.equal(duplicate.code, 1, duplicate.diagnostic);
+  assert.match(duplicate.diagnostic, /plugins\/mail\/src\/ui\/mail\.css：选择器 \.fixture-row 重复 2 次/);
 });
