@@ -147,6 +147,32 @@ export class SearchIndex {
     this.ids.set(doc.path, { id, ...(source && { source }) });
   }
 
+  /**
+   * One synchronous application of a disjoint ordinary creation batch. The
+   * corpus's own disk transaction is separate. Nothing observes a successful
+   * memory batch before its FTS commit returns; an uncertain row/map outcome
+   * forces the existing rebuild path instead of exposing a partial generation.
+   */
+  commitCreationBatch(mutate: () => undefined): void {
+    if (this.uncertain || this.db.isTransaction) throw new Error("检索索引事务未就绪");
+    try {
+      this.db.exec("BEGIN");
+      if (!this.db.isTransaction) throw new Error("检索索引事务尚未开始");
+      mutate();
+      this.db.exec("COMMIT");
+      if (this.db.isTransaction) throw new Error("检索索引事务尚未结束");
+    } catch (error) {
+      this.uncertain = true;
+      delete this.token;
+      try {
+        if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      } catch {
+        // Even a failed rollback must leave this generation unavailable.
+      }
+      throw error;
+    }
+  }
+
   /** One previously withdrawn, currently absent row. No async or filesystem call inside the FTS transaction. */
   restoreMissing(doc: SearchDoc, source: SearchSource, confirm: () => boolean): boolean {
     const id = this.reserved.get(doc.path);

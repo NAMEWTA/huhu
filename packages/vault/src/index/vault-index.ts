@@ -734,7 +734,31 @@ export class VaultIndex {
     let failed: Set<string>;
     let committed = false;
     try {
-      if (changes) this.applyBatch(changes, removed);
+      // Only the normal, disjoint fresh-creation workload enters the single
+      // synchronous FTS transaction. Rebuild, recovery, withdrawal, repeated
+      // events and mixed change order keep the existing individual path.
+      const newCreations =
+        changes &&
+        changes.length >= 32 &&
+        !this.binding &&
+        this.built &&
+        !this._indexing &&
+        !this.searchIncomplete &&
+        this.requested !== null &&
+        !this.withdrawn.size &&
+        !batch.length &&
+        ready &&
+        changes.every((c) => c.change === "created" && !c.from && !this.tree.has(c.path)) &&
+        new Set(changes.map((c) => c.path)).size === changes.length;
+      if (changes && newCreations) {
+        this.search.commitCreationBatch(() => {
+          this.applyBatch(changes, removed);
+          return undefined;
+        });
+        // The checked empty refresh has no additional paths to apply.
+      } else if (changes) {
+        this.applyBatch(changes, removed);
+      }
       failed = this.refreshBatch(batch, removed);
       committed = true;
     } finally {
