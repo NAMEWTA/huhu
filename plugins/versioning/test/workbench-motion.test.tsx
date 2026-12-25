@@ -20,6 +20,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
 const failedReads = vi.hoisted(() => new Set<string>());
+const fetchingReads = vi.hoisted(() => new Set<string>());
 const call = vi.hoisted(() =>
   vi.fn(
     async (
@@ -79,6 +80,7 @@ vi.mock("@huhu/workbench", () => ({
       data: value,
       isSuccess: value !== undefined && !failedReads.has(fixtureName),
       isError: failedReads.has(fixtureName),
+      isFetching: fetchingReads.has(fixtureName),
       refetch:
         name === "git.status"
           ? refetchGitStatus
@@ -93,6 +95,7 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   data.clear();
   failedReads.clear();
+  fetchingReads.clear();
   observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
   data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
@@ -372,6 +375,75 @@ const completedCommitReceipt = () => ({
   state: "completed",
   result: { ok: true, data: approvedCommitResponse, opId: "22222222-2222-4222-8222-222222222222" },
 });
+test("已核对暂存的普通刷新期间，提交按钮仍可聚焦但不能提交旧基线", async () => {
+  const { expected, status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "保留普通提交说明");
+  await act(() => commitMessage().focus());
+  expect(document.activeElement).toBe(commitMessage());
+  fetchingReads.add("git.status");
+  await mount("git/staged");
+  const submit = button("提交");
+  // jsdom 不模拟真实 Tab 顺序；这里直接验证原生按钮的可聚焦性及表单约束。
+  expect(submit.disabled).toBe(false);
+  expect(submit.getAttribute("aria-disabled")).toBe("true");
+  expect(submit.getAttribute("aria-busy")).toBe("true");
+  expect(container.textContent).toContain("正在重新核对暂存基线");
+  await act(() => submit.focus());
+  expect(document.activeElement).toBe(submit);
+  await clickButton(submit);
+  await act(() => {
+    submit.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(dialog()).toBeNull();
+  expect(createPlanIntentId).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
+
+  // 真实读取完成前没有挂起的批准，也不自动打开确认。
+  const refreshed = { ...expected, index: "9".repeat(64) };
+  data.set("git.status", { ...status, workbenchRepository: refreshed });
+  fetchingReads.delete("git.status");
+  await mount("git/staged");
+  expect(button("提交")).toBe(submit);
+  expect(document.activeElement).toBe(submit);
+  expect(submit.disabled).toBe(false);
+  expect(submit.getAttribute("aria-disabled")).toBeNull();
+  expect(dialog()).toBeNull();
+  await clickButton(submit);
+  expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).toContain(refreshed.index);
+  expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).not.toContain(expected.index);
+  expect(dialog().querySelector('[data-testid="git-commit-message-review"]')?.textContent).toBe("保留普通提交说明");
+  await clickButton(button("取消", dialog()));
+  expect(commitMessage().value).toBe("保留普通提交说明");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("刷新中的可聚焦提交只属于已核验暂存、可写且无冲突的当前页面", async () => {
+  const { status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "原说明");
+  fetchingReads.add("git.status");
+  data.set("git.status", { ...status, workbenchRepository: null });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("提交").getAttribute("aria-disabled")).toBeNull();
+
+  data.set("git.status", status);
+  data.set("vault.info", { readOnly: true });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("提交").getAttribute("aria-disabled")).toBeNull();
+
+  data.set("vault.info", { readOnly: false });
+  data.set("git.status", { ...status, files: [{ path: "one.md", index: "U", worktree: "U" }] });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("提交").getAttribute("aria-disabled")).toBeNull();
+  expect(dialog()).toBeNull();
+  expect(createPlanIntentId).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
+});
+
 test("已核对的提交收到版本冲突时，仍在退场动画中的原窗口不再拥有取消动作", async () => {
   const animations = installFakeAnimate();
   try {
