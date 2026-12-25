@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { createRequire } from "node:module";
+import { URL as FileURL } from "node:url";
+import { act, type ReactNode } from "react";
+import { expect, test, vi } from "vitest";
+import { createCompactReferenceCatalog } from "@huhu/editor/compact-reference";
+import { TaskReferenceRows } from "../src/ui/TaskReferenceRows.js";
+
+const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
+  "react-dom/client",
+) as {
+  createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
+};
+const pages = [
+  { path: "项目/深层/会议 纪要.mdx" },
+  { path: "项目/深层/首页.md" },
+  { path: "甲/同名.md" },
+  { path: "乙/同名.md" },
+  { path: "报告/" },
+  { path: "报告/index.md" },
+  { path: "首页.mdx" },
+  { path: "附件/示意图.png" },
+];
+const catalog = createCompactReferenceCatalog(pages);
+
+test("精确中文空格、MDX、无扩展名、根锚定、唯一短名、目录首页与重名", () => {
+  expect(catalog.resolve("项目/深层/会议 纪要.mdx")).toEqual({ state: "resolved", path: "项目/深层/会议 纪要.mdx" });
+  expect(catalog.resolve("/项目/深层/会议 纪要")).toEqual({ state: "resolved", path: "项目/深层/会议 纪要.mdx" });
+  expect(catalog.resolve("会议 纪要")).toEqual({ state: "resolved", path: "项目/深层/会议 纪要.mdx" });
+  expect(catalog.resolve("首页")).toEqual({ state: "resolved", path: "首页.mdx" });
+  expect(catalog.resolve("报告")).toEqual({ state: "resolved", path: "报告/index.md" });
+  expect(catalog.resolve("报告/")).toEqual({ state: "folder", path: "报告/" });
+  expect(catalog.resolve("同名")).toEqual({ state: "ambiguous", candidates: ["乙/同名.md", "甲/同名.md"] });
+  expect(catalog.resolve("/同名")).toEqual({ state: "unresolved" });
+  expect(catalog.resolve("项目/深层/会议 纪要.md")).toEqual({ state: "unresolved" });
+  expect(catalog.resolve("示意图.png")).toEqual({ state: "asset", path: "附件/示意图.png" });
+});
+
+test("真实相关资源行不信旧 exists 布尔：已授权真目标可打开，加载失败不伪造缺失/创建", () => {
+  const refs = [
+    { path: "项目/深层/会议 纪要", exists: false, from: "task", kind: "file" as const },
+    { path: "同名", exists: true, from: "task", kind: "file" as const },
+    { path: "未找到", exists: false, from: "task", kind: "file" as const },
+  ];
+  const opened = vi.fn();
+  let current = catalog;
+  const resolve = (path: string) => current.resolve(path);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  const root = createRoot(element);
+  const button = (name: string) =>
+    Array.from(element.querySelectorAll("button")).find((b) => b.textContent?.trim() === name);
+  const render = (status: "loading" | "ready" | "unavailable") =>
+    act(() =>
+      root.render(
+        <TaskReferenceRows references={refs} status={status} catalog={catalog} resolve={resolve} onOpen={opened} />,
+      ),
+    );
+  try {
+    render("loading");
+    expect(element.textContent).toContain("正在核对资源…");
+    expect(element.textContent).not.toContain("当前获准列表中未找到");
+    render("ready");
+    act(() => button("项目/深层/会议 纪要")!.click());
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened.mock.calls[0]?.[0]).toBe("项目/深层/会议 纪要.mdx");
+    expect(opened.mock.calls[0]?.[1]()).toBe(true);
+    expect(element.textContent).toContain("多个符合的资源，请选择");
+    act(() => button("甲/同名.md")!.click());
+    expect(opened.mock.calls[1]?.[0]).toBe("甲/同名.md");
+    current = createCompactReferenceCatalog([{ path: "乙/同名.md" }]);
+    expect(opened.mock.calls[1]?.[1]()).toBe(false);
+    expect(element.textContent).toContain("当前获准列表中未找到");
+    expect([...element.querySelectorAll("button")].some((b) => b.textContent?.includes("创建"))).toBe(false);
+    render("unavailable");
+    expect(element.textContent).toContain("无法核对资源，请重试");
+    expect(button("项目/深层/会议 纪要")).toBeUndefined();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
