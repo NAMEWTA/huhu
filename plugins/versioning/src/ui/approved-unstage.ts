@@ -129,10 +129,15 @@ class ApprovedUnstageSession {
       }
     };
   }
-  async submit(owner: object, approval: Approval, count: number, key: string) {
-    if (this.owner !== owner || !this.alive() || blocked(this.get())) return false;
+  submit(owner: object, approval: Approval, count: number, key: string): string | null {
+    if (this.owner !== owner || !this.alive() || blocked(this.get())) return null;
     const target: Target = { intentKey: createPlanIntentId(), count };
     this.set({ phase: "sending", target, key });
+    void this.execute(target, approval);
+    return target.intentKey;
+  }
+
+  private async execute(target: Target, approval: Approval) {
     // Do not cancel a submitted mutation when its pane leaves; it may already
     // be durable. Retain only the intent, not the previous paths or approval.
     try {
@@ -142,7 +147,7 @@ class ApprovedUnstageSession {
       });
       if (this.alive() && confirmed(response)) {
         this.end("completed", target);
-        return true;
+        return;
       }
       this.review(target, "unknown", false);
     } catch (error) {
@@ -152,7 +157,6 @@ class ApprovedUnstageSession {
       if (phase) this.end(phase, original);
       else this.review(original, "unknown", false);
     }
-    return false;
   }
 
   async check(owner: object) {
@@ -199,7 +203,7 @@ class ApprovedUnstageSession {
           error &&
           typeof error.code === "string" &&
           typeof error.message === "string" &&
-          (!receipt.result.opId || receipt.result.opId === receipt.operationId)
+          (error.details?.operationId === undefined || error.details.operationId === receipt.operationId)
             ? rejection(error.code, error.details?.outcome)
             : null;
         if (phase) this.end(phase, target);

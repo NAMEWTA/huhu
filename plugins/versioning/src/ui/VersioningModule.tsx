@@ -770,7 +770,13 @@ function FileHistory({
 
 type GitArea = "worktree" | "staged";
 type GitFile = GitStatus["files"][number];
-type IndexTransition = { area: "staged" | "worktree"; confirmed: boolean; rows: { file: GitFile; index: number }[] };
+type IndexTransition = {
+  area: "staged" | "worktree";
+  confirmed: boolean;
+  rows: { file: GitFile; index: number }[];
+  intentKey?: string;
+  listFilter?: string;
+};
 const isStaged = (file: GitFile) => file.index !== " " && file.index !== "?";
 const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?";
 
@@ -849,6 +855,40 @@ function GitPage({
     !verifiedStaged || JSON.stringify(diff.data?.workbenchRepository) === JSON.stringify(verifiedStaged);
   const active = useCrossfadePaneActive() && viewActive;
   const unstage = useApprovedUnstage(engine, active, refreshGit);
+  const receipt = unstage.value;
+  const stagedListActive =
+    active &&
+    !graphOpen &&
+    area === "staged" &&
+    fileLayout === "list" &&
+    !status.isError &&
+    status.data?.isRepo === true;
+
+  // Animation belongs to this visible list and original intent only. A
+  // recovered receipt is equivalent to a direct one; neither alone proves
+  // that the chosen rows disappeared from the refreshed staging area.
+  useLayoutEffect(() => {
+    setTransition((current) => {
+      if (!current || current.area !== "staged") return current;
+      if (
+        !stagedListActive ||
+        current.listFilter !== fileTerm ||
+        receipt.phase === "idle" ||
+        current.intentKey !== receipt.target.intentKey ||
+        receipt.phase === "failed" ||
+        receipt.phase === "not-accepted"
+      )
+        return null;
+      if (receipt.phase !== "completed" || receipt.needsRefresh) return current;
+      const latest = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"));
+      if (!latest?.isRepo) return null;
+      const remaining = new Set(latest.files.filter(isStaged).map((file) => file.path));
+      const gone = current.rows.filter(({ file }) => !remaining.has(file.path));
+      if (!gone.length) return null;
+      if (current.confirmed && gone.length === current.rows.length) return current;
+      return { ...current, confirmed: true, rows: gone };
+    });
+  }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
   const blocked = !active || !writable || pending !== null || checking || unstage.blocked;
   const stale =
     confirmation &&
@@ -917,8 +957,16 @@ function GitPage({
     if (area === "staged") {
       if (!verifiedStaged) return;
       clearError();
-      setTransition(null);
-      await unstage.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
+      const intentKey = unstage.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
+      if (intentKey && stagedListActive) {
+        setTransition({
+          area,
+          confirmed: false,
+          intentKey,
+          listFilter: fileTerm,
+          rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
+        });
+      } else if (intentKey) setTransition(null);
       return;
     }
     setTransition({
@@ -959,7 +1007,15 @@ function GitPage({
   }
 
   const rows = shown.map((file) => ({ file, exiting: false }));
-  if (transition?.area === area) {
+  const currentStagedTransition =
+    stagedListActive &&
+    !!transition &&
+    transition.listFilter === fileTerm &&
+    receipt.phase !== "idle" &&
+    transition.intentKey === receipt.target.intentKey &&
+    receipt.phase !== "failed" &&
+    receipt.phase !== "not-accepted";
+  if (transition?.area === area && (area === "worktree" || currentStagedTransition)) {
     const remaining = new Set(areaFiles.map((f) => f.path));
     for (const { file, index } of transition.rows) {
       if (!remaining.has(file.path) && matchesFile(file))
