@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
@@ -6,6 +7,7 @@ import { MotionProvider } from "@huhu/ui";
 import { BrowserNavigation } from "@huhu/workbench/web-location";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
+import { deferred } from "./deferred.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -45,10 +47,16 @@ vi.mock("@huhu/workbench", () => ({
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath: vi.fn(),
   useEngine: () => connection.engine,
+  useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries: invalidate, getQueryData: () => undefined }),
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
-    const key = connection.engine.vaultId + ":" + name;
-    const value = data.get(key + ":" + (input?.entryId ?? input?.path)) ?? data.get(key);
+    const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
+    const key = connection.engine.vaultId + ":" + fixtureName;
+    const raw = data.get(key + ":" + (input?.entryId ?? input?.path)) ?? data.get(key);
+    const value =
+      name === "history.timelinePage" && Array.isArray(raw)
+        ? { entries: raw, next: null, snapshot: createHash("sha256").update(JSON.stringify(raw)).digest("hex") }
+        : raw;
     return {
       data: value,
       isSuccess: value !== undefined && !failed.has(key),
@@ -103,7 +111,7 @@ function setupVault(id: string) {
   set("notes.list", [{ path: "记录.md", title: "记录" }], id);
   set("notes.read:记录.md", { text: "当前正文", version: "v1" }, id);
   set(
-    "history.timeline:记录.md",
+    "history.timelinePage:记录.md",
     [{ id: "saved", path: "记录.md", title: "已保存", at: commit.at, source: "checkpoint" }],
     id,
   );
@@ -268,7 +276,7 @@ test.each(["history", "git"])("Git 状态迟到时不覆盖用户明确选择的
   expect(el("file-history")).toBeNull();
   expect(el("commit-graph")).toBeNull();
   await click(nav(tab));
-  const delayed = Promise.withResolvers<typeof clean>();
+  const delayed = deferred<typeof clean>();
   const arrive = delayed.promise.then((value) => {
     pending.delete("first:git.status");
     set("git.status", value);
@@ -284,7 +292,7 @@ test.each(["history", "git"])("Git 状态迟到时不覆盖用户明确选择的
 });
 
 test("切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置", async () => {
-  const old = Promise.withResolvers<typeof clean>();
+  const old = deferred<typeof clean>();
   pending.add("first:git.status");
   await render();
   connection.engine = { ...connection.engine, vaultId: "second", connectionGeneration: 2 };

@@ -71,6 +71,28 @@ export const versioningTools = {
     input: Path,
     output: z.array(Entry),
   }),
+  historyTimelinePage: descriptor({
+    ...common,
+    exposable: false,
+    name: "history.timelinePage",
+    title: "读取工作台文件历史分页",
+    description: "按当前文件的真实父顺序读取最多 50 条历史，继续仅使用本次工作台不透明游标。",
+    risk: "normal",
+    scope: "read",
+    input: z.strictObject({
+      path: Path.shape.path,
+      cursor: z.uuidv4().optional(),
+      anchor: z
+        .string()
+        .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
+        .optional(),
+    }),
+    output: z.strictObject({
+      entries: z.array(Entry).max(50),
+      next: z.uuidv4().nullable(),
+      snapshot: z.string().regex(/^[a-f0-9]{64}$/u),
+    }),
+  }),
   historyRead: descriptor({
     name: "history.read",
     title: "历史版本内容",

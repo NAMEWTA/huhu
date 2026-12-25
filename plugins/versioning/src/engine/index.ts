@@ -144,6 +144,31 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
+    bindCapability(caps.historyTimelinePage, async (c, i) => {
+      if (!isWorkbenchCaller(c.caller) || c.delegatedBy)
+        throw errors.capabilityNotExposed(caps.historyTimelinePage.name);
+      const rel = historyPath(c, i.path);
+      const guard = c.currentKnowledge?.() ?? c.knowledge;
+      const owner = JSON.stringify([c.caller, c.subject ?? c.caller, guard?.stamp ?? null]);
+      const assertCurrent = () => {
+        c.signal.throwIfAborted();
+        c.assertCapabilityCurrent?.();
+        check(c, caps.historyTimeline.name);
+        if ((c.currentKnowledge?.() ?? c.knowledge)?.stamp !== guard?.stamp)
+          throw errors.versionConflict("文件历史可见范围已变化，请重新读取时间线。");
+      };
+      assertCurrent();
+      return history.timelinePage(rel, {
+        owner,
+        ...(i.cursor !== undefined && { cursor: i.cursor }),
+        ...(i.anchor !== undefined && { anchor: i.anchor }),
+        signal: c.signal,
+        check: assertCurrent,
+        visible: (entry) => protectedKindOf(entry.path) !== "agents" && (!guard?.active || guard.allowPath(entry.path)),
+      });
+    }),
+  );
+  api.defineCapability(
     bindCapability(caps.historyRead, async (c, i) => {
       if (i.currentDocument) return readSelectedNoteCheckpoint(c, files.root, history, i.path, i.entryId);
       const rel = historyPath(c, i.path);

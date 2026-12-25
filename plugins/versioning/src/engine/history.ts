@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -5,7 +6,8 @@ import { errors } from "@huhu/contracts";
 import { isModuleDocument, normalizeRelPath, protectedKindOf, type VaultFiles } from "@huhu/vault";
 import { ManagedHistory, type ResolveManagedHistory } from "./managed-history.js";
 import { purgeShadowHistory } from "./shadow-cleanup.js";
-import { GitRunner } from "./git.js";
+import { GitRunner, gitSignal } from "./git.js";
+import { nextShadowPosition, readShadowWindow, SHADOW_PAGE, type ShadowPosition } from "./shadow-history-reader.js";
 
 export type HistorySource = "edit" | "restore" | "checkpoint" | "sync" | "external";
 
@@ -19,6 +21,38 @@ export interface HistoryEntry {
   size: number;
 }
 
+export interface HistoryPage {
+  entries: HistoryEntry[];
+  next: string | null;
+  snapshot: string;
+}
+
+export interface HistoryPageOptions {
+  owner: string;
+  cursor?: string;
+  anchor?: string;
+  signal?: AbortSignal;
+  check?: () => void;
+  visible?: (entry: HistoryEntry) => boolean;
+}
+
+type HistoryPagePosition = { kind: "shadow"; position: ShadowPosition } | { kind: "managed"; offset: number };
+type HistoryPageCursor = {
+  owner: string;
+  path: string;
+  snapshot: string;
+  position: HistoryPagePosition;
+  anchor: string | null;
+  expires: number;
+};
+
+const MAX_HISTORY_WINDOWS = 8;
+const MAX_HISTORY_CURSORS = 128;
+const HISTORY_CURSOR_TTL = 5 * 60_000;
+const historyOid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
+const stalePage = () => errors.versionConflict("文件历史已变化，请重新读取时间线。");
+const historyStamp = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
 export const HISTORY_MAX_BYTES = 10 * 1024 * 1024;
 const TEXT = /\.(md|txt|json|ya?ml|csv|ndjson)$/i;
 const historyPathSupported = (rel: string) =>
@@ -29,6 +63,7 @@ export class FileHistory {
   private git: GitRunner;
   private readonly managed: ManagedHistory;
   private readonly forgottenPaths = new Set<string>();
+  private readonly historyCursors = new Map<string, HistoryPageCursor>();
   private readonly redactions = new Set<{ sources: ReadonlySet<string>; sensitive(text: string): boolean }>();
   private ready: Promise<void> | null = null;
   private tail: Promise<unknown> = Promise.resolve();
@@ -242,54 +277,158 @@ export class FileHistory {
     return this.shadowTimeline(p);
   }
 
+  private async shadowHead(signal?: AbortSignal): Promise<string | null> {
+    if (!existsSync(path.join(this.dir(), "HEAD"))) return null;
+    const result = await this.git.run(["rev-parse", "--verify", "--quiet", "HEAD"], {
+      ...gitSignal(signal),
+      okCodes: [1],
+    });
+    if (result.code === 1 && !result.stdout.trim()) return null;
+    const head = result.stdout.trim();
+    if (!historyOid.test(head)) throw stalePage();
+    return head;
+  }
+
+  private async shadowSnapshot(signal?: AbortSignal) {
+    const head = await this.shadowHead(signal);
+    const ref = head
+      ? await this.git.run(["symbolic-ref", "--quiet", "HEAD"], { ...gitSignal(signal), okCodes: [1] })
+      : null;
+    return { head, snapshot: historyStamp(["shadow", head, ref?.code === 0 ? ref.stdout.trim() : null]) };
+  }
+
+  // The public array contract and existing restore/purge still use the same
+  // selected history, but no longer read an unbounded Git log/rev-list output.
   private async shadowTimeline(p: string): Promise<HistoryEntry[]> {
-    if (!existsSync(path.join(this.dir(), "HEAD"))) return [];
-    const head = await this.git.run(["rev-parse", "--verify", "HEAD"]).then(
-      () => true,
-      () => false,
-    );
-    if (!head) return [];
-    const follow = (
-      await this.git.run([
-        "log",
-        "--follow",
-        "--diff-filter=ACMR",
-        "--name-status",
-        "-z",
-        "--format=%x00%H%x00%cI%x00%s",
-        "--",
-        p,
-      ])
-    ).stdout;
-    const byId = new Map<string, HistoryEntry>();
-    function add(id: string, at: string, subject: string, path: string) {
-      if (!id || byId.has(id)) return;
-      const [source = "edit", title = ""] = subject.split("|");
-      byId.set(id, { id, at, source: source as HistorySource, title: title || null, path, size: 0 });
+    const head = await this.shadowHead();
+    let position: ShadowPosition | null = head ? { commit: head, path: p } : null;
+    const entries: HistoryEntry[] = [];
+    while (position) {
+      const steps = await readShadowWindow(this.git, position);
+      for (const step of steps) if (step.entry) entries.push(step.entry);
+      const next = steps.at(-1)?.next ?? null;
+      position = next ? await nextShadowPosition(this.git, next) : null;
     }
-    for (const block of follow.slice(1).split("\0\0")) {
-      const [id = "", at = "", subject = "", status = "", from, to] = block.split("\0");
-      const code = status.trimStart()[0];
-      const file = code === "R" || code === "C" ? to : from;
-      if (file) add(id, at, subject, file);
-      // Git can follow a copy into an independent note. The copy commit starts this note's history.
-      if (code === "C") break;
-    }
-    // Content-identical checkpoints are empty commits, so recover them by their named path.
-    const named = (await this.git.run(["log", "--fixed-strings", `--grep=|${p}`, "--format=%x1e%H%x1f%cI%x1f%s"]))
-      .stdout;
-    for (const block of named.split("\u001e")) {
-      const [id = "", at = "", subject = ""] = (block.split("\n", 1)[0] ?? "").split("\u001f");
-      if (subject.endsWith(`|${p}`)) add(id, at, subject, p);
-    }
-    const order = new Map(
-      (await this.git.run(["rev-list", "HEAD"])).stdout
-        .split("\n")
-        .filter(Boolean)
-        .map((id, i) => [id, i]),
-    );
-    const entries = [...byId.values()].sort((x, y) => (order.get(x.id) ?? 0) - (order.get(y.id) ?? 0)); // 最新在前（按提交顺序，而不是可能相同的时间戳）
     return entries;
+  }
+
+  private getPageCursor(id: string, path: string, owner: string): HistoryPageCursor {
+    const cursor = this.historyCursors.get(id);
+    if (!cursor || cursor.expires <= Date.now() || cursor.path !== path || cursor.owner !== owner) throw stalePage();
+    return cursor;
+  }
+
+  private issuePageCursor(cursor: Omit<HistoryPageCursor, "expires">): string {
+    const now = Date.now();
+    for (const [id, previous] of this.historyCursors) {
+      if (previous.expires <= now) this.historyCursors.delete(id);
+      else if (
+        previous.owner === cursor.owner &&
+        previous.path === cursor.path &&
+        previous.snapshot === cursor.snapshot &&
+        previous.anchor === cursor.anchor &&
+        JSON.stringify(previous.position) === JSON.stringify(cursor.position)
+      )
+        return id;
+    }
+    while (this.historyCursors.size >= MAX_HISTORY_CURSORS) {
+      this.historyCursors.delete(this.historyCursors.keys().next().value!);
+    }
+    const id = randomUUID();
+    this.historyCursors.set(id, { ...cursor, expires: now + HISTORY_CURSOR_TTL });
+    return id;
+  }
+
+  /** Internal workbench page: only an owner-bound opaque token may resume
+   * the server-observed parent/path. No client commit/path cursor is used as a Git revision. */
+  async timelinePage(rel: string, options: HistoryPageOptions): Promise<HistoryPage> {
+    const p = normalizeRelPath(rel);
+    const check = () => {
+      options.signal?.throwIfAborted();
+      options.check?.();
+    };
+    check();
+    if (options.cursor && options.anchor !== undefined) throw stalePage();
+    if (options.anchor !== undefined && !historyOid.test(options.anchor)) throw errors.invalidInput("所选历史版本无效");
+    const prior = options.cursor ? this.getPageCursor(options.cursor, p, options.owner) : null;
+    let anchor = prior?.anchor ?? options.anchor ?? null;
+    const visible = (entry: HistoryEntry) => this.canReference(entry.path) && (options.visible?.(entry) ?? true);
+    const governed = this.resolveManaged(p);
+    if (governed) {
+      const rows =
+        governed.id && !governed.blocked
+          ? this.managed.timeline(governed.id, (bytes) => this.canRecord(p, bytes)).filter(visible)
+          : [];
+      const snapshot = historyStamp([
+        "managed",
+        options.owner,
+        governed.id,
+        governed.blocked,
+        rows.map(({ id, path }) => [id, path]),
+      ]);
+      if (prior && (prior.snapshot !== snapshot || prior.position.kind !== "managed")) throw stalePage();
+      let offset = prior?.position.kind === "managed" ? prior.position.offset : 0;
+      if (anchor) {
+        const found = rows.findIndex(({ id }) => id === anchor);
+        if (found < 0) return { entries: [], next: null, snapshot };
+        offset = found;
+        anchor = null;
+      }
+      const entries = rows.slice(offset, offset + SHADOW_PAGE);
+      check();
+      const next =
+        offset + entries.length < rows.length
+          ? this.issuePageCursor({
+              path: p,
+              owner: options.owner,
+              snapshot,
+              position: { kind: "managed", offset: offset + entries.length },
+              anchor,
+            })
+          : null;
+      return { entries, next, snapshot };
+    }
+    const before = await this.shadowSnapshot(options.signal);
+    const snapshot = historyStamp([before.snapshot, options.owner]);
+    if (prior && (prior.snapshot !== snapshot || prior.position.kind !== "shadow" || !this.canReference(p)))
+      throw stalePage();
+    if (!before.head || !this.canReference(p)) return { entries: [], next: null, snapshot };
+    let position: ShadowPosition | null =
+      prior?.position.kind === "shadow" ? prior.position.position : { commit: before.head, path: p };
+    const entries: HistoryEntry[] = [];
+    for (let window = 0; position && entries.length < SHADOW_PAGE && window < MAX_HISTORY_WINDOWS; window++) {
+      check();
+      const steps = await readShadowWindow(this.git, position, options.signal);
+      for (const step of steps) {
+        position = step.next;
+        const entry = step.entry;
+        if (entry && (!anchor || entry.id === anchor)) {
+          if (anchor) {
+            if (!visible(entry)) throw errors.notFound("所选历史版本不再可读");
+            anchor = null;
+          }
+          if (visible(entry)) entries.push(entry);
+        }
+        if (entries.length === SHADOW_PAGE) break;
+      }
+      // A continuation is based on actual matching history, not a count
+      // or list of commits from unrelated files.
+      if (position) position = await nextShadowPosition(this.git, position, options.signal);
+    }
+    check();
+    const after = await this.shadowSnapshot(options.signal);
+    check();
+    if (after.snapshot !== before.snapshot || this.resolveManaged(p) || !this.canReference(p)) throw stalePage();
+    const next = position
+      ? this.issuePageCursor({
+          owner: options.owner,
+          path: p,
+          snapshot,
+          position: { kind: "shadow", position },
+          anchor,
+        })
+      : null;
+    return { entries, next, snapshot };
   }
 
   async read(entry: { id: string; path: string }): Promise<string> {

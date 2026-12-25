@@ -36,6 +36,7 @@
       "history.read",
       "history.restore",
       "history.timeline",
+      "history.timelinePage",
       "sync.auth.configure",
       "sync.auth.get",
       "sync.get",

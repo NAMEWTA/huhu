@@ -19,14 +19,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { t } from "./i18n.js";
 import { useAct } from "./useVersioningAction.js";
-
-interface Entry {
-  id: string;
-  at: string;
-  source: string;
-  title: string | null;
-  path: string;
-}
+import { useHistoryPages, type HistoryEntry as Entry } from "./useHistoryPages.js";
 interface NoteRef {
   path: string;
   title: string;
@@ -48,7 +41,7 @@ export function FileHistory({
   const [returnedFrom, setReturnedFrom] = useState<string | null>(null);
   const notes = useCapability<NoteRef[]>("notes.list", { filter: "all" });
   const parts = pathTarget?.split("/") ?? [];
-  const sel = parts[1] === "revision" ? parts[2] : null;
+  const sel = parts[1] === "revision" ? (parts[2] ?? null) : null;
   const path = parts.slice(sel ? 3 : 2).join("/");
   const [name, setName] = useState("");
   const [ok, setOk] = useState(false);
@@ -58,8 +51,8 @@ export function FileHistory({
   const diffHeading = useRef<HTMLDivElement>(null);
   const chosenRow = useRef<HTMLButtonElement>(null);
   const file = path ? (notes.data?.find((note) => note.path === path)?.path ?? null) : (notes.data?.[0]?.path ?? null);
-  const timeline = useCapability<Entry[]>("history.timeline", { path: file ?? "" }, { enabled: file !== null });
-  const entries = file ? (timeline.data ?? []) : [];
+  const timeline = useHistoryPages(file, sel, active);
+  const entries = file ? timeline.data : [];
   const chosen = (sel ? entries.find((e) => e.id === sel) : entries[0]) ?? null;
   const content = useCapability<{ text: string }>(
     "history.read",
@@ -246,6 +239,20 @@ export function FileHistory({
               </p>
             ) : null}
             <div className="version-entry-list">
+              {timeline.anchored && (
+                <Button
+                  variant="ghost"
+                  controlSize="compact"
+                  onClick={() => {
+                    if (!file) return;
+                    onTarget("history/file/" + file);
+                    setComparePrevious(false);
+                    setReturnedFrom(null);
+                  }}
+                >
+                  返回最新版本
+                </Button>
+              )}
               {entries.map((e) => (
                 <Button
                   key={e.id}
@@ -269,6 +276,17 @@ export function FileHistory({
                   </small>
                 </Button>
               ))}
+              {timeline.next && !timeline.isError && (
+                <Button
+                  variant="ghost"
+                  controlSize="compact"
+                  disabled={timeline.loadingMore}
+                  onClick={() => void timeline.loadMore()}
+                  data-testid="history-load-earlier"
+                >
+                  {timeline.loadingMore ? "正在读取更早版本…" : entries.length ? "加载更早版本" : "继续查找更早版本"}
+                </Button>
+              )}
               {notes.isError || (file && timeline.isError) ? (
                 <div role="alert">
                   <EmptyState
@@ -287,7 +305,7 @@ export function FileHistory({
               ) : notes.isPending || (file && timeline.isPending) ? (
                 <VersioningLoading label="正在读取版本历史" />
               ) : null}
-              {file && timeline.isSuccess && entries.length === 0 ? (
+              {file && timeline.isSuccess && entries.length === 0 && !timeline.next ? (
                 <EmptyState icon={History} title={t.noHistory} hint="输入名称后保存，之后可以比较和恢复正文。" />
               ) : null}
               {file && current.isError && !chosen ? (
@@ -413,6 +431,18 @@ export function FileHistory({
                 ) : (
                   <VersioningLoading label="正在读取版本差异" />
                 )}
+              </div>
+            ) : failedRead ? (
+              <div role="alert" className="version-diff version-diff-surface">
+                <EmptyState
+                  icon={History}
+                  title="无法读取版本差异"
+                  action={
+                    <Button controlSize="compact" onClick={() => void failedRead.refetch()}>
+                      重试读取
+                    </Button>
+                  }
+                />
               </div>
             ) : notes.isPending ? (
               <VersioningLoading label="正在读取笔记" />
