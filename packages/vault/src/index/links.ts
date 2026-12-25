@@ -19,6 +19,9 @@ export function stripCode(markdown: string): string {
 
 /** 解析 [[目标]]、[[目标|别名]]、[[目标#标题]]。 */
 export function parseWikiLinks(markdown: string): WikiLink[] {
+  // Removing code ranges cannot introduce an absent opening bracket. Do not
+  // test for a contiguous "[[": code removal can join two separate brackets.
+  if (!markdown.includes("[")) return [];
   const out: WikiLink[] = [];
   for (const m of stripCode(markdown).matchAll(/\[\[([^[\]\n]+?)\]\]/g)) {
     const raw = m[1] ?? "";
