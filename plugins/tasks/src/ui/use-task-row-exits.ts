@@ -1,6 +1,6 @@
 import type { TaskDto } from "@huhu/contracts";
 import { MOTION_TOKENS } from "@huhu/ui";
-import { useCallback, useEffect, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { classifyTaskCompletions } from "./task-row-completion-plan.js";
 
 export type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
@@ -12,12 +12,22 @@ type FocusOwner = {
   resolveFocus(ids: string[]): HTMLElement | undefined | null;
 };
 
-export function useTaskExitFocus({ rowView, resolveFocus }: FocusOwner) {
+export function useTaskExitFocus({ rowView, active, resolveFocus }: FocusOwner) {
+  const visit = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    const current = active ? {} : null;
+    visit.current = current;
+    return () => {
+      if (visit.current === current) visit.current = null;
+    };
+  }, [active, rowView, resolveFocus]);
+
   return useCallback(
     (row: Pick<RowDeletion, "view" | "next" | "previous">) => {
-      if (row.view !== rowView) return;
+      const origin = visit.current;
+      if (!origin || row.view !== rowView) return;
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body)
+        if (visit.current === origin && document.activeElement === document.body)
           resolveFocus([...row.next, ...row.previous])?.focus({ preventScroll: true });
       });
     },
