@@ -55,3 +55,34 @@
 
 - **背景与实证**：高帧率录屏显示 Windows 下运行 `pi` 等现代 TUI 时，终端底栏出现 100–300ms 高频半帧撕裂与跳动。对比 `temp/sources/orca` 固定提交 `f4cacbba06cf64c1c922c9570756f008156562b0`，确认 Huhu `TerminalView.tsx` 缺失四大关键能力：DEC Mode 2026 同步帧聚合、`windowsPty` ConPTY 选项、`StableCellFitAddon` + 无变化跳过 fit、以及 WebGL 渲染加速与 xterm 6 DOM 覆盖样式。
 - **决定**：按 `dev-huhu-mode` 复用优先原则，直接参考/移植 `temp/sources/orca` (`f4cacbba06cf64c1c922c9570756f008156562b0`) 对应模块到 `packages/ui/src/components/`（按 Huhu 命名规范），一次性消除 Windows ConPTY 与 AI CLI TUI 抖动，同时保持纯 Web 浏览器回退与低内存降级策略。
+
+### D7. 账本账单导入统一按文件魔数与内容特征自动识别，并全面补齐微信 CSV、支付宝新旧版 CSV/XLSX 与开放引导（S9）
+
+- **背景与实证**：经核查 `plugins/ledger/src/engine/import-parsers.ts` 与 `ImportWizard.tsx`，后端已有基础 `alipay`/`jd`/`wechat`/`csv` 解析，但写死了 `wechat` 仅接受 `.xlsx`（拒收微信 `.csv`），缺少 UTF-8 BOM 剥离与 `GB18030` 解码回退、缺少支付宝旧版 16 列 CSV 列名映射、缺少复合支付方式与完整中性转账/退款规则，且向导首屏未明示支持微信/支付宝账单导致用户误认为未实现。
+- **决定**：
+  1. **格式与来源解耦**：`wechat` 与 `alipay` 均同时支持 `.csv` 与 `.xlsx`，后端依据二进制 ZIP 魔数（`PK\x03\x04` + `xl/workbook.xml`）自动选择 XLSX 或文本解析，不再按扩展名硬限制。
+  2. **编码与表头全面覆盖**：文本解析链升级为 `UTF-8`（自动剥离 `\uFEFF` BOM）→ `GB18030`（覆盖 GBK/GB2312 及扩展汉字）；补齐支付宝 12 列 App 新版与 16 列网页旧版列名、微信 11 列 CSV/XLSX、中性交易（零钱通、信用卡还款、花呗还款、余额宝/余利宝存取、全额退款）及复合支付方式清洗；若用户误上传未解压的 `.zip` 加密压缩包，立刻返回明确解压指引。
+  3. **向导开放与批量映射**：在步骤 1 首屏显性展示支持平台胶囊、拖拽上传区、自动识别回执、导出步骤折叠指引与标准 CSV 示例模板下载；在步骤 2 增加状态筛选与未匹配账户一键批量映射条。
+- **受影响模块**：`plugins/ledger/src/shared/imports.ts`、`plugins/ledger/src/engine/import-parsers.ts`、`plugins/ledger/src/engine/imports.ts`、`plugins/ledger/src/ui/ImportWizard.tsx`、`plugins/ledger/src/ui/Backups.tsx`、`plugins/ledger/src/ui/ledger.css`。
+
+### D8. 远程连接 (SSH) 左侧主机目录栏按 Orca 树形层次与整行悬浮操作重设计（S10）
+
+- **背景与实证**：`HostSidebar.tsx` 分组头使用 `aria-expanded` 误触发 `btn.css` 全局 `--selection` 暖红选中态；同一主机在 `最近` 和 `未分组` 同时标 `aria-current="true"`；行内右侧隐藏的 `Play` 按钮仍占 28px 导致选中块右侧锯齿缺口；`name === host` 时重复打印 IP 且缺少专业主机/分组图标与展收动效。
+- **决定**：
+  1. **语义与层级分离**：分组头改用树折叠按钮（`ChevronRight` 平滑旋转 90° + `Folder`/`FolderOpen` + 右对齐计数徽标），严禁在展开态渲染 `--selection` 选中底色；子列表配缩进与细引导线，采用 `grid-template-rows: 0fr -> 1fr` 平滑展收（降动效瞬时切换）。
+  2. **去重高亮与通栏悬浮操作**：选中态统一施加于整行 `.ssh-host-row`（100% 宽度 + 左侧 2.5px `--accent-strong` 指示条），唯一主选中落于主目录树（主机总数 ≤ 3 时不重复渲染与分组完全重合的「最近」区，或「最近」区仅作轻量快捷入口不与主树双高亮）；行尾 `Play`/`Ellipsis` 悬浮叠层呈现（悬停、键盘聚焦与 `@media (hover: none)` 触控设备可见），消除 28px 右侧缺口。
+  3. **信息与图标提纯**：每台主机配 24×24 柔底图标胶囊（`Server` / `Terminal`）+ 右下角带描边连接状态圆点（连接中脉冲）；副行智能去重显示 `user@host:port`（绝不重复打印相同 IP）；底部引擎状态条收敛为单行紧凑底栏。
+- **受影响模块**：`plugins/ssh/src/ui/HostSidebar.tsx`、`plugins/ssh/src/ui/SshModule.tsx`、`plugins/ssh/src/ui/workbench.css`。
+
+### D9. 全工作台统一左侧二级导航收起/展开按钮空间对应规范（S11）
+
+- **背景与实证**：2026-12-25 用户明确指出：位于右侧的按钮应只控制右侧面板，控制左侧二级导航栏的收起按钮应统一放置在左侧二级导航栏顶部右侧（红框内的黄框位置）。经全仓核查，`AppShell.tsx` 将 `nav: "shell"` 模块（账本/设置/健康中心）的 `收起导航` 误放进宽屏顶栏最右侧的 `.hu-breadcrumb-bar`，而知识库、SSH、HomeCLI、任务、自动化、邮件、版本历史、插件中心 8 个自管侧栏模块各自为战、有的甚至无法在宽屏收起。
+- **决定**：
+  1. **严格空间对应原则**：
+     - **展开态**：全系统所有左侧二级导航栏均在自身顶部标题栏最右端放置统一的 `PanelLeftClose` 收起按钮（`aria-label="收起导航"` / 模块具体名）。顶栏最右侧（`.hu-breadcrumb-bar` 宽屏内联区）**彻底移除**左侧导航开关，右侧按钮仅服务于右侧面板（`PanelRight` / `PanelRightClose`）与全局工具（专注模式、`+`、主题切换）。
+     - **收起态**：左侧二级导航收起后，在紧邻左侧边线的主内容区首行**最左端**（与原收起按钮同一水平高度）出现统一的 `PanelLeftOpen` 展开按钮，点击即刻恢复侧栏并归还焦点。
+     - **窄屏（`<= 820px`）**：保留位于顶部左侧的抽屉打开触发器（`PanelLeftOpen`，`data-testid="section-nav-button"`），行为与可访问名称保持一致。
+  2. **共享原语与壳层协同**：
+     - 在 `@huhu/ui` 提供共享的 `<SidebarToggleButton>`（统一 `PanelLeftClose` / `PanelLeftOpen` 图标、尺寸、按压反馈与 tooltip）及壳层 `ShellSidebarContext`（使 `PageLayout` 在 `nav: "shell"` 侧栏收起时自动在其页头最左端挂载 `data-testid="section-nav-button"` 展开按钮，兜底非 `PageLayout` 页面由 `AppShell` 在主区左上角挂出，确保全部既有 16 处 `section-nav-button` 测试契约与焦点归还零断裂）。
+     - 全量覆盖 `nav: "shell"`（账本、设置、健康中心）与 8 个自管左侧二级栏模块（知识库、远程连接、HomeCLI、任务、自动化、邮件、版本历史、插件中心）。
+- **受影响模块**：`packages/ui/src/components/`、`packages/workbench/src/shell/AppShell.tsx`、`packages/workbench/src/shell/shell.css`、`packages/ui/src/components/PageLayout.tsx`（或等效布局组件）、以及 `plugins/{notes,ssh,homecli,tasks,automations,mail,versioning}`、`packages/workbench/src/plugins/PluginCenterModule.tsx`。

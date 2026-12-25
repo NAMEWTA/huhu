@@ -1,8 +1,8 @@
 # UI/UX、可视化与微动效设计规范
 
 - **所属 Change**：[spec.md](spec.md)
-- **依据基准**：[design-system.md](../../notes/context/design-system.md)、`dev-ui-design`、`dev-ui-motion`、`Modern Web Guidance`（`branded-select-styling`、`responsive-table`、`copy-button`、`size-aware-styling`）
-- **交互确认原型**：[prototype/index.html](prototype/index.html)（v3 真实工作台布局复刻，状态见 [prototype-review.md](prototype-review.md)）
+- **依据基准**：[design-system.md](../../notes/context/design-system.md)、`dev-ui-design`、`dev-ui-motion`、`Modern Web Guidance`（`branded-select-styling`、`responsive-table`、`copy-button`、`size-aware-styling`、`accordion`、`animate-to-intrinsic-sizes`、`natural-interactions`、`content-first-noise-reduction`）
+- **交互确认原型**：[prototype/index.html](prototype/index.html)（v4 真实工作台全场景复刻，状态见 [prototype-review.md](prototype-review.md)）
 
 ---
 
@@ -107,6 +107,57 @@
   - 设置 `.xterm .xterm-helper-textarea { caret-color: transparent; }` 消除 Windows 隐藏输入框的重绘残影光标；
   - 统一 `.xterm` 占满容器（`width: 100%; height: 100%`）与 `.xterm-scrollable-element > .xterm-scrollbar > .xterm-slider` 圆角样式。
 
+### 2.8 S9 · 账本 · 微信 / 支付宝等主流账单导入向导 UI/UX
+
+- **显性能力展示（消除“以为没实现”的困惑）**：
+  - 步骤 1「选择账单」顶部展示紧凑来源支持胶囊条：`微信账单 (CSV / XLSX)`、`支付宝账单 (CSV / XLSX)`、`京东金融 (CSV)`、`通用 / 银行 CSV`；点击任一胶囊可高亮提示对应格式说明与示例列名，也可直接拖入任意账单文件自动识别并高亮对应胶囊。
+  - 虚线拖拽上传区（支持点击与拖放，拖入文件时边框切为 `--accent` + `--accent-soft` 柔底，遵循 `natural-interactions`）；选定文件后就地展示「已识别来源 + 编码（UTF-8 / GB18030 / XLSX）+ 文件大小」回执徽标；若误拖加密 `.zip` 压缩包，立即以柔和 `warning` 提示条给出“请先使用微信/支付宝 6 位密码解压出 `.csv`/`.xlsx` 再导入”指引。
+  - 下方采用原生 `<details>` / `<Disclosure label="如何导出微信 / 支付宝账单？">` 折叠面板（遵循 `accordion` 与 `content-first-noise-reduction`，不挤占主屏），内含微信 App、支付宝 App、京东金融三步导出路径及「下载通用 CSV 模板」次级按钮。
+- **步骤 2「核对账单」高效批量操作**：
+  - 顶部用状态计数筛选胶囊（`全部` / `可导入` / `待处理` / `疑似重复` / `已跳过与已导入`）替代冰冷长段纯文本，点击即可快速定位需人工处理的行。
+  - 当 `proposedAccounts` 非空（例如账单中出现尚未映射到本账本的支付方式 `零钱`、`招商银行储蓄卡(1234)`、`花呗`）时，在表格上方展示紧凑「快捷批量映射账户」条：同行展示「来源账户 → 目标资金账户 `<Select>` + 记住规则勾选 + 一键应用」，一次解决整批待处理行，无需逐行点开弹窗。
+
+### 2.9 S10 · 远程连接 (SSH) 左侧主机目录栏布局、图标与微动效
+
+- **对照 Orca `FileExplorerRow`（`f4cacbba06cf64c1c922c9570756f008156562b0`）与 `dev-ui-motion` 重设计**：
+  1. **顶栏与搜索区**：
+     - `.ssh-sidebar-head`（38px 高）：左侧 `远程连接` 标题（`--fs-page-title`、600 字重），右侧依次为 `Zap`（快速连接）、`Plus`（新建主机）、以及 **S11 统一的 `PanelLeftClose`（收起主机目录）**；所有图标按钮统一 `26px / 14px` 紧凑规格，不再出现大块异形红方按钮破坏节奏（主操作「新建主机」在空态页或右键/顶栏用柔和主强调或统一图标）。
+     - 下方搜索框紧凑圆角，右侧带即时清空按钮与命中计数。
+  2. **彻底清除“三块暖红条”与树分组视觉层次**：
+     - 分组头（`.ssh-group-toggle`）绝不触发 `--selection` 选中底色！采用清爽透明底色 + hover `--hover` 底色：
+       - 左侧 `ChevronRight`（12px，展开旋转 `90deg`，`transition: rotate var(--motion-spatial-fast) var(--ease-out)`）
+       - 紧随 `FolderOpen`（展开）/ `Folder`（收起）13px 线性图标（`--muted`）
+       - 分组名称（12px、500 字重、`--muted` / hover `--text`）
+       - 右对齐等宽计数胶囊（`tabular-nums`，`--faint`）。
+     - 分组子列表：左缩进 10px 并配 `1px solid var(--line)` 竖向树引导线（hover 分组时柔和提亮至 `--line-strong`）；展开/收起采用 `dev-ui-motion` `disclosure` 的 `grid-template-rows: 0fr -> 1fr` + `opacity` 平滑过渡（200ms `cubic-bezier(0.2, 0.8, 0.3, 1)`，降动效模式瞬时完成，遵循 `animate-to-intrinsic-sizes`）。
+     - **「最近连接」区降噪去重**：仅在总主机数 `> 3` 或存在多个分组时默认展示紧凑「最近」折叠组（避免仅有 1 台主机时与「未分组」完全重复出现两次），且唯一主选中高亮（`--selection` + 左侧 `2.5px` `--accent-strong` 指示条）只落在主目录树或活动连接区，绝不双处同时亮红！
+  3. **通栏主机行 + 图标胶囊 + 悬浮叠层快捷操作（消除右侧 28px 锯齿缺口）**：
+     - 选中与悬停底色直接画在整行 `.ssh-host-row`（100% 宽度，圆角 7px）上，选中行左侧贴合 `2.5px` 圆角强调竖条。
+     - 行内三段布局：
+       - **左侧 24×24 主机图标胶囊**：圆角 6px、`--muted-bg` 柔底（选中态为 `--accent-soft`），居中放 13px `Server`（未连）/ `Terminal`（已连）图标，右下角叠加 `7px` 状态圆点（`1.5px solid var(--sidebar)` 描边防粘色：`idle` `--line-strong`、`busy` `--warning` 带轻脉冲、`on` `--success`、`off` `--danger`）。
+       - **中间双行文字（`min-width: 0; flex: 1`）**：第一行 `host.name`（12.5px、500 字重，选中态 `--accent-text` 600 字重，单行省略）；第二行智能去重：`host.name === host.host` 时显示 `user@host:port`（如 `root@172.16.105.8:22`），有独立别名时显示 `user@host`（非 22 端口附 `:port`），`11px` `--muted` 等宽省略，彻底消除两行重复显示相同 IP。
+       - **右侧悬浮叠层快捷操作（`.ssh-host-actions`）**：`position: absolute; inset-inline-end: 4px;` 包裹 `Play`（一键连接）与 `Ellipsis`（更多菜单），配向左渐隐背景遮罩防文字撞车；默认 `opacity: 0; pointer-events: none`，在 `.ssh-host-row:hover`、`:focus-within` 及 `@media (hover: none)` 触控设备下平滑淡入（`140ms ease-out`，遵循 `natural-interactions`），未悬停时主机文字可利用完整行宽且选中背景 100% 齐平右边缘！
+  4. **底部工具与单行状态条**：
+     - `.ssh-sidebar-foot` 保持规范的 `设置`、`命令 Ctrl K` 两行导航按钮；最下方 `.ssh-module-status` 精简为单行紧凑底栏（左侧状态点 + `0 连接 · N 主机`，右侧 `传输中心` 微型链接按钮），不再零散折成两行。
+
+### 2.10 S11 · 全工作台统一左侧二级导航收起/展开位置与规范
+
+- **空间一致性视觉法则**：
+  - **左管左、右管右**：
+    - 顶栏最右侧（`.hu-breadcrumb-bar` 宽屏内联区）**严禁出现**控制左侧二级导航的 `PanelLeftClose`/`PanelLeftOpen` 按钮，仅保留全局右对齐工具（专注模式、`+` 快捷新建、主题切换）。
+    - 右侧面板按钮（知识库右侧属性/大纲/反链、HomeCLI 右侧工作区工具、SSH 右侧 SFTP/监控）继续使用 `PanelRight` / `PanelRightClose` 固定在右侧。
+  - **展开态统一定位（红框内黄框位置）**：
+    - 所有左侧二级导航栏（`shell` 托管的 `账本 / 设置 / 健康中心`，以及自管侧栏的 `知识库 / 远程连接 / HomeCLI / 任务 / 自动化 / 邮件 / 版本历史 / 插件中心`），在头部标题行最右端统一渲染 `<SidebarToggleButton direction="collapse" />`（`PanelLeftClose` 图标、`controlSize="compact"`、26×26 命中框、`--muted` 静默色、hover `--hover` + `--text`）。
+    - 特别核对：对于标题行已有右侧操作按钮的侧栏（如知识库 `文件资源管理器` 的全部收起/展开/定位、SSH `远程连接` 的快速连接/新建主机），`PanelLeftClose` 始终固定在标题行**最最右端**（紧贴侧栏右边界分隔线），便于形成肌肉记忆。
+  - **收起态统一定位（同水平高度左边缘）**：
+    - 侧栏收起后，在紧挨主区左边界的首行最左端渲染 `<SidebarToggleButton direction="expand" />`（`PanelLeftOpen` 图标），例如：
+      - `nav: "shell"` 模块（账本 / 设置 / 健康中心）：由 `ShellSidebarContext` 注入至 `PageLayout` 页头最左端（与 `个人账户` 选择器或页面主标题 `网页与远程访问` / `系统状态` 同行平齐，绝不遮挡正文）；
+      - 知识库：`notes-document-bar` 文档标签条最左端；
+      - 远程连接：主内容区顶部工具/标题行最左端；
+      - HomeCLI：`spaceHeader` 最左端；
+      - 任务 / 自动化 / 邮件 / 版本历史 / 插件中心：各自内容区页头最左端。
+    - 侧栏宽度过渡采用共享 `MOTION_TOKENS`（`width` / `opacity` 180ms `ease-out`，降动效模式瞬时切换），收起时设 `inert` 并把焦点平滑移交给展开按钮（展开时把焦点交回侧栏收起按钮或当前激活导航项）。
+
 ---
 
 ## 3. 状态与可达性矩阵
@@ -120,3 +171,6 @@
 | S6 账本趋势 | 0 收支显示紧凑提示 | 图表懒加载透明占位 | 沿用报表错误回退 | KPI 3→1 列、表格容器横滚 | 表格 `role="region" tabIndex={0}`、下钻按钮具名 | ECharts `animation: false` |
 | S7 附件/AI复制 | “暂无笔记引用此附件” | 索引刷新中状态 | 剪贴板拒绝/超限明确提示 | 面板上下堆叠 | 菜单方向键/Esc 完整、Toast `role="status"` | 瞬时反馈 |
 | S8 终端 | — | `正在附着` 状态徽标 | 断线遮罩 + 重新附着按钮 | 稳定重测网格无震荡 | 保持 xterm 焦点与右键菜单 | 仅同步帧聚合，无装饰动画 |
+| S9 账单导入 | 选文件前显性展示 4 来源徽标与导出指引 | 解析/预览按钮 `loading` | 加密 ZIP / 编码 / 表头失败给出可操作提示 | 向导单列堆叠、预览表容器横滚 | `<details>`、筛选胶囊、批量映射全键盘可达 | 瞬时切步与展开 |
+| S10 SSH 侧栏 | 紧凑空态 + 新建主机主操作 | 连接中状态点柔和脉冲 | 失败红点 + 悬浮重试连接 | 收进 `SlideDrawer` 保持一致行样式 | 树分组 `aria-expanded`、行 `aria-current`、右键菜单 `ContextMenu`/`Shift+F10` | 关闭展收高度过渡与脉冲 |
+| S11 全局导航统一 | 收起后在主区左上角保留明确展开入口 | — | — | `<= 820px` 保留左侧抽屉触发器 | 收起/展开自动移交焦点，收起侧栏设 `inert` | 侧栏瞬时收放 |
