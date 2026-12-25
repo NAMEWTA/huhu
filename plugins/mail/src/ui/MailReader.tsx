@@ -2,7 +2,7 @@ import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Dialog } from 
 import { Button, ContentButton, Disclosure } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { useMailDocumentVisible, useMailReadRevision } from "./mail-observation.js";
+import { useMailReadsActive, useMailReadRevision } from "./mail-observation.js";
 import type { ReplySeed } from "../engine/prepare-reply.js";
 import type { ForwardSeed, NewTopicSeed } from "../engine/prepare-forward.js";
 import { MailAiAssistant } from "./MailAiAssistant.js";
@@ -56,16 +56,7 @@ function PlainBody({ text }: { text: string }) {
   );
 }
 
-export function MailReader({
-  message,
-  view,
-  readOnly,
-  onRead,
-  onRefresh,
-  onCompose,
-  onRevoked,
-  command,
-}: {
+type MailReaderProps = {
   command?: ReaderCommand;
   message: MessageSummary;
   view: "conversation" | "mailbox";
@@ -74,14 +65,41 @@ export function MailReader({
   onRefresh(): Promise<void>;
   onCompose(draft: RelatedDraft, quote: string, trigger: HTMLElement | null): void;
   onRevoked?(): void;
-}) {
+};
+
+export function MailReader(props: MailReaderProps) {
+  const engine = useEngine();
+  const { accountId, folder, localMessageId } = props.message;
+  // A new authenticated engine identity cannot display an old accepted body or
+  // source while revalidating. Normal park/resume and socket reconnect keep the
+  // same mounted identity; the read owner below revalidates without resetting.
+  return (
+    <MailReaderBody
+      key={JSON.stringify([engine.connectionGeneration, engine.vaultId, accountId, folder, localMessageId, props.view])}
+      {...props}
+    />
+  );
+}
+
+function MailReaderBody({
+  message,
+  view,
+  readOnly,
+  onRead,
+  onRefresh,
+  onCompose,
+  onRevoked,
+  command,
+}: MailReaderProps) {
   const engine = useEngine();
   const { accountId, folder, localMessageId } = message;
   const identity = useMemo(() => ({ accountId, folder, localMessageId }), [accountId, folder, localMessageId]);
   const lastCommand = useRef<ReaderCommand | null>(null);
   const [attempt, setAttempt] = useState(0);
   const readRevision = useMailReadRevision();
-  const documentVisible = useMailDocumentVisible();
+  const readsActive = useMailReadsActive();
+  const activeRead = useRef(readsActive);
+  activeRead.current = readsActive;
   const [visible, setVisible] = useState(false);
   const [body, setBody] = useState<(Body & { sourceDigest: string }) | null>(null);
   const [bodyError, setBodyError] = useState<string | null>(null);
@@ -118,6 +136,7 @@ export function MailReader({
   const readingArea = useRef<HTMLDivElement>(null);
   const bodyContent = useRef<HTMLDivElement>(null);
   const sourceRequest = useRef<AbortController | null>(null);
+  const sourceInterrupted = useRef(false);
   const imageRequest = useRef<AbortController | null>(null);
   const revoke = useRef(onRevoked);
   revoke.current = onRevoked;
@@ -125,6 +144,7 @@ export function MailReader({
 
   useEngineEvents((event) => {
     if (
+      activeRead.current &&
       event.type === "entity.changed" &&
       "kind" in event.payload &&
       "id" in event.payload &&
@@ -148,12 +168,12 @@ export function MailReader({
   }, []);
 
   useEffect(() => {
-    if (!visible || !documentVisible) return;
+    if (!visible || !readsActive) return;
     const controller = new AbortController();
     const capability = view === "conversation" ? "mail.conversations.loadBody" : "mail.messages.loadBody";
     void engine.call<BodyReply>(capability, identity, { signal: controller.signal }).then(
       (result) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !activeRead.current) return;
         setBodyError(null);
         setPendingBytes(result.state === "download-required" ? result.bytes : undefined);
         if (result.state === "ready") {
@@ -168,12 +188,12 @@ export function MailReader({
         }
       },
       (error: unknown) => {
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted && activeRead.current)
           setBodyError(error instanceof CapabilityError ? error.message : "无法读取邮件正文。");
       },
     );
     return () => controller.abort();
-  }, [engine, identity, attempt, readRevision, view, visible, documentVisible]);
+  }, [engine, identity, attempt, readRevision, view, visible, readsActive]);
 
   const currentDigest = body?.sourceDigest;
   useEffect(() => {
@@ -231,6 +251,7 @@ export function MailReader({
     if (
       !body ||
       !element ||
+      !readsActive ||
       readOnly ||
       marked.current ||
       message.readState === "synced" ||
@@ -239,7 +260,7 @@ export function MailReader({
       return;
     let visible = false;
     const tryMark = () => {
-      if (!visible || document.visibilityState !== "visible" || marked.current) return;
+      if (!visible || !activeRead.current || document.visibilityState !== "visible" || marked.current) return;
       marked.current = true;
       observer.disconnect();
       void markRead();
@@ -254,7 +275,7 @@ export function MailReader({
       observer.disconnect();
       document.removeEventListener("visibilitychange", tryMark);
     };
-  }, [body, markRead, message.readState, readOnly]);
+  }, [body, markRead, message.readState, readOnly, readsActive]);
 
   useEffect(() => {
     if (!bodyContent.current) return;
@@ -288,7 +309,8 @@ export function MailReader({
     }
   }
 
-  async function viewSource() {
+  const viewSource = useCallback(async () => {
+    if (!activeRead.current) return;
     setShowSource(true);
     if (source !== null || sourceRequest.current) return;
     const controller = new AbortController();
@@ -301,7 +323,7 @@ export function MailReader({
         identity,
         { signal: controller.signal },
       );
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || !activeRead.current) return;
       if (response.state === "needs-refresh") setStale(true);
       else if (response.state === "download-required") setAttempt((value) => value + 1);
       else
@@ -309,12 +331,34 @@ export function MailReader({
           new TextDecoder().decode(Uint8Array.from(atob(response.source), (character) => character.charCodeAt(0))),
         );
     } catch {
-      if (!controller.signal.aborted) setSourceError(true);
+      if (!controller.signal.aborted && activeRead.current) setSourceError(true);
     } finally {
       if (sourceRequest.current === controller) sourceRequest.current = null;
       if (!controller.signal.aborted) setLoadingSource(false);
     }
-  }
+  }, [engine, identity, source]);
+
+  const sourceIntent = useRef({ shown: showSource, source, read: viewSource });
+  sourceIntent.current = { shown: showSource, source, read: viewSource };
+  useEffect(() => {
+    if (!readsActive) return;
+    if (sourceInterrupted.current) {
+      sourceInterrupted.current = false;
+      setLoadingSource(false);
+      const intent = sourceIntent.current;
+      // Resume only an explicitly opened raw-source read that was interrupted;
+      // never start source reads from a general body refresh or timer.
+      if (intent.shown && intent.source === null) void intent.read();
+    }
+    return () => {
+      const request = sourceRequest.current;
+      if (request) {
+        sourceInterrupted.current = true;
+        request.abort();
+        sourceRequest.current = null;
+      }
+    };
+  }, [readsActive]);
 
   const link = useCallback(
     (href: string, children: ReactNode) => {

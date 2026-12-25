@@ -4,7 +4,7 @@ import { useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MailLocationTarget, MailSearchPage } from "../engine/conversations.js";
 import { MailAvatar, MailTime } from "./MailPresentation.js";
-import { useMailDocumentVisible } from "./mail-observation.js";
+import { useMailReadsActive } from "./mail-observation.js";
 import type { MailAccount } from "./mail-types.js";
 
 const searchLimit = 8;
@@ -35,7 +35,9 @@ export function MailSearch({
   onLocate(target: MailLocationTarget, signal: AbortSignal): Promise<(() => void) | null>;
 }) {
   const engine = useEngine();
-  const visible = useMailDocumentVisible();
+  const readsActive = useMailReadsActive();
+  const activeRead = useRef(readsActive);
+  activeRead.current = readsActive;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const locate = useRef<AbortController | null>(null);
@@ -45,11 +47,15 @@ export function MailSearch({
   const [loadingTarget, setLoadingTarget] = useState(false);
   const [locationError, setLocationError] = useState("");
   const [response, setResponse] = useState<{
+    engine: typeof engine;
     query: typeof emptyQuery;
     sourceRevision: string;
     page: MailSearchPage | null;
   }>();
-  const current = response?.query === query && response.sourceRevision === sourceRevision ? response : undefined;
+  const current =
+    response?.engine === engine && response.query === query && response.sourceRevision === sourceRevision
+      ? response
+      : undefined;
   const { text, offset } = query;
   const match = text.trim().replace(/\s+/g, " ");
   const page = current?.page;
@@ -57,7 +63,7 @@ export function MailSearch({
   const waiting = !!match && !current;
 
   useEffect(() => {
-    if (!open || !match || !visible) return;
+    if (!open || !match || !readsActive) return;
     const request = new AbortController();
     const timer = setTimeout(
       () => {
@@ -68,10 +74,11 @@ export function MailSearch({
             { signal: request.signal },
           )
           .then((page) => {
-            if (!request.signal.aborted) setResponse({ query, sourceRevision, page });
+            if (!request.signal.aborted && activeRead.current) setResponse({ engine, query, sourceRevision, page });
           })
           .catch(() => {
-            if (!request.signal.aborted) setResponse({ query, sourceRevision, page: null });
+            if (!request.signal.aborted && activeRead.current)
+              setResponse({ engine, query, sourceRevision, page: null });
           });
       },
       offset ? 0 : 250,
@@ -80,7 +87,7 @@ export function MailSearch({
       clearTimeout(timer);
       request.abort();
     };
-  }, [engine, match, offset, open, query, sourceRevision, visible]);
+  }, [engine, match, offset, open, query, sourceRevision, readsActive]);
   useEffect(() => {
     locate.current?.abort();
     locate.current = null;
@@ -89,7 +96,14 @@ export function MailSearch({
     setLoadingTarget(false);
     setSelection(0);
     setQuery((previous) => (previous.offset ? { ...previous, offset: 0 } : previous));
-  }, [sourceRevision]);
+  }, [engine, sourceRevision]);
+  useEffect(() => {
+    if (readsActive) return;
+    locate.current?.abort();
+    locate.current = null;
+    afterClose.current = null;
+    setLoadingTarget(false);
+  }, [readsActive]);
   useEffect(() => () => locate.current?.abort(), [engine]);
 
   function close(location: (() => void) | null = null) {
@@ -105,18 +119,18 @@ export function MailSearch({
   }
 
   async function choose(target: MailLocationTarget) {
-    if (locate.current) return;
+    if (!activeRead.current || locate.current) return;
     const request = new AbortController();
     locate.current = request;
     setLoadingTarget(true);
     setLocationError("");
     try {
       const location = await onLocate(target, request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || !activeRead.current) return;
       if (location) close(location);
       else setLocationError(missingMessage);
     } catch {
-      if (!request.signal.aborted) setLocationError("无法定位原邮件，请重试。");
+      if (!request.signal.aborted && activeRead.current) setLocationError("无法定位原邮件，请重试。");
     } finally {
       if (locate.current === request) {
         locate.current = null;
@@ -142,7 +156,7 @@ export function MailSearch({
       onClosed={() => {
         const location = afterClose.current;
         afterClose.current = null;
-        location?.();
+        if (activeRead.current) location?.();
       }}
       error={locationError}
       wide
