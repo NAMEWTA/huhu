@@ -1,0 +1,2643 @@
+{
+  "protocol": 1,
+  "status": "BOUND-REVIEWED-STATIC",
+  "branch": "qa/workbench-delivery-a23-four-owner-source-20261226",
+  "productSource": "d059172211600152709acc1516ca5ca975349ebf",
+  "productTree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+  "productParents": [
+    "1790766f531565a9226e52d5eafd69de3b47ac5b",
+    "325187ad9de0281f0706e0d94f8f18862893e0f3"
+  ],
+  "origin": {
+    "source": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+    "tree": "d9ffe9ec05e5f2984939b2e320b3b1bccfc91af5",
+    "parents": [
+      "504778c3246c5cb76d22f8754b24b39df20481fe",
+      "601b16f851603b842ecc65cd9b742a064592b2b5"
+    ]
+  },
+  "sourceTips": [
+    {
+      "source": "d19836bf404aa6a3183a06063b605f8e4a456b6a",
+      "tree": "48d14401269b9c2783f69974c99f1fdde00e51c7",
+      "parents": [
+        "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+      ]
+    },
+    {
+      "source": "0d83a4eb8e067a95e8096d6138be7c72a711518f",
+      "tree": "a825f34add7466062749c244e5612bbd4a7600af",
+      "parents": [
+        "d19836bf404aa6a3183a06063b605f8e4a456b6a"
+      ]
+    },
+    {
+      "source": "56cf4ed2d5a1bbd96404cf8759dcf5acb05eb6b1",
+      "tree": "a340f9123382850ea86a2698cc41257aa2650681",
+      "parents": [
+        "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+      ]
+    },
+    {
+      "source": "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade",
+      "tree": "0fcd86c26fbbaea1f808b97783d903c208eb1d3f",
+      "parents": [
+        "56cf4ed2d5a1bbd96404cf8759dcf5acb05eb6b1"
+      ]
+    },
+    {
+      "source": "154a3d30dc99811689258039404ec6e1ddd32299",
+      "tree": "d2479b6cd846fa290bf06a30931e9d938328e535",
+      "parents": [
+        "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+      ]
+    },
+    {
+      "source": "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9",
+      "tree": "b93e9af37de5292817be62dd1316ac65452f4897",
+      "parents": [
+        "154a3d30dc99811689258039404ec6e1ddd32299"
+      ]
+    },
+    {
+      "source": "02dca2ff550e57aa12979a0a0083b4e77832a9ff",
+      "tree": "5bc917f041b535b5b03387aa46d30b88718df817",
+      "parents": [
+        "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+      ]
+    },
+    {
+      "source": "325187ad9de0281f0706e0d94f8f18862893e0f3",
+      "tree": "b6ac91837b83bd7538a7506eb28907aae579a524",
+      "parents": [
+        "02dca2ff550e57aa12979a0a0083b4e77832a9ff"
+      ]
+    },
+    {
+      "source": "b5a6c70a9d088f531a98dbdd7897d32c828887e2",
+      "tree": "5822fbce6b7ed497eb579bee15da123720299068",
+      "parents": [
+        "0d83a4eb8e067a95e8096d6138be7c72a711518f",
+        "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade"
+      ]
+    },
+    {
+      "source": "1790766f531565a9226e52d5eafd69de3b47ac5b",
+      "tree": "82c6ce081d2c25cd4ebca04768426b1c0ab8d4b0",
+      "parents": [
+        "b5a6c70a9d088f531a98dbdd7897d32c828887e2",
+        "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9"
+      ]
+    }
+  ],
+  "owners": {
+    "machine": {
+      "testFirst": {
+        "source": "d19836bf404aa6a3183a06063b605f8e4a456b6a",
+        "tree": "48d14401269b9c2783f69974c99f1fdde00e51c7",
+        "parents": [
+          "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+        ]
+      },
+      "product": {
+        "source": "0d83a4eb8e067a95e8096d6138be7c72a711518f",
+        "tree": "a825f34add7466062749c244e5612bbd4a7600af",
+        "parents": [
+          "d19836bf404aa6a3183a06063b605f8e4a456b6a"
+        ]
+      },
+      "paths": [
+        "plugins/homecli/src/engine/hc-machine-wire.ts",
+        "plugins/homecli/src/engine/hc-machines.ts",
+        "plugins/homecli/test/hc-machines.test.ts"
+      ]
+    },
+    "ssh": {
+      "testFirst": {
+        "source": "56cf4ed2d5a1bbd96404cf8759dcf5acb05eb6b1",
+        "tree": "a340f9123382850ea86a2698cc41257aa2650681",
+        "parents": [
+          "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+        ]
+      },
+      "product": {
+        "source": "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade",
+        "tree": "0fcd86c26fbbaea1f808b97783d903c208eb1d3f",
+        "parents": [
+          "56cf4ed2d5a1bbd96404cf8759dcf5acb05eb6b1"
+        ]
+      },
+      "paths": [
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx",
+        "plugins/ssh/src/ui/HostEditorDialog.tsx",
+        "plugins/ssh/test/host-sidebar.test.tsx"
+      ]
+    },
+    "tasks": {
+      "testFirst": {
+        "source": "154a3d30dc99811689258039404ec6e1ddd32299",
+        "tree": "d2479b6cd846fa290bf06a30931e9d938328e535",
+        "parents": [
+          "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+        ]
+      },
+      "product": {
+        "source": "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9",
+        "tree": "b93e9af37de5292817be62dd1316ac65452f4897",
+        "parents": [
+          "154a3d30dc99811689258039404ec6e1ddd32299"
+        ]
+      },
+      "paths": [
+        "plugins/tasks/src/ui/task-badges-and-timeline.css",
+        "plugins/tasks/src/ui/task-calendar.css",
+        "plugins/tasks/src/ui/task-detail.css",
+        "plugins/tasks/src/ui/task-editor-execution.css",
+        "plugins/tasks/src/ui/task-filter-dialog.css",
+        "plugins/tasks/src/ui/task-list-tracks.css",
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css",
+        "plugins/tasks/src/ui/task-reminder-panel.css",
+        "plugins/tasks/src/ui/task-workspace-nav.css",
+        "plugins/tasks/src/ui/tasks.css",
+        "plugins/tasks/test/task-style-ownership.test.ts",
+        "scripts/check-css-duplicates.mjs"
+      ]
+    },
+    "mcp": {
+      "testFirst": {
+        "source": "02dca2ff550e57aa12979a0a0083b4e77832a9ff",
+        "tree": "5bc917f041b535b5b03387aa46d30b88718df817",
+        "parents": [
+          "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4"
+        ]
+      },
+      "product": {
+        "source": "325187ad9de0281f0706e0d94f8f18862893e0f3",
+        "tree": "b6ac91837b83bd7538a7506eb28907aae579a524",
+        "parents": [
+          "02dca2ff550e57aa12979a0a0083b4e77832a9ff"
+        ]
+      },
+      "paths": [
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+        "plugins/mcp/src/ui/McpSourcesWorkspace.tsx",
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts",
+        "plugins/mcp/test/mcp-sources-panel.test.ts"
+      ]
+    }
+  },
+  "orderedMerges": [
+    {
+      "source": "b5a6c70a9d088f531a98dbdd7897d32c828887e2",
+      "tree": "5822fbce6b7ed497eb579bee15da123720299068",
+      "parents": [
+        "0d83a4eb8e067a95e8096d6138be7c72a711518f",
+        "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade"
+      ]
+    },
+    {
+      "source": "1790766f531565a9226e52d5eafd69de3b47ac5b",
+      "tree": "82c6ce081d2c25cd4ebca04768426b1c0ab8d4b0",
+      "parents": [
+        "b5a6c70a9d088f531a98dbdd7897d32c828887e2",
+        "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9"
+      ]
+    },
+    {
+      "source": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "parents": [
+        "1790766f531565a9226e52d5eafd69de3b47ac5b",
+        "325187ad9de0281f0706e0d94f8f18862893e0f3"
+      ]
+    }
+  ],
+  "old": [
+    {
+      "side": "old",
+      "key": "machine",
+      "sha": "d19836bf404aa6a3183a06063b605f8e4a456b6a",
+      "tree": "48d14401269b9c2783f69974c99f1fdde00e51c7",
+      "files": {
+        "plugins/homecli/test/hc-machines.test.ts": {
+          "blob": "81c93d8b319ac1246ccc0b802d2a99b3c83721b7",
+          "sha256": "78c0414513961e444304ecb4a087e9d10cd7718da4670944bae67b28248400cd",
+          "bytes": 29681,
+          "lf": 662,
+          "count": 13,
+          "tests": [
+            {
+              "title": "同机检测共享一次在途更新，复读该目标版本并隔离本机和其他机器"
+            },
+            {
+              "title": "只读借用连接不启动服务，保留独立 Core 和进程"
+            },
+            {
+              "title": "分别通过 Host 别名、带端口目标和原样 --via 添加，并在每个目标打开 Shell"
+            },
+            {
+              "title": "首次指纹和 needs_login 可在可见终端继续，离线保留原错误"
+            },
+            {
+              "title": "丢失连接后按原地址重新附着，复用启动收据并拒绝进程替换"
+            },
+            {
+              "title": "拒绝删除本机、只读机器或同名替换的机器"
+            },
+            {
+              "title": "中继撤销失败先重查，在册时可重新附着，重试删除只发送一次且保留远端终端"
+            },
+            {
+              "title": "移除响应丢失按真实登记判断，仍在册时不能报告成功"
+            },
+            {
+              "title": "移除后 Core 暂时无法重查，恢复时按登记补清理且不重发删除"
+            },
+            {
+              "title": "移除后的平台清理中断，下次读取只补清理"
+            },
+            {
+              "title": "缺少宿主 OpenSSH 时保留自定义传输入口"
+            },
+            {
+              "title": "同一借用机器列表逐次解析，不复用旧值，且只向工作台投影已知字段"
+            },
+            {
+              "title": "Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"同机检测共享一次在途更新，复读该目标版本并隔离本机和其他机器\", async () => {",
+            "test(\"只读借用连接不启动服务，保留独立 Core 和进程\", async () => {",
+            "test(\"分别通过 Host 别名、带端口目标和原样 --via 添加，并在每个目标打开 Shell\", async () => {",
+            "test(\"首次指纹和 needs_login 可在可见终端继续，离线保留原错误\", async () => {",
+            "test(\"丢失连接后按原地址重新附着，复用启动收据并拒绝进程替换\", async () => {",
+            "test(\"拒绝删除本机、只读机器或同名替换的机器\", async () => {",
+            "test(\"中继撤销失败先重查，在册时可重新附着，重试删除只发送一次且保留远端终端\", async () => {",
+            "test(\"移除响应丢失按真实登记判断，仍在册时不能报告成功\", async () => {",
+            "test(\"移除后 Core 暂时无法重查，恢复时按登记补清理且不重发删除\", async () => {",
+            "test(\"移除后的平台清理中断，下次读取只补清理\", async () => {",
+            "test(\"缺少宿主 OpenSSH 时保留自定义传输入口\", async () => {",
+            "test.runIf(process.platform === \"linux\" && Boolean(realHc))(",
+            "test(\"同一借用机器列表逐次解析，不复用旧值，且只向工作台投影已知字段\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {
+        "plugins/homecli/test/hc-machines.test.ts": [
+          "Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着"
+        ]
+      },
+      "count": 13
+    },
+    {
+      "side": "old",
+      "key": "ssh",
+      "sha": "56cf4ed2d5a1bbd96404cf8759dcf5acb05eb6b1",
+      "tree": "a340f9123382850ea86a2698cc41257aa2650681",
+      "files": {
+        "plugins/ssh/test/host-sidebar.test.tsx": {
+          "blob": "f7211e879e0740f5e9f431cd8bc4612f24398946",
+          "sha256": "3cf50947d66f773c8b1feb349aa1366289cd641c04d70c4740f3a88a073565e8",
+          "bytes": 22638,
+          "lf": 503,
+          "count": 8,
+          "tests": [
+            {
+              "title": "SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢复折叠"
+            },
+            {
+              "title": "路由按拨号顺序展示并统计真实共享跳板，缺失和环路保留错误"
+            },
+            {
+              "title": "SSH 模块只有用户发起连接才添加会话页签"
+            },
+            {
+              "title": "新建主机关闭后恢复非敏感部分，密码清空且成功保存清除草稿"
+            },
+            {
+              "title": "A23 SSH 主机编辑器的连接字段有独立的有界展示所有者"
+            },
+            {
+              "title": "主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置"
+            },
+            {
+              "title": "SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：false"
+            },
+            {
+              "title": "SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：true"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢复折叠\", async () => {",
+            "test(\"路由按拨号顺序展示并统计真实共享跳板，缺失和环路保留错误\", async () => {",
+            "test(\"SSH 模块只有用户发起连接才添加会话页签\", async () => {",
+            "test.each([false, true])(\"SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：%s\", async (moveNeighbour) => {",
+            "test(\"新建主机关闭后恢复非敏感部分，密码清空且成功保存清除草稿\", async () => {",
+            "test(\"A23 SSH 主机编辑器的连接字段有独立的有界展示所有者\", () => {",
+            "test(\"主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {
+        "plugins/ssh/test/host-sidebar.test.tsx": {
+          "A23 SSH 主机编辑器的连接字段有独立的有界展示所有者": [
+            {
+              "line": 363,
+              "source": "expect(source.split(\"\\n\").length - 1).toBeLessThanOrEqual(950);",
+              "kind": "assertion"
+            }
+          ]
+        }
+      },
+      "allowedSkips": {},
+      "count": 8
+    },
+    {
+      "side": "old",
+      "key": "tasks",
+      "sha": "154a3d30dc99811689258039404ec6e1ddd32299",
+      "tree": "d2479b6cd846fa290bf06a30931e9d938328e535",
+      "files": {
+        "plugins/tasks/test/task-style-ownership.test.ts": {
+          "blob": "74f9e4e5a0389027a8dcc79d05dd9d476200035a",
+          "sha256": "de72669962790162989a3f1a57cfe957756baf4898f5e9f261dcaa927e1bd89d",
+          "bytes": 9528,
+          "lf": 213,
+          "count": 4,
+          "tests": [
+            {
+              "title": "Tasks keeps both synchronous CSS entrances and the separate Home widget without a whole-module import"
+            },
+            {
+              "title": "Tasks has bounded ordered concrete owners and the original editor host layer"
+            },
+            {
+              "title": "late task list overrides, coarse calendar geometry and focused row exceptions remain ordered in modules"
+            },
+            {
+              "title": "the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"Tasks keeps both synchronous CSS entrances and the separate Home widget without a whole-module import\", () => {",
+            "test(\"Tasks has bounded ordered concrete owners and the original editor host layer\", () => {",
+            "test(\"late task list overrides, coarse calendar geometry and focused row exceptions remain ordered in modules\", () => {",
+            "test(\"the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet\", () => {"
+          ]
+        }
+      },
+      "redExpectations": {
+        "plugins/tasks/test/task-style-ownership.test.ts": {
+          "Tasks has bounded ordered concrete owners and the original editor host layer": [
+            {
+              "line": 87,
+              "source": "expect(shape).toEqual([",
+              "kind": "assertion"
+            }
+          ],
+          "late task list overrides, coarse calendar geometry and focused row exceptions remain ordered in modules": [
+            {
+              "line": 152,
+              "source": "expect(propertyOrder(\".tasks-entry\", \"margin-inline\")).toEqual([",
+              "kind": "assertion"
+            }
+          ],
+          "the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet": [
+            {
+              "line": 208,
+              "source": "expect(bad.status, bad.stderr).toBe(1);",
+              "kind": "assertion"
+            }
+          ]
+        }
+      },
+      "allowedSkips": {},
+      "count": 4
+    },
+    {
+      "side": "old",
+      "key": "mcp-behavior",
+      "sha": "02dca2ff550e57aa12979a0a0083b4e77832a9ff",
+      "tree": "5bc917f041b535b5b03387aa46d30b88718df817",
+      "files": {
+        "plugins/mcp/test/mcp-sources-panel.test.ts": {
+          "blob": "e7a12fcc0bb9cc991e47dd449028aedab386d39e",
+          "sha256": "bd9ca72926b49ef761f51bc340d4cf56df6eed2edc44b1d423e728535292b6fc",
+          "bytes": 27004,
+          "lf": 653,
+          "count": 14,
+          "tests": [
+            {
+              "title": "shows the table loading state while neither directory is available"
+            },
+            {
+              "title": "renders visible loading and empty states for sources"
+            },
+            {
+              "title": "renders source list read failure as an alert"
+            },
+            {
+              "title": "shows scoped, redacted deletion effects and submits the previewed revisions"
+            },
+            {
+              "title": "MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update"
+            },
+            {
+              "title": "source editor keeps a composing name and focus through a live source readback; cancel never writes"
+            },
+            {
+              "title": "read-only source workspace keeps inspection and export visible but disables actual source mutations"
+            },
+            {
+              "title": "renders empty deletion effects"
+            },
+            {
+              "title": "renders error deletion effects"
+            },
+            {
+              "title": "drops a pending approval preview after updated even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after deleted even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after revision even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after fingerprint even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after approval even before opening the dialog"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"shows the table loading state while neither directory is available\", async () => {",
+            "test(\"renders visible loading and empty states for sources\", async () => {",
+            "test(\"renders source list read failure as an alert\", async () => {",
+            "test(\"shows scoped, redacted deletion effects and submits the previewed revisions\", async () => {",
+            "test.each([\"empty\", \"error\"])(\"renders %s deletion effects\", async (state) => {",
+            "test.each([\"updated\", \"deleted\", \"revision\", \"fingerprint\", \"approval\"])(",
+            "test(\"MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update\", async () => {",
+            "test(\"source editor keeps a composing name and focus through a live source readback; cancel never writes\", async () => {",
+            "test(\"read-only source workspace keeps inspection and export visible but disables actual source mutations\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 14
+    },
+    {
+      "side": "old",
+      "key": "mcp-size",
+      "sha": "02dca2ff550e57aa12979a0a0083b4e77832a9ff",
+      "tree": "5bc917f041b535b5b03387aa46d30b88718df817",
+      "files": {
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts": {
+          "blob": "b5d89b5ba900992fbb9afc50a34dd3ec0b0d1e56",
+          "sha256": "55827e038f9cb6d7e8705addb5245fe831043c84a89a59620a2ab2343ef24ae7",
+          "bytes": 556,
+          "lf": 11,
+          "count": 1,
+          "tests": [
+            {
+              "title": "MCP source workspace has bounded presentation ownership"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"MCP source workspace has bounded presentation ownership\", () => {"
+          ]
+        }
+      },
+      "redExpectations": {
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts": {
+          "MCP source workspace has bounded presentation ownership": [
+            {
+              "line": 9,
+              "source": "expect(lines(\"McpSourcesPanel.tsx\")).toBeLessThanOrEqual(950);",
+              "kind": "assertion"
+            }
+          ]
+        }
+      },
+      "allowedSkips": {},
+      "count": 1
+    }
+  ],
+  "new": [
+    {
+      "side": "new",
+      "key": "machine",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/homecli/test/hc-machines.test.ts": {
+          "blob": "81c93d8b319ac1246ccc0b802d2a99b3c83721b7",
+          "sha256": "78c0414513961e444304ecb4a087e9d10cd7718da4670944bae67b28248400cd",
+          "bytes": 29681,
+          "lf": 662,
+          "count": 13,
+          "tests": [
+            {
+              "title": "同机检测共享一次在途更新，复读该目标版本并隔离本机和其他机器"
+            },
+            {
+              "title": "只读借用连接不启动服务，保留独立 Core 和进程"
+            },
+            {
+              "title": "分别通过 Host 别名、带端口目标和原样 --via 添加，并在每个目标打开 Shell"
+            },
+            {
+              "title": "首次指纹和 needs_login 可在可见终端继续，离线保留原错误"
+            },
+            {
+              "title": "丢失连接后按原地址重新附着，复用启动收据并拒绝进程替换"
+            },
+            {
+              "title": "拒绝删除本机、只读机器或同名替换的机器"
+            },
+            {
+              "title": "中继撤销失败先重查，在册时可重新附着，重试删除只发送一次且保留远端终端"
+            },
+            {
+              "title": "移除响应丢失按真实登记判断，仍在册时不能报告成功"
+            },
+            {
+              "title": "移除后 Core 暂时无法重查，恢复时按登记补清理且不重发删除"
+            },
+            {
+              "title": "移除后的平台清理中断，下次读取只补清理"
+            },
+            {
+              "title": "缺少宿主 OpenSSH 时保留自定义传输入口"
+            },
+            {
+              "title": "同一借用机器列表逐次解析，不复用旧值，且只向工作台投影已知字段"
+            },
+            {
+              "title": "Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"同机检测共享一次在途更新，复读该目标版本并隔离本机和其他机器\", async () => {",
+            "test(\"只读借用连接不启动服务，保留独立 Core 和进程\", async () => {",
+            "test(\"分别通过 Host 别名、带端口目标和原样 --via 添加，并在每个目标打开 Shell\", async () => {",
+            "test(\"首次指纹和 needs_login 可在可见终端继续，离线保留原错误\", async () => {",
+            "test(\"丢失连接后按原地址重新附着，复用启动收据并拒绝进程替换\", async () => {",
+            "test(\"拒绝删除本机、只读机器或同名替换的机器\", async () => {",
+            "test(\"中继撤销失败先重查，在册时可重新附着，重试删除只发送一次且保留远端终端\", async () => {",
+            "test(\"移除响应丢失按真实登记判断，仍在册时不能报告成功\", async () => {",
+            "test(\"移除后 Core 暂时无法重查，恢复时按登记补清理且不重发删除\", async () => {",
+            "test(\"移除后的平台清理中断，下次读取只补清理\", async () => {",
+            "test(\"缺少宿主 OpenSSH 时保留自定义传输入口\", async () => {",
+            "test.runIf(process.platform === \"linux\" && Boolean(realHc))(",
+            "test(\"同一借用机器列表逐次解析，不复用旧值，且只向工作台投影已知字段\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {
+        "plugins/homecli/test/hc-machines.test.ts": [
+          "Linux HC 0.1.22 在两个隔离本机 Core 间通过 --via 转发并重新附着"
+        ]
+      },
+      "count": 13
+    },
+    {
+      "side": "new",
+      "key": "machine-neighbors",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/homecli/test/target-workspaces.test.ts": {
+          "blob": "03edff72b3b3f37f09cbf7ea0b9babfaf8f4c99b",
+          "sha256": "06893c587c76913520f2bedcb97275fb5dcbdb42aeaf460c59f2c3c9ef0e2b16",
+          "bytes": 74955,
+          "lf": 1603,
+          "count": 23,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"远端普通目录保存和重新打开后可读文件和启动 Shell，无需查询 Git 项目身份\", async () => {",
+            "test(\"目标工作区同一选定检出的普通两页历史完整并且浏览不写仓库\", async () => {",
+            "test(\"两个目标的同名检出保持独立提交历史，查询不创建终端或改写引用\", async () => {",
+            "test(\"两个目标使用同名目录各自读取文件、探测 CLI、开启终端，断线不补跑\", async () => {",
+            "test(\"目标历史启动先核对分栏和版本，按拖放方向放置且重试不重复启动\", async () => {",
+            "test(\"同一启动请求并发和布局冲突取回原回执，保留检出和机器归属\", async () => {",
+            "test(\"超时后只核对原终端，无法查证时不重复 run\", async () => {",
+            "test(\"目标机模板与缺失程序、目录使用选中 Space 的启动检查\", async () => {",
+            "test(\"同名仓库只提交选定文件，worktree 删除前核对目标脏文件和未推送提交\", { timeout: 20_000 }, async () => {",
+            "test(\"布局 CAS 按 Vault、主机和 Core 区分，冷数据包只带采纳修订和可移植布局\", async () => {",
+            "test(\"远端分栏按原进程保留，观察者无法借用控制证明，批量关闭只提交一次\", async () => {",
+            "test(\"远端断线保留原布局与地址并撤销旧租约，核对同一代后才重附着\", async () => {",
+            "test(\"远端传入失败清理部分写入，断线后从原机器继续清理\", async () => {",
+            "test(\"远端候选索引与已确认内容不同会拒绝发布且保留其他暂存\", { timeout: 20_000 }, async () => {",
+            "test(\"target paths preserve roots, use Windows separators and case, and match whole POSIX segments\", () => {",
+            "test(\"会话行只投影与原进程代次匹配的受控归属\", async () => {",
+            "test(\"live discovery groups every process by same-machine longest root and saves only on confirmation\", async () => {",
+            "test(\"同一代次内改为其他 Vault 的远端进程在缺失复核后立即移除\", async () => {",
+            "test(\"外部终端只读观察不取得控制权也不改变进程\", async () => {",
+            "test(\"仅允许在原机器和原 Space 显式接管外部根进程\", async () => {",
+            "test(\"目标 Space 重复创建打开原配置，编辑目录保留已生成的布局和进程，并阻止删除活动或待核对项\", async () => {",
+            "test(\"外部进程按同机检出与公共 Git 目录归属，单项指定随代次且保留附着身份\", async () => {",
+            "test("
+          ],
+          "staticCountEvidence": {
+            "direct": 23,
+            "tableRows": []
+          }
+        },
+        "plugins/homecli/test/remote-task-dispatch.test.ts": {
+          "blob": "cc6477706b1d7e022109b30ccd385be35994ea8f",
+          "sha256": "325f5048c9960f283c6ee91f62e466ad786c598dbc63a45959da229f33b3bde5",
+          "bytes": 18017,
+          "lf": 400,
+          "count": 1,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"lost native reply reconciles on the stored host once and the verified worker accepts a second Task\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 1,
+            "tableRows": []
+          }
+        },
+        "plugins/homecli/test/workbench-motion.test.tsx": {
+          "blob": "7fc9fe4d73f178d4e766c8448df7b98adb3f3f82",
+          "sha256": "5b22f72bd1634030e7fe6a82f6ccbf40104c1d380603f308560ac86411d89bf2",
+          "bytes": 163870,
+          "lf": 3860,
+          "count": 82,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"已安装的默认智能体置顶并选中，手动切回普通终端后保持选择\", async () => {",
+            "test(\"新建会话按原型排列程序，使用 HC 返回的可用模板\", async () => {",
+            "test(\"保存的焦点按会话定位移动后的唯一窗格，检出和进程分别隔离工具状态\", () => {",
+            "test(\"在同一标签切换窗格会取消旧目录读取，并分别恢复文件树展开项和变更草稿\", async () => {",
+            "test.each([",
+            "test(\"U01 目标机图谱断连后隔离迟到的读取，恢复时核对原目标且不写入\", async () => {",
+            "test(\"工作空间工具可用方向键切换焦点，打开与关闭辅助栏时保留原终端\", async () => {",
+            "test(\"U01 工具宽度按实际测量的轨道约束，指针切换、取消、浮层和收起均保留布局状态\", async () => {",
+            "test(\"手机会话抽屉聚焦当前会话，选择归焦并跨断点保留实际终端节点\", async () => {",
+            "test(\"触屏会话导航可进入 Agents，保留需要处理的子项及其父级，回到原窗格不重复附着\", async () => {",
+            "test(\"触屏按授权工作区排列入口，待处理只列等待输入与未读完成，历史返回时保留原终端\", async () => {",
+            "test(\"触屏不显示未绑定目录的缓存或推测数量，只读空间仍可查看历史\", async () => {",
+            "test(\"后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理\", async () => {",
+            "test(\"子 Agent 预览只在连接打开后读本轮结果，关闭归焦且原分栏不卸载\", async () => {",
+            "test(\"浏览器深链优先于本机记忆，返回聚焦原 Space，失效链接不附着其它终端\", async () => {",
+            "test(\"终端选区菜单用方向键移动，Escape 回到原终端且没有发送输入\", async () => {",
+            "test(\"手机终端控制条复用本会话的输入授权，观察和隐藏时撤下\", async () => {",
+            "test(\"窄屏取消删除 Space 后，焦点归还页头或打开会话抽屉的按钮\", async () => {",
+            "test.each([\"ended\", \"running\"] as const)(\"停止回执为 %s 时按原有工作空间关闭预览决定是否删除\", async (state) => {",
+            "test(\"Escape 先收起文件面板内的工作树提示或预览，再关闭文件面板\", async () => {",
+            "test(\"启动选项按程序筛选普通环境，保留选中检出和分栏方向且只提交一次\", async () => {",
+            "test.each([false, true])(",
+            "test(\"跨程序搜索保留各自模型与提示词，空结果回车不启动，提交只采用当前程序\", async () => {",
+            "test(\"模型搜索有内容时 Esc 只需一次关闭启动表单并归还焦点\", async () => {",
+            "test.each([false, true])(",
+            "test.each([\"placed\", \"parked\", \"replaced\"])(",
+            "test(\"在同一检出切换分栏后，重选原生历史能看到运行中会话的定位入口\", async () => {",
+            "test(\"新建 Space 遮罩和 Esc 关闭后保留名称及目录，创建后清空\", async () => {",
+            "test(\"未连接远端的 Space 菜单禁用删除并展示连接原因\", async () => {",
+            "test(\"侧栏仅显示机器状态，Space 离线提示可打开登录入口\", async () => {",
+            "test(\"远端未连接显示空心点和离线提示，同代接回采用实际活动状态\", async ({ onTestFinished }) => {",
+            "test(\"归入 Space 对话框为目标选择器提供原型文案与关联标签\", async () => {",
+            "test(\"全部会话组合条件、折叠摘要与两种清除操作保留所选分组\", async () => {",
+            "test(\"未归类标明外部发现和程序，行末箭头与原终端共用入口\", async () => {",
+            "test(\"缺少机器绑定的远端 Space 不会出现本机更新入口\", async () => {",
+            "test.each([\"homecli.machines.options\", \"homecli.machines.open\"])(",
+            "test(\"机器管理写入期间仍阻止 Escape 关闭\", async () => {",
+            "test(\"机器管理在收起的本机行提供检测图标\", async () => {",
+            "test(\"机器管理区分连接失败、未连接、正在连接与登录，并收拢维护操作\", async () => {",
+            "test(\"连接失败行直接删除，取消和 Esc 不写入，确认只提交一次并刷新列表和本机定位\", async () => {",
+            "test.each([true, false])(\"删除报错后重查，在册状态为 %s 时按实际列表恢复入口\", async (registered) => {",
+            "test.each([",
+            "test(\"关闭时保留同标签邻叶，依次选择右邻、左邻与空态\", () => {",
+            "test(\"关闭响应丢失后沿用预检代次，拒绝复用同一标签的新会话\", async () => {",
+            "test(\"任务停止复用原运行，不发完成请求，重查不重复停止\", async () => {",
+            "test(\"首次停止未送达服务时，核对返回 NOT_FOUND 会清除滞留关闭意图允许重试\", async () => {",
+            "test(\"临时附着断线后保留原终端画面，重新连接等待新的控制租约\", async () => {",
+            "test(\"外部终端只读观察，返回不结束进程\", async () => {",
+            "test(\"仅 Windows Engine 本机 Shell 重排光标行，宿主信息到达后保留原终端\", async () => {",
+            "test(\"关闭最后一个会话不被迟到导航选回\", async () => {",
+            "test(\"本机进程退出后原标签显示已结束，另一标签仍显示运行中并可打开\", async () => {",
+            "test.each([\"full\", \"reduced\"] as const)(",
+            "test(\"添加机器关闭后恢复目标及名称，添加成功清空草稿\", async () => {",
+            "test(\"当前设备重开同一 Vault 的 Space 和标签，隐藏或待绑定选择打开可选列表\", async () => {",
+            "test(\"从另一个项目直接选中工作树，定位目标项目的活动分栏\", async () => {",
+            "test.each([false, true])(\"Space 选择空关联检出后更新标题并提供单个工作树启动入口（远端=%s）\", async (remote) => {",
+            "test(\"新建环境保留普通变量草稿，提交后清空\", async () => {",
+            "test(\"本机历史的固定按钮与查看按钮独立，固定保留预览且只写一次\", async () => {",
+            "test.each([\"只能预览\", \"无法创建分支\"])(\"历史恢复与分支分别关联禁用原因，分支提示为 %s\", async (forkBlocked) => {",
+            "test(\"目录历史重新授权后恢复第二批详情和返回位置，修订变化不复用原记录\", async () => {",
+            "test(\"按程序筛选历史时重新核对授权并撤下过期结果\", async () => {",
+            "test(\"按宿主偏移追加超过 50 条历史，交界重复只显示一次，筛选重置为 12 条\", async () => {",
+            "test(\"目标机历史筛选单个程序时只读取选中的提供方\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 52,
+            "tableRows": [
+              8,
+              2,
+              2,
+              2,
+              3,
+              2,
+              2,
+              3,
+              2,
+              2,
+              2
+            ]
+          }
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 106
+    },
+    {
+      "side": "new",
+      "key": "ssh",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/ssh/test/host-sidebar.test.tsx": {
+          "blob": "f7211e879e0740f5e9f431cd8bc4612f24398946",
+          "sha256": "3cf50947d66f773c8b1feb349aa1366289cd641c04d70c4740f3a88a073565e8",
+          "bytes": 22638,
+          "lf": 503,
+          "count": 8,
+          "tests": [
+            {
+              "title": "SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢复折叠"
+            },
+            {
+              "title": "路由按拨号顺序展示并统计真实共享跳板，缺失和环路保留错误"
+            },
+            {
+              "title": "SSH 模块只有用户发起连接才添加会话页签"
+            },
+            {
+              "title": "新建主机关闭后恢复非敏感部分，密码清空且成功保存清除草稿"
+            },
+            {
+              "title": "A23 SSH 主机编辑器的连接字段有独立的有界展示所有者"
+            },
+            {
+              "title": "主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置"
+            },
+            {
+              "title": "SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：false"
+            },
+            {
+              "title": "SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：true"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"SSH 目录按分组收起主机，搜索仍能显示命中，清空后恢复折叠\", async () => {",
+            "test(\"路由按拨号顺序展示并统计真实共享跳板，缺失和环路保留错误\", async () => {",
+            "test(\"SSH 模块只有用户发起连接才添加会话页签\", async () => {",
+            "test.each([false, true])(\"SSH 窄屏返回保留目录节点与同组焦点，即使邻项移动：%s\", async (moveNeighbour) => {",
+            "test(\"新建主机关闭后恢复非敏感部分，密码清空且成功保存清除草稿\", async () => {",
+            "test(\"A23 SSH 主机编辑器的连接字段有独立的有界展示所有者\", () => {",
+            "test(\"主机连接字段在输入法、取消重开及保存错误后保持原焦点与完整普通配置\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 8
+    },
+    {
+      "side": "new",
+      "key": "ssh-neighbors",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/ssh/test/workbench-motion.test.tsx": {
+          "blob": "d989fd462cf6951fddc35c30386f48f6fbd94dca",
+          "sha256": "5ee1b0944ab04849e5d0c885cfbedc785dcf406f8ebd2eae50d4eb83994a58c5",
+          "bytes": 33644,
+          "lf": 810,
+          "count": 19,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"快捷文本与广播关闭时回焦，保留草稿并撤销上次预览\", async () => {",
+            "test(\"SSH 主机目录跨共享断点恢复桌面并保留已连接的终端\", async () => {",
+            "test(\"U10 已连接按终端恢复工作视图，隔离模板、外部终端及变更的目标\", async () => {",
+            "test(\"U10 跳板首次核对显示当前跳，忽略其他尝试或已改地址的提示\", async () => {",
+            "test(\"SSH 分栏关闭和主动断开核对运行中的终端，取消时保留原连接\", async () => {",
+            "test(\"U10 关闭标签只提交确认前的普通终端和连接代次，拒绝后保留标签\", async () => {",
+            "test(\"远端目录树保留唯一根节点，更多菜单同步切换目录与文件表的隐藏项\", async () => {",
+            "test(\"SSH 分栏的原生拖动句柄保留数据类型和交换目标\", async () => {",
+            "test.each([\"full\", \"reduced\"] as const)(\"切离保活的 SSH 时立即退出模态并保留终端与主机草稿（%s）\", async (motion) => {",
+            "test.each(lists)(",
+            "test(\"普通 HTTP 可以添加带 UUID v4 的高亮规则草稿\", async () => {",
+            "test(\"高亮规则的行尾入口要求确认，取消和 Esc 无写入\", async () => {",
+            "test(\"主机导入保留选中的文件并通过 StepFlow 往返，关闭不发确认写入\", async () => {",
+            "test(\"主机目录命令保留分组待补齐请求，重试前后焦点回到同一入口\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 12,
+            "tableRows": [
+              2,
+              5
+            ]
+          }
+        },
+        "plugins/ssh/test/connection-drawer.test.tsx": {
+          "blob": "fca0d80c4147ba12e5e22a4cb33b49a207862a29",
+          "sha256": "558d1074ac5949fd035c8ecf5fe8de348866605f1b4666bcae715f18e708090c",
+          "bytes": 20484,
+          "lf": 482,
+          "count": 15,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"S13 调宽、收起、重新并排不换文件和终端节点\", async () => {",
+            "test(\"仅剩文件会话时断开仍提示传输风险，取消后保留会话\", async () => {",
+            "test(\"连接失败时直接展开脱敏日志，按资料库时间显示该跳阶段\", async () => {",
+            "test(\"连接抽屉顶部按确认原型依次是文件、隧道、监控、传输四个页签\", async () => {",
+            "test(\"文件页签把活动终端和目录跟随交给附属文件面板，使「终端与目录跟随」在已连接抽屉可用\", async () => {",
+            "test(\"监控页签挂载当前活动终端的紧凑监控，离开页签即卸载以释放采样会话\", async () => {",
+            "test(\"传输页签挂载传输中心，并通过 onTransferOrigin 回到原文件会话\", async () => {",
+            "test(\"连接断开后监控页签给出说明而不是挂载采样\", async () => {",
+            "test(\"独立 Web 的传输页签说明浏览器传输在文件页签进行，不挂载必被拒绝的桌面传输队列\", async () => {",
+            "test(\"S13 从抽屉切到三个会话视图保留终端输入和文件节点，恢复时只接受当前连接的终端\", async () => {",
+            "test(\"窄窗抽屉：原生取消收起抽屉，焦点回到面板入口，文件会话保持挂载\", async () => {",
+            "test(\"窄窗抽屉：内部对话框的 cancel 不收起抽屉\", async () => {",
+            "test(\"最大化分栏：打开的菜单或对话框先响应 Esc，之后才取消最大化\", async () => {",
+            "test(\"主动取消连接显示「已取消」而不是连接失败；真正的失败仍是失败\", () => {",
+            "test(\"右侧面板切换只淡化工具区域，终端保留原输入 DOM 和选区\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 15,
+            "tableRows": []
+          }
+        },
+        "plugins/ssh/test/draft-and-keys.test.ts": {
+          "blob": "799698f22f458c67e38257fd548c440fc62312fe",
+          "sha256": "869a4118f438a2f157b092eeb6db13b30ded2c83ea7d5bdb33bd4b5762137a9e",
+          "bytes": 25220,
+          "lf": 565,
+          "count": 13,
+          "tests": null,
+          "sourceDeclarations": [
+            "test.each([",
+            "test(\"密钥库只列公开摘要，引用的加密 Ed25519 密钥可认证且禁止删除\", async () => {",
+            "test(\"导入的公钥匹配，公钥或带错误口令的私钥无法导入\", async () => {",
+            "test(\"草稿测试区分待核对、成功、待认证和拒绝，不写入信任或创建会话\", async () => {",
+            "test(\"取消挂起的草稿立即关闭测试传输\", async () => {",
+            "test(\"停用路由只影响下次拨号，现有连接保留实际跳点\", async () => {",
+            "test(\"OpenSSH 同步保留两侧冲突，按版本写回并保留无关命令文本\", async () => {",
+            "test(\"同步可用 OpenSSH 路径重新配置本机身份文件，同时保留源文件\", async () => {",
+            "test(\"辅助代理分享验证远端回环，通过 SSH 测试并清理监听\", async () => {",
+            "test(\"自定义模板增减主机保留其他分割，十二个分栏仍可保存\", () => {",
+            "test(\"工作区交换和关闭分栏保留原 Shell，拒绝过时或非法布局\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 10,
+            "tableRows": [
+              3
+            ]
+          }
+        },
+        "plugins/ssh/test/host-import.test.ts": {
+          "blob": "3c68f5073c58f1ef01c1cd91bfb9972c01fae828",
+          "sha256": "3ed53eccb5190b4e45cf1a3610b05f6257300ecb6caea340c7f3c0ccf6743874",
+          "bytes": 6582,
+          "lf": 174,
+          "count": 11,
+          "tests": null,
+          "sourceDeclarations": [
+            "test.each(fixtures)(\"$format 预览映射端点和分组\", ({ group, ...source }) => {",
+            "test(\"预览定位导入内和 Vault 中的冲突，保留跳过原因\", () => {",
+            "test(\"命令、条件与凭据以问题提示处理，预览不含原值\", () => {",
+            "test(\"辨认不支持的来源变体、非 SSH 记录和编码错误\", () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 3,
+            "tableRows": [
+              8
+            ]
+          }
+        },
+        "plugins/ssh/test/directory.test.ts": {
+          "blob": "a5397affa30d9f965662961feaf1d0c31654434c",
+          "sha256": "959ff68994e61f42dfc2107d326fc7b70076ce21a67474ebe54f427e1acf4514",
+          "bytes": 19596,
+          "lf": 422,
+          "count": 3,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"通过 Engine HTTP 按真实主机 ID 搜索、整理和重开同一个 Vault\", async () => {",
+            "test(\"首次及后续并发写入只有一个胜者，并沿用静态目录与入口授权\", async () => {",
+            "test(\"导入确认只创建明确选中的主机，分组失败后可按原身份重试\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 3,
+            "tableRows": []
+          }
+        },
+        "plugins/ssh/test/route-edits.test.ts": {
+          "blob": "c646be904d04b227bbd10742f25b6bf8d8e884d8",
+          "sha256": "e33d9ebf5b77e3bcc8d56b9bd31fe0aa62b195b8322ea0c2de282b1cdc6a6c44",
+          "bytes": 21215,
+          "lf": 465,
+          "count": 10,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"批量跳过和覆盖只编辑显式目标，并一次发布整批且不依赖本机凭据服务\", async () => {",
+            "test(\"校验所有版本、边界、自指及停止的路由中的循环，失败保持原文件\", async () => {",
+            "test(\"停用路由也不能保存超过四跳的边\", async () => {",
+            "test(\"启停保留实际连接的旧路径和配置边，重复状态不写入\", async () => {",
+            "test(\"批量路由写入排队后取消，保留原定义和凭据快照\", async () => {",
+            "test(\"并发 CAS 冲突只允许一次提交且保留已开始的认证\", async () => {",
+            "test(\"共享当前副本的解锁状态，拒绝封装缺失或只读 Vault\", async () => {",
+            "test(\"定义编辑拒绝携带凭据目标变化的更新\", async () => {",
+            "test(\"Engine 工作台批量编辑同一主机配置目录，外部入口默认关闭\", async () => {",
+            "test(\"首次 SSH 主机发布失败时清理新建口令与封装，重试可保存，只读副本拒绝解锁\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 10,
+            "tableRows": []
+          }
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 71
+    },
+    {
+      "side": "new",
+      "key": "tasks",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/tasks/test/task-style-ownership.test.ts": {
+          "blob": "74f9e4e5a0389027a8dcc79d05dd9d476200035a",
+          "sha256": "de72669962790162989a3f1a57cfe957756baf4898f5e9f261dcaa927e1bd89d",
+          "bytes": 9528,
+          "lf": 213,
+          "count": 4,
+          "tests": [
+            {
+              "title": "Tasks keeps both synchronous CSS entrances and the separate Home widget without a whole-module import"
+            },
+            {
+              "title": "Tasks has bounded ordered concrete owners and the original editor host layer"
+            },
+            {
+              "title": "late task list overrides, coarse calendar geometry and focused row exceptions remain ordered in modules"
+            },
+            {
+              "title": "the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"Tasks keeps both synchronous CSS entrances and the separate Home widget without a whole-module import\", () => {",
+            "test(\"Tasks has bounded ordered concrete owners and the original editor host layer\", () => {",
+            "test(\"late task list overrides, coarse calendar geometry and focused row exceptions remain ordered in modules\", () => {",
+            "test(\"the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet\", () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 4
+    },
+    {
+      "side": "new",
+      "key": "tasks-neighbors",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/tasks/test/task-quick-add.test.tsx": {
+          "blob": "1cd04eae4c2be5e9e8c5e641d22abe015786d38f",
+          "sha256": "33b92a06fe44adec702f9992d2d14161ae6dba1c665ac10aab53566321d02368",
+          "bytes": 17561,
+          "lf": 393,
+          "count": 19,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"标题去首尾空格后须是 1–200 个字符\", () => {",
+            "test(\"输入法合成期间的 Enter（isComposing 或 keyCode 229）只确认候选，不提交\", async () => {",
+            "test(\"空标题与超长标题不能发送，并给出原因；发送按钮同步禁用\", async () => {",
+            "test(\"点击提交立即返回输入框，回执到达时不抢走后续焦点\", async () => {",
+            "test(\"目标按钮显示分类本身的名字，可访问名称与提示保留完整路径\", async () => {",
+            "test(\"改归属使用就地弹层，保留标题并归还触发点焦点\", async () => {",
+            "test(\"成功创建：带上目标分类与去空格标题，清空输入并通知调用方\", async () => {",
+            "test(\"Plus 是非提交的「新建任务」按钮，快速请求在途时不能并发打开详情或再送出\", async () => {",
+            "test(\"创建失败：输入、目标和同一个意图键都保留，重试不重复创建，成功后才清空\", async () => {",
+            "test(\"响应丢失后切换默认筛选夹，重试仍向原分类送出同一个意图\", async () => {",
+            "test(\"改动标题后意图键重新生成；只读时输入与发送都禁用；详细新建走 onDetailed\", async () => {",
+            "test(\"切换视图卸载输入框仍保留手选目标、失败结果与提交意图\", async () => {",
+            "test(\"甲迟到的回执只清理它对应的草稿，用户输入的乙仍在\", async () => {",
+            "test(\"创建响应丢失后重开，未决与已完成均只查原键，回读任务且不重复创建\", async () => {",
+            "test(\"核对原创建期间撤权，即使回执不存在也不得重发\", async () => {",
+            "test.each([\"核对成功\", \"核对失败\", \"回读成功\", \"回读失败\"])("
+          ],
+          "staticCountEvidence": {
+            "direct": 15,
+            "tableRows": [
+              4
+            ]
+          }
+        },
+        "plugins/tasks/test/tasks-module.test.tsx": {
+          "blob": "4ee33c0254374e1a9621239534ceb2bd89e06809",
+          "sha256": "6f1653afb1db389b1ccbcf37d9be80808868eeccd423dc2363008950285b8012",
+          "bytes": 186512,
+          "lf": 4255,
+          "count": 130,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"首次读取时区失败只显示读取状态与重试，不渲染工作台\", () => {",
+            "test(\"Agent 详情、列表和运行面板只订阅同一批输入摘要，外部命中按实际版本加入\", async () => {",
+            "test(\"按命中身份打开任务：首次时区读取期间收到请求，列表尚未包含任务时也能显示详情\", async () => {",
+            "test(\"后台刷新时区失败不卸载工作台：编辑草稿与撤销窗口存活，显示重试条且沿用全局时区\", async () => {",
+            "test(\"已有时区的工作台在后台读取失败后仍能重试\", () => {",
+            "test(\"接下来只显示非空分组，顺序为已逾期、今天、7 天内、以后、无截止时间，组标题带条数\", () => {",
+            "test(\"接下来长组保留标题顺序，前段增删后后段标题仍持有焦点和选择\", () => {",
+            "test.each([2, 1000])(\"接下来 %i 项首组前插后保留第二行的展开与焦点\", (count) => {",
+            "test(\"千条 Next 分组只装配窗口内的任务，跨窗口保留集合位置和焦点\", () => {",
+            "test(\"筛选后没有可做任务：显示筛选空状态，「看全部」清除筛选\", () => {",
+            "test(\"U05 五秒内同步更新接下来、日期组和父子分类数量，撤销不移动行或写入\", async () => {",
+            "test(\"U05 详情勾选立即写入，失败前后均不画完成或提供撤销\", async () => {",
+            "test(\"完成预览不写盘；5 秒到期后才写入 tasks.setStatus\", async () => {",
+            "test(\"完成回执与读取先到时，原任务行保留至收行动画结束\", async () => {",
+            "test.each([\"search\", \"completed\"] as const)(\"A19 %s 长列表有界装配，保留集合位置与离屏原焦点\", async (page) => {",
+            "test(\"A19 数百个完成日期仅装配可见日，跨日期保留折叠、逻辑多选和原焦点\", async () => {",
+            "test(\"A19 小日期与同日长组混合仍由外层日期和内层任务各自限制装配\", async () => {",
+            "test(\"已完成页按完成日分组，新到旧\", () => {",
+            "test(\"只读 Vault：提示只读，快速添加与圆圈都不可用\", () => {",
+            "test(\"任务读取失败：显示原因与重新读取，重试重新请求列表\", () => {",
+            "test(\"三栏按容器宽度：≥980 有两条分隔线，中等宽度没有，窄容器单栏\", () => {",
+            "test(\"详情高度变化时露出当前编辑字段，不抢回已经移出详情的焦点\", () => {",
+            "test(\"宽屏关闭时在移除详情前归还原行焦点\", async () => {",
+            "test(\"窄容器进入详情后返回，焦点回到列表里的任务标题\", async () => {",
+            "test(\"只读人工任务详情先显示属性和描述，再列资源、标签及前后关系\", () => {",
+            "test(\"详情只保留截止日期日历，并在取消后回到属性按钮\", async () => {",
+            "test(\"只读纯文本详情没有富文本消费者时不请求整个资料库的引用索引\", async () => {",
+            "test.each([\"首页文案.md\", \"项目/深层/会议 纪要.mdx\"])(",
+            "test(\"真实保留面板仅为已接收的笔记打开恢复原任务身份，普通离场仍收起\", async () => {",
+            "test(\"文件夹页的列表/关系图切换：默认列表（带依赖轨道），切到关系图才加载并与列表共用同一选中任务和详情\", async () => {",
+            "test(\"窄容器里关系图竖排\", async () => {",
+            "test.each([\"导航\", \"堆叠详情\"] as const)(\"窄屏%s覆盖关系图时，Esc 交给当前可交互表面\", async (surface) => {",
+            "test(\"详情从独立卡片添加前置和后续，移除先确认两个端点\", async () => {",
+            "test(\"关系图重读后已开的详情移除删掉的前置，该任务可再次添加\", async () => {",
+            "test(\"分类复制、移动校验、删除预览版本及刷新后原操作恢复\", async () => {",
+            "test(\"批量仅全选当前可见行，串联按顺序，成环与冲突可见，混合状态可完成、重开及移动\", async () => {",
+            "test(\"父分类批选在列表和图切换时保留可见勾选，只提交仍勾选的一项\", async () => {",
+            "test(\"按 ID 聚合分类、同名分支分开，折叠选中分类只改变导航\", async () => {",
+            "test(\"树保留分类颜色、同级顺序与改父级入口\", async () => {",
+            "test(\"U05 日历方向键跨月保留日期焦点、每天的输入草稿和同日顺序\", async () => {",
+            "test(\"月历跨月、工作台时区切换与选日预填，截止完成同日只列一行\", async () => {",
+            "test(\"目录选择返回时草稿已切换为人工任务，不登记迟到的本机目录、不重开执行配置\", async () => {",
+            "test(\"任务目录取消不写入，过滤已删除机器，更换目录清除模型与会话\", async () => {",
+            "test(\"未安装 CLI 时，切到 Agent 仍显示执行目标，选目录后说明不可用原因\", async () => {",
+            "test(\"tasks.new 经导航确认后打开详细新建，首次加载期间重复请求只开一次\", async () => {",
+            "test(\"详细新建按原型顺序排列通用字段，Agent 目标接在正文之后\", async () => {",
+            "test(\"U05 新建草稿保留前置，目标失效时阻止提交并允许清除\", async () => {",
+            "test(\"保存后在退场动画中重开编辑器，聚焦干净的新标题并忽略旧退场\", async () => {",
+            "test(\"列表与详情切换布局中，保存新任务后直接打开该任务的详情\", async () => {",
+            "test(\"2099 年月历新任务的行归位后可立刻打开详情\", async () => {",
+            "test.each([\"success\", \"error\"] as const)(\"日历日期切换后，迟到的 %s 回执只影响提交日草稿\", async (result) => {",
+            "test(\"滤选取消和应用都保留共享离场，取消丢弃未应用选项\", async () => {",
+            "test.each([\"cancel\", \"esc\", \"backdrop\"] as const)(\"详细新建经 %s 关闭且恢复字段，保存后清空\", async (entry) => {",
+            "test.each([\"Esc\", \"Enter\"])(\"单栏导航搜索 %s 后焦点回到当前页标题\", async (key) => {",
+            "test(\"详情来源被删除时避开折叠组，返焦到仍可见的相邻任务\", async () => {",
+            "test(\"行删除事件先于回执，原位保留至收缩结束后交接焦点\", async () => {",
+            "test(\"原操作结果未知时重试只核对，确认成功后保留在途新输入\", async () => {",
+            "test(\"其他窗口只改了正文时合并最新基线并自动重交标题\", async () => {",
+            "test(\"采用新版仅放弃冲突标题，同时保存未冲突正文\", async () => {",
+            "test(\"中文组合期间离焦仅在结束后保存一次，旧回执不覆盖后续编辑\", async () => {",
+            "test(\"详情不展示排序值，差量保存只提交修改的正文\", async () => {",
+            "test(\"正文端口就绪不重渲任务表单，保存仍刷新并读取正文\", async () => {",
+            "test(\"打开详情接收外部正文和新修订，已有本地草稿时保留编辑基线\", async () => {",
+            "test(\"缺失分类的标题差量沿用原版本，冲突核对后只重交本人编辑\", async () => {",
+            "test.each([",
+            "test(\"Agent 未选 CLI 时允许切页和点击空白收起，重新打开恢复草稿，不提交无效配置\", async () => {",
+            "test(\"切换任务先处理原正文，失败保留草稿，重试保存后才导航\", async () => {",
+            "test(\"已离开的任务才收到版本冲突时不再读旧任务，也不污染新打开的详情\", async () => {",
+            "test(\"A19 与编辑内容无关的重绘不发脏信号，原任务卸载后不再保留或写入草稿\", async () => {",
+            "test(\"A19 同一任务仅有一个已提交详情会话，旧会话卸载后不能再冻结或保存\", async () => {",
+            "test(\"失效同步冻结 Agent 正文差量及在途操作，不触发额外写入\", async () => {",
+            "test(\"发表评论并完成先送出评论，完成预览仍可撤销且不写状态\", async () => {",
+            "test.each([\"vault\", \"task\"])(\"只读 %s 保留评论时间线，评论、快捷键、状态和提醒均零写入\", async (kind) => {",
+            "test(\"T2 来源改期独立递增计划修订，中心跳转保护正文\", async () => {",
+            "test(\"工作台切模块与窗口退出共用写入屏障，失败时保留表单\", async () => {",
+            "test(\"正文 flush 期间确认失效只导出差量，flush 结束也不发送原提交\", async () => {",
+            "test(\"正文 flush 失败与输入法确认均保留当前位置，重试前零写入\", async () => {",
+            "test(\"完成前置的回执后仍显示原投影，权威列表到齐才一起移走前置并解锁后续\", async () => {",
+            "test.each([\"cancel\", \"refuse\", \"error\"] as const)(\"取消、拒收或失败（%s）不执行删除收缩\", async (entry) => {",
+            "test(\"A19 外部新建动作只随接收者订阅且始终使用最新已提交草稿\", async () => {",
+            "test(\"未修改详细表单时，重新打开使用当前快速草稿\", async () => {",
+            "test(\"Plus 双击保留原始标题和直属分类，创建失败后按同一意图重试\", async () => {",
+            "test(\"当前分类下新建子分类只填名称，失败保留原输入和写入意图\", async () => {",
+            "test.each([\"甲\", \"乙\"])(\"恢复详细草稿后保存，只在胶囊仍是来源版本时清空（%s）\", async (capsule) => {",
+            "test(\"分类删除首次无缓存，预览到达后冻结版本和计数，刷新后仍提交首次范围\", async () => {",
+            "test.each([\"新增等待项\", \"同项新增等待原因\"] as const)(",
+            "test(\"S7 分类回滚后重开工作台，继续恢复只提交原删除号\", async () => {",
+            "test(\"已清边但分类仍在的删除操作刷新后可打开回执，并重新预览该分类\", async () => {",
+            "test(\"浏览器 T2 失效先冻结，异 Key/Vault 隔离，同 Key 显式核对版本后恢复\", async () => {",
+            "test(\"浏览器恢复核对原意图，结果未知保持冻结，完成回执不重发\", async () => {",
+            "test(\"新任务失焦、关窗与重开只保留草稿，切换身份不可见，原身份明确保存才创建\", async () => {",
+            "test(\"并发修改冲突可通过宿主复制完整本地字段，拒绝和成功均有反馈，取消离开保留编辑\", async () => {",
+            "test(\"断线未决更新在原身份重开后先查原意图，再比对最新版本并沿用未受理的原键\", async () => {",
+            "test(\"已有任务编辑中撤权，失焦拒写并保留可复制的修改\", async () => {",
+            "test(\"失联回执完成后保留发送期间撤回的字段，以最新版本显示差异\", async () => {",
+            "test(\"桌面快速栏断线写失败保护离开与关窗，换连接代次保留最后修订，恢复后无须击键即可补写回读\", async () => {",
+            "test.each([\"desktop\", \"browser\"])(\"%s 从存储独立恢复的详情 A 不消费新快速草稿 B\", async (kind) => {",
+            "test(\"标签输入法确认和停留的标点不提前建标签或提交，结束后仅确认按钮创建\", async () => {",
+            "test(\"新建详情空标签、加标签后再回车及原生隐式提交都不建单，确认按钮才创建\", async () => {",
+            "test.each([false, true])(\"桌面按完整草稿判断 100,000 字符复制上限，超限可另存且不截断（超限 %s）\", async (tooLong) => {",
+            "test.each([\"缺失\", \"已存在\", \"核对失败后重开\", \"补写回执丢失\"])(",
+            "test.each([\"成功\", \"失败\"])(\"旧修订晚到%s不释放新修订，掉线后保持 A 绑定，B 的同名草稿独立\", async (outcome) => {",
+            "test(\"旧连接排队工作不发出且不报成功，接管者只补同修订带 attempt 的最后快照\", async () => {",
+            "test(\"新连接扫描早于旧回执，旧写已落盘仍由新连接直读确认，不重写也不回放业务\", async () => {",
+            "test(\"回执丢失时读权限不足或读失败不重写，完整值不一致时沿用首次幂等键；清空 saved:false 结清\", async () => {",
+            "test(\"未知写入已保存或已清空时只读确认，旧读取跨连接返回不能带旧权限续写\", async () => {",
+            "test.each([\"旧先卸载\", \"新先卸载\"])(\"同库同代重复挂载，%s不误撤现任或复活旧连接，按资源各补写一次\", async (order) => {",
+            "test(\"他端删除已建任务后重开可重试，确认放弃只清本地续办记录，同范围可以再新建\", async () => {",
+            "test(\"放弃只读任务修改后移除超限另存入口，旧文件的迟到回执不报告新稿已保存\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 92,
+            "tableRows": [
+              2,
+              2,
+              2,
+              2,
+              2,
+              3,
+              2,
+              2,
+              2,
+              3,
+              2,
+              2,
+              2,
+              2,
+              4,
+              2,
+              2
+            ]
+          }
+        },
+        "plugins/tasks/test/dispatch-panel.test.tsx": {
+          "blob": "fe53ae32bd2ef3e770f33cc12f4a6a2b636b8967",
+          "sha256": "0e0a89611bdae061497b279d47b827ca610808c949a5cb1336df22d8bfb075e0",
+          "bytes": 17314,
+          "lf": 467,
+          "count": 11,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"派遣面板消费上层的同修订摘要；健康事件流不轮询，只有忙且断流的原任务才校准\", async () => {",
+            "test(\"派发卡显示等待资格、禁用派发按钮和一份可读原因\", async () => {",
+            "test.each([true, false])(\"派发等待正文写入，只有成功时使用新输入（成功 %s）\", async (success) => {",
+            "test(\"详情保留自身尝试和健康中心入口，不读取全局派遣资源\", async () => {",
+            "test(\"重试被调度只能显示排队，不能宣告 Agent 已受理\", async () => {",
+            "test(\"结束原轮次后显式派遣，仅冻结选中的评论和原产物版本\", async () => {",
+            "test(\"长外部工具的整行授权标签可勾选，并保存精确来源和修订\", async () => {",
+            "test(\"派发活动更新任务版本后仍能撤销原工具授权\", async () => {",
+            "test(\"撤权遇到新授权修订时提示重新核对\", async () => {",
+            "test(\"授权已撤销时关闭对话框并刷新详情\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 9,
+            "tableRows": [
+              2
+            ]
+          }
+        },
+        "plugins/tasks/test/task-rows.test.tsx": {
+          "blob": "86bb3afa5ca25c3b8f3785a16ef69749f6be69a3",
+          "sha256": "c6a274f7f8bbc503d43c071048b7bf8a474df079d3ea532e57e0cca59ec5543a",
+          "bytes": 21717,
+          "lf": 491,
+          "count": 16,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"圆圈和标题是两个独立命中目标：圆圈只切换状态，标题只打开详情\", async () => {",
+            "test(\"只读和写入中的圆圈仍可聚焦，激活时不提交\", async () => {",
+            "test(\"完成预览期间圆圈显示为已勾选，名称变为「撤销完成」，再次点击回到未完成\", async () => {",
+            "test(\"读入历史完成项和打开预览详情不重播勾选，新的完成正常描勾\", async () => {",
+            "test(\"次行：分类路径可点进文件夹，逾期用危险色，等待前置、解锁数与 Agent 状态各自成段\", async () => {",
+            "test(\"同名分类取最短路径后缀，普通标签规范化后使用相同色号\", async () => {",
+            "test(\"后续展开：先列 8 项，其余折成「还有 N 项」，展开点击打开对应后续\", async () => {",
+            "test(\"接下来打开、切换与关闭详情时，只重算选中项所在批次，跨批后续同步选中\", async () => {",
+            "test(\"链式行显示简短状态和日期，保留完整前置原因\", async () => {",
+            "test(\"触屏右滑超过 90px 走完成，不足不触发；没有触摸的滚动（鼠标拖拽）不触发\", async () => {",
+            "test(\"已完成、只读或正在写入的行没有右滑完成，只留删除\", async () => {",
+            "test(\"左滑只揭示删除，删除经 onDelete 交给系统删除对话框\", async () => {",
+            "test(\"计数只在数量改变时入场，切换格式不重播，撤销回到原数也更新\", async () => {",
+            "test(\"分组标题整行可折叠并显示条数\", async () => {",
+            "test(\"长分组末行保留原生焦点，详情与批量选中分别更新行状态\", async () => {",
+            "test(\"行呈现参数不变时，动作仍使用最新提交的处理器\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 16,
+            "tableRows": []
+          }
+        },
+        "plugins/tasks/test/task-reminder-plans.test.tsx": {
+          "blob": "ec5e15b245b7ccd1901be1119625a90d142410f1",
+          "sha256": "bd1508798262f6594714a1375dc4754d79293e93d7657a6421c2fd7e78c2b849",
+          "bytes": 30087,
+          "lf": 670,
+          "count": 22,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"0 和 21 项提醒含暂停项，删除须确认，取消回到列表\", async () => {",
+            "test(\"暂停和删除使用列表修订，删除最后一条后仍能添加\", async () => {",
+            "test(\"每周提醒按资料库日期决定星期，每日不附带星期\", () => {",
+            "test(\"2099 年新建成功返回同一浮层，可再次添加\", async () => {",
+            "test(\"创建时间按全局时区解释，响应丢失用原意图核对，多条提醒共享中心的 planId 与 revision\", async () => {",
+            "test(\"自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口\", async () => {",
+            "test.each([\"cancel\", \"escape\", \"close\"] as const)(\"未知提醒经 %s 离场并重开，仍能核对原计划\", async (entry) => {",
+            "test.each([\"close\", \"switch\"] as const)(\"详情 %s 后重开，仍使用同一任务的未知提醒意图\", async (transition) => {",
+            "test(\"详情在原请求尚未结算时重挂，结算前不能从待核对入口重复创建\", async () => {",
+            "test(\"已过和恰好到达的绝对时间不可保存启用提醒\", async () => {",
+            "test(\"未知提醒到时后按同一意图核对原计划\", async () => {",
+            "test(\"引擎确认到期提醒未创建后退出核对，可重新填写有效时间\", async () => {",
+            "test(\"自动化中心复用同一意图核对，明确以暂停状态创建\", async () => {",
+            "test(\"跟进面板在只读时仅允许返回原计划，改期与取消使用打开时的原修订\", async () => {",
+            "test(\"提醒真实浮层以同一正文区展示加载、失败重试和空态，保留外层头部\", async () => {",
+            "test(\"提醒删除取消回原删除键、成功回相邻可用键，正文滚动保持而计划操作仅执行一次\", async () => {",
+            "test(\"断续显示的已知长排期可查看完整文字，关闭提醒恢复原触发者\", async () => {",
+            "test(\"真实保存中的 Esc 不关闭提醒、不将焦点移出；结算后再 Esc 正常只关闭外层且只写一次\", async () => {",
+            "test(\"保存中拒绝 Esc 后断线仍能逐层关闭并重新核对原提醒，绝不重复提交\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 17,
+            "tableRows": [
+              3,
+              2
+            ]
+          }
+        },
+        "plugins/tasks/test/task-folder-views.test.tsx": {
+          "blob": "f2129c64f7c800e8e68390d06131501ed4966a42",
+          "sha256": "8585ea834342876d1382c1c81b7316ab0a255b7511a72fd92320a879090c82d9",
+          "bytes": 21983,
+          "lf": 531,
+          "count": 12,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"夹内未完成项沿拓扑次序：前置在前，即使手动顺序相反；已完成默认折叠\", async () => {",
+            "test(\"依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨道横坐标上\", async () => {",
+            "test(\"没有依赖时只留一道空的轨道边距，不画线也不提示\", async () => {",
+            "test(\"标签折行后的轨道使用实际行高与完成圆圈对齐\", async () => {",
+            "test(\"A19 千条有依赖的分类列表窗口化，合并跨屏轨道、折行测量与实际集合位置\", async () => {",
+            "test(\"A19 分类批量选择同一长列表窗口，离屏选中和原键盘焦点保留\", async () => {",
+            "test(\"桌面超过 5 道：不画连线，列表前给「前往关系图查看」入口\", async () => {",
+            "test(\"窄屏上限是 3 道：同一份数据桌面能画，窄屏降级\", async () => {",
+            "test(\"列表 / 关系图切换是带名称的分段控件\", async () => {",
+            "test(\"关系图按需加载：渲染列表时不加载；打开后先显示加载态再出现关系图并带上同一份数据\", async () => {",
+            "test(\"恢复中的前置依服务端投影显示等待，轨道线不点亮\", async () => {",
+            "test(\"组件异常可重挂图，资源载入失败提供工作台重新加载\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 12,
+            "tableRows": []
+          }
+        },
+        "plugins/tasks/test/task-graph-view.test.tsx": {
+          "blob": "b63945c5053d81c9108153076ec83878f7827ea6",
+          "sha256": "768ab13763f373ea2c103da5d8d7dbbd464c6b8120beb9c67a9b72406c4d5d63",
+          "bytes": 34642,
+          "lf": 825,
+          "count": 32,
+          "tests": null,
+          "sourceDeclarations": [
+            "test.each([\"across\", \"down\"] as const)(",
+            "test(\"节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版\", async () => {",
+            "test(\"图投影复用无变化的节点、边和数组，真实点击仍使用当前回调与可选范围\", async () => {",
+            "test(\"已进入连线时撤回写权限不再使用先前的前置任务写入\", async () => {",
+            "test(\"显示已完成开关：打开后加入已完成节点并重新排版\", async () => {",
+            "test(\"关系图只为当前范围内可批选的节点提供复选框\", async () => {",
+            "test(\"画布首帧宽度为零时等待测量，首次可见后按实际宽度排版和取景\", async () => {",
+            "test(\"宽屏横排、窄屏竖排；竖排节点变窄\", async () => {",
+            "test(\"点节点打开同一个详情，跨夹节点也一样；选中节点高亮整条链，其余淡化\", async () => {",
+            "test(\"连线：先点前置再点后续，调用 tasks.dependencies.add 并带 expectedGraphVersion；通知重读\", async () => {",
+            "test(\"详情打开后进入连线按变窄的画布取景，并在关系重排后重新取景\", async () => {",
+            "test(\"Esc 退出连线，不触发详情的 Esc，也不写入\", async () => {",
+            "test(\"成环：列出涉及的任务，不发请求，原图不变\", async () => {",
+            "test(\"服务端冲突或失败：显示同一份错误提示并重读\", async () => {",
+            "test(\"点线删除：先弹居中确认并显示两个端点，焦点在取消；确认后调用 tasks.dependencies.remove\", async () => {",
+            "test(\"键盘等价入口：选中节点后用下拉添加前置、后续，逐条移除（同一写入口）\", async () => {",
+            "test(\"未选中时用折叠列表查看图上的边，只读时不显示写入操作\", async () => {",
+            "test(\"展开连线列表后可以用双方标题核对删除，再走同一个图版本写入\", async () => {",
+            "test(\"空文件夹显示空状态而不渲染画布\", async () => {",
+            "test.each([\"edge\", \"keyboard\"] as const)(\"删边确认固定打开时图版本（%s），冲突重读后要求重新确认\", async (entry) => {",
+            "test(\"删边写入及重读期间禁用保留，离场返回后仍阻止重入\", async () => {",
+            "test(\"切换节点或隐藏候选会清空键盘待写选择\", async () => {",
+            "test(\"连线重复点同一节点会提示自环，同时保留前置选择\", async () => {",
+            "test(\"展开的原生下拉先消费 Esc，收起的下拉退出连线，离场图放行 Esc\", async () => {",
+            "test(\"顶层模态框打开时，画布放行 Esc 并保持连线\", async () => {",
+            "test(\"U05 图节点和工具栏的空格不冒泡至平移快捷键，保留原生激活\", async () => {",
+            "test(\"画布表面失活时，即使关系图仍挂载也放行 Esc\", async () => {",
+            "test(\"布局错误独立提示，可在当前图重试并保留服务端等待状态\", async () => {",
+            "test(\"减少动效：视野外节点立即平移，图节点和边停止高亮过渡\", async () => {",
+            "test(\"系统减少动效在平移途中启用，即使节点已进入视口也立即落到记录的终点\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 28,
+            "tableRows": [
+              2,
+              2
+            ]
+          }
+        },
+        "plugins/tasks/test/task-references.test.tsx": {
+          "blob": "6192aa5c9ca4c4da0959166454c0ff4866dceb7b",
+          "sha256": "580f4b6f9f00ea3d99c929a63383d946b89daad46a6bc9622ba486b7fe761403",
+          "bytes": 10963,
+          "lf": 291,
+          "count": 5,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"正文和评论有端口才读取，关闭后换行复用在途请求，已挂载的补全和双链跟随缓存更新\", async () => {",
+            "test(\"只读链接无需端口，过期刷新在换行期间不中断，连续变更仅补读一次，无读者时只标陈旧\", async () => {",
+            "test(\"不同任务的提醒独立取消，显式取消、非活动面板及离开工作台均释放索引读取\", async () => {",
+            "test(\"浏览器重同步移除查询后原编辑器重新订阅，撤权中断旧读并清空候选\", async () => {",
+            "test(\"同库切换连接和会话均隔离旧快照，冻结和关闭期间不重发\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 5,
+            "tableRows": []
+          }
+        },
+        "plugins/tasks/test/column-separator.test.tsx": {
+          "blob": "02fdbdde704123fe98bb10a8bddcec7468d748f2",
+          "sha256": "d92d63e83de470d4a5f9d02f4343940323869924725b2c797f033385dec6a3ff",
+          "bytes": 3546,
+          "lf": 102,
+          "count": 4,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"分隔线是可聚焦的 separator，并公布当前、最小与最大宽度\", async () => {",
+            "test(\"左栏：→ 加 16px，← 减 16px，Home 还原标准宽度\", async () => {",
+            "test(\"详情栏：← 加宽，→ 变窄但不低于 320，End 到当前上限\", async () => {",
+            "test(\"双击还原标准宽度；指针拖动按位移改变宽度并夹在上下限内\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 4,
+            "tableRows": []
+          }
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 251
+    },
+    {
+      "side": "new",
+      "key": "mcp-behavior",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/mcp/test/mcp-sources-panel.test.ts": {
+          "blob": "e7a12fcc0bb9cc991e47dd449028aedab386d39e",
+          "sha256": "bd9ca72926b49ef761f51bc340d4cf56df6eed2edc44b1d423e728535292b6fc",
+          "bytes": 27004,
+          "lf": 653,
+          "count": 14,
+          "tests": [
+            {
+              "title": "shows the table loading state while neither directory is available"
+            },
+            {
+              "title": "renders visible loading and empty states for sources"
+            },
+            {
+              "title": "renders source list read failure as an alert"
+            },
+            {
+              "title": "shows scoped, redacted deletion effects and submits the previewed revisions"
+            },
+            {
+              "title": "MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update"
+            },
+            {
+              "title": "source editor keeps a composing name and focus through a live source readback; cancel never writes"
+            },
+            {
+              "title": "read-only source workspace keeps inspection and export visible but disables actual source mutations"
+            },
+            {
+              "title": "renders empty deletion effects"
+            },
+            {
+              "title": "renders error deletion effects"
+            },
+            {
+              "title": "drops a pending approval preview after updated even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after deleted even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after revision even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after fingerprint even before opening the dialog"
+            },
+            {
+              "title": "drops a pending approval preview after approval even before opening the dialog"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"shows the table loading state while neither directory is available\", async () => {",
+            "test(\"renders visible loading and empty states for sources\", async () => {",
+            "test(\"renders source list read failure as an alert\", async () => {",
+            "test(\"shows scoped, redacted deletion effects and submits the previewed revisions\", async () => {",
+            "test.each([\"empty\", \"error\"])(\"renders %s deletion effects\", async (state) => {",
+            "test.each([\"updated\", \"deleted\", \"revision\", \"fingerprint\", \"approval\"])(",
+            "test(\"MCP tabs separate grant subjects, virtualize 160 tools and drop stale confirmation on a live source update\", async () => {",
+            "test(\"source editor keeps a composing name and focus through a live source readback; cancel never writes\", async () => {",
+            "test(\"read-only source workspace keeps inspection and export visible but disables actual source mutations\", async () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 14
+    },
+    {
+      "side": "new",
+      "key": "mcp-size",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts": {
+          "blob": "b5d89b5ba900992fbb9afc50a34dd3ec0b0d1e56",
+          "sha256": "55827e038f9cb6d7e8705addb5245fe831043c84a89a59620a2ab2343ef24ae7",
+          "bytes": 556,
+          "lf": 11,
+          "count": 1,
+          "tests": [
+            {
+              "title": "MCP source workspace has bounded presentation ownership"
+            }
+          ],
+          "sourceDeclarations": [
+            "test(\"MCP source workspace has bounded presentation ownership\", () => {"
+          ]
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 1
+    },
+    {
+      "side": "new",
+      "key": "mcp-neighbors",
+      "sha": "d059172211600152709acc1516ca5ca975349ebf",
+      "tree": "c3f088a87cf1c9474380af5929d78138b4886c09",
+      "files": {
+        "plugins/mcp/test/tool-directory.test.ts": {
+          "blob": "f61781be037a77f57d11598c22afb6ec1511b605",
+          "sha256": "af3ed1568d53669c004af855b6893acc5bbd7bd5df44bb03649d956deb9fe25d",
+          "bytes": 7557,
+          "lf": 215,
+          "count": 5,
+          "tests": null,
+          "sourceDeclarations": [
+            "it(\"requires matching service and host status and a visible endpoint\", () => {",
+            "it(\"keeps the saved choice separate from runtime, publication, SSH grants and source availability\", () => {",
+            "it(\"uses namespaced source filters and combines text, sources and selected states\", () => {",
+            "it(\"preserves individual opening, unavailable, revocation, and unpublishable tool rules\", () => {",
+            "it(\"previews and writes both policy kinds as scoped patches with their original CAS revisions\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 5,
+            "tableRows": []
+          }
+        },
+        "plugins/mcp/test/public-catalog-policy-boundary.test.tsx": {
+          "blob": "355e38622c36edace1fa5cd65b931f627867a8e9",
+          "sha256": "24467d2fb0a15312f8e78b9cdf595b37caf3cff73efd9720420ac2052ef481ad",
+          "bytes": 10794,
+          "lf": 312,
+          "count": 5,
+          "tests": null,
+          "sourceDeclarations": [
+            "test(\"真实Engine策略事件重挂MCP，原同显示会话的公开能力查看经新权威读回恢复，不重复工具写\", async () => {",
+            "test(\"实际同一边界撤销编辑权或公开能力不可读，不恢复上一次目录筛选或自动写\", async () => {",
+            "test(\"实际重挂恢复读取未结算时用户改选外部来源，旧回读不能替他改回目录\", async () => {",
+            "test(\"普通策略边界只恢复公开目录视图，不恢复任意筛选文本\", async () => {",
+            "test(\"等待普通视图回读时实际切换新Engine和新Vault，旧会话意图不会恢复到新会话\", async () => {"
+          ],
+          "staticCountEvidence": {
+            "direct": 5,
+            "tableRows": []
+          }
+        }
+      },
+      "redExpectations": {},
+      "allowedSkips": {},
+      "count": 10
+    }
+  ],
+  "fixedInputs": {
+    ".agents/skills-hub/dev/archive/changes/implemented/feature_2026-11-19-issue-10-widget-dashboard/verification/grid-comparison-harness/package.json": {
+      "blob": "8d983bff950d47892d3693a2926b7457d183150a",
+      "sha256": "89bb00f621fca5fc966c8307b07966c3afbc551d1b3cc24683ef5b0fb71a8f5d",
+      "bytes": 315,
+      "lf": 15
+    },
+    ".agents/skills/dev-pr/scripts/local-tools/package.json": {
+      "blob": "464ee97535922d6eb4dad867a3056279765ea3bb",
+      "sha256": "60116cf4e45715c1631547424c800e5f462a84652f811568fd6d418ed25e373d",
+      "bytes": 199,
+      "lf": 11
+    },
+    ".agents/skills/dev-statechart/scripts/package.json": {
+      "blob": "0653e981d9038f4f0b0210b918ea08e23c6ffaac",
+      "sha256": "d075abcb17c0f8933c32188b8f6302643ceca920afb05ba52ec6ccf6b8b29bfb",
+      "bytes": 225,
+      "lf": 14
+    },
+    ".node-version": {
+      "blob": "a45fd52cc5891570d6299fab38643103c3955474",
+      "sha256": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53",
+      "bytes": 3,
+      "lf": 1
+    },
+    ".oxfmtrc.json": {
+      "blob": "c1c8eef87c198d79192790827809fc04a5042093",
+      "sha256": "2e63921958b9e0c8bb3fbd283a88fb8422bfa3b710f19f8cdc0ae88bde9ef21f",
+      "bytes": 545,
+      "lf": 23
+    },
+    "apps/cli/package.json": {
+      "blob": "13ac818e7b07ab6095ae74b91257de771e014ba8",
+      "sha256": "4427902b12cccb55c44e71958d621f0f59915572f423ef303770cfde0407a717",
+      "bytes": 556,
+      "lf": 22
+    },
+    "apps/cli/tsconfig.json": {
+      "blob": "0fafe97588f631aa8ff39ce176df4f25c2c2b8a4",
+      "sha256": "c3ee347da70f054536e43a09b4feca56542ad4dc60121df8826d647fa59fea9d",
+      "bytes": 98,
+      "lf": 1
+    },
+    "apps/desktop/package.json": {
+      "blob": "11d35252f6b6475d459a74979958b827341b811a",
+      "sha256": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705",
+      "bytes": 1395,
+      "lf": 46
+    },
+    "apps/desktop/tsconfig.json": {
+      "blob": "a2ac350abfe156ca9cc1083bcc7b490712e86546",
+      "sha256": "040b21fb1a6ff377632b9fa7229619ef0a862ee0fe89bf0d9640e4fea013adb4",
+      "bytes": 199,
+      "lf": 5
+    },
+    "apps/engine/package.json": {
+      "blob": "8be0dd37498dee0c86fd16525840df41d94f4962",
+      "sha256": "aee3c654be6b3e1f7be8bc8b04f8b1e86d0e71311898f38a070d723293c64a45",
+      "bytes": 1103,
+      "lf": 39
+    },
+    "apps/engine/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70,
+      "lf": 1
+    },
+    "apps/server/package.json": {
+      "blob": "bc513abd45a3fb0a51b07f4d62dff2f5c07c316c",
+      "sha256": "3b552e01f14900c4edc4f4d764aa3758fb587e9b349f24724d8e8712c408f699",
+      "bytes": 443,
+      "lf": 23
+    },
+    "apps/server/tsconfig.json": {
+      "blob": "173b1b9d062182ce2560a933e5ba1244afe54693",
+      "sha256": "20f6d3879ab6ff2c0526efcb28e37311c0e895286dd0293f949b12547718293d",
+      "bytes": 162,
+      "lf": 9
+    },
+    "apps/web/package.json": {
+      "blob": "f7cc281be2b584c5603cf9ee7e0879e32aa6315d",
+      "sha256": "93cf9c241bba25872c7d312fe4b519f287060fa8556f35084b34a4a7dd31d76c",
+      "bytes": 548,
+      "lf": 24
+    },
+    "apps/web/tsconfig.json": {
+      "blob": "76d6287291abd9d39732d1ea9215d9b8aca0ab44",
+      "sha256": "64442e21adfd5d5199557793c7edaaacdd0f744dee7a6228e7ba9f81eb2a151b",
+      "bytes": 213,
+      "lf": 5
+    },
+    "apps/web/vite.config.ts": {
+      "blob": "82e880ac1e066a1374520eb1b9b64df8f57e6792",
+      "sha256": "f9e5cf4cf447d8e705ec3ee7b6f48e8467cea20207a6e5f15ba9004bc7966ae3",
+      "bytes": 1181,
+      "lf": 28
+    },
+    "oxlint.json": {
+      "blob": "ae1f2aca42402f7d0d09cb951123b2b28c0dc9e4",
+      "sha256": "4fb745922ac6dc2da53b8689100b50d51bc25b8aca0e1331aa972e30f02ec2f1",
+      "bytes": 4738,
+      "lf": 166
+    },
+    "package.json": {
+      "blob": "f038b6d6cb49d3e021e3cf2ea8fb8ea8fd753b01",
+      "sha256": "bf55afef4da358b7f20762d0dfee9031f39361bf8c5b88022a94b38c15e881db",
+      "bytes": 2686,
+      "lf": 54
+    },
+    "packages/contracts/package.json": {
+      "blob": "896c03bc28028f1400895223605008ee464dc49b",
+      "sha256": "c5b2ddce026d0022419a0aa39dcba63327f545d69f7fb31bfc3531f1c15fa37c",
+      "bytes": 767,
+      "lf": 28
+    },
+    "packages/contracts/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70,
+      "lf": 1
+    },
+    "packages/editor/package.json": {
+      "blob": "d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6",
+      "sha256": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8",
+      "bytes": 7114,
+      "lf": 206
+    },
+    "packages/editor/tsconfig.host.json": {
+      "blob": "756a433427a1b9ab7ab4e6d65603d702a6cda1cc",
+      "sha256": "dbbbd59b42d81f80c843dcb4cbb974c72f2c1077eafa31b665856395f3ec80a2",
+      "bytes": 1016,
+      "lf": 27
+    },
+    "packages/editor/tsconfig.json": {
+      "blob": "b12274ceb3db47ccdda078d4302bf183745a1e07",
+      "sha256": "e8ed942adb3f86913255168b18b7463dfe59710c656ac1f6a7fe06d20aad4270",
+      "bytes": 1500,
+      "lf": 48
+    },
+    "packages/editor/tsconfig.vendor.json": {
+      "blob": "1449a43f012f72ecea611107da4de9bbc0eacc78",
+      "sha256": "5a44e66b1a87cc03e5f7f73346da61ee2bf83a85cc97475293c58ecf2c24acb3",
+      "bytes": 19022,
+      "lf": 303
+    },
+    "packages/editor/vitest.config.ts": {
+      "blob": "7f33bdb84d479965cd99b5437de66f4b612c3b0a",
+      "sha256": "c8e78b856332549848f604f2013225b94b8c21aa05c564f260479a789b09c595",
+      "bytes": 500,
+      "lf": 9
+    },
+    "packages/editor/vitest.vendor.config.ts": {
+      "blob": "b5a99c65563774024a1f6d441413abcf4386e663",
+      "sha256": "e7d6d8b0b4273c4795d2cf42efa28533fb735a3f26ec38b041960cc4d1aed31f",
+      "bytes": 2471,
+      "lf": 66
+    },
+    "packages/herdr-client/package.json": {
+      "blob": "c804e4890dff496317c9217b572a5d300ccff0bc",
+      "sha256": "aba116d280eee235f7881a34b295e970a65f36f04418d1284ce6325599ae55f4",
+      "bytes": 274,
+      "lf": 15
+    },
+    "packages/herdr-client/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70,
+      "lf": 1
+    },
+    "packages/kernel/package.json": {
+      "blob": "f55b77df0268086a27aff1a11b22a24123c5abfe",
+      "sha256": "79548abe7dfc68976b82648625562063ab1445135cbd0b0e8f9835a619fc27ad",
+      "bytes": 561,
+      "lf": 26
+    },
+    "packages/kernel/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70,
+      "lf": 1
+    },
+    "packages/ui/package.json": {
+      "blob": "1194d34df93f8c6a01a67d57c57e6ff8fe8fa19c",
+      "sha256": "175cf6b286ef18bcb7106ab5dacf6d9b2ac20f4c951afd41f8e7935c578e6a42",
+      "bytes": 3281,
+      "lf": 74
+    },
+    "packages/ui/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "packages/vault/package.json": {
+      "blob": "c1b7988aa5ecd3781b4329640649eead4555d13b",
+      "sha256": "a82f45a1526362a2f8f3e5c43e0dd2e89e657eaf4bfbbf453ec7c6c9073cead0",
+      "bytes": 675,
+      "lf": 28
+    },
+    "packages/vault/tsconfig.json": {
+      "blob": "9d04942c2cd31ab677cee0c6db28dc03234ebace",
+      "sha256": "2f3d07ee179d399782029221bdabd709e262fe4c9de2bf69c99f5e4e67e92275",
+      "bytes": 70,
+      "lf": 1
+    },
+    "packages/workbench-app/package.json": {
+      "blob": "997ce42530d7c77e3eec00c0f3d7fbe789eae59e",
+      "sha256": "03b90844411712a67ae31b73f7b3526f6440e78f3c2a63b263a0f4265c2909e1",
+      "bytes": 1230,
+      "lf": 40
+    },
+    "packages/workbench-app/tsconfig.json": {
+      "blob": "cb92bb2bc472d48ddfa9f06203f43ca1c2d2609a",
+      "sha256": "74a5830977358b2beadc57ca42b5f6acf8189de6f9ce9a32037fe74d26e49c54",
+      "bytes": 195,
+      "lf": 5
+    },
+    "packages/workbench/package.json": {
+      "blob": "62f8a7cb206d008e09e607437849656bd6d39e2b",
+      "sha256": "a815b081b97b11e09195d8ce3efc78b27f3492579f7991a55e4f83dd08ad56ad",
+      "bytes": 1837,
+      "lf": 45
+    },
+    "packages/workbench/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/automations/package.json": {
+      "blob": "8de0e54ca50fb12f09a69b2aac7455e1e0995cef",
+      "sha256": "3eeb0a205986cf4a3b77128fdb0024f078411408cec2a731772098a49be2da3b",
+      "bytes": 1010,
+      "lf": 36
+    },
+    "plugins/automations/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/homecli/package.json": {
+      "blob": "40f25440f25426c6ad686390d4496a9985bab83a",
+      "sha256": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0",
+      "bytes": 971,
+      "lf": 36
+    },
+    "plugins/homecli/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/ledger/package.json": {
+      "blob": "ee3f3e28060ae338cc3e819e77630164cb4256f7",
+      "sha256": "ae1a63aba3b26174241048b4aedb14de93c066e792210a3c90bf676250124a83",
+      "bytes": 933,
+      "lf": 35
+    },
+    "plugins/ledger/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/mail/package.json": {
+      "blob": "a00a025083114f910ac63a7e49d451f28945e779",
+      "sha256": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690",
+      "bytes": 1002,
+      "lf": 37
+    },
+    "plugins/mail/tsconfig.json": {
+      "blob": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+      "sha256": "ed05457e614459888d9eb0f8d7e90bd3ff15675f2985dd9ebe7a58a3c6cda4e0",
+      "bytes": 189,
+      "lf": 8
+    },
+    "plugins/mcp/package.json": {
+      "blob": "1ce6ff2bdc805501dbcd3aefe042a5411a30aa70",
+      "sha256": "07ea83acac15bf57a506c554d9ae2cf3e3a46e93fa1a3115a9cc162ec0bc7b47",
+      "bytes": 834,
+      "lf": 33
+    },
+    "plugins/mcp/tsconfig.json": {
+      "blob": "eab4a4a6d23f44893c14fcaca0e7be59729555a5",
+      "sha256": "ed05457e614459888d9eb0f8d7e90bd3ff15675f2985dd9ebe7a58a3c6cda4e0",
+      "bytes": 189,
+      "lf": 8
+    },
+    "plugins/notes/package.json": {
+      "blob": "7acb6b6f6347f2db11677f899889d625a6477dcf",
+      "sha256": "738153c2ecd6c885606292dad79eba15b49bf1096f38efabf6cfe0a2bf0a774f",
+      "bytes": 1209,
+      "lf": 43
+    },
+    "plugins/notes/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/safe/package.json": {
+      "blob": "fb72cf6f5edfd2e6bab0616fcdd923211212c810",
+      "sha256": "5f8233aece302880c53693373ac958cf6e28dc4a41c12e8e8bef9db54529de2e",
+      "bytes": 756,
+      "lf": 30
+    },
+    "plugins/safe/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/ssh/package.json": {
+      "blob": "4f8a30441c396659dea5599df5b75f121042f50c",
+      "sha256": "7c04b161fd246c3cdafe6d450e55878eaafe7ebf3cfcf4d42b30e121812d2299",
+      "bytes": 1215,
+      "lf": 43
+    },
+    "plugins/ssh/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/tasks/package.json": {
+      "blob": "35f87fee8e962c385ed96b526097c2d95566785a",
+      "sha256": "c0e16e87a8b907e79b810bece601c07be38b82d7d2b6937279e950aeb917bbd4",
+      "bytes": 1192,
+      "lf": 42
+    },
+    "plugins/tasks/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "plugins/versioning/package.json": {
+      "blob": "5b950068c6f04ee6cbcf72b7ef157db9d274dab5",
+      "sha256": "3c257f738c9ea01d2ec987065e38397cf8acf656973a7c1f378174b7801098f1",
+      "bytes": 884,
+      "lf": 33
+    },
+    "plugins/versioning/tsconfig.json": {
+      "blob": "d23b52c6834733a063ade05c945004a32cb016ea",
+      "sha256": "2efa169ba6e84919fd176d13d2e75581572c77903fc6c559ff27d2d809a389e7",
+      "bytes": 171,
+      "lf": 8
+    },
+    "pnpm-lock.yaml": {
+      "blob": "baca2f0fdab0353128e782452b0ca0ee78340149",
+      "sha256": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2",
+      "bytes": 663832,
+      "lf": 18277
+    },
+    "pnpm-workspace.yaml": {
+      "blob": "94a23e55d83c369a5efb8b43e51a07320b820fb7",
+      "sha256": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985",
+      "bytes": 4011,
+      "lf": 91
+    },
+    "tests/perf/vitest.config.ts": {
+      "blob": "d427b528a6ab2b50195039b23bacb5702b302df0",
+      "sha256": "edfaab4aafb67df3b74e62512b1611428144a0131feef91e297fb70442426d20",
+      "bytes": 175,
+      "lf": 6
+    },
+    "tsconfig.base.json": {
+      "blob": "adf27a7ab285e80fb863e436d3f00dec05c1654a",
+      "sha256": "abda1baebf18822f1dd6a383f77aca9e4dd40c03f88d0767930b0f62fb5377b1",
+      "bytes": 401,
+      "lf": 17
+    },
+    "vendor/cordis/package.json": {
+      "blob": "f0ea8d842e2e93fcc4cad56babe2c7b655ba0a69",
+      "sha256": "40e21346f493718059fbdce21feb2d97213675a5cc95bf901f4a479f5a81d1c5",
+      "bytes": 424,
+      "lf": 20
+    },
+    "vendor/cordis/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589,
+      "lf": 25
+    },
+    "vendor/cosmokit/package.json": {
+      "blob": "a200230e4c10ea7d4eecab268307b0c62b883be0",
+      "sha256": "b62a61317f2a5ce0207226f1ee89543b22c6434b73f006c4daabcb019a55ca74",
+      "bytes": 326,
+      "lf": 16
+    },
+    "vendor/cosmokit/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589,
+      "lf": 25
+    },
+    "vendor/timer/package.json": {
+      "blob": "1cb5a980702b5670d3fb13e5357a6dd8c68de909",
+      "sha256": "a6234146e48f78da4a9034d1e88654bc5954c0b1dac35cfa291e96124f9137f2",
+      "bytes": 516,
+      "lf": 25
+    },
+    "vendor/timer/tsconfig.json": {
+      "blob": "7f24c6c9d839c00359801de4aff591f73410a6ca",
+      "sha256": "50e0155f61cad117796c181b02397f1b48626c2c29bf10e369bae80e722ac7bf",
+      "bytes": 589,
+      "lf": 25
+    },
+    "vitest.config.ts": {
+      "blob": "bd43fe5b766a7dbcc84bd61979f5a817962e737c",
+      "sha256": "132743ff514b83a3b731d4e3f26ed26c63d80e00ef80a9644c1f347436ce8ec9",
+      "bytes": 534,
+      "lf": 18
+    },
+    "vitest.workspace.ts": {
+      "blob": "d8fabb382a939a9625f45da8f952070bfeade20d",
+      "sha256": "952499a4c270a2084c11ec1b538ef17b7399ac47b9693d998bd9639d4f78461a",
+      "bytes": 135,
+      "lf": 3
+    }
+  },
+  "changed": {
+    "plugins/homecli/src/engine/hc-machine-wire.ts": {
+      "blob": "99072e050ec17d3e3ee41d903792acdc6c5c4ad6",
+      "sha256": "e6fecd494f34e0bb2e75de938880c578827fc11fbf45fe2b3433768e368669b4",
+      "bytes": 1457,
+      "lf": 55
+    },
+    "plugins/homecli/src/engine/hc-machines.ts": {
+      "blob": "1eababde5e5d7fd6c5ac8c845f98d1db2189f080",
+      "sha256": "45ddca2920ecb7b108057ec453672a6a4ae747aa6d3ea220956e1f193643af0a",
+      "bytes": 37241,
+      "lf": 941
+    },
+    "plugins/homecli/test/hc-machines.test.ts": {
+      "blob": "81c93d8b319ac1246ccc0b802d2a99b3c83721b7",
+      "sha256": "78c0414513961e444304ecb4a087e9d10cd7718da4670944bae67b28248400cd",
+      "bytes": 29681,
+      "lf": 662
+    },
+    "plugins/mcp/src/ui/McpSourcesPanel.tsx": {
+      "blob": "66e9a27fbd03be1f592e1ff104e7e1c6e2d45bb9",
+      "sha256": "e23d0e80a387a2845eaf7a3bcedac18f023f34e5a086af968a110cd762590df2",
+      "bytes": 34649,
+      "lf": 850
+    },
+    "plugins/mcp/src/ui/McpSourcesWorkspace.tsx": {
+      "blob": "9a1b4ad4e6866828928351be7fdf9344f3996949",
+      "sha256": "bdc2242af9d3ca54497a72922b79fb20385d9db44d986720aa98d40165c2e78d",
+      "bytes": 12242,
+      "lf": 301
+    },
+    "plugins/mcp/test/mcp-sources-owner-size.test.ts": {
+      "blob": "b5d89b5ba900992fbb9afc50a34dd3ec0b0d1e56",
+      "sha256": "55827e038f9cb6d7e8705addb5245fe831043c84a89a59620a2ab2343ef24ae7",
+      "bytes": 556,
+      "lf": 11
+    },
+    "plugins/mcp/test/mcp-sources-panel.test.ts": {
+      "blob": "e7a12fcc0bb9cc991e47dd449028aedab386d39e",
+      "sha256": "bd9ca72926b49ef761f51bc340d4cf56df6eed2edc44b1d423e728535292b6fc",
+      "bytes": 27004,
+      "lf": 653
+    },
+    "plugins/ssh/src/ui/HostEditorConnectionFields.tsx": {
+      "blob": "e775b5842f7a2182865b59c01d1247cf7351f2d2",
+      "sha256": "a6b6406f289fa5a16e3bac3ef8d7c0353d5138e76134b26a0d6ab7aa75968b3d",
+      "bytes": 12649,
+      "lf": 370
+    },
+    "plugins/ssh/src/ui/HostEditorDialog.tsx": {
+      "blob": "1ca78e70fa0a74867158672953c6d8047de2cd21",
+      "sha256": "062dd9a3b9d376515365e0fadd02e2f47ab54e9bdc4c15c2920724b4cd0616a7",
+      "bytes": 35273,
+      "lf": 875
+    },
+    "plugins/ssh/test/host-sidebar.test.tsx": {
+      "blob": "f7211e879e0740f5e9f431cd8bc4612f24398946",
+      "sha256": "3cf50947d66f773c8b1feb349aa1366289cd641c04d70c4740f3a88a073565e8",
+      "bytes": 22638,
+      "lf": 503
+    },
+    "plugins/tasks/src/ui/task-badges-and-timeline.css": {
+      "blob": "4fc2b2dae95f764633557121320b352e55f563ca",
+      "sha256": "102f58503a456ccafb59081039085c5af1652511f776a89a67fe7f33cf526185",
+      "bytes": 1322,
+      "lf": 58
+    },
+    "plugins/tasks/src/ui/task-calendar.css": {
+      "blob": "e94504518302af3be4b174a497574726075e0f14",
+      "sha256": "c01dd7edb4e48a261feed2c8bf0beaaac6acc1f1947e1ae8aa7df8bedd0e9e86",
+      "bytes": 1476,
+      "lf": 63
+    },
+    "plugins/tasks/src/ui/task-detail.css": {
+      "blob": "e1290489154764be188042ac3003fb917e814067",
+      "sha256": "f4612b6b860a87c9bd99d46b2a320802ba342a4a637ba9d7b368a33b6797813a",
+      "bytes": 6450,
+      "lf": 286
+    },
+    "plugins/tasks/src/ui/task-editor-execution.css": {
+      "blob": "2ce7b4f0120b44b8aa24bc54bff0c34dacae20b7",
+      "sha256": "246969ecd40edfc35a261c4db1fadd849047f1ea4cf4de4bb39cbd55943a55a6",
+      "bytes": 3655,
+      "lf": 170
+    },
+    "plugins/tasks/src/ui/task-filter-dialog.css": {
+      "blob": "a2a14d9761347abbc797b4f9fd0ffdb8e9129e9d",
+      "sha256": "e8d1724de1aafd79603980630246d0abc49252f56c7cdbbee06d16165f6c34ab",
+      "bytes": 738,
+      "lf": 30
+    },
+    "plugins/tasks/src/ui/task-list-tracks.css": {
+      "blob": "fddd780ad7c320d0d7ff348728c14d4b72770bd4",
+      "sha256": "91d07218b5f5a170a5dcd43e6354855be69d29339224da3d4e630800f42e6cbf",
+      "bytes": 2412,
+      "lf": 95
+    },
+    "plugins/tasks/src/ui/task-lists-and-quick-add.css": {
+      "blob": "8e7fd3b06a8196c5a7439101d3ebec4201e97099",
+      "sha256": "490062a5c23c2baf48af814128c08bc05c793d289febd4c2b5dc10701c80bf07",
+      "bytes": 8109,
+      "lf": 337
+    },
+    "plugins/tasks/src/ui/task-reminder-panel.css": {
+      "blob": "27d8a6a622e43fd19c3f3757f2c134d989d71469",
+      "sha256": "66151ade3c7dd16bced90641c3964d06f9211e4c213941f42b3e39ff0d63b2ee",
+      "bytes": 2502,
+      "lf": 101
+    },
+    "plugins/tasks/src/ui/task-workspace-nav.css": {
+      "blob": "6af563aab041f7d6f436c93309d78522bd115afb",
+      "sha256": "92be962b53f13d8331339ca7eae2c746d333a565093040a6d9830ca161cebdc3",
+      "bytes": 4436,
+      "lf": 188
+    },
+    "plugins/tasks/src/ui/tasks.css": {
+      "blob": "88fd42266dd9a6cebd878b5b83ae5aea5a70cbae",
+      "sha256": "5eeba5fd67d8b105458c1449767bcf39ee2b58d940fb77c58b3cee71b004850d",
+      "bytes": 794,
+      "lf": 20
+    },
+    "plugins/tasks/test/task-style-ownership.test.ts": {
+      "blob": "74f9e4e5a0389027a8dcc79d05dd9d476200035a",
+      "sha256": "de72669962790162989a3f1a57cfe957756baf4898f5e9f261dcaa927e1bd89d",
+      "bytes": 9528,
+      "lf": 213
+    },
+    "scripts/check-css-duplicates.mjs": {
+      "blob": "eddc5caae91eed90addf605a2082291b6803aa05",
+      "sha256": "ab647cabb20a65bfefd5459762c5756a54b2bc665e1c322616a468e04d03ad53",
+      "bytes": 4391,
+      "lf": 99
+    }
+  },
+  "expectedCounts": {
+    "old": 40,
+    "new": 478,
+    "oldOrdinary": 39,
+    "newOrdinary": 477,
+    "native": 0,
+    "nativeConditionalSkippedPerSide": 1
+  },
+  "formatPaths": [
+    "plugins/homecli/src/engine/hc-machine-wire.ts",
+    "plugins/homecli/src/engine/hc-machines.ts",
+    "plugins/homecli/test/hc-machines.test.ts",
+    "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+    "plugins/mcp/src/ui/McpSourcesWorkspace.tsx",
+    "plugins/mcp/test/mcp-sources-owner-size.test.ts",
+    "plugins/mcp/test/mcp-sources-panel.test.ts",
+    "plugins/ssh/src/ui/HostEditorConnectionFields.tsx",
+    "plugins/ssh/src/ui/HostEditorDialog.tsx",
+    "plugins/ssh/test/host-sidebar.test.tsx",
+    "plugins/tasks/src/ui/task-badges-and-timeline.css",
+    "plugins/tasks/src/ui/task-calendar.css",
+    "plugins/tasks/src/ui/task-detail.css",
+    "plugins/tasks/src/ui/task-editor-execution.css",
+    "plugins/tasks/src/ui/task-filter-dialog.css",
+    "plugins/tasks/src/ui/task-list-tracks.css",
+    "plugins/tasks/src/ui/task-lists-and-quick-add.css",
+    "plugins/tasks/src/ui/task-reminder-panel.css",
+    "plugins/tasks/src/ui/task-workspace-nav.css",
+    "plugins/tasks/src/ui/tasks.css",
+    "plugins/tasks/test/task-style-ownership.test.ts",
+    "scripts/check-css-duplicates.mjs"
+  ],
+  "qualityCommands": [
+    {
+      "name": "vendor-types",
+      "args": [
+        "pnpm",
+        "--workspace-concurrency=1",
+        "--filter",
+        "./vendor/*",
+        "run",
+        "build:types"
+      ],
+      "seconds": 1200
+    },
+    {
+      "name": "format",
+      "args": [
+        "pnpm",
+        "exec",
+        "oxfmt",
+        "--check",
+        "plugins/homecli/src/engine/hc-machine-wire.ts",
+        "plugins/homecli/src/engine/hc-machines.ts",
+        "plugins/homecli/test/hc-machines.test.ts",
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+        "plugins/mcp/src/ui/McpSourcesWorkspace.tsx",
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts",
+        "plugins/mcp/test/mcp-sources-panel.test.ts",
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx",
+        "plugins/ssh/src/ui/HostEditorDialog.tsx",
+        "plugins/ssh/test/host-sidebar.test.tsx",
+        "plugins/tasks/src/ui/task-badges-and-timeline.css",
+        "plugins/tasks/src/ui/task-calendar.css",
+        "plugins/tasks/src/ui/task-detail.css",
+        "plugins/tasks/src/ui/task-editor-execution.css",
+        "plugins/tasks/src/ui/task-filter-dialog.css",
+        "plugins/tasks/src/ui/task-list-tracks.css",
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css",
+        "plugins/tasks/src/ui/task-reminder-panel.css",
+        "plugins/tasks/src/ui/task-workspace-nav.css",
+        "plugins/tasks/src/ui/tasks.css",
+        "plugins/tasks/test/task-style-ownership.test.ts",
+        "scripts/check-css-duplicates.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "lint",
+      "args": [
+        "pnpm",
+        "exec",
+        "oxlint",
+        "-c",
+        "oxlint.json",
+        "plugins/homecli/src/engine/hc-machine-wire.ts",
+        "plugins/homecli/src/engine/hc-machines.ts",
+        "plugins/homecli/test/hc-machines.test.ts",
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+        "plugins/mcp/src/ui/McpSourcesWorkspace.tsx",
+        "plugins/mcp/test/mcp-sources-owner-size.test.ts",
+        "plugins/mcp/test/mcp-sources-panel.test.ts",
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx",
+        "plugins/ssh/src/ui/HostEditorDialog.tsx",
+        "plugins/ssh/test/host-sidebar.test.tsx",
+        "plugins/tasks/test/task-style-ownership.test.ts",
+        "scripts/check-css-duplicates.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "stylelint",
+      "args": [
+        "pnpm",
+        "exec",
+        "stylelint",
+        "plugins/tasks/src/ui/task-badges-and-timeline.css",
+        "plugins/tasks/src/ui/task-calendar.css",
+        "plugins/tasks/src/ui/task-detail.css",
+        "plugins/tasks/src/ui/task-editor-execution.css",
+        "plugins/tasks/src/ui/task-filter-dialog.css",
+        "plugins/tasks/src/ui/task-list-tracks.css",
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css",
+        "plugins/tasks/src/ui/task-reminder-panel.css",
+        "plugins/tasks/src/ui/task-workspace-nav.css",
+        "plugins/tasks/src/ui/tasks.css"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-css-layers",
+      "args": [
+        "node",
+        "scripts/check-css-layers.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-css-classes",
+      "args": [
+        "node",
+        "scripts/check-css-classes.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-css-ownership",
+      "args": [
+        "node",
+        "scripts/check-css-ownership.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-css-duplicates",
+      "args": [
+        "node",
+        "scripts/check-css-duplicates.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-ui-colors",
+      "args": [
+        "node",
+        "scripts/check-ui-colors.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "check-ui-authors",
+      "args": [
+        "node",
+        "scripts/check-ui-authors.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "css-layer-tests",
+      "args": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        "scripts/check-css-layers.test.mjs"
+      ],
+      "seconds": 600
+    },
+    {
+      "name": "types-homecli",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-homecli",
+        "typecheck"
+      ],
+      "seconds": 1200,
+      "package": "@huhu/plugin-homecli",
+      "workspace": "plugins/homecli"
+    },
+    {
+      "name": "types-ssh",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-ssh",
+        "typecheck"
+      ],
+      "seconds": 1200,
+      "package": "@huhu/plugin-ssh",
+      "workspace": "plugins/ssh"
+    },
+    {
+      "name": "types-tasks",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-tasks",
+        "typecheck"
+      ],
+      "seconds": 1200,
+      "package": "@huhu/plugin-tasks",
+      "workspace": "plugins/tasks"
+    },
+    {
+      "name": "types-mcp",
+      "args": [
+        "pnpm",
+        "--filter",
+        "@huhu/plugin-mcp",
+        "typecheck"
+      ],
+      "seconds": 1200,
+      "package": "@huhu/plugin-mcp",
+      "workspace": "plugins/mcp"
+    }
+  ],
+  "size": {
+    "baseline": "66549c7b007c241462b3145a461a84605f4911d0",
+    "paths": [
+      "plugins/homecli/src/engine/hc-machine-wire.ts",
+      "plugins/homecli/src/engine/hc-machines.ts",
+      "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+      "plugins/mcp/src/ui/McpSourcesWorkspace.tsx",
+      "plugins/ssh/src/ui/HostEditorConnectionFields.tsx",
+      "plugins/ssh/src/ui/HostEditorDialog.tsx",
+      "plugins/tasks/src/ui/task-badges-and-timeline.css",
+      "plugins/tasks/src/ui/task-calendar.css",
+      "plugins/tasks/src/ui/task-detail.css",
+      "plugins/tasks/src/ui/task-editor-execution.css",
+      "plugins/tasks/src/ui/task-filter-dialog.css",
+      "plugins/tasks/src/ui/task-list-tracks.css",
+      "plugins/tasks/src/ui/task-lists-and-quick-add.css",
+      "plugins/tasks/src/ui/task-reminder-panel.css",
+      "plugins/tasks/src/ui/task-workspace-nav.css",
+      "plugins/tasks/src/ui/tasks.css"
+    ],
+    "prior": [
+      "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "0d83a4eb8e067a95e8096d6138be7c72a711518f",
+      "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade",
+      "b5a6c70a9d088f531a98dbdd7897d32c828887e2",
+      "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9",
+      "1790766f531565a9226e52d5eafd69de3b47ac5b",
+      "325187ad9de0281f0706e0d94f8f18862893e0f3"
+    ],
+    "values": {
+      "66549c7b007c241462b3145a461a84605f4911d0": {
+        "plugins/homecli/src/engine/hc-machines.ts": 976,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 1149,
+        "plugins/tasks/src/ui/tasks.css": 1276
+      },
+      "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4": {
+        "plugins/homecli/src/engine/hc-machines.ts": 976,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 1149,
+        "plugins/tasks/src/ui/tasks.css": 1309
+      },
+      "0d83a4eb8e067a95e8096d6138be7c72a711518f": {
+        "plugins/homecli/src/engine/hc-machine-wire.ts": 55,
+        "plugins/homecli/src/engine/hc-machines.ts": 941,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 1149,
+        "plugins/tasks/src/ui/tasks.css": 1309
+      },
+      "c4b9f35e78e467cf9d31dfe4ed33f4a9d055aade": {
+        "plugins/homecli/src/engine/hc-machines.ts": 976,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx": 370,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 875,
+        "plugins/tasks/src/ui/tasks.css": 1309
+      },
+      "b5a6c70a9d088f531a98dbdd7897d32c828887e2": {
+        "plugins/homecli/src/engine/hc-machine-wire.ts": 55,
+        "plugins/homecli/src/engine/hc-machines.ts": 941,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx": 370,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 875,
+        "plugins/tasks/src/ui/tasks.css": 1309
+      },
+      "e6b6a07e5b55de33f424e4c1ae18b48fd8c573e9": {
+        "plugins/homecli/src/engine/hc-machines.ts": 976,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 1149,
+        "plugins/tasks/src/ui/task-badges-and-timeline.css": 58,
+        "plugins/tasks/src/ui/task-calendar.css": 63,
+        "plugins/tasks/src/ui/task-detail.css": 286,
+        "plugins/tasks/src/ui/task-editor-execution.css": 170,
+        "plugins/tasks/src/ui/task-filter-dialog.css": 30,
+        "plugins/tasks/src/ui/task-list-tracks.css": 95,
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css": 337,
+        "plugins/tasks/src/ui/task-reminder-panel.css": 101,
+        "plugins/tasks/src/ui/task-workspace-nav.css": 188,
+        "plugins/tasks/src/ui/tasks.css": 20
+      },
+      "1790766f531565a9226e52d5eafd69de3b47ac5b": {
+        "plugins/homecli/src/engine/hc-machine-wire.ts": 55,
+        "plugins/homecli/src/engine/hc-machines.ts": 941,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 1064,
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx": 370,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 875,
+        "plugins/tasks/src/ui/task-badges-and-timeline.css": 58,
+        "plugins/tasks/src/ui/task-calendar.css": 63,
+        "plugins/tasks/src/ui/task-detail.css": 286,
+        "plugins/tasks/src/ui/task-editor-execution.css": 170,
+        "plugins/tasks/src/ui/task-filter-dialog.css": 30,
+        "plugins/tasks/src/ui/task-list-tracks.css": 95,
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css": 337,
+        "plugins/tasks/src/ui/task-reminder-panel.css": 101,
+        "plugins/tasks/src/ui/task-workspace-nav.css": 188,
+        "plugins/tasks/src/ui/tasks.css": 20
+      },
+      "325187ad9de0281f0706e0d94f8f18862893e0f3": {
+        "plugins/homecli/src/engine/hc-machines.ts": 976,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 850,
+        "plugins/mcp/src/ui/McpSourcesWorkspace.tsx": 301,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 1149,
+        "plugins/tasks/src/ui/tasks.css": 1309
+      },
+      "d059172211600152709acc1516ca5ca975349ebf": {
+        "plugins/homecli/src/engine/hc-machine-wire.ts": 55,
+        "plugins/homecli/src/engine/hc-machines.ts": 941,
+        "plugins/mcp/src/ui/McpSourcesPanel.tsx": 850,
+        "plugins/mcp/src/ui/McpSourcesWorkspace.tsx": 301,
+        "plugins/ssh/src/ui/HostEditorConnectionFields.tsx": 370,
+        "plugins/ssh/src/ui/HostEditorDialog.tsx": 875,
+        "plugins/tasks/src/ui/task-badges-and-timeline.css": 58,
+        "plugins/tasks/src/ui/task-calendar.css": 63,
+        "plugins/tasks/src/ui/task-detail.css": 286,
+        "plugins/tasks/src/ui/task-editor-execution.css": 170,
+        "plugins/tasks/src/ui/task-filter-dialog.css": 30,
+        "plugins/tasks/src/ui/task-list-tracks.css": 95,
+        "plugins/tasks/src/ui/task-lists-and-quick-add.css": 337,
+        "plugins/tasks/src/ui/task-reminder-panel.css": 101,
+        "plugins/tasks/src/ui/task-workspace-nav.css": 188,
+        "plugins/tasks/src/ui/tasks.css": 20
+      }
+    },
+    "expectedOld": [
+      {
+        "path": "plugins/homecli/src/engine/hc-machines.ts",
+        "lines": 976,
+        "max": 950,
+        "kind": "hard-cap"
+      },
+      {
+        "path": "plugins/mcp/src/ui/McpSourcesPanel.tsx",
+        "lines": 1064,
+        "max": 950,
+        "kind": "hard-cap"
+      },
+      {
+        "path": "plugins/ssh/src/ui/HostEditorDialog.tsx",
+        "lines": 1149,
+        "max": 950,
+        "kind": "hard-cap"
+      },
+      {
+        "path": "plugins/tasks/src/ui/tasks.css",
+        "lines": 1309,
+        "max": 950,
+        "kind": "hard-cap"
+      }
+    ],
+    "expectedNew": []
+  },
+  "controlTitles": [
+    "ordinary collector and independent receipt reject wrong identity, outcome and hook losses",
+    "old architecture reds require exact assertion frame; native skip is exact"
+  ],
+  "actualNativeTests": 0,
+  "actualNodeOrCI": 0,
+  "partitions": {
+    "old": [
+      "machine",
+      "ssh",
+      "tasks",
+      "mcp-behavior",
+      "mcp-size"
+    ],
+    "new": [
+      "machine",
+      "machine-neighbors",
+      "ssh",
+      "ssh-neighbors",
+      "tasks",
+      "tasks-neighbors",
+      "mcp-behavior",
+      "mcp-size",
+      "mcp-neighbors"
+    ]
+  },
+  "authorities": {
+    "workbench-four-size-authority.mjs": {
+      "file": ".github/scripts/workbench-four-size-authority.mjs",
+      "sha256": "1bbd35ed71a1f09ce6b8adda00f274655ea800145dd40186f9e48faabbed6101"
+    },
+    "workbench-four-task-css-ast.mjs": {
+      "file": ".github/scripts/workbench-four-task-css-ast.mjs",
+      "sha256": "05aa833a8f581b83462269dfa168c8c5987fc9a2c9a0f011732f92d7eb5d469c"
+    }
+  },
+  "cssLayerTitles": [
+    "same-owner standalone sheet with complete order and explicit components layer is legal",
+    "workbench preserves its existing shell and components blocks without nesting another layer",
+    "a plugin may import its own actually self-layered module sheet",
+    "an existing explicit layer import still admits a bare local sheet",
+    "direct import rejects bare declaration",
+    "direct import rejects declaration with no layer block",
+    "direct import rejects mixed bare and layered rules",
+    "direct import rejects unknown layer",
+    "direct import rejects wrong owner layer",
+    "direct import rejects missing complete layer order",
+    "a sheet loaded elsewhere through layer() cannot also take the standalone exception",
+    "the exception does not recursively accept an import inside a local target",
+    "a missing or another owner's target does not receive the standalone exception"
+  ],
+  "qualificationFile": {
+    "file": ".github/scripts/workbench-four-owner-qualification.mjs",
+    "sha256": "83cc99817da50af3757413874150cbe3687bc88242d2fc8bc40dbbf06701a7d6"
+  },
+  "controlFile": {
+    "file": ".github/scripts/workbench-four-owner-controls.test.mjs",
+    "sha256": "10ef3d2611d58a7c99c2192f23609212522cf62c3e019c71cafc2f539cd45ff0"
+  },
+  "phaseOne": [
+    {
+      "name": "node-version",
+      "args": [
+        "node",
+        "--version"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-1",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-admission.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-2",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-platform-probes.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-3",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-four-owner-qualification.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-4",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-four-owner-controls.test.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-5",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-four-size-authority.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "syntax-6",
+      "args": [
+        "node",
+        "--check",
+        ".github/scripts/workbench-four-task-css-ast.mjs"
+      ],
+      "seconds": 60
+    },
+    {
+      "name": "controls",
+      "args": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "--test-concurrency=1",
+        ".github/scripts/workbench-four-owner-controls.test.mjs"
+      ],
+      "seconds": 120
+    }
+  ],
+  "lockedTools": {
+    "vitest": "3.2.7",
+    "typescript": "5.9.3",
+    "oxfmt": "0.78.0",
+    "oxlint": "1.93.0",
+    "stylelint": "16.26.1",
+    "postcss": "8.5.32"
+  },
+  "proofStages": [
+    {
+      "name": "owner-size-proof",
+      "flag": "--owner-size",
+      "seconds": 120
+    },
+    {
+      "name": "task-css-ast",
+      "flag": "--task-css-ast",
+      "seconds": 120
+    }
+  ],
+  "qaPaths": [
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-four-owner-controls.test.mjs",
+    ".github/scripts/workbench-four-owner-qualification.mjs",
+    ".github/scripts/workbench-four-size-authority.mjs",
+    ".github/scripts/workbench-four-task-css-ast.mjs",
+    ".github/scripts/workbench-joint-scope.json",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ]
+}
