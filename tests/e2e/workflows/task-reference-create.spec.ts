@@ -54,6 +54,8 @@ test("B11 普通明确md引用真缺失经确认新建、取消无写，回任�
     expect(readFileSync(local, "utf8")).toContain("未来 纪要");
     await expect(row.getByRole("button", { name: target, exact: true })).toBeEnabled();
     await expect(row.getByRole("button", { name: "核对新建笔记", exact: true })).toHaveCount(0);
+    await expect(dialog).toBeHidden();
+    await expect(row).toBeFocused();
     await expect(editor).toContainText("保留后来编辑");
     await row.getByRole("button", { name: target, exact: true }).click();
     await expect(page.getByTestId("note-toolbar")).toContainText("未来 纪要.md");
