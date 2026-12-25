@@ -254,7 +254,7 @@ test("真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和�
 function observeProjectionCopy(index: VaultIndex) {
   // Count only actual reads from this original live map, not other Maps used
   // by the test or implementation. Leave its iterator values and order intact.
-  const tree = (index as unknown as { tree: Map<string, unknown> }).tree;
+  const { tree } = (index as unknown as { projection: { tree: Map<string, unknown> } }).projection;
   const treeSize = tree.size;
   const iterate = tree[Symbol.iterator].bind(tree);
   let visited = 0;
