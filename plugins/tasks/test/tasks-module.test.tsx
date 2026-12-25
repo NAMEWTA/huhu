@@ -4325,3 +4325,108 @@ test("行内字段普通查询刷新保持同一实际输入与候选，合成�
   expect(fixture.engine.call.mock.calls[0]?.[1]).toMatchObject({ id: task.id, patch: { title: "中文确认" } });
   expect(get("task-body").querySelector("textarea")?.value).toBe("原正文");
 });
+
+test("A23 页面筛选、搜索、关闭详情和 Esc 继续使用原行身份与焦点", async () => {
+  const hit = makeTask("page-hit", { title: "页面命中", tags: ["urgent"], order: 0 });
+  const other = makeTask("page-other", { title: "另一任务", order: 1 });
+  fixture.tasks = [hit, other];
+  localStorage.setItem(filterStorageKey("vault"), JSON.stringify({ folders: [], type: "", tags: ["urgent"] }));
+  render();
+  const active = () => element(".tasks-views > [data-layer='active']");
+  const pageName = () => {
+    const node = active().querySelector<HTMLElement>('[data-testid="task-page"]');
+    expect(node?.parentElement).toBe(active());
+    return node?.dataset["page"];
+  };
+  const visibleRows = () =>
+    [...active().querySelectorAll<HTMLElement>('[data-testid="task-row"]')]
+      .filter((item) => !item.closest("[hidden], [inert]"))
+      .map((item) => item.dataset["taskId"]);
+  expect(pageName()).toBe("next");
+  expect(visibleRows()).toEqual([hit.id]);
+  const filterButton = get("task-filter-open");
+  await click(button("移除筛选 #urgent", active()));
+  expect(visibleRows()).toEqual([hit.id, other.id]);
+  expect(document.activeElement).toBe(filterButton);
+  expect(JSON.parse(localStorage.getItem(filterStorageKey("vault"))!)).toEqual({
+    folders: [],
+    type: "",
+    tags: [],
+  });
+
+  typeInput(get<HTMLInputElement>("task-search"), hit.title);
+  await settle();
+  expect(pageName()).toBe("search");
+  expect(visibleRows()).toEqual([hit.id]);
+  const origin = active().querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  origin.focus();
+  await click(origin);
+  await settle();
+  expect(get("task-detail").dataset["detailTaskId"]).toBe(hit.id);
+  fixture.tasks = [...fixture.tasks];
+  render();
+  expect(active().querySelector('[data-testid="task-open"]')).toBe(origin);
+  expect(origin.getAttribute("aria-current")).toBe("true");
+
+  await click(get("detail-close"));
+  await settle();
+  await act(() => vi.advanceTimersByTimeAsync(50));
+  expect(document.activeElement).toBe(origin);
+  await act(async () => origin.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await settle();
+  expect(pageName()).toBe("next");
+  expect(visibleRows()).toEqual([hit.id, other.id]);
+  expect(get<HTMLInputElement>("task-search").value).toBe("");
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
+
+test("A23 分类、完成和日历页面切换不会携带旧批选，撤权只保留可读界面", async () => {
+  organizeFolders([folderFixture("page-owner")]);
+  const a = makeTask("owner-open", { folderId: "page-owner" });
+  const locked = makeTask("owner-readonly", { folderId: "page-owner", readOnly: true });
+  const completed = makeTask("owner-done", {
+    folderId: "page-owner",
+    status: "completed",
+    readiness: "completed",
+    completedAt: "2026-12-01T23:00:00Z",
+  });
+  fixture.tasks = [a, locked, completed];
+  render();
+  await openFolder("page-owner");
+  const active = () => element(".tasks-views > [data-layer='active']");
+  const pageName = () => {
+    const node = active().querySelector<HTMLElement>('[data-testid="task-page"]');
+    expect(node?.parentElement).toBe(active());
+    return node?.dataset["page"];
+  };
+  expect(pageName()).toBe("folder");
+  await click(button("批量选择", active()));
+  await click(button("全选", active()));
+  expect(pickedIds()).toEqual([a.id]);
+  expect(active().querySelector('[data-testid="task-page-title"]')?.textContent).toBe("已选 1 项");
+  await click(get("task-nav-completed"));
+  await settle();
+  expect(pageName()).toBe("completed");
+  expect(pickedIds()).toEqual([]);
+  await click(button("批量选择", active()));
+  await click(button("全选", active()));
+  expect(pickedIds()).toEqual([completed.id]);
+
+  fixture.readOnly = true;
+  render();
+  expect(button("批量选择", active()).disabled).toBe(true);
+  expect(active().querySelector('[aria-label="批量操作"]')).toBeNull();
+  expect(pickedIds()).toEqual([]);
+  expect(active().querySelector('[data-testid="task-row"]')?.getAttribute("data-task-id")).toBe(completed.id);
+  fixture.readOnly = false;
+  render();
+  await click(button("批量选择", active()));
+  expect(pickedIds()).toEqual([]);
+  await click(get("task-nav-calendar"));
+  await settle();
+  expect(pageName()).toBe("calendar");
+  expect(active().querySelector('[data-testid="task-calendar"]')).not.toBeNull();
+  expect(active().querySelector('[aria-label="批量操作"]')).toBeNull();
+  expect(pickedIds()).toEqual([]);
+  expect(fixture.engine.call).not.toHaveBeenCalled();
+});
