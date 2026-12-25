@@ -13,6 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const xterm = vi.hoisted(() => ({
   input: undefined as ((value: string) => void) | undefined,
+  key: undefined as ((value: { key: string }) => void) | undefined,
   write: vi.fn(),
   focus: vi.fn(),
   dispose: vi.fn(),
@@ -32,7 +33,8 @@ vi.mock("@xterm/xterm", () => ({
       xterm.input = callback;
       return { dispose() {} };
     }
-    onKey() {
+    onKey(callback: (value: { key: string }) => void) {
+      xterm.key = callback;
       return { dispose() {} };
     }
     onBell() {
@@ -312,4 +314,32 @@ test("changing the committed input receiver hands over a fresh handle without re
     await close();
   }
   expect(third).toHaveBeenLastCalledWith(undefined);
+});
+
+test("ordinary terminal key notifications require a committed receiver for the currently granted input", async () => {
+  const { sockets, render, fit, close } = terminalFixture();
+  const observer = vi.fn(),
+    receiver = vi.fn<(input: TerminalInput | undefined) => void>();
+  try {
+    await render({ onTerminalKey: observer });
+    await fit();
+    const socket = sockets[0]!;
+    await act(() => {
+      socket.onopen?.();
+      socket.onmessage?.({ data: JSON.stringify({ type: "mode", mode: "control", controlId: "test" }) });
+    });
+    xterm.key?.({ key: "without-receiver" });
+    expect(observer).not.toHaveBeenCalled();
+    await render({ onTerminalInput: receiver, onTerminalKey: observer });
+    await fit();
+    xterm.key?.({ key: "with-receiver" });
+    expect(observer).toHaveBeenCalledExactlyOnceWith("with-receiver");
+    await render({ onTerminalKey: observer });
+    await fit();
+    xterm.key?.({ key: "detached" });
+    expect(observer).toHaveBeenCalledTimes(1);
+    expect(sockets).toHaveLength(1);
+  } finally {
+    await close();
+  }
 });
