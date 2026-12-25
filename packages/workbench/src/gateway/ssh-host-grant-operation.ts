@@ -2,7 +2,7 @@ import { ToolAccessSnapshotSchema, type ToolAccessResources, type ToolAccessSnap
 import { browserSessionLifetime, CapabilityError, type EngineClient } from "../engine-client/client.js";
 
 type Target = { revision: number; before: readonly string[]; ids: readonly string[] };
-type Result = { kind: "verified"; revision: number } | { kind: "error"; text: string };
+type Result = { kind: "verified"; revision: number; authorityConfirmed: boolean } | { kind: "error"; text: string };
 type Snapshot = { busy: boolean; clearDraft: boolean; target?: Target; result?: Result };
 const idle: Snapshot = { busy: false, clearDraft: false };
 const timeoutMs = 30_000;
@@ -21,6 +21,7 @@ class SelectedHostGrantOperation {
   private expiry: ReturnType<typeof setTimeout> | undefined;
   private highestRevision = -1;
   private invalidated = false;
+  private observedPending = false;
 
   private readonly generation: number;
   private readonly vaultId: string;
@@ -56,30 +57,39 @@ class SelectedHostGrantOperation {
     this.publish(idle);
   }
 
-  observe(policy: ToolAccessSnapshot | undefined, writable: boolean) {
-    if (policy?.state !== "ready" || !this.snapshot.target) return;
-    this.highestRevision = Math.max(this.highestRevision, policy.revision);
+  private invalidate() {
+    this.invalidated = true;
+    if (!this.snapshot.busy) this.clear();
+  }
+
+  observe(policy: ToolAccessSnapshot | undefined, writable: boolean, pending: boolean) {
     const { target, result } = this.snapshot;
-    // An unavailable snapshot is not proof of revocation; a ready snapshot
-    // without write authorization is. A newer policy supersedes old results,
-    // even if a stale query later supplies the previous version again.
-    if (
-      !writable ||
-      !this.current() ||
-      policy.revision > target.revision + 1 ||
-      (result?.kind === "verified" &&
-        (policy.revision > result.revision ||
-          (policy.revision === result.revision && !matching(policy.resources?.["ssh.hosts"] ?? [], target.ids))))
-    ) {
-      this.invalidated = true;
-      if (!this.snapshot.busy) this.clear();
+    if (!target) return;
+    if (pending) this.observedPending = true;
+    // Unknown observation never authorizes editing. Only a definitive
+    // refusal or a changed identity/revision invalidates this exact live operation.
+    if (!this.current() || (!pending && (!writable || policy?.state !== "ready"))) {
+      this.invalidate();
+      return;
     }
+    if (policy?.state !== "ready") return;
+    this.highestRevision = Math.max(this.highestRevision, policy.revision);
+    const ids = policy.resources?.["ssh.hosts"] ?? [];
+    if (
+      policy.revision > target.revision + 1 ||
+      (policy.revision === target.revision && !matching(ids, target.before)) ||
+      (policy.revision === target.revision + 1 && !matching(ids, target.ids)) ||
+      (result?.kind === "verified" &&
+        (policy.revision > result.revision || (policy.revision === result.revision && !matching(ids, target.ids))))
+    )
+      this.invalidate();
   }
 
   result(policy: ToolAccessSnapshot | undefined, writable: boolean): Result | undefined {
     const { target, result } = this.snapshot;
     if (!target || !result || !writable || this.invalidated || !this.current() || policy?.state !== "ready") return;
     if (result.kind === "error") return result;
+    if (this.observedPending && !result.authorityConfirmed) return;
     const ids = policy.resources?.["ssh.hosts"] ?? [];
     if (policy.revision === result.revision && matching(ids, target.ids)) return result;
     // A real direct read verified this revision; the original matching query
@@ -94,6 +104,7 @@ class SelectedHostGrantOperation {
     clearTimeout(this.expiry);
     this.highestRevision = target.revision;
     this.invalidated = false;
+    this.observedPending = false;
     this.publish({ busy: true, clearDraft: false, target });
     const controller = new AbortController();
     let rejectTimeout!: (error: Error) => void;
@@ -145,12 +156,14 @@ class SelectedHostGrantOperation {
       if (!this.current() || this.invalidated || !sameEngine()) return;
       const parsed = ToolAccessSnapshotSchema.safeParse(response.toolAccess);
       const actual = parsed.success && parsed.data.state === "ready" ? parsed.data : null;
+      const authorityConfirmed = response.canManageToolPolicy === true;
       result =
         response.canManageToolPolicy !== false &&
+        (!this.observedPending || authorityConfirmed) &&
         actual &&
         actual.revision === receipt.revision &&
         matching(actual.resources?.["ssh.hosts"] ?? [], target.ids)
-          ? { kind: "verified", revision: receipt.revision }
+          ? { kind: "verified", revision: receipt.revision, authorityConfirmed }
           : { kind: "error", text: notVerified };
     } catch (failure) {
       if (!sameEngine() || !this.current() || this.invalidated) return;

@@ -26,23 +26,36 @@ type Tokens = readonly Token[] | null | undefined;
 export function SshHostGrants({
   policy,
   writable,
+  authorizationPending = false,
   desktop,
   tokens,
 }: {
   policy: ToolAccessSnapshot | undefined;
   writable: boolean;
+  authorizationPending?: boolean;
   desktop: boolean;
   tokens: Tokens;
 }) {
+  const writeAllowed = writable && !authorizationPending;
   return (
     <>
-      <SelectedHosts policy={policy} writable={writable} />
-      {desktop && policy?.state === "ready" && <ManagementGrants policy={policy} writable={writable} tokens={tokens} />}
+      <SelectedHosts policy={policy} writable={writeAllowed} authorizationPending={authorizationPending} />
+      {desktop && policy?.state === "ready" && (
+        <ManagementGrants policy={policy} writable={writeAllowed} tokens={tokens} />
+      )}
     </>
   );
 }
 
-function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | undefined; writable: boolean }) {
+function SelectedHosts({
+  policy,
+  writable,
+  authorizationPending,
+}: {
+  policy: ToolAccessSnapshot | undefined;
+  writable: boolean;
+  authorizationPending: boolean;
+}) {
   const engine = useEngine();
   const query = useQueryClient();
   const title = useId();
@@ -59,7 +72,10 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
       if (mounted.current === engine) mounted.current = null;
     };
   }, [engine]);
-  useLayoutEffect(() => operation.observe(policy, writable), [operation, policy, writable]);
+  useLayoutEffect(
+    () => operation.observe(policy, writable, authorizationPending),
+    [operation, policy, writable, authorizationPending],
+  );
   useEffect(() => setDraft(null), [engine.connectionGeneration]);
   useEffect(() => {
     if (snapshot.clearDraft) setDraft(null);

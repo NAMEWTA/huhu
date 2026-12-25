@@ -27,6 +27,7 @@ import {
   catalogReturn,
   tGateway as g,
   useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useHasCapability,
   useQueryClient,
@@ -77,6 +78,9 @@ export function McpSection({
   const desktop = engine.endpoint.host.kind === "desktop";
   const canConfigure = useHasCapability("gateway.mcp.update");
   const canUpdatePolicy = useHasCapability("gateway.policy.update");
+  // The same discovered-capabilities query already used by both checks.
+  // Observe its readiness, rather than interpreting a missing value as denial.
+  const discovered = useDiscoveredCapabilities();
   const publicHost = useCapability<HostAccessStatus>("host.status");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
@@ -102,6 +106,17 @@ export function McpSection({
   const hostStatus = publicHost.isError ? undefined : publicHost.data;
   const service = mcpAvailability(mcp, hostStatus);
   const canEditVault = !vault.isError && vault.data?.readOnly === false;
+  // Policy changes may reset vault.info before gateway.get has refreshed.
+  // Distinguish incomplete observations from definitive denial; neither is writable.
+  const authorizationPending =
+    !gw.isError &&
+    !vault.isError &&
+    !discovered.isError &&
+    (gw.data === undefined || gw.data.canManageToolPolicy === true) &&
+    (vault.data === undefined || vault.data.readOnly === false) &&
+    (discovered.data === undefined || canUpdatePolicy) &&
+    (gw.data === undefined || vault.data === undefined || discovered.data === undefined);
+
   const canEditMcp = canConfigure && canEditVault && !!mcp;
   const mcpPlugin = caps.isError
     ? undefined
@@ -302,6 +317,7 @@ export function McpSection({
               key={id}
               policy={gw.isError ? undefined : gw.data?.toolAccess}
               writable={canEditVault && canManagePolicy}
+              authorizationPending={authorizationPending}
               desktop={canManagePolicy}
               tokens={
                 keys.isError
