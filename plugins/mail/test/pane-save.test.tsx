@@ -128,6 +128,9 @@ afterEach(async () => {
     container.remove();
     restoreRangeGeometry();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+    restoreMailObservationVisibility?.();
+    restoreMailObservationVisibility = undefined;
   }
 });
 
@@ -144,6 +147,7 @@ async function mount(
     read?: Promise<Response>;
     firstWrite?: Promise<Response>;
     accounts?: MailAccount[];
+    mailbox?: { latest(): unknown; body(): unknown };
     desktop?: boolean;
     keepMailMounted?: boolean;
     activityMail?: boolean;
@@ -160,6 +164,7 @@ async function mount(
   const writes: Partial<Settings["mail"]>[] = [];
   let stored = defaults;
   let settingsReads = 0;
+  const reads = new Map<string, number>();
   let rootSettings: Settings | undefined;
   let draft: Draft | null = null;
   const draftWrites: Array<{ draftId: string; expectedRevision: string | null; draft: Draft }> = [];
@@ -202,6 +207,7 @@ async function mount(
         draft: Draft;
       };
     };
+    reads.set(capability, (reads.get(capability) ?? 0) + 1);
     switch (capability) {
       case "vault.info":
         return options.access ?? ok({ readOnly: false });
@@ -218,6 +224,10 @@ async function mount(
         return ok(stored);
       case "mail.accounts.list":
         return ok({ available: true, accounts: options.accounts ?? [account] });
+      case "mail.messages.latest":
+        return ok(options.mailbox?.latest() ?? { message: null });
+      case "mail.messages.loadBody":
+        return ok(options.mailbox?.body() ?? null);
       case "mail.drafts.save": {
         if (options.failDraftSave?.()) return failedWrite();
         expect(input.expectedRevision).toBe(draft?.revision ?? null);
@@ -326,6 +336,7 @@ async function mount(
     cache: () => cache!,
     storedDraft: () => draft,
     settingsReads: () => settingsReads,
+    reads: (capability: string) => reads.get(capability) ?? 0,
     stored: () => stored,
     rootSettings: () => rootSettings,
     draftWrites,
@@ -334,6 +345,264 @@ async function mount(
     protections,
   };
 }
+
+let restoreMailObservationVisibility: (() => void) | undefined;
+class MailObservationSocket {
+  static instances: MailObservationSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  constructor() {
+    MailObservationSocket.instances.push(this);
+  }
+  sendFrame(frame: Record<string, unknown>) {
+    this.onmessage?.({ data: JSON.stringify(frame) });
+  }
+  open() {
+    this.onopen?.();
+  }
+  close() {
+    this.onclose?.();
+  }
+}
+
+function installMailObservationSocket() {
+  MailObservationSocket.instances = [];
+  vi.stubGlobal("WebSocket", MailObservationSocket);
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  restoreMailObservationVisibility = () => visibility.mockRestore();
+}
+
+it("A21 健康事件流下打开实际邮件搜索六十秒无账号轮询或全工作区时钟渲染，新信事件才读真实结果", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  installMailObservationSocket();
+  {
+    const mail = await mount();
+    const socket = MailObservationSocket.instances[0]!;
+    await act(async () => {
+      socket.sendFrame({ type: "hello", epoch: "mail-clock", seq: 0 });
+      await delay(0);
+    });
+    const search = Array.from(container.querySelectorAll("button")).find(
+      (button) => button.textContent === "搜索邮件",
+    )!;
+    await act(() => search.click());
+    const input = () => container.querySelector<HTMLInputElement>('.hu-mail-search input[role="combobox"]')!;
+    await waitFor(() => expect(input()).toBeTruthy());
+    await act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), "普通邮件");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await waitFor(() => expect(mail.reads("mail.conversations.search")).toBe(1));
+    await waitFor(() =>
+      expect(
+        mail.cache().getQueryState(queryKey(endpoint.vaultId, "mail.accounts.list", { includeMailboxSummary: true }))
+          ?.fetchStatus,
+      ).toBe("idle"),
+    );
+    const count = mail.reads("mail.accounts.list");
+    const searches = mail.reads("mail.conversations.search");
+    const renders = () => vi.mocked(useWorkbenchFeedback).mock.calls.filter(([name]) => name === "mail").length;
+    const before = renders();
+    for (let i = 0; i < 4; i++)
+      await act(async () => {
+        socket.sendFrame({ type: "heartbeat", epoch: "mail-clock", seq: 0, serverNowMs: Date.now() });
+        await vi.advanceTimersByTimeAsync(15_000);
+        await delay(0);
+      });
+    expect(mail.reads("mail.accounts.list")).toBe(count);
+    expect(mail.reads("mail.conversations.search")).toBe(searches);
+    expect(renders()).toBe(before);
+
+    await act(async () => {
+      socket.sendFrame({
+        type: "entity.changed",
+        epoch: "mail-clock",
+        seq: 1,
+        vaultId: endpoint.vaultId,
+        id: "mail-changed",
+        at: new Date().toISOString(),
+        payload: { kind: "mail-message", id: account.accountId, op: "updated" },
+      });
+      await delay(0);
+    });
+    await waitFor(() => expect(mail.reads("mail.accounts.list")).toBe(count + 1));
+    await waitFor(() => expect(mail.reads("mail.conversations.search")).toBe(searches + 1));
+    expect(mail.draftWrites).toHaveLength(0);
+    expect(mail.submits).toHaveLength(0);
+  }
+});
+
+it.each(["cache-event", "history-gap"] as const)(
+  "A21 已读本地正文停放后，%s 清除保留的读取但普通停车不丢选择",
+  async (kind) => {
+    installMailObservationSocket();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private readonly notify: (entries: IntersectionObserverEntry[]) => void) {}
+        observe(target: Element) {
+          this.notify([{ target, isIntersecting: true } as IntersectionObserverEntry]);
+        }
+        disconnect() {}
+      },
+    );
+    const message = {
+      accountId: account.accountId,
+      folder: "INBOX",
+      localMessageId: "cached-ordinary",
+      subject: "普通缓存邮件",
+      transport: "imap",
+      uidValidity: "42",
+      uid: 1,
+      readState: "synced",
+    };
+    let cleared = false;
+    const mailbox = {
+      latest: () => ({ message: cleared ? null : message }),
+      body: () =>
+        cleared
+          ? { state: "needs-refresh" }
+          : {
+              state: "ready",
+              body: { text: "旧缓存正文", attachments: [], untrustedHtml: null },
+              sourceDigest: "fixture-digest",
+            },
+    };
+    const mail = await mount({ mailbox, keepMailMounted: true, activityMail: true });
+    const socket = MailObservationSocket.instances[0]!;
+    await act(async () => {
+      socket.sendFrame({ type: "hello", epoch: "mail-cache", seq: 0 });
+      await delay(0);
+    });
+    const select = container.querySelector<HTMLButtonElement>("[data-mail-account]")!;
+    await act(() => select.click());
+    const latestButton = () =>
+      Array.from(container.querySelectorAll("button")).find((button) => button.textContent === "阅读目录最新邮件")!;
+    await waitFor(() => expect(latestButton()?.disabled).toBe(false));
+    await act(() => latestButton().click());
+    await waitFor(() => expect(container.textContent).toContain("旧缓存正文"));
+    await mail.render(false);
+    await mail.render(true);
+    await waitFor(() => expect(container.textContent).toContain("旧缓存正文"));
+
+    await mail.render(false);
+    const before = mail.reads("mail.messages.loadBody");
+    cleared = true;
+    await act(async () => {
+      socket.sendFrame(
+        kind === "cache-event"
+          ? {
+              type: "entity.changed",
+              epoch: "mail-cache",
+              seq: 1,
+              vaultId: endpoint.vaultId,
+              id: "clear-cache",
+              at: new Date().toISOString(),
+              payload: { kind: "mail-cache", id: "all", op: "updated" },
+            }
+          : {
+              type: "resync",
+              reason: "history-gap",
+              epoch: "mail-cache",
+              seq: 2,
+              vaultId: endpoint.vaultId,
+            },
+      );
+      await delay(0);
+    });
+    expect(mail.reads("mail.messages.loadBody")).toBe(before);
+    expect(
+      mail.cache().getQueryData(
+        queryKey(endpoint.vaultId, "mail.messages.latest", {
+          accountId: account.accountId,
+          folder: "INBOX",
+        }),
+      ),
+    ).toBeUndefined();
+
+    await mail.render(true);
+    expect(container.textContent).not.toContain("旧缓存正文");
+    await waitFor(() => expect(latestButton()?.disabled).toBe(true));
+    expect(mail.reads("mail.messages.loadBody")).toBe(before);
+    expect(mail.draftWrites).toHaveLength(0);
+    expect(mail.submits).toHaveLength(0);
+  },
+);
+
+it("A21 停放事件标记失效，真正断流仅活动页有限复核，恢复和二次停放不遗留轮询", async () => {
+  installMailObservationSocket();
+  const rows = [account];
+  const mail = await mount({ accounts: rows, keepMailMounted: true, activityMail: true });
+  const key = queryKey(endpoint.vaultId, "mail.accounts.list", { includeMailboxSummary: true });
+  const first = MailObservationSocket.instances[0]!;
+  await act(async () => {
+    first.sendFrame({ type: "hello", epoch: "mail-outage", seq: 0 });
+    await delay(0);
+  });
+  await waitFor(() => expect(mail.cache().getQueryState(key)?.fetchStatus).toBe("idle"));
+  await mail.render(false);
+  const parkedCount = mail.reads("mail.accounts.list");
+  rows[0] = { ...account, revision: "new-account-revision" };
+  await act(async () => {
+    first.sendFrame({
+      type: "entity.changed",
+      epoch: "mail-outage",
+      seq: 1,
+      vaultId: endpoint.vaultId,
+      id: "account-change",
+      at: new Date().toISOString(),
+      payload: { kind: "mail-account", id: account.accountId, op: "updated" },
+    });
+    await delay(0);
+  });
+  expect(mail.cache().getQueryState(key)?.isInvalidated).toBe(true);
+  expect(mail.reads("mail.accounts.list")).toBe(parkedCount);
+
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+  const tick = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await act(() => first.close());
+  await tick(30_000);
+  expect(mail.reads("mail.accounts.list")).toBe(parkedCount);
+  const reconnect = MailObservationSocket.instances.at(-1)!;
+  expect(reconnect).not.toBe(first);
+
+  await mail.render(true);
+  await tick(20);
+  expect(mail.reads("mail.accounts.list")).toBeGreaterThan(parkedCount);
+  expect(mail.cache().getQueryData<{ accounts: MailAccount[] }>(key)?.accounts[0]?.revision).toBe(
+    "new-account-revision",
+  );
+  const activeCount = mail.reads("mail.accounts.list");
+  await tick(14_900);
+  expect(mail.reads("mail.accounts.list")).toBe(activeCount);
+  await tick(150);
+  expect(mail.reads("mail.accounts.list")).toBe(activeCount + 1);
+
+  await act(() => reconnect.open());
+  await tick(20);
+  const recoveredCount = mail.reads("mail.accounts.list");
+  await tick(30_000);
+  expect(mail.reads("mail.accounts.list")).toBe(recoveredCount);
+  await act(() => reconnect.close());
+  await mail.render(false);
+  const parkedAgain = mail.reads("mail.accounts.list");
+  await tick(30_000);
+  expect(mail.reads("mail.accounts.list")).toBe(parkedAgain);
+  expect(mail.draftWrites).toHaveLength(0);
+  expect(mail.submits).toHaveLength(0);
+});
 
 it("shows a single account empty state when the Vault has no mailboxes", async () => {
   await mount({ accounts: [], desktop: true });
