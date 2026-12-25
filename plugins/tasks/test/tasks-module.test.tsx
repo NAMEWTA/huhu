@@ -269,7 +269,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 ) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const { MotionProvider } = await import("@huhu/ui");
+const { CrossfadeSwitch, MotionProvider } = await import("@huhu/ui");
 const { TasksModule } = await import("../src/ui/TasksModule.js");
 
 const { bindTaskQuickDraftVault, TaskQuickDraftConnection, taskDraftStorage } =
@@ -317,6 +317,11 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
   vi.setSystemTime(new Date("2026-12-01T23:45:00Z"));
   vi.clearAllMocks();
+  fixture.navigate
+    .mockReset()
+    .mockImplementation((_module: string, _section?: string, entry?: { isCurrent(): boolean; beforeEnter(): void }) => {
+      if (entry?.isCurrent()) entry.beforeEnter();
+    });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const width =
       this.classList.contains("tasks-workspace") || this.classList.contains("hu-master-detail") ? fixture.width : 0;
@@ -862,6 +867,49 @@ test.each(["首页文案.md", "项目/深层/会议 纪要.mdx"])(
     expect(fixture.openPath).toHaveBeenCalledWith(path, true);
   },
 );
+
+test("真实保留面板仅为已接收的笔记打开恢复原任务身份，普通离场仍收起", async () => {
+  const path = "项目/深层/会议 纪要.mdx";
+  fixture.readOnly = true;
+  fixture.tasks = [makeTask("return-note", { body: "[[" + path + "]]" })];
+  const route = (activeKey: "tasks" | "notes") =>
+    act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <CrossfadeSwitch
+            mode="instant"
+            activeKey={activeKey}
+            panes={[
+              { key: "tasks", node: <TasksModule section="" onSection={vi.fn()} onNavigate={fixture.navigate} /> },
+              { key: "notes", node: <div>笔记</div> },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+  const link = () => get("detail-body").querySelector<HTMLButtonElement>("button")!;
+  route("tasks");
+  await click(get("task-open"));
+  await act(async () => {
+    await import("@huhu/editor/rich");
+  });
+  fixture.navigate.mockImplementationOnce(() => {});
+  await click(link());
+  expect(fixture.openPath).not.toHaveBeenCalled();
+  route("notes");
+  route("tasks");
+  expect(get("task-detail")).toBeNull();
+  await click(get("task-open"));
+  await click(link());
+  expect(fixture.openPath).toHaveBeenCalledExactlyOnceWith(path, true);
+  route("notes");
+  expect(get("task-detail")).toBeNull();
+  route("tasks");
+  expect(get("task-detail").dataset["detailTaskId"]).toBe("return-note");
+  route("notes");
+  route("tasks");
+  expect(get("task-detail")).toBeNull();
+});
 
 const folderTree = {
   treeVersion: "t1",
