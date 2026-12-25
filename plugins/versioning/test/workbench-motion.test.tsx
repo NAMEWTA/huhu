@@ -136,9 +136,10 @@ const clickButton = (element: HTMLButtonElement) => act(async () => element.clic
 const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
 const render = (node: ReactNode) =>
   act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
-const fill = (field: HTMLInputElement, value: string) =>
+const fill = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
@@ -299,7 +300,7 @@ test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支或�
   await click("versioning-nav-git");
   await clickButton(button("暂存区"));
   await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
-  const message = container.querySelector<HTMLInputElement>('[aria-label="提交说明"]')!;
+  const message = container.querySelector<HTMLTextAreaElement>('[aria-label="提交说明"]')!;
   await fill(message, "说明");
   await clickButton(button("提交"));
   expect(dialog().textContent).toContain("two.md");
@@ -349,7 +350,7 @@ const approvedCommitResponse = {
   at: "2026-12-25T00:00:00Z",
   subject: "原说明",
 };
-const commitMessage = () => container.querySelector<HTMLInputElement>('[aria-label="提交说明"]')!;
+const commitMessage = () => container.querySelector<HTMLTextAreaElement>('[aria-label="提交说明"]')!;
 const commitNotice = () => container.querySelector('[data-testid="git-commit-receipt"]')?.textContent;
 const commitLookup = { capability: "git.commit.approved", intentKey: "11111111-1111-4111-8111-111111111111" };
 const completedCommitReceipt = () => ({
@@ -362,7 +363,20 @@ test("整组提交展示并传递已核对的原生路径、HEAD/index、原意�
   const { expected, status } = commitApprovedFixture();
   await mount("git/staged");
   await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
-  await fill(commitMessage(), "原说明");
+  const literalMessage = "原说明\n\n第二段正文  ";
+  expect(commitMessage()).toBeInstanceOf(HTMLTextAreaElement);
+  await act(() => commitMessage().focus());
+  expect(document.activeElement).toBe(commitMessage());
+  await act(() => {
+    commitMessage().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  expect(dialog()).toBeNull();
+  expect(call).not.toHaveBeenCalled();
+  await fill(commitMessage(), literalMessage);
+  await clickButton(button("提交"));
+  expect(dialog().querySelector('[data-testid="git-commit-message-review"]')?.textContent).toBe(literalMessage);
+  await clickButton(button("取消", dialog()));
+  expect(commitMessage().value).toBe(literalMessage);
   await clickButton(button("提交"));
   const pin = dialog().querySelector('[data-testid="git-commit-pin"]');
   expect(pin?.textContent).toContain(expected.id);
@@ -387,7 +401,7 @@ test("整组提交展示并传递已核对的原生路径、HEAD/index、原意�
   expect(call).toHaveBeenCalledExactlyOnceWith(
     commitLookup.capability,
     {
-      message: "原说明",
+      message: literalMessage,
       paths: ["old.md", "one.md", "two.md"],
       expected,
     },
@@ -487,7 +501,67 @@ test("原提交确认遇实时只读或未解决冲突不发送批准", async ()
   data.set("git.status", { ...status, files: [{ path: "one.md", index: "U", worktree: "U" }] });
   await mount("git/staged");
   expect(button("提交").disabled).toBe(true);
+  expect(button("全部取消暂存").disabled).toBe(true);
   expect(commitMessage().value).toBe("保留说明");
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(true);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test.each(["DD", "AU", "UD", "UA", "DU", "AA", "UU"] as const)(
+  "Git %s 未合并状态仍可浏览但禁止所有普通索引写入",
+  async (code) => {
+    const { status } = commitApprovedFixture();
+    data.set("git.status", { ...status, files: [{ path: "conflict.md", index: code[0], worktree: code[1] }] });
+    await mount("git/staged");
+    await fill(commitMessage(), "保留冲突前说明");
+    expect(container.querySelector('[data-testid="git-staged"]')?.textContent).toContain("conflict.md");
+    expect(button("提交").disabled).toBe(true);
+    expect(button("全部取消暂存").disabled).toBe(true);
+    expect(button("取消暂存").disabled).toBe(true);
+    await clickButton(button("全部取消暂存"));
+    await clickButton(button("工作区"));
+    expect(container.querySelector('[data-testid="git-change"]')?.textContent).toContain("conflict.md");
+    expect(button("全部暂存").disabled).toBe(true);
+    expect(button("暂存").disabled).toBe(true);
+    await clickButton(button("全部暂存"));
+    expect(call).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["M ", true, false],
+  ["A ", true, false],
+  ["D ", true, false],
+  ["R ", true, false],
+  ["C ", true, false],
+  ["T ", true, false],
+  ["MM", true, true],
+  [" M", false, true],
+  ["??", false, true],
+  ["clean", false, false],
+] as const)("普通Git %s 的暂存区/工作区能力不被冲突门误伤", async (code, hasStaged, hasWorktree) => {
+  const { status } = commitApprovedFixture();
+  data.set("git.status", {
+    ...status,
+    files:
+      code === "clean"
+        ? []
+        : [
+            {
+              path: "ordinary.md",
+              index: code[0],
+              worktree: code[1],
+              ...(code === "R " || code === "C " ? { from: "before.md" } : {}),
+            },
+          ],
+  });
+  await mount("git/staged");
+  await fill(commitMessage(), "普通说明");
+  expect(button("提交").disabled).toBe(!hasStaged);
+  expect(button("全部取消暂存").disabled).toBe(!hasStaged);
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(!hasWorktree);
   expect(call).not.toHaveBeenCalled();
 });
 
