@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "8d0b14eb3ec74618284ad97f96ddf0944c6f4d079b94fe7e0c00a890c3ac8bb1",
+      "sha256": "51f868ae24480529011cf9ad12525d304d95c89340700922b88888bcc2f12755",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "5067b12160749a2fd7fb9a1c26470f7a32ef4978d7baeb254f0b74aace77543e",
+      "sha256": "f5c8f95aaba0a86ad33c3e59d8593a2a15ce9440bc22f2672318be1c14f656f9",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
@@ -845,7 +845,7 @@
       "target": "app/src/components/PropertyPanel.tsx",
       "upstream": "packages/app/src/components/PropertyPanel.tsx",
       "blob": "3fa97714cb55d3f52319132e5433ce9dd61cf013",
-      "sha256": "1fb685f6cf8104b71301fa7c9e31e48daf29e2197014c83aad4ce7e390e84f4d",
+      "sha256": "79d3995a0c87b696e4cd8dc575a729bb3608c82230d12ed96fdb559d974a966c",
       "method": "patch",
       "description": "PATCHES.md:594 - `app/src/components/PropertyPanel.tsx`：按存在的 YAML 键渲染，包括宿主指定的只读属性。新增按钮接受宿主标签，无属性时显示独立的新增按钮。"
     },
@@ -2229,7 +2229,7 @@
       "target": "app/src/editor/TiptapEditor.tsx",
       "upstream": "packages/app/src/editor/TiptapEditor.tsx",
       "blob": "dc5884c87bff1042f17c535856abaecb5dd61a1a",
-      "sha256": "0f7c670e9074b75a62114df597c1e1bd08bed1c98f32790484310bc6b152fd70",
+      "sha256": "4e309973d8590617a69844f022cd3a59b52840c5cb867b2e085dc3cd5dda297f",
       "method": "patch",
       "description": "PATCHES.md:323 - P-F09-07 `app/src/editor/TiptapEditor.tsx`：本地扩展 Tiptap Placeholder，只有严格处于非空顶层文本块内部的单光标能直接返回空装饰。其他情况调用上游插件。"
     },
@@ -2293,8 +2293,9 @@
       "target": "app/src/editor/apply-lint-fix.ts",
       "upstream": "packages/app/src/editor/apply-lint-fix.ts",
       "blob": "b30313bf9a792d81dfb3cb6a026ef47f54f7f1f6",
-      "sha256": "2d0831bad34cd6faf7c40836592f89e3074df4b055d07d05b7a0dd1bb1d4a408",
-      "method": "copy"
+      "sha256": "dd5a09b53a8e1ffa7eed41180468eee9604a64c5c29251d362d4d1f04732effe",
+      "method": "patch",
+      "description": "PATCHES.md:753 - `app/src/editor/apply-lint-fix.ts`"
     },
     {
       "target": "app/src/editor/ask-composer-inset.ts",
@@ -2494,8 +2495,9 @@
       "target": "app/src/editor/bubble-menu/ViewInSourceBubbleButton.tsx",
       "upstream": "packages/app/src/editor/bubble-menu/ViewInSourceBubbleButton.tsx",
       "blob": "3a43984773b6e3bb85a8b43a4c4b1420cb8b5c7e",
-      "sha256": "cc1a690ecee4c9378807b8221472488f08662cae260af31de63bde799c310ef6",
-      "method": "copy"
+      "sha256": "380f84e87d6087dd681283eed2a91557511df61ad02dd41eb3fa025da70ab539",
+      "method": "patch",
+      "description": "PATCHES.md:754 - `app/src/editor/bubble-menu/ViewInSourceBubbleButton.tsx`"
     },
     {
       "target": "app/src/editor/bubble-menu/bubble-menu-key.ts",
@@ -2717,7 +2719,7 @@
       "target": "app/src/editor/clipboard/index.ts",
       "upstream": "packages/app/src/editor/clipboard/index.ts",
       "blob": "dcf06d9a7631c8599cdc69d8c66a89259f314c9e",
-      "sha256": "5257a82114c1d141cb6e6c61e054657c8c784da4dc20170ae697cb0c07bc079b",
+      "sha256": "df56f51cb81482d177094ece60fbfbcda6361ad8c9de496ebd28ee48422ca297",
       "method": "patch",
       "description": "PATCHES.md:672 - `app/src/editor/TiptapEditor.tsx`、`app/src/editor/clipboard/index.ts`、`app/src/editor/clipboard/wysiwyg.ts`：剪贴板初始化复用既有 Markdown 转换器。每个挂载的编辑器单独创建绑定自身视图的 HTML 序列化器。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。"
     },
@@ -2806,6 +2808,14 @@
       "blob": "28da4659f4410d68619e69bf18d0131db4866a6e",
       "sha256": "d1f6dd9336ca5ebf06de7c15c7d1b979693270249f479f6cb15b81bd69ac6191",
       "method": "copy"
+    },
+    {
+      "target": "app/src/editor/clipboard/rich.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "60f1708f6ad68e34f11a43d7aead2295e708e9a796932641782aff9ec8ad7393",
+      "method": "local",
+      "description": "PATCHES.md:756 - `app/src/editor/clipboard/rich.ts`"
     },
     {
       "target": "app/src/editor/clipboard/serialize.container-descriptor-boundary.test.ts",
@@ -2948,8 +2958,9 @@
       "target": "app/src/editor/components/CodeMirrorPropInput.tsx",
       "upstream": "packages/app/src/editor/components/CodeMirrorPropInput.tsx",
       "blob": "78520079d5a68957ffba9e12db21f1b33e5029c1",
-      "sha256": "c9ad570384cf1d900b1d4adcfe98e479ec3ba6c7cc3d75b24c0ae1bd2cac174a",
-      "method": "copy"
+      "sha256": "725f022c5d07a4ffec44de2fe4ecf9a898774ed47a7b36c7fc2fa0f53e31c9c5",
+      "method": "patch",
+      "description": "PATCHES.md:757 - `app/src/editor/components/CodeMirrorPropInput.tsx`"
     },
     {
       "target": "app/src/editor/components/CodePreviewEditModal.dom.test.tsx",
@@ -3570,7 +3581,7 @@
       "target": "app/src/editor/extensions/CodeBlockView.tsx",
       "upstream": "packages/app/src/editor/extensions/CodeBlockView.tsx",
       "blob": "04aa276aad80ce66875b7adf3f3e0409a6fb6c64",
-      "sha256": "1c3c68f26b9a9d71fee02bfded16945d24889aab487feb69fbf46aaad3481c9f",
+      "sha256": "8268614cd9142b1c0401ed46bd96fbab643ecbe8fd4d5fdebf6fa87bafcf26c5",
       "method": "patch",
       "description": "PATCHES.md:46 - `app/src/editor/extensions/CodeBlockView.tsx`：用当前预览 iframe 的指针消息显示浮动工具栏，保持重开后可点击预览开关。"
     },
@@ -3644,7 +3655,7 @@
       "target": "app/src/editor/extensions/JsxComponentView.tsx",
       "upstream": "packages/app/src/editor/extensions/JsxComponentView.tsx",
       "blob": "bc5c6f5d430c1db7f5cd1e44a1bf8732843a9157",
-      "sha256": "2c2ca8ecff746ba61f9c21853d55eec80adc2a7ebc9e6c5fef1a66048c869641",
+      "sha256": "63d98bfe67752f137eb54841df0031177b3da1edd15100cc4f1218a8e76ecbf5",
       "method": "patch",
       "description": "PATCHES.md:97 - `app/src/editor/registry/block-labels.ts`、`app/src/editor/registry/resolve-descriptor-placeholder.ts`、`app/src/editor/extensions/JsxComponentView.tsx`、`app/src/editor/components/PropPanel.tsx`：共用已登记的块标题、属性名称和占位消息；只翻译展示，保留 JSX 标识和属性键。"
     },
@@ -3660,7 +3671,7 @@
       "target": "app/src/editor/extensions/JsxInlineView.tsx",
       "upstream": "packages/app/src/editor/extensions/JsxInlineView.tsx",
       "blob": "f44eb30f07f0b5194ae2acf471325e9de1927156",
-      "sha256": "943871f6b0a17d4720b7be499b41e1a30e0176e1b75c96d22993cff8d12bf3b0",
+      "sha256": "26dc8ae9d7cb68825dfec74035daf2f1abbf204c3c57e3c7e3d30d6e5861f82a",
       "method": "patch",
       "description": "PATCHES.md:739 - 接入：`app/src/editor/extensions/JsxComponentView.tsx`、`app/src/editor/extensions/JsxInlineView.tsx`、`app/src/editor/extensions/MathInlineView.tsx`。保留原字段、Radix 退出与选择、原 LaTeX CodeMirror 和其他语言能力；不改变默认渲染、用户笔记或桌面/Web 的正式初用验收口径。"
     },
@@ -3704,8 +3715,17 @@
       "target": "app/src/editor/extensions/RawMdxFallbackCMView.tsx",
       "upstream": "packages/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
       "blob": "39e79496c0f46cf1139be4db25fe65cd691961e6",
-      "sha256": "766056d11440af0b851c6386b6af244c2dea2066f220532ec0cff26b4c19f722",
-      "method": "copy"
+      "sha256": "b24d2110f4dec61468dbd72b0d72fdeb4b3f8fc4197e2ca3363b471afa49d482",
+      "method": "patch",
+      "description": "PATCHES.md:761 - `app/src/editor/extensions/RawMdxFallbackCMView.tsx`"
+    },
+    {
+      "target": "app/src/editor/extensions/RawMdxFallbackFrame.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "baeac45b98ecdb05e001443667cbc25af12b8517bf59092749949e79fe3689c3",
+      "method": "local",
+      "description": "PATCHES.md:762 - `app/src/editor/extensions/RawMdxFallbackFrame.tsx`"
     },
     {
       "target": "app/src/editor/extensions/WikiLinkEmbedImageView.dom.test.tsx",
@@ -3909,8 +3929,9 @@
       "target": "app/src/editor/extensions/drag-handle.ts",
       "upstream": "packages/app/src/editor/extensions/drag-handle.ts",
       "blob": "da5aa359345fa08c65aea7cc56243a3070e01547",
-      "sha256": "2013e83ce5762c5b17bf339f6eb43637d65cd4f30fc2eb4e8c536f3161ad3190",
-      "method": "copy"
+      "sha256": "fb8c4f569e007dec500a10f58363505131d99a1e8d1b0f74f89391d6b6d413df",
+      "method": "patch",
+      "description": "PATCHES.md:763 - `app/src/editor/extensions/drag-handle.ts`"
     },
     {
       "target": "app/src/editor/extensions/editor-mode-context.ts",
@@ -4256,8 +4277,9 @@
       "target": "app/src/editor/extensions/raw-mdx-fallback.ts",
       "upstream": "packages/app/src/editor/extensions/raw-mdx-fallback.ts",
       "blob": "7d4d4731e37ffd9e520864b28b751108445f3918",
-      "sha256": "10a1eec11b3929b5a59912701f549bb6594c7f3b2eb022acd140be9ad7f983c9",
-      "method": "copy"
+      "sha256": "2eaffcb888388c73405ac741752d5b0d93a8ae61eb301f4a3b7919c908cfcd31",
+      "method": "patch",
+      "description": "PATCHES.md:764 - `app/src/editor/extensions/raw-mdx-fallback.ts`"
     },
     {
       "target": "app/src/editor/extensions/raw-mdx-nav-event.ts",
@@ -4272,6 +4294,46 @@
       "blob": "cccc6855d2a3a96e10c526a67c1ae164658db314",
       "sha256": "0cdb18cf77267a7aca43831f419c4db3565afcd620abca055fd3b1e3a4414d6b",
       "method": "copy"
+    },
+    {
+      "target": "app/src/editor/extensions/raw-mdx-text-change.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "c32206bb509139973a7cab7c27aee3cdd8679557a73a70d523267b2d3d62ae4a",
+      "method": "local",
+      "description": "PATCHES.md:765 - `app/src/editor/extensions/raw-mdx-text-change.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/raw-mdx-view-commands.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "e8d10b47bc9937fa8f0bb3ff0cf62444ee8fe768706c17973f12bb56e37cd6f2",
+      "method": "local",
+      "description": "PATCHES.md:766 - `app/src/editor/extensions/raw-mdx-view-commands.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "f6bbee48c4c4d2a8d5aa86c56d849ddf992a2dad842e7f52aa8e5fbcc8c39252",
+      "method": "local",
+      "description": "PATCHES.md:767 - `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`"
+    },
+    {
+      "target": "app/src/editor/extensions/raw-mdx-view-owner.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "eb8fa27a1fa799e3c5d2b8230df2200c5cbeb3b462e1f8afb6e7e0d11fe88d4b",
+      "method": "local",
+      "description": "PATCHES.md:768 - `app/src/editor/extensions/raw-mdx-view-owner.tsx`"
+    },
+    {
+      "target": "app/src/editor/extensions/raw-mdx-view-runtime.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "08a204389ae8e60497157ca8e0567dc85f2676b9516626ab98cba680dfcfc106",
+      "method": "local",
+      "description": "PATCHES.md:769 - `app/src/editor/extensions/raw-mdx-view-runtime.ts`"
     },
     {
       "target": "app/src/editor/extensions/selection-state-plugin.test.ts",
@@ -4458,8 +4520,9 @@
       "target": "app/src/editor/extensions/table-insert-controls.ts",
       "upstream": "packages/app/src/editor/extensions/table-insert-controls.ts",
       "blob": "43c0cdbb3762d885be7596547bd0ced2eabc7b38",
-      "sha256": "099ada237e099cbb3824ca90f8e38ef43010db1e245fc4be19a8b3bafc15d408",
-      "method": "copy"
+      "sha256": "4fa0310912f2db04e6d5db5010a154581e0bdc55e962b13e1f484aaddaa4172d",
+      "method": "patch",
+      "description": "PATCHES.md:770 - `app/src/editor/extensions/table-insert-controls.ts`"
     },
     {
       "target": "app/src/editor/extensions/table-row-enter.test.ts",
@@ -4495,8 +4558,9 @@
       "target": "app/src/editor/extensions/trailing-affordance.ts",
       "upstream": "packages/app/src/editor/extensions/trailing-affordance.ts",
       "blob": "d62e383e05b93f85ce1305abe3926f0aa9613b9a",
-      "sha256": "80af38111268579d418b1e5c162fb4833c87b92f67f45792f78a508a5b088bbc",
-      "method": "copy"
+      "sha256": "3fe89e086da693b942cad6ea11b73a8314e0ba6c4f6215c64b12b89a03246f7f",
+      "method": "patch",
+      "description": "PATCHES.md:771 - `app/src/editor/extensions/trailing-affordance.ts`"
     },
     {
       "target": "app/src/editor/extensions/use-headings.ts",
@@ -4975,6 +5039,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/mode-switch-anchor.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "9b6e9e667fdfa72d2204e395a85691bbad9075bd0cdb5c9a4950d88ed4ed71b3",
+      "method": "local",
+      "description": "PATCHES.md:772 - `app/src/editor/mode-switch-anchor.ts`"
+    },
+    {
       "target": "app/src/editor/mode-switch-landing.test.ts",
       "upstream": "packages/app/src/editor/mode-switch-landing.test.ts",
       "blob": "6ad78764b3986623a2fb4f2fcab4f78e48890c70",
@@ -4985,8 +5057,9 @@
       "target": "app/src/editor/mode-switch-landing.ts",
       "upstream": "packages/app/src/editor/mode-switch-landing.ts",
       "blob": "65400654cd03e49e1cedcfa00e05225ef331c4b2",
-      "sha256": "c7739c4890e7fb92991b7a9f705390f51e24328b9bc2e602354f3a96d497b54b",
-      "method": "copy"
+      "sha256": "a8d721e109f8c1e54ed3d5472e0090d8e88d81506e0fee4b3eb348b512ccfd16",
+      "method": "patch",
+      "description": "PATCHES.md:773 - `app/src/editor/mode-switch-landing.ts`"
     },
     {
       "target": "app/src/editor/mode-switch-position-resolver.ts",
@@ -5166,6 +5239,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/preview-tab-intent.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "12b7336bd57b87bd27bb6df1be5d5efaaf97d8b72df9a732b4544a631dcf0313",
+      "method": "local",
+      "description": "PATCHES.md:774 - `app/src/editor/preview-tab-intent.ts`"
+    },
+    {
       "target": "app/src/editor/preview-tab-promotion.test.ts",
       "upstream": "packages/app/src/editor/preview-tab-promotion.test.ts",
       "blob": "03587c04ff1d2f0915709408763cf20a80fc6cec",
@@ -5176,8 +5257,9 @@
       "target": "app/src/editor/preview-tab-promotion.ts",
       "upstream": "packages/app/src/editor/preview-tab-promotion.ts",
       "blob": "375644490b31bc40ff7c2c8d3f0f841608f34934",
-      "sha256": "8278f4b8580ca6613494e0934ad946d0494c7125f543b19a3c1c75e47f1d067f",
-      "method": "copy"
+      "sha256": "0072a2a08f9ccfdca8adbd6a2d07eb5e3c586a6bd44c66363bc82f0f6ff9d9e6",
+      "method": "patch",
+      "description": "PATCHES.md:775 - `app/src/editor/preview-tab-promotion.ts`"
     },
     {
       "target": "app/src/editor/registry/block-labels.ts",
@@ -7385,7 +7467,7 @@
       "target": "app/src/locales/en/messages.po",
       "upstream": "packages/app/src/locales/en/messages.po",
       "blob": "7e3974ca12795cc5cd9690eb4902095333bf74b5",
-      "sha256": "fa34d6088816ce2bd19edb9c23a393a051bed7db739ca8c7b017111a15743b46",
+      "sha256": "84a541ebaee005634bd884c60772b0a5f4ce23ea1fde2d9918f11dda131e66eb",
       "method": "patch",
       "description": "PATCHES.md:25 - P-S4-07 `app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`：新增上面补丁用到的 9 条消息（`zh-Hans` 译文）。"
     },
@@ -7393,7 +7475,7 @@
       "target": "app/src/locales/zh-Hans/messages.po",
       "upstream": "packages/app/src/locales/zh-Hans/messages.po",
       "blob": "e3ce9c9ab58688885c95ebbf973354413f654604",
-      "sha256": "f65b72b7d2550e00710911e3b8ddf2af1f18b6d19bd548458f668380f178fbe3",
+      "sha256": "5e202195359180915ca084e1f6612f9c4dd44d3f8c5afb93604b439ef7a4cb62",
       "method": "patch",
       "description": "PATCHES.md:25 - P-S4-07 `app/src/locales/en/messages.po`、`app/src/locales/zh-Hans/messages.po`：新增上面补丁用到的 9 条消息（`zh-Hans` 译文）。"
     },
