@@ -262,7 +262,7 @@
 - `app/src/components/emoji-picker.tsx`：按编辑器语言加载离线表情名称和分类，中文数据保留英文搜索别名。依赖是现有 Frimousse 0.3.0，数据钉在其上游开发包版本 emojibase-data 16.0.2。
 - Frimousse 直接取同源 JSON，桌面与浏览器验证入口由 `packages/editor/build/offline-emoji.mjs` 提供固定离线数据，中文继续保留英文搜索别名。
 - `app/src/editor/components/image-target-existence.ts` 将桌面笔记索引之外的图片交给已有 Vault 媒体协议判定，避免将存在的相对路径图片标记为丢失。
-- `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为。
+- `app/src/editor/components/EmojiInsertPopover.tsx`：允许按编辑区限制事件归属，Radix 关闭时沿用选中或取消分支各自的焦点行为；真实打开表情弹层时才请求共享选择器实现，文档销毁或归属变更立即撤销，迟到模块不得选中或抢回焦点。
 - `app/src/editor/components/EmojiInsertPopover.dom.test.tsx`：原样迁入上游组件测试。
 
 ### Task05 本地编辑器右键与模板导入
@@ -346,7 +346,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/TimelinePanel.tsx`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/file-tree-listing-transport.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/components/handoff/useInstalledAgents.ts`：通过 OK 的局部请求入口访问宿主路由。
-- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。
+- `app/src/editor/SourceEditor.tsx`：源码与富文本使用相同的文档撤销管理器。 完整源码编辑器的真实资源入口独立引入查找面板样式，保留原搜索、焦点与撤销生命周期。
 - `app/src/editor/image-upload/index.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/image-upload/upload-file.ts`：通过 OK 的局部请求入口访问宿主路由。
 - `app/src/editor/link-preview/external-link-preview.ts`：通过 OK 的局部请求入口访问宿主路由。
@@ -800,3 +800,24 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/extensions/wiki-link.ts`
 - `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`
 - `app/src/editor/plugins/wiki-link-source.ts`
+
+## 工作台 A14：完整源码模式的专属查找样式
+
+- `app/src/cmd-f.css`：只由实际 SourceEditor 模块引入，保留原选择器与 vendor.ok-rules 层。三处原 @apply 按实际生成的原声明改为直接引用共享主题变量，不新增局部默认值；共享全局样式由原生成器不再提前导入本表，不改变首次可编辑、搜索、取消或真实激活行为。
+
+## 工作台 A14：表情选择器只随显式打开装入
+
+富文本斜杠菜单和页面属性图标共用同一份按需选择器资源。同步打开事件、插入位置、离线数据及两种语种保持原样；关闭、文档销毁、失败后的重试及选择仍由各真实弹层所有者处理。
+
+- `app/src/components/PageHeaderWidgets.tsx`
+- `app/src/components/emoji-picker-demand.tsx`
+- `app/src/components/emoji-picker-demand-lifecycle.dom.test.tsx`
+- `app/src/components/emoji-picker-owner-demand.dom.test.tsx`
+- `app/src/components/emoji-picker-page-owner-pending.dom.test.tsx`
+
+## R26 — 显式外部代理配置对话框的需求所有权
+
+- `app/src/components/settings/agent-connection-dialog-model.ts`：原连接视图构造、行配对和精确保存 intent 的纯模型移出 UI；保留原文件已有导出，原模型逻辑不变。
+- `app/src/components/settings/AgentConnectionDialogs.tsx`：原配置与移除对话框、保存校验、共享安装冲突和焦点行为保留，只改纯模型 import/export。
+- `app/src/components/handoff/ExternalHandoffGate.tsx`：初始文件树不静态载入配置 UI；只有真实用户 handoff 读取且确认未连接的 setup 状态才触发模块。加载中可取消，失败显式重试，过期请求不能重开，已知未连接不因加载失败/延迟变成 readiness bypass；复用原 OK 作用域 portal 和现有双语标签。
+- `app/src/components/handoff/ExternalHandoffGate.owner.dom.test.tsx`：宿主域实际 import AST、真实 registry 连接快照、实际配置对话框和可控资源等待/失败、取消、替代、卸载、焦点和真实原保存/派遣边界。

@@ -1,3 +1,4 @@
+import '../cmd-f.css';
 import { indentWithTab } from '@codemirror/commands';
 import { search } from '@codemirror/search';
 import { Compartment, EditorSelection, EditorState, StateEffect } from '@codemirror/state';

@@ -5,7 +5,6 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "react-medium-image-zoom/dist/styles.css" layer(vendor.ok-rules);
-@import "../vendor/open-knowledge/app/src/cmd-f.css" layer(vendor.ok-rules);
 @plugin "tailwind-scrollbar";
 
 /* react-medium-image-zoom hardcodes rgba(255,255,255,1) for the visible
