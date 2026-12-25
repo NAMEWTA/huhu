@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import type { HuhuEvent } from "@huhu/contracts";
+import type { useQueryClient } from "@huhu/workbench";
+import type { GitStatus } from "../src/ui/versioning-location.js";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { observedReviewLines } from "../../../packages/ui/test/review-line-spy.js";
 import { act, type ReactNode } from "react";
@@ -33,14 +36,25 @@ const call = vi.hoisted(() =>
 const readOperation = vi.hoisted(() =>
   vi.fn<(_lookup: { capability: string; intentKey: string }, _signal?: AbortSignal) => Promise<unknown>>(),
 );
-const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: number) => ({
-  vaultId,
-  connectionGeneration,
-  call,
-  readOperation,
-  endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
-  onSessionObservation: () => () => {},
-}));
+const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: number) => {
+  const observers = new Set<(event?: HuhuEvent) => void>();
+  return {
+    vaultId,
+    connectionGeneration,
+    call,
+    readOperation,
+    endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
+    onSessionObservation: (observe: (event?: HuhuEvent) => void) => {
+      observers.add(observe);
+      return () => { observers.delete(observe); };
+    },
+    observeSession: (event?: HuhuEvent) => {
+      for (const observe of Array.from(observers)) observe(event);
+    },
+  };
+});
+const reviewFixture = vi.hoisted(() => ({ client: null as ReturnType<typeof useQueryClient> | null }));
+const queryKey = vi.hoisted(() => (vault: string, name: string) => reviewFixture.client ? [vault, name, {}] : [name]);
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -64,13 +78,23 @@ vi.mock("@huhu/workbench", () => ({
   verifySession: async () => "same",
   createPlanIntentId,
   host: () => ({}),
-  queryKey: (_vault: string, name: string) => [name],
+  queryKey,
   requestOpenPath,
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
-  useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
+  useQueryClient: () => reviewFixture.client ?? ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
     const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
+    const live = reviewFixture.client?.getQueryState(queryKey(connection.engine.vaultId, name));
+    if (live && (name === "git.status" || name === "vault.info" || name === "sync.status"))
+      return {
+        data: live.data,
+        isSuccess: live.status === "success",
+        isError: live.status === "error",
+        isFetching: live.fetchStatus === "fetching",
+        isPaused: live.fetchStatus === "paused",
+        refetch: refetchGitStatus,
+      };
     const raw = data.get(`${fixtureName}:${input?.entryId ?? input?.path}`) ?? data.get(fixtureName);
     const value =
       name === "history.timelinePage" && Array.isArray(raw)
@@ -91,6 +115,7 @@ vi.mock("@huhu/workbench", () => ({
 
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
+let disposeReviewFixture: (() => void) | undefined;
 
 beforeEach(() => {
   data.clear();
@@ -125,6 +150,9 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(() => root.unmount());
+  disposeReviewFixture?.();
+  disposeReviewFixture = undefined;
+  reviewFixture.client = null;
   container.remove();
   vi.unstubAllGlobals();
 });
@@ -375,40 +403,76 @@ const completedCommitReceipt = () => ({
   state: "completed",
   result: { ok: true, data: approvedCommitResponse, opId: "22222222-2222-4222-8222-222222222222" },
 });
-test("已核对暂存的普通刷新期间，提交按钮仍可聚焦但不能提交旧基线", async () => {
+type QueryClient = ReturnType<typeof useQueryClient>;
+// Resolve the actual dependency owned by Workbench, not a second test-only
+// copy of TanStack. Real QueryObserver, QueryCache and Query promises exercise
+// the exact lifecycle; only the synthetic Git result is deferred by the test.
+const { QueryClient: RealQueryClient, QueryObserver } = createRequire(
+  new FileURL("../../../packages/workbench/package.json", import.meta.url),
+)("@tanstack/react-query") as {
+  QueryClient: new (options: { defaultOptions: { queries: { retry: false; gcTime: number } } }) => QueryClient;
+  QueryObserver: new (client: QueryClient, options: {
+    queryKey: readonly unknown[];
+    queryFn: () => Promise<GitStatus>;
+    enabled: false;
+  }) => { refetch(): Promise<unknown>; destroy(): void };
+};
+
+async function beginCommitRead() {
   const { expected, status } = commitApprovedFixture();
+  const client = new RealQueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  reviewFixture.client = client;
+  const key = queryKey(connection.engine.vaultId, "git.status");
+  const vaultKey = queryKey(connection.engine.vaultId, "vault.info");
+  client.setQueryData(key, status);
+  client.setQueryData(vaultKey, { readOnly: false });
+  const read = deferred<GitStatus>();
+  const queryFn = vi.fn(() => read.promise);
+  const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: false });
+  disposeReviewFixture = () => { observer.destroy(); client.clear(); };
   await mount("git/staged");
   await fill(commitMessage(), "保留普通提交说明");
-  await act(() => commitMessage().focus());
-  expect(document.activeElement).toBe(commitMessage());
-  fetchingReads.add("git.status");
+  const reading = observer.refetch();
+  const query = client.getQueryCache().find<GitStatus>({ queryKey: key, exact: true });
+  expect(query?.state.fetchStatus).toBe("fetching");
+  expect(query?.promise).toBeDefined();
+  const initialCount = query?.state.dataUpdateCount;
   await mount("git/staged");
   const submit = button("提交");
-  // jsdom 不模拟真实 Tab 顺序；这里直接验证原生按钮的可聚焦性及表单约束。
-  expect(submit.disabled).toBe(false);
-  expect(submit.getAttribute("aria-disabled")).toBe("true");
-  expect(submit.getAttribute("aria-busy")).toBe("true");
-  expect(container.textContent).toContain("正在重新核对暂存基线");
   await act(() => submit.focus());
   expect(document.activeElement).toBe(submit);
-  await clickButton(submit);
-  await act(() => {
-    submit.form!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  });
+  const finish = async (next: GitStatus = status) => {
+    await act(async () => { read.resolve(next); await reading; });
+  };
+  return { expected, status, client, key, vaultKey, query, initialCount, queryFn, read, reading, submit, finish };
+}
+
+const noCommit = () => {
   expect(dialog()).toBeNull();
   expect(createPlanIntentId).not.toHaveBeenCalled();
   expect(call).not.toHaveBeenCalled();
+};
 
-  // 真实读取完成前没有挂起的批准，也不自动打开确认。
+test("已核对暂存的普通刷新期间，提交按钮仍可聚焦但不能提交旧基线", async () => {
+  const { expected, status, submit, queryFn, finish } = await beginCommitRead();
+  // jsdom 不模拟真实 Tab 顺序；这里直接验证原生按钮的可聚焦性及表单约束。
+  expect(submit.disabled).toBe(false);
+  expect(submit.getAttribute("aria-disabled")).toBeNull();
+  expect(submit.getAttribute("aria-busy")).toBe("true");
+  expect(container.textContent).toContain("此时提交仅请求打开确认窗口，不会执行 Git");
+  await clickButton(submit);
+  noCommit();
+  expect(queryFn).toHaveBeenCalledTimes(1);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+
+  // 读取返回另一个 index：第一次意图必须失效，不自动打开新基线。
   const refreshed = { ...expected, index: "9".repeat(64) };
-  data.set("git.status", { ...status, workbenchRepository: refreshed });
-  fetchingReads.delete("git.status");
+  await finish({ ...status, workbenchRepository: refreshed });
   await mount("git/staged");
   expect(button("提交")).toBe(submit);
   expect(document.activeElement).toBe(submit);
   expect(submit.disabled).toBe(false);
-  expect(submit.getAttribute("aria-disabled")).toBeNull();
-  expect(dialog()).toBeNull();
+  noCommit();
   await clickButton(submit);
   expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).toContain(refreshed.index);
   expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).not.toContain(expected.index);
@@ -416,6 +480,205 @@ test("已核对暂存的普通刷新期间，提交按钮仍可聚焦但不能�
   await clickButton(button("取消", dialog()));
   expect(commitMessage().value).toBe("保留普通提交说明");
   expect(call).not.toHaveBeenCalled();
+});
+
+test("一次明显的提交动作只等待同一真实读取，成功核对原暂存后打开一次原确认，不执行 Git", async () => {
+  const { expected, key, client, query, initialCount, queryFn, submit, finish } = await beginCommitRead();
+  expect(initialCount).toBe(1);
+  const observed = query?.promise;
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口，不会执行 Git");
+  expect(client.getQueryCache().find({ queryKey: key, exact: true })).toBe(query);
+  expect(query?.promise).toBe(observed);
+  await clickButton(submit);
+  noCommit();
+  expect(queryFn).toHaveBeenCalledTimes(1);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  await finish();
+  expect(query?.state.dataUpdateCount).toBe(2);
+  expect(query?.state.fetchStatus).toBe("idle");
+  expect(dialog().querySelector('[data-testid="git-commit-pin"]')?.textContent).toContain(expected.index);
+  expect(dialog().querySelector('[data-testid="git-commit-message-review"]')?.textContent).toBe("保留普通提交说明");
+  expect(dialog().textContent).toContain("old.md");
+  expect(dialog().textContent).toContain("one.md");
+  expect(dialog().textContent).toContain("two.md");
+  expect(createPlanIntentId).toHaveBeenCalledTimes(1);
+  expect(queryFn).toHaveBeenCalledTimes(1);
+  expect(call).not.toHaveBeenCalled();
+  await clickButton(button("取消", dialog()));
+  expect(document.activeElement).toBe(submit);
+  expect(commitMessage().value).toBe("保留普通提交说明");
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("等待核对期间读到不同暂存版本，即使随后恢复原字节也不续接旧意图", async () => {
+  const { expected, status, client, key, submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(() => {
+    client.setQueryData(key, { ...status, workbenchRepository: { ...expected, index: "9".repeat(64) } });
+  });
+  await finish(status);
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("等待核对期间明确失去写权限，再获得权限也不能自动打开旧确认", async () => {
+  const { client, vaultKey, submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(() => {
+    client.setQueryData(vaultKey, { readOnly: true });
+    client.setQueryData(vaultKey, { readOnly: false });
+  });
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("等待核对期间编辑说明，原读取仍能完成却不能代替新用户意图", async () => {
+  const { submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await fill(commitMessage(), "新说明");
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("新说明");
+});
+
+test("客户端普通查询暂停时不能续接或提交缓存中的旧暂存，即使随后同一读取成功", async () => {
+  const { submit, query, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(() => { query?.setState({ fetchStatus: "paused" }); });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  noCommit();
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("读取过程中触发另一轮失效，不把先前读取的成功当成新一轮核对", async () => {
+  const { submit, client, key, finish, queryFn } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(async () => { await client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" }); });
+  await finish();
+  noCommit();
+  expect(queryFn).toHaveBeenCalledTimes(1);
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("在途核对明确取消后不自动打开确认或要求第二次取消", async () => {
+  const { submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  await clickButton(button("取消核对"));
+  expect(container.textContent).not.toContain("已请求打开确认窗口");
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("离开暂存页面又返回，原读取回执不能打开已退出的确认意图", async () => {
+  const { submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await clickButton(button("工作区"));
+  await clickButton(button("暂存区"));
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("引擎会话连续性重置后，迟到的同一读取不能续接旧确认", async () => {
+  const { submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(() => connection.engine.observeSession());
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("查询被取消后即使保留原缓存，也不能把恢复的缓存当成本次真实核对", async () => {
+  const { submit, client, key, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(async () => client.cancelQueries({ queryKey: key, exact: true }));
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("读取失败不恢复旧核对，原说明保持可再次核对", async () => {
+  const { submit, read, reading, client, key, status, queryFn } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(async () => { read.reject(new Error("普通查询失败")); await reading; });
+  noCommit();
+  // A later independent, successful real read can restore the page, not the old intent.
+  queryFn.mockResolvedValueOnce(status);
+  await act(async () => { await client.fetchQuery({ queryKey: key, queryFn, staleTime: 0 }); });
+  await mount("git/staged");
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("原核对窗口请求到期，不延长正在执行的普通读取、不自动打开确认", async () => {
+  const { submit, finish, queryFn } = await beginCommitRead();
+  vi.useFakeTimers();
+  try {
+    await clickButton(submit);
+    expect(container.textContent).toContain("已请求打开确认窗口");
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_001); });
+    await finish();
+    noCommit();
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    expect(commitMessage().value).toBe("保留普通提交说明");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("Git 查询被淘汰同键重新读取，也不承继已经退出的查询对象", async () => {
+  const { submit, client, key, status, query, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(async () => {
+    client.removeQueries({ queryKey: key, exact: true });
+    await client.fetchQuery({ queryKey: key, queryFn: async () => status });
+  });
+  expect(client.getQueryCache().find({ queryKey: key, exact: true })).not.toBe(query);
+  await finish();
+  await mount("git/staged");
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("同步临时只读后恢复，不自动续接原暂存核对", async () => {
+  const { submit, client, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  const key = queryKey(connection.engine.vaultId, "sync.status");
+  await act(() => {
+    client.setQueryData(key, { name: "read-only" });
+    client.setQueryData(key, { name: "idle" });
+  });
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("卸下版本页面后旧读取完成，重开只恢复草稿不打开旧确认", async () => {
+  const { submit, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await render(null);
+  await finish();
+  await mount("git/staged");
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
 });
 
 test("刷新中的可聚焦提交只属于已核验暂存、可写且无冲突的当前页面", async () => {
