@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { ledgerBusinessDayRange, type LedgerRecord } from "../../../packages/contracts/src/ledger.js";
+import type { McpSource, McpSourceView } from "../../../packages/contracts/src/mcp-routing.js";
 import { BookList, type Book } from "../../../plugins/ledger/src/shared/books.js";
 import type { AccountsView, RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
@@ -61,6 +62,19 @@ async function readBooks(page: Page): Promise<BookList> {
   const result = BookList.safeParse(raw);
   if (!result.success) throw Error("A22_LEDGER_LIST_DIAGNOSTIC result-schema OTHER");
   return result.data;
+}
+
+const portableNamespace = "k02_device_scope";
+async function sourceBindings(page: Page) {
+  const view = await call<{ sources: McpSourceView[] }>(page, "mcp.sources.list", {});
+  return view.sources
+    .map(({ source, approved }) => ({
+      namespace: source.namespace,
+      id: source.sourceId,
+      enabled: source.enabled,
+      approved,
+    }))
+    .sort((a, b) => a.namespace.localeCompare(b.namespace));
 }
 
 const scopeRef = "refs/huhu/explicit-scope-v1/" + createHash("sha256").update("main").digest("hex");
@@ -146,6 +160,18 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     );
     await engineReady(first.page);
     await call(first.page, "sync.update", { remote: local.remote, branch: "main", mode: "off" });
+    // A declaration must really exist on A. Registration is disabled by default:
+    // no source is approved, enabled, checked or executed in this journey.
+    expect(await sourceBindings(first.page)).toEqual([]);
+    const seed = await call<McpSource>(first.page, "mcp.sources.create", {
+      displayName: "K02 仅本机的工具来源",
+      namespace: portableNamespace,
+      configuration: { transport: "stdio", command: process.execPath, args: ["--version"], environment: {} },
+    });
+    expect(seed).toMatchObject({ namespace: portableNamespace, revision: 1, enabled: false });
+    expect(await sourceBindings(first.page)).toEqual([
+      { namespace: portableNamespace, id: seed.sourceId, enabled: false, approved: false },
+    ]);
     const book = await createBook(first.page, "A22 来源合成账本");
     const accounts = await call<AccountsView>(first.page, "ledger.accounts.list", { bookId: book.id });
     const record = await call<LedgerRecord>(first.page, "ledger.records.create", {
@@ -231,6 +257,10 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     expect(detached.records.every((item: { attachmentIds: string[] }) => item.attachmentIds.length === 0)).toBe(true);
     expect(detached.importReceipts).toEqual([]);
     const portable = JSON.parse(local.git(local.remote, "show", tip + ":.huhu/mcp-portable/sources.json"));
+    expect(portable).toEqual({
+      format: 1,
+      sources: [{ namespace: portableNamespace, transport: "stdio" }],
+    });
     expect(portable.format).toBe(1);
     expect(
       portable.sources.every(
@@ -255,6 +285,8 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     const existing = await createBook(second.page, "B设备本机已存在账本");
     const existingBytes = readFileSync(path.join(second.vault, bookPath(existing.id)));
     const oldBooks = (await readBooks(second.page)).books.length;
+    const targetBindings = await sourceBindings(second.page);
+    expect(targetBindings).toEqual([]);
     const targetBoard = local.fingerprint(second.vault);
 
     await enterScope(second.page);
@@ -264,7 +296,13 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     const received = second.page.getByTestId("sync-scope-receive-result");
     await expect(received).toContainText(tip, { timeout: 90_000 });
     await expect(received).toContainText(book.id);
+    const receivedSource = received.getByTestId("sync-scope-received-mcp").getByRole("listitem");
+    await expect(receivedSource).toHaveCount(1);
+    await expect(receivedSource).toContainText(portableNamespace);
+    await expect(receivedSource).toContainText("stdio");
+    await expect(receivedSource).toContainText("重新配置与授权");
     await expect(received).toContainText("重新配置与授权");
+    expect(await sourceBindings(second.page)).toEqual(targetBindings);
     const chosen = received.getByTestId("sync-scope-received-book").filter({ hasText: book.id });
     await chosen.getByTestId("sync-scope-receive-book").click();
     await expect(second.page.getByTestId("sync-scope-native-preview")).toContainText("1 条流水");
@@ -288,6 +326,7 @@ test("A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收
     expect(JSON.stringify(importedState)).toContain(accountRecord);
     expect(importedState.attachments).toEqual([]);
     expect(readFileSync(path.join(second.vault, bookPath(existing.id)))).toEqual(existingBytes);
+    expect(await sourceBindings(second.page)).toEqual(targetBindings);
     expect(await call(second.page, "sync.scope.restore.pointer", {})).toBeNull();
     expect(local.fingerprint(second.vault)).toEqual(targetBoard);
     expect(local.git(second.vault, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
