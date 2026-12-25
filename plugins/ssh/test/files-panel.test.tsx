@@ -21,6 +21,9 @@ type FixtureReply =
   | { text: string }
   | { paths: string[] }
   | Record<string, never>;
+function isFileDirectory(reply: FixtureReply): reply is FileDirectory {
+  return "entries" in reply && Array.isArray(reply.entries) && typeof reply.path === "string";
+}
 const call = vi.fn(
   async (
     capability: string,
@@ -746,7 +749,7 @@ test("A20 同一会话离开并返回原目录仍保留选择，但不恢复旧�
   const original = call.getMockImplementation()!;
   call.mockImplementation(async (name, input, options) => {
     const response = await original(name, input, options);
-    return name === "ssh.sftp.list" && "entries" in response
+    return name === "ssh.sftp.list" && isFileDirectory(response)
       ? { ...response, path: input?.path === "/home/test/docs" ? "/home/test/docs" : "/home/test" }
       : response;
   });
@@ -813,7 +816,7 @@ test("A20 已提交的原批删自然结算，切会话停止余项而不清新�
 test("A20 无批量Provider的5000项真实表头全选保持完整并有界读取名称", async () => {
   const original = call.getMockImplementation()!;
   let reads = 0;
-  const entries = Array.from({ length: 5000 }, (_, index) => {
+  const entries = Array.from({ length: 5000 }, (_, index): FileDirectory["entries"][number] => {
     const name = `fixture-${String(index).padStart(4, "0")}.txt`;
     return {
       get name() {
