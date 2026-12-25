@@ -8,7 +8,7 @@ import {
   isAuditEmptyScopeWarning,
   type ValidationAuditResponse,
   type ValidationDocResult,
-} from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import type { BrokenLinkSuppression } from '@inkeep/open-knowledge-core/schemas/api';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {

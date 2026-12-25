@@ -7,7 +7,7 @@ import {
 import { agentWriteOutcomeWireFields } from '../../schemas/api/agent-write-outcome.ts';
 import { DEFAULT_MARKDOWNLINT_CONFIG } from './default-config.ts';
 import type { OkfRuleId } from './okf-rule-meta.ts';
-import { LINT_PLUGINS, type LinterConfig } from './plugins.ts';
+import { LINT_PLUGIN_DEFINITIONS, type LinterConfig } from './plugin-definitions.ts';
 import type { FrontmatterSchemaMapping, MarkdownlintRuleSetting } from './types.ts';
 import { FRONTMATTER_SCOPES } from './types.ts';
 
@@ -53,7 +53,7 @@ export function toEffectiveBase(persisted: PersistedLinterConfig): LinterConfig 
 }
 
 const fullPluginShape = Object.fromEntries(
-  LINT_PLUGINS.map((plugin) => [plugin.id, plugin.sliceSchema]),
+  LINT_PLUGIN_DEFINITIONS.map((plugin) => [plugin.id, plugin.sliceSchema]),
 ) as z.ZodRawShape;
 
 export const LinterConfigSchema = z.object({

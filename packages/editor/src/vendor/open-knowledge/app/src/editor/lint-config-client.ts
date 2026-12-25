@@ -9,7 +9,7 @@ import {
   LintFixResultSchema,
   type MarkdownlintRuleWriteValue,
   type SchemaParentPathSegment,
-} from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import { useEffect, useState } from 'react';
 import { isHostLintAvailable } from '@/lib/host-features';
 

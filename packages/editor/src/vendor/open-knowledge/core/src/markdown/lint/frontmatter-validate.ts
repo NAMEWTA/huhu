@@ -9,40 +9,16 @@ import {
   stripFrontmatter,
   unwrapFrontmatterFences,
 } from '../../extensions/frontmatter.ts';
-import { compileAppliesTo } from './applies-to.ts';
+import type { LoadedFrontmatterSchema } from './frontmatter-selection.ts';
+export { selectApplicableFrontmatterSchemas, type LoadedFrontmatterSchema } from './frontmatter-selection.ts';
 import type {
   FrontmatterScope,
   LintDiagnostic,
   LintPluginId,
-  ResolvedFrontmatterSchemaEntry,
 } from './types.ts';
-
-export interface LoadedFrontmatterSchema {
-  file: string;
-  schema: Record<string, unknown>;
-  ruleId?: string;
-}
 
 export interface ValidateFrontmatterOptions {
   source?: LintPluginId;
-}
-
-export function selectApplicableFrontmatterSchemas(
-  entries: readonly ResolvedFrontmatterSchemaEntry[],
-  docName: string | undefined,
-): LoadedFrontmatterSchema[] {
-  const seen = new Set<string>();
-  const selected: LoadedFrontmatterSchema[] = [];
-  for (const entry of entries) {
-    if (entry.enabled === false) continue;
-    if (!entry.schema) continue;
-    if (!compileAppliesTo(entry.appliesTo).matches(docName)) continue;
-    const key = entry.key ?? entry.file;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    selected.push({ file: entry.file, schema: entry.schema });
-  }
-  return selected;
 }
 
 export type FrontmatterSchemaDialect = 'draft-06' | 'draft-07' | '2019-09' | '2020-12';
