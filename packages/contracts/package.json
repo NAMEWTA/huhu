@@ -10,6 +10,7 @@
     "./line-diff": "./src/line-diff.ts",
     "./line-diff-review": "./src/line-diff-review.ts",
     "./vault-time": "./src/vault-time.ts",
+    "./terminal-transport": "./src/terminal-transport.ts",
     "./renderer-assets": {
       "types": "./src/renderer-assets.ts",
       "node": "./src/renderer-assets.ts"

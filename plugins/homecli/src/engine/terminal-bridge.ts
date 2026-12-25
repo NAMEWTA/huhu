@@ -1,3 +1,4 @@
+import { PRE_ATTACH_REJECTED_CODE, PRE_ATTACH_REJECTED_REASON } from "@huhu/contracts/terminal-transport";
 import { attachTerminal } from "@huhu/herdr-client";
 import { machineTerminalId } from "../shared/machines.js";
 import { randomUUID } from "node:crypto";
@@ -14,107 +15,14 @@ export type TerminalBridge = (
 ) => Promise<boolean>;
 export type SessionTerminalBridge = (...args: [...Parameters<TerminalBridge>, signal: AbortSignal]) => Promise<boolean>;
 
-function floodStage() {
-  const marker = Buffer.from("FLOOD-DONE-42-10485760");
-  const overlap = marker.length - 1;
-  let suffix = Buffer.alloc(0);
-  const stats = {
-    frames: 0,
-    bytes: 0,
-    firstAt: null as number | null,
-    lastAt: null as number | null,
-    tailAt: null as number | null,
-  };
-  return {
-    stats,
-    record(payload: Buffer, at: number): number | undefined {
-      const offset = stats.bytes;
-      stats.frames++;
-      stats.bytes += payload.length;
-      stats.firstAt ??= at;
-      stats.lastAt = at;
-      if (stats.tailAt !== null) return;
-      const boundary = Buffer.concat([suffix, payload.subarray(0, overlap)]);
-      const across = boundary.indexOf(marker);
-      const within = payload.indexOf(marker);
-      const start = across >= 0 ? offset - suffix.length + across : within >= 0 ? offset + within : undefined;
-      suffix = Buffer.from((payload.length >= overlap ? payload : boundary).subarray(-overlap));
-      if (start !== undefined) stats.tailAt = at;
-      return start;
-    },
-  };
-}
-
-function observeFloodBridge(sessionId: string) {
-  const connectionId = randomUUID();
-  const core = floodStage();
-  const sent = floodStage();
-  const completed = { frames: 0, bytes: 0, lastAt: null as number | null, tailAt: null as number | null, errors: 0 };
-  const credit = { blocked: 0, maxBufferedAmount: 0 };
-  let lastLogAt = 0;
-  let failedThrough = 0;
-  let closed = false;
-  const emit = (event: string, at = Date.now()) => {
-    lastLogAt = at;
-    process.stderr.write(
-      `\n[huhu-terminal-flood-bridge] ${JSON.stringify({ sessionId, connectionId, event, at, core: core.stats, credit, sent: sent.stats, completed })}\n`,
-    );
-  };
-  const checkpoint = (at: number) => {
-    if (at - lastLogAt >= 1_000) emit("progress", at);
-  };
-  return {
-    received(payload: Buffer) {
-      const at = Date.now();
-      if (core.record(payload, at) !== undefined) emit("core-tail", at);
-      else checkpoint(at);
-    },
-    checkedCredit(bufferedAmount: number, allowed: boolean) {
-      credit.maxBufferedAmount = Math.max(bufferedAmount, credit.maxBufferedAmount);
-      if (!allowed) credit.blocked++;
-      checkpoint(Date.now());
-    },
-    send(ws: WebSocket, payload: Buffer) {
-      const at = Date.now();
-      const tailStart = sent.record(payload, at);
-      const length = payload.length;
-      const end = sent.stats.bytes;
-      const finish = (failed: boolean) => {
-        const completedAt = Date.now();
-        let tailCompleted = false;
-        if (failed) {
-          completed.errors++;
-          failedThrough = Math.max(failedThrough, end);
-        } else {
-          completed.frames++;
-          completed.bytes += length;
-          completed.lastAt = completedAt;
-          if (tailStart !== undefined && failedThrough <= tailStart) {
-            completed.tailAt = completedAt;
-            tailCompleted = true;
-          }
-        }
-        if (closed && completed.frames + completed.errors === sent.stats.frames) emit("send-drained", completedAt);
-        else if (tailCompleted) emit("send-tail-completed", completedAt);
-        else checkpoint(completedAt);
-      };
-      try {
-        ws.send(payload, { binary: true }, (error) => finish(Boolean(error)));
-      } catch (error) {
-        finish(true);
-        throw error;
-      }
-      if (tailStart !== undefined) emit("send-tail", at);
-    },
-    abort() {
-      emit("abort");
-    },
-    close() {
-      closed = true;
-      emit("close");
-    },
-  };
-}
+// Client input has a separate budget from server output CREDIT. The soft
+// watermarks pause socket reads; the hard limits also cover callbacks already
+// buffered by the WebSocket receiver when pause takes effect.
+const INPUT_FRAME_BYTES = 1024 * 1024;
+const PRE_ATTACH_PAUSE_BYTES = 1024 * 1024;
+const PRE_ATTACH_PAUSE_FRAMES = 128;
+const PRE_ATTACH_MAX_BYTES = 4 * 1024 * 1024;
+const PRE_ATTACH_MAX_FRAMES = 256;
 
 function relayLost(machine: string): (bytes: Buffer) => boolean {
   // HC 0.1.22 leaves the local stream open on a remote line loss and emits this notice before a replacement paint.
@@ -194,7 +102,6 @@ export function createTerminalBridge(d: {
     const hcTerminal = machineTerminalId.safeParse(sessionId).success;
     const s = hcTerminal ? undefined : d.sessions.find(sessionId);
     if (hcTerminal ? !d.machines : !s?.terminalId) return false;
-    const diagnostic = process.env["HUHU_PERF_DIAGNOSTICS"] === "1" ? observeFloodBridge(sessionId) : undefined;
     const holder = controllers.get(sessionId);
     const taken = holder !== undefined && holder.ws.readyState === holder.ws.OPEN;
     const controlId =
@@ -235,20 +142,32 @@ export function createTerminalBridge(d: {
       else promoteNext();
     };
     ws.on("close", releaseControl);
-    // attach 是异步的：客户端可能在连上后立刻发送输入，先收进队列，attach 完成后再按序写入
+    // Local input may arrive before generation verification and attach finish.
+    // This queue belongs to this connection only and is never replayed by a new one.
     const queue: { data: Buffer; isBinary: boolean }[] = [];
+    let queuedBytes = 0;
+    let pausedInput = false;
+    const clearPending = () => {
+      queue.length = 0;
+      queuedBytes = 0;
+    };
+    const resumeInput = () => {
+      if (!pausedInput) return;
+      pausedInput = false;
+      // A Close handshake still needs socket reads. Never resume a closed
+      // socket or a pause which this bridge did not request.
+      if (ws.readyState === ws.OPEN || ws.readyState === ws.CLOSING) ws.resume();
+    };
     let term: Awaited<ReturnType<typeof attachTerminal>> | null = null;
+    const canInput = () =>
+      !opts.observe &&
+      !!lease &&
+      controllers.get(sessionId) === lease &&
+      ws.readyState === ws.OPEN &&
+      !signal?.aborted;
     const handle = (data: Buffer, isBinary: boolean) => {
-      if (
-        !term ||
-        opts.observe ||
-        !lease ||
-        controllers.get(sessionId) !== lease ||
-        ws.readyState !== ws.OPEN ||
-        signal?.aborted
-      )
-        return;
-      if (isBinary) return data.length <= 1024 * 1024 ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）
+      if (!term || !canInput()) return;
+      if (isBinary) return data.length <= INPUT_FRAME_BYTES ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）
       try {
         const m = JSON.parse(data.toString("utf8")) as { type?: string; cols?: number; rows?: number };
         if (m.type === "resize" && Number.isInteger(m.cols) && Number.isInteger(m.rows))
@@ -263,33 +182,67 @@ export function createTerminalBridge(d: {
     const revokeRemote = () => {
       if (wsClosed) return;
       wsClosed = true;
-      queue.length = 0;
+      clearPending();
       stopWatchingRelay?.();
       releaseControl();
       term?.close();
       if (ws.readyState === ws.OPEN) ws.close(1011, "Core transport disconnected");
+      resumeInput();
     };
     ws.on("message", (data, isBinary) => {
       if (wsClosed || signal?.aborted) return;
-      if (term) handle(Buffer.from(data as Buffer), isBinary);
-      else if (!hcTerminal) queue.push({ data: Buffer.from(data as Buffer), isBinary });
+      if (!canInput() || (!term && hcTerminal)) return;
+      const length = Array.isArray(data) ? data.reduce((total, part) => total + part.byteLength, 0) : data.byteLength;
+      if (term && isBinary && length > INPUT_FRAME_BYTES) return;
+      if (
+        !term &&
+        ((isBinary && length > INPUT_FRAME_BYTES) ||
+          queue.length >= PRE_ATTACH_MAX_FRAMES ||
+          queuedBytes + length > PRE_ATTACH_MAX_BYTES)
+      ) {
+        // No verified PTY has received these inputs. Reject the entire pending
+        // attachment explicitly instead of executing a truncated command.
+        wsClosed = true;
+        clearPending();
+        releaseControl();
+        ws.close(PRE_ATTACH_REJECTED_CODE, PRE_ATTACH_REJECTED_REASON);
+        resumeInput();
+        return;
+      }
+      const bytes = Buffer.isBuffer(data)
+        ? Buffer.from(data)
+        : Array.isArray(data)
+          ? Buffer.concat(data, length)
+          : Buffer.from(new Uint8Array(data));
+      if (term) return handle(bytes, isBinary);
+      queue.push({ data: bytes, isBinary });
+      queuedBytes += length;
+      if (
+        !pausedInput &&
+        !ws.isPaused &&
+        (queuedBytes >= PRE_ATTACH_PAUSE_BYTES || queue.length >= PRE_ATTACH_PAUSE_FRAMES)
+      ) {
+        pausedInput = true;
+        ws.pause();
+      }
     });
     const onScopeEnd = () => {
       wsClosed = true;
-      queue.length = 0;
+      clearPending();
       stopWatchingRelay?.();
       releaseControl();
       term?.close();
       if (ws.readyState === ws.OPEN) ws.close(1001, sessionSignal?.aborted ? "Web session ended" : "homecli disabled");
-      diagnostic?.abort();
+      resumeInput();
     };
     signal?.addEventListener("abort", onScopeEnd, { once: true });
     ws.on("close", () => {
       signal?.removeEventListener("abort", onScopeEnd);
       wsClosed = true;
+      clearPending();
+      pausedInput = false;
       stopWatchingRelay?.();
       term?.close();
-      diagnostic?.close();
     });
     // 发送缓冲超过 4 MiB 时暂停回报 CREDIT（interfaces.md §7）
     let t: Awaited<ReturnType<typeof attachTerminal>>;
@@ -331,50 +284,78 @@ export function createTerminalBridge(d: {
               }
             : proof.verifyTerminal,
         ...(signal && { signal }),
-        canSend: () => {
-          const bufferedAmount = ws.bufferedAmount;
-          const allowed = bufferedAmount < 4 * 1024 * 1024;
-          diagnostic?.checkedCredit(bufferedAmount, allowed);
-          return allowed;
-        },
+        canSend: () => ws.bufferedAmount < 4 * 1024 * 1024,
       });
     } catch (error) {
+      const disconnected = wsClosed;
+      wsClosed = true;
+      clearPending();
       signal?.removeEventListener("abort", onScopeEnd);
       stopWatchingRelay?.();
       releaseControl();
-      if (wsClosed) return true;
+      resumeInput();
+      if (disconnected) return true;
       throw error;
     }
     if (wsClosed) {
       t.close();
       return true;
     }
-    term = t;
-    if (paintGrid && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "shell-paint-grid", ...paintGrid }));
-    if (!opts.observe) t.resize(opts.cols, opts.rows);
-    t.onData((b) => {
-      diagnostic?.received(b);
-      if (wsClosed || ws.readyState !== ws.OPEN) return;
-      if (lostRelay?.(b)) {
-        revokeRemote();
-        return;
+    try {
+      term = t;
+      if (paintGrid && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: "shell-paint-grid", ...paintGrid }));
+      if (!opts.observe) t.resize(opts.cols, opts.rows);
+      t.onData((b) => {
+        if (wsClosed || ws.readyState !== ws.OPEN) return;
+        if (lostRelay?.(b)) {
+          revokeRemote();
+          return;
+        }
+        ws.send(b, { binary: true });
+      });
+      t.onClose((reason) => {
+        if (!wsClosed && ws.readyState === ws.OPEN) {
+          // 没有退出原因即 Core 传输丢失（本机受控会话与外部 HC 会话一致）：以异常断开关闭，视图显示断线与「重新附着」，而不是「进程已退出」。
+          if (!reason) return ws.close(1011, "Core transport disconnected");
+          ws.send(JSON.stringify({ type: "closed", reason }));
+          ws.close(1000, "terminal closed");
+        }
+      });
+      if (lease && !opts.observe && remote && controllers.get(sessionId) === lease) Object.assign(lease, { remote });
+      if ((release || (remote && lease && !opts.observe)) && ws.readyState === ws.OPEN) {
+        ws.send(JSON.stringify({ type: "mode", mode: opts.observe ? "observe" : "control", controlId }));
       }
-      if (diagnostic) diagnostic.send(ws, b);
-      else ws.send(b, { binary: true });
-    });
-    t.onClose((reason) => {
-      if (!wsClosed && ws.readyState === ws.OPEN) {
-        // 没有退出原因即 Core 传输丢失（本机受控会话与外部 HC 会话一致）：以异常断开关闭，视图显示断线与「重新附着」，而不是「进程已退出」。
-        if (!reason) return ws.close(1011, "Core transport disconnected");
-        ws.send(JSON.stringify({ type: "closed", reason }));
-        ws.close(1000, "terminal closed");
+      for (const m of queue) handle(m.data, m.isBinary);
+    } catch (error) {
+      // Initial publication or a pending write failed. Some input may already
+      // have reached the PTY, so this is the ordinary bridge failure, not the
+      // pre-attach rejection. Do not wait for the outer WebSocket close to
+      // release our stream/lease or leave callbacks pointing at it.
+      wsClosed = true;
+      signal?.removeEventListener("abort", onScopeEnd);
+      const stop = stopWatchingRelay;
+      stopWatchingRelay = undefined;
+      const failures = [error];
+      for (const dispose of [
+        stop,
+        releaseControl,
+        () => {
+          t.close();
+          if (term === t) term = null;
+        },
+      ]) {
+        try {
+          dispose?.();
+        } catch (cleanupError) {
+          failures.push(cleanupError);
+        }
       }
-    });
-    if (lease && !opts.observe && remote && controllers.get(sessionId) === lease) Object.assign(lease, { remote });
-    if ((release || (remote && lease && !opts.observe)) && ws.readyState === ws.OPEN) {
-      ws.send(JSON.stringify({ type: "mode", mode: opts.observe ? "observe" : "control", controlId }));
+      if (failures.length > 1) throw new AggregateError(failures, "Terminal bridge cleanup failed");
+      throw error;
+    } finally {
+      clearPending();
+      resumeInput();
     }
-    for (const m of queue.splice(0)) handle(m.data, m.isBinary);
     return true;
   };
   const bridge: TerminalBridge = (sessionId, ws, requested) => attach(sessionId, ws, requested);
