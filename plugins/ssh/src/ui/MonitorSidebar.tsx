@@ -1,5 +1,13 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { ActionMenuButton, type ActionMenuEntry, DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
+import {
+  ActionMenuButton,
+  type ActionMenuEntry,
+  DialogPresence,
+  Button,
+  Dialog,
+  Segmented,
+  controlMotion,
+} from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";

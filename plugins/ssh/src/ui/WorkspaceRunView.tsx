@@ -1,4 +1,13 @@
-import { ActionMenuButton, type ActionMenuEntry, DialogPresence, Button, Dialog, IconButton, Select, type TabMenuAction } from "@huhu/ui";
+import {
+  ActionMenuButton,
+  type ActionMenuEntry,
+  DialogPresence,
+  Button,
+  Dialog,
+  IconButton,
+  Select,
+  type TabMenuAction,
+} from "@huhu/ui";
 import { type PrepareTerminalHandoff, type TerminalInput } from "@huhu/ui/terminal";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";

@@ -152,14 +152,27 @@ function AgentActions({
   return (
     <>
       <ActionMenuButton
-        label={`${agent.title} 的会话操作`} icon={Ellipsis} controlSize="micro"
+        label={`${agent.title} 的会话操作`}
+        icon={Ellipsis}
+        controlSize="micro"
         entries={[
-          { id: "locate", label: agent.sessionId ? "定位终端" : "预览终端", icon: PanelsTopLeft,
+          {
+            id: "locate",
+            label: agent.sessionId ? "定位终端" : "预览终端",
+            icon: PanelsTopLeft,
             disabled: !agent.sessionId && !host(),
             // Let the destination establish focus once the preceding surface has closed.
-            resolveNextFocus: () => null, run: trigger => onOpen(agent, trigger) },
-          { id: "copy", label: `复制终端地址 · ${address}`, icon: Copy,
-            run: () => { void clipboard.copy(address).then(result => setCopied(result === "copied")); } },
+            resolveNextFocus: () => null,
+            run: (trigger) => onOpen(agent, trigger),
+          },
+          {
+            id: "copy",
+            label: `复制终端地址 · ${address}`,
+            icon: Copy,
+            run: () => {
+              void clipboard.copy(address).then((result) => setCopied(result === "copied"));
+            },
+          },
         ]}
       />
       {copied && (

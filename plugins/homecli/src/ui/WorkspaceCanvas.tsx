@@ -527,36 +527,89 @@ export function WorkspaceCanvas({
         ) : null}
         {leaf.sessionId || retained ? (
           <ActionMenuButton
-            label="分栏更多操作" testId="workspace-pane-menu" controlSize="micro" icon={Ellipsis}
+            label="分栏更多操作"
+            testId="workspace-pane-menu"
+            controlSize="micro"
+            icon={Ellipsis}
             entries={[
-              { id: "close", label: closeLabel, disabled: !editable, run: trigger => onClose(leaf.id, trigger) },
-              ...directions.filter(({id}) => retained || id === "left" || id === "up").map(({id, label, icon}) => ({
-                id: `split-${id}`, label: retained ? label.replace("分栏", "移动") : label, icon,
-                ...(id === "left" || id === "up" ? { testId: `workspace-split-${id}` } : {}),
-                disabled: !editable || isSource || (!retained && !launchable),
-                resolveNextFocus: () => null,
-                run: () => {
-                  const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
-                  const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
-                  if (anchor) onRequest(anchor, leaf.id, id);
-                },
-              })),
-              { id: "move", label: isSource ? "取消移动" : "移动分栏", disabled: !editable, testId: "workspace-pane-move",
-                run: () => isSource ? onMoveCancel() : onMoveStart(leaf) },
-              ...(onDetach && paneCount > 1 && !retained ? [{ id: "detach", label: "移至新标签页", disabled: !editable, run: () => onDetach(leaf) }] : []),
-              ...(retained && !isSource ? [{ id: "drop", label: "交换分栏", run: () => onMoveDrop(leaf.id, "center") }] : []),
-              ...(!retained && onSwap && paneCount > 1 ? [{ id: "swap", label: "与相邻分栏交换", disabled: !editable,
-                run: () => {
-                  const rows = cells.slice(0, paneCount);
-                  const adjacent = neighbor(rows, leaf.id, "right") ?? neighbor(rows, leaf.id, "down") ??
-                    neighbor(rows, leaf.id, "left") ?? neighbor(rows, leaf.id, "up");
-                  if (adjacent) onSwap(leaf.id, adjacent.id);
-                },
-              }] : []),
-              ...(session?.state === "running" && onInterrupt && canControl?.(leaf.id) ? [{ id: "interrupt", label: t.interrupt, disabled: !editable, run: () => onInterrupt(session.id, leaf.id) }] : []),
-              ...(session?.state === "running" && onReview ? [{ id: "review", label: active === leaf.id && showReview ? t.review.close : t.review.open,
-                testId: "homecli-review-toggle", run: () => onReview(session.id) }] : []),
-              ...(session?.state === "running" && onRename ? [{ id: "rename", label: "重命名", icon: Pencil, disabled: !editable || canControl?.(leaf.id) === false, run: () => onRename(session.id) }] : []),
+              { id: "close", label: closeLabel, disabled: !editable, run: (trigger) => onClose(leaf.id, trigger) },
+              ...directions
+                .filter(({ id }) => retained || id === "left" || id === "up")
+                .map(({ id, label, icon }) => ({
+                  id: `split-${id}`,
+                  label: retained ? label.replace("分栏", "移动") : label,
+                  icon,
+                  ...(id === "left" || id === "up" ? { testId: `workspace-split-${id}` } : {}),
+                  disabled: !editable || isSource || (!retained && !launchable),
+                  resolveNextFocus: () => null,
+                  run: () => {
+                    const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
+                    const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
+                    if (anchor) onRequest(anchor, leaf.id, id);
+                  },
+                })),
+              {
+                id: "move",
+                label: isSource ? "取消移动" : "移动分栏",
+                disabled: !editable,
+                testId: "workspace-pane-move",
+                run: () => (isSource ? onMoveCancel() : onMoveStart(leaf)),
+              },
+              ...(onDetach && paneCount > 1 && !retained
+                ? [{ id: "detach", label: "移至新标签页", disabled: !editable, run: () => onDetach(leaf) }]
+                : []),
+              ...(retained && !isSource
+                ? [{ id: "drop", label: "交换分栏", run: () => onMoveDrop(leaf.id, "center") }]
+                : []),
+              ...(!retained && onSwap && paneCount > 1
+                ? [
+                    {
+                      id: "swap",
+                      label: "与相邻分栏交换",
+                      disabled: !editable,
+                      run: () => {
+                        const rows = cells.slice(0, paneCount);
+                        const adjacent =
+                          neighbor(rows, leaf.id, "right") ??
+                          neighbor(rows, leaf.id, "down") ??
+                          neighbor(rows, leaf.id, "left") ??
+                          neighbor(rows, leaf.id, "up");
+                        if (adjacent) onSwap(leaf.id, adjacent.id);
+                      },
+                    },
+                  ]
+                : []),
+              ...(session?.state === "running" && onInterrupt && canControl?.(leaf.id)
+                ? [
+                    {
+                      id: "interrupt",
+                      label: t.interrupt,
+                      disabled: !editable,
+                      run: () => onInterrupt(session.id, leaf.id),
+                    },
+                  ]
+                : []),
+              ...(session?.state === "running" && onReview
+                ? [
+                    {
+                      id: "review",
+                      label: active === leaf.id && showReview ? t.review.close : t.review.open,
+                      testId: "homecli-review-toggle",
+                      run: () => onReview(session.id),
+                    },
+                  ]
+                : []),
+              ...(session?.state === "running" && onRename
+                ? [
+                    {
+                      id: "rename",
+                      label: "重命名",
+                      icon: Pencil,
+                      disabled: !editable || canControl?.(leaf.id) === false,
+                      run: () => onRename(session.id),
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : null}
