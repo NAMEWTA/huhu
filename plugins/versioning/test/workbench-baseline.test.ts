@@ -432,3 +432,52 @@ test("普通已配置hooks路径或签名需求不被批准提交悄然绕过", 
   expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
   expect(f.git("config", "--bool", "--get", "commit.gpgSign")).toBe("true");
 }, 30_000);
+
+test("原生对象包导入后最终撤权仍不发布提交，保留正常待回收对象及全部用户状态", async () => {
+  const f = approvedCommitFixture();
+  const repo = new VaultGit(f.root);
+  const expected = await repo.workbenchBaseline();
+  const index = f.index();
+  const oldMessage = readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"));
+  const oldConfig = f.git("config", "--local", "--list");
+  const packDir = path.join(f.root, ".git", "objects", "pack");
+  let checks = 0;
+  await expect(
+    repo.commitApproved("原批准说明", ["笔记.md", "保留.md"], expected, () => {
+      checks++;
+      expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(true);
+      expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(true);
+      expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+      expect(f.index()).toEqual(index);
+      expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(oldMessage);
+      if (checks === 1) {
+        expect(readdirSync(packDir)).toEqual([]);
+      } else {
+        expect(readdirSync(packDir).filter((name) => name.endsWith(".pack"))).toHaveLength(1);
+        expect(readdirSync(packDir).filter((name) => name.endsWith(".keep"))).toHaveLength(1);
+        throw errors.readOnlyVault();
+      }
+    }),
+  ).rejects.toMatchObject({ code: "READ_ONLY_VAULT" });
+  expect(checks).toBe(2);
+  expect(f.git("rev-parse", "HEAD")).toBe(expected.head);
+  expect(f.git("symbolic-ref", "HEAD")).toBe(expected.symbolicRef);
+  expect(f.index()).toEqual(index);
+  expect(readFileSync(f.file, "utf8")).toBe("working one\n");
+  expect(readFileSync(f.other, "utf8")).toBe("working two\n");
+  expect(readFileSync(path.join(f.root, ".git", "COMMIT_EDITMSG"))).toEqual(oldMessage);
+  expect(f.git("config", "--local", "--list")).toBe(oldConfig);
+  expect(readdirSync(packDir).filter((name) => name.endsWith(".keep"))).toEqual([]);
+  expect(readdirSync(packDir).filter((name) => name.endsWith(".pack"))).toHaveLength(1);
+  expect(
+    f
+      .git("fsck", "--unreachable", "--no-reflogs")
+      .split("\n")
+      .filter((row) => /^unreachable commit [a-f0-9]+$/u.test(row)),
+  ).toHaveLength(1);
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-commit-"))).toEqual([]);
+  expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+  expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(false);
+}, 60_000);
