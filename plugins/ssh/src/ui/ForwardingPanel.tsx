@@ -1,4 +1,4 @@
-import {
+import { ActionMenuButton, type ActionMenuEntry,
   useRetainedValue,
   DialogPresence,
   type DialogPresentation,
@@ -22,7 +22,6 @@ import {
   type ForwardRun,
 } from "../shared/forwarding.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
 import { useRemovedRows } from "./useRemovedRows.js";
@@ -435,7 +434,7 @@ export function ForwardingPanel({
           const running = active(rule.id);
           const action = running ? "stop" : run?.state === "interrupted" ? "resume" : "start";
           const stopFailed = run?.state === "stop-failed";
-          const menu: MenuEntry[] = [
+          const menu: ActionMenuEntry[] = [
             ...(run?.prompt ? [{ label: "核对主机指纹…", run: () => setReviewId(run.id) }] : []),
             ...(!!rule.listenPort && run?.state === "failed" && /端口.*占用/.test(run.message ?? "")
               ? [{ label: "改用自动分配端口并启动", disabled: busy, run: () => void startWithAutomaticPort(rule) }]
@@ -500,7 +499,7 @@ export function ForwardingPanel({
                       void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })
                     }
                   />
-                  <FloatingMenu label={`操作 ${rule.name}`} entries={menu} />
+                  <ActionMenuButton label={`操作 ${rule.name}`} entries={menu} />
                   {stopFailed && <span className="ssh-rule-note muted">尚未确认端口释放，再次切换会重查释放。</span>}
                 </div>
               </SwipeActionRow>

@@ -11,7 +11,7 @@ import {
 } from "react";
 import { FileTableDataRow } from "./FileTableDataRow.js";
 import { createVaultInstantFormatter } from "@huhu/contracts/vault-time";
-import { ActionMenu, Button, type ActionMenuProps, type MenuAction } from "@huhu/ui";
+import { ActionMenu, Button, type MenuCommandItem, type MenuAction } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import {
@@ -53,7 +53,7 @@ export function FileTable({
   caption: string;
   entries: FileEntry[];
   onOpen: (entry: FileEntry) => void;
-  menuActions?: (entry: FileEntry) => ActionMenuProps["items"];
+  menuActions?: (entry: FileEntry) => readonly MenuCommandItem[];
   menuScope?: string;
   current?: string | null;
   disabled?: boolean;
@@ -171,7 +171,7 @@ export function FileTable({
     if (menu?.open && !stillOwned(menu)) setMenu({ ...menu, open: false });
   }, [menu, menuScope, disabled, sorted, visible.start, visible.end]);
   const items = menu && owned && menuActions ? menuActions(menu.entry) : [];
-  const flatten = (list: ActionMenuProps["items"]) => list.flatMap((item) => ("items" in item ? item.items : [item]));
+  const flatten = (list: readonly MenuCommandItem[]) => list.flatMap((item) => ("items" in item ? item.items : [item]));
   const protect = (item: MenuAction): MenuAction => ({
     ...item,
     run: () => {

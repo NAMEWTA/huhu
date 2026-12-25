@@ -89,7 +89,7 @@ async function menuLabels(surface: Element) {
   const trigger = surface.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
   await click(trigger);
   const menu = document.getElementById(trigger.getAttribute("aria-controls")!)!;
-  const result = names(menu.querySelectorAll("[role^='menuitem'] > span:not(.ssh-menu-mark)"));
+  const result = names(menu.querySelectorAll("[role^='menuitem'] > .hu-action-menu-label"));
   await click(trigger);
   return result;
 }

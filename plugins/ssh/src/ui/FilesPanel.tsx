@@ -1,10 +1,10 @@
-import {
+import { ActionMenuButton, type ActionMenuEntry,
   DialogPresence,
   IconButton,
   Button,
   Dialog,
   EmptyState,
-  type ActionMenuProps,
+  type MenuCommandItem,
   type MenuAction,
 } from "@huhu/ui";
 import { Archive, Bookmark, FolderPlus, Search, Trash2, Upload, X } from "lucide-react";
@@ -29,7 +29,6 @@ import { useFileBatch, type FileBatchSelection } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
 import { FileAddressBar } from "./FileAddressBar.js";
 import { FileBackendDialog } from "./FileBackendDialog.js";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { Toolbar } from "./Toolbar.js";
 import { parentDirectory } from "./file-address.js";
 import { ScpDownloadPanel } from "./ScpDownloadPanel.js";
@@ -496,7 +495,7 @@ export function FilesPanel({
     setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
   }
 
-  function rowMenu(entry: FileEntry): ActionMenuProps["items"] {
+  function rowMenu(entry: FileEntry): readonly MenuCommandItem[] {
     const path = join(cwd, entry.name);
     const file = entry.type === "file";
     // Handoff actions preserve the existing dialog/editor's own initial focus.
@@ -565,7 +564,7 @@ export function FilesPanel({
       : preferences.followShellDirectory || preferences.followFileDirectory
         ? ("mixed" as const)
         : false;
-  const moreEntries: MenuEntry[] = [
+  const moreEntries: ActionMenuEntry[] = [
     { label: "新建文件", disabled: !ready || !cwd, run: () => setCreating({ kind: "file", directory: cwd }) },
     { label: "新建符号链接", disabled: !ready || !cwd, run: () => setCreating({ kind: "link", directory: cwd }) },
     { label: "回到登录目录", disabled: !ready, run: () => void navigate("") },
@@ -596,7 +595,7 @@ export function FilesPanel({
           ...(desktop && session.source !== "external"
             ? [{ label: "文件后端与权限…", disabled: !connected, run: () => setBackendOpen(true) }]
             : []),
-        ] as MenuEntry[])
+        ] as ActionMenuEntry[])
       : []),
     ...(openStandalone
       ? ([
@@ -605,11 +604,11 @@ export function FilesPanel({
             disabled: openStandalone.disabled || openStandalone.busy,
             run: openStandalone.run,
           },
-        ] satisfies MenuEntry[])
+        ] satisfies ActionMenuEntry[])
       : []),
   ];
   if (openStandalone) moreEntries.splice(moreEntries.length - 1, 0, "separator");
-  const bookmarkEntries: MenuEntry[] = [
+  const bookmarkEntries: ActionMenuEntry[] = [
     {
       label: bookmarks.includes(cwd) ? "删除当前目录书签" : "添加当前目录书签",
       disabled: !ready || !cwd,
@@ -619,7 +618,7 @@ export function FilesPanel({
       ? ([
           "separator",
           ...bookmarks.map((path) => ({ label: path, disabled: !ready, run: () => void navigate(path) })),
-        ] as MenuEntry[])
+        ] as ActionMenuEntry[])
       : []),
   ];
 
@@ -797,9 +796,9 @@ export function FilesPanel({
             else setSearchOpen(true);
           }}
         />
-        <FloatingMenu label="书签" icon={Bookmark} align="start" disabled={!ready} entries={bookmarkEntries} />
+        <ActionMenuButton label="书签" icon={Bookmark} align="start" disabled={!ready} entries={bookmarkEntries} />
         <span className="ssh-toolbar-divider" role="separator" aria-orientation="vertical" />
-        <FloatingMenu label="更多" entries={moreEntries} />
+        <ActionMenuButton label="更多" entries={moreEntries} />
         <span className="ssh-file-backend" title="当前文件后端">
           {!connected ? "已断开" : sftpUnavailable ? "SFTP 不可用" : "SFTP"}
         </span>

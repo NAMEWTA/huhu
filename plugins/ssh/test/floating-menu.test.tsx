@@ -1,10 +1,10 @@
+import { ActionMenuButton, type ActionMenuEntry } from "@huhu/ui";
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FileAddressBar } from "../src/ui/FileAddressBar.js";
-import { FloatingMenu, type MenuEntry } from "../src/ui/FloatingMenu.js";
 import { Toolbar } from "../src/ui/Toolbar.js";
 
 // Reuse the desktop renderer for the component test.
@@ -33,8 +33,8 @@ afterEach(async () => {
 const key = (target: Element, name: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 
-async function renderMenu(entries: readonly MenuEntry[]) {
-  await act(() => root.render(<FloatingMenu label="更多" entries={entries} />));
+async function renderMenu(entries: readonly ActionMenuEntry[]) {
+  await act(() => root.render(<ActionMenuButton label="更多" entries={entries} />));
   const trigger = container.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
   return { trigger, items: () => [...menu()!.querySelectorAll<HTMLButtonElement>("[role^='menuitem']")] };
 }
@@ -164,7 +164,7 @@ test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，�
           新建
         </button>
         <button type="button">搜索</button>
-        <FloatingMenu label="更多" entries={[{ label: "新建文件", run() {} }]} />
+        <ActionMenuButton label="更多" entries={[{ label: "新建文件", run() {} }]} />
       </Toolbar>,
     ),
   );
@@ -299,15 +299,15 @@ test("勾选项支持混合态：aria-checked=mixed，标记符号 aria-hidden �
   expect(
     items().map((item) => [
       item.getAttribute("aria-checked"),
-      item.querySelector(".ssh-menu-mark")?.textContent,
-      item.querySelector(".ssh-menu-mark")?.getAttribute("aria-hidden"),
+      item.querySelector(".hu-action-menu-mark")?.textContent,
+      item.querySelector(".hu-action-menu-mark")?.getAttribute("aria-hidden"),
     ]),
   ).toEqual([
     ["mixed", "–", "true"],
     ["true", "✓", "true"],
     [null, "", "true"],
   ]);
-  expect(items().map((item) => item.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent)).toEqual([
+  expect(items().map((item) => item.querySelector(":scope > .hu-action-menu-label")?.textContent)).toEqual([
     "终端与目录跟随",
     "显示隐藏文件",
     "新建文件",

@@ -1,5 +1,5 @@
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
+import { ActionMenuButton, type ActionMenuEntry, DialogPresence, Button, Dialog, Segmented, controlMotion } from "@huhu/ui";
 import { Activity, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { useWorkbenchTimeZone, host as desktopHost, useCapability, useEngine } from "@huhu/workbench";
 import { useEffect, useState } from "react";
@@ -12,7 +12,6 @@ import {
 } from "../shared/monitoring.js";
 import type { z } from "zod";
 import type { SshToolWindowHost } from "../shared/tool-window.js";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { MonitorTools } from "./MonitorTools.js";
 
 const phase: Record<MonitorHost["state"], string> = {
@@ -344,13 +343,13 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
     }
   }
   const disconnected = current?.host.state === "disconnected";
-  const entries: MenuEntry[] = [
+  const entries: ActionMenuEntry[] = [
     ...(onDock
       ? ([
           { label: "停靠在左侧", checked: dock === "left", run: () => onDock("left") },
           { label: "停靠在右侧", checked: dock === "right", run: () => onDock("right") },
           "separator",
-        ] as MenuEntry[])
+        ] as ActionMenuEntry[])
       : []),
     current?.host.state === "paused"
       ? { label: "继续", disabled: busy, run: () => void change({ action: "continue" }) }
@@ -383,13 +382,13 @@ function ActiveMonitorSidebar({ hostId, shellId, name, shown, dock, onDock, onCl
           },
         ]
       : []),
-    ...(onClose ? (["separator", { label: "关闭监控", run: onClose }] as MenuEntry[]) : []),
+    ...(onClose ? (["separator", { label: "关闭监控", run: onClose }] as ActionMenuEntry[]) : []),
   ];
   return (
     <aside className="ssh-monitor-side ssh-panel-stack" data-testid="ssh-monitor-sidebar" aria-label="活动分栏监控">
       <header className="ssh-panel-head">
         <h3>{name} · 监控</h3>
-        <FloatingMenu label="监控操作" entries={entries} />
+        <ActionMenuButton label="监控操作" entries={entries} />
       </header>
       <Segmented<string>
         label="采样周期"

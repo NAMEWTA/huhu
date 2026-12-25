@@ -1,5 +1,5 @@
 import { useEngine, terminalToken, type EngineEndpoint } from "@huhu/workbench";
-import { Button, EmptyState, IconButton, ResizeHandle } from "@huhu/ui";
+import { ActionMenuButton, Button, EmptyState, IconButton, ResizeHandle } from "@huhu/ui";
 import { type TerminalControl, type TerminalViewProps } from "@huhu/ui/terminal";
 import {
   ArrowDown,
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUp,
   Columns2,
+  Ellipsis,
   Folder,
   GitBranch,
   Maximize2,
@@ -19,7 +20,6 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { AgentIcon } from "./AgentIcon.js";
-import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { t } from "./i18n.js";
 import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
 import type { Worktree } from "../engine/project-worktrees.js";
@@ -526,156 +526,39 @@ export function WorkspaceCanvas({
           />
         ) : null}
         {leaf.sessionId || retained ? (
-          <WorkbenchMenu label="分栏更多操作" testId="workspace-pane-menu">
-            {(close) => (
-              <>
-                <Button
-                  role="menuitem"
-                  tabIndex={-1}
-                  variant="ghost"
-                  disabled={!editable}
-                  onClick={(event) => {
-                    onClose(leaf.id, event.currentTarget);
-                    close();
-                  }}
-                >
-                  {closeLabel}
-                </Button>
-                {directions
-                  .filter(({ id }) => retained || id === "left" || id === "up")
-                  .map(({ id, label, icon }) => (
-                    <Button
-                      role="menuitem"
-                      tabIndex={-1}
-                      variant="ghost"
-                      key={id}
-                      icon={icon}
-                      data-testid={id === "left" || id === "up" ? `workspace-split-${id}` : undefined}
-                      disabled={!editable || isSource || (!retained && !launchable)}
-                      onClick={() => {
-                        // The launch menu is tethered to a persistent pane control.
-                        const pane = host.current?.querySelector<HTMLElement>(
-                          `[data-pane-id="${CSS.escape(leaf.id)}"]`,
-                        );
-                        const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
-                        close(() => {
-                          if (anchor) onRequest(anchor, leaf.id, id);
-                        });
-                      }}
-                    >
-                      {retained ? label.replace("分栏", "移动") : label}
-                    </Button>
-                  ))}
-                <Button
-                  role="menuitem"
-                  tabIndex={-1}
-                  variant="ghost"
-                  disabled={!editable}
-                  data-testid="workspace-pane-move"
-                  onClick={() => {
-                    close();
-                    if (isSource) onMoveCancel();
-                    else onMoveStart(leaf);
-                  }}
-                >
-                  {isSource ? "取消移动" : "移动分栏"}
-                </Button>
-                {onDetach && paneCount > 1 && !retained && (
-                  <Button
-                    role="menuitem"
-                    tabIndex={-1}
-                    variant="ghost"
-                    disabled={!editable}
-                    onClick={() => {
-                      close();
-                      onDetach(leaf);
-                    }}
-                  >
-                    移至新标签页
-                  </Button>
-                )}
-                {retained && !isSource && (
-                  <Button
-                    role="menuitem"
-                    tabIndex={-1}
-                    variant="ghost"
-                    onClick={() => {
-                      close();
-                      onMoveDrop(leaf.id, "center");
-                    }}
-                  >
-                    交换分栏
-                  </Button>
-                )}
-                {!retained && onSwap && paneCount > 1 && (
-                  <Button
-                    role="menuitem"
-                    tabIndex={-1}
-                    variant="ghost"
-                    disabled={!editable}
-                    onClick={() => {
-                      const adjacent =
-                        neighbor(cells.slice(0, paneCount), leaf.id, "right") ??
-                        neighbor(cells.slice(0, paneCount), leaf.id, "down") ??
-                        neighbor(cells.slice(0, paneCount), leaf.id, "left") ??
-                        neighbor(cells.slice(0, paneCount), leaf.id, "up");
-                      close();
-                      if (adjacent) onSwap(leaf.id, adjacent.id);
-                    }}
-                  >
-                    与相邻分栏交换
-                  </Button>
-                )}
-                {session?.state === "running" ? (
-                  <>
-                    {onInterrupt && canControl?.(leaf.id) && (
-                      <Button
-                        role="menuitem"
-                        tabIndex={-1}
-                        variant="ghost"
-                        disabled={!editable}
-                        onClick={() => {
-                          close();
-                          onInterrupt(session.id, leaf.id);
-                        }}
-                      >
-                        {t.interrupt}
-                      </Button>
-                    )}
-                    {onReview && (
-                      <Button
-                        role="menuitem"
-                        tabIndex={-1}
-                        variant="ghost"
-                        data-testid="homecli-review-toggle"
-                        onClick={() => {
-                          close();
-                          onReview(session.id);
-                        }}
-                      >
-                        {active === leaf.id && showReview ? t.review.close : t.review.open}
-                      </Button>
-                    )}
-                    {onRename && (
-                      <Button
-                        role="menuitem"
-                        tabIndex={-1}
-                        variant="ghost"
-                        icon={Pencil}
-                        disabled={!editable || canControl?.(leaf.id) === false}
-                        onClick={() => {
-                          close();
-                          onRename(session.id);
-                        }}
-                      >
-                        重命名
-                      </Button>
-                    )}
-                  </>
-                ) : null}
-              </>
-            )}
-          </WorkbenchMenu>
+          <ActionMenuButton
+            label="分栏更多操作" testId="workspace-pane-menu" controlSize="micro" icon={Ellipsis}
+            entries={[
+              { id: "close", label: closeLabel, disabled: !editable, run: trigger => onClose(leaf.id, trigger) },
+              ...directions.filter(({id}) => retained || id === "left" || id === "up").map(({id, label, icon}) => ({
+                id: `split-${id}`, label: retained ? label.replace("分栏", "移动") : label, icon,
+                ...(id === "left" || id === "up" ? { testId: `workspace-split-${id}` } : {}),
+                disabled: !editable || isSource || (!retained && !launchable),
+                resolveNextFocus: () => null,
+                run: () => {
+                  const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
+                  const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
+                  if (anchor) onRequest(anchor, leaf.id, id);
+                },
+              })),
+              { id: "move", label: isSource ? "取消移动" : "移动分栏", disabled: !editable, testId: "workspace-pane-move",
+                run: () => isSource ? onMoveCancel() : onMoveStart(leaf) },
+              ...(onDetach && paneCount > 1 && !retained ? [{ id: "detach", label: "移至新标签页", disabled: !editable, run: () => onDetach(leaf) }] : []),
+              ...(retained && !isSource ? [{ id: "drop", label: "交换分栏", run: () => onMoveDrop(leaf.id, "center") }] : []),
+              ...(!retained && onSwap && paneCount > 1 ? [{ id: "swap", label: "与相邻分栏交换", disabled: !editable,
+                run: () => {
+                  const rows = cells.slice(0, paneCount);
+                  const adjacent = neighbor(rows, leaf.id, "right") ?? neighbor(rows, leaf.id, "down") ??
+                    neighbor(rows, leaf.id, "left") ?? neighbor(rows, leaf.id, "up");
+                  if (adjacent) onSwap(leaf.id, adjacent.id);
+                },
+              }] : []),
+              ...(session?.state === "running" && onInterrupt && canControl?.(leaf.id) ? [{ id: "interrupt", label: t.interrupt, disabled: !editable, run: () => onInterrupt(session.id, leaf.id) }] : []),
+              ...(session?.state === "running" && onReview ? [{ id: "review", label: active === leaf.id && showReview ? t.review.close : t.review.open,
+                testId: "homecli-review-toggle", run: () => onReview(session.id) }] : []),
+              ...(session?.state === "running" && onRename ? [{ id: "rename", label: "重命名", icon: Pencil, disabled: !editable || canControl?.(leaf.id) === false, run: () => onRename(session.id) }] : []),
+            ]}
+          />
         ) : null}
         {!compact && (
           <IconButton

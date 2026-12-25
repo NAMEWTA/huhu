@@ -488,6 +488,10 @@ dialog.hu-modal[data-closing] {
   display: grid;
   min-inline-size: 0;
 }
+.hu-action-menu-mark {
+  flex: none;
+  inline-size: 1rem;
+}
 .hu-action-menu-heading {
   margin: 0;
   padding: 6px 9px;
