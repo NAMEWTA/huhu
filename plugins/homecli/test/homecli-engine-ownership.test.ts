@@ -25,6 +25,16 @@ test("A20 HomeCLI engine 组合根不超过950个LF，按职责拆分", () => {
   expect((source.match(/\n/g) ?? []).length).toBeLessThanOrEqual(950);
 });
 
+test("HomeCLI 历史读取范围与请求中的启动占用分开维护", () => {
+  const actions = readFileSync(new URL("../src/engine/local-history-actions.ts", import.meta.url), "utf8");
+  expect((actions.match(/\n/g) ?? []).length).toBeLessThanOrEqual(500);
+  const scope = readFileSync(new URL("../src/engine/local-history-read-scope.ts", import.meta.url), "utf8");
+  expect((scope.match(/\n/g) ?? []).length).toBeLessThanOrEqual(500);
+  expect(actions).toContain("createLocalHistoryReadScope(");
+  expect(scope).not.toContain("new HistoryProjection(");
+  expect(scope).not.toContain("resuming");
+});
+
 test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用重启时只保留本代所有者", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-homecli-engine-owner-"));
   const root = realpathSync(directory.path);
@@ -147,6 +157,18 @@ test("HomeCLI 实际注册、历史和固定记录、普通会话查询在停用
     const firstHistory = await historyList();
     expect(firstHistory.entries).toHaveLength(1);
     const row = firstHistory.entries[0]!;
+    // The two ordinary list shapes read the same isolated workspace/profile.
+    const across = await request(mainAgentDescriptors.historyList.name, { ...scope, allSpaces: true });
+    expect(mainAgentDescriptors.historyList.output.parse(across).entries.map((entry) => entry.historyId)).toEqual([
+      row.historyId,
+    ]);
+    const conflictingScope = await dispatcher.call("desktop", {
+      capability: mainAgentDescriptors.historyList.name,
+      input: { ...scope, allSpaces: true, checkoutRoot: vaultRoot },
+      requestId: randomUUID(),
+    });
+    expect(conflictingScope).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect((await historyList()).entries.map((entry) => entry.historyId)).toEqual([row.historyId]);
     expect(row).toMatchObject({ title: prompt, provider: "pi", pinned: false });
     const reference = {
       ...scope,
