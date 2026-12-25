@@ -1,0 +1,165 @@
+{
+  "run": 51833515089,
+  "head": "ca5234b88d64b3974b52be1a0966c3e825995503",
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51833515089",
+  "status": "failure",
+  "source": "417217ea36957391298168091a2be37808740374",
+  "tree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
+  "artifact": {
+    "id": 17867376164,
+    "size": 14911,
+    "entries": 12,
+    "sha256": "6a7078220befb155976df428d1379769a6032bc3f9b977be492bf3191733b315"
+  },
+  "observedControl": {
+    "ok": false,
+    "count": null,
+    "passed": null,
+    "failed": null,
+    "skipped": null,
+    "scope": "synthetic QA reporter controls; never product evidence"
+  },
+  "stages": [
+    {
+      "name": "check-controller",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "check-runner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "check-admission",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "controls",
+      "status": "failed",
+      "reason": "exact actual A04 TAP controls inventory differs",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "create-product",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "frozen-install",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "vitest-version",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "format",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "format-proposals",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "lint",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "vendor-types",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "unit-mail-ordinary",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "unit-owned-fixture-controls",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "types-mail",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "types-mail-engine",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "types-mail-ui",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "types-root",
+      "status": "not run",
+      "reason": "hard stop or interruption"
+    }
+  ],
+  "completedProductUnit": 0,
+  "expectedProductUnit": 211,
+  "actualProductNative": 0,
+  "cause": "Dedicated report rejected the actual output; full TAP text was not published. The invocation did not explicitly select TAP, unlike the previously verified compatible invocation. No assumption about the unseen stdout format.",
+  "notA24": true
+}

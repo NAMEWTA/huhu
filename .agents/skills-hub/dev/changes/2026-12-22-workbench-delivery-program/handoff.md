@@ -576,3 +576,8 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 - [A04 #576](evidence/ci-576/mail-two-hosts-and-source-scope.json)：Windows/Linux 在同源均发现 9 个格式文件和 1 个 lint 规则，vendor 类型通过；原根编译返回 134，独立监督正常收尾，未取得足以归因堆耗尽的日志。211 个普通与 26 个原生范围皆未实际执行。后续源修正不计作此轮绿。
 - [A12 #577](evidence/ci-577/actual-formatter-and-original-parents.json)：锁定工具只重排 1 个测试文件；两文件格式复检、幂等及 AST、注释、emit AST/字节均相等。knowledge-access.ts 无字节变化。保留旧实现与新实现的真实双父，另合入受监控 watcher 源作下轮候选；此轮无新性能分数。
 - [B13 #578](evidence/ci-578/original-native-web-and-unit-receipt-boundary.json)：旧 Electron 在原物理前置检查后于 1736 行按预期失败，42 号关窗中的 5 个清理步骤完整。相同测试源的新候选真实 Electron 原 42 步、额外 10 个归属细节及新增布局检查通过；Web 原 9 阶段、四时段指针和双端保存回读通过，六张合成图完整。强色模式五个标签及指定截图诊断通过，而非所有环境的无障碍认定。两组普通进程仍退出 1，缺完整真实结构报告，28 项不计通过；专用报告器仍硬绑陈旧产品而排斥实跑 SHA。保留真实界线，不把新 GUI 的绿当整票完成。原始两份 ZIP 的固定提交为 467f71afb5efdc91022e128e1b9c398b54e3e41a；活跃 Change 不携带临时原档，远端 main 在删除最后分支前须覆盖该提交。
+
+## 2026-12-26 · A23 四个运行 helper 严格诊断由 518 降至 26；A04 源准备尚未执行
+
+- [A23 #580](evidence/ci-580/four-providers-strict-engine-and-ordinary.json) 在 f12cae71 以原 HomeCLI engine 参数、TypeScript 5.9.3、4 GiB、77 个根文件真实执行 8.319 秒退出 2；四原 CJS 与六份显式声明全纳入。对照 #575 原 518 条，现完整 26 条：AGY 119→2、Claude 117→2、Codex 135→0、Pi 147→22。剩余 26 逐文件/行列均有收据；整仓原命令本轮未运行。普通四组共 54 个登记，精确选择的 4 个均过（另 50 个按名未选择），其中前三个实际启动 helper 接合成 provider，Codex 只读历史。其余三个完整消费者文件 8＋1＋1 全过、零未处理异常；不是 64 项全过。后续双父 d2634ce6 仅修两份源，在没有真实新编译之前不记清零。
+- [A04 #579](evidence/ci-579/actual-source-control-boundary.json) 三个 Node 语法入口通过。真实测试进程退出 0 且清退正常，但专用解析器未读到必须的计数，闭门失败；原始输出格式未保留，不能倒推通过。其后 15 阶段全部未运行，211 个普通与两宿原生均不计通过；下一轮仅修精确测试命令而不放弱标题/失败/跳过检查。
