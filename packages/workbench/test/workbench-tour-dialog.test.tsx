@@ -142,6 +142,33 @@ test("three pages, the first one current, focus on the pager, no automatic movem
   expect(scrollCalls).toHaveLength(0);
 });
 
+test.each([
+  ["MacIntel", ["⌘", "⇧", "N"], "Command + Shift + N"],
+  ["Win32", ["Ctrl", "Shift", "N"], "Ctrl + Shift + N"],
+  ["Linux x86_64", ["Ctrl", "Shift", "N"], "Ctrl + Shift + N"],
+] as const)("the actual second tour page uses %s key caps, not a registry modifier", async (platform, expected, label) => {
+  const platformGetter = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
+  try {
+    await open({ preference: "reduced" });
+    await click(q("tour-next"));
+    expect(current()).toBe(1);
+    expect(pages()[1]!.hasAttribute("inert")).toBe(false);
+    expect(pages()[1]!.querySelector("h3")?.textContent).toBe("用速记收集想法");
+    const body = pages()[1]!.querySelector("p")!;
+    expect(body.textContent).toContain("打开速记收集模板，保存后可在知识库继续编辑。");
+    expect(body.textContent).not.toContain("Mod+");
+    const cap = body.querySelector('[role="img"][aria-label]');
+    expect(cap?.getAttribute("aria-label")).toBe(label);
+    expect([...body.querySelectorAll("kbd")].map((node) => node.textContent)).toEqual(expected);
+    expect(live()).toBe("第 2 页，共 3 页：用速记收集想法");
+    await click(q("tour-skip"));
+    expect(q("workbench-tour")).toBeNull();
+    expect(document.activeElement).toBe(q("invoker"));
+  } finally {
+    platformGetter.mockRestore();
+  }
+});
+
 test("while scrolling the dots follow the candidate, the semantic page changes only after the landing", async () => {
   supportScrollEnd();
   await open();

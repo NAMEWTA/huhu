@@ -74,6 +74,45 @@ test("shared UI imports concrete style owners, never the seven former catch-all 
   }
 });
 
+test("the shortcut key-cap owner is available before opening the access tour and has one source", () => {
+  const file = ui + "components/shortcut-kbd.css";
+  const publicEntry = ui + "index.css";
+  const accessEntry = ui + "style-parts/workbench-control-surfaces.css";
+  const lateEntry = ui + "style-parts/workbench-workspace-details.css";
+  for (const entry of [publicEntry, accessEntry]) {
+    expect(children(entry).filter((child) => child === file), entry).toEqual([file]);
+    const imports: string[] = [];
+    postcss.parse(read(entry)).walkAtRules("import", (rule) => {
+      imports.push(rule.params);
+    });
+    const local = entry === publicEntry ? "./components/" : "../components/";
+    expect(imports).toContain(`"${local}shortcut-kbd.css" layer(components)`);
+    expect(imports.indexOf(`"${local}shortcut-kbd.css" layer(components)`)).toBe(
+      imports.indexOf(`"${local}core.css" layer(components)`) + 1,
+    );
+  }
+  expect(children(lateEntry)).not.toContain(file);
+  const selectors = [".hu-shortcut-kbd", ".hu-shortcut-kbd > kbd"];
+  for (const selector of selectors) {
+    const owners: string[] = [];
+    for (const name of readdirSync(path.join(root, ui + "components/")).filter((name) => name.endsWith(".css"))) {
+      const candidate = ui + "components/" + name;
+      postcss.parse(read(candidate)).walkRules((rule) => {
+        if (rule.selectors.includes(selector)) owners.push(candidate);
+      });
+    }
+    expect(owners, selector).toEqual([file]);
+  }
+  const decls: Array<[string, string, string]> = [];
+  postcss.parse(read(file)).walkRules((rule) => {
+    rule.walkDecls((decl) => {
+      decls.push([rule.selector, decl.prop, decl.value]);
+    });
+  });
+  expect(decls).toContainEqual([".hu-shortcut-kbd", "display", "inline-flex"]);
+  expect(decls).toContainEqual([".hu-shortcut-kbd > kbd", "border-block-end-width", "2px"]);
+});
+
 test("terminal workbench styles are owned by ordered feature sheets, not one oversized plugin entry", () => {
   for (const [entry, expected] of [
     [
