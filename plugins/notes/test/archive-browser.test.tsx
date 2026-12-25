@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { MotionProvider } from "@huhu/ui";
 import { EngineProvider } from "@huhu/workbench";
 import { createRequire } from "node:module";
@@ -701,4 +702,110 @@ test("减少动效：回执之后行直接移除", async () => {
     expect(timing.duration).toBe(80);
     for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
   }
+});
+
+test.each([
+  ["可写", false],
+  ["只读", true],
+] as const)("%s档案以真实能力目录与资料库状态决定字段操作，保留异常和未知字段且不写入", async (_mode, readOnly) => {
+  const original = contacts[0]!;
+  const sessionCalls: { name: string; write: boolean }[] = [];
+  const engineCalls: { name: string; write: boolean }[] = [];
+  const discoveryReads: { method: string; names: string[] }[] = [];
+  const previousFetch = globalThis.fetch;
+  const capabilityNames = ["archives.update", "archives.types.save"];
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input) === "http://archive-browser.test/api/v1/capabilities?view=names") {
+      const method = init?.method ?? "GET";
+      expect(method).toBe("GET");
+      expect(init?.body).toBeUndefined();
+      discoveryReads.push({ method, names: [...capabilityNames] });
+      // This route returns a bare capability array, not the capability-call envelope.
+      return Promise.resolve(Response.json(capabilityNames.map((name) => ({ name }))));
+    }
+    if (String(input) === "http://archive-browser.test/api/v1/call" && typeof init?.body === "string") {
+      const request = JSON.parse(init.body) as { capability: string; idempotencyKey?: string };
+      // The real EngineClient assigns an idempotency key for write requests.
+      engineCalls.push({ name: request.capability, write: request.idempotencyKey !== undefined });
+    }
+    return previousFetch(input, init);
+  });
+  const indexPath = original.path + "index.md";
+  const session = new DocumentSession({
+    id: { vaultId: vault(), path: indexPath, epoch: 1 },
+    pollMs: 0,
+    engine: {
+      async call<T>(name: string, _input: unknown, opts?: { write?: boolean }): Promise<T> {
+        sessionCalls.push({ name, write: opts?.write === true });
+        if (name === "notes.read") return { path: indexPath, text: "合成正文", version: "v1" } as T;
+        if (name === "notes.draft.get") return null as T;
+        throw new Error(name);
+      },
+    },
+  });
+  const isWrite = ({ name, write }: { name: string; write: boolean }) =>
+    write ||
+    ["archives.update", "archives.types.save", "notes.save", "notes.draft.save", "notes.draft.delete"].includes(name);
+  try {
+    await session.load();
+    handlers["vault.info"] = () => ok({ readOnly });
+    handlers["archives.types.list"] = () => ok([{ ...type, fields: [...type.fields, { name: "备注", type: "text" }] }]);
+    handlers["archives.read"] = () =>
+      ok({
+        ...original,
+        fields: { 电话: "000", 旧字段: "原文" },
+        invalidFields: [{ name: "电话", reason: "原字段校验提示" }],
+        undefinedFields: ["旧字段"],
+        files: [],
+        outgoing: [],
+        backlinks: [],
+      });
+    await mountRecord(session);
+    const fields = () => container.querySelector('[data-testid="archive-fields"]');
+    const edit = () => container.querySelector<HTMLButtonElement>('[data-testid="archive-record-fields"]');
+    await waitFor(() => {
+      expect(fields()?.querySelectorAll("dt")).toHaveLength(2);
+      expect(discoveryReads).toContainEqual({ method: "GET", names: capabilityNames });
+      expect(engineCalls).toContainEqual({ name: "vault.info", write: false });
+      expect(edit()?.disabled).toBe(readOnly);
+    });
+    expect(Array.from(fields()!.querySelectorAll("dt"), (node) => node.textContent)).toEqual(["电话", "备注"]);
+    expect(fields()!.querySelector('[aria-label="电话"]')?.textContent).toBe("000");
+    expect(fields()!.querySelector('[aria-label="备注"]')?.textContent).toBe("—");
+    expect(fields()!.querySelector(".hu-field-error")?.textContent).toBe("原字段校验提示");
+    expect(container.querySelector('[data-testid="archive-undefined"]')?.textContent).toContain("旧字段");
+    await click(edit()!);
+    if (readOnly) {
+      expect(dialog()).toBeNull();
+    } else {
+      await waitFor(() => expect(dialog()?.dataset.testid).toBe("archive-values-dialog"));
+      await click(buttonNamed("取消"));
+      await waitFor(() => expect(dialog()).toBeNull());
+    }
+    expect(session.getSnapshot().text).toBe("合成正文");
+  } finally {
+    await act(async () => root.render(null));
+    await session.dispose();
+  }
+  expect(sessionCalls).toContainEqual({ name: "notes.read", write: false });
+  expect(sessionCalls.filter(isWrite)).toEqual([]);
+  expect(engineCalls.filter(isWrite)).toEqual([]);
+  expect(calls.filter(({ capability }) => capability === "archives.update" || capability === "notes.save")).toEqual([]);
+});
+
+test("档案首页、类型集合、记录和正文编辑均有各自有界所有者", () => {
+  const lines = (file: string) => {
+    const source = readFileSync(new FileURL("../src/ui/archives/" + file, import.meta.url));
+    return source.reduce((n, byte) => n + Number(byte === 10), 0);
+  };
+  // Read the original owner first: on the baseline this fails on real size, not on an absent new file.
+  expect(lines("ArchivesViews.tsx")).toBeLessThanOrEqual(450);
+  for (const file of [
+    "ArchivesHome.tsx",
+    "ArchiveTypeCollection.tsx",
+    "ArchiveBodyEditor.tsx",
+    "ArchiveRecordFields.tsx",
+  ])
+    expect(lines(file)).toBeLessThanOrEqual(450);
+  expect(lines("archive-view-lifecycle.ts")).toBeLessThanOrEqual(500);
 });
