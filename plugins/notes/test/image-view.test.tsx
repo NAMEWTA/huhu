@@ -1145,29 +1145,39 @@ it.each(["listing", "thumbnail"] as const)(
   },
 );
 
+// Four deterministic 1x1 RGBA PNGs, different synthetic pixels, equal 73-byte files.
+const PNG_BYTES = 73;
+const OLD_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABRQtP8DrAIYZiLW8gAAAABJRU5ErkJggg==";
+const NEW_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ALRQFP8E7AIYOD6V6QAAAABJRU5ErkJggg==";
+const THUMB_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AEa0PP8EsAI2IBBZmgAAAABJRU5ErkJggg==";
+const OTHER_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ADxGtP8ELgI26w/8fQAAAABJRU5ErkJggg==";
+
 // The EngineProvider really replaces its keyed EngineSession here. Retain the
 // Vault, path and observed file metadata so only the live client identity changes.
 it("B10 a new EngineSession never presents an earlier decoded image with identical metadata before its own read", async () => {
+  expect(atob(OLD_IMAGE).length).toBe(PNG_BYTES);
+  expect(atob(NEW_IMAGE).length).toBe(PNG_BYTES);
+  expect(OLD_IMAGE).not.toBe(NEW_IMAGE);
   const pending = Promise.withResolvers<Response>();
-  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? ok({ base64: "OLDD" }) : pending.promise);
+  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? ok({ base64: OLD_IMAGE }) : pending.promise);
   const path = "shots/a.png";
   const first = { vaultId: vaultName, path, serial: 1, origin: null, consume: consumeOnce() };
   try {
-    await show(view(path, vaultName, 100, first));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("OLDD")));
+    await show(view(path, vaultName, PNG_BYTES, first));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OLD_IMAGE)));
     const previous = currentImageClient();
     endpoints.delete(vaultName);
-    await show(view(path, vaultName, 100, { ...first, serial: 2, consume: consumeOnce() }));
+    await show(view(path, vaultName, PNG_BYTES, { ...first, serial: 2, consume: consumeOnce() }));
     expect(currentImageClient()).not.toBe(previous);
     await waitFor(() => expect(readsOf()).toEqual([path, path]));
     expect(detailPane().open).toBe(true);
     expect(cover()).toBeNull();
-    expect(container.innerHTML).not.toContain("OLDD");
-    await act(() => pending.resolve(ok({ base64: "NEWW" })));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(container.innerHTML).not.toContain(OLD_IMAGE);
+    await act(() => pending.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
     expect(readsOf()).toEqual([path, path]);
   } finally {
-    pending.resolve(ok({ base64: "NEWW" }));
+    pending.resolve(ok({ base64: NEW_IMAGE }));
   }
 });
 
@@ -1176,28 +1186,28 @@ it("B10 same-connection catalog cover remains immediately reusable while the phy
   const path = "shots/a.png";
   let aReads = 0;
   handlers["vault.readBinary"] = (input) => {
-    if (input.path !== path) return ok({ base64: "BBBB" });
+    if (input.path !== path) return ok({ base64: OTHER_IMAGE });
     aReads++;
-    return aReads === 1 ? ok({ base64: "FIRST" }) : aReads === 2 ? ok({ base64: "THMB" }) : pending.promise;
+    return aReads === 1 ? ok({ base64: OLD_IMAGE }) : aReads === 2 ? ok({ base64: THUMB_IMAGE }) : pending.promise;
   };
-  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png", PNG_BYTES)] });
   try {
-    await show(view(path));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("FIRST")));
+    await show(view(path, vaultName, PNG_BYTES));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OLD_IMAGE)));
     const client = currentImageClient();
     await act(() => button("返回图片目录").click());
-    await waitFor(() => expect(tile("a.png").querySelector("img")?.getAttribute("src")).toBe(png("THMB")));
-    await show(view("shots/b.png"));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
-    await show(view(path));
+    await waitFor(() => expect(tile("a.png").querySelector("img")?.getAttribute("src")).toBe(png(THUMB_IMAGE)));
+    await show(view("shots/b.png", vaultName, PNG_BYTES));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OTHER_IMAGE)));
+    await show(view(path, vaultName, PNG_BYTES));
     expect(currentImageClient()).toBe(client);
     await waitFor(() => expect(aReads).toBe(3));
-    expect(cover()?.getAttribute("src")).toBe(png("THMB"));
-    await act(() => pending.resolve(ok({ base64: "FRESH" })));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("FRESH")));
+    expect(cover()?.getAttribute("src")).toBe(png(THUMB_IMAGE));
+    await act(() => pending.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
     expect(aReads).toBe(3);
   } finally {
-    pending.resolve(ok({ base64: "FRESH" }));
+    pending.resolve(ok({ base64: NEW_IMAGE }));
   }
 });
 
@@ -1213,24 +1223,24 @@ it("B10 a late read from the old client never becomes the replacement connection
     return replacement.promise;
   };
   try {
-    await show(view());
+    await show(view("shots/a.png", vaultName, PNG_BYTES));
     const previous = currentImageClient();
     await waitFor(() => expect(oldSignal?.aborted).toBe(false));
     endpoints.delete(vaultName);
-    await show(view());
+    await show(view("shots/a.png", vaultName, PNG_BYTES));
     expect(currentImageClient()).not.toBe(previous);
     await waitFor(() => expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]));
     expect(oldSignal?.aborted).toBe(true);
-    await act(() => outgoing.resolve(ok({ base64: "LATE" })));
+    await act(() => outgoing.resolve(ok({ base64: OLD_IMAGE })));
     await flush();
     expect(cover()).toBeNull();
-    await act(() => replacement.resolve(ok({ base64: "NEWW" })));
-    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    await act(() => replacement.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
     expect(readsOf()).toHaveLength(2);
-    expect(container.innerHTML).not.toContain("LATE");
+    expect(container.innerHTML).not.toContain(OLD_IMAGE);
   } finally {
-    outgoing.resolve(ok({ base64: "LATE" }));
-    replacement.resolve(ok({ base64: "NEWW" }));
+    outgoing.resolve(ok({ base64: OLD_IMAGE }));
+    replacement.resolve(ok({ base64: NEW_IMAGE }));
   }
 });
 
