@@ -1,7 +1,7 @@
 // Loaded before the fixture only for the diagnostic process. All calls delegate
 // to the original implementation. Timers are inclusive, not additive.
 import * as fs from "node:fs";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, StatementSync } from "node:sqlite";
 import { vi } from "vitest";
 import type { fixture } from "./search-restricted-fixture.js";
 
@@ -31,16 +31,15 @@ export function counters() {
     denied: 0,
     realpath: timer(),
     lstat: timer(),
-    rules: timer(),
-    comparisons: 0,
+    projectionPaths: timer(),
     current: timer(),
     prepare: timer(),
     create: timer(),
     transaction: timer(),
     close: timer(),
-    scan: timer(),
-    scanRows: 0,
-    scanBytes: 0,
+    copyRead: timer(),
+    copiedRows: 0,
+    copiedBytes: 0,
     insert: timer(),
     insertBytes: 0,
     rank: timer(),
@@ -87,23 +86,6 @@ export function observeFiles() {
   }));
 }
 
-// Array.map in guard() preserves the subclass. Count actual rule-filter visits
-// (not grants, root checks or an estimate of rules times visible rows).
-class ObservedRules<T> extends Array<T> {
-  override filter<S extends T>(predicate: (value: T, index: number, array: T[]) => value is S, thisArg?: unknown): S[];
-  override filter(predicate: (value: T, index: number, array: T[]) => unknown, thisArg?: unknown): T[];
-  override filter(predicate: (value: T, index: number, array: T[]) => unknown, thisArg?: unknown): T[] {
-    const stats = active;
-    if (!stats) return super.filter(predicate, thisArg);
-    return time(stats.rules, () =>
-      super.filter((value, i, array) => {
-        stats.comparisons++;
-        return predicate.call(thisArg, value, i, array);
-      }),
-    );
-  }
-}
-
 const bytes = (values: unknown[]) =>
   values.reduce<number>((n, field) => n + (typeof field === "string" ? Buffer.byteLength(field) : 0), 0);
 
@@ -119,71 +101,65 @@ function observeSql(stats: Stats) {
     return time(stats.close, () => close.call(this));
   };
   proto.prepare = function (this: DatabaseSync, ...args: Parameters<typeof prepare>) {
-    const statement = time(stats.prepare, () => prepare.apply(this, args));
-    const sql = args[0];
-    if (sql.startsWith("SELECT path, kind, title, entity_id, ftitle")) {
-      const iterate = statement.iterate.bind(statement);
-      Object.defineProperty(statement, "iterate", {
-        value: function* (...fields: SQLInputValue[]) {
-          const rows = iterate(...fields);
-          let done = false;
-          try {
-            while (true) {
-              const step = time(stats.scan, () => rows.next());
-              if (step.done) {
-                done = true;
-                return;
-              }
-              stats.scanRows++;
-              stats.scanBytes += bytes(Object.values(step.value));
-              yield step.value;
-            }
-          } finally {
-            if (!done) rows.return?.();
-          }
-        },
-      });
-    } else if (sql.startsWith("INSERT INTO docs(")) {
-      const run = statement.run.bind(statement);
-      Object.defineProperty(statement, "run", {
-        value: (...fields: SQLInputValue[]) => {
-          stats.insertBytes += bytes(fields);
-          return time(stats.insert, () => run(...fields));
-        },
-      });
-    } else if (sql.includes("bm25(docs")) {
-      const all = statement.all.bind(statement);
-      Object.defineProperty(statement, "all", {
-        value: (...fields: SQLInputValue[]) => time(stats.rank, () => all(...fields)),
-      });
-    }
-    return statement;
+    return time(stats.prepare, () => prepare.apply(this, args));
   };
-  return () => Object.assign(proto, { prepare, exec, close });
+  // Observe execution, not statement creation. A warm statement may predate this
+  // sample (or all instrumentation). Never install a wrapper on an instance.
+  const statements = StatementSync.prototype;
+  const { all, get, run } = statements;
+  statements.all = function (this: StatementSync, ...fields: unknown[]) {
+    const call = () => Reflect.apply(all, this, fields) as ReturnType<typeof all>;
+    return this.sourceSQL.includes("bm25(docs") ? time(stats.rank, call) : call();
+  };
+  statements.get = function (this: StatementSync, ...fields: unknown[]) {
+    const call = () => Reflect.apply(get, this, fields) as ReturnType<typeof get>;
+    if (this.sourceSQL !== "SELECT * FROM docs WHERE rowid = ?") return call();
+    const row = time(stats.copyRead, call);
+    if (row) {
+      stats.copiedRows++;
+      stats.copiedBytes += bytes(Object.values(row));
+    }
+    return row;
+  };
+  statements.run = function (this: StatementSync, ...fields: unknown[]) {
+    const call = () => Reflect.apply(run, this, fields) as ReturnType<typeof run>;
+    if (!this.sourceSQL.startsWith("INSERT INTO docs(")) return call();
+    stats.insertBytes += bytes(fields);
+    return time(stats.insert, call);
+  };
+  return () => {
+    Object.assign(statements, { all, get, run });
+    Object.assign(proto, { prepare, exec, close });
+  };
 }
 
 export type Alias = "same" | "different" | "early";
 
 export async function observe<T>(f: Fixture, stats: Stats, aliases: Map<string, Alias>, run: () => Promise<T>) {
+  if (active) throw new Error("Search stage observations must run serially");
   const { gate, audit, index, config } = f;
   const { guard, project } = gate;
   const { add } = audit;
   const { query } = index;
   const previous = config.state;
-  const paths = ObservedRules.from(previous.paths, (rule) => {
+  const paths = previous.paths.map((rule) => {
     const check = rule.current;
-    return check ? { ...rule, current: () => time(stats.current, check) } : rule;
+    return check
+      ? { ...rule, current: (...args: Parameters<typeof check>) => time(stats.current, () => check.apply(rule, args)) }
+      : rule;
   });
   config.state = { ...previous, paths };
-  gate.guard = (actor) => {
+  gate.guard = (...args) => {
+    const [actor] = args;
     stats.actors.add(JSON.stringify([actor.caller, actor.subject]));
-    const snapshot = time(stats.guards, () => guard.call(gate, actor));
-    const allow = snapshot.allowPath;
-    snapshot.allowPath = (...args) => {
-      const ok = time(stats[aliases.get(args[0]) ?? "same"], () => allow(...args));
-      if (ok) stats.allowed++;
+    const snapshot = time(stats.guards, () => guard.apply(gate, args));
+    const { allowPath, searchIdentity } = snapshot;
+    snapshot.allowPath = (...params) => time(stats.projectionPaths, () => allowPath.apply(snapshot, params));
+    snapshot.searchIdentity = (...params) => {
+      const access = time(stats[aliases.get(params[0]) ?? "same"], () => searchIdentity.apply(snapshot, params));
+      if (access) stats.allowed++;
       else stats.denied++;
-      return ok;
+      return access;
     };
     return snapshot;
   };
