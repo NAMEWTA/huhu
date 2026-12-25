@@ -10,7 +10,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  five-owners-ordinary:
+    name: "HomeCLI/Vault #567 exact diagnostic and ordinary retest"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact QA-only approved file bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'FIVE_OWNER_HASHES'
+          b3f86cf3afe72f11b642e255b5443ebfba10b3b118e0e06b02e4fdcec1f4de7f  .github/scripts/five-owner-guard-controls.py
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          7706c761ae1024ab2042698686f8834d33a98d1b1e5bcfba8e06b95a39ebce64  .github/scripts/workbench-four-owners-controls.test.mjs
+          0180a3e313d3a3dbd4cb915aee561b746aff0ad3984a549baa269d3dc2e66a8f  .github/scripts/workbench-joint-scope.json
+          1c7ff3f773e6353358badad09d164bbbcedbbadbf3cbf3d1e307cb73f6c9dbab  .github/scripts/workbench-owned-command.py
+          7d3951cef34064566403fe3611016644b95ccb375990674b9c372bc3f7a24547  .github/scripts/workbench-platform-probes.mjs
+          a6d0d65f4e908e50e6ef691f3a3ab026ac7d17c5d3b7ab4025718761b075f3eb  .github/scripts/workbench-scoped-ordinary-report.mjs
+          FIVE_OWNER_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial original ordinary scopes; no release
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: homecli-vault-567-r2-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h5-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +206,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
