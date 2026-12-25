@@ -24,7 +24,7 @@ const targets = ["vault-id", "markdown-code", "json", "txt"] as const;
 type Kind = (typeof targets)[number];
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const fixture: Record<string, string> = {
-  "A15-glyph.md": "# A15 specimen\n\n\`\`\`text\nA15MonoGlyph012345\n\`\`\`\n",
+  "A15-glyph.md": "# A15 specimen\n\n```text\nA15MonoGlyph012345\n```\n",
   "A15-glyph.json": '{"A15MonoGlyph":"ABCDE012345"}\n',
   "A15-glyph.txt": "A15MonoGlyphABCDE012345\n",
 };
@@ -205,7 +205,9 @@ type Row = Awaited<ReturnType<typeof observeGlyph>> & { host: string; ui: number
 const attach = (i: TestInfo, n: string, record: unknown) =>
   i.attach(n, { body: Buffer.from(JSON.stringify(record)), contentType: "application/json" });
 
-test("A15 原始双宿字形：代码块、JSON/TXT、mono 列三字号及无代码登录页字体字节", async ({}, info) => {
+test("A15 原始双宿字形：代码块、JSON/TXT、mono 列三字号及无代码登录页字体字节", async ({
+  browserName: _browserName,
+}, info) => {
   test.setTimeout(180_000);
   const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
   let browser: Browser | undefined;
@@ -289,7 +291,7 @@ test("A15 原始双宿字形：代码块、JSON/TXT、mono 列三字号及无代
   }
 });
 
-test("A15 原始 SSH 终端回环输出在三档 UI 字号使用真实等宽字形", async ({}, info) => {
+test("A15 原始 SSH 终端回环输出在三档 UI 字号使用真实等宽字形", async ({ browserName: _browserName }, info) => {
   test.setTimeout(120_000);
   const password = randomUUID();
   const received: string[] = [];

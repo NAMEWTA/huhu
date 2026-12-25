@@ -1,5 +1,12 @@
 import type { ThemeDefinition } from "./schema.js";
-import { darkElevation, darkStateColors, darkStatus, lightElevation, lightStateColors, lightStatus } from "./surfaces.js";
+import {
+  darkElevation,
+  darkStateColors,
+  darkStatus,
+  lightElevation,
+  lightStateColors,
+  lightStatus,
+} from "./surfaces.js";
 
 const tags: ThemeDefinition["modes"]["light"]["core"]["tags"] = [
   "#f5a623",

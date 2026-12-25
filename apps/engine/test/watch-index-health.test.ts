@@ -18,12 +18,7 @@ test("真实 Engine 监听遇单文件读取失败时提示索引不完整，保
   mkdirSync(root);
   mkdirSync(device);
   writeFileSync(path.join(root, "prior.md"), "priorfixture");
-  const start = VaultWatcher.prototype.start;
-  let watcher: VaultWatcher | undefined;
-  const inspect = vi.spyOn(VaultWatcher.prototype, "start").mockImplementation(function (this: VaultWatcher, ...args) {
-    watcher = this;
-    return start.apply(this, args);
-  });
+  const inspect = vi.spyOn(VaultWatcher.prototype, "start");
   try {
     const engine = await boot({
       vaultPath: root,
@@ -33,8 +28,8 @@ test("真实 Engine 监听遇单文件读取失败时提示索引不完整，保
       moduleCredentialProtection: new TestProtection(device),
     });
     try {
-      if (!watcher) throw new Error("Engine did not install its watcher");
-      const host = watcher;
+      const host = inspect.mock.contexts.at(-1);
+      if (!(host instanceof VaultWatcher)) throw new Error("Engine did not install its watcher");
       const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
       let calls = 0;
       const call = (capability: string) =>

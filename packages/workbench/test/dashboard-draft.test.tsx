@@ -538,8 +538,8 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     expect(api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)?.w).toBe(initial.w + 1);
     expect(api.draft!.board.instances.find((p) => p.instanceId === duplicate.instanceId)).toEqual(duplicate);
     await click(button(dialog(), "完成"));
-    for (const item of [...api.draft!.board.instances]) {
-      await open(item.instanceId);
+    for (const instanceId of api.draft!.board.instances.map((item) => item.instanceId)) {
+      await open(instanceId);
       await click(button(dialog(), "移除卡片"));
     }
     expect(api.draft!.board.instances).toEqual([]);

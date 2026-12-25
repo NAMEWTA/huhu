@@ -462,10 +462,13 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
           await inspect(desktop.page, theme, mode, true, false);
         } finally {
           await desktop.page.emulateMedia({ forcedColors: "none" });
-          await desktop.app.evaluate(({ BrowserWindow }, ids) => {
-            BrowserWindow.fromId(ids.other)?.destroy();
-            BrowserWindow.fromId(ids.id)?.focus();
-          }, { id, other });
+          await desktop.app.evaluate(
+            ({ BrowserWindow }, ids) => {
+              BrowserWindow.fromId(ids.other)?.destroy();
+              BrowserWindow.fromId(ids.id)?.focus();
+            },
+            { id, other },
+          );
         }
         await expect(title).toHaveAttribute("data-window-focused", "true");
         await inspect(desktop.page, theme, mode, false, true);
@@ -489,7 +492,10 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
       await browser.close();
     }
   } finally {
-    await test.info().attach("a15-computed-materials", { body: JSON.stringify(observations, null, 2), contentType: "application/json" });
+    await test.info().attach("a15-computed-materials", {
+      body: JSON.stringify(observations, null, 2),
+      contentType: "application/json",
+    });
     await desktop.close();
   }
 });

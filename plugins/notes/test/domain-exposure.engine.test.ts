@@ -412,7 +412,7 @@ async function cases(f: Fixture): Promise<Case[]> {
         expect(data).not.toHaveProperty("paths");
         expect(await f.callDesktop("notes.hidden.get")).toMatchObject({
           kind: "displayRules",
-          displayIgnore: "/" + note.path.replace(/([*?\[\]#! ])/gu, "\\$1"),
+          displayIgnore: "/" + note.path.replace(/([*?[\]#! ])/gu, "\\$1"),
           version: expect.any(String),
         });
       },

@@ -32,9 +32,7 @@ test("有双链候选仍按原代码区域语义扫描", () => {
     "`[[inline]]`",
     "[[target#Heading|alias]]",
   ].join("\n");
-  expect(parseWikiLinks(markdown)).toEqual([
-    { target: "target", alias: "alias", heading: "Heading" },
-  ]);
+  expect(parseWikiLinks(markdown)).toEqual([{ target: "target", alias: "alias", heading: "Heading" }]);
   expect(codeRanges).toHaveBeenCalledTimes(1);
 });
 
