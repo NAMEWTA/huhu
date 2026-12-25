@@ -14,7 +14,6 @@ import {
   TabStrip,
   stripTabId,
   useNarrowNavigation,
-  type StripTab,
 } from "@huhu/ui";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import {
@@ -36,7 +35,6 @@ import {
   onOpenAgentSessionRequest,
   queryKey,
   registerExitParticipant,
-  requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
@@ -96,7 +94,6 @@ import {
   paneCheckout,
   paneToolKey,
   resolveSavedFocus,
-  workspaceTabLabel,
   type PaneContext,
 } from "./pane-tools.js";
 import { TargetWorkspaceCanvas, type TargetLaunchRequest } from "./TargetWorkspaceCanvas.js";
@@ -110,7 +107,7 @@ import {
   type WorkbenchAgent,
 } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { WorkspaceHeader, WorkspaceFooter, AgentPreviewDialog, SessionPlanLinks } from "./WorkspaceChrome.js";
+import { WorkspaceHeader, WorkspaceFooter, AgentPreviewDialog, WorkspaceSessionLinks } from "./WorkspaceChrome.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import {
   closeWorkspace,
@@ -155,8 +152,7 @@ import { AssignSessionDialog } from "./AssignSessionDialog.js";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { MachineOfflineNotice } from "./MachineOfflineNotice.js";
 import { SessionMarker } from "./SessionMarker.js";
-import { AgentIcon } from "./AgentIcon.js";
-import { t } from "./i18n.js";
+import { sessionStatus, workspaceTabDisplay, temporaryTaskSpaces, sessionsInSpace } from "./workspace-session-presentation.js";
 
 interface LaunchIntent {
   space: Space;
@@ -364,33 +360,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     { enabled: desktop || !!spaces.data?.length },
   );
   // Task directories are session locations, not registered launch targets.
-  const temporary = useMemo(() => {
-    const result = new Map<string, Space>();
-    if (desktop)
-      for (const session of sessions.data ?? []) {
-        if (
-          !/^space-task[a-f0-9]{32}$/.test(session.spaceId) ||
-          !session.controlled ||
-          !session.cwd ||
-          !session.generation ||
-          !session.terminalId ||
-          result.has(session.spaceId)
-        )
-          continue;
-        result.set(session.spaceId, {
-          id: session.spaceId,
-          name: session.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? session.cwd,
-          root: session.cwd,
-          machineId: spaces.data?.[0]?.machineId ?? "",
-          createdAt: session.createdAt ?? "",
-          hidden: false,
-          revision: 1,
-          colorSlot: 0,
-          binding: { status: "bound" },
-        });
-      }
-    return result;
-  }, [desktop, sessions.data, spaces.data]);
+  const temporary = useMemo(() => temporaryTaskSpaces(desktop, sessions.data, spaces.data), [desktop, sessions.data, spaces.data]);
   const taskSpace = spaceId && desktop ? temporary.get(spaceId) : undefined;
   const availableSpaces = spaces.data ?? [];
   const visibleSpaces = availableSpaces.filter(({ hidden }) => !hidden);
@@ -1202,13 +1172,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
   }
 
   const allSessions = sessions.data ?? [];
-  const sessionsBySpace = new Map<string, Session[]>();
-  for (const session of allSessions) {
-    const group = sessionsBySpace.get(session.spaceId);
-    if (group) group.push(session);
-    else sessionsBySpace.set(session.spaceId, [session]);
-  }
-  const list = space ? (sessionsBySpace.get(space.id) ?? []) : [];
+  const list = sessionsInSpace(allSessions, space);
   // 定期在真实 Core 中核对待确认启动和运行中的会话。
   const anyRunning = allSessions.some((s) => s.state === "running" || s.state === "launching" || s.state === "unknown");
   useEffect(() => {
@@ -1236,22 +1200,7 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     });
   }
 
-  function sessionStatus(s: Session) {
-    const agent = agentRows.find(({ sessionId }) => sessionId === s.id);
-    const activity =
-      s.state === "exited" || s.state === "failed"
-        ? "ended"
-        : agent
-          ? agentActivity(agent)
-          : s.waiting?.active
-            ? "action"
-            : s.state === "running"
-              ? "running"
-              : "unknown";
-    return { activity, label: s.state === "failed" ? t.failed : activityLabels[activity] };
-  }
-
-  const stateBadge = (s: Session) => <SessionMarker {...sessionStatus(s)} text />;
+  const stateBadge = (s: Session) => <SessionMarker {...sessionStatus(s, agentRows)} text />;
 
   function tabFocus(
     tabId: string,
@@ -1651,37 +1600,10 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     },
   );
 
-  function tabDisplay(entry: SpaceLayout["tabs"][number]): StripTab {
-    const leavesInTab = leaves(entry.pane);
-    const first = leavesInTab.find(({ sessionId }) => sessionId);
-    const selected =
-      entry.id === tab?.id
-        ? currentLeaf
-        : (leavesInTab.find(({ id }) => id === tabMemory.focusFor(entry.id)?.leaf) ?? first);
-    const session = list.find(({ id }) => id === selected?.sessionId);
-    const status = session && sessionStatus(session);
-    const waiting = session?.state === "running" && session.waiting?.active;
-    const label =
-      tabTools.name(entry.id) ??
-      workspaceTabLabel(entry.pane, (id) => list.find((item) => item.id === id)?.name ?? "原会话", selected?.sessionId);
-    return {
-      id: entry.id,
-      label,
-      icon: session && <AgentIcon id={session.provider} size={14} name={session.name} />,
-      status: status && <SessionMarker {...status} testId={waiting ? "session-waiting" : undefined} />,
-      ...(session &&
-        status && {
-          title: [
-            label,
-            tabTools.name(entry.id) ? session.name : null,
-            session.terminalId ?? "待核对",
-            waiting ? t.needsYou : status.label,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        }),
-    };
-  }
+  const tabDisplay = (entry: SpaceLayout["tabs"][number]) => workspaceTabDisplay({
+    entry, activeTabId: tab?.id, currentLeaf, sessions: list, agents: agentRows,
+    focusFor: tabMemory.focusFor, nameFor: tabTools.name,
+  });
 
   function selectTarget(space: Space) {
     setSessionPage(undefined);
@@ -1948,22 +1870,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     setLiveTerminal(next);
     attach(next);
     void liveAgents.refetch();
-  }
-
-  function taskRunLink(sessionId?: string | null) {
-    const session = allSessions.find(({ id }) => id === sessionId);
-    const task = session?.taskRun ?? session?.waiting?.taskRun;
-    if (!task || !onNavigate || !modules.tasks) return null;
-    return (
-      <Button
-        onClick={() => {
-          requestOpenTask(task.taskId, { runId: task.runId });
-          onNavigate("tasks");
-        }}
-      >
-        打开原任务
-      </Button>
-    );
   }
 
   function chooseTemplate(name: string) {
@@ -3005,10 +2911,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
               {liveTerminal ? (
                 <div className="homecli-space-content" inert={overlay && toolsOpen && !!toolSpace} {...terminalPanel}>
                   {error && <p role="status">{error}</p>}
-                  {taskRunLink(liveTerminal.agent.sessionId)}
-                  {liveTerminal.agent.sessionId && modules.automations && onNavigate && (
-                    <SessionPlanLinks sessionId={liveTerminal.agent.sessionId} onNavigate={onNavigate} />
-                  )}
+                  <WorkspaceSessionLinks sessionId={liveTerminal.agent.sessionId} sessions={allSessions}
+                    taskAvailable={!!modules.tasks} automationAvailable={!!modules.automations} onNavigate={onNavigate} />
                   {!currentSavedSpace && offlineNotice}
                   {desktop &&
                     localWritable &&
@@ -3237,10 +3141,8 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
                       重新核实关闭结果
                     </Button>
                   )}
-                  {taskRunLink(currentSession)}
-                  {currentSession && modules.automations && onNavigate && (
-                    <SessionPlanLinks sessionId={currentSession} onNavigate={onNavigate} />
-                  )}
+                  <WorkspaceSessionLinks sessionId={currentSession} sessions={allSessions}
+                    taskAvailable={!!modules.tasks} automationAvailable={!!modules.automations} onNavigate={onNavigate} />
                   {moving ? (
                     <div className="homecli-workspace-move" role="status">
                       <span>拖到目标分栏的边缘或中心，也可以选择移动方向。</span>

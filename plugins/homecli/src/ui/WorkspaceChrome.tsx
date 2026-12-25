@@ -1,6 +1,6 @@
 import { Button, Dialog, DialogPresence, IconButton } from "@huhu/ui";
 import { GitBranch, Monitor, PanelLeft, PanelLeftClose, PanelRight, Plus } from "lucide-react";
-import { AutomationPlanLink, useCapability, type ModuleProps } from "@huhu/workbench";
+import { AutomationPlanLink, requestOpenTask, useCapability, type ModuleProps } from "@huhu/workbench";
 import type { PlanListPageSchema } from "@huhu/contracts";
 import type { ComponentProps, RefObject } from "react";
 import type { Space } from "../shared/space.js";
@@ -8,6 +8,7 @@ import type { WorkbenchAgent } from "../shared/workbench-agents.js";
 import { SpaceActionsMenu, SpaceMark } from "./SpaceActionsMenu.js";
 import { WorkspaceDirectory } from "./WorkspaceDirectory.js";
 import { AgentPreviewTerminal } from "./LiveWorkspaceTerminal.js";
+import type { WorkspaceSession } from "./WorkspaceCanvas.js";
 
 type HeaderProps = {
   space: Space;
@@ -130,7 +131,7 @@ export function AgentPreviewDialog({
   );
 }
 
-export function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string; onNavigate: ModuleProps["onNavigate"] }) {
+function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string; onNavigate: ModuleProps["onNavigate"] }) {
   const plans = useCapability<typeof PlanListPageSchema._output>("automations.plans.list", {
     limit: 100,
     actionId: "homecli.observe.status",
@@ -151,5 +152,28 @@ export function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string;
           />
         ))}
     </div>
+  );
+}
+
+/** Read-only links to the original task run and status-observation plans for this session. */
+export function WorkspaceSessionLinks({ sessionId, sessions, taskAvailable, automationAvailable, onNavigate }: {
+  sessionId: string | null | undefined;
+  sessions: readonly (WorkspaceSession & { taskRun?: { taskId: string; runId: string } })[];
+  taskAvailable: boolean;
+  automationAvailable: boolean;
+  onNavigate: ModuleProps["onNavigate"];
+}) {
+  const session = sessions.find(({ id }) => id === sessionId);
+  const task = session?.taskRun ?? session?.waiting?.taskRun;
+  return (
+    <>
+      {task && onNavigate && taskAvailable ? (
+        <Button onClick={() => {
+          requestOpenTask(task.taskId, { runId: task.runId });
+          onNavigate("tasks");
+        }}>打开原任务</Button>
+      ) : null}
+      {sessionId && automationAvailable && onNavigate && <SessionPlanLinks sessionId={sessionId} onNavigate={onNavigate} />}
+    </>
   );
 }
