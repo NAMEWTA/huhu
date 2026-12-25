@@ -143,7 +143,10 @@ export async function startVaultRuntime(
     // Private staged preparation owns only ordinary creations. Preserve the
     // legacy synchronous path if this invariant ever changes.
     if (changes.some((c) => c.change !== "created" || c.from !== undefined)) return publish(changes);
-    await events.publishPreparedFiles(changes.map((c) => c.path), rememberReadFailure);
+    await events.publishPreparedFiles(
+      changes.map((c) => c.path),
+      rememberReadFailure,
+    );
     scheduleRead();
   };
   const watcher = new VaultWatcher({

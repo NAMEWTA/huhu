@@ -385,10 +385,10 @@ export class VaultGit {
     ];
     const args = opts.commit
       ? ["show", "--format=", ...flags, opts.commit]
-      // Porcelain diff may otherwise write refreshed stat data into the user's
-      // index after a confirmed worktree-only restore, even with optional locks off.
-      // Scope the setting to this one observer; never change repository config.
-      : ["-c", "diff.autoRefreshIndex=false", "diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
+      : // Porcelain diff may otherwise write refreshed stat data into the user's
+        // index after a confirmed worktree-only restore, even with optional locks off.
+        // Scope the setting to this one observer; never change repository config.
+        ["-c", "diff.autoRefreshIndex=false", "diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
     return (
       await this.git.run(
         [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
