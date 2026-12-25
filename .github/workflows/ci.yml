@@ -10,7 +10,56 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a23-manifest-contract:
+    name: "A23 exact #571 root correction and unchanged full typecheck"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA inputs and actual hosted resource preflight
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'QA_SHA256'
+          c3431c1c7b663430488aba32a18223e30020ebb3b7446b0cfc1fc3baefef7739  .github/scripts/workbench-owned-command.py
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          9b58435cce0406c2b028c13be0c21822431212c6528d5ac38b318f308e50df59  .github/scripts/workbench-a23-cause-controller.mjs
+          7de9f85a9a135c728f6cfb63d5d94d3c01faad2bf3ebf1b481a9693363bce428  .github/scripts/workbench-a23-cause-graph.mjs
+          b4faa24ce29a54ce9bf3ef1e9dcbaeebb93a05dd49fd8f3a66985ee487a7b722  .github/scripts/workbench-a23-cause-scope.json
+          c35f16a0d4c4fd9dd5446c3c9a8569af3e12830b8bbff62551182b955f5b4c82  .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          1d18b62114c5c2e305bdd93c154c519fa171fe83c0ef43719fa5b6f4f7262d47  .github/scripts/workbench-a23-aggregate-parser-controls.mjs
+          QA_SHA256
+          node --check .github/scripts/workbench-a23-cause-controller.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-a23-cause-graph.mjs
+          node --check .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          node --check .github/scripts/workbench-a23-aggregate-parser-controls.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node .github/scripts/workbench-a23-cause-controller.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact corrected new-root then stock aggregate, ordinary source consumers
+        run: node .github/scripts/workbench-a23-cause-controller.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a23-root-aggregate-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/ac23-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +210,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
