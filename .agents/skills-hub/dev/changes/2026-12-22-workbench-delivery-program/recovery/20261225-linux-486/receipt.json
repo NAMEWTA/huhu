@@ -1,0 +1,481 @@
+{
+  "official": {
+    "run": {
+      "id": 51722914165,
+      "run_number": 486,
+      "run_attempt": 1,
+      "head_sha": "e492519fe9fb20e62ed9db0f90966409e7ec587f",
+      "head_branch": "qa/workbench-delivery-a12-physical-default-attribution-20261225",
+      "status": "completed",
+      "conclusion": "success",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51722914165"
+    },
+    "artifact": {
+      "id": 17823957677,
+      "name": "a12-physical-default-attribution-e492519fe9fb20e62ed9db0f90966409e7ec587f-ubuntu-22.04",
+      "digest": "sha256:1784233fd7d61ffcfd8b51815a1c5f39da2fc3526c706cae7e56f515eb39458a",
+      "size_in_bytes": 55003
+    }
+  },
+  "purpose": "one default-only current watcher attribution, then independent current native file/root/source and ordinary-file model; no history opt-in or product acceptance",
+  "source": "f7d9fd95a88d07b29976e79dd7fbd06c1000259e",
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed"
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed"
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed"
+    },
+    {
+      "name": "default-index-profile",
+      "status": "passed"
+    },
+    {
+      "name": "live-physical",
+      "status": "passed"
+    },
+    {
+      "name": "native-model",
+      "status": "passed"
+    }
+  ],
+  "defaultConfiguration": {
+    "defaultEnabled": true,
+    "selectionDefault": true,
+    "runtimeInactive": true,
+    "noOptIn": true,
+    "preferenceRevision": 0
+  },
+  "originalDriverComparison": {
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "workerPeakBytes": 617619456,
+    "writerMs": 155.602869,
+    "seen": 2000,
+    "indexVerified": 2000,
+    "missing": 0,
+    "duplicates": 0,
+    "firstEventMs": 1410.5463980000004,
+    "allEventsMs": 1422.5585680000004,
+    "searchableMs": 1464.7110790000006,
+    "afterLastEventMs": 42.15251100000023,
+    "intervalMs": {
+      "n": 38,
+      "min": 19.113401000000522,
+      "p50": 20.102273999998943,
+      "p95": 56.75588699999935,
+      "max": 659.703504000001
+    },
+    "lagMs": {
+      "n": 38,
+      "min": 0,
+      "p50": 0.1022739999989426,
+      "p95": 36.75588699999935,
+      "max": 639.703504000001
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false,
+    "priorSameInput": true
+  },
+  "caseCounts": {
+    "ok": 11,
+    "failed": 0,
+    "timeout": 0,
+    "skipped": 0
+  },
+  "delegatingObservation": {
+    "readbackAndIndexed": 2000,
+    "timingInclusive": {
+      "flush": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 645.8650500000003,
+        "maxMs": 645.8650500000003
+      },
+      "apply": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 630.9804270000004,
+        "maxMs": 630.9804270000004
+      },
+      "update": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 498.00528500006476,
+        "maxMs": 11.523626999998669
+      },
+      "statPath": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 107.94794200002252,
+        "maxMs": 0.16751399999884597
+      },
+      "indexFile": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 489.69539499995153,
+        "maxMs": 11.518878000000768
+      },
+      "sourceReadBoundary": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 318.30488700004935,
+        "maxMs": 0.3638219999993453
+      },
+      "parseProjectionBoundary": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 14.492180999968696,
+        "maxMs": 0.1806990000004589
+      },
+      "publish": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 10.134800999989238,
+        "maxMs": 0.12028600000121514
+      },
+      "upsert": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 155.35269399997924,
+        "maxMs": 11.35763599999882
+      },
+      "documentTerms": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 73.75842100002228,
+        "maxMs": 0.42490600000019185
+      },
+      "words": {
+        "calls": 8000,
+        "completed": 8000,
+        "failed": 0,
+        "inclusiveMs": 26.52737700005673,
+        "maxMs": 0.037589999999909196
+      },
+      "corpusTerms": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 65.7807510000257,
+        "maxMs": 0.3786000000000058
+      },
+      "corpusBegin": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 0.18791299999975308,
+        "maxMs": 0.18791299999975308
+      },
+      "corpusFinish": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 3.3745029999990948,
+        "maxMs": 3.3745029999990948
+      },
+      "ftsInsert": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 75.90149300001758,
+        "maxMs": 11.315076000000772
+      },
+      "ftsDelete": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "ftsBegin": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "ftsCommit": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "ftsRollback": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "diskGet": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 7.5555169999261125,
+        "maxMs": 0.0668150000001333
+      },
+      "diskSave": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 10.508257000003141,
+        "maxMs": 0.09775300000001153
+      },
+      "diskRemove": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "diskBegin": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 0.05632599999989907,
+        "maxMs": 0.05632599999989907
+      },
+      "diskCommit": {
+        "calls": 1,
+        "completed": 1,
+        "failed": 0,
+        "inclusiveMs": 3.2688250000010157,
+        "maxMs": 3.2688250000010157
+      },
+      "diskRollback": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      }
+    },
+    "sourceFS": {
+      "nativeRealpath": {
+        "calls": 12000,
+        "completed": 12000,
+        "failed": 0,
+        "inclusiveMs": 219.34425100001863,
+        "maxMs": 0.05995199999961187
+      },
+      "lstat": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 8.442449999989549,
+        "maxMs": 0.036036999999851105
+      },
+      "fstat": {
+        "calls": 4000,
+        "completed": 4000,
+        "failed": 0,
+        "inclusiveMs": 11.697428000006767,
+        "maxMs": 0.023994999999558786
+      },
+      "open": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 13.884480999993684,
+        "maxMs": 0.04393299999901501
+      },
+      "read": {
+        "calls": 4000,
+        "completed": 4000,
+        "failed": 0,
+        "inclusiveMs": 10.390960999951858,
+        "maxMs": 0.027401000001191278
+      },
+      "close": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 5.08636299994032,
+        "maxMs": 0.02235099999961676
+      }
+    },
+    "statFS": {
+      "nativeRealpath": {
+        "calls": 4000,
+        "completed": 4000,
+        "failed": 0,
+        "inclusiveMs": 80.36511000000246,
+        "maxMs": 0.05384099999901082
+      },
+      "lstat": {
+        "calls": 2000,
+        "completed": 2000,
+        "failed": 0,
+        "inclusiveMs": 12.498085999981413,
+        "maxMs": 0.06431100000008882
+      },
+      "fstat": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "open": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "read": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      },
+      "close": {
+        "calls": 0,
+        "completed": 0,
+        "failed": 0,
+        "inclusiveMs": 0,
+        "maxMs": 0
+      }
+    }
+  },
+  "productSearchMeans": [
+    {
+      "pct": 0,
+      "samples": 9,
+      "meanElapsedMs": 53.87870300000001,
+      "rootNativeMs": 0,
+      "docNativeMs": 0,
+      "lstatDocMs": 0,
+      "sourceConfirmMs": 0
+    },
+    {
+      "pct": 1,
+      "samples": 9,
+      "meanElapsedMs": 62.79136233333358,
+      "rootNativeMs": 3.851102777777467,
+      "docNativeMs": 5.876984555557404,
+      "lstatDocMs": 1.12185900000289,
+      "sourceConfirmMs": 0.39055311111062313
+    },
+    {
+      "pct": 10,
+      "samples": 9,
+      "meanElapsedMs": 179.47822800000006,
+      "rootNativeMs": 37.60750455555202,
+      "docNativeMs": 57.25221711112974,
+      "lstatDocMs": 10.61902499999562,
+      "sourceConfirmMs": 3.3820583333364187
+    },
+    {
+      "pct": 50,
+      "samples": 9,
+      "meanElapsedMs": 700.0484144444441,
+      "rootNativeMs": 188.03941766664482,
+      "docNativeMs": 284.3373950000193,
+      "lstatDocMs": 53.35919033334257,
+      "sourceConfirmMs": 16.15119555558926
+    },
+    {
+      "pct": 100,
+      "samples": 9,
+      "meanElapsedMs": 1365.2548652222217,
+      "rootNativeMs": 379.8172293332803,
+      "docNativeMs": 573.9408273332936,
+      "lstatDocMs": 107.5704485555321,
+      "sourceConfirmMs": 32.38095755547369
+    }
+  ],
+  "physicalSamples": 45,
+  "modelSamples": 32,
+  "modelOnly": [
+    {
+      "pct": 1,
+      "variant": "libc-realpath-now",
+      "minMs": 9.530051,
+      "medianMs": 9.55054,
+      "maxMs": 9.619439,
+      "allModelSamplesWithin25": true
+    },
+    {
+      "pct": 1,
+      "variant": "kernel-no-link-now",
+      "minMs": 2.931842,
+      "medianMs": 2.933004,
+      "maxMs": 2.935529,
+      "allModelSamplesWithin25": true
+    },
+    {
+      "pct": 10,
+      "variant": "libc-realpath-now",
+      "minMs": 95.311304,
+      "medianMs": 95.405399,
+      "maxMs": 95.649907,
+      "allModelSamplesWithin25": false
+    },
+    {
+      "pct": 10,
+      "variant": "kernel-no-link-now",
+      "minMs": 29.359705,
+      "medianMs": 29.375245,
+      "maxMs": 29.375586,
+      "allModelSamplesWithin25": false
+    },
+    {
+      "pct": 50,
+      "variant": "libc-realpath-now",
+      "minMs": 487.991577,
+      "medianMs": 488.879279,
+      "maxMs": 490.522767,
+      "allModelSamplesWithin25": false
+    },
+    {
+      "pct": 50,
+      "variant": "kernel-no-link-now",
+      "minMs": 143.083699,
+      "medianMs": 146.481784,
+      "maxMs": 147.968601,
+      "allModelSamplesWithin25": false
+    },
+    {
+      "pct": 100,
+      "variant": "libc-realpath-now",
+      "minMs": 978.805936,
+      "medianMs": 981.128656,
+      "maxMs": 984.474904,
+      "allModelSamplesWithin25": false
+    },
+    {
+      "pct": 100,
+      "variant": "kernel-no-link-now",
+      "minMs": 292.312816,
+      "medianMs": 292.587982,
+      "maxMs": 292.751599,
+      "allModelSamplesWithin25": false
+    }
+  ],
+  "scope": "The production source is historical f7d9, not the later joined candidate. This is instrumented attribution, not original uninstrumented performance acceptance. Do not add nested timers, compare across environments as a speedup, or use the model for any product gate."
+}
