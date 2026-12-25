@@ -6,7 +6,11 @@ import { EventBus, ModuleCredentials, type CapabilityDefinition, type HuhuApi } 
 import { Vault } from "@huhu/vault";
 import { assert, expect, test, vi } from "vitest";
 import { TestProtection } from "../../../packages/kernel/test/fixtures/credentials.js";
-import { accountPasswordPurpose, accountTargets, mailAccountDefinitionSchema } from "../src/engine/account-definition.js";
+import {
+  accountPasswordPurpose,
+  accountTargets,
+  mailAccountDefinitionSchema,
+} from "../src/engine/account-definition.js";
 import { AccountRemovals } from "../src/engine/account-removals.js";
 import { openMailAccounts } from "../src/engine/accounts.js";
 import { MailDrafts } from "../src/engine/drafts.js";
@@ -24,26 +28,34 @@ const serviceFiles = [
 ];
 
 test("邮件缓存根只保留同步队列和生命周期所有权，各独立领域不再共享一个超限文件", () => {
-  const size = (file: string) => readFileSync(new URL("../src/engine/" + file, import.meta.url), "utf8").split("\n").length - 1;
+  const size = (file: string) =>
+    readFileSync(new URL("../src/engine/" + file, import.meta.url), "utf8").split("\n").length - 1;
   expect(size("message-cache.ts")).toBeLessThanOrEqual(950);
   for (const owner of serviceFiles) expect(size(owner)).toBeLessThanOrEqual(500);
 });
 
 function deferred() {
   let resolve!: () => void;
-  const promise = new Promise<void>((done) => { resolve = done; });
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
 test("一个缓存所有者注册一次；同目录一个等待者取消不终止另一人，清理后读写使用新代", { timeout: 25_000 }, async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-mail-cache-owner-"));
-  const paths = { vaultPath: path.join(root, "vault"), localRoot: path.join(root, "local"), keys: path.join(root, "keys") };
+  const paths = {
+    vaultPath: path.join(root, "vault"),
+    localRoot: path.join(root, "local"),
+    keys: path.join(root, "keys"),
+  };
   const lifetime = new AbortController();
   const waiter = new AbortController();
   const sourceGate = deferred();
   let holding = true;
   let sourceCalls = 0;
-  const source = "From: Sender <sender@example.test>\r\nTo: owner@example.test\r\nSubject: Cache owner\r\n\r\nowner fixture\r\n";
+  const source =
+    "From: Sender <sender@example.test>\r\nTo: owner@example.test\r\nSubject: Cache owner\r\n\r\nowner fixture\r\n";
   const tasks: Promise<unknown>[] = [];
   const dispose: (() => unknown | Promise<unknown>)[] = [];
   let drain: (() => Promise<void>) | undefined;
@@ -82,7 +94,15 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
         delegates.set(entry.name, entry);
       },
     } as unknown as HuhuApi;
-    const cache = registerMessageCache(api, accounts, lifetime.signal, removals, writer, makeMailSearchText(), mailIntents(undefined));
+    const cache = registerMessageCache(
+      api,
+      accounts,
+      lifetime.signal,
+      removals,
+      writer,
+      makeMailSearchText(),
+      mailIntents(undefined),
+    );
     drain = async () => {
       await cache.drain();
       await removals.drain();
@@ -91,11 +111,22 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     // This is the actual registration order, not merely schema inventory. Each
     // capability must use the original public descriptor input/output object.
     expect([...delegates.keys()]).toEqual([
-      "mail.cache.usage", "mail.cache.clear", "mail.sync.refresh", "mail.sync.status",
-      "mail.notifications.target", "mail.messages.latest", "mail.messages.loadSource",
-      "mail.messages.prepareReply", "mail.messages.prepareForward", "mail.messages.prepareNewTopic",
-      "mail.messages.loadBody", "mail.conversations.loadBody", "mail.messages.loadRemoteImages",
-      "mail.messages.downloadSource", "mail.messages.markUnread", "mail.messages.markRead",
+      "mail.cache.usage",
+      "mail.cache.clear",
+      "mail.sync.refresh",
+      "mail.sync.status",
+      "mail.notifications.target",
+      "mail.messages.latest",
+      "mail.messages.loadSource",
+      "mail.messages.prepareReply",
+      "mail.messages.prepareForward",
+      "mail.messages.prepareNewTopic",
+      "mail.messages.loadBody",
+      "mail.conversations.loadBody",
+      "mail.messages.loadRemoteImages",
+      "mail.messages.downloadSource",
+      "mail.messages.markUnread",
+      "mail.messages.markRead",
     ]);
     expect(subscriptions).toHaveBeenCalledTimes(1);
     for (const descriptor of Object.values(messageCacheDescriptors)) {
@@ -116,9 +147,13 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     const definition = mailAccountDefinitionSchema.parse({
       format: 1,
       settings: {
-        provider: "custom_imap", email: "owner@example.test", label: "Owner", auth: "password",
+        provider: "custom_imap",
+        email: "owner@example.test",
+        label: "Owner",
+        auth: "password",
         imap: { host: "127.0.0.1", port: fixture.port, security: "none" },
-        smtpEnabled: false, smtp: { host: "", port: 465, security: "tls" },
+        smtpEnabled: false,
+        smtp: { host: "", port: 465, security: "tls" },
       },
       folders: [{ path: "INBOX", name: "INBOX", delimiter: "/", specialUse: null, flags: [] }],
     });
@@ -132,9 +167,17 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     const call = async (name: string, input: unknown = {}) => {
       const capability = delegates.get(name);
       assert(capability, name);
-      return capability.output.parse(await capability.handler({
-        caller: "desktop", subject: "cache-owner", signal: lifetime.signal, requestId: randomUUID(),
-      }, capability.input.parse(input)));
+      return capability.output.parse(
+        await capability.handler(
+          {
+            caller: "desktop",
+            subject: "cache-owner",
+            signal: lifetime.signal,
+            requestId: randomUUID(),
+          },
+          capability.input.parse(input),
+        ),
+      );
     };
 
     const first = cache.refresh(mailbox, waiter.signal);
@@ -157,7 +200,9 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     expect(sourceCalls).toBe(1);
     const key = { ...mailbox, localMessageId: refreshed.message.localMessageId };
     expect(await call("mail.messages.loadSource", key)).toMatchObject({
-      state: "ready", message: { ...key }, source: Buffer.from(source).toString("base64"),
+      state: "ready",
+      message: { ...key },
+      source: Buffer.from(source).toString("base64"),
     });
     expect(cache.versions(accountId, ["INBOX"])[0]?.[1]).toEqual(expect.any(String));
     const initialEpoch = cache.signal();
@@ -178,10 +223,12 @@ test("一个缓存所有者注册一次；同目录一个等待者取消不终�
     const reloadedVersion = cache.versions(accountId, ["INBOX"])[0]?.[1];
     expect(reloadedVersion).toEqual(expect.any(String));
     expect(await call("mail.messages.loadBody", key)).toMatchObject({
-      state: "ready", body: { text: expect.stringContaining("owner fixture") },
+      state: "ready",
+      body: { text: expect.stringContaining("owner fixture") },
     });
     expect(await call("mail.messages.markRead", { ...key, requestId: randomUUID() })).toMatchObject({
-      state: "synced", remoteSynced: true,
+      state: "synced",
+      remoteSynced: true,
     });
     expect(await call("mail.messages.latest", mailbox)).toMatchObject({
       message: { localMessageId: key.localMessageId, readState: "synced" },

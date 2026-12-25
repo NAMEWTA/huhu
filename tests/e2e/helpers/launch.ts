@@ -1,5 +1,14 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
@@ -7,7 +16,11 @@ import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
 import { assertOwnedRuntimeDrained, finishOwnedFixtureCore, OwnedDesktopProcesses } from "./owned-desktop-close.js";
-import { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, waitForOwnedChildExit } from "./owned-restartable-fixture.js";
+import {
+  assertNoUnverifiedCoreDirectory,
+  createOwnedRestartLifecycle,
+  waitForOwnedChildExit,
+} from "./owned-restartable-fixture.js";
 
 /** Bind each case's explicit choices to its own unopened Vault. */
 export function withPluginChoices(
@@ -118,7 +131,13 @@ type LaunchTarget = {
 
 function ownedDirectory(directory: string): PrivateDirectory {
   const info = lstatSync(directory, { bigint: true });
-  if (!info.isDirectory() || info.isSymbolicLink() || info.ino <= 0n || info.dev < 0n || realpathSync.native(directory) !== directory)
+  if (
+    !info.isDirectory() ||
+    info.isSymbolicLink() ||
+    info.ino <= 0n ||
+    info.dev < 0n ||
+    realpathSync.native(directory) !== directory
+  )
     throw new Error("本次夹具私有目录未核验");
   return { path: directory, device: info.dev, inode: info.ino };
 }
@@ -161,10 +180,7 @@ function fixtureTarget(ownedLinuxClose: boolean, restartable = false): LaunchTar
   return { strict, restartable, privateProfile, canonical, vault, runtime, profile, history, directories };
 }
 
-async function finishRestartableNonLinux(
-  target: LaunchTarget,
-  application: ElectronApplication | undefined,
-) {
+async function finishRestartableNonLinux(target: LaunchTarget, application: ElectronApplication | undefined) {
   if (process.platform === "linux" || !target.restartable || !application)
     throw new Error("本次夹具非 Linux 关闭身份未核验");
   await waitForOwnedChildExit(application.process());
@@ -213,12 +229,7 @@ async function launchFixtureSession(
     };
     const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined && !runtime ? [] : isolatedRuntimeDisplayArgs(env);
     app = await electron.launch({
-      args: [
-        applicationRoot,
-        "--no-sandbox",
-        profile ? "--user-data-dir=" + profile : USER_DATA_ARG,
-        ...displayArgs,
-      ],
+      args: [applicationRoot, "--no-sandbox", profile ? "--user-data-dir=" + profile : USER_DATA_ARG, ...displayArgs],
       env: electronEnvironment(env),
     });
     if (strict) {

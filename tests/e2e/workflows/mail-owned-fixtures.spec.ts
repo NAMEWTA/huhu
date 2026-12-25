@@ -33,8 +33,12 @@ test("Mail 同宿两个私有桌面夹具，停放及重开原 Vault 不影响�
     expect(await call(b.page, "settings.get", {})).toMatchObject({ mail: { accountWidth: 260 } });
 
     await a.park();
-    expect((Number.isSafeInteger(firstProcess.exitCode) && firstProcess.signalCode === null) ||
-      (firstProcess.exitCode === null && typeof firstProcess.signalCode === "string" && Object.hasOwn(osConstants.signals, firstProcess.signalCode))).toBe(true);
+    expect(
+      (Number.isSafeInteger(firstProcess.exitCode) && firstProcess.signalCode === null) ||
+        (firstProcess.exitCode === null &&
+          typeof firstProcess.signalCode === "string" &&
+          Object.hasOwn(osConstants.signals, firstProcess.signalCode)),
+    ).toBe(true);
     expect(existsSync(a.vault)).toBe(true);
     expect(await endpoint(b.page)).toBe(bEndpoint);
     expect(await call(b.page, "settings.get", {})).toMatchObject({ mail: { accountWidth: 260 } });

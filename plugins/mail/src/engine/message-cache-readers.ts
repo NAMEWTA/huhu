@@ -10,7 +10,11 @@ import { forwardSource, newTopicRecipients, sourceDigest } from "./prepare-forwa
 import { prepareReply } from "./prepare-reply.js";
 import { loadRemoteImages } from "./remote-images.js";
 import { searchableHtml } from "./search-text.js";
-import { mailLatestMessageDescriptor, mailMessageSourceDescriptor, messageCacheDescriptors } from "./message-cache-descriptors.js";
+import {
+  mailLatestMessageDescriptor,
+  mailMessageSourceDescriptor,
+  messageCacheDescriptors,
+} from "./message-cache-descriptors.js";
 import { pendingDownload, receivedLocation, type Mailbox } from "./message-cache-record.js";
 import { findCachedMessage, readMailboxMetadata, readSnapshot, requireCachedMessage } from "./message-cache-store.js";
 
@@ -21,7 +25,10 @@ type ReaderPorts = {
   removals: AccountRemovals;
   epochSignal: () => AbortSignal;
   authorize: (caller: string, name: string) => void;
-  configured: (input: Mailbox, publicOnly?: boolean) => ReturnType<ReturnType<typeof openMailAccounts>["readDefinition"]>;
+  configured: (
+    input: Mailbox,
+    publicOnly?: boolean,
+  ) => ReturnType<ReturnType<typeof openMailAccounts>["readDefinition"]>;
   noticeId: (localMessageId: string) => string;
 };
 

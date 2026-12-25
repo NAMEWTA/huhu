@@ -3,7 +3,12 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, hasOwnedTerminalExit, waitForOwnedChildExit } from "../../../tests/e2e/helpers/owned-restartable-fixture.js";
+import {
+  assertNoUnverifiedCoreDirectory,
+  createOwnedRestartLifecycle,
+  hasOwnedTerminalExit,
+  waitForOwnedChildExit,
+} from "../../../tests/e2e/helpers/owned-restartable-fixture.js";
 
 test("两组同宿夹具的停止/重开只使用本组原句柄，最终仅回收本组", async () => {
   const alive = new Set(["a1", "b"]);
@@ -11,11 +16,25 @@ test("两组同宿夹具的停止/重开只使用本组原句柄，最终仅回�
   const stop = async (session: string) => {
     expect(alive.delete(session)).toBe(true);
   };
-  const a = createOwnedRestartLifecycle("a1", async () => {
-    alive.add("a2");
-    return "a2";
-  }, stop, () => { disposed.push("a"); });
-  const b = createOwnedRestartLifecycle("b", async () => "unused", stop, () => { disposed.push("b"); });
+  const a = createOwnedRestartLifecycle(
+    "a1",
+    async () => {
+      alive.add("a2");
+      return "a2";
+    },
+    stop,
+    () => {
+      disposed.push("a");
+    },
+  );
+  const b = createOwnedRestartLifecycle(
+    "b",
+    async () => "unused",
+    stop,
+    () => {
+      disposed.push("b");
+    },
+  );
   await a.park();
   expect([...alive]).toEqual(["b"]);
   expect(disposed).toEqual([]);
@@ -31,10 +50,19 @@ test("两组同宿夹具的停止/重开只使用本组原句柄，最终仅回�
 
 test("停放后直接最终关闭，不再次关闭或唤起已经停止的旧会话", async () => {
   const events: string[] = [];
-  const life = createOwnedRestartLifecycle("first", async () => {
-    events.push("launch");
-    return "other";
-  }, async () => { events.push("stop"); }, () => { events.push("dispose"); });
+  const life = createOwnedRestartLifecycle(
+    "first",
+    async () => {
+      events.push("launch");
+      return "other";
+    },
+    async () => {
+      events.push("stop");
+    },
+    () => {
+      events.push("dispose");
+    },
+  );
   await life.park();
   await life.close();
   await life.close();
@@ -45,13 +73,20 @@ test("停放后直接最终关闭，不再次关闭或唤起已经停止的旧�
 test("停止失败未证明归属清退时保留该夹具，不重开、不重试、不删除", async () => {
   const error = new Error("fixture drain unconfirmed");
   const events: string[] = [];
-  const life = createOwnedRestartLifecycle("first", async () => {
-    events.push("launch");
-    return "other";
-  }, async () => {
-    events.push("stop");
-    throw error;
-  }, () => { events.push("dispose"); });
+  const life = createOwnedRestartLifecycle(
+    "first",
+    async () => {
+      events.push("launch");
+      return "other";
+    },
+    async () => {
+      events.push("stop");
+      throw error;
+    },
+    () => {
+      events.push("dispose");
+    },
+  );
   await expect(life.park()).rejects.toBe(error);
   await expect(life.reopen()).rejects.toBe(error);
   await expect(life.close()).rejects.toBe(error);
@@ -61,10 +96,19 @@ test("停止失败未证明归属清退时保留该夹具，不重开、不重�
 test("重开失败保留原私有根及首因，不将未核验新会话当作成功", async () => {
   const error = new Error("fixture launch unconfirmed");
   const events: string[] = [];
-  const life = createOwnedRestartLifecycle("first", async () => {
-    events.push("launch");
-    throw error;
-  }, async () => { events.push("stop"); }, () => { events.push("dispose"); });
+  const life = createOwnedRestartLifecycle(
+    "first",
+    async () => {
+      events.push("launch");
+      throw error;
+    },
+    async () => {
+      events.push("stop");
+    },
+    () => {
+      events.push("dispose");
+    },
+  );
   await life.park();
   await expect(life.reopen()).rejects.toBe(error);
   await expect(life.close()).rejects.toBe(error);
@@ -74,13 +118,20 @@ test("重开失败保留原私有根及首因，不将未核验新会话当作�
 test("停放尚未清退时拒绝并发重开及最终清理", async () => {
   const gate = Promise.withResolvers<void>();
   const events: string[] = [];
-  const life = createOwnedRestartLifecycle("first", async () => {
-    events.push("launch");
-    return "next";
-  }, async () => {
-    events.push("stop");
-    await gate.promise;
-  }, () => { events.push("dispose"); });
+  const life = createOwnedRestartLifecycle(
+    "first",
+    async () => {
+      events.push("launch");
+      return "next";
+    },
+    async () => {
+      events.push("stop");
+      await gate.promise;
+    },
+    () => {
+      events.push("dispose");
+    },
+  );
   const parking = life.park();
   await expect(life.reopen()).rejects.toThrow();
   await expect(life.close()).rejects.toThrow();
@@ -94,12 +145,17 @@ test("停放尚未清退时拒绝并发重开及最终清理", async () => {
 test("最终私有根清理失败不重复执行，保留失败回执", async () => {
   const error = new Error("fixture root disposal failed");
   const events: string[] = [];
-  const life = createOwnedRestartLifecycle("first", async () => "other", async () => {
-    events.push("stop");
-  }, () => {
-    events.push("dispose");
-    throw error;
-  });
+  const life = createOwnedRestartLifecycle(
+    "first",
+    async () => "other",
+    async () => {
+      events.push("stop");
+    },
+    () => {
+      events.push("dispose");
+      throw error;
+    },
+  );
   await expect(life.close()).rejects.toBe(error);
   await expect(life.close()).rejects.toBe(error);
   expect(events).toEqual(["stop", "dispose"]);
@@ -108,7 +164,7 @@ test("最终私有根清理失败不重复执行，保留失败回执", async ()
 // Actual two normal, independently held child handles; no OS-wide
 // discovery or process signal. EOF is the fixture-owned exit contract.
 test("实际两个本机子句柄中 A 自然退出不关闭 B，未退出的 B 不会被假报已清退", async () => {
-  const argv = ["-e", "process.stdin.resume(); process.stdin.on(\"end\", () => {});"];
+  const argv = ["-e", 'process.stdin.resume(); process.stdin.on("end", () => {});'];
   const a = spawn(process.execPath, argv, { stdio: ["pipe", "ignore", "ignore"] });
   const b = spawn(process.execPath, argv, { stdio: ["pipe", "ignore", "ignore"] });
   try {
@@ -135,7 +191,8 @@ test("实际两个本机子句柄中 A 自然退出不关闭 B，未退出的 B 
 test("无已知Core归属的普通合成夹具只保留原运行目录，不推测端点、不清理另一夹具", async () => {
   const root = realpathSync.native(mkdtempSync(path.join(tmpdir(), "huhu-fixture-core-proof-")));
   const machine = "syntheticmachine";
-  const a = path.join(root, "a"), b = path.join(root, "b");
+  const a = path.join(root, "a"),
+    b = path.join(root, "b");
   const unexpected = path.join(a, ".huhu", "runtime", machine, "herdr");
   const marker = path.join(unexpected, "ordinary-fixture-marker");
   const otherMarker = path.join(b, "ordinary-other-fixture-marker");
@@ -145,11 +202,21 @@ test("无已知Core归属的普通合成夹具只保留原运行目录，不推�
     writeFileSync(marker, "a retained");
     writeFileSync(otherMarker, "b untouched");
     expect(() => assertNoUnverifiedCoreDirectory(b, machine)).not.toThrow();
-    let disposals = 0, launches = 0;
-    const life = createOwnedRestartLifecycle(a, async () => {
-      launches++;
-      return a;
-    }, async () => { assertNoUnverifiedCoreDirectory(a, machine); }, () => { disposals++; });
+    let disposals = 0,
+      launches = 0;
+    const life = createOwnedRestartLifecycle(
+      a,
+      async () => {
+        launches++;
+        return a;
+      },
+      async () => {
+        assertNoUnverifiedCoreDirectory(a, machine);
+      },
+      () => {
+        disposals++;
+      },
+    );
     await expect(life.close()).rejects.toThrow("本次夹具发现未经归属证明的 Core 运行目录");
     await expect(life.reopen()).rejects.toThrow("本次夹具发现未经归属证明的 Core 运行目录");
     expect(launches).toBe(0);
@@ -166,7 +233,15 @@ test("真实退出字段才可核验，未知或矛盾字段不是已退出", ()
   expect(hasOwnedTerminalExit(0, null)).toBe(true);
   expect(hasOwnedTerminalExit(null, "SIGTERM")).toBe(true);
   for (const [code, signal] of [
-    [undefined, undefined], [null, null], [0, undefined], [undefined, "SIGTERM"],
-    [0, "SIGTERM"], [null, ""], [null, "closed"], [null, "SIGUNKNOWN"], [NaN, null],
-  ]) expect(hasOwnedTerminalExit(code, signal)).toBe(false);
+    [undefined, undefined],
+    [null, null],
+    [0, undefined],
+    [undefined, "SIGTERM"],
+    [0, "SIGTERM"],
+    [null, ""],
+    [null, "closed"],
+    [null, "SIGUNKNOWN"],
+    [NaN, null],
+  ])
+    expect(hasOwnedTerminalExit(code, signal)).toBe(false);
 });
