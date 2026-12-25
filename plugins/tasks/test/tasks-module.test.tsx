@@ -1957,6 +1957,25 @@ test("月历跨月、工作台时区切换与选日预填，截止完成同日�
 
 const editorTitle = () => get("task-editor").querySelector<HTMLInputElement>('input[aria-required="true"]')!;
 
+test("目录选择返回时草稿已切换为人工任务，不登记迟到的本机目录、不重开执行配置", async () => {
+  const picked = deferred<string | null>();
+  const choose = vi.fn(() => picked.promise);
+  fixture.picker = choose;
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), "保持人工草稿");
+  change(get<HTMLSelectElement>("task-type"), "agent");
+  await click(get("task-pick-dir"));
+  expect(choose).toHaveBeenCalledExactlyOnceWith("directory");
+  change(get<HTMLSelectElement>("task-type"), "human");
+  await act(async () => picked.resolve("/synthetic/unused-task-folder"));
+  expect(get("task-agent-fields")).toBeNull();
+  expect(editorTitle().value).toBe("保持人工草稿");
+  expect(
+    fixture.engine.call.mock.calls.filter(([name]) => name === "tasks.dispatch.directory" || name === "tasks.create"),
+  ).toHaveLength(0);
+});
+
 test("任务目录取消不写入，过滤已删除机器，更换目录清除模型与会话", async () => {
   const picker = vi.fn(async () => null);
   fixture.picker = picker;
