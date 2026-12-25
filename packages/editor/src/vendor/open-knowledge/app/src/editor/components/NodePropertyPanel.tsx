@@ -1,3 +1,4 @@
+import { Button } from '@huhu/ui/controls';
 import { Trans } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
 import { useLayoutEffect, useReducer, useState } from 'react';
@@ -166,17 +167,18 @@ export function createNodePropertyPanel(load: () => Promise<Panel>) {
           <span>
             <Trans>Error</Trans>
           </span>
-          <button
+          <Button
+            controlSize="compact"
             type="button"
             onClick={() => {
               if (phase === 'failed') start();
             }}
           >
             <Trans>Retry</Trans>
-          </button>
-          <button type="button" onClick={onDismiss}>
+          </Button>
+          <Button controlSize="compact" variant="ghost" type="button" onClick={onDismiss}>
             <Trans>Cancel</Trans>
-          </button>
+          </Button>
         </div>
       );
     }
