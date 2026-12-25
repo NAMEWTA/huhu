@@ -88,15 +88,13 @@
     font-family: var(--font-ui);
     font-size: var(--fs-label);
     font-weight: 500;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .shell-storage-file-list > button small {
     font-size: var(--fs-meta);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
     color: var(--faint);
   }
   .shell-storage-file-list > button > svg {
@@ -153,11 +151,32 @@
     color: var(--muted);
     line-height: 1.7;
   }
+  .shell-storage-switch {
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  /* These sibling views are normal page content. The shared transition pane
+     also serves side-by-side views elsewhere and intentionally defaults to flex. */
+  .shell-storage-pane:not([hidden]) {
+    display: block;
+    min-inline-size: 0;
+  }
+  .shell-storage-pane[data-layer="active"] {
+    overflow: visible;
+  }
   .shell-storage-two-cards {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     align-items: start;
+  }
+  @container preferences (width > 40rem) {
+    .shell-storage-two-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .shell-storage-recovery-boundary {
+    grid-column: 1 / -1;
   }
   .shell-storage-two-cards .shell-card-head {
     padding: 0 0 12px;
@@ -237,11 +256,6 @@
   @media (max-width: 1100px) {
     .shell-storage-metrics {
       margin-left: 82px;
-    }
-  }
-  @media (max-width: 1100px) {
-    .shell-storage-two-cards {
-      grid-template-columns: 1fr;
     }
   }
   @media (max-width: 1100px) {

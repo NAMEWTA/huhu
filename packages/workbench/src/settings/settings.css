@@ -93,7 +93,6 @@
       min-block-size: 0;
       flex: 1;
     }
-    .shell-settings-content .shell-storage-two-cards,
     .shell-settings-content .shell-storage-export-grid {
       grid-template-columns: minmax(0, 1fr);
     }
