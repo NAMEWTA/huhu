@@ -276,7 +276,7 @@ test.each(["knowledge.policyChanged", "engine.closing"] as const)(
     const emit = (vaultId: string) =>
       act(async () => {
         const event: HuhuEvent = { id: "event-" + vaultId, vaultId, type, at: "2026-12-25T00:00:00Z", payload: {} };
-        for (const send of [...fake.listeners]) send(event);
+        for (const send of Array.from(fake.listeners)) send(event);
       });
 
     await emit("another-vault");
