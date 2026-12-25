@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
-import { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, hasOwnedTerminalExit, waitForOwnedChildExit } from "./owned-restartable-fixture.js";
+import { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, hasOwnedTerminalExit, waitForOwnedChildExit } from "../../../tests/e2e/helpers/owned-restartable-fixture.js";
 
 test("两组同宿夹具的停止/重开只使用本组原句柄，最终仅回收本组", async () => {
   const alive = new Set(["a1", "b"]);
