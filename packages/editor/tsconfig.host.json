@@ -1,6 +1,7 @@
 {
   "extends": ["../../tsconfig.base.json", "./tsconfig.vendor.json"],
   "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+  "files": ["src/host/editor-find-shortcut.d.ts"],
   "include": [
     "src/host/**/*",
     "src/reading/**/*.test.tsx",
