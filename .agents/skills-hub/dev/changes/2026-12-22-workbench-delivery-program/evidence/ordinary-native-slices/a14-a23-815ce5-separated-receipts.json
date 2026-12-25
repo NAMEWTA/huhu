@@ -1,0 +1,99 @@
+{
+  "source": "815ce5c25f26e8c4bee7366dc39cde707dcf692f",
+  "tree": "609ac5695af6f860e8422016ed2a777e2e7c90ee",
+  "a14R20": {
+    "source": "d8abeea1f6124a99a26f8dbc5bcd9c39ce09f05f",
+    "tests": "719baa7e800a844f677cf225e6a54f52820f702a",
+    "product": "d649fcb320d67fd8d3699fd5d56a56b02053b641",
+    "integration": "815ce5c25f26e8c4bee7366dc39cde707dcf692f",
+    "tree": "609ac5695af6f860e8422016ed2a777e2e7c90ee",
+    "classes": {
+      "cssOnly": true,
+      "realNetworkOrAppliedHostNotRun": true,
+      "rows": [
+        {
+          "projection": "apps-web",
+          "page": "web.html",
+          "oldRaw": 104064,
+          "newRaw": 99808,
+          "difference": -4256,
+          "oldPreloadCssRequests": 6,
+          "newPreloadCssRequests": 7,
+          "allBefore": 158134,
+          "allAfter": 158334,
+          "unchangedSiblingCssPayloads": 11
+        },
+        {
+          "projection": "apps",
+          "page": "desktop/src/renderer/desktop.html",
+          "oldRaw": 104064,
+          "newRaw": 99808,
+          "difference": -4256,
+          "oldPreloadCssRequests": 6,
+          "newPreloadCssRequests": 7,
+          "allBefore": 158134,
+          "allAfter": 158334,
+          "unchangedSiblingCssPayloads": 11
+        },
+        {
+          "projection": "apps",
+          "page": "web/web.html",
+          "oldRaw": 104064,
+          "newRaw": 99808,
+          "difference": -4256,
+          "oldPreloadCssRequests": 6,
+          "newPreloadCssRequests": 7,
+          "allBefore": 158134,
+          "allAfter": 158334,
+          "unchangedSiblingCssPayloads": 11
+        }
+      ]
+    },
+    "oldBaseTests": 5,
+    "testsBeforeProductPassed": 3,
+    "productTests": 5,
+    "actualOriginalFirstUseJourneys": 0,
+    "notBudgetSignature": true,
+    "rawSha256": "359e59a6c18e76b751ba0c87c11ac8154985b5eb77fbfd26e4162dc51f60ff2b"
+  },
+  "a23SixOwnersBeforeIntersection": {
+    "source": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+    "testsFirstAndProduct": [
+      "b1144d69df6d20fb58d57d658b205f3187265cae",
+      "9c46253820ac1d09bfc69cafbb415732efbb4ab0",
+      "ec38d1969d926391978aed7baeceb6d896c355a1",
+      "8e6b04c1502a9bb36e97d68196a2d4d8154e859a"
+    ],
+    "ownerTree": "b75d35cbe1de537bb54d8c60aa435e681188ef95",
+    "oldAuthorCount": 22,
+    "newAuthorCount": 0,
+    "allFourSuitesActual": 60,
+    "fullZipSHA256": "d57502c6b87d3500774d99db7eecc4be2e8ba5c7ee2b666af8986504ecb4ce24",
+    "certifiedOnFinalIntegration": false,
+    "preserveNativeB10PrimarySeparately": true,
+    "mayRequireOwnershipRelocationAfterA14": true,
+    "boundary": "Pre-intersection scoped source checks on exact author tree. Separate A23 native tests and B10 original still require native runs; no A24."
+  },
+  "canonicalGateOnThisExactSource": {
+    "actualRowsExactOrdered": true,
+    "rows": 118,
+    "source": "815ce5c25f26e8c4bee7366dc39cde707dcf692f",
+    "frozenBase": "66549c7b007c241462b3145a461a84605f4911d0",
+    "comparisonBefore": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+    "actualScopeFiles": 1575,
+    "actualLF": 341537,
+    "actualHardCap": 39,
+    "actualAll": 118,
+    "actualCLIExit": 1,
+    "actualLockedFormatExit": 1,
+    "actual5ContractPassed": true,
+    "wholeRootLintRun": false,
+    "sourceCarrierNotGeneralRepository": true,
+    "archiveSha256": "281f2b355bfbde422f8d6d2e228a77a7dcff398022648264595a7f0c27d17ae0",
+    "archiveManifestSha256": "1bdf80189f671e5fdaed04a3ee0e3fa03d10a26c6c2c64c2f91c0996dce7c7dc",
+    "macIndependentCensusSha256": "aab469d0a316cd266f2f6aff31dbea31643206a043b978ff30d7849751b093aa",
+    "artifactRowsSHA256": "9c0584824ec9ade927a4c621fe94834ebc2bc44843e78d40e65c408cac14f92c",
+    "filesReadBack": 28
+  },
+  "formalSigned": false
+}
