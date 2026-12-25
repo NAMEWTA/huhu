@@ -18,11 +18,10 @@ import {
   fileColumnDefaults,
   fileColumnLimits,
   saveDevicePreferences,
-  saveFileColumnWidth,
   useDevicePreferences,
   type FileColumn,
 } from "./device-preferences.js";
-import { FileColumnResize } from "./FileColumnResize.js";
+import { FileTableColumnHeader } from "./FileTableColumnHeader.js";
 import { t } from "./i18n.js";
 import { useFileTableWindow } from "./file-table-window.js";
 
@@ -123,14 +122,14 @@ export function FileTable({
     : fit
       ? ({ inlineSize: "100%", "--ssh-file-fit-min": `${fitMinimum}px` } as CSSProperties)
       : { inlineSize: tableWidth };
-  function persist(update: () => void) {
+  const persist = useCallback((update: () => void) => {
     try {
       update();
       setError("");
     } catch {
       setError("无法保存文件表列宽。");
     }
-  }
+  }, []);
   const sort = override ?? { key: fileSort === "modified" ? "mtime" : fileSort, desc: fileSort !== "name" };
   const selected = useMemo(() => new Set(selection?.names), [selection?.names]);
   const canSelect = !!selection;
@@ -351,34 +350,17 @@ export function FileTable({
                 </th>
               )}
               {shown.map(({ key, label }) => (
-                <th
-                  className="ssh-file-value-header"
+                <FileTableColumnHeader
                   key={key}
-                  data-file-column={key}
-                  scope="col"
-                  aria-label={label}
-                  aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
-                >
-                  <span className="ssh-file-heading">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      data-control-hit-box={!compact || undefined}
-                      controlSize={compact ? "compact" : "standard"}
-                      onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}
-                    >
-                      {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
-                    </Button>
-                    {!compact && (
-                      <FileColumnResize
-                        label={label}
-                        width={widthFor(key)}
-                        preview={(width) => setPreview(width === undefined ? undefined : { key, width })}
-                        save={(width) => persist(() => saveFileColumnWidth(key, width))}
-                      />
-                    )}
-                  </span>
-                </th>
+                  column={key}
+                  label={label}
+                  direction={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
+                  compact={compact}
+                  width={widthFor(key)}
+                  sort={setSort}
+                  preview={setPreview}
+                  persist={persist}
+                />
               ))}
               {menuActions && (
                 <th scope="col" aria-label="操作">
