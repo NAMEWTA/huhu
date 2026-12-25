@@ -640,6 +640,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await test.step("B13-web-00-calibrate-actual-compositor", async () => {
       await captureHeldCard(morningReference);
     });
+    await b13ExpectReadableShortcutTargets(card);
     const box = await slider.boundingBox();
     if (!box) throw new Error("实际全天滑尺不可见");
     const y = box.y + box.height / 2;
@@ -1047,6 +1048,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       await expect(hourLabels).toHaveText(["00", "06", "12", "18", "24"]);
       const systemInk = await axis.evaluate((node) => getComputedStyle(node).color);
       for (const label of await hourLabels.all()) await expect(label).toHaveCSS("fill", systemInk);
+      await b13ExpectReadableShortcutTargets(card);
       await web.emulateMedia({ forcedColors: "none", reducedMotion: "reduce" });
       await fillTime(card, "19:03");
       await expectDate(field, b13VisualDate + "T19:03");
@@ -1060,6 +1062,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     const narrow = await b13OpenArc(web, field);
     await expect(narrow.slider).toHaveAttribute("aria-valuetext", "19:03");
     await expect.poll(() => narrow.card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await b13ExpectReadableShortcutTargets(narrow.card);
     const narrowDone = narrow.calendar.getByRole("button", { name: "完成", exact: true });
     await narrowDone.scrollIntoViewIfNeeded();
     await expect(narrowDone).toBeInViewport({ ratio: 1 });
@@ -1102,6 +1105,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       body: await desktopArc.card.screenshot({ animations: "allow", scale: "css" }),
       contentType: "image/png",
     });
+    await b13ExpectReadableShortcutTargets(desktopArc.card);
     await desktopArc.calendar.getByRole("button", { name: "完成", exact: true }).click();
     await desktopReminders.getByRole("button", { name: "返回", exact: true }).click();
     expect(await read()).toMatchObject({ revision, policy: { fieldValues: { "trigger.at": { safeValue: instant } } } });
@@ -1162,6 +1166,8 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     const clock = page.getByRole("dialog", { name: "选择本地时间", exact: true });
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
     await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
+    await test.step("B13-layout-native-shortcut-targets", () =>
+      b13ExpectReadableShortcutTargets(clock.locator(".hu-time-arc")));
     await test.step("B13-native-15-keyboard-end", async () => {
       await dial.press("End");
       await expectTime(time, "23:59");
@@ -1433,4 +1439,95 @@ async function b13CalibrationGeometry(card: Locator) {
     undefined,
     { timeout: 1000 },
   );
+}
+
+// S13's approved two-line shortcut typography (prototype/time-arc.css) uses
+// unitless 1.45 leading. Accent and target font sizes remain independent A15
+// roles. Inspect real visible controls and their content, never the screenshot
+// or invented dimensions. This does not run while a trusted gesture is held.
+async function b13ExpectReadableShortcutTargets(card: Locator) {
+  await expect(card.locator(".hu-arc-shortcuts > button")).toHaveCount(3);
+  for (const button of await card.locator(".hu-arc-shortcuts > button").all()) {
+    await expect(button).toBeVisible();
+    await expect(button.locator(":scope > span")).toBeVisible();
+    await expect(button.locator(":scope > span > strong")).toBeVisible();
+  }
+  const readRenderedLayout = () =>
+    card.evaluate((root) => {
+      const inside = (outer: DOMRect, inner: DOMRect) =>
+        inner.top >= outer.top &&
+        inner.bottom <= outer.bottom &&
+        inner.left >= outer.left &&
+        inner.right <= outer.right;
+      const directTextRects = (element: HTMLElement) =>
+        Array.from(element.childNodes)
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .flatMap((node) => {
+            const range = element.ownerDocument.createRange();
+            range.selectNodeContents(node);
+            return Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
+          });
+      const ratio = (element: HTMLElement) => {
+        const style = getComputedStyle(element);
+        return Number.parseFloat(style.lineHeight) / Number.parseFloat(style.fontSize);
+      };
+      const hasReadableLeading = (element: HTMLElement) => Math.abs(ratio(element) - 1.45) < 0.005;
+      const cardBounds = root.getBoundingClientRect();
+      return Array.from(root.querySelectorAll<HTMLButtonElement>(".hu-arc-shortcuts > button"), (button) => {
+        const caption = button.querySelector<HTMLElement>(":scope > span");
+        const target = caption?.querySelector<HTMLElement>(":scope > strong");
+        if (!caption || !target) return null;
+        const bounds = button.getBoundingClientRect();
+        const captionRects = directTextRects(caption);
+        const targetRects = directTextRects(target);
+        const visibleTextRects = [...captionRects, ...targetRects];
+        return {
+          hitTargetAtLeast44: bounds.width >= 44 && bounds.height >= 44,
+          approvedCompactLeading: hasReadableLeading(caption) && hasReadableLeading(target),
+          separateTextSizes:
+            Number.parseFloat(getComputedStyle(target).fontSize) >
+            Number.parseFloat(getComputedStyle(caption).fontSize),
+          contentInsideTarget:
+            inside(bounds, caption.getBoundingClientRect()) && inside(bounds, target.getBoundingClientRect()),
+          textRectsInsideTarget:
+            captionRects.length > 0 &&
+            targetRects.length > 0 &&
+            visibleTextRects.every((rect) => inside(bounds, rect) && inside(cardBounds, rect)),
+          targetInsideCard: inside(cardBounds, bounds),
+          noContentClipping:
+            button.scrollHeight <= button.clientHeight + 1 && button.scrollWidth <= button.clientWidth + 1,
+        };
+      });
+    });
+  let observed: Awaited<ReturnType<typeof readRenderedLayout>> = [];
+  // First prove normal geometry and rendered text boxes. The subsequent
+  // prototype-leading assertion applies to the same actual successful sample;
+  // a failure of physical visibility cannot stand in for the expected old
+  // inherited-leading regression.
+  await expect
+    .poll(async () => {
+      observed = await readRenderedLayout();
+      return observed.map(
+        (row) =>
+          row && {
+            hitTargetAtLeast44: row.hitTargetAtLeast44,
+            separateTextSizes: row.separateTextSizes,
+            contentInsideTarget: row.contentInsideTarget,
+            textRectsInsideTarget: row.textRectsInsideTarget,
+            targetInsideCard: row.targetInsideCard,
+            noContentClipping: row.noContentClipping,
+          },
+      );
+    })
+    .toEqual(
+      Array.from({ length: 3 }, () => ({
+        hitTargetAtLeast44: true,
+        separateTextSizes: true,
+        contentInsideTarget: true,
+        textRectsInsideTarget: true,
+        targetInsideCard: true,
+        noContentClipping: true,
+      })),
+    );
+  expect(observed.map((row) => row?.approvedCompactLeading ?? false)).toEqual([true, true, true]);
 }
