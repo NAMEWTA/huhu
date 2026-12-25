@@ -17,7 +17,15 @@ const { connection, data, failed, pending, call, refetch } = vi.hoisted(() => {
     async (_name: string, _input: unknown, _options?: { write?: boolean; signal?: AbortSignal }) => ({}),
   );
   return {
-    connection: { engine: { vaultId: "first", connectionGeneration: 1, call } },
+    connection: {
+      engine: {
+        vaultId: "first",
+        connectionGeneration: 1,
+        call,
+        onSessionObservation: () => () => {},
+        endpoint: { host: { kind: "desktop" } },
+      },
+    },
     data: new Map<string, unknown>(),
     failed: new Set<string>(),
     pending: new Set<string>(),
@@ -27,6 +35,9 @@ const { connection, data, failed, pending, call, refetch } = vi.hoisted(() => {
 });
 vi.mock("@huhu/workbench", () => ({
   CapabilityError: class extends Error {},
+  browserSessionLifetime: () => undefined,
+  verifySession: async () => "same",
+  createPlanIntentId: () => "11111111-1111-4111-8111-111111111111",
   host: () => ({}),
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath: vi.fn(),
@@ -101,7 +112,13 @@ beforeEach(() => {
   call.mockReset();
   refetch.mockClear();
   onSection.mockClear();
-  connection.engine = { vaultId: "first", connectionGeneration: 1, call };
+  connection.engine = {
+    vaultId: "first",
+    connectionGeneration: 1,
+    call,
+    onSessionObservation: () => () => {},
+    endpoint: { host: { kind: "desktop" } },
+  };
   setupVault("first");
   call.mockImplementation(async (name, input) => {
     if (name !== "git.history") return {};
