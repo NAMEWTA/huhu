@@ -1,10 +1,25 @@
 import { noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
+import { copyText } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { useEngine, useEngineEvents, useCapability, useWorkbenchTimeZone } from "@huhu/workbench";
+import {
+  host,
+  useEngine,
+  useEngineEvents,
+  useCapability,
+  useWorkbenchFeedback,
+  useWorkbenchTimeZone,
+} from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createFilesDeps, folderFileCounts, indexedFolderCounts, type ListedDirState } from "./filesDeps.js";
-import { addHiddenRule, removeHiddenRule } from "./hiddenPaths.js";
+import {
+  createFilesDeps,
+  folderFileCounts,
+  indexedFolderCounts,
+  type ListedDirState,
+  type HostFsEntry,
+} from "./filesDeps.js";
+import { addHiddenRule, isHiddenPath, removeHiddenRule } from "./hiddenPaths.js";
+import { checkedTreePaths, treePathText } from "./tree-path-actions.js";
 import { r } from "./i18n.js";
 import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
 
@@ -44,6 +59,16 @@ function useThemeMode(): "light" | "dark" {
 /** 文件资源管理器：OK 文件树（真实文件系统）+ Huhu 的隐藏 / 计数。隐藏只作用于这里，`@` / 双链 / 搜索 / 标签不使用它。 */
 export function ResourceTree(p: ResourceTreeProps) {
   const engine = useEngine();
+  const feedback = useWorkbenchFeedback();
+  const pathLifetime = useRef<object | null>(null);
+  const pathEpoch = useRef(0);
+  useEffect(() => {
+    const alive = {};
+    pathLifetime.current = alive;
+    return () => {
+      if (pathLifetime.current === alive) pathLifetime.current = null;
+    };
+  }, [engine]);
   const { lastKnownZone } = useWorkbenchTimeZone();
   const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
   const locale = useKnowledgeLocale();
@@ -51,6 +76,15 @@ export function ResourceTree(p: ResourceTreeProps) {
   const location = useCapability<{ root: string }>("vault.location", {});
   const hidden = useMemo(() => hiddenQ.data?.hiddenPaths ?? [], [hiddenQ.data]);
   const [showHidden, setShowHidden] = useState(false);
+  const pathView = useRef({ visible: p.visibleFilePaths, hidden, showHidden });
+  if (
+    pathView.current.visible !== p.visibleFilePaths ||
+    pathView.current.hidden !== hidden ||
+    pathView.current.showHidden !== showHidden
+  ) {
+    pathEpoch.current++;
+    pathView.current = { visible: p.visibleFilePaths, hidden, showHidden };
+  }
   const [managing, setManaging] = useState(false);
   const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
@@ -88,6 +122,7 @@ export function ResourceTree(p: ResourceTreeProps) {
   // 外部 / 内部写入都会发 entity.changed / vault.dirChanged：树重新列举
   useEngineEvents((e) => {
     if (e.type === "entity.changed" || e.type === "vault.dirChanged" || e.type === "vault.fileChanged") {
+      pathEpoch.current++;
       setLoaded(new Map());
       setToken((t) => t + 1);
     }
@@ -113,6 +148,89 @@ export function ResourceTree(p: ResourceTreeProps) {
       }),
     [engine],
   );
+
+  const native = host();
+  const hostPathActions = {
+    copyFull: native != null,
+    revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
+    copy: async (paths: readonly string[], kind: "full" | "relative") => {
+      const life = pathLifetime.current,
+        epoch = pathEpoch.current,
+        vaultId = engine.vaultId;
+      const current = () =>
+        !!life && pathLifetime.current === life && pathEpoch.current === epoch && engine.vaultId === vaultId;
+      const allowed = (entry: HostFsEntry) =>
+        (showRef.current || !isHiddenPath(entry.path, hiddenRef.current)) &&
+        (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
+      try {
+        // Finish validation of the entire selection before beginning even one clipboard operation.
+        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current });
+        const count = selected.length;
+        let local: { root: string; platform: string } | undefined;
+        if (kind === "full") {
+          if (!native) throw new Error("当前宿主不能提供完整路径。");
+          const [location, info, state] = await Promise.all([
+            engine.call<{ root: string }>("vault.location", {}),
+            native.appInfo(),
+            native.vault.state(),
+          ]);
+          if (!state.path || !current()) throw new Error("原 Vault 已切换。");
+          local = { root: location.root, platform: info.platform };
+        }
+        const text = treePathText(selected, kind, local);
+        if (!current()) throw new Error("原 Vault 已切换。");
+        const result = await copyText(
+          text,
+          native
+            ? async (value) => {
+                if (!current()) throw new Error("原 Vault 已切换。");
+                await native.copyText(value, { vaultId });
+              }
+            : undefined,
+        );
+        if (result !== "copied") throw new Error("剪贴板不可用。");
+        if (!current()) {
+          feedback(
+            locale === "en"
+              ? "Paths were copied from the previous vault. Check your clipboard."
+              : "原资料库路径已写入剪贴板，资料库或选区已变化，请核对。",
+            "warning",
+          );
+          return;
+        }
+        feedback(
+          locale === "en" ? `Copied ${count} paths` : `已复制 ${count} 项${kind === "full" ? "完整" : "相对"}路径`,
+          "success",
+        );
+      } catch {
+        feedback(
+          locale === "en"
+            ? "Path copy failed. Check the selection and clipboard permission."
+            : "路径未复制，请确认选区及剪贴板权限后重试。",
+          "error",
+        );
+      }
+    },
+    ...(native?.openVaultFile && {
+      reveal: async (path: string) => {
+        const life = pathLifetime.current,
+          epoch = pathEpoch.current,
+          vaultId = engine.vaultId;
+        const current = () =>
+          !!life && pathLifetime.current === life && pathEpoch.current === epoch && engine.vaultId === vaultId;
+        const allowed = (entry: HostFsEntry) =>
+          (showRef.current || !isHiddenPath(entry.path, hiddenRef.current)) &&
+          (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
+        try {
+          await checkedTreePaths([path], { list: deps.list, allowed, current });
+          if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")
+            throw new Error("定位失败。");
+        } catch {
+          feedback(locale === "en" ? "Could not reveal this item." : "无法在系统文件管理器中显示当前项。", "error");
+        }
+      },
+    }),
+  };
 
   const writeHidden = useCallback(
     async (next: string[]) => {
@@ -201,6 +319,7 @@ export function ResourceTree(p: ResourceTreeProps) {
             folderCount={folderCount}
             onDelete={p.onDelete}
             deps={deps}
+            hostPathActions={hostPathActions}
             onOpen={onOpen}
             onHide={onHide}
             menuItems={menuItems}

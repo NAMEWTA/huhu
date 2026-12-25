@@ -55,8 +55,12 @@ contextBridge.exposeInMainWorld("huhuHost", {
   engine: (): Promise<import("@huhu/contracts").DesktopWorkbenchEndpoint> => ipcRenderer.invoke("huhu:engine"),
   engineState: (): Promise<EngineState> => ipcRenderer.invoke("huhu:engineState"),
   revealVault: (): Promise<void> => ipcRenderer.invoke("huhu:revealVault"),
-  openVaultFile: (rel: string, reveal?: boolean): Promise<"opened" | "revealed" | "denied" | "missing" | "failed"> =>
-    ipcRenderer.invoke("huhu:openVaultFile", rel, reveal === true),
+  openVaultFile: (
+    rel: string,
+    reveal?: boolean,
+    vaultId?: string,
+  ): Promise<"opened" | "revealed" | "denied" | "missing" | "failed"> =>
+    ipcRenderer.invoke("huhu:openVaultFile", rel, reveal === true, vaultId),
   openExternal: (url: string): Promise<boolean> => ipcRenderer.invoke("huhu:openExternal", url),
   openSshFileWindow: (target: import("@huhu/plugin-ssh/shared").SshFileWindowTarget): Promise<void> =>
     ipcRenderer.invoke("huhu:ssh-files:window", target),
@@ -112,8 +116,8 @@ contextBridge.exposeInMainWorld("huhuHost", {
   },
   saveTextFile: (name: string, content: string): Promise<boolean> =>
     ipcRenderer.invoke("huhu:saveTextFile", name, content),
-  copyText: (value: string, opts?: { clearAfterMs?: number }): Promise<void> =>
-    ipcRenderer.invoke("huhu:copyText", value, opts?.clearAfterMs),
+  copyText: (value: string, opts?: { clearAfterMs?: number; vaultId?: string }): Promise<void> =>
+    ipcRenderer.invoke("huhu:copyText", value, opts?.clearAfterMs, opts?.vaultId),
   cliStatus: (): Promise<unknown> => ipcRenderer.invoke("huhu:cliStatus"),
   cliInstall: (): Promise<unknown> => ipcRenderer.invoke("huhu:cliInstall"),
   cliUninstall: (): Promise<unknown> => ipcRenderer.invoke("huhu:cliUninstall"),

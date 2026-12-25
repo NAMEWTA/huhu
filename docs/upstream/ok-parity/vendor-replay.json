@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "7a2db76b60e2281e38bcafaa7fa29f909e9a013d8829c9f9c4f36849b74ef7f8",
+      "sha256": "b26234fbf8518f5e9680a74c74e4adef9a9f4f59dd12f9a5a1d4048a45e8897b",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -603,7 +603,7 @@
       "target": "app/src/components/FileTargetMenuItems.tsx",
       "upstream": "packages/app/src/components/FileTargetMenuItems.tsx",
       "blob": "c569048dfa16cb97cf6ae8bc5ad3911f7cecb2cf",
-      "sha256": "8f9bcfadcf917a39d69852eb10a89d5d050c0d4ea039712ff0eba48fcd241c93",
+      "sha256": "37ed5fb09dd7800110fb232b388c311fb0526552deaa0c3895e949cbb37767e9",
       "method": "patch",
       "description": "PATCHES.md:66 - P-S5-04 `app/src/components/FileTargetMenuItems.tsx`、`app/src/components/FileTree.tsx`、`app/src/lib/host-hidden.ts`：宿主可追加菜单项（`setHostMenuExtras`），用于 Huhu 既有的“移动到…”“星标”“保存版本…”。"
     },
@@ -611,7 +611,7 @@
       "target": "app/src/components/FileTree.tsx",
       "upstream": "packages/app/src/components/FileTree.tsx",
       "blob": "49eda5b8d8f398d63804162d3eaf850080b797b2",
-      "sha256": "fa9c2b7a4d043a2dcceadb70a727c3211460ea3119e666216e8c24a13d226203",
+      "sha256": "da3818d8ea4ac1c800dd8ca6af6ba911dc63583b9697e79178c3a1c70d0cce26",
       "method": "patch",
       "description": "PATCHES.md:63 - P-S5-01 `app/src/components/FileTree.tsx`：“隐藏”不再写 `.okignore`，改为调用宿主注册的 `hiddenPaths` 偏好（`app/src/lib/host-hidden.ts`，新增）；未注册时入口禁用，不静默写 `.okignore`。非 Markdown 文件同样可隐藏。"
     },
