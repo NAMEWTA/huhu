@@ -1,0 +1,247 @@
+{
+  "product": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+  "testParent": "47d30839b47cca1e6c6037c3e6ee86e1065aaabe",
+  "base": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+  "trees": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": "63c501374e788015464753014173ee8a0ff72963",
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": "563bb1552d4ee760c0da43aa5c633ecd3b899516",
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": "8007c4c4149939dcbdb33e4288168913da54fa90"
+  },
+  "parents": {
+    "b1fc440b09eb7c0413239cd607887f9af6c937c8": [
+      "da9062402376a62cab88143e3ac59fcdab4de27c",
+      "a08d4acaea476232f3c70d72b80a13caf2e5a0a0"
+    ],
+    "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": [
+      "b1fc440b09eb7c0413239cd607887f9af6c937c8"
+    ],
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ]
+  },
+  "dependencyInputs": [
+    {
+      "file": ".node-version",
+      "hash": "68ca3fba3b7e864770cb61aeb306d4bd4354b68ab4dd38450860c5d823e42a53"
+    },
+    {
+      "file": "apps/cli/package.json",
+      "hash": "4427902b12cccb55c44e71958d621f0f59915572f423ef303770cfde0407a717"
+    },
+    {
+      "file": "apps/desktop/package.json",
+      "hash": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705"
+    },
+    {
+      "file": "apps/engine/package.json",
+      "hash": "aee3c654be6b3e1f7be8bc8b04f8b1e86d0e71311898f38a070d723293c64a45"
+    },
+    {
+      "file": "apps/server/package.json",
+      "hash": "3b552e01f14900c4edc4f4d764aa3758fb587e9b349f24724d8e8712c408f699"
+    },
+    {
+      "file": "apps/web/package.json",
+      "hash": "93cf9c241bba25872c7d312fe4b519f287060fa8556f35084b34a4a7dd31d76c"
+    },
+    {
+      "file": "package.json",
+      "hash": "ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"
+    },
+    {
+      "file": "packages/contracts/package.json",
+      "hash": "c5b2ddce026d0022419a0aa39dcba63327f545d69f7fb31bfc3531f1c15fa37c"
+    },
+    {
+      "file": "packages/editor/package.json",
+      "hash": "616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"
+    },
+    {
+      "file": "packages/herdr-client/package.json",
+      "hash": "aba116d280eee235f7881a34b295e970a65f36f04418d1284ce6325599ae55f4"
+    },
+    {
+      "file": "packages/kernel/package.json",
+      "hash": "79548abe7dfc68976b82648625562063ab1445135cbd0b0e8f9835a619fc27ad"
+    },
+    {
+      "file": "packages/ui/package.json",
+      "hash": "175cf6b286ef18bcb7106ab5dacf6d9b2ac20f4c951afd41f8e7935c578e6a42"
+    },
+    {
+      "file": "packages/vault/package.json",
+      "hash": "a82f45a1526362a2f8f3e5c43e0dd2e89e657eaf4bfbbf453ec7c6c9073cead0"
+    },
+    {
+      "file": "packages/workbench-app/package.json",
+      "hash": "03b90844411712a67ae31b73f7b3526f6440e78f3c2a63b263a0f4265c2909e1"
+    },
+    {
+      "file": "packages/workbench/package.json",
+      "hash": "a815b081b97b11e09195d8ce3efc78b27f3492579f7991a55e4f83dd08ad56ad"
+    },
+    {
+      "file": "patches/@handlewithcare%2Fremark-prosemirror@0.1.5.patch",
+      "hash": "a6b60cc8640e04973be2c8123e0dbd73156b54388a57cd2b76191c2fd8ac2865"
+    },
+    {
+      "file": "patches/@lingui%2Fcore@6.5.0.patch",
+      "hash": "126db40cb2224e90abf5f063d3aa005eb1bc84796d77216d5a9e52d5cd28a656"
+    },
+    {
+      "file": "patches/@pierre%2Ftrees@1.0.0-beta.4.patch",
+      "hash": "2a1d0187dc55d3b066f106d145841de19640ef2417d331d3ca808ec8ac91d9fc"
+    },
+    {
+      "file": "patches/@radix-ui__react-tooltip@1.2.8.patch",
+      "hash": "782d82d9e8abae7307ad4b4ab18b1680d374a2ff86f4aaa0a7a1528db1406693"
+    },
+    {
+      "file": "patches/@tiptap%2Fcore@3.22.3.patch",
+      "hash": "619667101b0d5793ac96648288bb6c4b64be7916a816b733f973275dba62119d"
+    },
+    {
+      "file": "patches/@tiptap%2Fextension-drag-handle@3.22.3.patch",
+      "hash": "1b9619bc7312665109e19145213057775714cfb21879fb32ab1237fbfbffcdc5"
+    },
+    {
+      "file": "patches/@tiptap%2Fy-tiptap@3.0.3.patch",
+      "hash": "cf143fe8d2092247ec0d3e596841b684f9f84e37d0eff4a1b45eb89f1e791c43"
+    },
+    {
+      "file": "patches/cmdk@1.1.1.patch",
+      "hash": "b06bc76a3813cc8142d7f75f85020a8ebff65a0ee84fac816da25986da6aa2a1"
+    },
+    {
+      "file": "patches/pdfjs-dist@6.3.289.patch",
+      "hash": "424fde648e16c965ce45c55bdda49ecb3a4aa992c856900714c841c3f13f8415"
+    },
+    {
+      "file": "patches/prosemirror-view@1.41.8.patch",
+      "hash": "d462fc3d252f64b879f0d1f951928c11629c14d84da3912015ae5b4d4cf45271"
+    },
+    {
+      "file": "patches/react-aria@3.53.1.patch",
+      "hash": "f6e4186dcdcdbcf3a885f4db5f012ca4ec0332d98c7e0e89a927b55740cd8ad1"
+    },
+    {
+      "file": "patches/react-medium-image-zoom@5.4.3.patch",
+      "hash": "d59ed459a6ae570e843d0829f844dde24c0697b883351b198034f47606766517"
+    },
+    {
+      "file": "patches/ssh2@1.17.0.patch",
+      "hash": "40faf1f9cf66454e88cc3acc7e842a5f82acbace4255fd39b3171fe5997ec56e"
+    },
+    {
+      "file": "patches/y-indexeddb@9.0.12.patch",
+      "hash": "bc95fab9af70f704280673eafabcb5a40cc180fd5122d62e6c44cac2f7076245"
+    },
+    {
+      "file": "plugins/automations/package.json",
+      "hash": "3eeb0a205986cf4a3b77128fdb0024f078411408cec2a731772098a49be2da3b"
+    },
+    {
+      "file": "plugins/homecli/package.json",
+      "hash": "4addf4969c333c29cc5e1ca49003a580796addf622378d4f079f3aafb7de3ff0"
+    },
+    {
+      "file": "plugins/ledger/package.json",
+      "hash": "ae1a63aba3b26174241048b4aedb14de93c066e792210a3c90bf676250124a83"
+    },
+    {
+      "file": "plugins/mail/package.json",
+      "hash": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690"
+    },
+    {
+      "file": "plugins/mcp/package.json",
+      "hash": "07ea83acac15bf57a506c554d9ae2cf3e3a46e93fa1a3115a9cc162ec0bc7b47"
+    },
+    {
+      "file": "plugins/notes/package.json",
+      "hash": "738153c2ecd6c885606292dad79eba15b49bf1096f38efabf6cfe0a2bf0a774f"
+    },
+    {
+      "file": "plugins/safe/package.json",
+      "hash": "5f8233aece302880c53693373ac958cf6e28dc4a41c12e8e8bef9db54529de2e"
+    },
+    {
+      "file": "plugins/ssh/package.json",
+      "hash": "7c04b161fd246c3cdafe6d450e55878eaafe7ebf3cfcf4d42b30e121812d2299"
+    },
+    {
+      "file": "plugins/tasks/package.json",
+      "hash": "c0e16e87a8b907e79b810bece601c07be38b82d7d2b6937279e950aeb917bbd4"
+    },
+    {
+      "file": "plugins/versioning/package.json",
+      "hash": "3c257f738c9ea01d2ec987065e38397cf8acf656973a7c1f378174b7801098f1"
+    },
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"
+    },
+    {
+      "file": "pnpm-workspace.yaml",
+      "hash": "f9e632d44c0311ff3317975488f9492496bf53029390315412d261b040404985"
+    },
+    {
+      "file": "vendor/cordis/package.json",
+      "hash": "40e21346f493718059fbdce21feb2d97213675a5cc95bf901f4a479f5a81d1c5"
+    },
+    {
+      "file": "vendor/cosmokit/package.json",
+      "hash": "b62a61317f2a5ce0207226f1ee89543b22c6434b73f006c4daabcb019a55ca74"
+    },
+    {
+      "file": "vendor/timer/package.json",
+      "hash": "a6234146e48f78da4a9034d1e88654bc5954c0b1dac35cfa291e96124f9137f2"
+    }
+  ],
+  "node": "24.24.0",
+  "pnpm": "12.10.1",
+  "typescript": "5.9.3",
+  "oxfmt": "0.78.0",
+  "testFile": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+  "productFile": "packages/kernel/src/knowledge-access.ts",
+  "status": "BOUND-REVIEWED",
+  "qaRef": "refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226",
+  "approvedPaths": [
+    ".github/scripts/workbench-a12-format-controller.mjs",
+    ".github/scripts/workbench-a12-format-guard.py",
+    ".github/scripts/workbench-a12-format-scope.json",
+    ".github/scripts/workbench-a12-format-supplier.mjs",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "formatFiles": [
+    {
+      "file": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+      "hash": "af21186c81d0278db38551d57ab6f1d27b7baaea85be74bcf45474e3fe4fff20",
+      "bytes": 5761,
+      "blob": "855ef82cceecdef1dd5d0a7ddf951b9e9889f579"
+    },
+    {
+      "file": "packages/kernel/src/knowledge-access.ts",
+      "hash": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+      "bytes": 31835,
+      "blob": "b1c83e4bd649c528dc7daec691ef6a4a002dd4c0"
+    },
+    {
+      "file": ".oxfmtrc.json",
+      "hash": "2e63921958b9e0c8bb3fbd283a88fb8422bfa3b710f19f8cdc0ae88bde9ef21f",
+      "bytes": 545,
+      "blob": "c1c8eef87c198d79192790827809fc04a5042093"
+    }
+  ],
+  "supplierSHA256": "0170421638e870160f39a70b48baff6db855503e43acdc018ef9b53c8326587a",
+  "stageNames": [
+    "create-product",
+    "pnpm-version",
+    "pnpm-store",
+    "frozen-install",
+    "format-supplier"
+  ],
+  "originalRun": "51829472740",
+  "originalReceiptSHA256": "6732c2d2eed75169a3099924f0cc231c02d10c703fd05ecc10e97bd4b4b8f3cc",
+  "supplierOnly": true
+}

@@ -10,7 +10,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-format-supplier:
+    name: "A12 exact two-file formatter supplier only"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          01a96bf01413868f04b11a39409d9b84a1b7ec6219dd6b59413be0dee0572803  .github/scripts/workbench-a12-format-scope.json
+          f50f43ca5cb8906df6c6b260d554fb712f588f935d7708503ee993bd5efe2d6c  .github/scripts/workbench-a12-format-controller.mjs
+          d233fe18eaafe69411a15eddeed5cc9533fa22c76ec94feee2e1571fc6dfa08a  .github/scripts/workbench-a12-format-guard.py
+          0170421638e870160f39a70b48baff6db855503e43acdc018ef9b53c8326587a  .github/scripts/workbench-a12-format-supplier.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-a12-format-controller.mjs
+          node --check .github/scripts/workbench-a12-format-supplier.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-format-guard.py").read_text())'
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-a12-format-controller.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-a12-format-controller.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-format-supplier-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-format-supplier-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +208,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
