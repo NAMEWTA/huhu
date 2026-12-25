@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import postcss from "postcss";
 import selectorParser from "postcss-selector-parser";
+import ts from "typescript";
 import { expect, test } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -51,11 +52,137 @@ test("global entry no longer ships rules whose every alternative belonged to a r
   expect(exclusivelyHistorical(".live:not(.shell-home-grid)")).toBe(false);
   expect(exclusivelyHistorical(".shell-home-grid, .live")).toBe(false);
 });
+
+function descendants<T extends ts.Node>(root: ts.Node, guard: (node: ts.Node) => node is T): T[] {
+  const found: T[] = [];
+  const visit = (node: ts.Node) => {
+    if (guard(node)) found.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return found;
+}
+
+function jsxAttr(node: ts.JsxOpeningElement | ts.JsxSelfClosingElement, name: string, value: string) {
+  return node.attributes.properties.some(
+    (attr) =>
+      ts.isJsxAttribute(attr) &&
+      attr.name.getText() === name &&
+      attr.initializer &&
+      ts.isStringLiteral(attr.initializer) &&
+      attr.initializer.text === value,
+  );
+}
+
+function assertPluginDirectoryOwner(prefix: string) {
+  const parse = (name: string) =>
+    ts.createSourceFile(name, read(prefix + name), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const module = parse("plugins/PluginCenterModule.tsx");
+  const imports = module.statements.filter(ts.isImportDeclaration);
+  const imported = imports.find(
+    (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./PluginCenterDirectory.js",
+  );
+  const names = imported?.importClause?.namedBindings;
+  expect(imported?.importClause?.isTypeOnly).toBe(false);
+  expect(
+    names &&
+      ts.isNamedImports(names) &&
+      names.elements.some(
+        (item) => !item.isTypeOnly && item.name.text === "PluginCenterDirectory" && !item.propertyName,
+      ),
+    "module must import the real directory component",
+  ).toBe(true);
+  expect(
+    imports.some(
+      (node) =>
+        !node.importClause &&
+        ts.isStringLiteral(node.moduleSpecifier) &&
+        node.moduleSpecifier.text === "./plugin-center.css",
+    ),
+    "module must load the same plugin-center.css",
+  ).toBe(true);
+
+  const shell = descendants(module, ts.isFunctionDeclaration).find((node) => node.name?.text === "PluginCenter");
+  expect(shell).toBeDefined();
+  const directory = descendants(shell!, ts.isVariableDeclaration).find(
+    (node) => ts.isIdentifier(node.name) && node.name.text === "directory",
+  );
+  expect(directory?.initializer).toBeDefined();
+  const view = directory!.initializer!;
+  const element = ts.isParenthesizedExpression(view) ? view.expression : view;
+  expect(
+    ts.isJsxSelfClosingElement(element) && element.tagName.getText() === "PluginCenterDirectory",
+    "the visible directory is the imported JSX component",
+  ).toBe(true);
+  const placements = descendants(shell!, ts.isJsxExpression)
+    .filter((node) => node.expression && ts.isIdentifier(node.expression) && node.expression.text === "directory")
+    .map((node) => node.parent)
+    .filter(ts.isJsxElement);
+  expect(
+    placements.some(
+      ({ openingElement }) =>
+        openingElement.tagName.getText() === "aside" && jsxAttr(openingElement, "className", "hu-resource-pane"),
+    ),
+    "wide pane renders the same directory",
+  ).toBe(true);
+  expect(
+    placements.some((node) => {
+      if (
+        node.openingElement.tagName.getText() !== "div" ||
+        !jsxAttr(node.openingElement, "className", "shell-plugin-center-directory")
+      )
+        return false;
+      for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
+        if (
+          ts.isJsxElement(parent) &&
+          parent.openingElement.tagName.getText() === "SlideDrawer" &&
+          jsxAttr(parent.openingElement, "testId", "plugin-list-drawer")
+        )
+          return true;
+      }
+      return false;
+    }),
+    "the real narrow drawer renders the same directory",
+  ).toBe(true);
+
+  const renderer = parse("plugins/PluginCenterDirectory.tsx");
+  const owner = renderer.statements
+    .filter(ts.isFunctionDeclaration)
+    .find(
+      (node) =>
+        node.name?.text === "PluginCenterDirectory" &&
+        node.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword),
+    );
+  expect(owner).toBeDefined();
+  const markers = descendants(owner!, ts.isJsxElement).filter(
+    (node) =>
+      node.openingElement.tagName.getText() === "span" &&
+      jsxAttr(node.openingElement, "className", "shell-plugin-mini-icon"),
+  );
+  expect(markers).toHaveLength(1);
+  expect(
+    markers.some((node) => {
+      for (let parent: ts.Node | undefined = node.parent; parent; parent = parent.parent) {
+        if (
+          ts.isJsxElement(parent) &&
+          parent.openingElement.tagName.getText() === "ContentButton" &&
+          jsxAttr(parent.openingElement, "variant", "navigation") &&
+          jsxAttr(parent.openingElement, "data-testid", "plugin-row")
+        )
+          return true;
+      }
+      return false;
+    }),
+    "icon is real JSX inside the selectable directory row, not a source comment",
+  ).toBe(true);
+}
+
 test("the active replacement views still have each visible layout in their actual stylesheet", () => {
+  assertPluginDirectoryOwner("packages/workbench/src/");
   for (const [renderer, style, marker] of [
     ["home/Dashboard.tsx", "home/dashboard.css", "hu-dashboard"],
     ["settings/AboutPage.tsx", "settings/about.css", "shell-about-hero"],
-    ["plugins/PluginCenterModule.tsx", "plugins/plugin-center.css", "shell-plugin-mini-icon"],
+    ["plugins/PluginCenterDirectory.tsx", "plugins/plugin-center.css", "shell-plugin-mini-icon"],
     ["health/HealthModule.tsx", "health/health.css", "shell-diagnostic-inbox"],
   ] as const) {
     const prefix = "packages/workbench/src/";
