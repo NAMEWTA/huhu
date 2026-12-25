@@ -1090,11 +1090,53 @@
     list-style: none;
   }
   .tasks-detail-links > li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: var(--space-1);
+    min-inline-size: 0;
     padding-inline: 4px;
+  }
+  .tasks-detail-links ul {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-detail-links small,
+  .tasks-reference-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .tasks-reference-target,
+  .tasks-detail-links button[data-content-variant="link"] {
+    display: flex;
+    align-items: start;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: var(--space-1);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tasks-reference-target > svg,
+  .tasks-detail-links button[data-content-variant="link"] > svg {
+    flex: none;
+  }
+  [data-slot="host-wiki-reference-state"] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-slot="host-wiki-reference-state"] button {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
   .tasks-detail-relations > ul {
     flex: 1;
