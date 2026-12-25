@@ -1,5 +1,10 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { DOMAIN_AUTOMATION_ACTIONS, type Occurrence, type RecentTaskRun, type TaskDto } from "@huhu/contracts";
+import {
+  DOMAIN_AUTOMATION_ACTIONS,
+  type PlanHistoryPageSchema,
+  type RecentTaskRun,
+  type TaskDto,
+} from "@huhu/contracts";
 import { Badge, Banner, Button, Dialog, EmptyState, SearchBox, useRetainedValue, type BadgeTone } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
 import {
@@ -43,13 +48,8 @@ export function RunsPanel({
   openPlan?(id: string): void;
 }) {
   const tasks = useCapability<RecentTaskRun[]>("tasks.dispatch.recent", {}, { enabled: active });
-  const terminal = useCapability<{ occurrences: Occurrence[] }>(
+  const terminal = useCapability<typeof PlanHistoryPageSchema._output>(
     "automations.plans.history",
-    { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 },
-    { enabled: active },
-  );
-  const plans = useCapability<{ plans: { planId: string; title: string }[] }>(
-    "automations.plans.list",
     { actionId: DOMAIN_AUTOMATION_ACTIONS.terminal, limit: 100 },
     { enabled: active },
   );
@@ -70,24 +70,31 @@ export function RunsPanel({
       label: views?.taskRunLabel(dispatch, run) ?? run?.state ?? dispatch.state,
       at: dispatch.acceptedAt,
     }));
-    const titles = new Map(plans.data?.plans.map(({ planId, title }) => [planId, title]));
+    const titles = new Map(
+      (terminal.error ? [] : (terminal.data?.planTitles ?? [])).map(({ planId, title }) => [planId, title]),
+    );
     const terminalRows = (terminal.error ? [] : (terminal.data?.occurrences ?? [])).map((occurrence) => ({
       id: occurrence.occurrenceId,
       planId: occurrence.plan.planId,
       kind: "terminal" as const,
-      title: titles.get(occurrence.plan.planId) ?? "固定终端命令",
+      title: occurrence.planTitle ?? "未记录历史计划名",
+      currentTitle: titles.get(occurrence.plan.planId),
       state: occurrence.state,
       label: occurrenceStateLabel[occurrence.state],
       at: occurrence.actualAt ?? (occurrence.timing.trigger === "scheduled" ? occurrence.timing.scheduledFor : null),
     }));
     return [...taskRows, ...terminalRows].sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
-  }, [tasks.data, tasks.error, terminal.data, terminal.error, plans.data, views]);
+  }, [tasks.data, tasks.error, terminal.data, terminal.error, views]);
   const needle = query.trim().toLocaleLowerCase();
   const rows = needle
     ? runs.filter((row) =>
-        [row.title, row.id, row.label, row.kind === "terminal" ? row.planId : ""].some((part) =>
-          part.toLocaleLowerCase().includes(needle),
-        ),
+        [
+          row.title,
+          row.id,
+          row.label,
+          row.kind === "terminal" ? row.planId : "",
+          row.kind === "terminal" ? (row.currentTitle ?? "") : "",
+        ].some((part) => part.toLocaleLowerCase().includes(needle)),
       )
     : runs;
   const task = (tasks.error ? undefined : tasks.data)?.find(
@@ -175,6 +182,9 @@ export function RunsPanel({
             cell: (row) => (
               <ContentButton variant="text" aria-haspopup="dialog" onClick={() => setSelection(row)}>
                 {row.title}
+                {row.kind === "terminal" && row.currentTitle && row.currentTitle !== row.title && (
+                  <small>当前：{row.currentTitle}</small>
+                )}
               </ContentButton>
             ),
           },

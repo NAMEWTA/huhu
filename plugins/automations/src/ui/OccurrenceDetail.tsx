@@ -123,7 +123,8 @@ export function OccurrenceDetail({
       data-plan-id={row.plan.planId}
       data-operation-ref={row.operationRef}
     >
-      <h3>{currentPlan?.title ?? (plan.isPending ? "正在读取计划…" : "原计划不可访问")}</h3>
+      <h3>{row.planTitle ?? "未记录历史计划名"}</h3>
+      {currentPlan?.title && currentPlan.title !== row.planTitle && <p>当前计划：{currentPlan.title}</p>}
       {!available && !plan.isPending && <p>来源计划已移除或不可访问，仍可查看本次记录。</p>}
       <p role="status">
         {row.timing.trigger === "manual" ? "手动触发 · 立即运行" : "按排期触发"} ·{" "}

@@ -1,4 +1,4 @@
-import { knowledgePlanTitle } from "../shared/plan-directory.js";
+import { planDisplayTitle, isConsolidationPlan } from "./plan-title.js";
 import { projectedScheduleSummary } from "../shared/schedule-summary.js";
 import { isFocusPlan, changeFocus } from "./focus-plan.js";
 import type { FocusDeadlinePort } from "@huhu/kernel";
@@ -389,10 +389,7 @@ export class PlanService {
       intent,
       managementKind,
       createdVia,
-      title:
-        actionId === DOMAIN_AUTOMATION_ACTIONS.knowledge && target.kind === "knowledge-stage"
-          ? knowledgePlanTitle(target.id, plan.actionSnapshot.title)
-          : plan.actionSnapshot.title,
+      title: planDisplayTitle(plan),
       action: plan.actionSnapshot,
       availability,
       state,
@@ -490,14 +487,23 @@ export class PlanService {
     return (
       this.database.read((database) => {
         const records = readPlanPage(database, input, key, sources);
-        const plans = records.slice(0, limit).map((record) => summaryOf(this.project(database, record, principal)));
+        const details = records
+          .slice(0, limit)
+          .filter((record) => canReadPlan(record.plan, principal, this.actionFor(record.plan)?.definition))
+          .map((record) => this.project(database, record, principal));
+        const plans = details.map(summaryOf);
+        const permissions = details.map(({ planId, revision, policy }) => ({
+          planId,
+          revision,
+          allowedOperations: policy.allowedOperations,
+        }));
         const last = records[limit - 1]?.plan;
         const nextCursor =
           records.length > limit && last
             ? Buffer.from(JSON.stringify([filterKey, last.createdAt, last.planId])).toString("base64url")
             : null;
-        return { plans, nextCursor };
-      }) ?? { plans: [], nextCursor: null }
+        return { plans, nextCursor, permissions };
+      }) ?? { plans: [], nextCursor: null, permissions: [] }
     );
   }
 
@@ -548,8 +554,19 @@ export class PlanService {
         const nextCursor = page.next
           ? Buffer.from(JSON.stringify([key, page.next.upper, page.next.at, page.next.id])).toString("base64url")
           : null;
-        return { occurrences: page.occurrences, nextCursor };
-      }) ?? { occurrences: [], nextCursor: null }
+        const ids = new Set(page.occurrences.map(({ plan }) => plan.planId));
+        if (input.planId) ids.add(input.planId);
+        const planTitles = [...ids].flatMap((planId) => {
+          const record = getPlan(database, planId);
+          if (!record || !canReadPlan(record.plan, principal, this.actionFor(record.plan)?.definition)) return [];
+          return [
+            { planId, title: planDisplayTitle(record.plan), knowledgeConsolidation: isConsolidationPlan(record.plan) },
+          ];
+        });
+        const visible = new Set(planTitles.map(({ planId }) => planId));
+        const occurrences = page.occurrences.filter(({ plan }) => visible.has(plan.planId));
+        return { occurrences, nextCursor, planTitles };
+      }) ?? { occurrences: [], nextCursor: null, planTitles: [] }
     );
   }
 

@@ -170,6 +170,9 @@ export function PlanDirectory({
     { enabled: active },
   );
   const rows = sortPlanPage(list.error ? [] : (list.data?.plans ?? []), order);
+  const rowPermissions = new Map(
+    (list.error ? [] : (list.data?.permissions ?? [])).map((entry) => [entry.planId, entry]),
+  );
   const detail = useCapability<AutomationPlanDetail | null>(
     "automations.plans.read",
     { planId: id },
@@ -455,6 +458,7 @@ export function PlanDirectory({
               <PlanRowActions
                 row={row}
                 writable={writable}
+                permission={rowPermissions.get(row.planId)}
                 openPlan={() => void selectPlan(row.planId)}
                 openHistory={async () => {
                   if (await selectPlan(row.planId)) onOpenRuns(row.planId);
@@ -695,28 +699,24 @@ function PlanFilterDialog({
 function PlanRowActions({
   row,
   writable,
+  permission,
   openPlan,
   openHistory,
   operate,
 }: {
   row: Row;
   writable: boolean;
+  permission: Page["permissions"][number] | undefined;
   openPlan(): void;
   openHistory(): void;
   operate(request: OperationRequest): void;
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  const query = useCapability<AutomationPlanDetail | null>(
-    "automations.plans.read",
-    { planId: row.planId },
-    { enabled: open && writable },
-  );
   const label = `更多操作 ${row.title}`;
-  const plan = query.data;
   const operations =
-    writable && !query.error && plan?.planId === row.planId && plan.revision === row.revision
-      ? plan.policy.allowedOperations.filter((op) => op !== "update")
+    writable && permission?.planId === row.planId && permission.revision === row.revision
+      ? permission.allowedOperations.filter((op) => op !== "update")
       : [];
   return (
     <>

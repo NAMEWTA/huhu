@@ -1,11 +1,11 @@
-import type { AutomationPlanSummarySchema, Occurrence, PlanHistoryPageSchema } from "@huhu/contracts";
+import type { Occurrence, PlanHistoryPageSchema } from "@huhu/contracts";
 import { Button, Dialog, SearchBox, Select, SlideDrawer, useRetainedValue } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
 import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
+import { KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 
 interface OccurrenceHistoryProps {
@@ -59,14 +59,19 @@ export function OccurrenceHistory({
   const rows = (page.error ? [] : (page.data?.occurrences ?? [])).filter(
     (row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"),
   );
+  const planTitles = new Map((page.error ? [] : (page.data?.planTitles ?? [])).map((entry) => [entry.planId, entry]));
   const sources = new Set(rows.map((row) => row.plan.planId));
   if (source) sources.add(source);
   const matched = rows.filter(
     (row) =>
       (!source || row.plan.planId === source) &&
-      [when(row, zone), occurrenceStateLabel[row.state], trigger(row)].some((part) =>
-        part.toLocaleLowerCase().includes(needle),
-      ),
+      [
+        when(row, zone),
+        occurrenceStateLabel[row.state],
+        trigger(row),
+        row.planTitle ?? "",
+        planTitles.get(row.plan.planId)?.title ?? "",
+      ].some((part) => part.toLocaleLowerCase().includes(needle)),
   );
   if (order === "earliest") matched.reverse();
 
@@ -119,11 +124,16 @@ export function OccurrenceHistory({
       </header>
       {planId && (
         <p className="automations-scope">
-          <OccurrencePlanName planId={planId} />
+          {planTitles.get(planId)?.title ?? (page.isPending ? "正在读取计划…" : "原计划不可访问")}
         </p>
       )}
       <div className="automations-history-search" data-control-toolbar>
-        <SearchBox label={`筛选本页${title}`} placeholder="时间、触发方式或状态" value={search} onChange={setSearch} />
+        <SearchBox
+          label={`筛选本页${title}`}
+          placeholder="计划名、时间、触发方式或状态"
+          value={search}
+          onChange={setSearch}
+        />
         {!planId && (
           <Select
             aria-label="筛选本页来源计划"
@@ -133,7 +143,7 @@ export function OccurrenceHistory({
             <option value="">本页全部计划</option>
             {[...sources].map((id) => (
               <option key={id} value={id}>
-                <OccurrencePlanName planId={id} />
+                {planTitles.get(id)?.title ?? "原计划不可访问"}
               </option>
             ))}
           </Select>
@@ -176,14 +186,36 @@ export function OccurrenceHistory({
           )
         }
         columns={[
-          { id: "plan", header: "计划", cell: (row) => <OccurrencePlanName planId={row.plan.planId} /> },
+          {
+            id: "plan",
+            header: "计划",
+            cell: (row) => {
+              const historical = row.planTitle ?? "未记录历史计划名";
+              const current = planTitles.get(row.plan.planId)?.title;
+              return (
+                <>
+                  <span>{historical}</span>
+                  {current && current !== row.planTitle && <small>当前：{current}</small>}
+                </>
+              );
+            },
+          },
           { id: "trigger", header: "触发方式", cell: trigger },
           {
             id: "at",
             header: "时间",
             cell: (row) => <time dateTime={occurredAt(row) ?? undefined}>{when(row, zone)}</time>,
           },
-          { id: "state", header: "结果", cell: (row) => <OccurrenceResult row={row} active={active} /> },
+          {
+            id: "state",
+            header: "结果",
+            cell: (row) => (
+              <OccurrenceResult
+                row={row}
+                consolidation={active && planTitles.get(row.plan.planId)?.knowledgeConsolidation === true}
+              />
+            ),
+          },
         ]}
         rowActions={(row) => (
           <Button
@@ -251,30 +283,13 @@ export function OccurrenceHistory({
   );
 }
 
-function OccurrenceResult({ row, active }: { row: Occurrence; active: boolean }) {
-  const { planId } = row.plan;
-  const plan = useCapability<z.infer<typeof AutomationPlanSummarySchema> | null>(
-    "automations.plans.read",
-    { planId },
-    { enabled: active },
-  );
-  if (active && !plan.error && plan.data?.planId === planId && isConsolidation(plan.data)) {
-    return <KnowledgeReceipt compact planId={planId} occurrenceId={row.occurrenceId} state={row.state} />;
+function OccurrenceResult({ row, consolidation }: { row: Occurrence; consolidation: boolean }) {
+  if (consolidation) {
+    // Preserve the existing subject-authorized knowledge capability. The
+    // page flag categorizes a plan; it does not authorize its receipt.
+    return <KnowledgeReceipt compact planId={row.plan.planId} occurrenceId={row.occurrenceId} state={row.state} />;
   }
   return <>{occurrenceStateLabel[row.state]}</>;
-}
-
-function OccurrencePlanName({ planId }: { planId: string }) {
-  const plan = useCapability<{ planId: string; title: string } | null>("automations.plans.read", { planId });
-  return (
-    <>
-      {!plan.error && plan.data?.planId === planId
-        ? plan.data.title
-        : plan.isPending
-          ? "正在读取计划…"
-          : "原计划不可访问"}
-    </>
-  );
 }
 
 const occurredAt = (row: Occurrence) =>
