@@ -687,3 +687,158 @@ test("并排的同主机菜单于两笔写入重叠时，在第一笔迟到答�
   await toggleMenu(left!, "书签");
   expect(bookmarkMenuEntries().map(itemLabel)).toEqual(["删除当前目录书签", "/first-folder", "/second-folder"]);
 });
+
+const selectedToolbar = (panel: HTMLElement) =>
+  panel.querySelector<HTMLElement>("[role='toolbar'][aria-label='已选文件']");
+const pickFile = (panel: HTMLElement, name: string) =>
+  act(async () => panel.querySelector<HTMLInputElement>(`input[aria-label='选择 ${name}']`)!.click());
+const batchDelete = (panel: HTMLElement) =>
+  act(async () =>
+    [...selectedToolbar(panel)!.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "删除")!
+      .click(),
+  );
+const activeRemovalDialog = () =>
+  [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].find(
+    (node) => !node.closest("[inert]") && node.textContent?.includes("删除所选"),
+  );
+const confirmRemoval = () =>
+  act(async () =>
+    [...activeRemovalDialog()!.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === "删除所选")!
+      .click(),
+  );
+const otherFileSession = {
+  ...session,
+  fileSessionId: "other-session",
+  connectionId: "other-connection",
+  hostId: "other-host",
+};
+
+test("A20 同名同目录切换真实当前文件会话不会继承旧版选择或尚未确认的删除", async () => {
+  dialogAdapter();
+  const first = await render();
+  await pickFile(first, "notes.txt");
+  expect(selectedToolbar(first)?.textContent).toContain("已选 1 项");
+  await batchDelete(first);
+  expect(activeRemovalDialog()?.textContent).toContain("notes.txt");
+  const next = await render({ session: otherFileSession });
+  expect(next.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/test");
+  expect(selectedToolbar(next)).toBeNull();
+  expect(next.querySelector<HTMLInputElement>("input[aria-label='选择 notes.txt']")?.checked).toBe(false);
+  expect(activeRemovalDialog()).toBeUndefined();
+  expect(call.mock.calls.filter(([name]) => name === "ssh.sftp.delete")).toHaveLength(0);
+  await pickFile(next, "notes.txt");
+  expect(selectedToolbar(next)?.textContent).toContain("已选 1 项");
+  await batchDelete(next);
+  await confirmRemoval();
+  expect(call.mock.calls.filter(([name]) => name === "ssh.sftp.delete")).toEqual([
+    [
+      "ssh.sftp.delete",
+      { fileSessionId: otherFileSession.fileSessionId, path: "/home/test/notes.txt" },
+      { write: true },
+    ],
+  ]);
+});
+
+test("A20 同一会话离开并返回原目录仍保留选择，但不恢复旧确认", async () => {
+  dialogAdapter();
+  const original = call.getMockImplementation()!;
+  call.mockImplementation(async (name, input, options) => {
+    const response = await original(name, input, options);
+    return name === "ssh.sftp.list" && "entries" in response
+      ? { ...response, path: input?.path === "/home/test/docs" ? "/home/test/docs" : "/home/test" }
+      : response;
+  });
+  onTestFinished(() => {
+    call.mockImplementation(original);
+  });
+  const first = await render();
+  await pickFile(first, "notes.txt");
+  await batchDelete(first);
+  expect(activeRemovalDialog()).toBeDefined();
+  const second = await render({ focus: { path: "/home/test/docs/notes.txt" } });
+  expect(second.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/test/docs");
+  expect(selectedToolbar(second)).toBeNull();
+  expect(activeRemovalDialog()).toBeUndefined();
+  const back = await render({ focus: { path: "/home/test/notes.txt" } });
+  expect(back.querySelector("[data-testid='files-path']")?.textContent).toBe("/home/test");
+  expect(selectedToolbar(back)?.textContent).toContain("已选 1 项");
+  expect(back.querySelector<HTMLInputElement>("input[aria-label='选择 notes.txt']")?.checked).toBe(true);
+  expect(activeRemovalDialog()).toBeUndefined();
+  expect(call.mock.calls.filter(([name]) => name === "ssh.sftp.delete")).toHaveLength(0);
+});
+
+test("A20 已提交的原批删自然结算，切会话停止余项而不清新选择或回刷新旧目录", async () => {
+  dialogAdapter();
+  const original = call.getMockImplementation()!;
+  let settle!: (value: Awaited<ReturnType<typeof original>>) => void;
+  const accepted = new Promise<Awaited<ReturnType<typeof original>>>((resolve) => {
+    settle = resolve;
+  });
+  call.mockImplementation(async (name, input, options) =>
+    name === "ssh.sftp.delete" && input?.fileSessionId === session.fileSessionId
+      ? accepted
+      : original(name, input, options),
+  );
+  onTestFinished(() => {
+    call.mockImplementation(original);
+  });
+  const first = await render();
+  await act(async () => first.querySelector<HTMLInputElement>("thead input[type='checkbox']")!.click());
+  expect(selectedToolbar(first)?.textContent).toContain("已选 3 项");
+  await batchDelete(first);
+  await confirmRemoval();
+  const deletes = () => call.mock.calls.filter(([name]) => name === "ssh.sftp.delete");
+  expect(deletes()).toHaveLength(1);
+  expect(deletes()[0]?.[1]).toMatchObject({ fileSessionId: session.fileSessionId, path: "/home/test/docs" });
+  const next = await render({ session: otherFileSession });
+  expect(next.textContent).toContain("原目录已提交的删除正在结束");
+  expect(selectedToolbar(next)).toBeNull();
+  await pickFile(next, "notes.txt");
+  expect(selectedToolbar(next)?.textContent).toContain("已选 1 项");
+  const callsBeforeSettlement = call.mock.calls.length;
+  await act(async () => settle({}));
+  expect(deletes()).toHaveLength(1);
+  expect(
+    call.mock.calls
+      .slice(callsBeforeSettlement)
+      .some(([name, input]) => name === "ssh.sftp.list" && input?.fileSessionId === session.fileSessionId),
+  ).toBe(false);
+  expect(selectedToolbar(next)?.textContent).toContain("已选 1 项");
+  expect(next.querySelector<HTMLInputElement>("input[aria-label='选择 notes.txt']")?.checked).toBe(true);
+  expect(next.textContent).toContain("完成 1 项，失败 0 项，未提交 2 项");
+});
+
+test("A20 无批量Provider的5000项真实表头全选保持完整并有界读取名称", async () => {
+  const original = call.getMockImplementation()!;
+  let reads = 0;
+  const entries = Array.from({ length: 5000 }, (_, index) => {
+    const name = `fixture-${String(index).padStart(4, "0")}.txt`;
+    return {
+      get name() {
+        reads++;
+        return name;
+      },
+      type: "file",
+      size: index,
+      mtime: 1_700_000_000_000,
+      mode: "644",
+    };
+  });
+  call.mockImplementation(async (name, input, options) =>
+    name === "ssh.sftp.list" ? { path: "/home/test", entries } : original(name, input, options),
+  );
+  onTestFinished(() => {
+    call.mockImplementation(original);
+  });
+  const panel = await render();
+  const checkbox = panel.querySelector<HTMLInputElement>("thead input[type='checkbox']")!;
+  reads = 0;
+  await act(async () => checkbox.click());
+  expect(selectedToolbar(panel)?.textContent).toContain("已选 5000 项");
+  expect(checkbox.checked).toBe(true);
+  expect(reads).toBeGreaterThanOrEqual(5000);
+  expect(reads).toBeLessThan(50_000);
+  expect(panel.querySelectorAll("tbody tr[data-file-row-name]").length).toBeLessThan(100);
+});
