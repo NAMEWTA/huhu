@@ -33,6 +33,8 @@ export type BuiltinToolCatalog = {
   policy: ToolAccessSnapshot | undefined;
   restriction: string | undefined;
   onInspect(plugin: string, capability: string): void;
+  initialPublicQuery?: string;
+  onPublicFilter?(capability: string | null): void;
 };
 
 type Choice = { id: string; label: string };
@@ -121,6 +123,8 @@ export function ToolPolicyCatalog({
   sources,
   service,
   onInspect,
+  initialPublicQuery,
+  onPublicFilter,
   sourceFilter,
   onSourceFilter,
   externalFailed,
@@ -137,7 +141,14 @@ export function ToolPolicyCatalog({
   const engine = useEngine();
   const qc = useQueryClient();
   const active = useCrossfadePaneActive();
-  const [query, setQuery] = useState(() => catalogReturn.get(engine) ?? "");
+  const [query, setQuery] = useState(() => catalogReturn.get(engine) ?? initialPublicQuery ?? "");
+  useLayoutEffect(() => {
+    const builtin = entries?.find(
+      (entry) => entry.name === query && entry.exposable && entry.availability === "active",
+    );
+    onPublicFilter?.(builtin?.name ?? null);
+    return () => onPublicFilter?.(null);
+  }, [entries, query, onPublicFilter]);
   const [detailKey, setDetailKey] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const detailTrigger = useRef<HTMLButtonElement>(null);
