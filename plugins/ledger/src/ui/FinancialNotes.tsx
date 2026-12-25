@@ -1,8 +1,14 @@
 import type { ArchiveDto, PluginStatus } from "@huhu/contracts";
 import { DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
-import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  ModuleReadsActive,
+  useCapability,
+  useEngine,
+  useWorkbenchTimeZone,
+  WorkbenchTimeZoneStatus,
+} from "@huhu/workbench";
+import { useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
 import type {
@@ -29,8 +35,56 @@ const resourceKey = ({ kind, documentId, path }: Reference["resource"]) =>
 
 function useNotesState() {
   const query = useCapability<PluginStatus[]>("plugins.list", {});
-  const notes = query.data?.find(({ id }) => id === "notes");
-  return { ...query, available: notes?.runtimeState === "active" };
+  const notes = query.isError ? undefined : query.data?.find(({ id }) => id === "notes");
+  const available = notes?.runtimeState === "active";
+  const disabled = notes?.runtimeState === "inactive" && notes.desiredEnabled === false;
+  return { ...query, available, disabled, unavailable: !query.isError && !!query.data && !available };
+}
+
+type DirectoryObservations = Partial<
+  Record<ResourceKind, { at: number; unavailable: boolean; recoveredFrom?: number }>
+>;
+type DirectoryUnavailable = Partial<Record<ResourceKind, number>>;
+const resourceKinds = ["note", "archive"] as const;
+
+function observeDirectory(
+  previous: DirectoryObservations,
+  kind: ResourceKind,
+  at: number,
+  unavailable: boolean,
+): DirectoryObservations {
+  const old = previous[kind];
+  // An explicit recovery only answers its own negative observation. A newer owner
+  // observation supersedes it even if the explicit request finished later.
+  const newerNegative = unavailable && old?.recoveredFrom !== undefined && at > old.recoveredFrom;
+  if (!newerNegative && old && (old.at > at || (old.at === at && (old.unavailable || !unavailable)))) return previous;
+  return { ...previous, [kind]: { at, unavailable } };
+}
+
+function observeReferenceDirectories(
+  previous: DirectoryObservations,
+  rows: readonly ReferenceView[],
+  at: number,
+): DirectoryObservations {
+  let next = previous;
+  for (const kind of resourceKinds) {
+    const ofKind = rows.filter(({ resource }) => resource.kind === kind);
+    if (ofKind.length)
+      next = observeDirectory(
+        next,
+        kind,
+        at,
+        ofKind.some(({ status }) => status === "notes-disabled"),
+      );
+  }
+  return next;
+}
+
+function canShowDirectory(
+  query: { data: unknown; isPending: boolean; isError: boolean },
+  unavailableSince: number | undefined,
+) {
+  return query.data !== undefined && !query.isPending && !query.isError && unavailableSince === undefined;
 }
 
 export function FinancialNotesButton({
@@ -71,7 +125,29 @@ export function FinancialNotesButton({
   );
 }
 
-export function FinancialNotes({
+type FinancialNotesProps = {
+  book: Book;
+  owner: ReferenceOwner;
+  title: string;
+  readOnly: boolean;
+  close(): void;
+  openResource: OpenResource;
+} & { presentation?: DialogPresentation };
+
+export function FinancialNotes(props: FinancialNotesProps) {
+  const engine = useEngine();
+  const { book, owner } = props;
+  const key = JSON.stringify([
+    engine.connectionGeneration,
+    engine.vaultId,
+    book.id,
+    owner.kind,
+    owner.kind === "book" ? null : owner.id,
+  ]);
+  return <FinancialNotesSession key={key} {...props} />;
+}
+
+function FinancialNotesSession({
   presentation,
   book,
   owner,
@@ -79,18 +155,16 @@ export function FinancialNotes({
   readOnly,
   close,
   openResource,
-}: {
-  book: Book;
-  owner: ReferenceOwner;
-  title: string;
-  readOnly: boolean;
-  close(): void;
-  openResource: OpenResource;
-} & { presentation?: DialogPresentation }) {
+}: FinancialNotesProps) {
   const input = { bookId: book.id, owner };
   const notes = useNotesState();
   const references = useCapability<z.infer<typeof ReferenceList>>("ledger.references.list", input);
   const action = useLedgerAction();
+  const readsActive = useContext(ModuleReadsActive);
+  const readsActiveRef = useRef(readsActive);
+  useLayoutEffect(() => {
+    readsActiveRef.current = readsActive;
+  }, [readsActive]);
   const [choice, setChoice] = useState<{ revision: string; replaceId?: string }>();
   const [notice, setNotice] = useState("");
   const done = useRef<HTMLButtonElement>(null);
@@ -103,6 +177,51 @@ export function FinancialNotes({
   }, []);
   const locked = readOnly || book.status !== "active";
   const data = references.data;
+  // Owner rows are per-kind directory observations, not evidence of a globally disabled plugin.
+  // Preserve the last negative observation when unlink removes the last row of its kind.
+  // This only controls the picker and copy in this dialog; actual writes still check the current server.
+  const [directoryObservations, setDirectoryObservations] = useState<DirectoryObservations>({});
+  const refetchFor = useRef("");
+  const ownerRows = references.isError ? undefined : data?.rows;
+  const ownerReadAt = references.dataUpdatedAt;
+  const observations = ownerRows
+    ? observeReferenceDirectories(directoryObservations, ownerRows, ownerReadAt)
+    : directoryObservations;
+  useEffect(() => {
+    if (ownerRows)
+      setDirectoryObservations((previous) => observeReferenceDirectories(previous, ownerRows, ownerReadAt));
+  }, [ownerRows, ownerReadAt]);
+  const unavailable: DirectoryUnavailable = {};
+  for (const kind of resourceKinds) {
+    const observation = observations[kind];
+    if (observation?.unavailable) unavailable[kind] = observation.at;
+  }
+  const unavailableKinds = resourceKinds.filter((kind) => unavailable[kind] !== undefined);
+  const unavailableKey = unavailableKinds.join(",");
+  useEffect(() => {
+    if (!readsActive) return;
+    if (!unavailableKey) {
+      refetchFor.current = "";
+      return;
+    }
+    if (notes.disabled || notes.isFetching || refetchFor.current === unavailableKey) return;
+    refetchFor.current = unavailableKey;
+    void notes.refetch();
+  }, [readsActive, unavailableKey, notes.disabled, notes.isFetching, notes.refetch]);
+  const directoryRead = useCallback(
+    (kind: ResourceKind, observedAt: number, at: number) => {
+      if (!mounted.current) return;
+      setDirectoryObservations((previous) => {
+        const observation = previous[kind];
+        if (!observation?.unavailable || observation.at !== observedAt || at <= observedAt) return previous;
+        return { ...previous, [kind]: { at, unavailable: false, recoveredFrom: observedAt } };
+      });
+      // The original rows still belong to their last owner read. Obtain their current state too.
+      if (readsActiveRef.current) void references.refetch({ cancelRefetch: false });
+    },
+    [references.refetch],
+  );
+
   function choose(replaceId?: string) {
     if (!data) return;
     action.clearError();
@@ -117,8 +236,15 @@ export function FinancialNotes({
       close();
       openResource(result.resource.path);
     } else {
+      if (result.status === "notes-disabled")
+        setDirectoryObservations((previous) => observeDirectory(previous, result.resource.kind, Date.now(), true));
       await references.refetch();
-      setNotice(result.status === "missing" ? "资源已缺失，请选择替换资源。" : "Notes 已停用。重新启用后可打开关联。");
+      if (!mounted.current) return;
+      setNotice(
+        result.status === "missing"
+          ? "资源已缺失，请选择替换资源。"
+          : `${kindLabels[result.resource.kind]}目录暂不可用，请核对当前 Notes 状态后重试。`,
+      );
     }
   }
   async function save(resource: PickedResource) {
@@ -163,9 +289,17 @@ export function FinancialNotes({
     >
       <div className="hu-stack">
         <p className="muted">{title}</p>
-        {notes.data && !notes.available && (
+        {notes.disabled ? (
           <p role="status">Notes 已停用。请在插件中心重新启用以打开或修复关联，账本仍可记账。</p>
-        )}
+        ) : notes.unavailable ? (
+          <p role="status">Notes 当前不可用。请核对插件状态，账本仍可记账。</p>
+        ) : null}
+        {!notes.disabled &&
+          unavailableKinds.map((kind) => (
+            <p role="status" key={kind}>
+              {kindLabels[kind]}目录暂不可用，请核对当前目录状态。
+            </p>
+          ))}
         {references.isPending && <p role="status">正在读取财务笔记…</p>}
         {data &&
           (data.rows.length ? (
@@ -176,7 +310,7 @@ export function FinancialNotes({
                     {kindLabels[resource.kind]} · {resource.path}
                   </span>
                   <div className="ledger-budget-options">
-                    {status === "available" && notes.available && (
+                    {status === "available" && notes.available && unavailable[resource.kind] === undefined && (
                       <Button
                         aria-label={`打开 ${resource.path}`}
                         disabled={action.working}
@@ -190,7 +324,9 @@ export function FinancialNotes({
                         <span>资源已缺失</span>
                         <Button
                           aria-label={`选择替换资源 ${resource.path}`}
-                          disabled={locked || action.working || !notes.available}
+                          disabled={
+                            locked || action.working || !notes.available || unavailable[resource.kind] !== undefined
+                          }
                           onClick={() => choose(id)}
                         >
                           选择替换资源
@@ -227,6 +363,8 @@ export function FinancialNotes({
             replacing={!!choice.replaceId}
             existing={data?.rows.filter(({ id }) => id !== choice.replaceId).map(({ resource }) => resource) ?? []}
             disabled={locked || action.working}
+            unavailable={unavailable}
+            directoryRead={directoryRead}
             save={save}
             cancel={() => {
               setChoice(undefined);
@@ -244,12 +382,16 @@ function ResourcePicker({
   replacing,
   existing,
   disabled,
+  unavailable,
+  directoryRead,
   save,
   cancel,
 }: {
   replacing: boolean;
   existing: Reference["resource"][];
   disabled: boolean;
+  unavailable: DirectoryUnavailable;
+  directoryRead(kind: ResourceKind, observedAt: number, at: number): void;
   save(resource: PickedResource): Promise<void>;
   cancel(): void;
 }) {
@@ -260,14 +402,37 @@ function ResourcePicker({
   const [kind, setKind] = useState<ResourceKind | "">("");
   const [selected, setSelected] = useState("");
   const searchField = useRef<HTMLInputElement>(null);
+  const mounted = useRef(false);
   useEffect(() => {
+    mounted.current = true;
     searchField.current?.focus();
+    return () => {
+      mounted.current = false;
+    };
   }, []);
+  const notesAvailable = canShowDirectory(notes, unavailable.note);
+  const archivesAvailable = canShowDirectory(archives, unavailable.archive);
+  async function refreshDirectory(resourceKind: ResourceKind) {
+    const query = resourceKind === "note" ? notes : archives;
+    if (disabled || query.isFetching) return;
+    const observedAt = unavailable[resourceKind];
+    // A timestamp on a late cache result does not prove that the read began after the
+    // owner observation. A recovery must be an explicit new request from an idle query.
+    const result = await query.refetch();
+    if (
+      mounted.current &&
+      observedAt !== undefined &&
+      result.isSuccess &&
+      result.data !== undefined &&
+      result.dataUpdatedAt > observedAt
+    )
+      directoryRead(resourceKind, observedAt, result.dataUpdatedAt);
+  }
   const resources: Resource[] = [
-    ...(notes.data ?? [])
+    ...(notesAvailable ? (notes.data ?? []) : [])
       .filter(({ path }) => path.split("/")[0]?.toLowerCase() !== "archives")
       .map(({ path, id, title }): Resource => ({ kind: "note", path, documentId: id, title })),
-    ...(archives.data ?? []).map(({ path, noteId, name }): Resource => ({
+    ...(archivesAvailable ? (archives.data ?? []) : []).map(({ path, noteId, name }): Resource => ({
       kind: "archive",
       path,
       documentId: noteId,
@@ -315,10 +480,27 @@ function ResourcePicker({
       </div>
       <fieldset className="ledger-budget-fields" disabled={disabled}>
         <legend>在当前 Vault 选择</legend>
-        {(notes.error || archives.error) && <p role="alert">{notes.error?.message ?? archives.error?.message}</p>}
-        {notes.isPending || archives.isPending ? (
-          <p role="status">正在读取资源…</p>
-        ) : visible.length ? (
+        {resourceKinds.map((resourceKind) => {
+          const query = resourceKind === "note" ? notes : archives;
+          const ready = resourceKind === "note" ? notesAvailable : archivesAvailable;
+          if (ready || (!query.error && unavailable[resourceKind] === undefined)) return null;
+          return (
+            <div key={resourceKind}>
+              {query.error && <p role="alert">{query.error.message}</p>}
+              {!ready && (query.isError || unavailable[resourceKind] !== undefined) && (
+                <Button
+                  type="button"
+                  disabled={disabled || query.isFetching}
+                  onClick={() => void refreshDirectory(resourceKind)}
+                >
+                  重新读取{kindLabels[resourceKind]}目录
+                </Button>
+              )}
+            </div>
+          );
+        })}
+        {(notes.isPending || archives.isPending) && <p role="status">正在读取资源…</p>}
+        {visible.length ? (
           <div className="ledger-resource-choices">
             {visible.map((resource) => {
               const key = resourceKey(resource);
@@ -335,9 +517,9 @@ function ResourcePicker({
               );
             })}
           </div>
-        ) : (
+        ) : !notes.isPending && !archives.isPending ? (
           <p>没有可关联的匹配资源。</p>
-        )}
+        ) : null}
       </fieldset>
       <div className="ledger-budget-options">
         <Button disabled={disabled} onClick={cancel}>
@@ -382,9 +564,11 @@ export function PeriodReview({
     ? "当前 Vault 为只读，可以预览复盘。"
     : book.status !== "active"
       ? "账本已归档，可以预览复盘。"
-      : notes.data && !notes.available
+      : notes.disabled
         ? "Notes 已停用，可以预览。重新启用后才能保存。"
-        : undefined;
+        : notes.unavailable
+          ? "Notes 当前不可用，可以预览。恢复后才能保存。"
+          : undefined;
   const busy = action.working;
   function change(next: Partial<ReviewFields>) {
     setFields((previous) => ({ ...previous, ...next }));
