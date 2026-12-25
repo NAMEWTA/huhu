@@ -238,7 +238,14 @@ test("新建转发：遮罩和 Esc 保留草稿，保存成功后清空", async 
   await open();
   await fill(input("name"), "开发转发");
   await fill(input("targetPort"), "8088");
-  await pointer(dialog(), "pointerdown", -10, -10);
+  const pressed = dialog();
+  await pointer(pressed, "pointerdown", -10, -10);
+  expect(dialog()).not.toBeNull();
+  expect(dialog()).toBe(pressed);
+  expect(input("name").value).toBe("开发转发");
+  expect(input("targetPort").value).toBe("8088");
+  expect(call).not.toHaveBeenCalled();
+  await pointer(pressed, "pointerup", -10, -10);
   expect(dialog()).toBeNull();
   await open();
   expect(input("name").value).toBe("开发转发");
