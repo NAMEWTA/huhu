@@ -249,6 +249,11 @@ test("L9 full Vault selection excludes journals and can omit ledger attachment b
     expect(selection.revision).toMatch(/^[0-9a-f]{64}$/u);
     expect(full.revision).toMatch(/^[0-9a-f]{64}$/u);
     expect(full.revision).not.toBe(selection.revision);
+    expect(selection.readSnapshotFile(body)).toEqual(Buffer.from(selection.computedFiles.get(body)!));
+    expect(() => selection.readSnapshotFile(attachment)).toThrow();
+    const restoredBody = stateSchema.parse(JSON.parse(full.readSnapshotFile(body).toString("utf8")));
+    expect(restoredBody.attachments.some(({ id }) => id === source.file.id)).toBe(true);
+    expect(full.readSnapshotFile(attachment)).toEqual(source.engine.vault.files.read(attachment)!.bytes);
     return exportPackage(source.engine.vault.root, archive, {
       includeAttachments: false,
       computedFiles: selection.computedFiles,
