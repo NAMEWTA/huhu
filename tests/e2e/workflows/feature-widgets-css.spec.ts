@@ -6,7 +6,8 @@ import { expect, test, type TestInfo } from "@playwright/test";
 const artifact = process.env["HUHU_U0_DESKTOP_APP"];
 test.skip(!artifact, "需要同一产品桌面与Web真实构建");
 
-test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口", async ({}, info) => {
+test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口", async () => {
+  const info = test.info();
   const markers = [
     ".hu-data-table-root",
     ".hu-step-flow",
@@ -19,7 +20,8 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
   await verifyCssOwners(markers, shared, info);
 });
 
-test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口", async ({}, info) => {
+test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口", async () => {
+  const info = test.info();
   const ownership = await verifyCssOwners(
     [
       ".hu-date-control",
