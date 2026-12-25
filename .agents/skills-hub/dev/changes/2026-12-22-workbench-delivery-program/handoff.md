@@ -349,3 +349,9 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 ### A19、A20、A23：隔离开发回归，不等于终签
 
 A19 外部入口和专用样式原目标 0/2，修复后原两文件 126/126；独立详情会话原目标 0/1，修复后原任务文件 126/126。A20 实际 SFTP 日期计算的旧目标失败，修复后组件/合同 8/8；未将此计作滚动 p95。A23 仅单个 Safe engine 项目用原 TypeScript 5.9.3 完成语义编译、六个产品根文件、零诊断；未运行凭据，也不等于整仓编译或签收。[源 SHA、筛选数及原报告指纹](evidence/mac-development-regressions/source-bound-ordinary.json)。
+
+### 原生 A22 #509 与联合 R6 #510（均未完整通过）
+
+[两次官方回执的允许字段、源 SHA、启动/跳过与逐阶段统计](evidence/ci-509-510/scoped-readback.json)。#509 Linux 两项作用域旅程失败、版本阶段无病例回执、账本/MCP 未运行；Windows 作用域 0/2、版本 5/7、账本 29/35、MCP 11 通过/1 原允许跳过/1 失败。两平台各 75 项整文件未运行，不按平台跳过。#510 原 63 项普通测试全部通过；六 GUI 为 2 过、2 红、1 监督超时无逐例回执、1 未运行，三项普通质量门仍未通过。
+
+原始官方 [#509](https://github.com/NAMEWTA/huhu/actions/runs/51739811721) 和 [#510](https://github.com/NAMEWTA/huhu/actions/runs/51742551114) 只使用校验过的附件，不将原日志、ZIP 或运行环境数据加入仓库。
