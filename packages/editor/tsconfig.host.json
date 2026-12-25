@@ -13,7 +13,14 @@
     "test/file-tree-feedback.test.tsx",
     "test/provider-pool.test.ts",
     "test/clipboard-instrument.test.ts",
-    "test/document-images.test.tsx"
+    "test/document-images.test.tsx",
+    "test/clipboard-preview-runtime.test.ts",
+    "test/descriptor-placeholder-activation.test.tsx",
+    "test/direct-raw-mdx-inflight.test.tsx",
+    "test/hosted-editor-language.test.tsx",
+    "test/node-property-panel-intent.test.tsx",
+    "test/source-overlay-lifetime.test.tsx",
+    "test/source-view-admission.test.tsx"
   ],
   "exclude": ["src/host/**/*.test.ts"]
 }
