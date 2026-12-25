@@ -1,5 +1,15 @@
 # 工作台云端交接
 
+## 2026-12-25 20:55 UTC+8 · 交接增量（不是最终签收）
+
+当前开发整合 [647a83f9](https://github.com/NAMEWTA/huhu/commit/647a83f9b3e8b3e7eb515933148a8f0f50315d75)。冻结运行中的候选和后续开发分开：[Linux #541](https://github.com/NAMEWTA/huhu/actions/runs/51787923308) 的产品父是 **5d43eeeb**，保留原 8 个真实旅程，普通登记 160+6；102 个控制、38 个命令准入/120 个拒绝不等于旅程通过。主线仍 2c0bcd3f，公开版 v0.0.23，最终同 SHA 0/39。
+
+- 编辑器真实四段包级严查已通过。旧 fixture 在错误工程导致 6 个诊断；仅该未改 fixture 转入严格 host，其四个真实供应模块未被替身代替。
+- 两个固定源码供应在 R21 独立双父上的 11 个原始步骤符合预期；四件可重建，Open Knowledge 和 ORCA 的 Git 文件表均闭合逆→正→逆。**不能当作首屏/整页预算达标**，也不等于晚合入的 96256dd3 已重新全测。
+- PluginCenter 旧/新行为各 14/14，真实工作台 TS/锁定 lint 通过。根从 1127 行降到 375，六个辅助各 32–267 行。共享 KeyValueGrid 详情及真宿主仍未签，不能写整票通过。
+
+[按真实 SHA、双父、原包、散列及未验范围复查](evidence/ci-541/candidate-custody.json)。以下是有日期的历史断点。
+
 ## 2026-12-25 20:38 UTC+8 · 先读：三个 Change 的真实交接状态
 
 当前开发整合 [`eea70cbd`](https://github.com/NAMEWTA/huhu/commit/eea70cbd64b08666c4b4e31c4b5392d4f9951d6c)。**最终同一产品 SHA 签收 0/39，不是零项已实现。** 已核远端 main `2c0bcd3f`、公开 Latest `v0.0.23`；本批尚未推 main、删除分支或发行。以下各项来源不同，不可相加或当 A24：

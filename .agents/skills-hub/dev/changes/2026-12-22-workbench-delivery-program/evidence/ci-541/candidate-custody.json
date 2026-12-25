@@ -1,0 +1,343 @@
+{
+  "kind": "Scoped non-release workbench product, supply and test custody. Different source SHAs; no A24/main/release attestation.",
+  "developmentIntegration": {
+    "sha": "647a83f9b3e8b3e7eb515933148a8f0f50315d75",
+    "tree": "cbd9d84203a894ec1abd48cc3016ab962e84a26f",
+    "mainAtObservation": "2c0bcd3f8f307e3f79388251feb5850d1fb2e32f",
+    "parents": [
+      "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05",
+      "d3f959dd45ae6649013d144cc8988ba2f03b35a7"
+    ]
+  },
+  "editorStrictFixture": {
+    "before": "eea70cbd64b08666c4b4e31c4b5392d4f9951d6c",
+    "redTree": "d554f42f905f25205aeddf09173140d9898b9c03",
+    "greenTree": "3ba8428cd06ebd051b4a914bf69a804a6f2a2c43",
+    "testCommit": "156f38c6d9e94b4ab60125199abd58af0583ebb6",
+    "productCommit": "87ab30330d935837bb913e2ec539377ed174e49a",
+    "joined": "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05",
+    "beforeErrors": [
+      [
+        "EditorAssetMenu.tsx",
+        "7",
+        "8",
+        "TS2307"
+      ],
+      [
+        "EditorAssetMenu.tsx",
+        "8",
+        "33",
+        "TS2307"
+      ],
+      [
+        "EditorAssetMenu.tsx",
+        "9",
+        "43",
+        "TS2307"
+      ],
+      [
+        "EditorAssetMenu.tsx",
+        "10",
+        "31",
+        "TS2307"
+      ],
+      [
+        "EditorAssetMenu.tsx",
+        "150",
+        "28",
+        "TS7006"
+      ],
+      [
+        "active-editor.ts",
+        "2",
+        "31",
+        "TS2307"
+      ]
+    ],
+    "ordinaryRoots": [
+      30,
+      29
+    ],
+    "strictHostRoots": [
+      48,
+      49
+    ],
+    "oldControl": {
+      "pass": 2,
+      "fail": 1
+    },
+    "stockPackage": {
+      "exactPackageScript": "node --test build/typecheck-projects.test.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
+      "tscVersion": "5.9.3",
+      "tscSHA": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+      "testSourceUnchanged": "0ea5227bcda82a1ba82e8e75663fe6fe46dff79c10bff3b6cb6842935a538f46",
+      "r21": false,
+      "exit": 0,
+      "passingOriginalAndNewTestCount": [
+        "3"
+      ],
+      "failedOriginalAndNewTestCount": [
+        "0"
+      ],
+      "allFourMustExit0ToReachExit0": true
+    },
+    "archiveSha256": "0470c32cb2af8a7b042c7b25ef0e6f65a325ad4690721d76129b6b7f1e088df2"
+  },
+  "r21TwoUpstreams": {
+    "source": "b801e51ddaab2eb99d8bc4309700679e8122f930",
+    "parents": [
+      "fbf1119cc5a7c877b3b7cea42629d7b67622c172",
+      "4eb7435169da838f8c1afa873e78705b032d22d3"
+    ],
+    "supplyCommit": "0e9f8b3e0af63cb77b2c8366f1148879510a4c38",
+    "supplyTree": "0eff6e40cf9704a017e53fbe9fd0d8b2e87e42c2",
+    "laterJoinedCandidate": "96256dd304579abbe4c8c41dfd9a006eff550ccf",
+    "laterJoinedTree": "ecf81c62c7989e6e656ae5280816309abdbbb30d",
+    "sourceCatalogRows": [
+      7621,
+      39025
+    ],
+    "originalCatalogChanged": [
+      "packages/app/src/editor/components/DocumentAutocomplete.tsx",
+      "packages/app/src/editor/composer-mention/composer-mention.ts",
+      "packages/app/src/editor/extensions/use-headings.ts",
+      "packages/app/src/editor/plugins/wiki-link-source.ts"
+    ],
+    "orcaUnchanged": true,
+    "idempotentOutput": {
+      "packages/editor/src/vendor/open-knowledge/PATCHES.md": "46ec61e1d2a445dfa3c535d0a4c8c1baa11680dd9c3553dc56452bd933ac1dfe",
+      "docs/upstream/ok-parity/vendor-replay.json": "4fcec5d0641b5fe7b9d97851fc48daaebd15483c99bda2291b0aecba51b0daa2",
+      "docs/upstream/ok-parity/vendor-replay.patch.gz": "261bdb3cc28868b672bee55fa2fae5dc1bfb143172a16ad29f2923ca6bf4e691",
+      "docs/upstream/ok-parity/source-file-catalog.jsonl.gz": "4e379c344e8cce9dedf1084d8c676e65f1b94b3c5c15c04524b73edef85f90ab"
+    },
+    "upstreams": {
+      "ok": {
+        "pin": "44a2e0a6acce5952da0764746e3693fded5025b4",
+        "tree": "1e3b6ed018b5d2145c7faf0e135ccdba4747aa08",
+        "files": [
+          1576,
+          1525,
+          1576,
+          1525
+        ],
+        "allFourFullTableDigests": [
+          "416834b0a583e485a431cdf8c1f01b354e72093f6efaf8d2db9836a903916e84",
+          "d98308b992e40c239ee8c2dfa55d2c01b2a67b947db2698451640dab3f743fb3",
+          "416834b0a583e485a431cdf8c1f01b354e72093f6efaf8d2db9836a903916e84",
+          "d98308b992e40c239ee8c2dfa55d2c01b2a67b947db2698451640dab3f743fb3"
+        ]
+      },
+      "orca": {
+        "pin": "7041ea022826ec19d627cd3a129b665822e7bf0a",
+        "tree": "490138fe619f9d348d0d9c69a45bfd08f0ce51c9",
+        "files": [
+          13,
+          11,
+          13,
+          11
+        ],
+        "allFourFullTableDigests": [
+          "f30713cb7c367e0581f96ddf367f7c04cee765a49b98605b0a36507de1deaa6a",
+          "d7fe1135c6a2cce495c57ea9882096d36cc19fb87c09340ffee7fc651c0642d0",
+          "f30713cb7c367e0581f96ddf367f7c04cee765a49b98605b0a36507de1deaa6a",
+          "d7fe1135c6a2cce495c57ea9882096d36cc19fb87c09340ffee7fc651c0642d0"
+        ]
+      }
+    },
+    "elevenObservedStages": [
+      {
+        "stage": "old-stale",
+        "expected": 1,
+        "exit": 1,
+        "stdoutSha256": "c3d34ee31efd95660d1406541fd24de78ce1d9a8221e783ac2fa026429806aab"
+      },
+      {
+        "stage": "refresh-ok",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "42b00b8d6c2186d4dea241d74d6fbb95ea5d9a73bdab5df691238d4a11f63530"
+      },
+      {
+        "stage": "replay-ok",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "2baa2628955da9d87f40ab4187a3efa35019fb61194e75501600cf47844e144b"
+      },
+      {
+        "stage": "refresh-catalog",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "e731b37e7a1bd4d80cd9fa527a9fbcf1116f4f554d71081e8b1c8863e247d904"
+      },
+      {
+        "stage": "check-catalog",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "e731b37e7a1bd4d80cd9fa527a9fbcf1116f4f554d71081e8b1c8863e247d904"
+      },
+      {
+        "stage": "check-directories",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "529337a357aaa4a27da6c2ca7ec0887f5f26aff724dd1db383885e5552f8c9d5"
+      },
+      {
+        "stage": "check-ledger",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "8cf589ef512c7927b320134277d39147983769bb363431d89941fa4432008ce7"
+      },
+      {
+        "stage": "replay-orca",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "3b4eafb4ba74233f197f765edaa8a2f43ec4511646303f9cd3b1566f47f8b619"
+      },
+      {
+        "stage": "named-ledger",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "29c1cd38c246f08862fa176a616534e5c59308be0ea9f463468bf2eab77388c8"
+      },
+      {
+        "stage": "second-refresh-ok",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "42b00b8d6c2186d4dea241d74d6fbb95ea5d9a73bdab5df691238d4a11f63530"
+      },
+      {
+        "stage": "second-refresh-catalog",
+        "expected": 0,
+        "exit": 0,
+        "stdoutSha256": "e731b37e7a1bd4d80cd9fa527a9fbcf1116f4f554d71081e8b1c8863e247d904"
+      }
+    ],
+    "oldStaleEntries": 17,
+    "archiveSha256": "dde73bc2b3df49219793138224f99ddb3080378cdbf716d292292202d04cb2fe",
+    "scope": "No final-page byte result. Later joined native/whole package revalidation is separate."
+  },
+  "pluginCenter": {
+    "executionParent": "64fe110af3219767760dfe50d48114532934dbc4",
+    "twoTrees": {
+      "64fe110af3219767760dfe50d48114532934dbc4": {
+        "baseTree": "45ecb9a012704639e057720fb99d893af1800a5d",
+        "testsFirstTree": "58f5176b8d8feff4cd16ecd604a215992bfbb966",
+        "productTree": "84eb9f687968f990e9b432f2f51ec07cedadcb90"
+      },
+      "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05": {
+        "baseTree": "3ba8428cd06ebd051b4a914bf69a804a6f2a2c43",
+        "testsFirstTree": "ef9c0414342c9f96e2827966d523df239d05b6ec",
+        "productTree": "cbd9d84203a894ec1abd48cc3016ab962e84a26f"
+      }
+    },
+    "productCommit": "d3f959dd45ae6649013d144cc8988ba2f03b35a7",
+    "testCommit": "624c73679372945eaca0d039a175d1efe3d9430a",
+    "preservationIntegration": "647a83f9b3e8b3e7eb515933148a8f0f50315d75",
+    "oldCases": [
+      14,
+      0,
+      0
+    ],
+    "newCases": [
+      14,
+      0,
+      0
+    ],
+    "oldAndNewReporterHashes": [
+      "6a9554d7ae6411b3dbb29d38ec24513e86bbc2064778ec2d2a48116a42a778fa",
+      "c5b468585a8d62f17194c8fe78cb01cc336ada27d6f63e2f79b8ccf387040ab8"
+    ],
+    "typecheck": {
+      "actualPackage": "packages/workbench",
+      "compiler": "typescript@5.9.3",
+      "exit": 0,
+      "elapsedMs": 12872,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "generatedTypesReused": 17,
+      "allWorkspaceSemanticRun": false
+    },
+    "scopedStructuralGate": {
+      "oldLF": 1127,
+      "oldHardCap": 950,
+      "oldRed": true,
+      "newOwners": [
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterDetail.tsx",
+          "lf": 250,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterDialogs.tsx",
+          "lf": 198,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterDirectory.tsx",
+          "lf": 173,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterModule.tsx",
+          "lf": 375,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterRuntimeTable.tsx",
+          "lf": 68,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/PluginCenterStatus.tsx",
+          "lf": 32,
+          "max": 450,
+          "qualified": true
+        },
+        {
+          "path": "packages/workbench/src/plugins/usePluginCenterActions.ts",
+          "lf": 267,
+          "max": 500,
+          "qualified": true
+        }
+      ],
+      "newAllUnderPreferredCap": true,
+      "scopeOnly": true,
+      "fullRepositorySizeGateQualified": false
+    },
+    "K06": {
+      "existingProductImplementation": "table semantics unchanged, independent permission code elements preserved",
+      "acceptedRequirement": "KeyValueGrid for scope/desired/runtime/source/activation/required/optional and external trust: 7 builtin or 8 external; retain a separate accessible required-permissions code list",
+      "actualSharedAPIValueType": "string or number; no ReactNode value",
+      "status": "not implemented by behavior-preserving split, no native style/host admission"
+    }
+  },
+  "r10": {
+    "official": "https://github.com/NAMEWTA/huhu/actions/runs/51787923308",
+    "runNumber": 541,
+    "QA": "a0a0c26d87e76128fe93ed6eb2986eee5313935b",
+    "qaTree": "301e1a1301a99c7e38a51ce92dcf4e9eba2c25f2",
+    "product": "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05",
+    "productTree": "3ba8428cd06ebd051b4a914bf69a804a6f2a2c43",
+    "sourceAncestors": 203,
+    "verifiedRegistrationFiles": 23,
+    "qualifiedInputs": 72,
+    "controlCases": 102,
+    "allowedArgv": 38,
+    "rejectedArgv": 120,
+    "registeredOrdinary": 166,
+    "registeredGUI": 8,
+    "registeredStages": 38,
+    "patchSha256": "06372e4ec65a34a6ee946616273bfd577254e542f361c78dac030b93cab08e56",
+    "threeProvenanceHashes": [
+      "e218f2fb588a96f786932822c506c0a29f4551b5889b73ea1eeb26ef6ca6a479",
+      "9f3e68da3c1d073119c64f51c1119918bb1e71d0aaa25cb88ebe0b7a48c5e912",
+      "da579f0ad80be4ebd5aee15f45e9352221e203c98eac0f30fadd94c9ab371106"
+    ],
+    "scope": "Submitted on exact product, not formal acceptance. Consult the official terminal run for outcomes."
+  }
+}
