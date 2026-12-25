@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
@@ -116,6 +116,6 @@ test("已知仍活跃的夹具线程缺少子链文件，不能被当作真实�
   expect(observed()).toBe("");
   rmSync(childrenFile);
   expect(() => observed()).toThrow("本次夹具子链的观测未完整");
-  rmSync(thread);
+  rmdirSync(thread);
   expect(observed()).toBeUndefined();
 });
