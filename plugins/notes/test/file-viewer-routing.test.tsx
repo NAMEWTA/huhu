@@ -67,6 +67,15 @@ beforeEach(() => {
     calls.push({ capability, input });
     return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
   });
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+      this.querySelector<HTMLElement>("[autofocus]")?.focus();
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -103,7 +112,7 @@ async function waitFor(assert: () => void) {
   });
 }
 
-it("routes an image to the folding image viewer and shows its size in the details", async () => {
+it("routes an image directly to the native viewer and shows its size in the right information area", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(<FileViewer path="pics/a.png" size={2048} mtimeMs={5} ownsCommands onOpenFile={opened} />);
   await waitFor(() =>
@@ -114,7 +123,7 @@ it("routes an image to the folding image viewer and shows its size in the detail
   expect(container.querySelector('[data-testid="file-card"]')!.getAttribute("data-viewer")).toBe("image");
   expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect([...container.querySelectorAll("dd")].map((cell) => cell.textContent)).toContain("2.0 KiB");
-  expect(container.querySelector(".hu-collapsible-header")).not.toBeNull();
+  expect(container.querySelector<HTMLDialogElement>('[data-testid="notes-image-viewer"]')?.open).toBe(true);
 });
 
 it("shows an oversized image as an unpreviewable file without reading it", async () => {
@@ -125,9 +134,7 @@ it("shows an oversized image as an unpreviewable file without reading it", async
   await waitFor(() =>
     expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("12月16日 19:09"),
   );
-  expect(container.querySelector('[data-testid="file-size-footer"]')?.parentElement?.textContent).toContain(
-    "12月16日 19:09",
-  );
+  expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("文件超过 10 MiB");
   expect(container.querySelector(".hu-collapsible-header")).toBeNull();
   expect(reads()).toEqual([]);
@@ -217,5 +224,55 @@ it("reports a file that vanished without reading anything", async () => {
   handlers["vault.list"] = () => ok({ entries: [] });
   await show(<UnindexedFileViewer path="pics/gone.png" ownsCommands />);
   await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  expect(reads()).toEqual([]);
+});
+
+it("B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read", async () => {
+  const openVaultFile = vi.fn().mockResolvedValueOnce("failed").mockResolvedValueOnce("revealed");
+  vi.stubGlobal("huhuHost", { openVaultFile, revealVault: vi.fn() });
+  const path = "docs/普通样本.cmd";
+  await show(
+    <FileViewer
+      path={path}
+      size={37}
+      mtimeMs={5}
+      ownsCommands
+      inspector={<button data-testid="inspector">详情</button>}
+    />,
+  );
+  const card = container.querySelector('[data-testid="file-unknown"]')!;
+  expect(card).toBeTruthy();
+  expect(card.textContent).toContain(path);
+  expect(card.querySelector('[data-testid="inspector"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="file-toolbar"], [data-testid="file-size-footer"]')).toBeNull();
+  const actions = container.querySelectorAll<HTMLButtonElement>('[data-testid="file-open-external"]');
+  expect(actions).toHaveLength(1);
+  expect(card.contains(actions[0]!)).toBe(true);
+  expect(actions[0]!.getAttribute("aria-label")).toBe("在系统文件管理器中显示");
+  await act(async () => actions[0]!.click());
+  expect(feedback).toHaveBeenCalledWith("无法打开", "error");
+  await act(async () => actions[0]!.click());
+  expect(openVaultFile.mock.calls).toEqual([
+    [path, true],
+    [path, true],
+  ]);
+  expect(feedback).toHaveBeenLastCalledWith("这种文件不会被直接运行，已在文件夹中显示", "info");
+  expect(reads()).toEqual([]);
+});
+it("B10 keeps the original supported desktop archive opening action but Web only offers its relative path", async () => {
+  const openVaultFile = vi.fn().mockResolvedValue("opened");
+  vi.stubGlobal("huhuHost", { openVaultFile });
+  await show(<FileViewer path="docs/样本.zip" size={25} mtimeMs={5} ownsCommands />);
+  const action = container.querySelector<HTMLButtonElement>('[data-testid="file-open-external"]')!;
+  expect(action.getAttribute("aria-label")).toBe("用系统应用打开");
+  await act(async () => action.click());
+  expect(openVaultFile.mock.calls).toEqual([["docs/样本.zip"]]);
+  vi.stubGlobal("huhuHost", undefined);
+  await show(<FileViewer path="docs/其它.bin" size={35} mtimeMs={5} ownsCommands />);
+  expect(container.querySelector('[data-testid="file-open-external"]')).toBeNull();
+  const buttons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label="复制相对路径"]')];
+  expect(buttons).toHaveLength(1);
+  expect(container.querySelector('[data-testid="file-unknown"]')?.contains(buttons[0]!)).toBe(true);
+  expect(openVaultFile).toHaveBeenCalledTimes(1);
   expect(reads()).toEqual([]);
 });

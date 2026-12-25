@@ -69,6 +69,7 @@ beforeEach(() => {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
+      this.querySelector<HTMLElement>("[autofocus]")?.focus();
     },
     close(this: HTMLDialogElement) {
       this.removeAttribute("open");
@@ -111,7 +112,12 @@ beforeEach(() => {
   vaultName = "notes-image-" + ++vaultSerial;
 });
 
-function view(path = "shots/a.png", vault = vaultName, size = 100) {
+function view(
+  path = "shots/a.png",
+  vault = vaultName,
+  size = 100,
+  request?: { vaultId: string; path: string; serial: number; origin: HTMLElement | null },
+) {
   return (
     <EngineProvider
       endpoint={{
@@ -126,7 +132,15 @@ function view(path = "shots/a.png", vault = vaultName, size = 100) {
       }}
     >
       <MotionProvider preference={reduced ? "reduced" : "full"}>
-        <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
+        <ImageView
+          key={vault + path}
+          path={path}
+          ext="png"
+          size={size}
+          mtimeMs={7}
+          onOpenFile={opened}
+          openIntent={request}
+        />
       </MotionProvider>
     </EngineProvider>
   );
@@ -139,24 +153,27 @@ const button = (name: string) =>
   )!;
 const tiles = () => [...container.querySelectorAll<HTMLButtonElement>("[data-image-tile]")];
 const tile = (name: string) => tiles().find((item) => item.dataset.imagePath === "shots/" + name)!;
-const detailPane = () => container.querySelector<HTMLElement>(".hu-collapsible-header")!.parentElement!;
+const detailPane = () => container.querySelector<HTMLDialogElement>('[data-testid="notes-image-viewer"]')!;
+const surface = () => container.querySelector<HTMLElement>('[data-testid="notes-image-surface"]')!;
 
-it("reads the image through vault.readBinary and shows it as the cover of a labelled detail", async () => {
+it("reads the same image through vault.readBinary directly into a single labelled native viewer", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
   expect(cover()!.getAttribute("alt")).toBe("a.png");
   expect(readsOf()).toEqual(["shots/a.png"]);
-  expect(container.querySelector('[role="region"]')!.getAttribute("aria-label")).toBe("a.png 图片详情");
-  expect(container.querySelector("h1")!.textContent).toBe("a");
-  expect(Array.from(detailPane().querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["文件信息"]);
+  expect(detailPane().open).toBe(true);
+  expect(detailPane().getAttribute("aria-label")).toBe("a.png 图片详情");
+  expect(detailPane().querySelector(".hu-modal-head h2")!.textContent).toBe("a.png");
+  expect(detailPane().querySelector('[data-testid="notes-image-info"] summary')?.textContent).toBe("文件信息");
+  expect(detailPane().querySelector('[data-testid="notes-image-aside"]')?.contains(cover())).toBe(false);
   expect(detailPane().querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(false);
   expect(container.textContent).toContain("shots/a.png");
   expect(button("返回图片目录")).toBeDefined();
 });
 
-it("keeps actual dimensions, metadata and linked notes in the same scrollable body as the cover", async () => {
+it("keeps actual dimensions, metadata and linked notes in the native viewer right information area", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   handlers["notes.backlinks"] = () => ok([{ path: "shots/notes.md", title: "观察手记" }]);
   handlers["notes.read"] = () => ok({ text: "# 观察手记\n\n从步道旁看到了海湾。\n\n![[shots/a.png]]" });
@@ -164,7 +181,7 @@ it("keeps actual dimensions, metadata and linked notes in the same scrollable bo
   await waitFor(() => expect(cover()).not.toBeNull());
   Object.defineProperties(cover()!, { naturalWidth: { value: 1024 }, naturalHeight: { value: 768 } });
   await act(() => cover()!.dispatchEvent(new Event("load")));
-  const body = detailPane().querySelector(".hu-collapsible-header-body")!;
+  const body = detailPane().querySelector('[data-testid="notes-image-aside"]')!;
   await waitFor(() => expect(body.textContent).toContain("从步道旁看到了海湾。"));
   expect(body.querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(true);
   expect(body.querySelector("dl")?.textContent).toContain("1,024 × 768 px");
@@ -240,16 +257,23 @@ it("keeps a readable error, a way back and a disabled original button when the r
   expect(button("返回图片目录").disabled).toBe(false);
 });
 
-it("shows the full frame in a dialog and returns focus to the button", async () => {
+it("switches actual zoom in the same original dialog without opening another modal or refetching", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(view());
   await waitFor(() => expect(button("查看原图").disabled).toBe(false));
   const trigger = button("查看原图");
   trigger.focus();
   await act(async () => trigger.click());
-  const dialog = document.querySelector("dialog")!;
-  expect(dialog.hasAttribute("open")).toBe(true);
-  expect(dialog.querySelector("img.notes-image-original")!.getAttribute("src")).toBe(png("AAAA"));
+  const dialog = detailPane();
+  expect(dialog.open).toBe(true);
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(surface().getAttribute("data-original")).toBe("true");
+  expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
+  expect(document.activeElement).toBe(trigger);
+  await act(() => button("适应窗口").click());
+  expect(surface().hasAttribute("data-original")).toBe(false);
+  expect(dialog.open).toBe(true);
+  expect(readsOf()).toEqual(["shots/a.png"]);
 });
 
 async function openCatalog(listing: unknown[], reads: Record<string, Handler | string> = {}) {
@@ -276,7 +300,7 @@ it("goes back to a catalog of the images next to this one and puts focus on its 
   ]);
   expect(tiles().map((item) => item.dataset.imagePath)).toEqual(["shots/a.png", "shots/b.png", "shots/c.jpg"]);
   expect(calls.find((call) => call.capability === "vault.list")!.input).toMatchObject({ dir: "shots" });
-  expect(detailPane().hidden).toBe(true);
+  expect(detailPane().open).toBe(false);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
   expect(tile("a.png").getAttribute("aria-current")).toBe("true");
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(3));
@@ -359,10 +383,10 @@ it("reports a catalog that cannot be listed and still lets the user get back to 
 it("opens its own thumbnail back into the detail and another image through the tab opener", async () => {
   await openCatalog([entry("a.png"), entry("b.png")]);
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
-  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await waitFor(() => expect(document.activeElement).toBe(surface()));
   await act(async () => button("返回图片目录").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(true));
+  await waitFor(() => expect(detailPane().open).toBe(false));
   await act(async () => tile("b.png").click());
   expect(opened).toHaveBeenCalledTimes(1);
   expect(opened).toHaveBeenCalledWith("shots/b.png");
@@ -433,7 +457,7 @@ async function openCatalogWithTransition() {
   await act(async () => button("返回图片目录").click());
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(2));
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await waitFor(() => expect(detailPane().open).toBe(true));
   await act(async () => button("返回图片目录").click());
   await flush();
 }
@@ -448,15 +472,15 @@ it("switches directly without any view transition when motion is reduced", async
   await act(async () => button("返回图片目录").click());
   await waitFor(() => expect(tiles()).toHaveLength(1));
   expect(started).toHaveLength(0);
-  expect(detailPane().hidden).toBe(true);
+  expect(detailPane().open).toBe(false);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
 });
 
 it("works the same when the browser has no view transitions", async () => {
   await openCatalog([entry("a.png")]);
-  expect(detailPane().hidden).toBe(true);
+  expect(detailPane().open).toBe(false);
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await waitFor(() => expect(detailPane().open).toBe(true));
 });
 
 it("distinguishes a file fragment, a literal path and a folder", () => {
@@ -474,7 +498,47 @@ it("reports the cover to a waiting image transition and takes focus", async () =
   await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   expect(await arriving).toBe(cover());
-  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  await waitFor(() => expect(document.activeElement).toBe(surface()));
   // Nobody waits any more: a second announcement finds no one.
   expect(announceImageArrival(imageArrivalKey("detail", vaultName, "shots/a.png"), cover())).toBe(false);
+});
+
+it("B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const origin = document.createElement("button");
+  document.body.append(origin);
+  try {
+    origin.focus();
+    const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin };
+    await show(view("shots/a.png", vaultName, 100, first));
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => expect(detailPane().open).toBe(false));
+    expect(document.activeElement).toBe(origin);
+    await waitFor(() => expect(tiles().length).toBe(1));
+    await waitFor(() => expect(tile("a.png").querySelector("img")).not.toBeNull());
+    const before = readsOf().length;
+    await show(view("shots/a.png", vaultName, 101, first));
+    expect(detailPane().open).toBe(false);
+    expect(readsOf()).toHaveLength(before);
+    await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2 }));
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+    await waitFor(() => expect(readsOf().length).toBe(before + 1));
+  } finally {
+    origin.remove();
+  }
+});
+
+it("B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image", async () => {
+  handlers["vault.readBinary"] = () => fail("读取失败");
+  await show(view());
+  await waitFor(() => expect(detailPane().querySelector('[role="alert"]')?.textContent).toBe("读取失败"));
+  expect(button("查看原图").disabled).toBe(true);
+  handlers["vault.readBinary"] = () => ok({ base64: "BBBB" });
+  await act(() => button("重新读取").click());
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+  expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
+  expect(detailPane().open).toBe(true);
 });
