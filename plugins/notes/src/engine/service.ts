@@ -49,6 +49,8 @@ import {
   sanitizeAttachmentName,
   uniqueName,
 } from "../shared/attachments.js";
+import { NotesDisplayPreferences } from "./display-preferences.js";
+import type { DisplayLiteralEntry } from "../shared/display-literals.js";
 import { rewriteLinks } from "./links-rewrite.js";
 import type { NoteTemplate } from "@huhu/contracts";
 import { renderTemplate, validateName } from "../shared/templates.js";
@@ -79,10 +81,6 @@ export interface NotesDeps {
 const IDENTITIES = ".huhu/notes/identities.json";
 const FOLDERS = ".huhu/notes/folders.json";
 const FAVORITES = ".huhu/notes/favorites.json";
-/** 仅文件树视图隐藏的路径规则（目录规则作用于整棵子树）；搜索、`@`、双链、已打开标签不使用（OP-D11）。 */
-interface NotesPreferences {
-  hiddenPaths: string[];
-}
 /** 名称里含点（如 `v1.2 方案`）不等于已带扩展名：只有与原扩展名一致时才不再追加。 */
 function withExtension(name: string, ext: string): string {
   return ext && name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
@@ -125,7 +123,13 @@ export class NotesService {
   private readonly pendingCreations = new Set<string>();
   private duplicateQueue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly d: NotesDeps) {}
+  private readonly displayRules: NotesDisplayPreferences;
+  constructor(private readonly d: NotesDeps) {
+    this.displayRules = new NotesDisplayPreferences(
+      d.files,
+      this.relativeStatePath(hostPath.join(d.stateDir, "notes", "ui-preferences.json")),
+    );
+  }
 
   // ---- 身份、星标、文件夹登记 ----
   private readJson<T>(rel: string, fallback: T): T {
@@ -173,47 +177,22 @@ export class NotesService {
     await this.d.files.write(FAVORITES, Buffer.from(JSON.stringify([...set], null, 2)), { expectedVersion: cur });
     return [...set];
   }
-  private preferencesFile(): string {
-    return hostPath.join(this.d.stateDir, "notes", "ui-preferences.json");
-  }
   private relativeStatePath(file: string): string {
     return hostPath.relative(this.d.files.root, file).split(hostPath.sep).join("/");
   }
-  hiddenPaths(): string[] {
-    try {
-      const { hiddenPaths } = JSON.parse(readFileSync(this.preferencesFile(), "utf8")) as Partial<NotesPreferences>;
-      return Array.isArray(hiddenPaths)
-        ? hiddenPaths.filter((entry): entry is string => typeof entry === "string")
-        : [];
-    } catch {
-      return [];
-    }
+  displayPreferences() {
+    return this.displayRules.get();
   }
-  hiddenPreferences(): { hiddenPaths: string[]; version: string } {
-    const hiddenPaths = this.hiddenPaths();
-    return { hiddenPaths, version: versionOf(Buffer.from(JSON.stringify(hiddenPaths))) };
+  setDisplayRules(text: string, expectedVersion: string, beforeCommit: () => void = () => {}) {
+    return this.displayRules.replace(text, expectedVersion, beforeCommit);
   }
-  private hiddenStep(hiddenPaths: string[]): OpStep & { action: "write" } {
-    const prefs: NotesPreferences = { hiddenPaths };
-    return {
-      action: "write",
-      path: this.relativeStatePath(this.preferencesFile()),
-      bytes: Buffer.from(JSON.stringify(prefs, null, 2)),
-    };
-  }
-  async setHiddenPaths(paths: readonly string[]): Promise<string[]> {
-    this.d.files.assertWritable();
-    const norm = [...new Set(paths.map((p) => normalizeRelPath(p)))].sort();
-    const step = this.hiddenStep(norm);
-    await this.d.files.write(step.path, step.bytes, { expectedVersion: this.d.files.currentVersion(step.path) });
-    return norm;
-  }
-  /** 内部改名 / 移动重定位规则。外部改名保留原路径规则。 */
-  private hiddenStepFor(from: string, to: string): OpStep | null {
-    const rules = this.hiddenPaths();
-    const next = rules.map((r) => (r === from || r.startsWith(`${from}/`) ? to + r.slice(from.length) : r));
-    if (next.every((r, i) => r === rules[i])) return null;
-    return this.hiddenStep([...new Set(next)].sort());
+  changeDisplayLiterals(
+    add: readonly DisplayLiteralEntry[],
+    remove: readonly DisplayLiteralEntry[],
+    expectedVersion: string,
+    beforeCommit: () => void,
+  ) {
+    return this.displayRules.change(add, remove, expectedVersion, beforeCommit);
   }
   tags(): { tag: string; count: number }[] {
     return this.d.index.allTags();
@@ -617,7 +596,7 @@ export class NotesService {
     }
     const folderList = this.folders().map((f) => (f === from || under(f) ? to + f.slice(from.length) : f));
     steps.push(this.jsonStep(IDENTITIES, ids), this.jsonStep(FOLDERS, folderList));
-    const hiddenStep = this.hiddenStepFor(from, to);
+    const hiddenStep = this.displayRules.moveStep(from, to);
     if (hiddenStep) steps.push(hiddenStep);
     // 改写旧路径的双链并保留备份，再通过一次物理移动保留目录内的所有条目。
     steps.push({ action: "rename", from, path: to, ...(caseOnly ? { caseOnly: true as const } : {}) });
