@@ -14,7 +14,7 @@ def main():
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -29,12 +29,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        os.replace(temporary, receipt)
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
+        try:
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
+        finally:
+            temporary.unlink()
         raise SystemExit(code)
     stopping = False
 
@@ -164,16 +169,19 @@ def main():
         and argv[10].startswith("--outputFile.json=")
     ):
         output = Path(argv[10].split("=", 1)[1])
-        receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
+        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
         report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
         stage = os.environ["HUHU_QA_CASE_STAGE"]
         safe_test = (
             output == report_dir / (stage + ".json")
-            and receipt == report_dir / (stage + "-vitest-receipt.json")
+            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
+            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
+            and len({output, vitest_receipt, supervisor_receipt}) == 3
+            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
             and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
             and os.environ["HUHU_QA_CASE_SHA"] in revisions
             and not output.exists() and not output.is_symlink()
-            and not receipt.exists() and not receipt.is_symlink()
+            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
         )
     safe = (
         (argv == ["git", "worktree", "add", "--detach", product, "de2478550586b0e8396e98651f52a128c255b4ad"]

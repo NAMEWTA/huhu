@@ -89,7 +89,10 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA, b);
+  const firstQa = "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816";
+  parent(e.GITHUB_SHA, firstQa);
+  parent(firstQa, b);
+  requirePaths(firstQa, e.GITHUB_SHA, [".github/scripts/workbench-owned-command.py", ".github/scripts/workbench-platform-probes.mjs"]);
   parent(b, a);
   parent(a, old);
   parent(old, origin);
@@ -98,7 +101,7 @@ function validate() {
   requirePaths(old, a, ["packages/kernel/test/search-restricted-stages.ts", "packages/kernel/test/search-restricted-perf.test.ts"]);
   requirePaths(a, b, ["packages/vault/src/index/vault-index.ts", "packages/kernel/src/capabilities/vault.ts", cohorts[4].file]);
   report.workflowOnlyPaths = approved;
-  report.ancestry = [origin, old, a, b, e.GITHUB_SHA];
+  report.ancestry = [origin, old, a, b, firstQa, e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
@@ -336,8 +339,14 @@ async function runStage(stage) {
     clearTimeout(timer);
     clearTimeout(killTimer);
     record.exit = exit ?? null;
-    if (!childError && !exit?.signal && Number.isInteger(exit?.code))
+    if (!childError && !exit?.signal && Number.isInteger(exit?.code)) {
+      if (!fs.existsSync(supervisorFile)) {
+        record.receiptPresence = { supervisor: false, vitest: !!stage.receiptFile && fs.existsSync(stage.receiptFile),
+          json: !!stage.privateReport && fs.existsSync(stage.privateReport) };
+        throw fail("independent supervisor receipt missing; no case can be certified");
+      }
       record.supervisor = readReceipt(supervisorFile, exit);
+    }
     const final = samplePlatformResources(preflight);
     sampleRecord(final, "after");
     if (reason || !final.diskQualified || !sameOom(previous.oomCounters, final.oomCounters) ||
