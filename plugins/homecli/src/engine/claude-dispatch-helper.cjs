@@ -55,6 +55,7 @@ const fileStamp = (file) => {
   if (!s.isFile() || realpathSync(file) !== file) throw Error("file changed");
   return hash([file, String(s.dev), String(s.ino), String(s.size), String(s.mtimeNs), String(s.ctimeNs)]);
 };
+/** @param {string} file */
 const privatePath = (file, directory = false) => {
   const s = lstatSync(file, { bigint: true });
   if (
@@ -65,12 +66,21 @@ const privatePath = (file, directory = false) => {
     throw Error("unsafe control path");
   return [file, String(s.dev), String(s.ino), String(s.birthtimeNs)];
 };
+/**
+ * @param {string} file
+ * @param {string} data
+ */
 const write = (file, data) => writeFileSync(file, data, { mode: 0o600, flag: "wx", flush: true });
+/**
+ * @param {string} root
+ * @param {string} file
+ */
 const within = (root, file) => {
   const rel = path.relative(root, file);
   return !path.isAbsolute(rel) && rel !== ".." && !rel.startsWith(".." + path.sep);
 };
 
+/** @param {string | undefined} file */
 function main(file) {
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
@@ -96,6 +106,7 @@ function main(file) {
     typeof actual === "string" &&
     digest.test(actual) &&
     timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  /** @type {import("./claude-dispatch-helper-types.cjs").LaunchEnvelope} */
   const { data, mac } = JSON.parse(readFileSync(file, "utf8"));
   if (!digest.test(secret) || !authentic(mac, sign("launch", data))) throw Error();
   const { identity, plan, threadId } = data;
@@ -105,6 +116,7 @@ function main(file) {
   const owner = { attempt, address, pid: process.pid };
   if (directory !== path.join(runs, hash([vaultId, machineId, attempt])) || !validId(threadId)) throw Error();
   write(path.join(directory, "helper-started"), String(process.pid));
+  /** @param {string} name */
   const artifact = (name) => path.join(directory, name + ".json");
   /**
    * @param {string} name
@@ -124,7 +136,9 @@ function main(file) {
     );
   }
   const windows = process.platform === "win32";
+  /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set();
+  /** @type {Set<string>} */
   const nonces = new Set();
   let server,
     app,
@@ -204,8 +218,11 @@ function main(file) {
 
   // The process owns one conversation. Never infer a second submission from missing output.
   let turn, generation;
+  /** @type {Set<string>} */
   const seen = new Set();
+  /** @type {Set<string>} */
   const seenRequests = new Set();
+  /** @type {Set<string>} */
   const seenQuestions = new Set();
   /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} execution */
   const sameExecution = (execution) =>
@@ -265,6 +282,7 @@ function main(file) {
 
   // Ordinary SDK control frames lack a session field. Only a tool already seen on the
   // active root assistant message can supply the missing association.
+  /** @param {import("./claude-dispatch-helper-types.cjs").FrameAssociation} event */
   function belongs(event) {
     return (
       (event.session_id === undefined || event.session_id === threadId) &&
@@ -272,6 +290,7 @@ function main(file) {
       [event.parent_message_id, event.parentUuid, event.parent_uuid].every((id) => id == null || turn?.parents.has(id))
     );
   }
+  /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function assistant(event) {
     const msg = event.message;
     const explicitParent = [event.parent_message_id, event.parentUuid, event.parent_uuid].includes(turn.id);
@@ -306,10 +325,12 @@ function main(file) {
       turn.tools.set(tool.id, { tool, ids });
     }
   }
+  /** @param {import("./claude-dispatch-helper-types.cjs").DeferredQuestion} q */
   function removeQuestion(q) {
     turn.questions.delete(q.nativeRequestId);
     rmSync(artifact(q.file), { force: true });
   }
+  /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function user(event) {
     if (event.message?.role !== "user") return;
     const content = event.message.content;
@@ -333,6 +354,7 @@ function main(file) {
       }
     }
   }
+  /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function result(event) {
     if (!turn.accepted || !validId(event.uuid) || seen.has(event.uuid)) return;
     const interrupted =
@@ -355,13 +377,18 @@ function main(file) {
     turn = undefined;
   }
 
+  /**
+   * @param {string} requestId
+   * @param {string | undefined} toolId
+   * @param {import("./claude-dispatch-helper-types.cjs").ToolInput} [updatedInput]
+   */
   function reply(requestId, toolId, updatedInput) {
     const response = updatedInput
       ? { behavior: "allow", updatedInput, toolUseID: toolId }
       : { behavior: "deny", message: "Huhu declined this operation.", toolUseID: toolId };
     send({ type: "control_response", response: { subtype: "success", request_id: requestId, response } });
   }
-  /** @param {string} file */
+  /** @param {unknown} file */
   function readStamp(file) {
     try {
       if (
@@ -378,6 +405,10 @@ function main(file) {
       return null;
     }
   }
+  /**
+   * @param {import("./claude-dispatch-helper-types.cjs").ToolUse} tool
+   * @returns {import("./claude-dispatch-helper-types.cjs").Prompt | undefined}
+   */
   function promptFor(tool) {
     if (tool.name === "Read") {
       const file = tool.input?.file_path;
@@ -396,6 +427,7 @@ function main(file) {
         return { text, options: labels };
     }
   }
+  /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */
   function request(event) {
     const { request_id: rpc, request: req } = event;
     if (!validId(rpc) || !req || !belongs(req) || seenRequests.has(rpc)) return;
@@ -525,6 +557,7 @@ function main(file) {
         return socket.write(sign("ready", nonce) + "\n");
       }
       consumed = true;
+      /** @type {import("./claude-dispatch-helper-types.cjs").CommandEnvelope | undefined} */
       let envelope;
       try {
         envelope = JSON.parse(frame);
@@ -562,6 +595,7 @@ function main(file) {
 
   const initId = randomUUID();
   let initialized = false;
+  /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame | null | undefined} event */
   function processEvent(event) {
     if (!event || closing || !belongs(event)) return;
     if (!initialized && event.type === "control_response" && event.response?.request_id === initId) {
