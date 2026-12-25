@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadRendererManifest, rendererAssetFile } from "../../../packages/contracts/src/renderer-assets.js";
-import { openApp } from "../helpers/launch.js";
+import { openOwnedApp } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { entryBuildRoot, observeRendererNetwork } from "../helpers/renderer-network-ledger.js";
 import { call } from "../knowledge/session-slow-bridge.js";
@@ -46,7 +46,7 @@ test("both persisted languages show the first real rich body and file tree in th
   const catalogs = emittedCatalogs(),
     name = "首次词典选择.md",
     content = "语言测试正文";
-  const { page: desktop, close } = await openApp({}, (root) =>
+  const { page: desktop, close } = await openOwnedApp({}, (root) =>
     writeFileSync(path.join(root, name), content + "[^1]\n\n[^1]: 脚注正文。\n"),
   );
   try {

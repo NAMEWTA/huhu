@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 import postcss from "postcss";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost, stopLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -78,7 +78,7 @@ async function appliedMath(page: Page) {
 
 test("A14 普通笔记立即可编辑；含公式文档的第一笔行内和块公式已带真实 KaTeX 样式", async ({ browser }, info) => {
   test.setTimeout(150_000);
-  const desktop = await openApp(
+  const desktop = await openOwnedApp(
     {},
     withPluginChoices({ notes: true }, (vault) => {
       writeFileSync(path.join(vault, plain), "# 普通正文\n");
@@ -293,7 +293,7 @@ test("A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块�
     );
     targets.set(file, digests);
   }
-  const desktop = await openApp(
+  const desktop = await openOwnedApp(
     {},
     withPluginChoices({ notes: true }, (vault) => {
       writeFileSync(path.join(vault, math), samples);

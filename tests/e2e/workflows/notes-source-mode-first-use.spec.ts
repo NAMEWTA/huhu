@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openOwnedApp } from "../helpers/launch.js";
 import { createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 
 test.use({ trace: "off", screenshot: "off", video: "off" });
@@ -17,7 +17,7 @@ test("direct Notes stays genuinely editable while a cold source-mode request wai
     page: desktop,
     vault,
     close,
-  } = await openApp({}, (root) => {
+  } = await openOwnedApp({}, (root) => {
     writeFileSync(path.join(root, name), "真实可编辑正文\n");
     writeFileSync(path.join(root, largeName), prefix + "\n" + "普通段落文字\n".repeat(50_000));
   });
