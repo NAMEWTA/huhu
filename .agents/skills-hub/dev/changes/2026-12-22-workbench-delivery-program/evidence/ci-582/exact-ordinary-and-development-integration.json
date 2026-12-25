@@ -1,0 +1,316 @@
+{
+  "run": 51835931124,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51835931124",
+  "qa": "7031020e677645d174977f53c2a89f1b13743ae4",
+  "product": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+  "tree": "6dcf4a629a2fec8b4f8d4d2983d5e09eb0260c4d",
+  "conclusion": "success",
+  "steps": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "reporter-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-date-fields",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-time-arc",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    }
+  ],
+  "controls": {
+    "count": 12,
+    "oldRejected": 2,
+    "wrongRejected": 2,
+    "validPassed": 2,
+    "validFailed": 2,
+    "oneHookOnly": 2,
+    "duplicatesRejected": 2,
+    "oldSHA256": "a5478cf5f185ea08eac5b3437776c85cef12f1d06a8dee1acadd4a129802f6c3",
+    "newSHA256": "a40e29ae0aeb9499974a58642f73490401a69ddf5ba09088e8f786cc24f9bf8a",
+    "source": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+    "qualification": false
+  },
+  "ordinary": {
+    "unit-date-fields-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "packages/ui/test/date-fields.test.tsx",
+      "expectedCount": 24,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 24,
+        "passed": 24,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "d6d764c78b4b6b9cdda100b2a45e2af66034128454610bdf72ac6b19baaed0c7",
+          "status": "passed"
+        },
+        {
+          "id": "b3b87f1872f81042bd610c9c3316c8f1705571ad437853f574398c36fa64addb",
+          "status": "passed"
+        },
+        {
+          "id": "3b7a417cb16609e5cf4d0be3d6d0cb1d68a2071221b1a74e9f5a1bb8ee9dd401",
+          "status": "passed"
+        },
+        {
+          "id": "0d5b764ca107df7de6a5ea8e67fcfe0397cc86175a604f5b35b908e8cbfc210d",
+          "status": "passed"
+        },
+        {
+          "id": "77b122c0f38c724d1bee87302226d4d262b06b964aa70b9a0fbabdc76ed6d958",
+          "status": "passed"
+        },
+        {
+          "id": "31c3e603b1eb2a772fd87f155ef7a2c3330a73460217039410cd82852b12e243",
+          "status": "passed"
+        },
+        {
+          "id": "aa5879a33e1539376dca0e20d808e179b6b1411c811755891189ac8f87d6798c",
+          "status": "passed"
+        },
+        {
+          "id": "1f0e6cb487f38b63ca6858b82b7d81f964800ae73b67f6afdc5235c44a3dcac4",
+          "status": "passed"
+        },
+        {
+          "id": "7e68c20b0bbde074afbb064c671246ace2aa6586d2b9235e21faf44fc0566504",
+          "status": "passed"
+        },
+        {
+          "id": "8f4e9e57b17671f04a50ef5465ce3207a9032ab7e785eab578457f18f69f163c",
+          "status": "passed"
+        },
+        {
+          "id": "de1cab991b82d1fcbfda6f8a01a9f4aeeeccceb0dcd24310e14260bd313e43d9",
+          "status": "passed"
+        },
+        {
+          "id": "cd1bf99950f55b1f717e2006838657c1610fe108334a8d7ca5156b02e8a4e331",
+          "status": "passed"
+        },
+        {
+          "id": "c8ed2de99b825c37685e32930f9ab6440c11b1b3c6eafa1718889229bd36a078",
+          "status": "passed"
+        },
+        {
+          "id": "7385712d618dc094368cce33bd10369cb58d40ee950c0310921ad17ad741f637",
+          "status": "passed"
+        },
+        {
+          "id": "15241d2aaac5b2d19e8061824cc5caddacd86239614f6b1094cd9d925743d07d",
+          "status": "passed"
+        },
+        {
+          "id": "eb0f020b2d7aa85ee7ed0d6047fa161677e0c8cb39df3357a43d5f458385d58b",
+          "status": "passed"
+        },
+        {
+          "id": "223b0a6aaf683170caecdc6f655dc762e5e5afd58d419a362b2f1601dfe0def4",
+          "status": "passed"
+        },
+        {
+          "id": "bbb6ca6af97c5462151fc00e1b8960f9a25a06c3332d704d39c757e4bbf884d4",
+          "status": "passed"
+        },
+        {
+          "id": "07bf0e9847872769fe54442388da3aed887df7565c4d8ea7177bec061d12b88e",
+          "status": "passed"
+        },
+        {
+          "id": "6c93df4b32a282844e3393d86325640516a2fddfc41db86d9a931b4fa9d89e09",
+          "status": "passed"
+        },
+        {
+          "id": "6ef754aa36760d7918634e7b43c8d7a9de05ed0321fb16b42e96dff269d79fc3",
+          "status": "passed"
+        },
+        {
+          "id": "5227b81149b3c38f8360ca50dd64cfad02d5dbd38f739c3f45a27dbfeafea83a",
+          "status": "passed"
+        },
+        {
+          "id": "ba0a60749a532453a557117258cce8b9fbb80907601c9a233d74cabb87707fc8",
+          "status": "passed"
+        },
+        {
+          "id": "9fb242a949edb474be5c9e8da7b4fbc6f767a281740429ab13b029afa30ba12d",
+          "status": "passed"
+        }
+      ]
+    },
+    "unit-time-arc-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "packages/ui/test/time-arc.test.tsx",
+      "expectedCount": 4,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "b7329e873c1f9561e4cd9b4f17fd80dd18ac3be4b4bb459467631b6411c30c5b",
+          "status": "passed"
+        },
+        {
+          "id": "d715eb82f25bc4eab1906b62e21f22fda9c761bb12e4f2e18573b04c12ccca2d",
+          "status": "passed"
+        },
+        {
+          "id": "1184d5daa808779fe5ad9733af9eb418ad5afd2e371973d3b5695ad265145948",
+          "status": "passed"
+        },
+        {
+          "id": "0a6741ab7333ec570aa64b3c75e03ccaf5b4b8fb76615f654d7abf528a976521",
+          "status": "passed"
+        }
+      ]
+    }
+  },
+  "official": {
+    "runNumber": 582,
+    "githubArtifactId": 17868102677,
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-581-582/official-17868102677.zip",
+    "bytes": 46967,
+    "entries": 24,
+    "sha256": "43500680387be0c680cccc5d111a7f0dbbc7bcf2aaf0c00b4973f322e8e5d47b"
+  },
+  "fixedArchiveCommit": "54e96e23e3a02c2f9f41d3da6aa6acb57257d625",
+  "complementaryNative": {
+    "run": 51832880933,
+    "qa": "38ce6e51ea424198ff705c4b99c170367d89ee5e",
+    "newProduct": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+    "archiveCommit": "467f71afb5efdc91022e128e1b9c398b54e3e41a"
+  },
+  "developmentIntegration": "80aa86eb5465790fd1d583c24776b125ee47f793",
+  "parents": [
+    "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+    "fe0c94ccde145060d04be987678c9ab2fb8d9753"
+  ],
+  "productPathsOnly": [
+    "packages/ui/src/styles/components/time-arc.css",
+    "tests/e2e/workflows/tasks-motion-combo.spec.ts"
+  ],
+  "notA24": true
+}

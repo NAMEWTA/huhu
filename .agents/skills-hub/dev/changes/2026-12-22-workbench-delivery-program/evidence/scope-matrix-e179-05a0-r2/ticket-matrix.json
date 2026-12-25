@@ -1,0 +1,3059 @@
+{
+  "schema": 2,
+  "productSnapshot": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+  "productTree": "d9ffe9ec05e5f2984939b2e320b3b1bccfc91af5",
+  "handoffSnapshot": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+  "handoffTree": "491b0404e30674c3360ebaa10bcaf75751a33cd8",
+  "previousMatrix": {
+    "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/scope-matrix-f017/ticket-matrix.json",
+    "sha256": "473333803a5df03da9b0981b37b4863a7aea42da5bc1bd68072a2b7b0d238fd1",
+    "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/scope-matrix-f017/ticket-matrix.json"
+  },
+  "currentSources": [
+    {
+      "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/README.md",
+      "sha256": "67916cbb30a382e6c1c77bd7ad2406614c79d8d05cf748d947ff24df55af3a3f",
+      "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/README.md"
+    },
+    {
+      "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/README.md",
+      "sha256": "ef913162fdc1b8bc5fa31f57714d41bc4ddd97c7eb547779b44e85f89fa800f3",
+      "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/README.md"
+    },
+    {
+      "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/README.md",
+      "sha256": "4927b66422de9a39c83fc163bb916ae78320e261c5d76a4ba044beabe294f2bb",
+      "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/README.md"
+    },
+    {
+      "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/handoff.md",
+      "sha256": "2c6db536b6b5c37f279a86ffba4185b4a437f69a32414923f4b47703bad023c7",
+      "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/handoff.md"
+    }
+  ],
+  "scope": "exact A01–A24/B01–B15; independent late leaves, not 12/25 other change; no final qualification undertaken here",
+  "sameFinalSHAQualified": 0,
+  "implementationCount": "not inferred by this evidence audit",
+  "statusMeaning": "categories for next dispatch; they are not implementation percentage or ticket pass status",
+  "notFoundCandidateRecords": [],
+  "latestIndependentA12Scope": {
+    "run": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140",
+    "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+    "officialRawLocallyCRCVerified": true,
+    "note": "四份独立官方原件CRC均核实。ordinary前置20阶段合格；dispatcher原两侧255都ok但 pairedRuns=0、不合格；第三件watcher标题/format及staged-creation不完整；第四件原功能11/11而严格M2 timing红。不得合算总通过。",
+    "officialArtifacts": [
+      {
+        "artifactId": 17866694946,
+        "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17866694946",
+        "sha256": "b76fca752801c3f95ceea1933e8b37b04230ac88dc2cb13c1dbadd8e84bf609f",
+        "crcEntries": 53,
+        "scopeStatus": "exact ordinary controls complete; original A/B separate job eligible"
+      },
+      {
+        "artifactId": 17867138467,
+        "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17867138467",
+        "sha256": "65ca97ff285612bcdce8e50d94f343aff824044a13040f90abd5dc421088c67a",
+        "crcEntries": 15,
+        "scopeStatus": "original functional evidence retained; strict timing target unmet"
+      },
+      {
+        "artifactId": 17867556805,
+        "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17867556805",
+        "sha256": "a9fd875bccef2c8f1ee44775023f67c4aac31608c586e983eec1b5a56a6e423e",
+        "crcEntries": 29,
+        "scopeStatus": "incomplete qualification; use individual recorded side status"
+      },
+      {
+        "artifactId": 17868340106,
+        "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17868340106",
+        "sha256": "387433e660bafa8d1ac9074feb9bbcc5267d3becd6cea6772d1b6bc7983a6aea",
+        "crcEntries": 70,
+        "scopeStatus": "incomplete; expensive A/B ineligible"
+      }
+    ],
+    "originalWatcher": {
+      "artifactId": 17867138467,
+      "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17867138467",
+      "sha256": "65ca97ff285612bcdce8e50d94f343aff824044a13040f90abd5dc421088c67a",
+      "crcEntries": 15,
+      "witnessSHA256": "8bbaa3cdaa5e8e0555b3eea6e5239c82230af7411c959f01aaef6256bf21d5a6",
+      "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+      "qa": "186399933c0d17ad7de64cb0826a491ff65ae6b4",
+      "actual11": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "seen": 2000,
+      "indexed": 2000,
+      "missing": 0,
+      "duplicates": 0,
+      "ticks": 86,
+      "maxIntervalMs": 164.04982399999972,
+      "maxLagMs": 144.04982399999972,
+      "absoluteIntervalUnder50Ms": false,
+      "maxLateBeyond20Under50Ms": false,
+      "state": "original function retained; strict M2 timing red"
+    }
+  },
+  "priorityThree": [
+    {
+      "id": "A17",
+      "actual": [
+        "tests/e2e/window-chrome.spec.ts:139/224/311/387/484/522 (Windows-only file)",
+        "tests/e2e/workflows/ux-shell-workbench.spec.ts:28/93/164/241 (separate Linux ordinary desktop/Web/touch emulation)"
+      ],
+      "why": "Recent #544/#550 B15 only selected card settings, not real Windows Main/renderer failure and title chrome."
+    },
+    {
+      "id": "A18",
+      "actual": [
+        "tests/e2e/workflows/notification-island.spec.ts:82",
+        "tests/e2e/workflows/ux-motion-foundation.spec.ts:135/145/164",
+        "packages/workbench/test/command-palette-search.test.tsx"
+      ],
+      "why": "Recent B12 anchoring and theme/CSS do not test real notification open-close/no write or Q2; E3 total INP stays separate."
+    },
+    {
+      "id": "B08",
+      "actual": [
+        "tests/e2e/knowledge/explorer-keyboard.spec.ts:270"
+      ],
+      "why": "#544 selected B09 429 and 1032, never this existing B08 full interaction. Include in one B567-compatible built product, no repeated B09/old tests."
+    }
+  ],
+  "entries": [
+    {
+      "ticket": "A01",
+      "status": "perf",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md",
+        "sha256": "f232393582a5b5b198ebc3bca6b42dc4390ec50b8d59ed1be792e844cd4b591b",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md"
+      },
+      "originalAcceptance": [
+        "在隔离测试库实跑 E1（L1/L2/L3），产出包含全部 6 个起止点、Desktop/Web 入口实取字节与字体字节、总 RSS（含共享内存口径）的可复查基线数据；证据存于 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/baselines/e1-cold-start.json` 并在票据报告汇总。",
+        "在 L3 隔离测试库实跑 E2，产出 0/1/10/50/100% 五档受限搜索延迟、单读、输入、5k SFTP、2k 变更阻塞与固定大包导入结果及峰值 RSS；证据存于 `baselines/e2-hot-ops.json`。",
+        "在桌面与 Web 分别实跑 E3，产出菜单派发、Rail 展开、切页、弹窗开合的单次首次反馈与整轮 INP p95 及 6 态 60s 空闲采样；证据存于 `baselines/e3-interaction-idle.json`。",
+        "`git status --short` 确认零产品源码修改，采样期间未触发内存/磁盘红线。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md",
+        "sha256": "4644e342dca8bbbb5305c38708e913a7cb3e57ece4772aa0081d9da49381e6c1",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+        "ancestorOfE179": true,
+        "evidence": "E1 #457 真实字节门不合格；旧编辑20/20完整。E3历史文档非新同SHA。",
+        "officialHistorical": [
+          {
+            "run": 51708986853,
+            "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+            "status": "failure; old E1 ineligible, E2 editor success internally",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708986853"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "原200 Notes真实保存→API/磁盘一致；#540 12阶段11过，worker同请求终时缺失；#543原10k双侧255/255、#515热读、#564 SFTP切片均有分项原件，非完整E1–E3。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-540/frozen-web-notes-native-clock.json",
+          "sha256": "702533d5146521d6ba7a3fdd477eff589c0024abcd117f0a2b775b8ef8984851",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-540/frozen-web-notes-native-clock.json",
+          "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-543/official-result.json",
+          "sha256": "9b889e2f0aaefc33f49ee237dec6d66701bb0aca448d01055fc9d7c2a980425b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-543/official-result.json",
+          "product": "51bb708c3c9afba8fa6f08689a234b6fe304677b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-564/sftp-native-and-primary-five.json",
+          "sha256": "f82c514c69eaac7b4ed0a5d258683aeb280f724f99b099478d23d5b6c5a3a689",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-564/sftp-native-and-primary-five.json",
+          "product": "601b16f851603b842ecc65cd9b742a064592b2b5",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "E1原六起止点+字体/RSS、E2同语料全项、E3双宿四手势/六态空闲与终版A/B。不要以Playwright替worker，资源及RSS口径不降。",
+      "shortestNext": "专门E1原driver和E2 dispatcher/原E3 motion；浏览器只能合规独立Linux/Windows宿。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/motion-perf.spec.ts",
+          "gitBlob": "d67645d53122e7eb4ca0751a84c64c62cd16e2eb"
+        },
+        {
+          "path": "tests/e2e/workflows/ux-motion-budget.spec.ts",
+          "gitBlob": "a1ae0f129341f3c21c556f12b7e5333d4d5d2214"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A02",
+      "status": "final-shared",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md",
+        "sha256": "0a29288cd476da842a5ebe9f34688ca3b3cda3c992aa0dfae91e8a134246f6c8",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md"
+      },
+      "originalAcceptance": [
+        "执行 `pnpm build`（Lead 独占重负载名额）后，Desktop `apps/desktop/out/renderer/index.html` 直接引用字节较基线 `9,583,088 B` 显著下降且主入口 chunk 已压缩；附压缩前后逐文件字节对照表（实测降至 `5,031,241 B`，`-47.5%`，构建时间 `71.1s → 40.6s`）。",
+        "执行 `pnpm check:ok-css` 全绿，确认压缩后的桌面渲染 CSS 与编辑器样式零冲突。",
+        "核对 Open Knowledge 编辑器中文本地化宏在压缩与 `include` 过滤后正常渲染（跑受影响的编辑器单测，如 `packages/editor` 相关 vitest 文件），确认非 OK 模块构建无宏编译错误（53/53 通过 + 144/144 宏文件转换校验）。",
+        "桌面与 Web 启动冒烟（或 `apps/desktop` 定向构建产物检查）确认主入口零语法/运行报错（产物与 `ok-patches` 双检全绿，i18n E2E 纳入 Wave 1 组级门禁）。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/02-desktop-minify-and-babel-scope.md",
+        "sha256": "05d6ff4afe69d0f234f38eea41ad09ab6fbfa815038d02923c54337fb5010bf2",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/02-desktop-minify-and-babel-scope.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "4c4800fe99c692d84eb3a25a090021156e1dc6cb",
+        "ancestorOfE179": true,
+        "evidence": "历史 Windows 53/53；旧H03 2/3→定向修后通过。#475 新A15构建不能认证A02新宏。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧Windows 53/53、144/144宏检查、历史构建直引字节5,031,241（原9,583,088）。#544/#546新构建仅分项，不证明宏或中文真实首屏。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "sha256": "57f1b38a31d8683e789c1ab899aec2f02817bdb98704f5ca5ed22215687a429b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "product": "99e078429463d2194489bc86eb233532a8a6820b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "新冻结后桌面与Web真实启动、字节口径同历史、ok-css全部及中文宏显示，非OK不误编译。",
+      "shortestNext": "合并A14构建一轮后锁定原宏单元与i18n真实界面。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "apps/desktop/test/workbench-lingui-filter.test.ts",
+          "gitBlob": "7fe74051e1dc00e337290d7b630e4b2d3557c829"
+        },
+        {
+          "path": "tests/e2e/knowledge/i18n-zh-hans.spec.ts",
+          "gitBlob": "85da80805619e9f8825bdf454014a065d32b2430"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A03",
+      "status": "neglected",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md",
+        "sha256": "a0d4fbc89127dea56ccc232478e72ead2f950521970daf273200d22e630b6397",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md"
+      },
+      "originalAcceptance": [
+        "`<PasswordInput>`（显隐+高熵生成）、`<ConfirmDialog>`（遮罩内按外放不误关+Esc 回焦）、`<ConflictResolver>`（字段级对比+复制抢救）、`<KeyValueGrid>`、`<ShortcutKbd>`（Win/Linux `Ctrl` vs macOS `⌘`）均有独立单测通过，且不破坏原生密码自动填充与 IME 输入。",
+        "全仓检索确认 `@huhu/ui/git-history` 零残留引用，`oxlint` 新增规则能拦截引擎层重新导入 `@huhu/ui/**`（附负向违规用例验证）。",
+        "`css-duplicates-baseline.json` 61 条过期基线清零，运行现有 CSS 检查脚本（`scripts/check-css-classes.mjs`）通过，`vendor-overrides.css` 与七层 `@layer` 首行声明完好。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/03-shared-ui-primitives-and-css-baseline.md",
+        "sha256": "db6e672b13c62357919165337f0e8744017d5d81aed18ae6fe6e08e72475b4f2",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/03-shared-ui-primitives-and-css-baseline.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "0169d534dabb672d5949a4e146a07b5797c412f2",
+        "ancestorOfE179": true,
+        "evidence": "历史Windows 404通过+1显式skip；部分 UI 通过、窄栏图谱旧失败。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧五共享件单测/旧Windows404+1显式skip；#544独立共享图片Dialog桌面/Web通过，非五件全组。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "PasswordInput真实系统自动填充/IME、ConfirmDialog焦点及冲突抢救、跨平台快捷键；原engine/UI import规则/7层/CSS豁免重查。",
+      "shortestNext": "五文件全量及普通真实shell/automation forms；Windows/macOS原生自动填充各自观察。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/ui/test/password-input.test.tsx",
+          "gitBlob": "27cdbf13fdaa01a24e7cd1c623d27e242e218b12"
+        },
+        {
+          "path": "packages/ui/test/confirm-dialog.test.tsx",
+          "gitBlob": "0974e71ffbd09d62fc678d22ebfcd8cb2e2514a7"
+        },
+        {
+          "path": "packages/ui/test/conflict-resolver.test.tsx",
+          "gitBlob": "7d2c55848d3306cb21d0852e125e1432a6f6ad44"
+        },
+        {
+          "path": "packages/ui/test/key-value-grid.test.tsx",
+          "gitBlob": "06d9705b14f56e8ca09816f2fc175c645f493adb"
+        },
+        {
+          "path": "packages/ui/test/shortcut-kbd.test.tsx",
+          "gitBlob": "d3b8c7550bfed2b937ad769efe5686ad0626e4dc"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A04",
+      "status": "active",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md",
+        "sha256": "758d68f23aa4b709d7b90c36b254dfc8457433d0aad35ecd6318f8214c5bfea2",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md"
+      },
+      "originalAcceptance": [
+        "发送含粗体、自定义 `href` 超链接、Bcc 与附件的邮件，单测证实 SMTP 与 Graph 双通道均同时包含转义安全 HTML 轨与含可见 URL 的纯文本轨，不丢失 `href` 且阻断非法协议；由 `plugins/mail` 定向单测验证。",
+        "同步遇到未缓存或尺寸变化、未删除且 >2 MiB 邮件时，列表出现占位条目并可按需下载/失败重试，不静默跳过；自发自收与多本机账号归组正常且回扫不触发假未读；由 `plugins/mail` 单测验证。",
+        "模拟发信已受理但响应丢失，按原 `draftId + revision` 经 `mail.outbox.list`/`status` 找回 `operationId`：已确认投递不重复发送，部分成功仅展示未达者，证实未投递才允许重试；由单测及拟新增 Playwright spec 验证（E2E 由 Lead 执行）。",
+        "保持草稿与分栏宽同时未决时的离开守卫取消后原状不丢，修复错域 `useWorkbenchFeedback(\"reminders\")`。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/04-mail-richtext-oversized-and-outbox-recovery.md",
+        "sha256": "edd34a5f64e7bba934425be7020f70d26ebc2f7c2242918045d2ed50c7de7b9c",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/04-mail-richtext-oversized-and-outbox-recovery.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "2c4dc2cedd47b2c9cb6d9ca82797b68fe67fd74e",
+        "ancestorOfE179": true,
+        "evidence": "Windows #456 79163c6d 24/24 E2E、182/182 unit；Linux #462 a4db63b9 7/7 真实IMAP修复切片。",
+        "officialHistorical": [
+          {
+            "run": 51708797856,
+            "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+            "status": "scope success Windows",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+          },
+          {
+            "run": 51709691826,
+            "product": "a4db63b956bf297419d9f76275f8580c0f0c7298",
+            "status": "scope success Linux",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709691826"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#456 Win 24/24 Mail、182/182，#462 Linux 7/7定向IMAP；#567 Mail7/7普通但不是发信全套。#576 两宿格式/lint、root134挡211/26；#579仅工具3与计数拒绝，15后续未运行。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "sha256": "250693bf7b76c09ea58fdc214702d8c5c18aa7821a2da9b45e1b0fe97732e328",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-576/mail-two-hosts-and-source-scope.json",
+          "sha256": "7ea3a1b159c29f38ed0a930081a404ab47b825508b06b114bf3d53676d30e90d",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-576/mail-two-hosts-and-source-scope.json",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-579/actual-source-control-boundary.json",
+          "sha256": "c65454e95ac5bd9250fa791f5b21b0878bf4511a81df4796e9267ecd2c7a7f2e",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-579/actual-source-control-boundary.json",
+          "product": "417217ea36957391298168091a2be37808740374",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "新拆分和事件化后双宿大信、真实SMTP/Graph合成双轨、草稿/回执、跨进程同库重开；不在用户真实账户跑。",
+      "shortestNext": "既排A04 owned restartable + source prep，211原普通/26原生准确清单再正式复验。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/mail.spec.ts",
+          "gitBlob": "9109c9420c384d61674a6cd17953aaafcfd0f6df"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A05",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md",
+        "sha256": "c8d63c6c812e904ec0726ca31e3a8a321abb60e33a04af42ee704531d2c4dfe5",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md"
+      },
+      "originalAcceptance": [
+        "改主密码两次输入不一致或强度不达标时阻止提交并展示清晰提示，一致时正常更新；`<PasswordInput>` 支持显隐与高熵生成且保留留存/设置/清空语义；由 `plugins/safe` 单测与拟新增 E2E spec 验证。",
+        "桌面端复制密码启动 30s 串行定时清空，连续复制不同文本后旧定时器绝不误清最新剪贴板；Web 端剪贴板拒权时不给虚假成功并提供手动清空按钮；读屏文本不含明文；由单测验证。",
+        "`legacyRing` 代码与旧解锁测试已彻底删除；仅有旧文件、混合代、清单损坏三种输入均显式拒绝读取且原文件零变更；`index.ts:138-151` 访问与 reveal 风险复核全量保留并有回归单测；由 `plugins/safe/test/safe.test.ts` 验证。",
+        "发布新清单后仅回收确证无引用的孤儿 `.bin`，在途发布、导出快照与同步留存引用的 `.bin` 零误删；锁定后晚到详情响应按代次丢弃不复现明文；全局命令面板可调用 `safe.lock`；由单测验证。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md",
+        "sha256": "d4efe6e09ac17ac61b489ac7f0dfacd320e33b7d552e514ea11beeb3b4b64f3e",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "1a4595a7ee4f149191b4a7150842cbf30c3ec8e2",
+        "ancestorOfE179": true,
+        "evidence": "旧 Windows Safe 10/10+shell1/1；早期独立回归有恢复、事件问题。#463 fde01b81 24/24仅是计划退出许可切片且总run红，不能当Safe认证。",
+        "officialHistorical": [
+          {
+            "run": 51710019840,
+            "product": "fde01b815233bf517be79a45d6699637b2574464",
+            "status": "job failure; current planned-exit function slice passed only, not Safe",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51710019840"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#563 独立9b1a Safe96/96+共享68（共享勿重复）；已按来源合入504778；旧Win Safe10和shell1。原包装凭据三宿跳。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真实主密钥变更/新旧剪贴板清除/拒权、离页锁及迟到、GC保留；三实际凭据宿与装后reopen。",
+      "shortestNext": "当前Safe全普通同SHA+safe-tags/shell精确普通标题（无真实钥匙）；packaged独立host。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/safe-tags.spec.ts",
+          "gitBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0"
+        },
+        {
+          "path": "tests/e2e/shell.spec.ts",
+          "gitBlob": "4049eb598b973636a7fe09c85021d10cc1e76a5d"
+        },
+        {
+          "path": "plugins/safe/test/personal-workspace.test.tsx",
+          "gitBlob": "863e5ac9ae47d9d3cf70ea56bf750f6f74131b48"
+        },
+        {
+          "path": "plugins/safe/test/safe.test.ts",
+          "gitBlob": "0b82a1987dbac03fb943b3595bd85e3f540ff883"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A06",
+      "status": "active",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/06-notes-inline-find-plaintext-and-editor-fixes.md",
+        "sha256": "d3fcae9b7d67377bd8c6c835b242149e71b000ae3fcefbdecfebfee28e1b3561",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/06-notes-inline-find-plaintext-and-editor-fixes.md"
+      },
+      "originalAcceptance": [
+        "在实时预览、阅读、源码三视图与只读资料库中打开内联查找（`Mod+F`），均可精确高亮并上下跳转（含 CRLF 与多行）；阅读与只读态替换控件禁用，可写态替换正常写回；旧强制跳源码搜索模态已移除；由 `packages/editor` 与 `plugins/notes` 单测及拟新增 E2E spec 验证。",
+        "纯文本视图遇到不支持编码（如 GB18030）与混合换行（CRLF+LF）展示截然不同的明确提示与修复操作，支持 `Mod+S` 与未确认写回执恢复横幅；只读库下新建文件夹按钮按 `canCreate` 禁用；由单测验证。",
+        "`DocumentSession` 编辑事务同步生效、撤回与断流冲突检测回归全绿；`@` 引用菜单方向键切换不整树 `replaceChildren()` 且具备 `aria-activedescendant`；`comments.ts` 与全局 `hashchange`/`readOnlyOwners`/`mermaid.initialize` 单例清理有回归单测通过。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/06-notes-inline-find-plaintext-and-editor-fixes.md",
+        "sha256": "7d318038a3e10ce1789cfd8f7e7ec690b42d4562b5ddfc4fa7d8d99a2ac58eaa",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/06-notes-inline-find-plaintext-and-editor-fixes.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "c4f3040f76515a12c131f716e2ea93d6b859e9b7",
+        "ancestorOfE179": true,
+        "evidence": "历史Windows E2E 25/25、6/6，#456 79163c6d Notes文档会话138/138。不等于所有编辑器E2E和当前SHA。",
+        "officialHistorical": [
+          {
+            "run": 51708797856,
+            "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+            "status": "scope success notes document-session units only",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧Win文档138、历史编辑E2E；#568 8属性DOM、180导航、11锚点；#544 viewer/选择局部证据。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "sha256": "250693bf7b76c09ea58fdc214702d8c5c18aa7821a2da9b45e1b0fe97732e328",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-568/scoped-source-and-boundary.json",
+          "sha256": "b2c72a83859bb20ec0779f15acb1f61fe9c8f4cd915978e11ca2f9d204f022e6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-568/scoped-source-and-boundary.json",
+          "product": "ad0cd1a7f82963f7c1d8f14cc969197c6865f101",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "原四种查找CRLF/多行、替换权限、编码与混行保存回执，引用/批注生命周期全组；真跨宿IME与当前新editor。",
+      "shortestNext": "与A02/A14一次build的精准 editor-parity、Notes/u04、viewers及inline-find/DocumentSession。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/editor/src/rich/inline-find.test.tsx",
+          "gitBlob": "23430fb349d1dcb05bda2a20c9d905bae06e2738"
+        },
+        {
+          "path": "plugins/notes/test/document-session.test.ts",
+          "gitBlob": "6013645656e7d97c610b04b956b104e983acc9f2"
+        },
+        {
+          "path": "tests/e2e/knowledge/editor-parity-closeout.spec.ts",
+          "gitBlob": "37a83dac3ea2e83db3ec3c6604296eb93953b908"
+        },
+        {
+          "path": "tests/e2e/workflows/u04-notes.spec.ts",
+          "gitBlob": "d0539c161815c61267bc36369cf1b8fa338eb66b"
+        },
+        {
+          "path": "tests/e2e/workflows/viewers.spec.ts",
+          "gitBlob": "93949a4bdc2ba3906d9cb55f4e943bf69c5b80ef"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A07",
+      "status": "neglected",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/07-tasks-visual-conflict-and-host-drafts.md",
+        "sha256": "c01505b3319aae2391e5cc5586de1ec713ab8262e0cefe32f26afd6cd61598a5",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/07-tasks-visual-conflict-and-host-drafts.md"
+      },
+      "originalAcceptance": [
+        "触发并发修改冲突时渲染字段级可视化差异表（零原始 `JSON.stringify`），用户可复制抢救、取消离开留在原页或基于新版本重新提交；由单测及拟新增 E2E spec 验证。",
+        "新任务失焦不触发新建，主动提交才建单；已有任务失焦保存、撤权拒写与现有 `alignment-workbench.spec.ts` 回归全绿；由单测与 Lead 串行执行 E2E 验证。",
+        "模拟断线留稿 → 离线重开 → Web 切换身份（旧稿不可见） → 切回原身份重连按原 `intentKey` 查回结果再对照最新版本全闭环通过；由单测及 E2E spec 验证。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/07-tasks-visual-conflict-and-host-drafts.md",
+        "sha256": "1507a6b35ed885366d72db747f6836c07dcc3ada1c921c72429996ce3736c7a9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/07-tasks-visual-conflict-and-host-drafts.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "3c7e6e2ea7ac5c87c78fac087924073331384324",
+        "ancestorOfE179": true,
+        "evidence": "旧 Windows tasks-conflict-drafts 3/3；旧单测记录。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧Windows冲突草稿3/3，#567 Tasks145/145普通独立；#532 真实完成页/轨道并不是草稿跨身份。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "sha256": "d139904709a3499ddc91ffebc6cfb9d2532a2fa22cb91fa8063dbcb6b9504fe6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "product": "c0b86639ea701726839359caa319d809b90824a1",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "原整条冲突差异抢救、失焦新建不写、真实断线旧稿/重开/换身份/回原意图，完整当前草稿与原生回读。",
+      "shortestNext": "原 task-drafts-engine、tasks-conflict-drafts 与 alignment-workbench 的普通登记；B11/B12共用一次构建，但单题回执。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/tasks/test/task-drafts-engine.test.ts",
+          "gitBlob": "6250068eac71837d367bda0f166b98c9ef78e431"
+        },
+        {
+          "path": "tests/e2e/workflows/tasks-conflict-drafts.spec.ts",
+          "gitBlob": "fee906f356bee594b6e9d42d912c4f81439d37c1"
+        },
+        {
+          "path": "tests/e2e/workflows/alignment-workbench.spec.ts",
+          "gitBlob": "1cbcf2b747a81996dbe4640cfc89162c01ad93b0"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A08",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/08-ledger-cross-page-undo-and-q8a-derived-index.md",
+        "sha256": "d1ed3dfd4f3d952bd49bdc7519585989201a518df864e5044af3feaa92886c05",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/08-ledger-cross-page-undo-and-q8a-derived-index.md"
+      },
+      "originalAcceptance": [
+        "在账本执行单删后立刻切换至 Notes 或 Home，5 秒撤销 Toast 持续存活；第 4 秒点击撤销准确恢复原记录原版本，不触发删除；到期不撤销仅删除原库原版本记录；由单测（57/57 + 15/15）与独立探针验证（`ledger-ux10.spec.ts` E2E 纳入 Wave 1 门禁由 Lead 串行执行）。",
+        "5 秒宽限期内外部并发更新该记录版本，到期提交因版本冲突被拒绝且原新版本记录完好；宽限期内切换 Vault 或关闭窗口触发显式结算选项（立即删/撤销/取消离开）；由单测验证（`ledger-ux10.spec.ts` E2E 纳入 Wave 1 门禁由 Lead 串行执行）。",
+        "删除 `.huhu/cache/ledger.sqlite` 或在只读模式下打开账本，余额、报表与全部票据附件回读 100% 一致；通过 7 种故障矩阵测试（`derived-index.test.ts` 8/8 在整合树复测通过）；`state.json` 格式与 Git 默认排除规则零变更；由 `plugins/ledger` 单测验证。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/08-ledger-cross-page-undo-and-q8a-derived-index.md",
+        "sha256": "3353a197d56ab1d79fae951b907b3f000e1a0c19a1f5c7a4a0b796b45cda9dbc",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/08-ledger-cross-page-undo-and-q8a-derived-index.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "57606868070778fb367bc4966820d7dfdff296f6",
+        "ancestorOfE179": true,
+        "evidence": "历史Windows ledger E2E7/7；8/8派生索引等历史记录。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧Ledger7/7 E2E、derived-index8/8，#563 Ledger117/117、共享68同源；#538原native双宿有失败，不能追认。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真5秒跨页撤销/并发版本/离库结算，7种派生故障与附件回读，原期望仍保留；Windows/Linux native。",
+      "shortestNext": "与A21和A22登记去重，ledger-ux10普通用户路径及derived-index全文件。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/ledger/test/derived-index.test.ts",
+          "gitBlob": "8d7834d48bf5437669700dd136e97ee477616be7"
+        },
+        {
+          "path": "tests/e2e/workflows/ledger-ux10.spec.ts",
+          "gitBlob": "f07c6d79f7a0da83afcf157a74b8396ee2957a1c"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A09",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/09-mcp-redacted-stderr-policy-and-reauth.md",
+        "sha256": "e7d7b3163c0aa880557f79f15ae1cc573bdeb54d2c63ffbdc6c38144f07c38a9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/09-mcp-redacted-stderr-policy-and-reauth.md"
+      },
+      "originalAcceptance": [
+        "stdio 子进程异常退出时展示结构化原因与脱敏截断 `stderr`（含模拟密钥与驼峰参数均被替换为脱敏占位，原密钥零泄漏）；Windows `.cmd`/`.bat`/npm 风格脚本与原生 `.exe` 零注入且完整透传字面 argv，退出仅回收所属子进程树；由 `plugins/mcp` 单测（`stdio.test.ts` 12/12、`mcp-sources.test.ts` 52/52）验证。",
+        "用户主动配置的本机回环 MCP 正常放行，恶意重定向跨向未授权内网/远端与 OAuth 自连在逐跳校验中被拦截；来源配置改动导致 `configFingerprint` 变化后旧许可立即失效并要求重授；OAuth 取消后可干净重登；由单测（`network.test.ts` 6/6、`mcp-routing.test.ts` 18/18、`mcp-sources.test.ts` 52/52）验证。",
+        "可移植导出单测证明 `exportPortableMcpSources` 绝不含 `cwd`、本机命令路径、参数秘密、密钥与本机授权（为 `22` 交付稳定契约）；3 子页签、虚拟化工具目录与 `useEngineEvents` 联动及 `grantPanels` 扩展点由单测（`mcp-sources-panel.test.ts` 12/12、`settings-pages.test.ts` 9/9、`system-motion.test.tsx` 22/22）验证（对应 Playwright E2E 纳入 Wave 1 组级门禁由 Lead 串行执行）。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/09-mcp-redacted-stderr-policy-and-reauth.md",
+        "sha256": "104d9387b55704f03c50b701c84a9cb0e5cbb0f0c47638815a149debfb813222",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/09-mcp-redacted-stderr-policy-and-reauth.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "9edc7f0db19388e0c207ae8baf46c55a360d65d6",
+        "ancestorOfE179": true,
+        "evidence": "历史 Windows 普通 MCP 12个可执行通过+1原生凭据项skip；后续合成真实组合11/11历史资料。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "历史MCP普通12通过+原生凭据1跳；#538两宿仍有原场景失败，最新MCP40普通受控分项另有证据（未据此签宿）。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-533/native-cross-host-result.json",
+          "sha256": "335e3b9ebe3430e98fed0984e34814cc8a7e2e4b8204fdccbdb0f8697baa161c",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-533/native-cross-host-result.json",
+          "product": "2d19b64c7a89a369142579600ca35398922e7835",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真实合法本地来源重授/取消、结构化脱敏退出、目录回读、清单不泄；Windows已有类型脚本与真实原生、packaged credential三宿。只使用既有安全功能入口，不做攻击复现。",
+      "shortestNext": "MCP定向全文件及 mcp-aggregation/gateway-availability 正常入口；受控独立profile凭据。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "gitBlob": "bf6a67196db62a713ac4c304bd4647ca77cb922b"
+        },
+        {
+          "path": "tests/e2e/workflows/gateway-availability.spec.ts",
+          "gitBlob": "60998ce5e3b87f2f9deec04f92243170662e4345"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A10",
+      "status": "active",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/10-engine-vault-and-transport-hardening.md",
+        "sha256": "db46a6a010e33c061d028f7f1a212a2113603cb9608344319a1d22347eafb1b4",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/10-engine-vault-and-transport-hardening.md"
+      },
+      "originalAcceptance": [
+        "`boot.ts` 启动中途抛错能彻底回滚锁、watcher 与已启资源，取消 `VaultIndex` 首建不留孤儿句柄；`Vault.close()` 单写者锁并发与异常回归全绿；由 `packages/vault` 与 `apps/engine` 定向单测验证。",
+        "`VaultWatcher` 先订阅缓冲再枚举补漏，验证枚举期间外部写入零丢失、轮询降级与重订阅正常、随包技能单字节篡改仍能检出；由 `packages/vault` 单测验证。",
+        "HTTP 限流 `429` 返回完整结构化信封与重试字段；WS 断连释放缓冲与 O(1) 环形队列、流式 `importPackage`（含取消清理与 `PlanDatabase` 排除）、`HerdrClient` 信用合并、SSH 续传跳过偏移、`NotificationStore`/`GatewayAudit` 增量落盘均有定向单测通过。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md",
+        "sha256": "97a1977a5dc74f089ac1b856d204d5d5fb56f8926e0cc5fcf52e220bdd96baaf",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "93f1da5fa9f119e61cad325baa9b2ee67411c31a",
+        "ancestorOfE179": true,
+        "evidence": "旧Windows真实构建及 E2E 组合；Linux #468 2a2c6b08 watcher/健康71/71，未测改动性能。",
+        "officialHistorical": [
+          {
+            "run": 51711174841,
+            "product": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+            "status": "watcher/health functional scope success",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711174841"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "Linux #468 watcher/健康71/71，#567 Vault157/159（159注册、旧探针2红），#514 Win真实文件占用5/5、计划库真实三边。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-514/scoped-readback.json",
+          "sha256": "a7d6da5b375dddac8f22a174ae135b1ebcf75702f98933b594d75fe965001127",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-514/scoped-readback.json",
+          "product": "9a0eea9233f727f550914f07de56d2ddd02ad730",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "正常授权启动回滚/取消和单锁、先订阅+增量、原HTTP/WS/包取消、Herdr/SSH进度；新Vault真实回执缺2，Linux server实际包装入口。",
+      "shortestNext": "原包内普通定向测试/boot和public-host-routing，A12存储/监听并车，Linux server package另验实体。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/public-host-routing.spec.ts",
+          "gitBlob": "02c2506b1095d19c339d785c97e8ee112c39dcee"
+        },
+        {
+          "path": "tests/e2e/workflows/linux-server-package.spec.ts",
+          "gitBlob": "5e6c88140f71d19f8a466655ebfcf056c063656a"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A11",
+      "status": "final-shared",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md",
+        "sha256": "61badd2144a2d6c359ba3f33bb55d47c42e49f54fee0c4a9b182c5e7f35a8854",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md"
+      },
+      "originalAcceptance": [
+        "`packages/contracts/src/builtin-plugin-meta.ts` 零 React/Node 导入；代表插件及 10 个内置插件统一经 `builtin-engine-registry.ts` 与 `builtin-ui-registry.ts` 注册，并发首载、失败重试、停用晚到丢弃与注销回收单测全绿。",
+        "运行 `node scripts/check-plugin-manifests.mjs` 全绿，并附负向夹具测试证明清单漏写或漂移立即失败；`versioning` 清单已补齐 `git.history` 与 `sync.preview.file`，`mcp` 与 `mail-`/`mcp-` 前缀已自动同步。",
+        "`apps/engine/src/boot.ts` 已按职责清晰拆解且低于拟议维护阈值，原有引擎启动单测全绿；外部插件权限表与独立进程隔离零变更。",
+        "独立 120 列纯格式提交通过 `pnpm format:check` 并产出全仓重算后的精确 LF 基线快照。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/11-builtin-plugin-registry-and-format-baseline.md",
+        "sha256": "3384c20e33cd729076f4a135f35653f9b051a8cbd7ec0821c593201e36be4640",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/11-builtin-plugin-registry-and-format-baseline.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "48f5a830c75279547f6d5261c0cb5d25e14bb65d",
+        "ancestorOfE179": true,
+        "evidence": "旧Win内置UI13/13+1、清单75/75、质量门曾通过，历史vendor格式偏差另有修复。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧UI13+1，历史清单75；#571 owner旧TS2322→新0，77/77清单。#575根消费者8+1+1，#580记者真实通过但非registry全套。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-571/actual-manifest-owner-and-original-root.json",
+          "sha256": "eeb34693ec2581a56a52f3bc73aab97f68c169a542fe51c691314154493f7590",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-571/actual-manifest-owner-and-original-root.json",
+          "product": "c47a2395dac7fa48b69b39bc21d426f1e4b1883e",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "sha256": "869ad286c95803d42f7325eaba706991e6f53c9e56abed7a42031020a4470401",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "product": "f12cae71ebab1c0ddeed0865780778f5ca1a4782",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "10内置启停、并发/失败/晚到、原boot单测、合并后的完整120列格式与静态编译。",
+      "shortestNext": "清单77+registry/lifecycle普通组，plugin-cold-start普通实际入口；A23全局一次门。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "apps/engine/test/plugin-manifests.test.mjs",
+          "gitBlob": "3af44c0c75e3cccce5662370b2d91c4633c4fa92"
+        },
+        {
+          "path": "scripts/check-plugin-manifests.mjs",
+          "gitBlob": "2c2e37579038578f9126bcb72f32e2c6491d78fd"
+        },
+        {
+          "path": "tests/e2e/workflows/plugin-cold-start.spec.ts",
+          "gitBlob": "95d2aba85fc1d23e797f83d9c7c3097a9830c9b3"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A12",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md",
+        "sha256": "b15e11cf49983221a0bde9a6df6400994a6378f4273ae97a823f4e49d1195013",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md"
+      },
+      "originalAcceptance": [
+        "`packages/vault/test/search-restricted.test.ts` 及新增 0/1/10/50/100% 五档可见度等价性与撤权清屏测试 100% 通过（隐藏文档对可见文档 BM25 分数影响为 0）。",
+        "`SemanticRepository` 读模型保留未来 schema 只读保护、`ID_CONFLICT` 与条件写入，外部改写经 watcher 增量失效准确；`PlanDatabase` 现有测试（含 `package.test.ts:92`、`sync.test.ts:270`、`registry-plan-store.test.ts:508`）全绿，`INDEXED BY plans_wall_clock` 与 `pendingOccurrences` 行为不变。",
+        "新增 5 类存储 × 7 种故障（可写、只读库、介质只读回退、Windows 句柄占用、磁盘不足、中途崩溃、重启回读）测试矩阵全绿，证明 `OperationReceipts` 不与可删派生缓存混淆。",
+        "核对 K12 安全边界单测：外部包改动内容强制重信、在途失权调用拒绝、写前真实路径不被旧 stat 缓存绕过；并在 L3（10,000 笔记）重跑 E2 与 [01](01-perf-baselines-e1-e3.md) 同条件双侧对照，记录 p95 延迟、成功/失败数与 RSS。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md",
+        "sha256": "099a0f8663fea6e0d332514dca1697e9c8dbe2b33ce20090db3f0c84023cce78",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "de2478550586b0e8396e98651f52a128c255b4ad",
+        "ancestorOfE179": true,
+        "evidence": "#454旧组A/B各255/255功能，性能失败；#468功能71/71，未复测性能。",
+        "officialHistorical": [
+          {
+            "run": 51707315497,
+            "product": [
+              "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+              "de2478550586b0e8396e98651f52a128c255b4ad"
+            ],
+            "status": "original 10k function 255/255 twice; performance red",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51707315497"
+          },
+          {
+            "run": 51711174841,
+            "product": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+            "status": "function-only green",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711174841"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#543同宿新 p95 0.795/28.111/163.841/737.531/1454.495，1/5档达标；#539索引2k无漏、最大155.920/135.920ms超50；#515原读75/75，#514 Win51/51 Linux后续未完。#572 43/43、#577锁格式/等价。 #581新叶7d43实际普通资格20阶段通过；原dispatcher每侧255均ok，B各档热观察0.839/25.152/160.668/721.442/1425.904ms，但其阶段incomplete/pairedRuns=0、未认证为合格对照；Watcher20个passed却标题inventory false，另staged-creation与fmt红，未跑2k配对。 #581第4项是原 wbase 完整11/11、真实2,000/2,000且重复/漏报均0；86次心跳最大间隔164.049824ms、超20基准144.049824ms，两项均未达严格<50ms；原正式失败保留，与前3件不同阶段。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-543/official-result.json",
+          "sha256": "9b889e2f0aaefc33f49ee237dec6d66701bb0aca448d01055fc9d7c2a980425b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-543/official-result.json",
+          "product": "51bb708c3c9afba8fa6f08689a234b6fe304677b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-539/original-and-diagnostic-watcher.json",
+          "sha256": "39b85dbe016356f938c0933f062dc80e008f02cb38d125d559276ce190c352bc",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-539/original-and-diagnostic-watcher.json",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-515/scoped-readback.json",
+          "sha256": "eff9fbbc2eebe9a925bc58950407149de28cb3823228c8d8b42cc16804432b6b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-515/scoped-readback.json",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-514/scoped-readback.json",
+          "sha256": "a7d6da5b375dddac8f22a174ae135b1ebcf75702f98933b594d75fe965001127",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-514/scoped-readback.json",
+          "product": "9a0eea9233f727f550914f07de56d2ddd02ad730",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-572/product-and-qualification.json",
+          "sha256": "e0ae8a5bd68527f0d359526482fc44b7b4ca957a6de60b6b35f906c95597ed81",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-572/product-and-qualification.json",
+          "product": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-577/actual-formatter-and-original-parents.json",
+          "sha256": "650d60878db43284d18156c9043e20d101a1555818d9cc5f977b1f5aa0833fa0",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-577/actual-formatter-and-original-parents.json",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "保真实物理身份与即时权限，0–100%全五≤25ms、2k严格<50ms、5类×7故障跨宿、500/625审计分列。不能以单读、缓存或另仪表替门。",
+      "shortestNext": "真实原dispatcher 255×2＋2k watcher+独立存储；现有A12 lane活跃。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/vault/test/search-restricted.test.ts",
+          "gitBlob": "6be39769040fe8bcd54aaae28ac074218676911b"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true,
+      "officialArtifactReferences": [
+        {
+          "artifactId": 17866694946,
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17866694946",
+          "sha256": "b76fca752801c3f95ceea1933e8b37b04230ac88dc2cb13c1dbadd8e84bf609f",
+          "crcEntries": 53,
+          "scopeStatus": "exact ordinary controls complete; original A/B separate job eligible"
+        },
+        {
+          "artifactId": 17867138467,
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17867138467",
+          "sha256": "65ca97ff285612bcdce8e50d94f343aff824044a13040f90abd5dc421088c67a",
+          "crcEntries": 15,
+          "scopeStatus": "original functional evidence retained; strict timing target unmet"
+        },
+        {
+          "artifactId": 17867556805,
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17867556805",
+          "sha256": "a9fd875bccef2c8f1ee44775023f67c4aac31608c586e983eec1b5a56a6e423e",
+          "crcEntries": 29,
+          "scopeStatus": "incomplete qualification; use individual recorded side status"
+        },
+        {
+          "artifactId": 17868340106,
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140/artifacts/17868340106",
+          "sha256": "387433e660bafa8d1ac9074feb9bbcc5267d3becd6cea6772d1b6bc7983a6aea",
+          "crcEntries": 70,
+          "scopeStatus": "incomplete; expensive A/B ineligible"
+        }
+      ]
+    },
+    {
+      "ticket": "A13",
+      "status": "active",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md",
+        "sha256": "839581c1fc776a8c1f3a6b0d10d5e06f234ac14a016537f183b9cb196085f414",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md"
+      },
+      "originalAcceptance": [
+        "首连 WS 竞态单测覆盖“HTTP 后、WS 前发生并发写入”与“无并发写入”两路：无写入时不触发冗余全量重拉，有写入时 100% 补齐零漏变更；由 `packages/workbench` 与 `apps/engine` 定向单测验证。",
+        "4 个非终端保活槽（含当前页）全部受保护时点击打开第 5 个非终端模块，弹出受保护结算确认——拒绝后留在原页并还焦，结算释放 1 槽后成功打开第 5 页；期间活跃终端不断连；退出、换身份或撤权时所有旧页与敏感内容立即彻底卸载；由单测及拟新增 Playwright spec 验证。",
+        "Home 与 Notes 在保活状态下新增/编辑文档与完成任务双向联动准确；由定向单测验证。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md",
+        "sha256": "ec3c5db69598a60be2a4a742eaf1a3b97a07329999a81aaf974fcbc2d523d01f",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "79163c6d1e267bd68b934fa502fc456e6189023b",
+        "ancestorOfE179": true,
+        "evidence": "Windows #456 full session-flush35/35，Notes138/138，不证明当前同SHA全平台。",
+        "officialHistorical": [
+          {
+            "run": 51708797856,
+            "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+            "status": "scope success Windows",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧Win35/35原session＋138 Notes；#563共享68与Safe96（共享不重计）。同槽历史四槽与终端实际资格未找到当前完整。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "sha256": "250693bf7b76c09ea58fdc214702d8c5c18aa7821a2da9b45e1b0fe97732e328",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/windows-456-linux-463-465/README.md",
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "HTTP→WS并发与无并发、受保护4槽点击5槽拒/结算/焦点且双终端不断；exit/switch同库不同代真正清退、撤权敏感卸载，不能用新空库。",
+      "shortestNext": "原session-flush与keepalive ordinary + 已备owned retained same-vault双阶段真实入口，独立新host。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/knowledge/session-flush.spec.ts",
+          "gitBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194"
+        },
+        {
+          "path": "packages/workbench-app/test/keepalive-business.test.tsx",
+          "gitBlob": "bd73f4f784815cfaad865be955255b6b6f1d6f4c"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A14",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md",
+        "sha256": "ae220fbf4d62c8836b5dcc238f5c8fa315308ae9888e9374ce844b82ed74db10",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md"
+      },
+      "originalAcceptance": [
+        "`pnpm build` 与 `pnpm check:ok-css` 全绿（覆及所有桌面 CSS 分块）；实测 Desktop 与 Web 入口 JS ≤ 600 KB gzip、入口 CSS ≤ 120 KB 原始字节，并按四条路径分列字节、字体与禁用插件独占块。",
+        "`desktop.html` 与 `web.html` 拥有各自独立 CSP（零内联 `<script>` 报错），`apps/desktop/src/main/index.ts` 与 `packages/kernel/src/server/web-assets.ts` 路径映射通过单测与真实启动验证；独立 Web 服务禁止访问桌面专有文件且 Linux server 包零桌面依赖。",
+        "运行 `node scripts/check-asar-contents.mjs` 核验 `app.asar` 与 `extraResources` 无重复无用构建冗余且通过合规校验（含负向违例夹具测试）。",
+        "在 L1/L2/L3 上重跑 E1 冷启动探针并与 [01](01-perf-baselines-e1-e3.md) 基线双侧对照，记录六起止点毫秒变化与总 RSS。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md",
+        "sha256": "594e9855137545bc0cad27b1689f0693cf40667f89a8958e1624ca033a180db8",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "25028f992134c1ee4b70204bdbebb215fde29556",
+        "ancestorOfE179": true,
+        "evidence": "Linux #470 必要CSS174478/175923/175908B未达；图和定向347/347不能替代真实入口或类型；最新入口改动49546ae8未在此核原件。",
+        "officialHistorical": [
+          {
+            "run": 51711981860,
+            "product": "25028f992134c1ee4b70204bdbebb215fde29556",
+            "status": "failure real first path absent, necessary CSS over target and typecheck red",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711981860"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#546四冷实CSS/JS：114874/303553、116416/306749、193620/429927、547208/1601064；前2合格后2红；#568新属性/导航/锚点有真普通，非新冷测。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "sha256": "57f1b38a31d8683e789c1ab899aec2f02817bdb98704f5ca5ed22215687a429b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "product": "99e078429463d2194489bc86eb233532a8a6820b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-568/scoped-source-and-boundary.json",
+          "sha256": "b2c72a83859bb20ec0779f15acb1f61fe9c8f4cd915978e11ca2f9d204f022e6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-568/scoped-source-and-boundary.json",
+          "product": "ad0cd1a7f82963f7c1d8f14cc969197c6865f101",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "四路径实取≤120k/≤600k、font及禁用块、双CSP/独立Web/server无desktop、asar/extraResources、E1六点/RSS。同候选。",
+      "shortestNext": "现有真实 A14 R28+原七entry/hard-gate、两构建及包；不与A01重复冒领。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "scripts/check-asar-contents.mjs",
+          "gitBlob": "fa061c113efee46426a25ceab836abce7985bb06"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A15",
+      "status": "final-shared",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md",
+        "sha256": "edd8fd2d52213af90aebdf8b84905b49aebe11f64717053942af56cbd630e65d",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md"
+      },
+      "originalAcceptance": [
+        "运行 `pnpm gen:themes` 与 `pnpm exec vitest run packages/ui/test/theme.test.ts` 全绿：8 态下正文 ≥ 7:1、次要/主次悬停按下危险按钮与 Vercel 蓝链接 ≥ 4.5:1、焦点 ≥ 3:1、暗色 5 级表面亮度严格单调递增、透明叠底/强制色/禁用态全过。",
+        "全仓检查确认原 7 个未消费主题变量已实现 **0 死变量**，`shell.css` 71 处硬编码 `font-size: <N>px` 清零并接入七级语义字阶变量。",
+        "代码块、JSON/TXT 纯文本、SSH 输出与 `mono` 列真实生效 `JetBrains Mono` 且 12/14/18px 三字号缩放无错位；`pnpm build` 与 `pnpm check:ok-css` 全绿（Lead 核验）。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/15-design-system-v2-themes-and-typography.md",
+        "sha256": "43ef3a0f1e52a24e16a982a08189fa772949b407f2d0078e3396d983de28db03",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/15-design-system-v2-themes-and-typography.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+        "ancestorOfE179": true,
+        "evidence": "#471旧0/24字形、SSH3/3；#475新84/84、24/24实际字体、SSH3/3、38/38材质、20/20palette，冷登录0Mono。",
+        "officialHistorical": [
+          {
+            "run": 51712690477,
+            "product": "f37df94efadb6704eeeb29db055f42db9f60b3e2",
+            "status": "old targeted font red; native old SSH green; new not run",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51712690477"
+          },
+          {
+            "run": 51714235919,
+            "product": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+            "status": "new scoped all passed, not integrated SHA",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51714235919"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#475 84/84、实际JetBrains24/24、SSH3/3、38材质、20色矩阵，旧0/24；历史字体冷登录实际0 Mono。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-471-475/README.md",
+          "sha256": "fc3aa4bb55267f0af4915857e80dff198d60e7045899c323f7171d6c8086486a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-471-475/README.md",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "最新主题/CSS所有权后仍需 gen/theme8态对比、7变量0死、shell硬字阶0固定、三字阶真实字体与build/ok-css；跨宿强制色。",
+      "shortestNext": "与A14同构建保原theme/density、glyphs/controls/materials原选择器；不重复跑历史。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/ui/test/theme.test.ts",
+          "gitBlob": "530e3fddb1fcbc4bd7f93ba41484d76d8589084e"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A16",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md",
+        "sha256": "80054c92aeeec6e4e1c99733425fbc0a96f1a90f08a6cc0b5eadf569e1186f23",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md"
+      },
+      "originalAcceptance": [
+        "`shell.css`（2,785 LF）与 7 个 `*-etc.css` 拆解完成，所有新子文件首行具备完整 `@layer` 声明且无 400+ LF 巨型混杂文件；`vendor-overrides.css`（Sonner 样式）与 OK 编辑器样式零回退。",
+        "剩余 27 条活重复与静态死类候选逐条完成 AST + 渲染复核，过期豁免清零；运行 `node scripts/check-css-classes.mjs` 与 `pnpm check:ok-css` 全绿。",
+        "在 `1920×1080` 视口实测设置与健康页，滚动条紧贴视口最右外缘（滚动容器宽度覆盖主内容区全宽而非居中悬浮中缝）；由拟新增 Playwright spec 验证并交 Lead 运行。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md",
+        "sha256": "5b4cc58c0fa6a6a4f91d90d4044eb8e43b6ccef8a8935873367f2f168e5adf6f",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/16-css-architecture-cleanup-and-outer-scroll.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "没有独立本票官方验收报告；A14 CSS图不替代A16。当前shell LF2185，7/etc仍存，重复baseline27。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544 构建/lint/fmt绿，#567 Mail7/7+Tasks145/145；#570实际旧新Vite图各1/1，完整cascade对比红，根因不可猜。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-570/scoped-source-and-boundary.json",
+          "sha256": "d4a4d95e4c9b7e5e51786417f2d14c2c834430cf2f71c27b52b6163eca6571cf",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-570/scoped-source-and-boundary.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "7 CSS所有权、所有新文件≤400 LF、活重复27/死类逐条真渲染、代码层门；设置健康1920最外滚条。",
+      "shortestNext": "原CSS class/duplicate owner工具+真正完整旧新Vite级联；设置/健康宽屏普通 E2E。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "scripts/check-css-classes.mjs",
+          "gitBlob": "02ed7a5b6308e2cdfb7bd56368d32486939ddab6"
+        },
+        {
+          "path": "scripts/check-css-duplicates.mjs",
+          "gitBlob": "9ff95db657e95d8e45c454bc27732c956a336405"
+        },
+        {
+          "path": "tests/e2e/workflows/ux-system-settings.spec.ts",
+          "gitBlob": "cba77d06a5f7655397cd071b8d90375ba041a550"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A17",
+      "status": "neglected",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md",
+        "sha256": "a7009dcb35f0f1be652ba0fac9a8f1fc56248db00306d930c953e782f07f1d49",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md"
+      },
+      "originalAcceptance": [
+        "Q1-A 顶栏合并、唯一选区不失焦 `AppMenu`、独立首页/换库/导览/Web 退出、Q5-A 低调底栏（含三宿主异常恢复与 MCP 分流）、Q6-A 纯 `transform` 悬浮 Rail（含图钉固定、点外/Esc 还焦、变窄转抽屉）与 Q7-A 矢量日月切换（含系统变更与保存失败回滚）均通过定向单测与 `window-chrome.spec.ts`（Lead 执行，Windows 原生命中交隔离桌面/CI）。",
+        "启动页 Q4-A 完整生命周期（显示受管路径、写入退出重开同副本、关库重选继续或递增新建、另存失败留原副本、空态 3 卡与 D-26 内存最近列表）与独立 Web 登录（无桌面拾取、4 选项有稿退出、换身份旧稿隔离、深链刷新返回）全部通过单测及新增 E2E spec。",
+        "桌面无桥接恢复页（独立于设置重启按钮）通过重载失败再试、重载成功回原目标与三选项关窗（保留窗口 / 重新加载工作台 / 未确认保存，仍关闭）验收（对齐 `tests/e2e/window-chrome.spec.ts:314-342`）。",
+        "首页工作室完成 KPI 联动、环形专注仪、自定义排序取消/保存/回读、修订冲突、插件停用占位找回与 0 卡空态验收；`WorkbenchTourDialog` 无 `Mod+Shift+N` 字面量。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md",
+        "sha256": "a556e5e0496c194779eb921d383940fd61db2354cebcce9b9e70e8698003b964",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "无本票独立证据；AppShell仍977LF；旧Shell入口与Dashboard仅部分已在。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "先前recovery/rail/home产品候选，#544仅B15真实桌面及Web卡片用户旅程，不能替Q1/Q5/Q6/Q7、原Windows无桥恢复。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "原6条Windows实际命中（文件级非Win skip），启动受管路径/保存重开/独立Web四选退出，顶栏/系统恢复、三宿异常处理与主页完整KPI。",
+      "shortestNext": "优先Windows window-chrome完整6题（387真实失败恢复）；Linux ux-shell-workbench 4原+启动/独立Web真实普通组，共用构建但分宿报告。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/window-chrome.spec.ts",
+          "gitBlob": "fcf68630d6680e5f03d5dcfb73df95e89ca84458"
+        },
+        {
+          "path": "tests/e2e/workflows/ux-shell-workbench.spec.ts",
+          "gitBlob": "b9cd49368cf48469af747738698b0e2b2b42ec17"
+        },
+        {
+          "path": "tests/e2e/workflows/window-chrome-select.spec.ts",
+          "gitBlob": "81b90da8237fc01de5db7227153065e7d15da8b9"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "98706ae2a631516d09b751ef9848d6ae5f746141ecc0e3c6bd24a1e5227124f6",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a17-recovery-first-pass",
+          "receiptLabel": "a17-recovery-product.patch"
+        },
+        {
+          "sha256": "d9341b0634c574e7339f03342d4bd51b731707e6bb4625159c279a91486bfbc4",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a17-recovery-first-pass",
+          "receiptLabel": "a17-recovery-tests.patch"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A18",
+      "status": "neglected",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md",
+        "sha256": "f60cf6fc8d364c91e14b1ea5f0970b1eb9f6c5919ecdf4b5b62e9392cd0e1d98",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md"
+      },
+      "originalAcceptance": [
+        "CommandPalette Q2-A 完整通过四前缀、字面转义、单字汉字、保留候选时的持续进度指示、先慢后快丢旧响应、搜索中失权即时撤命中、IME/顶层弹窗/局部编辑器与邮件 `Mod+K` 让位、375px 适配与 Esc 回焦测试；由单测与 Lead 跑 E2E spec 验证。",
+        "Notification 顶抽屉横滑 0 位移、正文首行上滑正常滚屏、仅把手支持上滑收起与取消、显式关闭可用、新未读轻摆 vs 历史回流 0 摆动；`ActionMenu` 普通项 0ms 派发且二级弹窗焦点交接正确；遮罩内按外放不误关；由单测及 E2E spec 验证。",
+        "12 类裁剪动效在系统降动效与手动降动效下均立刻静止；重跑 E3 对比 [01](01-perf-baselines-e1-e3.md) 基线（分列单次首次反馈与整轮 INP p95 及 6 态空闲采样）；Lead 在 Linux 真实桌面应用完成 Wave 3 并排截图核对（截图留存 `temp/skills-hub/dev/`，不提交原件）。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md",
+        "sha256": "3c06225522817253adabcbac34b9dc1e543b88add569be7aed21ae6999c8cd92",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/18-command-palette-q2a-dynamic-island-and-motion.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "CommandPalette基础搜索在；本票精确四前缀和通知手势同原型未验，612LF为结构观察非票门。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "B12原锚浮层12/提醒22 #544真实普通；有titlebar/search/SlideDrawer静态或定向叶，不等于原整通知/Q2/E3。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "四前缀/单字中文/权限变化响应/IME让位/375焦点、通知横滑0/把手上滑/正常正文滚动与重复回读、12动效/E3实INP。",
+      "shortestNext": "通知岛原82 real desktop/touch；原motion-foundation3及命令搜索和E3；与A17同build独立真实入口。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/notification-island.spec.ts",
+          "gitBlob": "24aa63f9111e23857d146797f781ce093760ca62"
+        },
+        {
+          "path": "tests/e2e/workflows/ux-motion-foundation.spec.ts",
+          "gitBlob": "6a765dbbd3328fc628f9b497efda80d8377beb5a"
+        },
+        {
+          "path": "packages/workbench/test/command-palette-search.test.tsx",
+          "gitBlob": "a39ea46b2bd558df676253e23bbb7dc81e3a3cf5"
+        },
+        {
+          "path": "tests/e2e/motion-perf.spec.ts",
+          "gitBlob": "d67645d53122e7eb4ca0751a84c64c62cd16e2eb"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "bc13b507cd54280e3e5b84c18c6bd32d4af8bf879979e9b9eb1032ab542b4f5a",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a18-shared-titlebar-search-fc53",
+          "receiptLabel": "submitted-source.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A19",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md",
+        "sha256": "87af6001beae2b266dab871c9620e2b6e5be45cce9601080b834ceb271a52f6e",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md"
+      },
+      "originalAcceptance": [
+        "Notes 文件树精准事件失效、隐藏侧栏暂停拉取、行内 `...` 不压边框、紧凑行内 `tags` 与批注直删均通过单测与 E2E spec；Tasks 虚拟化列表、memo 依赖图与无渲染期 `setState` 通过单测。",
+        "Automations 无原生 `<option>` 异步组件、支持按历史/当前计划名搜索、行内轻暂停+撤销、终端审批拒绝与上游失权来源回读、窄屏标准卡片保留表格 ARIA；由单测及拟新增 Playwright spec 验证。",
+        "本票所列 11 个 >950 LF 文件全部按职责拆解至新 120 列基线目标以下，`plugins/{notes,tasks,automations}` 原有及新增单测全绿。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md",
+        "sha256": "395472c411eade99384c4867d79ceafb61a97242032d6632a83c8ac08037908a",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/19-flagship-notes-tasks-automations-polish-and-split.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "NotesModule1621、TasksModule1670；任务 UI 搜未见既定虚拟化库标记，仅静态线索；旧 A06/A07测试不等于新交付。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#532 c0b真实450日期675行3密度、1000轨道999依赖原生2/2；普通28，#567 Tasks145+共享68，#546档案50同源独立。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "sha256": "d139904709a3499ddc91ffebc6cfb9d2532a2fa22cb91fa8063dbcb6b9504fe6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "product": "c0b86639ea701726839359caa319d809b90824a1",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "sha256": "57f1b38a31d8683e789c1ab899aec2f02817bdb98704f5ca5ed22215687a429b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-546/official-result.json",
+          "product": "99e078429463d2194489bc86eb233532a8a6820b",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "Notes树/隐藏侧栏实拉取、Automations正常历史搜索/暂停撤销/上游失权/窄屏ARIA及11大文件硬门；原新拆分合流后重新原任务两旅程。",
+      "shortestNext": "现成tasks-completed-many-dates/rail-window exact原2；Notes/Automations业务组不重复B06–12，分别核归属。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/tasks-completed-many-dates.spec.ts",
+          "gitBlob": "bdfad5776f038110a95419c0f2d8bdd88ffcff95"
+        },
+        {
+          "path": "tests/e2e/workflows/tasks-rail-window.spec.ts",
+          "gitBlob": "f9662559cb5fd53810eb48b421f07c5818a7ae0a"
+        },
+        {
+          "path": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "gitBlob": "d758664bb6fa480eabbddb32733ce8ad3b2694c0"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A20",
+      "status": "qualified-slice",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md",
+        "sha256": "b316c9a44352d4ac9e19487821de742f427e0ed37a4852d91e64195f1b48a0a1",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md"
+      },
+      "originalAcceptance": [
+        "HomeCLI 空态、观察模式避让、标签关闭资源回收、有界 pre-attach 队列、移除压测代码与 4 套 Provider 收敛通过单测；HomeCLI 与 SSH 隔离验证无状态串扰。",
+        "SSH 5,000 项 SFTP 首屏渲染目标 ≤ 50ms（对比 [01](01-perf-baselines-e1-e3.md) E2 基线），实测仅挂载可视窗口 DOM 行，键盘定位、滚出后菜单目标、每主机 `.huhu/local/ssh-bookmarks.json` 隔离、中断断点续传（`dot-progress`）、非可见标签停轮询与弹出窗归位全部通过单测及拟新增 E2E spec。",
+        "本票 10 个 >950 LF 文件全部按职责拆解完成，CSS 首行 `@layer` 与 `check-css-classes.mjs` 全绿。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md",
+        "sha256": "ec9535276b5dfa76d826836d9aa02feffc044e590a9b3cef16c76d8cd02c6d83",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/20-terminals-homecli-and-ssh-virtual-sftp-split.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "HomecliModule4320、sessions2075、SSH manager2342/SshModule1654/FilesPanel1336；FileTable:189 仍对完整sorted.map，不是可见窗口。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#564 601b16f8 原5k/335五轮40.3/34.9/35/36/36ms、p95=40.3与真Electron17.1ms，确切三文件合e179。#567 HomeCLI107/111、#574 83/84、#580真实四选4（仅3 helper，Codex读回）。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-564/sftp-native-and-primary-five.json",
+          "sha256": "f82c514c69eaac7b4ed0a5d258683aeb280f724f99b099478d23d5b6c5a3a689",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-564/sftp-native-and-primary-five.json",
+          "product": "601b16f851603b842ecc65cd9b742a064592b2b5",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-574/product-and-qualification.json",
+          "sha256": "063e07657de97d67dc86bc844e42a01e743d652de1aeec8d9b13d06081a13d83",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-574/product-and-qualification.json",
+          "product": "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "sha256": "869ad286c95803d42f7325eaba706991e6f53c9e56abed7a42031020a4470401",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "product": "f12cae71ebab1c0ddeed0865780778f5ca1a4782",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "保持原SFTP门并同SHA重验；HomeCLI四provider、终端/canvas/标签生命周期、SSH书签/断点续传/可见轮询/真实远程合成路径与10大文件，CJS严格尚红。",
+      "shortestNext": "SFTP已有主门历史绿不用先重开；HomeCLI原普通和真host独立回读、A23 d263 owner→stock。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/ssh/client-files.spec.ts",
+          "gitBlob": "da3ca6ee1340932d5d6241a095d161eb253e04da"
+        },
+        {
+          "path": "tests/e2e/agents/homecli-candidate.spec.ts",
+          "gitBlob": "98274b54da8a884f61c354c88bcb628cdc65b705"
+        },
+        {
+          "path": "tests/e2e/agents/homecli-control-ownership.spec.ts",
+          "gitBlob": "36454ee7f880e32473733245a40d1228bbfbb2b7"
+        },
+        {
+          "path": "tests/e2e/agents/homecli-terminal-canvas.spec.ts",
+          "gitBlob": "2d4e24535196fd3c9c2e09d47bef04a4e5826c74"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A21",
+      "status": "active",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md",
+        "sha256": "e28bdfd230052d0a55f0213f15961b15140bc132b0a668a17c8cc8b2b4435695",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md"
+      },
+      "originalAcceptance": [
+        "`PluginCenterModule` 完整通过 K06 四条开关与四维状态（启用/运行/开放/授权/摘要重信）单测与拟新增 Playwright spec。",
+        "Mail 事件化同步（去 1.5s 轮询与局部 30s 时钟）、安全表格属性与 `/` / `Ctrl+Shift+F` 内搜通过单测；Ledger 报表精度、导入表格虚拟化、ECharts memo 与 `sliding-number` 余额联动通过单测；Safe 统一 `safe-*` 类与 `hinge-lock` 先清敏顺序通过单测。",
+        "本票 4 个 >950 LF 文件（`MailModule.tsx`、`message-cache.ts`、`mail.css`、`PersonalWorkspace.tsx`）及关联大文件（`MailComposer.tsx`、`Records.tsx`、`Budgets.tsx`、`ledger.css`）拆解完成，原有与新增单测全绿。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md",
+        "sha256": "2d12b7fc0ef828ed8f1b51ae722137aed90f4fff03064f163048a451ec875a7d",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/21-daily-plugins-mail-ledger-safe-plugins-center.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "MailModule2316、message-cache1856、mail.css998、PersonalWorkspace1184；A04/A05/A08旧票功能不可代替精修。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "PluginCenter原旧/新14/14+锁lint, 1127→375历史；#563 Ledger117/Safe96同源；#567 Mail7/7；#570 Mail CSS真实旧新投影但级联比较红。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-541/candidate-custody.json",
+          "sha256": "cd854284483366a86df0dbf835bf7ee8114f6d4e1ddf8d06924d848b63b49938",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-541/candidate-custody.json",
+          "product": "647a83f9b3e8b3e7eb515933148a8f0f50315d75",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-570/scoped-source-and-boundary.json",
+          "sha256": "d4a4d95e4c9b7e5e51786417f2d14c2c834430cf2f71c27b52b6163eca6571cf",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-570/scoped-source-and-boundary.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "K06四开关/四维状态真实启停再重信+共享primitive，Mail新事件与搜索快捷键/无后台泄漏，Ledger精度/导入/余额与Safe清敏；4+4行数与源码质量，Mail cache尚需真实验。",
+      "shortestNext": "原各owner的整文件及原PluginCenter E2E，A04/A05/A08原入口可一构建，不把局部拆分签全票。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/mail.spec.ts",
+          "gitBlob": "9109c9420c384d61674a6cd17953aaafcfd0f6df"
+        },
+        {
+          "path": "tests/e2e/workflows/ledger-ux10.spec.ts",
+          "gitBlob": "f07c6d79f7a0da83afcf157a74b8396ee2957a1c"
+        },
+        {
+          "path": "tests/e2e/workflows/safe-tags.spec.ts",
+          "gitBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A22",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md",
+        "sha256": "a383b04286c55d4f5e12d88edfb8240cdaf2687342828d37fba409702cb0d4a5",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md"
+      },
+      "originalAcceptance": [
+        "默认配置下执行 Git 同步绝不纳入账本与 MCP；显式勾选账本正文/附件与 MCP 后，预览准确展示目标远端、纳入项与跳过的本机字段/秘密，取消后复原原范围；由 `plugins/versioning` 单测及拟新增 Playwright spec 验证。",
+        "受控历史还原拦截遗忘墓碑、拒绝覆盖运行日志与二进制误合并、冲突取消后回读原版本不变；数据包导出排除 `PlanDatabase` 且导入遇同名目录拒绝覆盖（带 `dot-progress` 真实字节进度）；由单测与 E2E spec 验证。",
+        "`sync.ts`(1,025 LF) 与 `VersioningModule.tsx`(916 LF) 拆解完成，重复 `buildDiffRows` 与历史错类清除，Shadow Git 分页单测全绿。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md",
+        "sha256": "f4e137f0c2ce077d26470ca5e1706fb5b7410251c55829a191e72d9c5f2eb789",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/22-versioning-explicit-git-sync-and-backup-polish.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "15c584dceece763109c13e298bba23f863638b4a",
+        "ancestorOfE179": true,
+        "evidence": "历史第一修切片已保留；特殊安全复现记录不作为本轮执行。sync.ts1384，VersioningModule1212仍超老目标。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#538同源Linux644过/3败/21跳，Win483过/9败/2跳；#556 sync普通32→72及34→74 全过，真实合ff630278；#544 B03 discard真过，但同源范围不同。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-556/sync-owner-qualified.json",
+          "sha256": "b9053b70c4fd4f37baf1d7172a033b8f52e4d1c2c26e6fc07d99484781a4b02b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-556/sync-owner-qualified.json",
+          "product": "061368e6183738c78df86cd93b538c768e399dfc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "原scope真实Windows UI/prepare/reconcile仍红，Ledger/MCP范围默认关闭/取消，受控历史还原、包进度/同名拒和Git纯推；原9组、全量原9 scopes，禁独立普通阳代原native。",
+      "shortestNext": "A22 R6现有9组双宿与增量实验，合成bare及指定受控UI；不重跑特殊攻击复现。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "gitBlob": "6fc0ee73e44dd6fae01424c2dcb51d78ed57b875"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "gitBlob": "2f37b8079ebdab40071e0a4d9ce57ef6287df8c5"
+        },
+        {
+          "path": "tests/e2e/workflows/git-discard-worktree.spec.ts",
+          "gitBlob": "707bb9afeed2302208b6c810e9f0f918fa9ba4d9"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A23",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md",
+        "sha256": "4a818e473ecdfbf7d87a15f59ec7f45d9ecb50cb2a5b51979e16ae8cc7faca26",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md"
+      },
+      "originalAcceptance": [
+        "Lead 串行执行 `pnpm typecheck`（覆盖 `tests/**`、`apps/desktop/test/**`、`scripts/*.ts`、`apps/server` 及插件 `engine/ui`）全绿。",
+        "行数 ratchet 门禁与全部合并校验脚本（含 `check-plugin-manifests`、`check-css-classes`、`check-asar-contents`、`check:ok-css`）正态全绿、负向违规夹具 100% 拦截；确认口径 S 下原 28 个 >950 LF 文件全部拆解达标。",
+        "`.github/workflows/ci.yml` 与 `release.yml` 语法及分片配置通过核查（`macos-26` 对齐、E2E 4 分片完整覆盖无漏 spec、`check-asar-contents` 接入发版），保留 Windows/macOS/Linux 三平台安装包与 Linux 服务端全部交付物。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md",
+        "sha256": "f554553387cd300186fd75ba6f493a1bd2e05c91ecfaa564bae8baa099fb750d",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/23-repo-gates-ts-coverage-and-ci-sharding.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "Node清单修复 e75a318f 已本机26/26，已集成；根仅tsconfig.base.json，CI macos-15/没有shard，release macos-26但无asar检查，未见ratchet。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#575 59cc根TS0, stock第4 HomeCLI518红；#580 f12真实77 engine roots、26条未截断、4/54+10普通；#563 canonical规模111=33硬+78棘轮历史，CI分片/Release开发草稿未正式纳入。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-575/strict-root-and-stock-typecheck.json",
+          "sha256": "54178294b21cae55da07935ab7688915080ad12f8820801ac3a9023143da2e03",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-575/strict-root-and-stock-typecheck.json",
+          "product": "59cc836dc166691d28c1680dc38f4459dd849e20",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "sha256": "869ad286c95803d42f7325eaba706991e6f53c9e56abed7a42031020a4470401",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-580/four-providers-strict-engine-and-ordinary.json",
+          "product": "f12cae71ebab1c0ddeed0865780778f5ca1a4782",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "d263仅2文件待真实77→stock49；规模全部硬950与棘轮（原28不是现实际33）、原质量/asar、四shards/三平台+server、正式包装链验证。",
+      "shortestNext": "d263已封15阶段真实直接engine→stock aggregate，之后唯一同SHA全根+source size+ci/release真实门；不要重复独立根旧。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "scripts/check-plugin-manifests.mjs",
+          "gitBlob": "2c2e37579038578f9126bcb72f32e2c6491d78fd"
+        },
+        {
+          "path": "scripts/check-css-classes.mjs",
+          "gitBlob": "02ed7a5b6308e2cdfb7bd56368d32486939ddab6"
+        },
+        {
+          "path": "scripts/check-asar-contents.mjs",
+          "gitBlob": "fa061c113efee46426a25ceab836abce7985bb06"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "908dafd3877acbde04a950a185b04c44d01ce3844d3bde05644efe14a9517d77",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a23-580-homecli-d263-aggregate-rebind-acceptance",
+          "receiptLabel": "final-reviewed-receipt.json"
+        },
+        {
+          "sha256": "d86aa811a167e25aea58caf9ebc83820a62f5b99876b52de2d5b70d833ee203c",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a23-e2e-four-shard-7f10f184",
+          "receiptLabel": "manifest.json"
+        },
+        {
+          "sha256": "494ac1b2273cdb5642edb8752aa2bb3b19f0b7c267eae5ef8a8ebe07a4927668",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "a23-release-7f10f184",
+          "receiptLabel": "05-release-workflow.patch"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "A24",
+      "status": "final-blocked",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md",
+        "sha256": "0f3ab39f1e29e73ebbceedc7c877bfc05ebcb4e6f51447c7ae61d191ea1a7bc9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md"
+      },
+      "originalAcceptance": [
+        "`README.md`、`docs/workbench.md`、公开示例图与 `skills/` 全部与真实新界面及行为一致，无失效图片引用与真实路径/凭据泄露。",
+        "单一验收 worktree 串行全绿：`pnpm typecheck`、`pnpm lint`、`pnpm format:check`、`pnpm knip`、`pnpm build`、`pnpm check:ok-css`、`pnpm test`、`pnpm test:vendor`、完整 Playwright E2E（附精确提交 SHA、平台、命令与结果计数）。",
+        "E1–E3 终版双侧性能对比表齐备（覆盖 M1/M2/M3 全部指标与成功/失败数）；Linux 真实桌面截图与固定原型 `32a9bf4d` 逐页并排核对无漂移；Windows 隔离桌面/CI 与三平台安装包 + Linux 服务端产物核验结果完整记录。",
+        "已写出 Change 根 `evidence.md` 并完成全部临时资源回收复核（`git worktree list --porcelain`、`hc ls --all`、`df`/卷余量）。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md",
+        "sha256": "1fbd8b10d17de613d43b4752efc3a83b997c965bf7eabf373ce5f31df37a6949",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/24-docs-skills-sync-and-final-acceptance.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "无最终验收；此前历史运行不同SHA、明确skip。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "当前无统一最终SHA；历史真实GUI、普通、源码、性能分项独立，不是终验。三原变更与用户目标仍保持。",
+      "evidenceRefs": [],
+      "unmetScope": "同SHA全39及全仓8门+完整E2E；E1-E3终版、A/B真机并排，Windows/Mac/Linux合规主机、三OS真实安装5件（DMG/NSIS/AppImage/DEB/server tar.gz），凭据/CLI/MCP/锁定Safe/Mail/recovery另验；docs/skills与清理；两main push/CI后正式patch。",
+      "shortestNext": "单worktree真实终验仅在硬20/40与合资格宿；非发布先安装验收。实际Mac ARM 16GiB不能作Lead重门，不以Intel/付费runner绕；轻安装独立host可检但非终验。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/packaged/packaged.spec.ts",
+          "gitBlob": "f4bde7f0fc3fb84b547ac990154c064711ef1d40"
+        },
+        {
+          "path": "tests/e2e/workflows/linux-server-package.spec.ts",
+          "gitBlob": "5e6c88140f71d19f8a466655ebfcf056c063656a"
+        },
+        {
+          "path": "scripts/check-asar-contents.mjs",
+          "gitBlob": "fa061c113efee46426a25ceab836abce7985bb06"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "84746b9b265c60903a81661ca8340c7c747ce1980afd2a300d510745c99942b8",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "acceptance-a24-host-gaps-b1fc440b-20261226",
+          "receiptLabel": "host-gaps.md"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B01",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md",
+        "sha256": "0e352452560b2206524cbc76cb823eefa97b6b84e8e55c7baf4c4e4468c3a48e",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md"
+      },
+      "originalAcceptance": [
+        "从无目标的新窗口打开已初始化库，图在首屏，390px 下也先显示工作区行。点击或键盘选合并点后右栏显示作者、完整提交与父列表，回图保留位置。",
+        "跨 1000/1001 条与三父合并无断边或伪连线。强制刷新、换库、无仓、浅克隆、分离 HEAD 与 HomeCLI 切设备不串读。",
+        "依[验收矩阵](../verification.md) G、P、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/01-graph-navigation.md",
+        "sha256": "59d91ee76eff4e2c4a57daca0b3d0911675e48131e744602087b02a929e903e4",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/01-graph-navigation.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "5d17f6819a530a4f3fa73fb5df0b83d858ed88fc",
+        "ancestorOfE179": true,
+        "evidence": "新 B01 原候选已合；现有后续测试分支不等同新实现；未在此取得官方完整B01。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#563 History12/12精确代码合504778；#544 desktop原名打开/工作区行/选择返回1通过；不等于1000/1001与三父真实。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "sha256": "20ee944dd643efd1472642cbda5a95e34702153aaf64da6b40bee6513229e0d1",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-563/four-owners-ordinary-and-development-integration.json",
+          "product": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "翻页边界/真实三父、强制刷新、无仓/浅clone/HEAD/换库/device，390首屏和键盘归位。",
+      "shortestNext": "原graph-selection+git-history-pager及真实 U01/versioning-ux11，明确1001专用真实用例若未找到则补。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/contracts/test/git-history-pager.test.ts",
+          "gitBlob": "e77013185b84e64e68f078fb2efbd800e62c439a"
+        },
+        {
+          "path": "packages/ui/test/commit-graph-selection.test.tsx",
+          "gitBlob": "7582e1dc26b3f9fa61f3d9696c0a960c299704c8"
+        },
+        {
+          "path": "tests/e2e/agents/u01-commit-graph.spec.ts",
+          "gitBlob": "9771635ec7cf373414065957274f0151b65f6672"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "gitBlob": "2f37b8079ebdab40071e0a4d9ce57ef6287df8c5"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B02",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md",
+        "sha256": "43d75902358329aef59f37ddea0fd6fc3ee7eb0e5f6b0c756eb923032c171746",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md"
+      },
+      "originalAcceptance": [
+        "双父选第二父后，文件清单、增删行数、差异基线一致。根提交与新增用空树，改名可见两端。图只读阶段比较前后 Git 和文件摘要相同。",
+        "快速换文件、受限旧名、浅克隆父缺失、超限与二进制不出现假删除。键盘返回到原文件行和图节点。",
+        "依[验收矩阵](../verification.md) G、D、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md",
+        "sha256": "993e8d5290be5da0ea12c297f8196c8985ad893e98970e472a65e3e4a52a821b",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/02-commit-diff.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "51b087dc3a127f38fd7d024095584b3cecb791b0",
+        "ancestorOfE179": true,
+        "evidence": "新产品有实现，fe4fa6a7 94+7独立QA已准备，当前未记录终态，不以测试草案签过。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "旧fe4双亲选普通成功局部；#544 versioning entry8+真桌面原名/切换选择，非双父全套。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "第二父选中才看真正diff基底/增删，根空树/改名/二进制/浅父缺失，快换行与返回键盘、读前后index/文件副作用。",
+      "shortestNext": "现有commit-history-parent-comparison原全文件、versioning-ux11完整原组，B01一次构建。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/versioning/test/workbench-motion.test.tsx",
+          "gitBlob": "41d4f499ee48e22914abe41bea3d6602afaae82a"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "gitBlob": "2f37b8079ebdab40071e0a4d9ce57ef6287df8c5"
+        },
+        {
+          "path": "tests/e2e/agents/u01-commit-graph.spec.ts",
+          "gitBlob": "9771635ec7cf373414065957274f0151b65f6672"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B03",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md",
+        "sha256": "0a0108f1024d3fc7c54c4120a5f5ad5a3f4db995522a104a543646ff469a9883",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md"
+      },
+      "originalAcceptance": [
+        "同一文件部分暂存再改，两个分组比较方向各自正确。取消暂存不丢文件，逐项与整组动作一致，多行信息只提交确认过的集合。",
+        "确认后外部替换同名同状态的 index 内容时拒写并保留消息，冲突和只读禁写。提交成功后只刷新一次对应结果。",
+        "依[验收矩阵](../verification.md) W、D、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md",
+        "sha256": "a689fc1c1f00bca36aceb4cf9bc631c5b18855119e52188c33af288086f1fd46",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/03-working-tree.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "已有既存 Git 工作树/确认控件；未见专门原票实施与正式证据。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544 workbench-baseline18/18、discard9/9、3定向UI、真实discard原index三phase相同与desktop全部暂存/提交通过；#538部分暂存基线漂移双宿失败，后续67普通未代原。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "原部分暂存同名同态换index拒绝保说明、确认集合、取消/冲突/只读与只刷新一次，Windows重验原失败；普通Git权限确认不用于用户脏库。",
+      "shortestNext": "现成A22 R6原versioning-ux11部分暂存题与git-discard-worktree原1，独立原Git普通全。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/versioning/test/workbench-baseline.test.ts",
+          "gitBlob": "ce89fc4d9337b9654efbbd1b02db81089e574a1b"
+        },
+        {
+          "path": "plugins/versioning/test/workbench-discard.test.ts",
+          "gitBlob": "a4d9669ee6cc94a113790b750e8331b12aec1a53"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "gitBlob": "2f37b8079ebdab40071e0a4d9ce57ef6287df8c5"
+        },
+        {
+          "path": "tests/e2e/workflows/git-discard-worktree.spec.ts",
+          "gitBlob": "707bb9afeed2302208b6c810e9f0f918fa9ba4d9"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B04",
+      "status": "active-red",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md",
+        "sha256": "74781bd83cf74e969a4ac8df4c8c61acdab17c40f04d4b1e60ac92fa29b5d143",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md"
+      },
+      "originalAcceptance": [
+        "向本地 bare 端只推预览的既有提交，未提交文件和 index 不变。勾选账本两项与 MCP 后先取消再重开，全关。按范围同步能看到本地提交影响并回读结果。",
+        "被禁文件曾入历史后删除、远端分叉、目标变化、撤权、断线和并发自动同步逐项阻断或按原意图回查。禁止强推及用纯推送暗中提交工作文件。",
+        "依[验收矩阵](../verification.md) W、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md",
+        "sha256": "626425eec413d76bba0734fc5016a924eebfde979d2ef625cc2bf447e7caba35",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/04-push-and-sync.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "已有A22历史及现成同步控件；B04整套独立未验。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#556 两个Sync分拆旧32/34新72/74全通过已合ff630278；#538 scope Linux2/2 Win0/2，B04完整真跨宿未资格。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-556/sync-owner-qualified.json",
+          "sha256": "b9053b70c4fd4f37baf1d7172a033b8f52e4d1c2c26e6fc07d99484781a4b02b",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-556/sync-owner-qualified.json",
+          "product": "061368e6183738c78df86cd93b538c768e399dfc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真实普通本地bare只推原已确认提交、未提交内容与index零差；取消后默认全关、远端状态变化/断线/撤权，不重复发与禁止隐式提交。",
+      "shortestNext": "A22 R6 `versioning-explicit-scope`、versioning-ux11 pure-push 真实普通与sync.test完整，原Win未过。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/versioning/test/sync.test.ts",
+          "gitBlob": "8a2acb76773a46366e0b319df1abcd7389620da3"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "gitBlob": "6fc0ee73e44dd6fae01424c2dcb51d78ed57b875"
+        },
+        {
+          "path": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "gitBlob": "2f37b8079ebdab40071e0a4d9ce57ef6287df8c5"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B05",
+      "status": "queued",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md",
+        "sha256": "20c0194fcbe43f398a041b7ad36c9723a73ad2b4dc84372273874d369b41dbd3",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md"
+      },
+      "originalAcceptance": [
+        "打开已改未保存的笔记，各模式对照历史与当前文稿。时间线只含当前文件，改名可追，返回原选区、滚动、草稿、撤销栈保持。",
+        "无仓库仍有检查点。丢权、切文档、晚到读和并发新输入没有旧内容闪回。恢复只走 A22 并验证版本和遗忘墓碑。",
+        "依[验收矩阵](../verification.md) D、P、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md",
+        "sha256": "ec40626566f08c50f4694718eb0eec7f5a3a41a4317835c05fef110b1597c9d2",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/05-note-timeline.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "959b42d68862e02ec2b3e28aa34b5282a1331125",
+        "ancestorOfE179": true,
+        "evidence": "新实现与普通单测已提交，待fe4候选94+7原件；B05原位草稿通过真实新spec尚缺。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#532 c0b 150普通＋实时预览/源码/阅读3真实全部通过。B567后续新无.git checkpoint/当前草稿2次真实回读候选源，不计绿。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "sha256": "d139904709a3499ddc91ffebc6cfb9d2532a2fa22cb91fa8063dbcb6b9504fe6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-532/a19-b05-real-five-journeys.json",
+          "product": "c0b86639ea701726839359caa319d809b90824a1",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "无仓当前检查点/双时间线、改名与权限/异步切目标和原选区滚/撤销保持，恢复仅A22; B567同源真实新增1+原3。",
+      "shortestNext": "`note-timeline.spec.ts` 三原历史模式；B567固定d93的新 `note-saved-comparison.spec.ts` 无.git+四模式相关注册按真实source，保原3与新增1分账。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/notes/test/note-saved-timeline.test.tsx",
+          "gitBlob": "060010cedde10182eaf0494f6ae8baf61ee4f28d"
+        },
+        {
+          "path": "tests/e2e/knowledge/note-timeline.spec.ts",
+          "gitBlob": "65a25bf125395cdf8e7e3abe51722a13bc6923bb"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "61b73556b1b1f37b18b2b2e1f23325f10b1bd1c366aa64e09dfbe96af7f1cdec",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "acceptance-b567-rebase-canonical-504778c3",
+          "receiptLabel": "chief-actual-b567-source-ancestry.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B06",
+      "status": "queued",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md",
+        "sha256": "c4b011cc441dc6a9af7ed95bdf055dd7bc6d4da199585a92b41575ab054a39a5",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md"
+      },
+      "originalAcceptance": [
+        "在授权库展开到自建 SKILL.md，改文保存，外部修改后重列回读。受管内容可看不可误写。空目录与计数维持真实状态。",
+        "构造同前缀、嵌套 .git、.huhu、链接、硬链接、撤权、只读和外部调用，证明拒绝越权且不索引保护内容。",
+        "依[验收矩阵](../verification.md) F、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md",
+        "sha256": "0d7622dd4cb98cc6a5bb94d628d875b1388e9be981986ad7addbde3775ed0328",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/06-agents-tree.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "filesDeps.ts:141过滤受管和点目录；list已有基础标记，无该普通E2E文件。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "候选有实际合法项目/自建与受管只读/普通复制、source-level controls; #567 Vault157/159相关但不是四个真实技能旅程。B567新4 native + 1可选复制待；未找到最新正式同门。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "sha256": "47a9b5440ebf021bdc6844bbf2c35cdb61a87ea5129b72375cc8fa02db1631b7",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-567/six-owners-ordinary-and-quality.json",
+          "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "用户自建SKILL保存/外部重列、受管不可写/空目录、实际授权范围和统计；只正常防御场景，禁止攻击复现。",
+      "shortestNext": "现有 agents-files 4真旅程（B567）与explorer-keyboard 968可选真实普通copy；Linux单次候选。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/knowledge/agents-files.spec.ts",
+          "gitBlob": "af2d4556d81fb2459a443ca6cc4ac62f8fdb8b75"
+        },
+        {
+          "path": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "gitBlob": "d758664bb6fa480eabbddb32733ce8ad3b2694c0"
+        },
+        {
+          "path": "packages/vault/test/list.test.ts",
+          "gitBlob": "5d55eca6d544f63c599f2767cd7463cd6530b68c"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "61b73556b1b1f37b18b2b2e1f23325f10b1bd1c366aa64e09dfbe96af7f1cdec",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "acceptance-b567-rebase-canonical-504778c3",
+          "receiptLabel": "chief-actual-b567-source-ancestry.json"
+        },
+        {
+          "sha256": "5655b1849e8bea9c42d30324545ffb52da2a01ba33dfb10e8b7a9d5dfc98de33",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b06-dot-safety-owned-copy-evidence",
+          "receiptLabel": "b06-owned-safety-dot-private-evidence.zip"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B07",
+      "status": "queued",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md",
+        "sha256": "d3cb7d2eb0ebe2abb34d1f14a4f173a5e43dde67ee4bce6117011c1c8cad1698",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md"
+      },
+      "originalAcceptance": [
+        "按 S07 表逐行保存、重开、预览、撤销和清空。验证隐藏技能目录、暂显、恢复和移动。10k 文件 200 行规则仅编译一次，树与计数一致。",
+        "并发冲突保草稿。越界、不支持的外部模式和只读拒绝。确认旧偏好不读、实际文件与搜索、链接、Git 和权限不变。",
+        "依[验收矩阵](../verification.md) F、P、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md",
+        "sha256": "8f71c20287598c124e5b94a6ead233f17db4034f27c3f21074fb6a320689ff06",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/07-display-ignore.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "notes manifest settingsPages=[]；ResourceTree旧notes.hidden.set；新.notesshowignore真源未见。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "已真实source开发notesshowignore规则及持久化，前期B07普通matcher，旧legacy hiddenPaths不是新协议；B567原新单一真实入口待。",
+      "evidenceRefs": [],
+      "unmetScope": "S07逐行save/reopen/preview/undo/clear、隐藏技能/暂显/移动，10k×200编译一次统计；真实权限与业务搜索/Git不变。",
+      "shortestNext": "B567已有精确显示规则真实journey；notes service/规则文件全量。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "plugins/notes/test/service.test.ts",
+          "gitBlob": "f4679cc9b74b0c061653c9a7f4fd94a830a68621"
+        },
+        {
+          "path": "tests/e2e/knowledge/journey.spec.ts",
+          "gitBlob": "ab6fc8efa00f7370174f1ac2a740c5920f6b399e"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "61b73556b1b1f37b18b2b2e1f23325f10b1bd1c366aa64e09dfbe96af7f1cdec",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "acceptance-b567-rebase-canonical-504778c3",
+          "receiptLabel": "chief-actual-b567-source-ancestry.json"
+        },
+        {
+          "sha256": "52b5669c7db99123d96e0d94e2e934ee4623cd463661d6b50477df1a69d9cdd8",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b07-display-ui",
+          "receiptLabel": "proof.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B08",
+      "status": "neglected",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md",
+        "sha256": "333a8ddad06fa8c3d3968300629c6f58005b6586c19e2693b179c47edad06f9e",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md"
+      },
+      "originalAcceptance": [
+        "初始不占高度，点击弹出，精确选择、清除、完整视图及长列表滚动可达。Esc、再次触发、外点、触摸和降动效结果一致。",
+        "折叠、定位、逐层打开、星标、日记、档案、模板与导入仍能用。与显示过滤叠加时递归统计和下限不虚增。",
+        "依[验收矩阵](../verification.md) F、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/08-tree-tools.md",
+        "sha256": "2fa4bd0de8e5719893941447cc62f1aa6d91f785ccfeb9d06576d9097346183c",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/08-tree-tools.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "NoteExplorer:175仍全部展开、:268常驻TagFilter，不是目标；旧入口有基础回归。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "已有b08树浮层产品测试先行、vendor供证；#544只跑B09 429和1032诊断，非B08；普通共享tree7/7。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真实浮层不占首屏、标签清除/长滚/触控/Esc/外点与递归统计，原树操作、导入/档案/过滤叠加。",
+      "shortestNext": "将原explorer-keyboard.spec.ts:270独立真入口纳B567同build；不另创建工作流。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "gitBlob": "d758664bb6fa480eabbddb32733ce8ad3b2694c0"
+        },
+        {
+          "path": "plugins/notes/test/explorer-deps.test.ts",
+          "gitBlob": "48f189d24c476b4d46d2e6989610f3fc92121d5e"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "b6d8dcfdd52b14862f0567f5a42f5530c4c3759e540c7e68bf6869283cf75d29",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b08-tree-tag-popup",
+          "receiptLabel": "vendor-replay-proof.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B09",
+      "status": "qualified-slice",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md",
+        "sha256": "63d5921162a176aaeb96344cf62f982cd09a3e01ac65a1ac58c318a4edc50cd7",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md"
+      },
+      "originalAcceptance": [
+        "五项跨视口选区两类路径各恰好五行，顺序稳定无尾换行。父子均选不折叠，选区外右击只复制锚点。定位打开正确原目录且不启动文件。",
+        "失效、拒绝剪贴板、无授权和换库不能报成功。Shift+F10、可见菜单和触控可达。原删除范围与确认不变，TabStrip 单项不受影响。",
+        "依[验收矩阵](../verification.md) F、P、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md",
+        "sha256": "0940b1ec0cf3d36fde86c435b23a23e060ad4cbfc016df3530bbb1064b5dadf3",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/09-batch-paths.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "现有 vendor FileTree:734–748 只复制相对/绝对单路径、非整选区。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#541原中段手势691红；#544原429 1/1＋独立1032稳定命中1/1真实，scrollTop2028未变，普通12+3+7。一次过不能声称偶发不存在。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-541/official-result.json",
+          "sha256": "ecad701b6d6e5216770fcd4ff7ffb6d3f0093c1770376a1340d18cff3e1a3872",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-541/official-result.json",
+          "product": "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "同冻结原429+Web真实相对路径933、触屏/Shift+F10/拒剪贴板/换库、无系统路径能力和选区保真。",
+      "shortestNext": "保现有原429与Web933，稳定诊断只单列；B06/B08同树构建不重复旧试。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "gitBlob": "d758664bb6fa480eabbddb32733ce8ad3b2694c0"
+        },
+        {
+          "path": "packages/editor/test/file-tree-feedback.test.tsx",
+          "gitBlob": "7700b975e450adc3a4209e9c0db29151bd377cca"
+        },
+        {
+          "path": "packages/ui/test/file-tree-pointer-focus.test.ts",
+          "gitBlob": "fa3918de2b8645d03663580c242e22b1c8f034f7"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B10",
+      "status": "qualified-slice",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md",
+        "sha256": "22d4d4f1c703957fffb573293b867c0ee022d19dd8b63363e0d5d557a5048ce3",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md"
+      },
+      "originalAcceptance": [
+        "树、缩略图、正文打开图片一次到位，右侧完整信息、目录、引用、原图和来源焦点可回读。窄屏信息同层展开。无预览操作在中心且唯一。",
+        "换库、超限、解码失败、路径消失可退出和重试并释放资源。脚本只定位，Web 不冒充桌面。回归 PDF、HTML 和文本编码。",
+        "依[验收矩阵](../verification.md) F、U、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/10-attachment-viewer.md",
+        "sha256": "a71e6a19db28aa74069f78dc06e348fe9d64153189deb93fcda06cbae476dae9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/10-attachment-viewer.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "ImageAndUnknown旧编辑面详情+独立原图；UnknownView仍外部工具栏；已有一般viewer不证明新设计。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544真实图片信息与在途关闭/换图2/2（Electron+独立Web同Linux），31原image-view、16 routing、2/4 handoff；A23共享controls另2。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "PDF/HTML/TXT编码、超限/解码、换库与详情原图/未知格式，窄屏真实全组并验证source最新；跨OS不能把Web当另一OS。",
+      "shortestNext": "原attachment-viewer完整2+viewers普通现有入口选择；图片只使用合成静态资源，禁止音乐/外部真实文件。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/knowledge/attachment-viewer.spec.ts",
+          "gitBlob": "802b66ec6dceb478842545366c8ae39b72a119c3"
+        },
+        {
+          "path": "tests/e2e/workflows/viewers.spec.ts",
+          "gitBlob": "93949a4bdc2ba3906d9cb55f4e943bf69c5b80ef"
+        },
+        {
+          "path": "plugins/notes/test/image-view.test.tsx",
+          "gitBlob": "29199914ea06c481bc83806cf7b6f96b7de743a9"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B11",
+      "status": "qualified-slice",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md",
+        "sha256": "ea958232b008c2c58c875664475b1d37c356bf90cbefc73e93e1cc4dd8a7d1f9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md"
+      },
+      "originalAcceptance": [
+        "精确路径、带空格中文、无扩展名、MDX、目录首页、改名后，悬浮、点击及相关资源打开同一个目标，原任务草稿保留。",
+        "重名不给错页，加载中或撤权不显示创建。真缺失且可写才允许创建，重复操作不生成多份。",
+        "依[验收矩阵](../verification.md) F、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/11-task-links.md",
+        "sha256": "a89813298afb7a4ac7936fb73ee000f906b1b9ae4a4cc841c8e4f6a60e752090",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/11-task-links.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "有基本 TaskReferences/shared references；未见原计划 task-links 文件及新精确入口/正式证据。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544 原现有笔记转回任务/新建真实缺失取消无写各1，原5普通新增+focus7均过。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "精确中文/无扩展名/MDX/目录首页/改名、重名与僵旧请求不打开错误，真实窄屏和授权一致，原草稿保留。",
+      "shortestNext": "task-journey原B11两真实题+task-reference现有/新完整普通，最终跨Windows/Linux。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/task-journey.spec.ts",
+          "gitBlob": "516e75315dd9c465f1ad847bd2754b140a293ef8"
+        },
+        {
+          "path": "plugins/tasks/test/task-reference-create.test.tsx",
+          "gitBlob": "f0b592891916aaaa845054371cc575f0fb91658c"
+        },
+        {
+          "path": "plugins/tasks/test/task-references.test.tsx",
+          "gitBlob": "6192aa5c9ca4c4da0959166454c0ff4866dceb7b"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B12",
+      "status": "native-pending",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md",
+        "sha256": "d18cd1df65b91577107621609614e9fe7e7c3d1091927968fb223a40d82cd985",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md"
+      },
+      "originalAcceptance": [
+        "右下角空态、长列表、添加与编辑无横滚。滚到底可操作，连续 Esc 逐层回焦。新增、修改、暂停、恢复及删除后重开状态正确。",
+        "撤权、重复时间、计划冲突、断线时不丢输入不重发。验证 DateTimeField 弹出时父层不会提前关。",
+        "依[验收矩阵](../verification.md) T、P、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/12-reminder-layout.md",
+        "sha256": "dc0597f709d650cc055c9b48591fa47989b8d40f63a613070a52d64510132772",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/12-reminder-layout.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "691f2767a076fed6d8e4add86ac93ca90ef68753",
+        "ancestorOfE179": true,
+        "evidence": "产品修复已合；fe4独立QA计划20 unit+原生1，尚未取终态。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544 anchored-popover12/12、task-reminder22/22；旧#477真390→320原一题通过；新忙态拒绝关闭普通已修与同源普通验证，不等于真宿。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-476-477/README.md",
+          "sha256": "7f4ebbc9f3ea82bbb175196f18793572f8b981690dff673ff71f5f30db5393e6",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-476-477/README.md",
+          "product": null,
+          "productAncestorOfE179": null,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "连续Esc嵌套、忙态拒绝关闭/撤权、失败重试不重发、真正保存/暂停/删除重开，长列表/DateTime父层；原生后续复验。",
+      "shortestNext": "原tasks-layout真实一题双宽和task-reminder-plans全22，B13原time arc步骤不是全部B12计划状态。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/tasks-layout.spec.ts",
+          "gitBlob": "21d8a7b164ccd240b70b8907f2803ba838eabc97"
+        },
+        {
+          "path": "plugins/tasks/test/task-reminder-plans.test.tsx",
+          "gitBlob": "ec5e15b245b7ccd1901be1119625a90d142410f1"
+        },
+        {
+          "path": "packages/ui/test/anchored-popover.test.tsx",
+          "gitBlob": "280b759bbb3d3cec28053ae57a1ba171ebccc18a"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B13",
+      "status": "qualified-unmerged",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md",
+        "sha256": "d9df4f37295640a5b5ab1800ea25998343b1b3c01783f54b2d825c409669bcb9",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md"
+      },
+      "originalAcceptance": [
+        "一次拖过四时段，19:00 为月亮，检查轴、底色、文字同步，键盘、精确输入、吸附和快捷按钮均可用。",
+        "弧图直接操作，投影、光晕和刻度对齐。关闭吸附点 18 时须为 18:00。数字只滚变化位，反向不排队，降动效静态显示。核对近端光点和键盘焦点不被截断，静止时无持续动画。",
+        "三个快捷项显示目标时刻，超界禁用。重复开关弹层、纵向滚动、异常丢失捕获、强制颜色和同屏多实例不串值。分别交付 07:15、13:30、18:00、19:00 与原型同状态的真实控件对照。",
+        "首末分钟不跨日，取消手势不误提交，DST、时区变化与只读沿用现有约束。保存后重开核对分钟。",
+        "依[验收矩阵](../verification.md) T、U 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md",
+        "sha256": "4af39b4e6dbcad58285734ad37773f5ef1ae14b3d181a4f1a4f7c640ea7c0847",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/13-time-arc.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+        "ancestorOfE179": true,
+        "evidence": "#473 unit24/24+4/4，Web真实手势断言495红，原生第13步超时，只1/6原图；非全过。",
+        "officialHistorical": [
+          {
+            "run": 51713427666,
+            "product": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+            "status": "unit pass; two original actual journeys fail/incomplete",
+            "url": "https://github.com/NAMEWTA/huhu/actions/runs/51713427666"
+          }
+        ],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#578 old e212真实1736预期红/42清理5，new fe0c真Electron42原步骤+10细节+layout、Web9+6原图全合格。两ordinary24+4出口1未计。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-578/original-native-web-and-unit-receipt-boundary.json",
+          "sha256": "66610ad5ffb83d18f433b5cacce752cedc2634c48e17919fa362b82e7d0deaa5",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-578/original-native-web-and-unit-receipt-boundary.json",
+          "product": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+          "productAncestorOfE179": false,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "frozen fe0c 24+4准确记者待独立普通最短复验，最终同SHA原四时段吸附/强色/DST/键盘及实际像素回读；不重复刚过的旧新两native。",
+      "shortestNext": "已冻结B13 ordinary-only reporter R1，原24+4无需GUI/build；后续终版同样native入口。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "packages/ui/test/date-fields.test.tsx",
+          "gitBlob": "615bcec2e4ff69e4fbaff4771047a7398a20df53"
+        },
+        {
+          "path": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "gitBlob": "d4639f2292b08ea1a2ec1954f8f85ecc809b0dcd"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "a38eb273c29f4378d2ac3bb7a0fae68cc1ceb9df5d15e28b7702e44bad03bf7f",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b13-578-ordinary-reporter-acceptance",
+          "receiptLabel": "binding-reviewed.json"
+        },
+        {
+          "sha256": "9c1cb484219cc9a53be604550e6d422f063cfd2ee042d9671ebebc3b2863aaf8",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b13-578-ordinary-reporter-acceptance",
+          "receiptLabel": "final-reviewed-receipt.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B14",
+      "status": "prepared",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md",
+        "sha256": "0ba1da47613dbec7d3cd04db33b7e93a0b610ca2430690cac60a3767ad0e1662",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md"
+      },
+      "originalAcceptance": [
+        "四页来回切换，宽屏两卡利用全宽且第三块跨列，窄屏单列，焦点和长中文不截断。核对统计口径、预览和待处理列表。",
+        "重建、取消、清除确认、失败重试、导入拒同名、导出与提示开关重开回读。滚动只在预期区域。",
+        "依[验收矩阵](../verification.md) U、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md",
+        "sha256": "2761623575574602804445842831cd73149103a0c6fcda610b7d2be5031afbfd",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/14-storage-layout.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "旧四tab已存在；storage.css:190–193明确宽三列，缺新宽窄布局、精确新spec文件。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#487 5ebc8c50原真实Electron四页1600→390→1600布局1/1（当前test blob相同）；#539 17/17 index-health历史，#538双宿包owner三文件2+6+2均过（非原生打包）。新StoragePage owner接SettingsDataContext, 普通4+原2和真业务新1待宿。",
+      "evidenceRefs": [
+        {
+          "revision": "6605bea89fe9cb8077099cb308ce518dfd486424",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json",
+          "sha256": "940e72f83ab1ffd1e074f183bf39baaaba97a08b87d8a3946a635129ee440e2e",
+          "url": "https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json",
+          "product": "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-539/original-and-diagnostic-watcher.json",
+          "sha256": "39b85dbe016356f938c0933f062dc80e008f02cb38d125d559276ce190c352bc",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-539/original-and-diagnostic-watcher.json",
+          "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        },
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "sha256": "267700c6311bbb3dc846598565d8a3c1e818cd437f8aa745ce665f20d033ba5a",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-538/a22-failures-two-host-custody.json",
+          "product": "d2587ffca29931eb4422023fdd251f592713502c",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "真四页宽窄、统计口径/重建取消/重名拒导/导出以及提示开关再开；新owner写权限、失败重试、新库旧回执不污染；跨进程读回独立。",
+      "shortestNext": "已保新 `storage-behavior.spec.ts` 1、普通 storage-layout 4、storage-package-progress原2；原 `storage-layout.spec.ts:49` 几何1勿提前重复，同最终SHA再验，跨进程独立。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/storage-layout.spec.ts",
+          "gitBlob": "1d46589990a0ccbcb4a07b16ace1d7a06b0d0648"
+        },
+        {
+          "path": "tests/e2e/workflows/ux-system-settings.spec.ts",
+          "gitBlob": "cba77d06a5f7655397cd071b8d90375ba041a550"
+        }
+      ],
+      "candidateCustody": [
+        {
+          "sha256": "b4546baa45968c89f373992417a69988c7ef2aff2caa5164ef553cecce0bff13",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b14-settings-owner-and-behavior-e17992fa-acceptance",
+          "receiptLabel": "coverage-matrix.md"
+        },
+        {
+          "sha256": "60978732ca095e23676d1b94ba86f94a805606cd144fdea36f0144747a241bfc",
+          "type": "independent candidate custody checksum; not a public durable location or host acceptance",
+          "candidateId": "b14-settings-owner-and-behavior-e17992fa-acceptance",
+          "receiptLabel": "binding.json"
+        }
+      ],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    },
+    {
+      "ticket": "B15",
+      "status": "qualified-slice",
+      "sameFinalSHAQualified": false,
+      "ticketSpec": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md",
+        "sha256": "3ed380015f8f91c25dd04acd857edff780c21e27cb279bfec552a69f69279a54",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md"
+      },
+      "originalAcceptance": [
+        "焦点环不碰按钮，窄屏可滚到末项，复制条件未改。标题与尺寸可分别修改，移除后取消整板恢复，保存后重开状态正确。",
+        "空看板、失权、同名实例、修订冲突和关窗都由原事务结算。移除卡片不删除业务对象。",
+        "依[验收矩阵](../verification.md) U、P 组核对真实入口，保留首个失败、最终回读、授权与副作用差异。更新受影响的文档、索引、示例和测试，删除被替换实现。"
+      ],
+      "legacyEvidenceReport": {
+        "revision": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+        "path": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md",
+        "sha256": "0590deaaf4eb3a3463bc0d00838ce40ea121350c41e9f916fee8c94e2c9c5dd7",
+        "url": "https://github.com/NAMEWTA/huhu/blob/e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/evidences/15-card-settings.md"
+      },
+      "previousMatrix": {
+        "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+        "ancestorOfE179": true,
+        "evidence": "Dashboard.tsx:485–552已有效事务但动作同一row、无目标分层与窄屏证据；package原 spec须显式独立模式。",
+        "officialHistorical": [],
+        "scope": "old matrix observation, not independently certified current"
+      },
+      "observedScope": "#544真独立桌面+Web整板撤销/分区1/1，历史#526后进步；原A23包Dashboard两条+新第三选登记严格。",
+      "evidenceRefs": [
+        {
+          "revision": "05a0eee5b9910e664a995b01f089e3100a2648a4",
+          "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "sha256": "865e87ca58254bb72490628941d5c8f63998163be5cd55ac5ef832341c2e11a9",
+          "url": "https://github.com/NAMEWTA/huhu/blob/05a0eee5b9910e664a995b01f089e3100a2648a4/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json",
+          "product": "2e132a5fe3b8d0ee343194731cb1382c7f7905dc",
+          "productAncestorOfE179": true,
+          "meaning": "fixed historical scope; not final acceptance"
+        }
+      ],
+      "unmetScope": "0卡/权限/同名实例/修订冲突/关闭结算，独立标题和尺寸/窄屏可滚末项、真实装后持久，卡片删除不删业务对象。",
+      "shortestNext": "原b15-dashboard-card-settings与dashboard-draft，packaged dashboard-appearance-package三条同最终产物。",
+      "existingTrackedEntrypoints": [
+        {
+          "path": "tests/e2e/workflows/b15-dashboard-card-settings.spec.ts",
+          "gitBlob": "9076a143be4aa5db909a9a61abff8d8a9da3e3a9"
+        },
+        {
+          "path": "tests/e2e/workflows/dashboard-appearance-package.spec.ts",
+          "gitBlob": "5ced41564c1df18efed8ccdca7f880501c0db6a3"
+        },
+        {
+          "path": "packages/workbench/test/dashboard-draft.test.tsx",
+          "gitBlob": "c21349327d7535e9253e38e1896178db8fc5bbd3"
+        }
+      ],
+      "candidateCustody": [],
+      "finalSameSHARequired": "all original acceptance items, including original host requirements; source-only/statical or historical qualification never replaces A24 final",
+      "currentDevelopmentSource": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+      "notFoundIsNotProvenAbsent": true
+    }
+  ],
+  "revision": 2,
+  "supersedesAuditSHA256": "ebd7dbeee1a81030d44060830ae3c2199a62b93ad4d506e65a187617b8946e1c",
+  "originalCandidateReferencesSanitized": true
+}
