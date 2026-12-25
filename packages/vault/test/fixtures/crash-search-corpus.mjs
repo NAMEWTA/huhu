@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Vault, VaultIndex } from "../../src/index.ts";
 
 const [root, phase] = process.argv.slice(2);
-if (!root || !["before", "after"].includes(phase)) throw new Error("invalid synthetic crash fixture arguments");
+if (!root || (phase !== "before" && phase !== "after")) throw new Error("invalid synthetic crash fixture arguments");
 assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const index = new VaultIndex(vault.root, vault.files);
@@ -16,6 +16,10 @@ if (!(await index.build()) || index.searchIncomplete || index.searchCacheFailure
 writeFileSync(path.join(root, "a.md"), "editedcrash ordinary text\n", { flush: true });
 writeFileSync(path.join(root, "c.md"), "addedcrash ordinary text\n", { flush: true });
 const original = DatabaseSync.prototype.exec;
+/**
+ * @this {DatabaseSync}
+ * @param {string} sql
+ */
 DatabaseSync.prototype.exec = function (sql) {
   if (
     sql === "COMMIT" &&
@@ -23,9 +27,18 @@ DatabaseSync.prototype.exec = function (sql) {
     this.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='corpus'").get()
   ) {
     const find = this.prepare("SELECT terms FROM corpus WHERE path=?");
-    const a = JSON.parse(find.get("a.md")?.terms ?? "null");
-    const c = JSON.parse(find.get("c.md")?.terms ?? "null");
-    if (!Array.isArray(a) || !Array.isArray(c) || !a[1]?.includes("editedcrash") || !c[1]?.includes("addedcrash"))
+    const aTerms = find.get("a.md")?.terms;
+    const cTerms = find.get("c.md")?.terms;
+    if (typeof aTerms !== "string" || typeof cTerms !== "string")
+      throw new Error("did not reach actual corpus transaction containing both ordinary paths");
+    /** @type {unknown} */
+    const a = JSON.parse(aTerms);
+    /** @type {unknown} */
+    const c = JSON.parse(cTerms);
+    if (
+      !Array.isArray(a) || !Array.isArray(c) || typeof a[1] !== "string" || typeof c[1] !== "string" ||
+      !a[1].includes("editedcrash") || !c[1].includes("addedcrash")
+    )
       throw new Error("did not reach actual corpus transaction containing both ordinary paths");
     if (phase === "after") {
       original.call(this, sql);

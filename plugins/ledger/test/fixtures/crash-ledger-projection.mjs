@@ -4,7 +4,7 @@ import { ledgerEngine } from "../fixture.ts";
 import { bookPath, stateSchema } from "../../src/engine/store.ts";
 
 const [root, bookId, phase] = process.argv.slice(2);
-if (!root || !bookId || !["before", "after"].includes(phase))
+if (!root || !bookId || (phase !== "before" && phase !== "after"))
   throw new Error("invalid synthetic ledger crash arguments");
 assertSyntheticCrashRoot(root);
 const engine = await ledgerEngine(root, false, undefined, { zone: () => "UTC" });
@@ -18,6 +18,10 @@ const source = engine.vault.files.read(bookPath(bookId));
 if (!source || stateSchema.parse(JSON.parse(source.bytes.toString("utf8"))).book.name !== "Crash recovered book")
   throw new Error("the actual authoritative book write was not confirmed");
 const original = DatabaseSync.prototype.exec;
+/**
+ * @this {DatabaseSync}
+ * @param {string} sql
+ */
 DatabaseSync.prototype.exec = function (sql) {
   if (
     sql === "COMMIT" &&
@@ -27,7 +31,7 @@ DatabaseSync.prototype.exec = function (sql) {
     const row = this.prepare(
       "SELECT payload FROM aggregates WHERE bookId=? AND sourceVersion=? AND query='accounts'",
     ).get(bookId, source.version);
-    if (!row?.payload || JSON.parse(row.payload).book?.name !== "Crash recovered book")
+    if (typeof row?.payload !== "string" || !row.payload || JSON.parse(row.payload).book?.name !== "Crash recovered book")
       throw new Error("did not reach the actual derived accounts transaction for the confirmed source version");
     if (phase === "after") {
       original.call(this, sql);
