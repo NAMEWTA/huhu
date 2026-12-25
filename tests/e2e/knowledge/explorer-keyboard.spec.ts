@@ -442,7 +442,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 720);
       const fixture = { writes: [] as string[], reveals: [] as string[], deny: false };
       (clipboard as typeof clipboard & { b09Fixture: typeof fixture }).b09Fixture = fixture;
-      clipboard.writeText = (text: string) => {
+      clipboard.writeText = async (text: string) => {
         if (fixture.deny) throw new Error("fixture denied");
         fixture.writes.push(text);
       };
@@ -507,6 +507,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
           __huhuB09MiddleSelection?: {
             finish: () => unknown;
             finishTimeline: () => unknown;
+            finishWindowIdentity: () => unknown;
             cleanup: () => void;
           };
         };
@@ -521,7 +522,7 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
           const i = paths.findIndex((candidate, index) =>
             index === 0 ? p === candidate || p === candidate + "/" : p === candidate,
           );
-          return i < 0 ? "other" : labels[i];
+          return labels[i] ?? "other";
         };
         const bounded = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(10000000, Math.round(n))) : null);
         const read = () => {
@@ -640,6 +641,119 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
           };
         };
         const timelineBefore = timelineState(true);
+        // Additional read-only evidence for a physical window/row handoff. Inline
+        // projection values are what the renderer committed, not measured geometry
+        // or an inferred virtual range. Never force layout or change the gesture.
+        const capturedList = capturedShadow?.querySelector<HTMLElement>("[data-file-tree-virtualized-list]") ?? null;
+        const initialMiddle = Array.from(capturedList?.querySelectorAll<HTMLElement>("[data-item-path]") ?? []).find(
+          (row) => classify(row) === "middle" && row.dataset.itemParked !== "true",
+        );
+        const px = (value: string | undefined) => {
+          if (!value || !/^-?\d+(?:\.\d+)?px$/.test(value)) return null;
+          const number = Math.round(Number(value.slice(0, -2)));
+          return Number.isSafeInteger(number) && Math.abs(number) <= 10000000 ? number : null;
+        };
+        const fileRow = (node: EventTarget | null | undefined) =>
+          node instanceof HTMLElement ? (node.closest<HTMLElement>("[data-item-path]") ?? undefined) : undefined;
+        const syntheticOrdinal = (row: HTMLElement) => {
+          const match = /^B09-选-(\d{3})\.md$/.exec(row.dataset.itemPath ?? "");
+          const number = match ? Number(match[1]) : -1;
+          return number >= 0 && number < 165 ? number : null;
+        };
+        const windowIdentity = () => {
+          const root =
+            capturedShadow?.host.isConnected && treeRoot()?.contains(capturedShadow.host) ? capturedShadow : null;
+          const viewport = root?.querySelector<HTMLElement>("[data-file-tree-virtualized-scroll]") ?? null;
+          const list = viewport?.querySelector<HTMLElement>("[data-file-tree-virtualized-list]") ?? null;
+          const flow = list?.querySelector<HTMLElement>("[data-file-tree-virtualized-sticky]") ?? null;
+          const offset = list?.querySelector<HTMLElement>("[data-file-tree-virtualized-sticky-offset]") ?? null;
+          const tree = root?.querySelector<HTMLElement>("[data-file-tree-virtualized-root]") ?? null;
+          const rows = Array.from(flow?.querySelectorAll<HTMLElement>("[data-item-path]") ?? []).filter(
+            (row) => row.dataset.itemParked !== "true",
+          );
+          const ordinals = rows.map(syntheticOrdinal).filter((number): number is number => number !== null);
+          const middle = rows.find((row) => classify(row) === "middle");
+          return {
+            sameViewport: Boolean(viewport && viewport === capturedViewport && root === capturedShadow),
+            sameList: Boolean(list && list === capturedList),
+            scrollTop: viewport ? bounded(viewport.scrollTop) : null,
+            offsetHeight: px(offset?.style.height),
+            windowHeight: px(flow?.style.height),
+            stickyTop: px(flow?.style.top),
+            stickyBottom: px(flow?.style.bottom),
+            firstOrdinal: ordinals[0] ?? null,
+            lastOrdinal: ordinals.at(-1) ?? null,
+            flowCount: ordinals.length,
+            initialMiddleConnected: Boolean(initialMiddle?.isConnected),
+            middleSameInitial: middle && initialMiddle ? middle === initialMiddle : null,
+            listScrolling: list ? list.hasAttribute("data-is-scrolling") : null,
+            rootScrolling: tree ? tree.hasAttribute("data-is-scrolling") : null,
+            active: classify(fileRow(root?.activeElement)),
+            middleSelected: middle ? middle.dataset.itemSelected === "true" : null,
+          };
+        };
+        const windowBefore = windowIdentity();
+        const windowEvents: Array<{
+          event: string;
+          target: ReturnType<typeof classify>;
+          related: ReturnType<typeof classify>;
+          sameAsPointerDown: boolean | null;
+          state: ReturnType<typeof windowIdentity>;
+        }> = [];
+        let windowOverflow = false;
+        let downSeen = false;
+        let downRow: HTMLElement | undefined;
+        const recordWindow = (event: string, row?: HTMLElement, related?: HTMLElement, state = windowIdentity()) => {
+          if (event === "pointerdown" && !downSeen) {
+            downSeen = true;
+            downRow = row;
+          }
+          if (windowEvents.length >= 32) {
+            windowOverflow = true;
+            return;
+          }
+          windowEvents.push({
+            event,
+            target: classify(row),
+            related: classify(related),
+            sameAsPointerDown: downSeen && downRow && row ? downRow === row : null,
+            state,
+          });
+        };
+        const onShadowFocus = (event: Event) => {
+          if (!(event instanceof FocusEvent)) return;
+          recordWindow(
+            event.type === "focusin" ? "shadow-focusin" : "shadow-focusout",
+            fileRow(event.target),
+            fileRow(event.relatedTarget),
+          );
+        };
+        // Mutation delivery is asynchronous. A "projection-delivery" entry
+        // records the first observed new committed window signature; it is
+        // not a synthetic timestamp or proof of the exact commit instant.
+        const projectionSignature = (state: ReturnType<typeof windowIdentity>) =>
+          JSON.stringify([
+            state.sameViewport,
+            state.sameList,
+            state.offsetHeight,
+            state.windowHeight,
+            state.stickyTop,
+            state.stickyBottom,
+            state.firstOrdinal,
+            state.lastOrdinal,
+            state.flowCount,
+            state.initialMiddleConnected,
+            state.middleSameInitial,
+          ]);
+        let priorProjection = projectionSignature(windowBefore);
+        const projectionObserver = new MutationObserver(() => {
+          const state = windowIdentity();
+          const signature = projectionSignature(state);
+          if (signature !== priorProjection) {
+            priorProjection = signature;
+            recordWindow("projection-delivery", undefined, undefined, state);
+          }
+        });
         const timeline: Array<{
           event: (typeof timelineTypes)[number] | "scroll";
           target: ReturnType<typeof classify>;
@@ -661,16 +775,42 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
             .find((node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-item-path"));
           timeline.push({ event: label, target: classify(row), state: timelineState() });
         };
+        const onWindowPointer = (event: Event) => {
+          if (!event.composedPath().includes(treeRoot() as Element)) return;
+          const row = event
+            .composedPath()
+            .find((node): node is HTMLElement => node instanceof HTMLElement && node.hasAttribute("data-item-path"));
+          recordWindow(event.type, row);
+        };
+        const onWindowScroll = (event: Event) => {
+          if (event.target === capturedViewport) recordWindow("scroll");
+        };
         const cleanup = () => {
           for (const type of types) document.removeEventListener(type, onEvent, true);
+          for (const type of types) document.removeEventListener(type, onWindowPointer, true);
+          capturedViewport?.removeEventListener("scroll", onWindowScroll);
           for (const type of timelineTypes) document.removeEventListener(type, recordTimeline, true);
           capturedViewport?.removeEventListener("scroll", recordTimeline);
+          capturedShadow?.removeEventListener("focusin", onShadowFocus, true);
+          capturedShadow?.removeEventListener("focusout", onShadowFocus, true);
+          projectionObserver.disconnect();
           delete captureWindow.__huhuB09MiddleSelection;
         };
         for (const type of types) document.addEventListener(type, onEvent, { capture: true, passive: true });
         for (const type of timelineTypes)
           document.addEventListener(type, recordTimeline, { capture: true, passive: true });
         capturedViewport?.addEventListener("scroll", recordTimeline, { passive: true });
+        capturedShadow?.addEventListener("focusin", onShadowFocus, { capture: true, passive: true });
+        capturedShadow?.addEventListener("focusout", onShadowFocus, { capture: true, passive: true });
+        if (capturedShadow)
+          projectionObserver.observe(capturedShadow, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["style", "data-item-path", "data-item-parked"],
+          });
+        for (const type of types) document.addEventListener(type, onWindowPointer, { capture: true, passive: true });
+        capturedViewport?.addEventListener("scroll", onWindowScroll, { passive: true });
         captureWindow.__huhuB09MiddleSelection = {
           finish: () => ({ protocol: 1, phase: "middle-modifier-selection", before, after: read(), events, overflow }),
           finishTimeline: () => ({
@@ -680,6 +820,14 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
             after: timelineState(true),
             events: timeline,
             overflow: timelineOverflow,
+          }),
+          finishWindowIdentity: () => ({
+            protocol: 1,
+            phase: "middle-window-identity",
+            before: windowBefore,
+            after: windowIdentity(),
+            events: windowEvents,
+            overflow: windowOverflow,
           }),
           cleanup,
         };
@@ -721,6 +869,20 @@ test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区�
       } catch {
         /* optional bounded timing evidence must never change the real outcome */
       } finally {
+        try {
+          const identity = await page.evaluate(() =>
+            (
+              window as Window & { __huhuB09MiddleSelection?: { finishWindowIdentity: () => unknown } }
+            ).__huhuB09MiddleSelection?.finishWindowIdentity(),
+          );
+          if (identity)
+            await test.info().attach("B09-middle-window-identity", {
+              contentType: "application/json",
+              body: Buffer.from(JSON.stringify(identity)),
+            });
+        } catch {
+          /* independent optional observation, not an assertion */
+        }
         await page
           .evaluate(() =>
             (
@@ -813,7 +975,7 @@ test("B06 根技能目录与普通文本可复制实际授权父子选区，移�
     await app.evaluate(({ clipboard }) => {
       const fixture = { writes: [] as string[] };
       (clipboard as typeof clipboard & { b06Fixture: typeof fixture }).b06Fixture = fixture;
-      clipboard.writeText = (text: string) => {
+      clipboard.writeText = async (text: string) => {
         fixture.writes.push(text);
       };
     });
@@ -862,6 +1024,175 @@ test("B06 根技能目录与普通文本可复制实际授权父子选区，移�
     await expect(page.getByText("路径未复制，请确认选区及剪贴板权限后重试。", { exact: true })).toBeVisible();
     expect(await read()).toEqual([relative, absolute]);
     expect(readFileSync(path.join(vault, folder, "已移走.md"), "utf8")).toBe("合成技能原文");
+  } finally {
+    await close();
+  }
+});
+
+test("B09 配对诊断：已稳定可命中的真实中段控制键点击与五项路径复制", async () => {
+  test.setTimeout(120_000);
+  const { app, page, vault, close } = await openOwnedApp();
+  try {
+    const directory = "B09-父目录";
+    mkdirSync(path.join(vault, directory));
+    writeFileSync(path.join(vault, directory, "子.md"), "合成子文件");
+    // A viewport-size-dependent overscan can render all 45 old fixture rows.
+    // Keep the five logical selections, but force genuinely disjoint windows.
+    const syntheticCount = 165;
+    const nameAt = (index: number) => `B09-选-${String(index).padStart(3, "0")}.md`;
+    for (let i = 0; i < syntheticCount; i++) writeFileSync(path.join(vault, nameAt(i)), "合成正文");
+    await app.evaluate(({ BrowserWindow, clipboard, shell }) => {
+      BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 720);
+      const fixture = { writes: [] as string[], reveals: [] as string[], deny: false };
+      (clipboard as typeof clipboard & { b09Fixture: typeof fixture }).b09Fixture = fixture;
+      clipboard.writeText = async (text: string) => {
+        if (fixture.deny) throw new Error("fixture denied");
+        fixture.writes.push(text);
+      };
+      shell.showItemInFolder = (target: string) => {
+        fixture.reveals.push(target);
+      };
+    });
+    await stubRendererCopy(page);
+    const read = async () => {
+      const native = await app.evaluate(
+        ({ clipboard }) =>
+          (clipboard as typeof clipboard & { b09Fixture: { writes: string[]; reveals: string[]; deny: boolean } })
+            .b09Fixture,
+      );
+      const web = await page.evaluate(() => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes);
+      return { writes: [...native.writes, ...web], reveals: native.reveals };
+    };
+    await openTree(page);
+    await treeSettled(page);
+    const tree = page.getByTestId("notes-resource-tree");
+    const scroll = tree.locator("[data-file-tree-virtualized-scroll]");
+    const folder = treeFolder(page, directory);
+    await folder.click();
+    const child = treeItem(page, "子.md");
+    await expect(child).toBeVisible();
+    // The real lazy child listing does not discard its selected folder.
+    await expect(folder).toHaveAttribute("data-item-selected", "true");
+    await child.click({ modifiers: ["ControlOrMeta"] });
+    await expect(folder).toHaveAttribute("data-item-selected", "true");
+    await expect(child).toHaveAttribute("data-item-selected", "true");
+    const reach = async (target: Locator, delta: number) => {
+      for (let i = 0; i < 40 && !(await target.isVisible()); i++) {
+        await scroll.hover();
+        const before = await scroll.evaluate((el) => el.scrollTop);
+        await page.mouse.wheel(0, delta);
+        await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).not.toBe(before);
+      }
+      await expect(target).toBeVisible();
+      await target.scrollIntoViewIfNeeded();
+      await expect(target).toBeInViewport({ ratio: 1 });
+    };
+    const last = treeItem(page, nameAt(syntheticCount - 1));
+    await reach(last, 310);
+    await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => tree.locator('[data-item-path^="B09-选-"]').count()).toBeLessThan(syntheticCount);
+    // The pinned tree keeps exactly its focused item parked outside the virtual flow.
+    // Parked focus is not a mounted result in the new scroll window.
+    await expect(child.and(tree.locator(':not([data-item-parked="true"][data-item-focused="true"])'))).toHaveCount(0);
+    await last.click({ modifiers: ["ControlOrMeta"] });
+    await expect(last).toHaveAttribute("data-item-selected", "true");
+    await expect(child).toHaveCount(0); // after focus handoff even the parked physical row is gone
+    const middle = treeItem(page, nameAt(82));
+    await reach(middle, -280);
+    type Hit = { x: number; y: number; scrollTop: number };
+    let stableHitObserved = false;
+    let mouseGestureIssued = false;
+    let middleSelected = false;
+    let scrollUnchanged = false;
+    let fiveCopied = false;
+    // Distinct fixture/control, not the original case. No fixed delay, automatic
+    // retry of the click, editor injection, or replacement of native selection.
+    // The condition is a genuinely hittable row in a committed, non-scrolling
+    // window; the one raw physical mouse gesture avoids locator action scrolling.
+    const hit = () =>
+      tree.evaluate((container, expected): Hit | null => {
+        const root =
+          Array.from(container.querySelectorAll("*"))
+            .map((element) => element.shadowRoot)
+            .find((candidate) => candidate?.querySelector("[data-file-tree-virtualized-scroll]")) ?? null;
+        if (!root) return null;
+        const matches = Array.from(root.querySelectorAll<HTMLElement>("[data-item-path]")).filter(
+          (row) => row.dataset.itemPath === expected && row.dataset.itemParked !== "true",
+        );
+        const element = matches.length === 1 ? matches[0] : null;
+        if (!element?.isConnected) return null;
+        const viewport = root.querySelector<HTMLElement>("[data-file-tree-virtualized-scroll]");
+        const list = root.querySelector<HTMLElement>("[data-file-tree-virtualized-list]");
+        const treeRoot = root.querySelector<HTMLElement>("[data-file-tree-virtualized-root]");
+        if (!viewport || !list || !treeRoot || !list.contains(element)) return null;
+        if (list.hasAttribute("data-is-scrolling") || treeRoot.hasAttribute("data-is-scrolling")) return null;
+        const b = element.getBoundingClientRect();
+        const v = viewport.getBoundingClientRect();
+        if (
+          b.width <= 0 ||
+          b.height <= 0 ||
+          b.left < v.left ||
+          b.right > v.right ||
+          b.top < v.top ||
+          b.bottom > v.bottom
+        )
+          return null;
+        const x = b.left + b.width / 2;
+        const y = b.top + b.height / 2;
+        const actual = root.elementFromPoint(x, y);
+        if (!actual || actual.closest("[data-item-path]") !== element || document.elementFromPoint(x, y) !== root.host)
+          return null;
+        return { x, y, scrollTop: viewport.scrollTop };
+      }, nameAt(82));
+    try {
+      // Stable readiness is bounded and only observed. Then read the coordinates
+      // once more; if ownership changes, this distinct control fails, no retry click.
+      await expect.poll(async () => Boolean(await hit()), { timeout: 5_000 }).toBe(true);
+      const point = await hit();
+      expect(point).not.toBeNull();
+      if (!point) throw new Error("B09 stable hit was lost");
+      stableHitObserved = true;
+      const modifier = process.platform === "darwin" ? "Meta" : "Control";
+      await page.keyboard.down(modifier);
+      try {
+        mouseGestureIssued = true;
+        await page.mouse.click(point.x, point.y);
+      } finally {
+        await page.keyboard.up(modifier);
+      }
+      await expect(middle).toHaveAttribute("data-item-selected", "true");
+      middleSelected = true;
+      await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBe(point.scrollTop);
+      scrollUnchanged = true;
+      const first = treeItem(page, nameAt(0));
+      await reach(first, -280);
+      await first.click({ modifiers: ["ControlOrMeta"] });
+      await expect(first).toHaveAttribute("data-item-selected", "true");
+      await expect(last).toHaveCount(0);
+      const selected = [directory, directory + "/子.md", nameAt(0), nameAt(82), nameAt(syntheticCount - 1)];
+      await copyTreePath(page, first, "相对路径");
+      await expect.poll(read).toEqual({ writes: [selected.join("\n")], reveals: [] });
+      await expect(page.getByText("已复制 5 项相对路径", { exact: true })).toBeVisible();
+      fiveCopied = true;
+    } finally {
+      try {
+        await test.info().attach("B09-stable-hit-control", {
+          contentType: "application/json",
+          body: Buffer.from(
+            JSON.stringify({
+              protocol: 1,
+              stableHitObserved,
+              mouseGestureIssued,
+              middleSelected,
+              scrollUnchanged,
+              fiveCopied,
+            }),
+          ),
+        });
+      } catch {
+        /* independent optional observation, not an assertion */
+      }
+    }
   } finally {
     await close();
   }
