@@ -8,6 +8,7 @@ import {
   type SyncScopeSelection,
 } from "../../shared/sync-scope.js";
 import { ScopeSendConfirmation, ScopeSendReceipt } from "../../shared/sync-scope-confirmation.js";
+import { SyncScopeReceive } from "./SyncScopeReceive.js";
 
 const options = [
   ["includeLedgerRecords", "账本正文"],
@@ -30,6 +31,7 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
   const confirmationRef = useRef<ScopeSendConfirmation | null>(null);
   const [receipt, setReceipt] = useState<ScopeSendReceipt | null>(null);
   const [receiptReady, setReceiptReady] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const receiptRequest = useRef<AbortController | null>(null);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
@@ -231,6 +233,8 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
     }
   }
 
+  if (receiveOpen) return <SyncScopeReceive writable={writable} onBack={() => setReceiveOpen(false)} onClose={onCancel} />;
+
   return (
     <section className="hu-sync-scope-draft" data-testid="sync-scope-draft" aria-label="显式同步范围">
       <h2>显式同步范围预览</h2>
@@ -249,7 +253,11 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
         </div>
       ) : null}
       {sending ? <p role="status">已确认发送，正在核对专用远端结果；不会重复发出。</p> : null}
-      {!receiptReady && !sending ? <p role="status">正在核对本机原回执，当前不可发送。</p> : null}
+      {!receiptReady && !sending ? <Button data-testid="sync-scope-refresh-receipt" onClick={() => void refreshReceipt()}>核对本机原回执（当前不可发送）</Button> : null}
+      <Button data-testid="sync-scope-receive-open" disabled={sending || pending || !!confirmation} onClick={() => {
+        cancelRequest(); cancelApproval(); setConfirmation(null); setPreview(null);
+        setSelection({ ...DEFAULT_SYNC_SCOPE }); setReceiveOpen(true);
+      }}>收取已明确发送的资料</Button>
 
       <fieldset>
         <legend>候选扩展范围（默认均不纳入）</legend>
@@ -340,7 +348,7 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
           </ul>
           <p>原默认同步范围和普通 Git 暂存区均不随此次发送。专用 ref 不是远端访问控制；远端现有权限决定谁能读取。
             取消、后续删除或取消勾选不能撤回已发送的历史和其他副本。本机的 MCP 命令、秘密和授权不随声明发送，换机需要重新授权。
-            当前只支持经明确确认发送快照，收取及导入到其他资料库尚未接入。</p>
+            可另行显式收取快照并恢复为新账本；孤立凭证自动关联尚未接入，MCP须在本机重新配置授权。</p>
           <Button data-testid="sync-scope-confirm-send" type="button"
             disabled={!writable || sending || !receiptReady || receipt?.phase === "unknown"} onClick={() => void send()}>
             确认发送上述资料到专用 ref
