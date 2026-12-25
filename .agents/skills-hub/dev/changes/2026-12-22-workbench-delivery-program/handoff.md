@@ -570,3 +570,9 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 ## 2026-12-26 · A23 原严格根编译首次零诊断，完整命令推进到第四补充项目
 
 [#575 原始分界](evidence/ci-575/strict-root-and-stock-typecheck.json)：59cc836d 在同锁 TS 5.9.3、4 GiB、无新增编译参数下 33.14 秒退出 0，原七条诊断归零。真正执行整仓 pnpm typecheck 后，三条匿名 vendor 命令已结束；21 个补充项目中的根、Automations engine/UI 已结束，第四个 HomeCLI engine 退出 2，518 条诊断全部在四个独立 CJS helper（Pi 147、Codex 135、AGY 119、Claude 117），无堆耗尽证据，后续项目及最终工作区整体未运行。三个独立运行组的 8＋1＋1 个真实用例全部 passed、零跳过和未处理错误；其中 editor-lint 组即使进程返回 0，原专用结构报告仍判 incomplete，不将其改记为组资格通过。开发线/同 SHA 全票与发行未动。
+
+## 2026-12-26 · A04 两宿分界、A12 锁定格式与 B13 原生/网页视觉
+
+- [A04 #576](evidence/ci-576/mail-two-hosts-and-source-scope.json)：Windows/Linux 在同源均发现 9 个格式文件和 1 个 lint 规则，vendor 类型通过；原根编译返回 134，独立监督正常收尾，未取得足以归因堆耗尽的日志。211 个普通与 26 个原生范围皆未实际执行。后续源修正不计作此轮绿。
+- [A12 #577](evidence/ci-577/actual-formatter-and-original-parents.json)：锁定工具只重排 1 个测试文件；两文件格式复检、幂等及 AST、注释、emit AST/字节均相等。knowledge-access.ts 无字节变化。保留旧实现与新实现的真实双父，另合入受监控 watcher 源作下轮候选；此轮无新性能分数。
+- [B13 #578](evidence/ci-578/original-native-web-and-unit-receipt-boundary.json)：旧 Electron 在原物理前置检查后于 1736 行按预期失败，42 号关窗中的 5 个清理步骤完整。相同测试源的新候选真实 Electron 原 42 步、额外 10 个归属细节及新增布局检查通过；Web 原 9 阶段、四时段指针和双端保存回读通过，六张合成图完整。强色模式五个标签及指定截图诊断通过，而非所有环境的无障碍认定。两组普通进程仍退出 1，缺完整真实结构报告，28 项不计通过；专用报告器仍硬绑陈旧产品而排斥实跑 SHA。保留真实界线，不把新 GUI 的绿当整票完成。原始两份 ZIP 的固定提交为 467f71afb5efdc91022e128e1b9c398b54e3e41a；活跃 Change 不携带临时原档，远端 main 在删除最后分支前须覆盖该提交。

@@ -1,0 +1,431 @@
+{
+  "run": 51831496145,
+  "qa": "e3d63eb06c10f37eaa97a41cf4693b1b5299bb90",
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51831496145",
+  "status": "failure",
+  "hosts": [
+    {
+      "platform": "win32",
+      "archive": "official-17865414397.zip",
+      "bytes": 35308,
+      "sha256": "276d3fa36aa78d85fdf20ef601df32758325f8cf0bd6f345973e4af368d0b593",
+      "rootExit": 134,
+      "drained": true,
+      "samples": 19,
+      "minAvailableGiB": 8.333061218261719,
+      "visibleOomUnchanged": true,
+      "diskQualifiedAll": true,
+      "failedFormat": [
+        "plugins/mail/src/engine/message-cache-mutations.ts",
+        "plugins/mail/src/engine/message-cache-readers.ts",
+        "plugins/mail/src/engine/message-cache-store.ts",
+        "plugins/mail/src/engine/message-cache.ts",
+        "plugins/mail/test/message-cache-owners.test.ts",
+        "plugins/mail/test/restartable-lifecycle.test.ts",
+        "tests/e2e/helpers/launch.ts",
+        "tests/e2e/helpers/owned-restartable-fixture.ts",
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+      ],
+      "lint": [
+        "eslint(no-unsafe-finally)"
+      ],
+      "actualOrdinary": 0,
+      "actualNative": 0,
+      "source": "becd74889d982b352d3683c7f5b945daa61f6c99",
+      "tree": "84a2c816ce2e3390ed0fecc5cf55be64c8615545",
+      "stages": [
+        {
+          "name": "create-product",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "pnpm-version",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "pnpm-store",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "frozen-install",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "vitest-version",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "format",
+          "status": "failed",
+          "exit": {
+            "code": 1,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 1,
+            "rootExitCode": 1,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "lint",
+          "status": "failed",
+          "exit": {
+            "code": 1,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 1,
+            "rootExitCode": 1,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "vendor-types",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 0,
+            "rootExitCode": 0,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "types-root",
+          "status": "failed",
+          "exit": {
+            "code": 134,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "exitCode": 134,
+            "rootExitCode": 134,
+            "drained": true,
+            "platform": "win32"
+          }
+        },
+        {
+          "name": "types-mail",
+          "status": "not run"
+        },
+        {
+          "name": "types-mail-engine",
+          "status": "not run"
+        },
+        {
+          "name": "types-mail-ui",
+          "status": "not run"
+        },
+        {
+          "name": "unit-mail-ordinary",
+          "status": "not run"
+        },
+        {
+          "name": "unit-owned-fixture-controls",
+          "status": "not run"
+        },
+        {
+          "name": "product-build",
+          "status": "not run"
+        },
+        {
+          "name": "web-build",
+          "status": "not run"
+        },
+        {
+          "name": "chromium",
+          "status": "not run"
+        },
+        {
+          "name": "browser-mail-coexist",
+          "status": "not run"
+        },
+        {
+          "name": "browser-mail-original",
+          "status": "not run"
+        }
+      ]
+    },
+    {
+      "platform": "linux",
+      "archive": "official-17866308522.zip",
+      "bytes": 38612,
+      "sha256": "54a65f965abcf6afaeaa1aee929e6af36672951d8f0dc26027467c27f5e91877",
+      "rootExit": 134,
+      "drained": true,
+      "samples": 29,
+      "minAvailableGiB": 9.904808044433594,
+      "visibleOomUnchanged": true,
+      "diskQualifiedAll": true,
+      "failedFormat": [
+        "plugins/mail/src/engine/message-cache-mutations.ts",
+        "plugins/mail/src/engine/message-cache-readers.ts",
+        "plugins/mail/src/engine/message-cache-store.ts",
+        "plugins/mail/src/engine/message-cache.ts",
+        "plugins/mail/test/message-cache-owners.test.ts",
+        "plugins/mail/test/restartable-lifecycle.test.ts",
+        "tests/e2e/helpers/launch.ts",
+        "tests/e2e/helpers/owned-restartable-fixture.ts",
+        "tests/e2e/workflows/mail-owned-fixtures.spec.ts"
+      ],
+      "lint": [
+        "eslint(no-unsafe-finally)"
+      ],
+      "actualOrdinary": 0,
+      "actualNative": 0,
+      "source": "becd74889d982b352d3683c7f5b945daa61f6c99",
+      "tree": "84a2c816ce2e3390ed0fecc5cf55be64c8615545",
+      "stages": [
+        {
+          "name": "create-product",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 0,
+            "drained": true
+          }
+        },
+        {
+          "name": "pnpm-version",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 0,
+            "drained": true
+          }
+        },
+        {
+          "name": "pnpm-store",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 0,
+            "drained": true
+          }
+        },
+        {
+          "name": "frozen-install",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 1,
+            "drained": true
+          }
+        },
+        {
+          "name": "vitest-version",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 0,
+            "drained": true
+          }
+        },
+        {
+          "name": "format",
+          "status": "failed",
+          "exit": {
+            "code": 1,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 1,
+            "exitCode": 1,
+            "reaped": 1,
+            "drained": true
+          }
+        },
+        {
+          "name": "lint",
+          "status": "failed",
+          "exit": {
+            "code": 1,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 1,
+            "exitCode": 1,
+            "reaped": 1,
+            "drained": true
+          }
+        },
+        {
+          "name": "vendor-types",
+          "status": "passed",
+          "exit": {
+            "code": 0,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 0,
+            "exitCode": 0,
+            "reaped": 1,
+            "drained": true
+          }
+        },
+        {
+          "name": "types-root",
+          "status": "failed",
+          "exit": {
+            "code": 134,
+            "signal": null
+          },
+          "supervisor": {
+            "outcome": "child-exit",
+            "rootExitCode": 134,
+            "exitCode": 134,
+            "reaped": 1,
+            "drained": true
+          }
+        },
+        {
+          "name": "types-mail",
+          "status": "not run"
+        },
+        {
+          "name": "types-mail-engine",
+          "status": "not run"
+        },
+        {
+          "name": "types-mail-ui",
+          "status": "not run"
+        },
+        {
+          "name": "unit-mail-ordinary",
+          "status": "not run"
+        },
+        {
+          "name": "unit-owned-fixture-controls",
+          "status": "not run"
+        },
+        {
+          "name": "product-build",
+          "status": "not run"
+        },
+        {
+          "name": "web-build",
+          "status": "not run"
+        },
+        {
+          "name": "chromium",
+          "status": "not run"
+        },
+        {
+          "name": "keyring",
+          "status": "not run"
+        },
+        {
+          "name": "browser-mail-coexist",
+          "status": "not run"
+        },
+        {
+          "name": "browser-mail-original",
+          "status": "not run"
+        }
+      ]
+    }
+  ],
+  "rootCause": "undetermined; code 134 is not by itself heap exhaustion",
+  "sourceCorrection": "417217ea36957391298168091a2be37808740374",
+  "ordinaryScope": 211,
+  "nativeScope": 26,
+  "finalA24": false
+}

@@ -1,0 +1,141 @@
+{
+  "run": 51832476033,
+  "qa": "d462ac01dfb1d4a5be00298d914ff26fec440590",
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51832476033",
+  "artifact": {
+    "id": 17866479410,
+    "bytes": 31861,
+    "sha256": "5d7553c3f1680723770d0ff95504052de05335154a98ea15436a60d4b5905caa"
+  },
+  "supplier": {
+    "protocol": 1,
+    "product": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+    "tree": "8007c4c4149939dcbdb33e4288168913da54fa90",
+    "scopeSHA256": "01a96bf01413868f04b11a39409d9b84a1b7ec6219dd6b59413be0dee0572803",
+    "versions": {
+      "node": "24.24.0",
+      "oxfmt": "0.78.0",
+      "binding": "0.78.0",
+      "typescript": "5.9.3"
+    },
+    "tools": {
+      "cliSHA256": "ecab4e2f1bebaab1a3306620bee562ec16e8cb83dd5fb739b94a5aae3c9e34bd",
+      "platformBindingSHA256": "009be83e7db81d5a45d5a28000a9a14cd447c381b8a13a9c3b9775ed9840d603",
+      "typescriptPackageSHA256": "822ef7ca6452205657b6288b066481ecf508bfbf43455d715cf7d3ec457561e6",
+      "oxfmtPackageSHA256": "5efc55b60ad6a453f0093b5c47475291841e51eafda1c381026e0195ce38a7df",
+      "bindingPackageSHA256": "885b8467633dde87d6fd42928eea1853075cbfa883c1fd44492f8309bb681c73"
+    },
+    "stages": [
+      {
+        "name": "tool-version",
+        "exit": 0,
+        "stdoutSHA256": "9fa0c6a6ccd138b3108b33ad7c972bf2d334213cd50387d6319900ff0fa9da68",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 17,
+        "stderrBytes": 0
+      },
+      {
+        "name": "before-file-1",
+        "exit": 1,
+        "stdoutSHA256": "da57ede4e16017fa9c2f4092b107da63f4daa80360cf71c2f18a9a56b54ea63f",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 231,
+        "stderrBytes": 0
+      },
+      {
+        "name": "before-file-2",
+        "exit": 0,
+        "stdoutSHA256": "d53e59298e192057315b9a62de22d67416e83f04b3b7d3418dab27f55ef47c59",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 110,
+        "stderrBytes": 0
+      },
+      {
+        "name": "before-original-pair",
+        "exit": 1,
+        "stdoutSHA256": "e4347b3b5342bd7feda9f2b5d7ab00bdb8d43d32e75a8918af14acd0f09358e9",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 231,
+        "stderrBytes": 0
+      },
+      {
+        "name": "format-only",
+        "exit": 0,
+        "stdoutSHA256": "45a5d63db1c3c7211b533af11f6c6a8699dabc035c3c4a95ea4e96680c5c79e0",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 44,
+        "stderrBytes": 0
+      },
+      {
+        "name": "after-original-pair",
+        "exit": 0,
+        "stdoutSHA256": "2981d350942a87cd6a4ef62132b6d96cde0edaf0a0298f911d90c26da112d56d",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 110,
+        "stderrBytes": 0
+      },
+      {
+        "name": "format-idempotence",
+        "exit": 0,
+        "stdoutSHA256": "d03d7fd4eb66bd90bb11feb3b2cf92efb3b007f5fb3a2bd78dda7920e621a257",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 44,
+        "stderrBytes": 0
+      },
+      {
+        "name": "after-idempotent-pair",
+        "exit": 0,
+        "stdoutSHA256": "2ae31ac83acb603afffa7a79e63cff545e66433e73460d369e3857c92d638b58",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdoutBytes": 110,
+        "stderrBytes": 0
+      }
+    ],
+    "changed": [
+      "packages/kernel/test/knowledge-matched-path-projection.test.ts"
+    ],
+    "files": {
+      "packages/kernel/test/knowledge-matched-path-projection.test.ts": {
+        "oldSHA256": "af21186c81d0278db38551d57ab6f1d27b7baaea85be74bcf45474e3fe4fff20",
+        "newSHA256": "72c12ebfe2613c15c6bdb27b044a25116a61d780edf3204de32f3005bf206344",
+        "newBytes": 5737,
+        "oldCheck": 1,
+        "blob": "9c9959460f4f10ff78af71b0d9c6abe97146c32f",
+        "oldAST": "2446b607acaedc22946178e5dd819fba1d85848d803c7a140ce8d6f9f2ceb190",
+        "newAST": "2446b607acaedc22946178e5dd819fba1d85848d803c7a140ce8d6f9f2ceb190",
+        "oldComments": "cd74b5ea9dc087adf3946cd0464d1e1a94517884431d578dab25072e104388d4",
+        "newComments": "cd74b5ea9dc087adf3946cd0464d1e1a94517884431d578dab25072e104388d4",
+        "oldEmitAST": "bdd2263fe17d0e597c4991191e399bd0e0b804fb4372f174d9d2b5a414a4a47f",
+        "newEmitAST": "bdd2263fe17d0e597c4991191e399bd0e0b804fb4372f174d9d2b5a414a4a47f",
+        "oldEmitBytes": "56b8562600f6a375b268924fb23238767cf8979dba82d335fa33376bdf462933",
+        "newEmitBytes": "56b8562600f6a375b268924fb23238767cf8979dba82d335fa33376bdf462933"
+      },
+      "packages/kernel/src/knowledge-access.ts": {
+        "oldSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+        "newSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+        "newBytes": 31835,
+        "oldCheck": 0,
+        "blob": "b1c83e4bd649c528dc7daec691ef6a4a002dd4c0",
+        "oldAST": "db11b93347b97fa6ef315077c639db15672c510208c078bc8b53144704a5ebea",
+        "newAST": "db11b93347b97fa6ef315077c639db15672c510208c078bc8b53144704a5ebea",
+        "oldComments": "891da731dd2246f1a5c15eed191369975fa275ba7e4aa5a7216a9ff8b8744a37",
+        "newComments": "891da731dd2246f1a5c15eed191369975fa275ba7e4aa5a7216a9ff8b8744a37",
+        "oldEmitAST": "1a438329b63f4119bd51df3a7bbadf613a78098e8f44fe9e5e0899db90283efc",
+        "newEmitAST": "1a438329b63f4119bd51df3a7bbadf613a78098e8f44fe9e5e0899db90283efc",
+        "oldEmitBytes": "12706ce500d7892f0fb53469e8fbcb5c50fd7f654fe397a03b8222d7fd60019b",
+        "newEmitBytes": "12706ce500d7892f0fb53469e8fbcb5c50fd7f654fe397a03b8222d7fd60019b"
+      }
+    },
+    "parserControls": 5,
+    "idempotent": true,
+    "sourceCheckoutUnchanged": true,
+    "qualifying": false
+  },
+  "qualifiedTestOld": "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7",
+  "qualifiedMatchedNew": "803a3be776b42b1deec18888e6b951bfcd6f7ad0",
+  "nativeWatcherIndependent": "b4c0652a33f84ce950db4e8239ceee4168ead9de",
+  "unverifiedJoint": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+  "originalOrdinaryReran": false,
+  "performanceReran": false,
+  "finalA24": false
+}

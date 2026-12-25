@@ -1,0 +1,138 @@
+{
+  "run": 51832880933,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51832880933",
+  "qa": "38ce6e51ea424198ff705c4b99c170367d89ee5e",
+  "status": "failure",
+  "archiveCommit": "467f71afb5efdc91022e128e1b9c398b54e3e41a",
+  "archivePath": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-b13-578/",
+  "archives": {
+    "old": {
+      "artifact": 17866704035,
+      "bytes": 49524,
+      "sha256": "c7bdff6fc45ac5b1c84477fdb88ef69b076116d0b4dc6a8e007fd8e814527af9",
+      "entries": 20
+    },
+    "new": {
+      "artifact": 17866971935,
+      "bytes": 588334,
+      "sha256": "b11c4ceebf96af9934284fa18156c9899e0567ef76613689508651934e2a6b93",
+      "entries": 35
+    }
+  },
+  "old": {
+    "product": "e212521f96b4d3c8b8e545dd16c9161d5d6b115f",
+    "leadFailure": {
+      "kind": "assertion",
+      "sourceLine": 1736
+    },
+    "source": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
+    "earlierPhysicalAssertions": true,
+    "cleanupSteps": 5,
+    "oldProductPass": false
+  },
+  "new": {
+    "product": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+    "tree": "6dcf4a629a2fec8b4f8d4d2983d5e09eb0260c4d",
+    "nativeOriginalSteps": 42,
+    "nativeNestedDetails": 10,
+    "nativeAdditionalLayout": 1,
+    "webOriginalSteps": 9,
+    "nativeAndWebAttempts": [
+      1,
+      1
+    ],
+    "source": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
+    "syntheticScreenshots": [
+      {
+        "file": "B2-07-15-web-morning-idle.png",
+        "bytes": 86192,
+        "width": 320,
+        "height": 276,
+        "sha256": "e4f73a150d16c3b8e066b14c0f476916e3950843e60c586efa66ecd61165539d"
+      },
+      {
+        "file": "B2-13-30-web-day-drag.png",
+        "bytes": 137990,
+        "width": 320,
+        "height": 276,
+        "sha256": "7a8e7582e01f0d044d21673b63685fd14ea883f1251bf0ba3bf86a19bfcdfaa0"
+      },
+      {
+        "file": "B2-18-00-web-evening-idle.png",
+        "bytes": 88524,
+        "width": 320,
+        "height": 276,
+        "sha256": "7fdd39023f426b10e02f5c03f1c7cf7e16b8ebc7be3e0e99bdd867ed3b3d7b55"
+      },
+      {
+        "file": "B2-19-00-web-night-idle.png",
+        "bytes": 87111,
+        "width": 320,
+        "height": 276,
+        "sha256": "ddf3d2f82bd6bef4742fd7417e200be64d14ef34980f1687e95079dd6f3bfea0"
+      },
+      {
+        "file": "B13-web-native-slider-forced-colors-reduced.png",
+        "bytes": 21876,
+        "width": 320,
+        "height": 276,
+        "sha256": "26cc42ecd2c317ef30bda7a0169156b930786a0aa7804af8ca9573657e260429"
+      },
+      {
+        "file": "B13-desktop-19-03-reopen.png",
+        "bytes": 83832,
+        "width": 320,
+        "height": 259,
+        "sha256": "a2952d0a7c6178925eeefce97c84b7dfc13a4002fa06a46f12a3900f9f8fd1c6"
+      }
+    ],
+    "forcedRaster": {
+      "status": "verified",
+      "diagnosticOnly": true,
+      "screenSpecific": true,
+      "notGeneralWCAG": true,
+      "actualPngSha256": "26cc42ecd2c317ef30bda7a0169156b930786a0aa7804af8ca9573657e260429"
+    },
+    "fiveLabelDOM": {
+      "source": "29bcafaee2b6f1cbca1c1da5542230b7448dcb198bb72ca1d136102e7ce7bd1d",
+      "labels": [
+        "00",
+        "06",
+        "12",
+        "18",
+        "24"
+      ],
+      "allMatchedActualSystemInk": true,
+      "actualInkValueCaptured": false
+    },
+    "units": {
+      "date-fields": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "time-arc": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      }
+    },
+    "unitExits": {
+      "unit-date-fields": {
+        "code": 1,
+        "signal": null
+      },
+      "unit-time-arc": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    "reporterBoundary": {
+      "file": ".github/scripts/workbench-b13-report.mjs",
+      "expectedHistoricalConstant": "fa52e534f171fc2f69880c5ffa583ae9133e9d16",
+      "actualBoundProduct": "fe0c94ccde145060d04be987678c9ab2fb8d9753",
+      "line": 118,
+      "commandRootCauseConclusive": false,
+      "reporterUnconditionallyRejectsActualSHA": true
+    }
+  },
+  "finalA24": false
+}
