@@ -13,7 +13,7 @@ export const note = "A01Probe.md", token = "huhucalibrationneedle", marker = "A0
 export const initial = "# A01Probe\n\n" + token + " 初始内容。\n";
 // The fixture is LF-only, including its final newline. Control+End appends inside the final paragraph.
 export const edited = initial.slice(0,-1) + marker + "\n";
-export const driverFiles = ["assets","common","hosts","idle","interactions","measure-e1","run","states","trace"].map(s=>s+".mjs");
+export const driverFiles = ["assets","common","hosts","idle","interactions","measure-e1","renderer-build","run","states","trace"].map(s=>s+".mjs");
 export class ProbeError extends Error {}
 export function check(ok, code) {
   if (!ok) throw new ProbeError(code);

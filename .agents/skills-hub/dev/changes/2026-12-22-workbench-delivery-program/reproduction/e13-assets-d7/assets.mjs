@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
-import { bounded, check, hash, now, sampleMemory, sleep, stats, timeout } from "./common.mjs";
+import { bounded, check, failure, hash, now, sampleMemory, sleep, stats, timeout } from "./common.mjs";
 import { firstAction } from "./measure-e1.mjs";
-import { checkVault, editorReady, navigate, ready, verifyPlugins } from "./hosts.mjs";
+import { checkVault, editorReady, navigate, ready, saveAndRead, typeEdit, verifyPlugins } from "./hosts.mjs";
+import { rendererBuild } from "./renderer-build.mjs";
 import { startTrace, traceOK } from "./trace.mjs";
 
 const ext = file => /\.m?js$/i.test(file) ? "js" : /\.css$/i.test(file) ? "css" :
@@ -107,6 +108,7 @@ export async function assets(ctx) {
   const {page,row,scenario,host} = ctx;
   const dir = host==="web" ? ctx.web : path.join(ctx.desktop,"out/renderer");
   const owner = graph(dir,row.plugins ?? {});
+  const build = rendererBuild(dir,host,existsSync(path.join(ctx.root,"packages/contracts/src/renderer-assets.ts")));
   if (host==="desktop") {
     // Playwright attaches to the first BrowserWindow after navigation has already begun.
     // Arm CDP before a separate measured navigation on this warm engine.
@@ -131,7 +133,7 @@ export async function assets(ctx) {
     workers.set(url,list);
   };
   page.on("worker",onWorker);
-  let recording=false, start, navigationUs, loginUs, doc, timing;
+  let recording=false, start, navigationUs, loginUs, doc, documentId, timing;
   // D5. Observe only the existing request. Never pause a worker or replay a URL.
   const childCDP=await page.context().newCDPSession(page);
   const targets=new Map(), pending=new Map(), seen=new Map(), closed=new Set();
@@ -286,7 +288,14 @@ export async function assets(ctx) {
     performance.setResourceTimingBufferSize(5000);
     performance.addEventListener("resourcetimingbufferfull",()=>performance.mark("e13-rt-full"));
     for (const event of ["loading","loadingdone","loadingerror"])
-      document.fonts.addEventListener(event,()=>performance.mark("e13-font-"+event));
+      document.fonts.addEventListener(event,loaded=>{
+        performance.mark("e13-font-"+event);
+        if (event==="loadingdone") {
+          const count=(loaded.fontfaces??[]).filter(f=>f.family.replace(/^['"]|['"]$/g,"").trim()==="Noto Sans SC Variable" &&
+            f.status==="loaded").length;
+          if (count) performance.mark("e13-noto-loaded",{detail:{count}});
+        }
+      });
     window.addEventListener("load",()=>{
       void document.fonts.ready.then(()=>performance.mark("e13-font-ready-after-load"));
     },{once:true});
@@ -302,9 +311,9 @@ export async function assets(ctx) {
     else await page.reload({waitUntil:"domcontentloaded"});
     const {frameTree:{frame}} = await cdp.send("Page.getFrameTree");
     const target = q=>q.frame===frame.id && q.loader===frame.loaderId;
-    const docs=[...requests.values()].filter(q=>q.type==="Document" && target(q));
+    const docs=[...requests.entries()].filter(([,q])=>q.type==="Document" && target(q));
     check(docs.length===1 && !!frame.loaderId,"ambiguous-navigation");
-    doc=docs[0];
+    [documentId,doc]=docs[0];
     navigationUs=doc.t;
     const {available,confirmed} = await firstAction(ctx,scenario,mark);
     row.metrics.readyMs = available-start;
@@ -329,8 +338,12 @@ export async function assets(ctx) {
           decoded:e.decodedBodySize,encoded:e.encodedBodySize})),
         overflow:!!performance.getEntriesByName("e13-rt-full").length,
         fonts:[...document.fonts].reduce((c,f)=>{c[f.status]=(c[f.status]??0)+1;return c;},{}),
+        notoFaces:[...document.fonts].filter(f=>f.family.replace(/^['"]|['"]$/g,"").trim()==="Noto Sans SC Variable")
+          .reduce((c,f)=>{c[f.status]=(c[f.status]??0)+1;return c;},{}),
         fontTimeline:performance.getEntriesByType("mark").filter(e=>e.name.startsWith("e13-font-"))
           .map(e=>({kind:e.name.slice(9),navMs:e.startTime})),
+        notoLoadedEvents:performance.getEntriesByName("e13-noto-loaded").map(m=>({navMs:m.startTime,count:m.detail.count})),
+        notesReadyMarkMs:performance.getEntriesByName("e13-ready")[0]?.startTime??null,
         domInteractive:performance.getEntriesByType("navigation")[0]?.domInteractive,
         fontReadyCheckMs:performance.now(),
       };
@@ -350,6 +363,10 @@ export async function assets(ctx) {
   row.stage="asset-accounting";
   const trace=assets.trace;
   assets.fontFaces=timing.fonts;
+  assets.notoFaces=timing.notoFaces; // Actual FontFace status, not a promise of glyph selection.
+  assets.notoLoadedEvents=timing.notoLoadedEvents;
+  assets.readyMarkNavMs=timing.notesReadyMarkMs;
+  assets.rendererBuild={layout:build.layout,entry:build.entry,manifestSha256:build.manifestSha256};
   assets.fontTimeline=timing.fontTimeline;
   assets.fontReadyCheckMs=timing.fontReadyCheckMs;
   assets.domInteractiveMs=timing.domInteractive;
@@ -368,11 +385,11 @@ export async function assets(ctx) {
       const associated=workers.get(q.url) ?? [];
       const entries=timing.entries.filter(e=>e.url===q.url && !matched.has(e));
       const only=entries.length===1 && entries[0];
-      const file=key ? path.join(dir,key) : undefined;
+      const expected=key ? build.asset(key) : null;
       const observation={kind,sameFrame:q.frame===doc.frame,noLoader:!q.loader,method:q.method,
         key:key?hash(key).slice(0,16):null,workerEvents:associated.length,entries:entries.length,
         initiator:only?.initiator,status:only?.rtStatus,decoded:only?.decoded,cdpStatus:q.statusCode,
-        buildBytes:file && existsSync(file)?readFileSync(file).length:undefined};
+        buildBytes:expected?.bytes.length,projection:expected?.projection??null};
       coverage.offDocument.push(observation);
       const raw=timing.entries.filter(e=>e.url===q.url);
       const times=raw.map(({url,mime,...r})=>r);
@@ -402,7 +419,7 @@ export async function assets(ctx) {
         }catch{observation.liveState=closed.has(associated[0])?"closed":"evaluation-failed";}
       }
       observation.liveAtEnd=observation.liveState==="matched";
-      const bytes=observation.buildBytes ? readFileSync(file):null;
+      const bytes=expected?.bytes.length ? expected.bytes:null;
       observation.bodyMatch=bytes && child?.bootstrapBytes?child.bootstrapBytes.equals(bytes):null; if(child)delete child.bootstrapBytes;
       const observed=clients.length===1 && clients[0];
       const sufficient=Object.entries(facts).every(([k,v])=>["noEnd","positiveDuration","d4Window"].includes(k)||v) &&
@@ -457,7 +474,7 @@ export async function assets(ctx) {
 
       if (sufficient || browserBodyMatch) {
         matched.add(only);
-        assets.requests.push({kind,id:observation.key,group:owner(key),stage:startMs<trace.entry.endMs?"entry":
+        assets.requests.push({kind,id:observation.key,group:owner(key),projection:expected?.projection??null,stage:startMs<trace.entry.endMs?"entry":
           startMs<trace.action.endMs?"action":"tail",startMs,statusCode:child.status ?? observed.status,failed:false,
           durationMs:(child.end-q.t)/1000,endMs:(child.end-navigationUs)/1000,clock:"CDP parent to child",timing:times[0],
           cdpEncodedBytes:child.encoded ?? null,
@@ -484,8 +501,11 @@ export async function assets(ctx) {
       r.timing=numbers;
     } else coverage.missingTiming++;
     if (!key || !Number.isFinite(r.endMs) || r.endMs>trace.all.endMs || r.statusCode!==200 ||
-        r.failed || r.cached || q.redirected || !existsSync(path.join(dir,key))) continue;
-    const file=readFileSync(path.join(dir,key));
+        r.failed || r.cached || q.redirected) continue;
+    const expected=build.asset(key);
+    if (!expected) continue;
+    const file=expected.bytes;
+    r.projection=expected.projection;
     let payload;
     try {
       const body=await cdp.send("Network.getResponseBody",{requestId});
@@ -539,17 +559,59 @@ export async function assets(ctx) {
       entryJsRawBytes:assets.entry.jsRawBytes+only.sourceBytes,workerGzipBytes:only.gzipBytes,workerRawBytes:only.sourceBytes,
       networkBody:null,execution:null,workerMs:null,workerDependencies:null};
   }
+  // Separate exact document-body proof, not another request and not part of JS/CSS/font totals.
+  if (host==="web") {
+    const expected=build.asset(build.entry);
+    const endMs=(doc.end-navigationUs)/1000;
+    const address=new URL(doc.url);
+    const scoped=address.origin===ctx.origin && !address.username && !address.password && !address.search &&
+      !address.hash && doc.method==="GET" && doc.statusCode===200 && !doc.failed && !doc.cached &&
+      !doc.redirected && !requestRedirects.has(documentId) && Number.isFinite(endMs) && endMs>=0 &&
+      endMs<=trace.all.endMs;
+    const audit=assets.document={scoped,complete:false,cdpEncodedBytes:doc.cdpEncodedBytes??null,endMs,
+      expectedBytes:expected?.bytes.length??null,expectedSha256:expected?hash(expected.bytes):null,
+      rawBytes:null,sha256:null,bodyProof:"unavailable"};
+    if (scoped && expected) {
+      try {
+        const response=await bounded(cdp.send("Network.getResponseBody",{requestId:documentId}),2500,"document-body");
+        const payload=Buffer.from(response.body,response.base64Encoded?"base64":"utf8");
+        audit.complete=payload.equals(expected.bytes);
+        audit.rawBytes=payload.length;
+        audit.sha256=hash(payload);
+        audit.bodyProof=audit.complete?"body-equals-build":"mismatch";
+      } catch { /* Neither a second request nor a static-file byte count supplies an actual document body. */ }
+    }
+  }
+  let notesPostCheckFailed=false;
   if (row.notes) {
     await checkVault(ctx);
     if (scenario==="notes") {
       check(new URL(page.url()).pathname==="/notes/A01Probe.md","notes-route");
       await editorReady(page);
       assets.pathVerified=true;
+      // Verify the visible editor can actually type, submit the original version once, and
+      // read the save back, after the measured asset/first-action/trace window is sealed.
+      const post=assets.notesPostCheck={status:"running",scope:"after-asset-window"};
+      try {
+        await typeEdit(ctx,post);
+        const saveStart=now();
+        await saveAndRead(ctx);
+        post.saveAndReadMs=now()-saveStart;
+        post.status="success";
+      } catch (error) {
+        notesPostCheckFailed=true;
+        Object.assign(post,failure(error));
+      }
     }
     await verifyPlugins(ctx);
     assets.vaultVerified=true;
   }
   check(coverage.complete && assets.entry.jsRawBytes>0 && assets.entry.cssRawBytes>0,"incomplete-loaded-assets");
+  if (host==="web") check(assets.document.complete,"document-body-unproven");
+  if (host==="web" && scenario==="notes") {
+    check((timing.notoFaces.loaded??0)>0 && valid.some(r=>r.kind==="font"),"noto-loaded-face-unproven");
+    check(!notesPostCheckFailed,"notes-postcheck-failed");
+  }
   check(trace.entry.jsParseOrCompileMs!==null && trace.entry.htmlParseMs!==null,"missing-entry-parse-trace");
   Object.assign(row.metrics,{jsGzipBytes:assets.entry.jsGzipBytes,cssRawBytes:assets.entry.cssRawBytes,
     fontBytes:assets.entry.fontBytes,jsParseOrCompileMs:trace.entry.jsParseOrCompileMs,htmlParseMs:trace.entry.htmlParseMs,
