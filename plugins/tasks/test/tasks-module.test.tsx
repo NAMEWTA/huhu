@@ -201,7 +201,9 @@ vi.mock("../src/ui/TaskGraphView.js", () => ({
     </div>
   ),
 }));
-const referenceIndex = vi.hoisted(() => vi.fn(() => ({ pages: [{ path: "首页文案.md" }], search: () => [] })));
+const referenceIndex = vi.hoisted(() =>
+  vi.fn(() => ({ pages: [{ path: "首页文案.md" }, { path: "项目/深层/会议 纪要.mdx" }], search: () => [] })),
+);
 vi.mock("@huhu/editor/rich", () => ({
   CompactMarkdownView({
     className,
@@ -837,20 +839,23 @@ test("只读纯文本详情没有富文本消费者时不请求整个资料库�
   expect(referenceIndex).not.toHaveBeenCalled();
 });
 
-test("只读详情描述的 wiki 链接使用内嵌富文本阅读布局并委托宿主打开", async () => {
-  fixture.readOnly = true;
-  fixture.tasks = [makeTask("draft", { body: "参照 [[首页文案.md]]。" })];
-  render();
-  await act(async () => get("task-open").click());
-  await act(async () => {
-    await import("@huhu/editor/rich");
-  });
-  const link = get("detail-body").querySelector<HTMLButtonElement>("button")!;
-  expect(link.classList.contains("editor-ok-compact-view-embedded")).toBe(true);
-  expect(link.textContent).toBe("首页文案.md");
-  act(() => link.click());
-  expect(fixture.openPath).toHaveBeenCalledWith("首页文案.md");
-});
+test.each(["首页文案.md", "项目/深层/会议 纪要.mdx"])(
+  "只读详情描述的 wiki 链接 %s 使用内嵌阅读布局并保持宿主路径",
+  async (path) => {
+    fixture.readOnly = true;
+    fixture.tasks = [makeTask("draft", { body: "参照 [[" + path + "]]。" })];
+    render();
+    await act(async () => get("task-open").click());
+    await act(async () => {
+      await import("@huhu/editor/rich");
+    });
+    const link = get("detail-body").querySelector<HTMLButtonElement>("button")!;
+    expect(link.classList.contains("editor-ok-compact-view-embedded")).toBe(true);
+    expect(link.textContent).toBe(path);
+    act(() => link.click());
+    expect(fixture.openPath).toHaveBeenCalledWith(path, true);
+  },
+);
 
 const folderTree = {
   treeVersion: "t1",
