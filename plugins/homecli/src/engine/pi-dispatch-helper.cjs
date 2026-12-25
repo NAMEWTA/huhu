@@ -32,6 +32,7 @@ const validText = (value, limit) =>
 /**
  * @param {unknown} question
  * @param {unknown} options
+ * @returns {options is string[]}
  */
 function validChoice(question, options) {
   return (
@@ -46,6 +47,7 @@ function validChoice(question, options) {
 
 // Loaded explicitly by Pi with extension discovery and all built-in tools disabled.
 // The same file is the standalone control process. No Pi SDK dependency in the host.
+/** @param {import("./pi-dispatch-types.cjs").PiChoiceExtension} pi */
 module.exports = function registerChoice(pi) {
   pi.registerTool({
     name: tool,
@@ -70,7 +72,7 @@ module.exports = function registerChoice(pi) {
     async execute(_id, { question, options }, signal, _update, ctx) {
       if (!validChoice(question, options)) throw new Error("Invalid choice");
       const value = await ctx.ui.select(question, options, { signal });
-      if (!options.includes(value)) throw new Error("Choice cancelled");
+      if (typeof value !== "string" || !options.includes(value)) throw new Error("Choice cancelled");
       return { content: [{ type: "text", text: value }], details: {} };
     },
   });
@@ -94,8 +96,10 @@ function executableSha256(file) {
   }
 }
 
+/** @param {string} file */
 function main(file) {
   process.umask(0o077);
+  /** @type {import("./pi-dispatch-types.cjs").PiLaunch} */
   const config = JSON.parse(readFileSync(file, "utf8"));
   const { plan } = config;
   const directory = path.dirname(file);
@@ -104,19 +108,32 @@ function main(file) {
   const windows = process.platform === "win32";
   const digest = /^[a-f0-9]{64}$/;
   const id = /^[A-Za-z0-9._-]{1,128}$/;
-  let run, generation, threadId, server, app, startup, watchdog;
+  /** @type {import("./pi-dispatch-types.cjs").PiRun | undefined} */
+  let run;
+  /** @type {string | undefined} */
+  let generation, threadId;
+  /** @type {import("node:net").Server | undefined} */
+  let server;
+  /** @type {import("node:child_process").ChildProcessByStdio<import("node:stream").Writable, import("node:stream").Readable, null> | undefined} */
+  let app;
+  /** @type {NodeJS.Timeout | undefined} */
+  let startup, watchdog;
   let closing = false,
     bridge = false,
     listening = false;
+  /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set();
   // Keep stdio RPC private. Only project confirmed events as inert terminal text.
   let sequence = 0;
+  /** @param {string} text */
   function project(text) {
     const safe = stripVTControlCharacters(text).replace(/\p{Cc}/gu, (char) => (char === "\n" ? char : " "));
     process.stdout.write("[Pi " + ++sequence + "] " + safe + "\n");
   }
   process.stdout.on("error", stop);
+  /** @type {Set<string>} */
   const seenRequests = new Set();
+  /** @type {Set<string>} */
   const answers = new Set();
   /**
    * @param {unknown} value
@@ -202,11 +219,12 @@ function main(file) {
     clearTimeout(watchdog);
     for (const socket of sockets) socket.destroy();
     server?.close();
-    if (app && app.exitCode === null && !app.signalCode) {
-      app.stdin.destroy();
-      app.kill();
+    const child = app;
+    if (child && child.exitCode === null && !child.signalCode) {
+      child.stdin.destroy();
+      child.kill();
       setTimeout(() => {
-        if (app.exitCode === null && !app.signalCode) app.kill("SIGKILL");
+        if (child.exitCode === null && !child.signalCode) child.kill("SIGKILL");
       }, 1500).unref();
     }
     if (listening) save("closed", owner);
@@ -219,14 +237,14 @@ function main(file) {
       path.isAbsolute(dir) &&
       stat.isDirectory() &&
       !path.relative(realpathSync(dir), dir) &&
-      (windows || (stat.uid === process.getuid() && !(stat.mode & 0o077)))
+      (windows || (process.getuid !== undefined && stat.uid === process.getuid() && !(stat.mode & 0o077)))
     );
   }
   function isolated() {
     const root = path.dirname(plan.sessions);
     const scope = hash([config.vaultId, config.machineId, config.attempt]);
     const child = path.relative(root, plan.home);
-    const first = child.split(path.sep)[0].toLowerCase();
+    const first = (child.split(path.sep)[0] ?? "").toLowerCase();
     return (
       !!child &&
       !path.isAbsolute(child) &&
@@ -279,6 +297,7 @@ function main(file) {
   };
   if (plan.command === plan.node) env.ELECTRON_RUN_AS_NODE = "1";
   for (const name of ["PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "LANG"]) env[name] = process.env[name];
+  /** @type {string[]} */
   const args = [
     ...plan.args,
     "--mode",
@@ -302,6 +321,7 @@ function main(file) {
   if (plan.model) args.push("--model", plan.model);
   if (plan.effort) args.push("--thinking", plan.effort);
   app = spawn(plan.command, args, { env, windowsHide: true, cwd: process.cwd(), stdio: ["pipe", "pipe", "ignore"] });
+  const rpcApp = app;
   const disconnected = () => refuse("pi_rpc_unavailable");
   app.once("error", disconnected).once("close", disconnected);
   app.stdin.on("error", disconnected);
@@ -311,15 +331,18 @@ function main(file) {
   process.once("SIGHUP", stop);
   startup = setTimeout(disconnected, 20000);
   /** @param {unknown} message */
-  const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
+  const send = (message) => rpcApp.stdin.write(JSON.stringify(message) + "\n");
 
   // Pi 1.10 associates IDs with commands only. Use one outstanding prompt, fence
   // every turn with get_state and require the actual user message in that turn.
+  /** @type {{ phase: import("./pi-dispatch-types.cjs").PiStatePhase; id: string } | undefined} */
   let stateRequest;
+  /** @param {import("./pi-dispatch-types.cjs").PiStatePhase} phase */
   function getState(phase) {
     stateRequest = { phase, id: hash([phase, config.attempt, run?.promptId]) };
     send({ id: stateRequest.id, type: "get_state" });
   }
+  /** @param {import("./pi-dispatch-types.cjs").PiRpcEvent} event */
   function response(event) {
     if (stateRequest && event.id === stateRequest.id && event.command === "get_state") {
       const { phase } = stateRequest;
@@ -327,7 +350,8 @@ function main(file) {
       const state = event.data;
       if (
         event.success !== true ||
-        !validId(state?.sessionId) ||
+        !state ||
+        !validId(state.sessionId) ||
         state.isStreaming !== false ||
         state.isCompacting !== false ||
         state.pendingMessageCount !== 0 ||
@@ -336,7 +360,8 @@ function main(file) {
         return refuse("pi_rpc_protocol_unsupported");
       const model = state.model;
       if (
-        !validText(model?.id, 512) ||
+        !model ||
+        !validText(model.id, 512) ||
         (plan.model && ![model.id, model.provider + "/" + model.id].includes(plan.model)) ||
         (plan.effort && state.thinkingLevel !== plan.effort)
       )
@@ -348,6 +373,7 @@ function main(file) {
       }
       if (phase === "before") {
         if (!isolated() || !unchanged()) return stop();
+        if (!run) throw new Error("Missing active Pi run");
         const message = run.input;
         delete run.input;
         run.sent = true;
@@ -400,7 +426,9 @@ function main(file) {
     watchdog = setTimeout(stop, 20000);
     getState("before");
   }
+  /** @param {import("./pi-dispatch-types.cjs").PiMessage} message */
   function accept(message) {
+    if (!run) throw new Error("Missing active Pi run");
     if (!run.agent || !run.turn || run.turnId) return stop();
     const content = message.content;
     const text =
@@ -415,7 +443,9 @@ function main(file) {
   }
   function finish() {
     clearTimeout(watchdog);
+    if (!run) throw new Error("Missing active Pi run");
     const { execution, turnId, aborted, last, resultMode } = run;
+    /** @type {import("./pi-dispatch-types.cjs").PiCompletion} */
     const completion = { threadId, turnId, status: "completed" };
     if (aborted || last?.stopReason === "aborted") completion.status = "interrupted";
     else if (last?.stopReason === "error") completion.status = "failed";
@@ -440,6 +470,7 @@ function main(file) {
     if (completion.status === "interrupted") stop();
   }
 
+  /** @param {import("./pi-dispatch-types.cjs").PiRpcEvent} event */
   function ui(event) {
     const { method, id: rpcId, title, options } = event;
     if (method === "notify") {
@@ -464,14 +495,17 @@ function main(file) {
       event.timeout !== undefined ||
       event.isSecret ||
       event.password ||
+      !validText(title, 8000) ||
       !validChoice(title, options) ||
-      title !== call.args?.question ||
+      !call.args ||
+      title !== call.args.question ||
       JSON.stringify(options) !== JSON.stringify(call.args.options)
     ) {
       return send({ type: "extension_ui_response", id: rpcId, cancelled: true });
     }
     const { execution, turnId } = run;
     const key = hash([config.attempt, executionFields(execution), threadId, turnId, call.toolCallId, rpcId]);
+    /** @type {import("./pi-dispatch-types.cjs").PiQuestionPayload} */
     const payload = {
       mode: "native_deferred",
       requestId: "pi-question-" + key,
@@ -500,6 +534,7 @@ function main(file) {
     if (
       closing ||
       !q ||
+      !run ||
       !sameExecution(execution) ||
       run.stopping ||
       run.settled ||
@@ -517,7 +552,9 @@ function main(file) {
     send({ type: "extension_ui_response", id: q.rpcId, value: answer });
     return "unknown";
   }
+  /** @param {import("./pi-dispatch-types.cjs").PiRpcEvent} event */
   function toolEnd(event) {
+    if (!run) throw new Error("Missing active Pi run");
     if (!run.call || event.toolCallId !== run.call.toolCallId || event.toolName !== tool) return;
     const q = run.question;
     const parts = event.result?.content;
@@ -539,7 +576,7 @@ function main(file) {
   }
   /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
-    if (closing || !sameExecution(execution)) return "stale";
+    if (closing || !sameExecution(execution) || !run) return "stale";
     if (!run.turnId || run.settled) return "unknown";
     if (!validText(stopId, 256)) return "unsupported";
     const fingerprint = hash([...executionFields(execution), stopId]);
@@ -554,6 +591,7 @@ function main(file) {
     return "unknown";
   }
 
+  /** @param {import("./pi-dispatch-types.cjs").PiRpcEvent} event */
   function notice(event) {
     if (event.type === "response") return response(event);
     if (
@@ -565,7 +603,8 @@ function main(file) {
     if (!run?.started || run.settled) return;
     if (event.type === "agent_start") run.agent = true;
     if (event.type === "turn_start" && run.agent) run.turn = true;
-    if (event.type === "message_start" && event.message?.role === "user") return accept(event.message);
+    if (event.type === "message_start" && typeof event.message !== "string" && event.message?.role === "user")
+      return accept(event.message);
     if (!run.turnId) return;
     if (
       event.type === "tool_execution_start" &&
@@ -575,7 +614,8 @@ function main(file) {
     )
       run.call = event;
     if (event.type === "tool_execution_end") toolEnd(event);
-    if (event.type === "message_end" && event.message?.role === "assistant") run.last = event.message;
+    if (event.type === "message_end" && typeof event.message !== "string" && event.message?.role === "assistant")
+      run.last = event.message;
     // agent_end can precede retries. Only agent_settled plus an idle matching session is terminal.
     if (event.type === "agent_settled" && typeof event.aborted === "boolean") {
       run.settled = true;
@@ -594,8 +634,8 @@ function main(file) {
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
     /** @type {string | undefined} */
-    let nonce,
-      used = false;
+    let nonce;
+    let used = false;
     let buffer = "";
     socket.on("data", (chunk) => {
       if (closing || used) return socket.destroy();
@@ -612,6 +652,7 @@ function main(file) {
         return socket.write(sign("ready", nonce) + "\n");
       }
       used = true;
+      /** @type {import("./pi-dispatch-types.cjs").PiControlEnvelope | undefined} */
       let envelope;
       try {
         envelope = JSON.parse(frame);
@@ -619,13 +660,22 @@ function main(file) {
         return socket.end();
       }
       if (envelope && authentic(envelope.mac, sign("input", [nonce, envelope.data]))) {
-        const operation = envelope.data?.operation;
+        const command = envelope.data;
+        const operation = command?.operation;
         const answerOperation = operation === "answer.submit" || operation === "answer.inspect";
-        const stopOperation = operation === "stop.submit" || operation === "stop.inspect";
-        if (answerOperation || stopOperation) {
+        if (
+          command &&
+          (command.operation === "answer.submit" ||
+            command.operation === "answer.inspect" ||
+            command.operation === "stop.submit" ||
+            command.operation === "stop.inspect")
+        ) {
           let status;
           try {
-            status = answerOperation ? nativeAnswer(envelope.data) : nativeStop(envelope.data);
+            status =
+              command.operation === "answer.submit" || command.operation === "answer.inspect"
+                ? nativeAnswer(command)
+                : nativeStop(command);
           } catch {
             status = "unknown";
             stop();
@@ -638,7 +688,8 @@ function main(file) {
           );
         }
         try {
-          submit(envelope.data);
+          if (!command) throw new Error("Missing Pi control command");
+          submit(command);
         } catch {
           stop();
         }
@@ -658,7 +709,7 @@ function main(file) {
         try {
           rmdirSync(socketDir);
         } catch (error) {
-          if (error?.code !== "ENOENT") throw error;
+          if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") throw error;
         }
       });
     }
