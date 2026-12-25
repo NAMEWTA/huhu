@@ -11,5 +11,9 @@ export type SubmitCommand = {
   input: string;
   resultMode?: "allow_no_update" | undefined;
 };
-export type AnswerCommand = NativeAnswer & { operation: "answer.inspect" | "answer.submit" };
-export type StopCommand = NativeStop & { operation: "stop.inspect" | "stop.submit" };
+export type AnswerCommand =
+  | (NativeAnswer & { operation: "answer.inspect" })
+  | (NativeAnswer & { operation: "answer.submit" });
+export type StopCommand =
+  | (NativeStop & { operation: "stop.inspect" })
+  | (NativeStop & { operation: "stop.submit" });
