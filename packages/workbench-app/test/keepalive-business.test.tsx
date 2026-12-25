@@ -635,6 +635,7 @@ test.each([
     return response({
       kind: "commit",
       commit: commit(body.input.request.id, "提交详情"),
+      parent: null,
       changes: [],
       restricted: false,
       truncated: false,

@@ -255,7 +255,15 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
   const commits = [newer, older];
   let finish!: (data: unknown) => void;
   const delayed = new Promise((resolve) => (finish = resolve));
-  const version = (text: string) => ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } });
+  const version = (id: string, text: string) => ({
+    kind: "file",
+    id,
+    parent: id === newer.id ? older.id : null,
+    path: "draft.md",
+    oldPath: null,
+    before: { kind: "absent" },
+    after: { kind: "text", text },
+  });
   data.set("git.status", { isRepo: true, branch: "main", files: [] });
   call.mockImplementation(async (_, input) => {
     const { request } = input as { request: { kind: string; id: string } };
@@ -266,12 +274,13 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
       return {
         kind: "commit",
         commit: commits.find(({ id }) => id === request.id),
+        parent: request.id === newer.id ? older.id : null,
         changes,
         truncated: false,
         restricted: false,
       };
     }
-    return request.id === newer.id ? delayed : version("根文件正文");
+    return request.id === newer.id ? delayed : version(older.id, "根文件正文");
   });
   await mount();
   await click("versioning-nav-git");
@@ -279,13 +288,13 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
   const graph = container.querySelector('[data-testid="commit-graph"]')!;
   expect(call).toHaveBeenLastCalledWith(
     "git.history",
-    { request: { kind: "file", id: newer.id, path: "draft.md", oldPath: null } },
+    { request: { kind: "file", id: newer.id, path: "draft.md", parent: older.id } },
     { signal: expect.any(AbortSignal) },
   );
   const signal = call.mock.calls.at(-1)?.[2]?.signal;
   await clickButton(button("根提交", graph));
   expect(signal?.aborted).toBe(true);
-  await act(async () => finish(version("迟到内容")));
+  await act(async () => finish(version(newer.id, "迟到内容")));
   expect(graph.textContent).toContain("根文件正文");
   expect(graph.textContent).not.toContain("迟到内容");
   expect(call.mock.calls.every(([name]) => name === "git.history")).toBe(true);
@@ -757,7 +766,9 @@ test("文件历史同一真实正文只计算一次排序行，忽略空白与�
   const old = "alpha\nbeta\n";
   const live = "  alpha  \nnew\n";
   data.set("notes.list", [{ path, title: "比较" }]);
-  data.set("history.timeline", [{ id: "old", path, title: "可比较版本", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.timeline", [
+    { id: "old", path, title: "可比较版本", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
   data.set("history.read", { text: old });
   data.set("notes.read", { text: live, version: "v1" });
   const computed = () => observedReviewLines.mock.calls.filter(([before, after]) => before === old && after === live);
@@ -773,7 +784,8 @@ test("文件历史同一真实正文只计算一次排序行，忽略空白与�
   counts(2, 2);
   expect(computed()).toHaveLength(1);
   const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
-    .find((node) => node.textContent?.includes("忽略行首尾空白"))!.querySelector<HTMLInputElement>("input")!;
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!
+    .querySelector<HTMLInputElement>("input")!;
   await act(() => ignore.click());
   counts(1, 1);
   expect(computed()).toHaveLength(2);
@@ -830,7 +842,8 @@ test("超原有双版本字数门槛时不计算也不提供恢复批准，即�
   expect(container.querySelector('[data-testid="history-stats"]')).toBeNull();
   expect(button("恢复到此版本").disabled).toBe(true);
   const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
-    .find((node) => node.textContent?.includes("忽略行首尾空白"))!.querySelector<HTMLInputElement>("input")!;
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!
+    .querySelector<HTMLInputElement>("input")!;
   await act(() => ignore.click());
   expect(container.textContent).toContain("双版本合计超过 800,000 字符");
   expect(button("恢复到此版本").disabled).toBe(true);

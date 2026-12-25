@@ -389,11 +389,20 @@ test("在同一标签切换窗格会取消旧目录读取，并分别恢复文�
         return {
           kind: "commit",
           commit: request.id === parent.id ? parent : head,
+          parent: request.id === parent.id ? null : parent.id,
           changes: [{ path: "src/source.md", oldPath: null, status: "A", additions: 1, deletions: 0 }],
           restricted: false,
           truncated: false,
         };
-      return { kind: "file", before: { kind: "absent" }, after: { kind: "text", text: "图谱中的版本" } };
+      return {
+        kind: "file",
+        id: request.id,
+        parent: request.id === parent.id ? null : parent.id,
+        path: "src/source.md",
+        oldPath: null,
+        before: { kind: "absent" },
+        after: { kind: "text", text: "图谱中的版本" },
+      };
     }
     if (name === "homecli.workspaces.review.diff") {
       const { checkoutRoot } = value as { checkoutRoot?: string };
@@ -667,6 +676,7 @@ function pendingGraphHistory() {
     return {
       kind: "commit",
       commit: { id: request.id, parents: [], author: "Fixture", at: "2026-12-01T00:00:00.000Z", subject: "提交详情" },
+      parent: null,
       changes: [],
       restricted: false,
       truncated: false,

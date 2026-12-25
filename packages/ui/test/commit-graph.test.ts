@@ -64,9 +64,7 @@ describe("真实 Git 提交图谱", () => {
         changes: [],
         comparisonError: expect.any(String),
       });
-      expect(
-        await readGitHistory(run, { kind: "file", id: head, path: "guide.md", oldPath: null }, allow),
-      ).toMatchObject({
+      expect(await readGitHistory(run, { kind: "file", id: head, path: "guide.md" }, allow)).toMatchObject({
         before: { kind: "unavailable" },
         after: { kind: "text", text: "更新" },
       });
@@ -124,9 +122,10 @@ describe("真实 Git 提交图谱", () => {
           { path: "remove.md", additions: 1, deletions: 0 },
         ],
       });
-      expect(
-        await readGitHistory(run, { kind: "file", id: head, path: "restricted.txt", oldPath: null }, allow),
-      ).toMatchObject({ before: { kind: "restricted" }, after: { kind: "restricted" } });
+      expect(await readGitHistory(run, { kind: "file", id: head, path: "restricted.txt" }, allow)).toMatchObject({
+        before: { kind: "restricted" },
+        after: { kind: "restricted" },
+      });
       const hidden = await readGitHistory(
         run,
         { kind: "commit", id: head },
@@ -134,27 +133,31 @@ describe("真实 Git 提交图谱", () => {
       );
       expect(hidden).toMatchObject({ restricted: true, changes: [{ path: "cover.png" }] });
       expect(JSON.stringify(hidden)).not.toMatch(/old\.md|renamed\.md|restricted\.txt/u);
-      expect(
-        await readGitHistory(run, { kind: "file", id: main, path: "remove.md", oldPath: null }, allow),
-      ).toMatchObject({
+      expect(await readGitHistory(run, { kind: "file", id: main, path: "remove.md" }, allow)).toMatchObject({
         before: { kind: "text", text: "删除前正文\n" },
         after: { kind: "absent" },
       });
-      expect(
-        await readGitHistory(run, { kind: "file", id: head, path: "renamed.md", oldPath: "old.md" }, allow),
-      ).toEqual({
+      expect(await readGitHistory(run, { kind: "file", id: head, path: "renamed.md" }, allow)).toEqual({
         kind: "file",
+        id: head,
+        parent: main,
+        path: "renamed.md",
+        oldPath: "old.md",
         before: { kind: "text", text: "根文件\n" },
         after: { kind: "text", text: "根文件\n" },
       });
-      expect(await readGitHistory(run, { kind: "file", id: head, path: "cover.png", oldPath: null }, allow)).toEqual({
+      expect(await readGitHistory(run, { kind: "file", id: head, path: "cover.png" }, allow)).toEqual({
         kind: "file",
+        id: head,
+        parent: main,
+        path: "cover.png",
+        oldPath: null,
         before: { kind: "absent" },
         after: { kind: "binary" },
       });
-      expect(await readGitHistory(run, { kind: "file", id: base, path: "old.md", oldPath: null }, allow)).toMatchObject(
-        { before: { kind: "absent" } },
-      );
+      expect(await readGitHistory(run, { kind: "file", id: base, path: "old.md" }, allow)).toMatchObject({
+        before: { kind: "absent" },
+      });
       expect(git("status", "--porcelain=v1", "-uall")).toBe(beforeTree);
       expect(git("show-ref")).toBe(beforeRefs);
       expect(historyCounts(git("rev-list", "--left-right", "--count", `${main}...${side}`))).toEqual({

@@ -154,10 +154,13 @@ test("两个目标的同名检出保持独立提交历史，查询不创建终�
           kind: "file",
           id: history.head,
           path: "readme.txt",
-          oldPath: null,
         }),
       ).toEqual({
         kind: "file",
+        id: history.head,
+        parent: null,
+        path: "readme.txt",
+        oldPath: null,
         before: { kind: "absent" },
         after: { kind: "text", text: `${space.machineId} content\n` },
       });
