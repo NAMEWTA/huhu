@@ -37,6 +37,8 @@ function localSheetFamily(entry, result = new Set()) {
 }
 const shellFamily = localSheetFamily(shellEntry);
 const uiFamily = localSheetFamily("packages/ui/src/styles/index.css");
+const notesEntry = "plugins/notes/src/ui/notes.css";
+const notesFamily = files.includes(notesEntry) ? localSheetFamily(notesEntry) : new Set();
 const tasksEntry = "plugins/tasks/src/ui/tasks.css";
 const tasksFamily = files.includes(tasksEntry) ? localSheetFamily(tasksEntry) : new Set();
 const componentGroup = "packages/ui/src/styles/components/";
@@ -47,7 +49,8 @@ const groupOf = (f) => {
   if (f.startsWith(componentGroup)) return componentGroup + "*";
   if (shellFamily.has(f)) return shellEntry;
   if (mailFamily.has(f)) return mailEntry;
-  return tasksFamily.has(f) ? tasksEntry : f;
+  if (tasksFamily.has(f)) return tasksEntry;
+  return notesFamily.has(f) ? notesEntry : f;
 };
 const counts = new Map();
 for (const f of files) {

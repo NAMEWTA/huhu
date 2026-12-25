@@ -1,0 +1,275 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .notes-archive-view {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 20px 16px 36px;
+    min-inline-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .notes-archive-view > * {
+    flex-shrink: 0;
+  }
+  .notes-archive-view[data-detail-focus] {
+    inline-size: 100%;
+    max-inline-size: 1280px;
+    margin-inline: auto;
+    container: archive-record / inline-size;
+    padding-inline: clamp(14px, 2.5cqw, 32px);
+    gap: 18px;
+    outline: none;
+  }
+  .notes-archive-head > *,
+  .notes-archive-head .row {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .notes-archive-head .row > * {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .notes-archive-view[data-detail-focus] .notes-archive-head,
+  .notes-archive-head:has(.notes-archive-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .notes-archive-head:has(.notes-archive-actions) .row {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+  .notes-archive-head:has(.notes-archive-actions) .row > svg {
+    flex: none;
+  }
+  .notes-archive-head:has(.notes-archive-actions) > :last-child {
+    grid-column: 1 / -1;
+  }
+  .notes-archive-head h2,
+  .notes-archive-head small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .notes-record-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+  .notes-record-details {
+    min-inline-size: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .notes-record-details > h3,
+  .notes-archive-shelf {
+    border-block-start: 1px solid var(--line);
+    padding-block-start: 14px;
+  }
+  .notes-archive-shelf {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notes-archive-shelf .notes-archive-actions {
+    flex-wrap: wrap;
+  }
+  @container archive-record (min-width: 660px) {
+    .notes-record-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(275px, 36%);
+      gap: clamp(18px, 3cqw, 36px);
+    }
+    .notes-archive-shelf {
+      position: sticky;
+      inset-block-start: 0;
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--line);
+      padding-block-start: 0;
+      padding-inline-start: var(--space-4);
+      max-block-size: calc(100dvh - 195px);
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+  }
+  .notes-archive-shelf h3 {
+    margin: 0;
+    margin-inline-end: auto;
+    font-size: var(--fs-body);
+  }
+  .notes-archive-shelf ol,
+  .notes-archive-shelf ol li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .notes-archive-crumb-bar button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .notes-archive-shelf nav button,
+  .notes-archive-entry .hu-flex-fill {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .notes-file-branch {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-inline-size: 0;
+  }
+  .notes-file-branch .notes-file-branch {
+    border-inline-start: 1px solid var(--line);
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-2);
+  }
+  .notes-file-branch .notes-file-branch .notes-file-branch .notes-file-branch .notes-file-branch {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+  }
+  .notes-archive-row time {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    font-size: var(--fs-meta);
+  }
+  .notes-archive-row-fields > span {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .notes-archive-head h2 {
+    margin: 0;
+    font-size: var(--fs-heading);
+  }
+  .notes-archive-view > h3,
+  .notes-record-details > h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0 0;
+    font-size: var(--fs-heading);
+    color: var(--muted);
+  }
+  .notes-archive-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .notes-archive-pane .notes-archive-master {
+    background: var(--panel);
+  }
+  .notes-archive-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+  }
+  .notes-archive-rows {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .notes-archive-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px var(--space-3);
+    inline-size: 100%;
+    padding: var(--space-2) var(--space-3);
+  }
+  .notes-archive-row-name,
+  .notes-archive-row-fields {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .notes-archive-row-fields {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-3);
+    font-size: var(--fs-meta);
+  }
+  .notes-archive-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+  }
+  .notes-archive-card {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    padding: 14px;
+  }
+  .notes-archive-card small {
+    color: var(--muted);
+  }
+  .notes-archive-crumb-bar {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    overflow-y: auto;
+    max-block-size: 25%;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+  }
+  .notes-archive-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+    gap: 10px;
+  }
+  dl.notes-archive-fields {
+    margin: 0;
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+    gap: var(--space-4);
+  }
+  .notes-archive-fields dt {
+    color: var(--muted);
+    font-size: var(--fs-list);
+  }
+  .notes-archive-fields dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--fs-body);
+    user-select: text;
+  }
+  .notes-archive-field-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .notes-archive-field-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 28%) auto auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .notes-archive-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+  }
+}

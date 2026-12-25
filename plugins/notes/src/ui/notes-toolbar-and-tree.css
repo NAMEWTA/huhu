@@ -1,0 +1,137 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .notes-document-toolbar .notes-filename,
+  .notes-document-toolbar .notes-breadcrumb {
+    min-width: 0;
+    font-size: var(--fs-list);
+  }
+  @media (max-width: 900px) {
+    .notes-document-toolbar {
+      padding-left: 16px;
+      padding-right: 16px;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 560px) {
+    .notes-reading-pane {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+  }
+  .notes-notes > .notes-main {
+    container: notes-main / inline-size;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .notes-notes .notes-document-area {
+    flex: 1 1 0%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  /* F07：工具栏始终单行，按文档区的真实宽度（不是窗口宽度）收纳：先收起撤销 / 重做 / 导出，面包屑与文件名省略 */
+  .notes-doc-container {
+    container: notes-doc / inline-size;
+  }
+  /* 菜单在按钮上、下至少有一侧放得下；缩放后较长的命令列表在菜单内滚动。 */
+  [data-notes-toolbar-menu] {
+    max-block-size: calc((var(--hu-popup-max-height) - var(--control-h)) / 2 - 4px);
+  }
+  .notes-document-toolbar > .row.hu-flex-fill {
+    min-width: 0;
+    flex: 1 1 0%;
+  }
+  .notes-toolbar-modes {
+    flex: none;
+  }
+  .notes-toolbar-mode-select {
+    display: none;
+  }
+  .hu-knowledge-root dialog .notes-note-list {
+    width: 100%;
+    height: 100%;
+    border-inline-end: 0;
+  }
+  @container notes-doc (max-width: 330px) {
+    .notes-document-toolbar {
+      gap: 3px;
+      padding-inline: 4px;
+    }
+    .notes-document-toolbar > .row.hu-flex-fill,
+    .notes-toolbar-modes {
+      display: none;
+    }
+    .notes-toolbar-mode-select {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      inline-size: 44px;
+    }
+    .notes-inspector-nav {
+      overflow-x: auto;
+    }
+  }
+  @container notes-doc (max-width: 700px) {
+    .notes-toolbar-optional {
+      display: none;
+    }
+  }
+
+  /* 文件树和隐藏项目 */
+  .hu-knowledge-root .notes-explorer-tree:has(> .notes-resource-tree) {
+    padding: 0 var(--space-1) var(--space-2);
+    display: flex;
+    flex-direction: column;
+  }
+  .notes-resource-tree {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .notes-resource-actions {
+    justify-content: flex-end;
+    padding-inline: var(--space-2);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .notes-hidden-list {
+    margin: 0;
+    padding: 4px 10px 6px;
+    max-block-size: 35%;
+    overflow: auto;
+    list-style: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    font-size: var(--fs-list);
+    flex-shrink: 0;
+  }
+  .notes-hidden-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+  }
+  .notes-hidden-list span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+  .notes-resource-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .notes-resource-loading {
+    padding: 12px;
+    color: var(--faint);
+    font-size: var(--fs-list);
+  }
+}
