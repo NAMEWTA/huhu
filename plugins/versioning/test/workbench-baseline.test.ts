@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
@@ -255,6 +255,7 @@ test("原生批准取消暂存保留另一项部分暂存与工作区，实际in
   expect(f.git("config", "--local", "--list")).toBe(config);
   expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
   expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-unstage-"))).toEqual([]);
 }, 60_000);
 
 test("取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前后留原index和工作文件", async () => {
@@ -291,6 +292,7 @@ test("取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前�
   expect(readFileSync(f.file, "utf8")).toBe("working\n");
   expect(existsSync(path.join(f.root, ".git", "index.lock"))).toBe(false);
   expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-unstage-"))).toEqual([]);
 }, 60_000);
 
 test("未出生分支只取消批准的新文件暂存，不删工作副本或其余新文件", async () => {
@@ -309,4 +311,5 @@ test("未出生分支只取消批准的新文件暂存，不删工作副本或�
   expect(readFileSync(f.file, "utf8")).toBe("uncommitted working\n");
   expect(readFileSync(other, "utf8")).toBe("other stage\n");
   expect(await repo.workbenchBaseline()).toMatchObject({ head: null, symbolicRef: expected.symbolicRef });
+  expect(readdirSync(path.join(f.root, ".git")).filter((name) => name.startsWith("huhu-unstage-"))).toEqual([]);
 }, 60_000);
