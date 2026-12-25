@@ -10,7 +10,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  b13-native:
+    name: Scoped B13 time arc units, real native and Web journeys (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-native-r9-20261225'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the exact four disposable QA scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          28ee0edf86b2f29787dc78bc490e8eb77b4121afe6a41f6ff8ed721dd2cb927f  .github/scripts/workbench-admission.mjs
+          ec82334738eb8f8ba3536f75568b2224df7967f9d3049b457d6e0c4f88e04938  .github/scripts/workbench-b13-report.mjs
+          14304280f29f66cf350f2fa4a2529ae08e152e25fea45a456e9a3fd546652de4  .github/scripts/workbench-owned-command.py
+          ef4c4b0acfd9e50039a72de6f1b8d54b2dafcfa9af0db74c54b395fb776a879f  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Serial exact B13 unit, real Chromium and Electron witnesses
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: b13-native-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-b13-native-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-r9-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +203,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-r9-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
