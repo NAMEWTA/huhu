@@ -145,6 +145,8 @@ export function ImageView({
   const [dimensions, setDimensions] = useState<{ key: string; src: string; width: number; height: number }>();
   const [broken, setBroken] = useState<{ key: string; src: string } | null>(null);
   const decodeFailed = Boolean(src) && broken?.key === identity && broken.src === src;
+  const decodedDimensions =
+    dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined;
   const surface = useRef<HTMLDivElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const origin = useRef<HTMLElement | null>(overlay?.origin ?? null);
@@ -349,6 +351,11 @@ export function ImageView({
                 data-testid="file-image"
                 data-image-cover=""
                 data-image-path={path}
+                style={
+                  original && decodedDimensions
+                    ? { inlineSize: decodedDimensions.width, blockSize: decodedDimensions.height }
+                    : undefined
+                }
                 onLoad={({ currentTarget }) =>
                   setDimensions({
                     key: identity,
@@ -406,9 +413,7 @@ export function ImageView({
                 dir={dir}
                 size={size}
                 mtimeMs={mtimeMs}
-                dimensions={
-                  dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined
-                }
+                dimensions={decodedDimensions}
                 allowRelated={!overlay || (Boolean(src && !decodeFailed) && overlay.canRead())}
                 onOpenFile={
                   onOpenFile
