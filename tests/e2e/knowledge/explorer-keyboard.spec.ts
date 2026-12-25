@@ -103,8 +103,11 @@ test("A06/A10：三种入口显示同一限制，右键保留多选，空白菜�
     for (const row of [protectedMarkdown, protectedText]) {
       await expect(row).toHaveAttribute("data-file-restriction", reason);
       await row.click();
-      await expect(page.getByTestId("file-card")).toHaveAttribute("data-viewer", "protected");
-      await expect(page.getByTestId("file-card")).toContainText("受保护的文件仅显示元信息");
+      // B06 admits ordinary skill text only in the dedicated tree reader.
+      // Generic note editors and the original protected mutation menus remain unavailable.
+      const viewer = page.getByTestId("agents-text-view");
+      await expect(viewer).toContainText("内容不能进入编辑器");
+      await expect(viewer.getByRole("status")).toContainText("只读");
       await expect(page.locator(".ProseMirror,.cm-content")).toHaveCount(0);
     }
     for (const open of [
