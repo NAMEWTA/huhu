@@ -1,3 +1,4 @@
+import { Button } from '@huhu/ui/controls';
 import { useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import type { CodePreviewEditModalProps } from './CodePreviewEditModal';
 
@@ -162,7 +163,8 @@ export function createDeferredCodePreviewEditModal(load: () => Promise<Modal>) {
       return (
         <span contentEditable={false} role="alert" ref={failure} data-code-preview-load-error="">
           {props.title}: {labels.error}{' '}
-          <button
+          <Button
+            controlSize="compact"
             type="button"
             onClick={() => {
               restoreOpeningFocus();
@@ -170,8 +172,10 @@ export function createDeferredCodePreviewEditModal(load: () => Promise<Modal>) {
             }}
           >
             {labels.retry}
-          </button>
-          <button
+          </Button>
+          <Button
+            controlSize="compact"
+            variant="ghost"
             type="button"
             onClick={() => {
               restoreOpeningFocus();
@@ -179,7 +183,7 @@ export function createDeferredCodePreviewEditModal(load: () => Promise<Modal>) {
             }}
           >
             {labels.cancel}
-          </button>
+          </Button>
         </span>
       );
     // After the first real opening keep the original Radix owner available for its normal close
