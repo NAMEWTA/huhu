@@ -36,6 +36,10 @@
   .ssh-file-list > .ssh-file-table[data-file-virtual] {
     max-block-size: none;
     overflow-y: visible;
+    /* Horizontal overflow establishes a scroll container even when overflow-y
+       is visible. At its vertical boundary let real wheel/touch chaining
+       reach the actual list owner; that outer owner still contains scrolling. */
+    overscroll-behavior-y: auto;
   }
   .ssh-file-table[data-file-virtual] table {
     border-collapse: collapse;

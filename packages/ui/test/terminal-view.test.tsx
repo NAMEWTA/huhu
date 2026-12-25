@@ -237,6 +237,26 @@ test("pausing keeps the renderer and its output, then resumes only through a fre
   }
 });
 
+// Node's TextEncoder can produce a Uint8Array from a different realm than
+// jsdom's Uint8Array. Keep the real byte frame contract; never silently drop
+// either a foreign-realm byte view or an unexpected non-binary frame.
+function sentKeyFrames(calls: readonly unknown[][]): string[] {
+  const keys: string[] = [];
+  for (const [frame, ...extra] of calls) {
+    expect(extra).toEqual([]);
+    if (typeof frame === "string") {
+      expect(JSON.parse(frame)).toEqual({ type: "resize", cols: 80, rows: 24 });
+      continue;
+    }
+    expect(ArrayBuffer.isView(frame)).toBe(true);
+    expect(Object.prototype.toString.call(frame)).toBe("[object Uint8Array]");
+    if (!ArrayBuffer.isView(frame) || Object.prototype.toString.call(frame) !== "[object Uint8Array]")
+      throw new Error("Unexpected terminal transport frame");
+    keys.push(new TextDecoder().decode(frame as Uint8Array));
+  }
+  return keys;
+}
+
 test("changing the committed input receiver hands over a fresh handle without rebuilding the terminal or socket", async () => {
   const { el, sockets, render, fit, close } = terminalFixture();
   const first = vi.fn<(input: TerminalInput | undefined) => void>();
@@ -257,6 +277,7 @@ test("changing the committed input receiver hands over a fresh handle without re
     expect(initial).toBeTypeOf("function");
     socket.send.mockClear();
     initial?.sendKeys?.("one");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one"]);
     await render({ onTerminalInput: second });
     await fit();
     expect(first).toHaveBeenLastCalledWith(undefined);
@@ -270,27 +291,30 @@ test("changing the committed input receiver hands over a fresh handle without re
     expect(el.querySelector(".hu-terminal")).toBe(renderer);
     expect(initial?.("old", false)).toBe("unavailable");
     initial?.sendKeys?.("old");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one"]);
     next?.sendKeys?.("two");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two"]);
     await render({});
     await fit();
     expect(second).toHaveBeenLastCalledWith(undefined);
     next?.sendKeys?.("retired");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two"]);
     await render({ onTerminalInput: third });
     await fit();
     const reattached = third.mock.calls.at(-1)?.[0];
     expect(reattached).toBeTypeOf("function");
     reattached?.sendKeys?.("three");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three"]);
     await act(() => socket.onmessage?.(observe));
     expect(third).toHaveBeenLastCalledWith(undefined);
     expect(reattached?.("demoted", false)).toBe("unavailable");
     await act(() => socket.onmessage?.(control));
     reattached?.sendKeys?.("before-new-grant");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three"]);
     const latest = third.mock.calls.at(-1)?.[0];
     expect(latest).not.toBe(reattached);
     latest?.sendKeys?.("four");
-    expect(
-      socket.send.mock.calls.filter(([v]) => v instanceof Uint8Array).map(([v]) => new TextDecoder().decode(v)),
-    ).toEqual(["one", "two", "three", "four"]);
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three", "four"]);
     await render({ sessionId: "fresh-ordinary", onTerminalInput: third });
     await fit();
     expect(socket.close).toHaveBeenCalledOnce();
@@ -307,9 +331,8 @@ test("changing the committed input receiver hands over a fresh handle without re
     const fresh = third.mock.calls.at(-1)?.[0];
     latest?.sendKeys?.("wrong");
     fresh?.sendKeys?.("new");
-    expect(
-      newSocket.send.mock.calls.filter(([v]) => v instanceof Uint8Array).map(([v]) => new TextDecoder().decode(v)),
-    ).toEqual(["new"]);
+    expect(sentKeyFrames(newSocket.send.mock.calls)).toEqual(["new"]);
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three", "four"]);
   } finally {
     await close();
   }

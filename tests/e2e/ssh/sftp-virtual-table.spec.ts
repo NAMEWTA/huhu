@@ -226,11 +226,73 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
       await expect(lastMenu).toBeVisible();
       await expect(page.getByRole("menu")).toHaveCount(1);
       const scroll = files.locator(".ssh-file-list");
-      await scroll.hover({ position: { x: 12, y: 12 } });
-      await page.mouse.wheel(0, -200000);
-      await expect(last).toHaveCount(0);
-      await expect(lastMenu).toBeHidden();
-      await expect(first).toBeVisible();
+      // Only observe the original genuine wheel. The inner horizontal scroll
+      // container must allow vertical chaining into this actual list owner.
+      await scroll.evaluate((owner) => {
+        const inner = owner.querySelector<HTMLElement>(".ssh-file-table[data-file-virtual]");
+        if (!inner) throw new Error("A20 virtual table is missing");
+        const state = {
+          before: owner.scrollTop,
+          innerOverscrollY: getComputedStyle(inner).overscrollBehaviorY,
+          outerOverscrollY: getComputedStyle(owner).overscrollBehaviorY,
+          innerCanScrollY: inner.scrollHeight > inner.clientHeight,
+          trusted: false,
+          targetInOwner: false,
+          targetInInner: false,
+        };
+        const witness = (event: WheelEvent) => {
+          state.trusted = event.isTrusted;
+          state.targetInOwner = event.target instanceof Node && owner.contains(event.target);
+          state.targetInInner = event.target instanceof Node && inner.contains(event.target);
+        };
+        owner.addEventListener("wheel", witness, { capture: true, passive: true, once: true });
+        const host = window as unknown as { a20ReadWheel: () => typeof state & { after: number } };
+        host.a20ReadWheel = () => {
+          owner.removeEventListener("wheel", witness, true);
+          return { ...state, after: owner.scrollTop };
+        };
+      });
+      try {
+        await scroll.hover({ position: { x: 12, y: 12 } });
+        await page.mouse.wheel(0, -200000);
+        await expect(last).toHaveCount(0);
+        await expect(lastMenu).toBeHidden();
+        await expect(first).toBeVisible();
+        await expect(first.getByTestId("files-open")).toBeInViewport();
+        await expect(scroll).toHaveJSProperty("scrollTop", 0);
+        const observed = await page.evaluate(() =>
+          (
+            window as unknown as {
+              a20ReadWheel: () => {
+                before: number;
+                after: number;
+                trusted: boolean;
+                targetInOwner: boolean;
+                targetInInner: boolean;
+                innerOverscrollY: string;
+                outerOverscrollY: string;
+                innerCanScrollY: boolean;
+              };
+            }
+          ).a20ReadWheel(),
+        );
+        expect(observed.before).toBeGreaterThan(0);
+        expect(observed).toMatchObject({
+          after: 0,
+          trusted: true,
+          targetInOwner: true,
+          targetInInner: true,
+          innerOverscrollY: "auto",
+          outerOverscrollY: "contain",
+        });
+      } finally {
+        await test.info().attach("a20-sftp-trusted-wheel", {
+          body: JSON.stringify(
+            await page.evaluate(() => (window as unknown as { a20ReadWheel: () => unknown }).a20ReadWheel()),
+          ),
+          contentType: "application/json",
+        });
+      }
       await expect(first.getByRole("checkbox", { name: "选择 fixture-0000.txt", exact: true })).toBeChecked();
       await expect(table.getByRole("checkbox", { name: "选择全部可见文件" })).toHaveJSProperty("indeterminate", true);
       await first.click({ button: "right" });
