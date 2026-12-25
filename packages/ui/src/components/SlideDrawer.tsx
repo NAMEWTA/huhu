@@ -13,6 +13,7 @@ import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 import { MOTION_TOKENS, springEasing, useHorizontalSwipe, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
+import { TopDrawerGrip, topDrawerOrigin } from "./TopDrawerGrip.js";
 
 export interface SlideDrawerProps {
   open: boolean;
@@ -185,16 +186,14 @@ export function SlideDrawer({
     const top = latest.current.side === "top";
     // Reveal the surface without stretching the text. Sample the mask as well as the
     // translation so Esc during expansion reverses from the current frame.
-    const edge = top
-      ? {
-          clipPath: "inset(0 calc(50% - 42px) calc(100% - 30px) round 15px)",
-          transform: "translateY(min(0px, 6px - var(--hu-drawer-chrome, 0px)))",
-        }
-      : right
-        ? { transform: "translateX(20px)", opacity: 0 }
-        : { transform: "translateX(-100%)" };
+    const edge = () =>
+      top
+        ? topDrawerOrigin(dialog, latest.current.returnFocusRef?.current ?? invoker.current)
+        : right
+          ? { transform: "translateX(20px)", opacity: 0 }
+          : { transform: "translateX(-100%)" };
     const rest = top
-      ? { clipPath: "inset(0 round 26px)", transform: "none" }
+      ? { clipPath: "inset(0 round 26px)", transform: "none", opacity: 1 }
       : right
         ? { transform: "none", opacity: 1 }
         : { transform: "none" };
@@ -240,7 +239,7 @@ export function SlideDrawer({
         target.focus({ preventScroll: true });
         target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       }
-      play([interrupted ?? edge, rest], {
+      play([interrupted ?? edge(), rest], {
         duration: top
           ? MOTION_TOKENS.settle
           : latest.current.variant === "navigation"
@@ -282,7 +281,7 @@ export function SlideDrawer({
     }
     dialog.setAttribute("data-closing", "");
     dialog.setAttribute("inert", "");
-    const exit = play([interrupted ?? rest, edge], {
+    const exit = play([interrupted ?? rest, edge()], {
       duration: latest.current.variant === "navigation" ? MOTION_TOKENS.peer : MOTION_TOKENS.exit,
       easing: MOTION_TOKENS.easeExit,
       fill: "forwards",
@@ -321,8 +320,23 @@ export function SlideDrawer({
     return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
   };
 
+  const settleDrag = (dismiss: boolean) => {
+    const dialog = dialogRef.current;
+    if (dialog && dragged.current) {
+      const transform = getComputedStyle(dialog).transform;
+      dragged.current = false;
+      dialog.style.removeProperty("transform");
+      dialog.removeAttribute("data-dragging");
+      if (!reduced && typeof dialog.animate === "function")
+        animation.current = dialog.animate([{ transform }, { transform: "none" }], {
+          duration: MOTION_TOKENS.settle,
+          easing: springEasing("settle"),
+        });
+    }
+    if (dismiss) handle.current.requestClose();
+  };
   const swipe = useHorizontalSwipe({
-    enabled: open && active && !busy,
+    enabled: open && active && !busy && side !== "top",
     direction: side === "left" ? -1 : 1,
     canStart: (event) => {
       if (outside(event, event.currentTarget)) return false;
@@ -341,21 +355,7 @@ export function SlideDrawer({
       dialog.setAttribute("data-dragging", "");
       dialog.style.transform = `translateX(${(side === "left" ? -1 : 1) * distance}px)`;
     },
-    onEnd(dismiss) {
-      const dialog = dialogRef.current;
-      if (dialog && dragged.current) {
-        const transform = getComputedStyle(dialog).transform;
-        dragged.current = false;
-        dialog.style.removeProperty("transform");
-        dialog.removeAttribute("data-dragging");
-        if (!reduced && typeof dialog.animate === "function")
-          animation.current = dialog.animate([{ transform }, { transform: "none" }], {
-            duration: MOTION_TOKENS.settle,
-            easing: springEasing("settle"),
-          });
-      }
-      if (dismiss) handle.current.requestClose();
-    },
+    onEnd: settleDrag,
   });
 
   if (!open && !present && !keepMounted) return null;
@@ -435,6 +435,21 @@ export function SlideDrawer({
           {children}
         </div>
         {footer ? <footer className="hu-slide-drawer-footer">{footer}</footer> : null}
+        {side === "top" ? (
+          <TopDrawerGrip
+            enabled={open && active && !busy}
+            onMove={(up) => {
+              const dialog = dialogRef.current;
+              if (!dialog || reduced) return;
+              animation.current?.cancel();
+              animation.current = null;
+              dragged.current = true;
+              dialog.setAttribute("data-dragging", "");
+              dialog.style.transform = "translateY(" + -up + "px)";
+            }}
+            onEnd={settleDrag}
+          />
+        ) : null}
       </NativeDialogActive.Provider>
     </dialog>
   );
