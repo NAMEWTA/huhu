@@ -45,7 +45,7 @@ import {
 } from '../../components/ui/popover.tsx';
 import { ViewInSourceBubbleButton } from '../bubble-menu/ViewInSourceBubbleButton.tsx';
 import { blockLabel } from '../registry/block-labels.ts';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { DeferredCodePreviewEditModal } from '../components/DeferredCodePreviewEditModal';
 import { DescriptorPlaceholder } from '../components/DescriptorPlaceholder.tsx';
 import { isLiveBoardSrc } from '../components/ExcalidrawEmbed.tsx';

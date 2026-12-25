@@ -66,7 +66,7 @@ import { buildAwarenessUser } from './awareness-user';
 import { bindingStalenessGuardPlugin, type WedgeDetail } from './binding-staleness-guard';
 import { BubbleMenuBar } from './bubble-menu/BubbleMenuBar';
 import { attachCaretLabel, caretLabelLayerPlugin } from './caret-label-layer';
-import { buildClipboardState } from './clipboard/index.ts';
+import { buildClipboardState } from './clipboard/rich.ts';
 import { useDocumentContext } from './DocumentContext';
 import { documentHistory } from './document-history';
 import { EditorContent } from './EditorContent';
@@ -92,7 +92,7 @@ import {
   computeChangedRange,
   createAgentInsertFlashPlugin,
 } from './plugins/agent-insert-flash';
-import { isUserIntentPmTransaction, requestPreviewTabPromotion } from './preview-tab-promotion';
+import { isUserIntentPmTransaction, requestPreviewTabPromotion } from './preview-tab-intent';
 import { isScrollRestoreSuppressed, runScrollNavigation } from './scroll-restore-coordination';
 import { publishSelectionContext, selectionSnapshotFromWysiwyg } from './selection-context';
 import {

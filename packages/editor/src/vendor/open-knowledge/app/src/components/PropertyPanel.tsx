@@ -54,7 +54,7 @@ import {
 import { usePropertiesCollapsed } from '@/components/properties-collapsed-store';
 import { Button } from '@/components/ui/button';
 import { useDocLintConfig } from '@/editor/lint-config-client';
-import { withPreviewTabPromotion } from '@/editor/preview-tab-promotion';
+import { withPreviewTabPromotion } from '@/editor/preview-tab-intent';
 import {
   partitionFrontmatterProblems,
   useFrontmatterDiagnostics,

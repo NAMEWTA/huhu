@@ -4,7 +4,7 @@ import type {
   LintTextEdit,
 } from '@inkeep/open-knowledge-core/markdown/lint';
 import type * as Y from 'yjs';
-import { requestPreviewTabPromotion } from './preview-tab-promotion';
+import { requestPreviewTabPromotion } from './preview-tab-intent';
 
 export interface SourceWriteProvider {
   document: Y.Doc;
