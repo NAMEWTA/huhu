@@ -3076,8 +3076,69 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
     await ambiguousChip.hover();
     await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
-    await choices.getByRole("button", { name: "B11乙/同名.md", exact: true }).click();
-    await expect(page.getByText("B11 合成乙", { exact: true })).toBeVisible();
+    const target = "B11乙/同名.md";
+    let step: "choose" | "selected-tab" | "visible-body" = "choose";
+    try {
+      await choices.getByRole("button", { name: target, exact: true }).click();
+      step = "selected-tab";
+      const chosenTab = page.getByTestId("document-tab").and(page.getByTitle(target, { exact: true }));
+      await expect(chosenTab).toHaveAttribute("aria-selected", "true");
+      step = "visible-body";
+      await expect(page.getByTestId("note-document").getByTestId("markdown-editor")).toContainText("B11 合成乙");
+      await expect(page.getByText("B11 合成乙", { exact: true })).toBeVisible();
+    } catch (error) {
+      // Classify only the three synthetic fixture values; never report an arbitrary path, body or event.
+      try {
+        const state = await page.evaluate(() => {
+          const visible = (node: Element) =>
+            node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
+          const shown = (q: string) => Array.from(document.querySelectorAll(q)).filter(visible);
+          const tabs = shown('[data-testid="document-tab"][aria-selected="true"]');
+          const title = tabs[0]?.getAttribute("title");
+          const activeTab =
+            tabs.length > 1
+              ? "multiple"
+              : !tabs.length
+                ? "none"
+                : title === "B11乙/同名.md"
+                  ? "chosen"
+                  : title === "B11甲/同名.md"
+                    ? "sibling"
+                    : title === "B11项目/深层/会议 纪要.mdx"
+                      ? "previous"
+                      : "other";
+          const editors = shown('[data-testid="note-document"] [data-testid="markdown-editor"]');
+          const bodies = editors.map((editor) => editor.textContent ?? "");
+          const hits = ["B11 合成乙", "B11 合成甲", "B11 合成 MDX 正文"].map((value) =>
+            bodies.some((body) => body.includes(value)),
+          );
+          const visibleBody = !editors.length
+            ? "none"
+            : hits.filter(Boolean).length > 1
+              ? "mixed"
+              : hits[0]
+                ? "chosen"
+                : hits[1]
+                  ? "sibling"
+                  : hits[2]
+                    ? "previous"
+                    : "other";
+          return {
+            activeTab,
+            visibleBody,
+            taskVisible: shown('[data-testid="task-detail"]').length > 0,
+            choicesVisible: shown('[data-slot="host-wiki-reference-state"]').length > 0,
+          };
+        });
+        await test.info().attach("B11-reference-open", {
+          contentType: "application/json",
+          body: Buffer.from(JSON.stringify({ step, ...state })),
+        });
+      } catch {
+        // A missing diagnostic must not replace the original assertion failure.
+      }
+      throw error;
+    }
     expect((await call<TaskDto>("tasks.read", { id: task.id })).body).toBe(body);
     expect(await readFile(path.join(vault, exact), "utf8")).toBe("B11 合成 MDX 正文");
   } finally {
