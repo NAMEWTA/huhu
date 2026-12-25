@@ -1,21 +1,24 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { test } from "node:test";
-import {
-  aggregatePlatform,
-  collectReceipt,
-  discoverSpecs,
-  isOrdinaryE2ESpec,
-  planShards,
-  validateShardPlan,
-} from "./e2e-shards.mjs";
+import * as sharding from "./e2e-shards.mjs";
+const { aggregatePlatform, collectReceipt, discoverSpecs, isOrdinaryE2ESpec, planShards, validateShardPlan } = sharding;
 
 const root = path.resolve(import.meta.dirname, "..");
 const current = [
-  "knowledge/alpha.spec.ts", "knowledge/beta.spec.ts", "agents/a.test.ts", "ssh/route.spec.ts",
-  "workflows/linux-server-package.spec.ts", "workflows/linux-server-deployment.spec.ts",
-  "workflows/linux-server-reverse-proxy.spec.ts", "workflows/mail.spec.ts", "root.spec.ts",
+  "knowledge/alpha.spec.ts",
+  "knowledge/beta.spec.ts",
+  "agents/a.test.ts",
+  "ssh/route.spec.ts",
+  "workflows/linux-server-package.spec.ts",
+  "workflows/linux-server-deployment.spec.ts",
+  "workflows/linux-server-reverse-proxy.spec.ts",
+  "workflows/mail.spec.ts",
+  "root.spec.ts",
 ];
 const clone = (value) => structuredClone(value);
 function id(file) {
@@ -28,7 +31,10 @@ test("actual checked-out ordinary specs form four nonempty whole-file partitions
   const plan = planShards(files);
   validateShardPlan(files, plan);
   assert.equal(plan.shards.length, 4);
-  assert.equal(plan.shards.reduce((count, part) => count + part.specs.length, 0), files.length);
+  assert.equal(
+    plan.shards.reduce((count, part) => count + part.specs.length, 0),
+    files.length,
+  );
   assert.deepEqual(planShards([...files].reverse()), plan);
   assert(plan.shards.every((part) => part.workers === 1));
   assert(plan.specs.every((file) => !file.startsWith("packaged/")));
@@ -73,19 +79,46 @@ function report(files, mode) {
   const testDir = path.resolve(root, "tests/e2e");
   return {
     config: {
-      version: "1.65.0", workers: 1, fullyParallel: false, forbidOnly: true, shard: null, rootDir: testDir,
-      projects: [{ id: "", testDir, repeatEach: 1, retries: 0, testIgnore: ["packaged/**"], testMatch: ["**/*.@(spec|test).?(c|m)[jt]s?(x)"] }],
+      version: "1.65.0",
+      workers: 1,
+      fullyParallel: false,
+      forbidOnly: true,
+      shard: null,
+      rootDir: testDir,
+      projects: [
+        {
+          id: "",
+          testDir,
+          repeatEach: 1,
+          retries: 0,
+          testIgnore: ["packaged/**"],
+          testMatch: ["**/*.@(spec|test).?(c|m)[jt]s?(x)"],
+        },
+      ],
     },
     errors: [],
     suites: files.map((file) => ({
-      file, specs: [{
-        id: id(file), tests: [{
-          projectId: "", expectedStatus: "passed", status: mode === "execution" ? "expected" : "skipped",
-          results: mode === "execution" ? [{ status: "passed" }] : [],
-        }],
-      }],
+      file,
+      specs: [
+        {
+          id: id(file),
+          tests: [
+            {
+              projectId: "",
+              expectedStatus: "passed",
+              status: mode === "execution" ? "expected" : "skipped",
+              results: mode === "execution" ? [{ status: "passed" }] : [],
+            },
+          ],
+        },
+      ],
     })),
-    stats: { expected: mode === "execution" ? files.length : 0, unexpected: 0, flaky: 0, skipped: mode === "execution" ? 0 : files.length },
+    stats: {
+      expected: mode === "execution" ? files.length : 0,
+      unexpected: 0,
+      flaky: 0,
+      skipped: mode === "execution" ? 0 : files.length,
+    },
   };
 }
 
@@ -122,7 +155,12 @@ test("actual Playwright JSON must cover the precise selected files and use the o
 test("four shard receipts must match every unsharded discovered test ID, not merely the file count", () => {
   const plan = { ...planShards(current), source: "a".repeat(40), planSha256: "b".repeat(64) };
   const receipt = (kind, shard, files) => ({
-    schema: 1, kind, shard, source: plan.source, planSha256: plan.planSha256, workers: 1,
+    schema: 1,
+    kind,
+    shard,
+    source: plan.source,
+    planSha256: plan.planSha256,
+    workers: 1,
     ...collectReceipt(report(files, kind), root, files, kind),
   });
   const proof = {
@@ -133,8 +171,10 @@ test("four shard receipts must match every unsharded discovered test ID, not mer
     })),
   };
   assert.deepEqual(aggregatePlatform(plan, proof), {
-    files: current.length, cases: current.length,
-    counts: { expected: current.length, unexpected: 0, flaky: 0, skipped: 0 }, passed: true,
+    files: current.length,
+    cases: current.length,
+    counts: { expected: current.length, unexpected: 0, flaky: 0, skipped: 0 },
+    passed: true,
   });
   for (const change of [
     (next) => next.shards.pop(),
@@ -149,5 +189,192 @@ test("four shard receipts must match every unsharded discovered test ID, not mer
     const next = clone(proof);
     change(next);
     assert.throws(() => aggregatePlatform(plan, next));
+  }
+});
+
+const witnessPlan = { source: "a".repeat(40), ...planShards(current), planSha256: "b".repeat(64) };
+const ordinaryEnv = {
+  GITHUB_ACTIONS: "true",
+  RUNNER_ENVIRONMENT: "github-hosted",
+  GITHUB_JOB: "verify",
+  GITHUB_SHA: witnessPlan.source,
+  GITHUB_RUN_ID: "12345",
+  GITHUB_RUN_ATTEMPT: "2",
+  GITHUB_REPOSITORY: "NAMEWTA/huhu",
+  GITHUB_REF: "refs/heads/main",
+  GITHUB_EVENT_NAME: "push",
+  GITHUB_WORKFLOW_REF: "NAMEWTA/huhu/.github/workflows/ci.yml@refs/heads/main",
+  GITHUB_WORKFLOW_SHA: "e".repeat(40),
+};
+const nativeWitnesses = [
+  ["windows-2022", "Windows", "X64", "win32", "x64", "10.0.20348"],
+  ["macos-26", "macOS", "ARM64", "darwin", "arm64", "25.1.0"],
+  ["ubuntu-22.04", "Linux", "X64", "linux", "x64", "6.8.0"],
+];
+function runnerFixture(index = 0, shard = 2) {
+  const [label, runnerOs, runnerArch, platform, arch, release] = nativeWitnesses[index];
+  return {
+    label,
+    shard,
+    env: {
+      ...ordinaryEnv,
+      RUNNER_OS: runnerOs,
+      RUNNER_ARCH: runnerArch,
+      HUHU_E2E_PLATFORM: label,
+      HUHU_E2E_SHARD: String(shard),
+    },
+    actual: { platform, arch, release, node: "24.18.1", memoryBytes: index === 1 ? 7 * 1024 ** 3 : 16 * 1024 ** 3 },
+  };
+}
+test("ordinary runner proof identifies the same run attempt and real native platform for all twelve shards", () => {
+  const run = sharding.ordinaryRunIdentity(witnessPlan.source, "e2e-coverage", {
+    ...ordinaryEnv,
+    GITHUB_JOB: "e2e-coverage",
+  });
+  for (let i = 0; i < nativeWitnesses.length; i++) {
+    for (let shard = 1; shard <= 4; shard++) {
+      const f = runnerFixture(i, shard);
+      const meta = sharding.matrixRunnerMetadata(witnessPlan, shard, f.env, f.actual);
+      const hash = sharding.verifyMatrixRunner(witnessPlan, meta, run, f.label, shard);
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      sharding.verifyReceiptRunner({ runnerSha256: hash }, hash);
+    }
+  }
+});
+test("ordinary runner proof rejects wrong source, real host, runner profile, job and every cross-attempt or cross-shard receipt", () => {
+  const f = runnerFixture();
+  for (const patch of [
+    { GITHUB_SHA: "c".repeat(40) },
+    { GITHUB_JOB: "release" },
+    { RUNNER_ENVIRONMENT: "self-hosted" },
+    { GITHUB_EVENT_NAME: "schedule" },
+    { GITHUB_WORKFLOW_REF: "NAMEWTA/huhu/.github/workflows/release.yml@refs/heads/main" },
+    { HUHU_E2E_SHARD: "3" },
+    { RUNNER_OS: "Linux" },
+    { RUNNER_ARCH: "ARM64" },
+  ])
+    assert.throws(() => sharding.matrixRunnerMetadata(witnessPlan, f.shard, { ...f.env, ...patch }, f.actual));
+  for (const actual of [{ platform: "linux" }, { arch: "arm64" }, { node: "23.1.0" }])
+    assert.throws(() => sharding.matrixRunnerMetadata(witnessPlan, f.shard, f.env, { ...f.actual, ...actual }));
+  const meta = sharding.matrixRunnerMetadata(witnessPlan, f.shard, f.env, f.actual);
+  for (const mutate of [
+    (x) => (x.run.attempt = "1"),
+    (x) => (x.run.runId = "99999"),
+    (x) => (x.run.source = "c".repeat(40)),
+    (x) => (x.run.workflowRef = "foreign workflow"),
+    (x) => (x.run.repository = "elsewhere/repo"),
+    (x) => (x.label = "macos-26"),
+    (x) => (x.shard = 1),
+    (x) => (x.workers = 2),
+    (x) => (x.arch = "arm64"),
+    (x) => (x.planSha256 = "c".repeat(64)),
+    (x) => (x.runnerEnvironment = "self-hosted"),
+  ]) {
+    const wrong = clone(meta);
+    mutate(wrong);
+    assert.throws(() => sharding.verifyMatrixRunner(witnessPlan, wrong, meta.run, f.label, f.shard));
+  }
+  const hash = sharding.verifyMatrixRunner(witnessPlan, meta, meta.run, f.label, f.shard);
+  const other = runnerFixture(1);
+  const otherMeta = sharding.matrixRunnerMetadata(witnessPlan, other.shard, other.env, other.actual);
+  const otherHash = sharding.verifyMatrixRunner(witnessPlan, otherMeta, meta.run, other.label, other.shard);
+  assert.throws(() => sharding.verifyReceiptRunner({ runnerSha256: otherHash }, hash));
+  assert.throws(() => sharding.verifyReceiptRunner({}, hash));
+  assert.throws(() => sharding.verifyReceiptRunner({}, undefined));
+});
+
+test("actual aggregate CLI requires all twelve proofs from one attempt and a successful ordinary verify matrix", () => {
+  const source = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const bare = { source, ...planShards(discoverSpecs(root)) };
+  const plan = { ...bare, planSha256: createHash("sha256").update(JSON.stringify(bare)).digest("hex") };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "huhu-matrix-proof-"));
+  const env = {
+    ...ordinaryEnv,
+    GITHUB_SHA: source,
+    GITHUB_JOB: "e2e-coverage",
+    HUHU_ORDINARY_VERIFY_RESULT: "success",
+  };
+  const write = (file, row) => fs.writeFileSync(file, JSON.stringify(row));
+  const representative = (files) => files.map((file) => ({ file, id: id(file) }));
+  let oneExecution, anotherMetadata, firstName;
+  try {
+    for (let index = 0; index < nativeWitnesses.length; index++) {
+      for (let number = 1; number <= 4; number++) {
+        const f = runnerFixture(index, number);
+        const runner = sharding.matrixRunnerMetadata(plan, number, { ...f.env, GITHUB_SHA: source }, f.actual);
+        const runnerSha256 = sharding.verifyMatrixRunner(plan, runner, runner.run, f.label, number);
+        const name = "e2e-proof-" + source + "-" + f.label + "-" + number + "-a2";
+        const folder = path.join(dir, name);
+        fs.mkdirSync(folder);
+        write(path.join(folder, "plan.json"), plan);
+        write(path.join(folder, "runner.json"), runner);
+        const part = plan.shards[number - 1];
+        const common = { schema: 1, source, planSha256: plan.planSha256, workers: 1, runnerSha256 };
+        const cases = representative(part.specs);
+        write(path.join(folder, "discovery.json"), {
+          ...common,
+          kind: "discovery",
+          shard: number,
+          files: part.specs,
+          cases,
+        });
+        const execution = {
+          ...common,
+          kind: "execution",
+          shard: number,
+          files: part.specs,
+          cases,
+          counts: { expected: cases.length, unexpected: 0, flaky: 0, skipped: 0 },
+          attempted: cases.length,
+          declaredSkipped: 0,
+          passed: true,
+        };
+        write(path.join(folder, "execution.json"), execution);
+        if (number === 1)
+          write(path.join(folder, "full.json"), {
+            ...common,
+            kind: "full",
+            shard: 0,
+            files: plan.specs,
+            cases: representative(plan.specs),
+          });
+        if (index === 0 && number === 1) {
+          firstName = name;
+          oneExecution = execution;
+        }
+        if (index === 1 && number === 1) anotherMetadata = runnerSha256;
+      }
+    }
+    const invoke = (patch = {}) =>
+      spawnSync(process.execPath, [path.join(root, "scripts/e2e-shards.mjs"), "aggregate", dir], {
+        cwd: root,
+        env: { ...process.env, ...env, ...patch },
+        encoding: "utf8",
+      });
+    const good = invoke();
+    assert.ifError(good.error);
+    assert.equal(good.status, 0, good.stderr);
+    const result = JSON.parse(good.stdout);
+    assert.equal(result.run.attempt, "2");
+    assert.equal(
+      Object.values(result.runners).reduce((n, rows) => n + rows.length, 0),
+      12,
+    );
+    assert(Object.values(result.platforms).every((p) => p.passed && p.files === plan.specs.length));
+    assert.equal(invoke({ HUHU_ORDINARY_VERIFY_RESULT: "failure" }).status, 1);
+    const proof = path.join(dir, firstName);
+    const runnerFile = path.join(proof, "runner.json");
+    const saved = JSON.parse(fs.readFileSync(runnerFile, "utf8"));
+    write(runnerFile, { ...saved, run: { ...saved.run, attempt: "1" } });
+    assert.notEqual(invoke().status, 0);
+    write(runnerFile, saved);
+    const executionFile = path.join(proof, "execution.json");
+    write(executionFile, { ...oneExecution, runnerSha256: anotherMetadata });
+    assert.notEqual(invoke().status, 0);
+    write(executionFile, oneExecution);
+    fs.renameSync(proof, proof.replace(/-a2$/, "-a1"));
+    assert.notEqual(invoke().status, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
