@@ -303,7 +303,7 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
   call.mockImplementation(async (_, input) => {
     const { request } = input as { request: { kind: string; id: string } };
     if (request.kind === "history")
-      return { kind: "history", commits, refs: [], branch: "main", head: newer.id, more: false };
+      return { kind: "history", commits, refs: [], branch: "main", head: newer.id, next: null };
     if (request.kind === "commit") {
       const changes = [{ path: "draft.md", oldPath: null, status: "A", additions: 1, deletions: 0 }];
       return {
@@ -348,7 +348,7 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
     kind: "blocks",
     segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }],
   });
-  call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, more: false });
+  call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, next: null });
   await mount();
   expect(button("保存当前版本").disabled).toBe(true);
   await click("versioning-nav-git");

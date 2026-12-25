@@ -3,7 +3,8 @@ import { ArrowLeft, Folder, GitBranch, ListFilter, RotateCw, type LucideIcon } f
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { ChangeFileTree } from "./ChangeFileTree.js";
-import { commitSelection, graphRefs, graphRows, type GraphRow } from "./commit-graph-model.js";
+import { commitSelection, graphRefs, type GraphRow } from "./commit-graph-model.js";
+import { useGitHistoryPages } from "./use-git-history-pages.js";
 import { CommitGraphTable, commitTime } from "./CommitGraphTable.js";
 import { GitFileComparison } from "./GitFileComparison.js";
 import { MasterDetailPane } from "./MasterDetailPane.js";
@@ -11,7 +12,7 @@ import { Button, IconButton, SearchBox, Select } from "./ui.js";
 
 export type LoadGitHistory = (request: GitHistoryRequest, signal: AbortSignal) => Promise<GitHistoryResponse>;
 
-function useGraphRead<T extends GitHistoryRequest["kind"]>(
+function useGraphRead<T extends "commit" | "file">(
   request: (GitHistoryRequest & { kind: T }) | null,
   load: LoadGitHistory,
 ) {
@@ -20,7 +21,6 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(
     request: typeof request;
     load: LoadGitHistory;
     data?: Data;
-    rows?: readonly GraphRow[];
     error?: string;
   }>();
   useEffect(() => {
@@ -42,20 +42,7 @@ function useGraphRead<T extends GitHistoryRequest["kind"]>(
         if (!controller.signal.aborted) {
           setResult((previous) => {
             if (controller.signal.aborted) return previous;
-            const rows =
-              data.kind === "history" && target.kind === "history"
-                ? graphRows(
-                    data.commits,
-                    data.refs,
-                    data.head,
-                    previous?.load === load &&
-                      previous.request?.kind === "history" &&
-                      previous.request.ref === target.ref
-                      ? previous.rows
-                      : undefined,
-                  )
-                : undefined;
-            return { request, load, data: data as Data, ...(rows && { rows }) };
+            return { request, load, data: data as Data };
           });
         }
       } catch (error) {
@@ -304,12 +291,13 @@ function RepositoryGraph({
   const restore = useRef(false);
   const reveal = useRef(false);
   function select(commit: string) {
+    if (requested === commit && current.expanded === true) return;
     previousRow.current =
       list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button') ?? previousRow.current;
     reveal.current = true;
-    // A merge parent can lie several pages behind the selected node.
-    const beyondPage = data?.more && !data.commits.some((item) => item.id === commit);
-    change({ commit, file: undefined, expanded: true, limit: beyondPage ? 1000 : limit });
+    // The cursor series locates a not-yet-loaded parent in bounded, serial pages.
+    if (data && !data.commits.some((item) => item.id === commit)) reopen.current = commit;
+    change({ commit, file: file?.commit === commit ? file : undefined, expanded: true });
   }
   function returnToGraph() {
     restore.current = true;
@@ -319,8 +307,7 @@ function RepositoryGraph({
   const back = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => back.current?.focus({ preventScroll: true }), []);
   const [revision, setRevision] = useState(0);
-  const request = useMemo(() => ({ kind: "history", ref, limit }) as const, [ref, limit, revision]);
-  const result = useGraphRead<"history">(request, load);
+  const result = useGitHistoryPages(ref, limit, revision, requested, load);
   const data = result?.data;
   const Device = context?.device.icon;
   const refs = useMemo(() => graphRefs(data?.refs ?? [], data?.branch ?? null), [data]);
@@ -351,8 +338,9 @@ function RepositoryGraph({
   useLayoutEffect(() => {
     if (!result) return;
     // Wait for the saved row to mount. Reopening leaves focus on the graph's back button.
-    const resuming = data && reopen.current && reopen.current === selected;
-    if (data) reopen.current = undefined;
+    const visible = data?.commits.some(({ id }) => id === selected);
+    const resuming = !!visible && reopen.current !== undefined && reopen.current === selected;
+    if (resuming || (data && !data.next)) reopen.current = undefined;
     if (!resuming && !restore.current && !reveal.current) return;
     const button = list.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button');
     if (restore.current) {
@@ -467,7 +455,7 @@ function RepositoryGraph({
           <IconButton icon={RotateCw} label="刷新提交" onClick={() => setRevision((value) => value + 1)} />
         </div>
         {result?.error ? <p role="alert">{result.error}</p> : null}
-        {!result ? <p role="status">正在读取提交…</p> : null}
+        {!data && (!result || result.pending) ? <p role="status">正在读取提交…</p> : null}
         <MasterDetailPane
           breakpoint={560}
           open={expanded && (!data || !!selected)}
@@ -488,14 +476,24 @@ function RepositoryGraph({
                     columnWidth={current.width}
                     onWidthChange={(width) => change({ width })}
                   />
-                  {data.more && limit < 1000 ? (
-                    <Button variant="ghost" onClick={() => change({ limit: limit + 100 })}>
-                      加载更多
+                  {data.next ? (
+                    <Button
+                      variant="ghost"
+                      disabled={result?.pending}
+                      onClick={() => change({ limit: Math.max(limit, data.commits.length) + 100 })}
+                    >
+                      {result?.pending ? "正在加载后续提交…" : "加载更多"}
                     </Button>
                   ) : null}
-                  {data.more && limit >= 1000 ? <p role="status">已显示前 1,000 个提交，可按引用缩小范围。</p> : null}
+                  {data.continuationError ? <p role="status">{data.continuationError}</p> : null}
                   {requested && rows.length > 0 && !rows.some((row) => row.commit.id === requested) ? (
-                    <p role="status">所选提交不在当前图谱范围内。</p>
+                    <p role="status">
+                      {result?.pending
+                        ? "正在定位所选提交…"
+                        : data.next
+                          ? "所选提交尚未加载，可继续加载更多。"
+                          : "所选提交不在当前图谱范围内。"}
+                    </p>
                   ) : null}
                   {!rows.length ? <p>当前范围没有提交。</p> : null}
                 </>

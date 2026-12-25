@@ -2,7 +2,14 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
+import {
+  gitHistoryEnvironment,
+  GitHistoryPager,
+  gitHistoryProjectScope,
+  readGitHistory,
+  type GitHistoryRequest,
+} from "@huhu/contracts/git-history";
+import type { CapabilityContext } from "@huhu/kernel";
 import { errors } from "@huhu/contracts";
 import {
   AUTOMATION_DATABASE_FILES,
@@ -82,6 +89,7 @@ const toolReadOptions = {
 /** Vault 根目录下用户自己的 Git 仓库（与文件历史的 shadow 仓库无关）。 */
 export class VaultGit {
   private git: GitRunner;
+  private readonly historyPager = new GitHistoryPager();
 
   constructor(
     private readonly root: string,
@@ -191,13 +199,26 @@ export class VaultGit {
     };
   }
 
-  async history(request: GitHistoryRequest, signal: AbortSignal) {
+  async history(request: GitHistoryRequest, context: CapabilityContext) {
+    const { signal, caller, subject, requestId } = context;
     this.assertRepo();
-    return readGitHistory(
-      (args) => this.git.run(args, { signal, env: gitHistoryEnvironment, okCodes: [1, 128] }),
-      request,
-      allowToolPath,
-    );
+    const git = (args: string[], input?: string) =>
+      this.git.run(args, {
+        signal,
+        env: gitHistoryEnvironment,
+        okCodes: [1, 128],
+        ...(input !== undefined && { input }),
+      });
+    const current = async () => {
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      this.assertRepo();
+      const scope = await gitHistoryProjectScope(git, ["vault", caller, subject ?? requestId, this.root]);
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      return { scope, canContinue: !!subject };
+    };
+    return readGitHistory(git, request, allowToolPath, { pager: this.historyPager, current });
   }
 
   async log(limit = 50, ref = "HEAD", tool = false): Promise<GitCommit[]> {

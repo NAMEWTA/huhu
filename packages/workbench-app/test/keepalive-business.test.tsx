@@ -575,7 +575,7 @@ test.each([
     branch: "refs/heads/main",
     commits: [commit(id, subject)],
     refs: [],
-    more: false,
+    next: null,
   });
   respond = (name) => {
     if (name === `${local}.list`) return [project];

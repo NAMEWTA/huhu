@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const oid = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u);
+const cursorId = z.uuidv4();
 export const gitHistoryPath = z
   .string()
   .min(1)
@@ -30,7 +31,12 @@ export const gitFileVersionsResponse = z.object({ kind: z.literal("file"), befor
 export type GitFileVersionsResponse = z.infer<typeof gitFileVersionsResponse>;
 
 export const gitHistoryRequest = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("history"), ref: z.string().max(1024), limit: z.int().min(1).max(1000) }),
+  z.strictObject({
+    kind: z.literal("history"),
+    ref: z.string().max(1024),
+    limit: z.int().min(1).max(1000),
+    cursor: cursorId.optional(),
+  }),
   z.strictObject({ kind: z.literal("commit"), id: oid, parent: oid.optional() }),
   z.strictObject({ kind: z.literal("file"), id: oid, path: gitHistoryPath, parent: oid.optional() }),
 ]);
@@ -41,7 +47,8 @@ export const gitHistoryResponse = z.discriminatedUnion("kind", [
     branch: z.string().nullable(),
     refs: z.array(ref),
     commits: z.array(commit),
-    more: z.boolean(),
+    next: cursorId.nullable(),
+    continuationError: z.string().optional(),
   }),
   z.object({
     kind: z.literal("commit"),
@@ -67,7 +74,84 @@ export type HistoryRef = z.infer<typeof ref>;
 export type HistoryFileContent = z.infer<typeof content>;
 export type GitHistoryRunner = (
   args: string[],
+  input?: string,
 ) => Promise<{ code: number | null | undefined; stdout: string; stderr?: string }>;
+
+type PageState = Readonly<{ snapshot: string; offset: number; anchor: string; expiresAt: number }>;
+const changedHistory = () => new Error("提交图谱已变化或续页过期，请刷新后按原提交定位。");
+
+/** Bounded server-owned cursor registry. No commit bodies, paths or grants are cached. */
+export class GitHistoryPager {
+  private readonly entries = new Map<string, PageState>();
+  private readonly now: () => number;
+  private readonly ttl: number;
+  private readonly capacity: number;
+
+  constructor(options: { now?: () => number; ttlMs?: number; capacity?: number } = {}) {
+    this.now = options.now ?? Date.now;
+    this.ttl = options.ttlMs ?? 5 * 60 * 1000;
+    this.capacity = options.capacity ?? 256;
+    if (
+      !Number.isSafeInteger(this.ttl) ||
+      this.ttl <= 0 ||
+      this.ttl > 5 * 60 * 1000 ||
+      !Number.isSafeInteger(this.capacity) ||
+      this.capacity < 1 ||
+      this.capacity > 256
+    )
+      throw new Error("提交图谱续页配置无效。");
+  }
+
+  read(cursor: string, snapshot: string): PageState {
+    const state = this.entries.get(cursor);
+    if (!state || state.expiresAt <= this.now() || state.snapshot !== snapshot) throw changedHistory();
+    return state;
+  }
+
+  issue(snapshot: string, offset: number, anchor: string): string {
+    if (!Number.isSafeInteger(offset) || offset < 1) throw changedHistory();
+    const now = this.now();
+    for (const [key, state] of this.entries) if (state.expiresAt <= now) this.entries.delete(key);
+    while (this.entries.size >= this.capacity) this.entries.delete(this.entries.keys().next().value!);
+    const id = crypto.randomUUID();
+    this.entries.set(id, { snapshot, offset, anchor, expiresAt: now + this.ttl });
+    return id;
+  }
+}
+
+export type GitHistoryPageProof = { scope: string; canContinue: boolean };
+export type GitHistoryPageOwner = {
+  pager: GitHistoryPager;
+  /** Re-check the existing authorization and actual Git project for every sample. */
+  current(): Promise<GitHistoryPageProof>;
+};
+
+/** Read only Git's existing metadata about the selected project; never open a metadata file. */
+export async function gitHistoryProjectScope(git: GitHistoryRunner, owner: readonly unknown[]): Promise<string> {
+  const result = await git([
+    "--no-replace-objects",
+    "--no-optional-locks",
+    "--literal-pathspecs",
+    "rev-parse",
+    "--path-format=absolute",
+    "--show-toplevel",
+    "--git-dir",
+    "--git-common-dir",
+  ]);
+  const directories = result.stdout.replace(/\r?\n$/u, "").split(/\r?\n/u);
+  if (
+    result.code !== 0 ||
+    directories.length !== 3 ||
+    directories.some((directory) => !directory || /[\r\n\0]/u.test(directory))
+  )
+    throw changedHistory();
+  return JSON.stringify([owner, directories]);
+}
+
+async function historyFingerprint(value: unknown) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(value)));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const format = "%H%x00%P%x00%an%x00%aI%x00%s";
 /** Graph queries read only objects already present in the repository. */
@@ -161,54 +245,141 @@ export async function readGitHistory(
   git: GitHistoryRunner,
   request: GitHistoryRequest,
   canRead: (path: string) => boolean,
+  owner?: GitHistoryPageOwner,
 ): Promise<GitHistoryResponse> {
-  const run = (args: string[]) => git(["--no-replace-objects", "--no-optional-locks", "--literal-pathspecs", ...args]);
-  async function read(args: string[]) {
-    const result = await run(args);
+  const run = (args: string[], input?: string) =>
+    git(["--no-replace-objects", "--no-optional-locks", "--literal-pathspecs", ...args], input);
+  async function read(args: string[], input?: string) {
+    const result = await run(args, input);
     if (result.code !== 0) throw new Error(result.stderr?.trim().slice(0, 400) || "无法读取 Git 历史对象。");
     return result.stdout;
   }
 
+  async function parentsOf(id: string) {
+    const header = (await read(["cat-file", "commit", id])).split("\n\n", 1)[0] ?? "";
+    return header
+      .split("\n")
+      .filter((line) => line.startsWith("parent "))
+      .map((line) => oid.parse(line.slice(7)));
+  }
+
   if (request.kind === "history") {
-    const headResult = await run(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
-    if (headResult.code !== 0 && headResult.code !== 1)
-      throw new Error(headResult.stderr?.trim() || "无法读取当前 Git 仓库，确认目录和 Git 是否可用。");
-    const head = headResult.code === 0 ? oid.parse(headResult.stdout.trim()) : null;
-    const branchResult = await run(["symbolic-ref", "--quiet", "HEAD"]);
-    const branch = branchResult.code === 0 ? branchResult.stdout.trim() : null;
-    const refs = parseHistoryRefs(
-      await read([
-        "for-each-ref",
-        "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)",
-        "refs/heads",
-        "refs/remotes",
-        "refs/tags",
-      ]),
-    );
-    const tip = request.ref === "@head" ? head : refs.find(({ id }) => id === request.ref)?.commit;
+    if (!owner) throw new Error("无法核实提交图谱的当前读取范围。");
+    const pageOwner = owner;
+    const input = gitHistoryRequest.parse(request);
+    if (input.kind !== "history") throw new Error("提交图谱读取参数无效。");
+
+    async function snapshot() {
+      const proof = await pageOwner.current();
+      if (!proof.scope) throw changedHistory();
+      const shallow = (await read(["rev-parse", "--is-shallow-repository"])).trim();
+      if (shallow !== "true" && shallow !== "false") throw changedHistory();
+      const headResult = await run(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]);
+      if (headResult.code !== 0 && headResult.code !== 1)
+        throw new Error("无法读取当前 Git 仓库，确认目录和 Git 是否可用。");
+      const head = headResult.code === 0 ? oid.parse(headResult.stdout.trim()) : null;
+      const branchResult = await run(["symbolic-ref", "--quiet", "HEAD"]);
+      if (branchResult.code !== 0 && branchResult.code !== 1) throw changedHistory();
+      const branch = branchResult.code === 0 ? branchResult.stdout.trim() : null;
+      const refs = parseHistoryRefs(
+        await read([
+          "for-each-ref",
+          "--sort=refname",
+          "--format=%(refname)%00%(objecttype)%00%(objectname)%00%(*objecttype)%00%(*objectname)%00%(symref)",
+          "refs/heads",
+          "refs/remotes",
+          "refs/tags",
+        ]),
+      );
+      const identity = await historyFingerprint([
+        proof.scope,
+        proof.canContinue,
+        shallow,
+        input.ref,
+        head,
+        branch,
+        refs,
+      ]);
+      return { proof, head, branch, refs, shallow: shallow === "true", identity };
+    }
+
+    const before = await snapshot();
+    if (input.cursor && (before.shallow || !before.proof.canContinue)) throw changedHistory();
+    const prior = input.cursor ? pageOwner.pager.read(input.cursor, before.identity) : undefined;
+    const offset = prior?.offset ?? 0;
+    const tip = input.ref === "@head" ? before.head : before.refs.find(({ id }) => id === input.ref)?.commit;
     const targets =
-      request.ref === "*" ? [...(head ? [head] : []), "--branches", "--remotes", "--tags"] : tip ? [tip] : [];
-    const commits = targets.length
-      ? parseCommits(
-          await read([
-            "log",
-            "--topo-order",
-            "--no-show-signature",
-            `--max-count=${request.limit + 1}`,
-            `--format=${format}`,
-            "-z",
-            ...targets,
-            "--",
-          ]),
-        )
-      : [];
+      input.ref === "*"
+        ? [...new Set([...(before.head ? [before.head] : []), ...before.refs.map(({ commit }) => commit)])]
+        : tip
+          ? [tip]
+          : [];
+    const readCount = input.limit + (prior ? 2 : 1);
+    async function readPage() {
+      const commits = targets.length
+        ? parseCommits(
+            await read(
+              [
+                "log",
+                "--topo-order",
+                "--no-show-signature",
+                `--skip=${prior ? offset - 1 : 0}`,
+                `--max-count=${readCount}`,
+                `--format=${format}`,
+                "-z",
+                "--stdin",
+              ],
+              targets.join("\n") + "\n",
+            ),
+          )
+        : [];
+      if (commits.length > readCount) throw changedHistory();
+      if (prior && commits.shift()?.id !== prior.anchor) throw changedHistory();
+      if (new Set(commits.map(({ id }) => id)).size !== commits.length || (prior && !commits.length))
+        throw changedHistory();
+      // Git omits parents at shallow boundaries. Resolve only roots in this
+      // bounded returned page; no ref walk or direct metadata-file read.
+      if (before.shallow) {
+        for (const commit of commits) if (!commit.parents.length) commit.parents = await parentsOf(commit.id);
+      }
+      return commits;
+    }
+
+    const commits = await readPage();
+    const after = await snapshot();
+    if (after.identity !== before.identity) throw changedHistory();
+    if (before.shallow) {
+      // The complete shallow boundary set is not available through this
+      // reader. Verify the bounded visible page again, not an entire graph,
+      // and never issue a continuation that cannot prove its topology.
+      const verified = await readPage();
+      if (JSON.stringify(verified) !== JSON.stringify(commits)) throw changedHistory();
+      if ((await snapshot()).identity !== before.identity) throw changedHistory();
+    }
+    const finalProof = await pageOwner.current();
+    if (finalProof.scope !== after.proof.scope || finalProof.canContinue !== after.proof.canContinue)
+      throw changedHistory();
+    if (input.cursor) pageOwner.pager.read(input.cursor, before.identity);
+    const page = commits.slice(0, input.limit);
+    const remaining = commits.length > input.limit;
+    const continuationError =
+      remaining && (before.shallow || !before.proof.canContinue)
+        ? before.shallow
+          ? "浅克隆的后续拓扑暂不能稳定核实。请刷新或按引用缩小范围。"
+          : "当前连接无法核实连续读取身份。请刷新或按引用缩小范围。"
+        : undefined;
+    const next =
+      remaining && !continuationError
+        ? pageOwner.pager.issue(before.identity, offset + page.length, page.at(-1)!.id)
+        : null;
     return {
       kind: "history",
-      head,
-      branch,
-      refs,
-      commits: commits.slice(0, request.limit),
-      more: commits.length > request.limit,
+      head: before.head,
+      branch: before.branch,
+      refs: before.refs,
+      commits: page,
+      next,
+      ...(continuationError && { continuationError }),
     };
   }
 
@@ -217,11 +388,7 @@ export async function readGitHistory(
   );
   if (!selected || selected.id !== request.id) throw new Error("提交对象不可用。");
   // Shallow boundaries can elide parents in git log. The commit header still carries their IDs.
-  const header = (await read(["cat-file", "commit", selected.id])).split("\n\n", 1)[0] ?? "";
-  selected.parents = header
-    .split("\n")
-    .filter((line) => line.startsWith("parent "))
-    .map((line) => oid.parse(line.slice(7)));
+  selected.parents = await parentsOf(selected.id);
   // Use only an actual direct parent. An omitted parent retains the first-parent default;
   // a root has no parent and Git's --root compares it against the actual empty tree.
   if (request.parent !== undefined && !selected.parents.includes(request.parent))
