@@ -21,7 +21,7 @@ import {
 import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 async function enterLedger(page: Page) {
@@ -69,6 +69,12 @@ async function createBook(page: Page, name: string, account: string, currency = 
 
 function launch(vault: string) {
   return electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env: { ...process.env, HUHU_VAULT: vault } });
+}
+
+/** These journeys deliberately exercise Taipei business-midnight, not runner-local time. */
+async function setTaipeiFixtureZone(page: Page) {
+  await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
+  expect(await call(page, "settings.get", {})).toMatchObject({ dateTime: { zone: "Asia/Taipei" } });
 }
 
 async function inviteWorkbench(desktop: Page) {
@@ -278,7 +284,11 @@ test("L3 独立 Web 导入四种账单、保留真实重复消费并导出筛选
       await ledger.getByRole("button", { name: "导入账单", exact: true }).click();
       const wizard = page.getByRole("dialog", { name: "导入账单" });
       await expect(wizard.locator(".hu-step-flow")).toHaveCSS("display", "grid");
-      await expect(wizard.locator(".hu-step-flow-steps")).toHaveCSS("display", "flex");
+      const steps = wizard.locator(".hu-step-flow-steps");
+      await expect(steps).toHaveAttribute("data-compact", "true");
+      await expect(steps).toHaveCSS("display", "grid");
+      await expect(steps).toHaveCSS("grid-auto-flow", "column");
+      await expect(steps.locator(":scope > li")).toHaveCount(4);
       const [chooser] = await Promise.all([
         page.waitForEvent("filechooser"),
         wizard.getByRole("button", { name: "选择文件", exact: true }).press("Enter"),
@@ -849,13 +859,15 @@ test("L7 账本启用和中心暂停操作同一个固定收支计划，预览�
   const { page, close } = await openApp({}, withPluginChoices({ ledger: true }));
   try {
     await engineReady(page);
+    await setTaipeiFixtureZone(page);
     const ledger = await enterLedger(page);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(page, "固定收支账本", "银行");
     const { activeBookId } = await call<{ activeBookId: string }>(page, "ledger.books.list", {});
-    const { businessDate } = await call<{ businessDate: string }>(page, "ledger.accounts.list", {
+    const { businessDate, zone } = await call<{ businessDate: string; zone: string }>(page, "ledger.accounts.list", {
       bookId: activeBookId,
     });
+    expect(zone).toBe("Asia/Taipei");
     const next = new Date(Date.parse(businessDate) + 86_400_000).toISOString().slice(0, 10);
     await page.getByTestId("ledger-nav-recurring").click();
     await ledger.getByRole("button", { name: "新建固定收支" }).click();
@@ -919,13 +931,19 @@ test("L6 预算进度和明细同源，复制冲突在独立 Web 中可核对", 
     app = await launch(vault);
     const desktop = await app.firstWindow();
     await engineReady(desktop);
+    await setTaipeiFixtureZone(desktop);
     const ledger = await enterLedger(desktop);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(desktop, "预算账本", "银行");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
     const ref = { bookId };
     const accounts = () =>
-      call<{ book: { revision: string }; accounts: { id: string }[] }>(desktop, "ledger.accounts.list", ref);
+      call<{ book: { revision: string }; accounts: { id: string }[]; zone: string }>(
+        desktop,
+        "ledger.accounts.list",
+        ref,
+      );
+    expect((await accounts()).zone).toBe("Asia/Taipei");
     const version = async () => ({ ...ref, expectedRevision: (await accounts()).book.revision });
     const tags: string[] = [];
     for (const name of ["旅行", "度假"]) {
@@ -1806,6 +1824,7 @@ test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并�
   let browser: Browser | undefined;
   try {
     await engineReady(desktop);
+    await setTaipeiFixtureZone(desktop);
     const ledger = await enterLedger(desktop);
     await ledger.getByRole("button", { name: "创建第一个账本" }).click();
     await createBook(desktop, "总览活动账本", "银行");
@@ -1816,7 +1835,7 @@ test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并�
     await expect(byCard("贷款补记")).toContainText("暂无贷款。");
     const { activeBookId: bookId } = await call<{ activeBookId: string }>(desktop, "ledger.books.list", {});
     const accounts = () =>
-      call<{ businessDate: string; book: { revision: string }; accounts: { id: string }[] }>(
+      call<{ businessDate: string; zone: string; book: { revision: string }; accounts: { id: string }[] }>(
         desktop,
         "ledger.accounts.list",
         { bookId },
@@ -1824,8 +1843,10 @@ test("L11 总览三张卡片定位本月预算、固定收支和贷款补记并�
     const version = async () => ({ bookId, expectedRevision: (await accounts()).book.revision });
     const {
       businessDate,
+      zone,
       accounts: [account],
     } = await accounts();
+    expect(zone).toBe("Asia/Taipei");
     const currentMonth = businessDate.slice(0, 7);
     await call(desktop, "ledger.budgets.saveBatch", {
       ...(await version()),

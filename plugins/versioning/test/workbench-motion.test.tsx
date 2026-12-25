@@ -1494,3 +1494,131 @@ test.each(["只读资料库", "未确认权限", "权限读取失败"] as const)
     expect(call).not.toHaveBeenCalled();
   },
 );
+
+const discardFixture = () => {
+  const repository = {
+    id: "a".repeat(64),
+    head: "1".repeat(40),
+    symbolicRef: "refs/heads/main",
+    index: "2".repeat(64),
+  };
+  const status = {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: repository,
+    files: [
+      { path: "one.md", index: "M", worktree: "M" },
+      { path: "two.md", index: " ", worktree: "M" },
+      { path: "new.md", index: "?", worktree: "?" },
+    ],
+  };
+  const approval = {
+    path: "one.md",
+    repository,
+    parentIdentity: "b".repeat(64),
+    indexBlob: "3".repeat(40),
+    indexMode: "100644",
+    before: { sha256: "c".repeat(64), bytes: 25, identity: "d".repeat(64) },
+    restoredSha256: "e".repeat(64),
+    restoredBytes: 12,
+  };
+  data.set("git.status", status);
+  return { status, approval };
+};
+const discardNotice = () => container.querySelector('[data-testid="git-discard-receipt"]')?.textContent;
+const discardLookup = { capability: "git.discard.approved", intentKey: "11111111-1111-4111-8111-111111111111" };
+
+test("Git 弃用只从工作区当前文件打开独立确认，取消不写且成功按明确原意图回读", async () => {
+  const { status, approval } = discardFixture();
+  await mount("git/worktree/one.md");
+  call.mockResolvedValueOnce(approval);
+  await click("git-discard-preview");
+  expect(dialog().textContent).toContain("one.md");
+  expect(dialog().textContent).not.toContain("two.md");
+  expect(dialog().textContent).toContain("暂存区");
+  expect(
+    button("确认放弃未暂存更改", dialog()).dataset.variant ?? button("确认放弃未暂存更改", dialog()).className,
+  ).toContain("danger");
+  await clickButton(button("取消", dialog()));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "git.discard.preview",
+    { path: "one.md", expected: approval.repository },
+    { signal: expect.anything() },
+  );
+  expect(readOperation).not.toHaveBeenCalled();
+  call.mockResolvedValueOnce(approval);
+  call.mockResolvedValueOnce({
+    ok: true,
+    path: approval.path,
+    index: approval.repository.index,
+    restoredSha256: approval.restoredSha256,
+  });
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: status.files.map((f) => (f.path === approval.path ? { ...f, worktree: " " } : f)),
+    });
+  });
+  await click("git-discard-preview");
+  await clickButton(button("确认放弃未暂存更改", dialog()));
+  expect(call).toHaveBeenLastCalledWith(discardLookup.capability, approval, {
+    write: true,
+    intentKey: discardLookup.intentKey,
+  });
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(discardNotice()).toContain("已放弃未暂存更改");
+  expect(readOperation).not.toHaveBeenCalled();
+});
+
+test("Git 弃用未跟踪禁用，已核对index漂移则确认禁用；无写入", async () => {
+  const { status, approval } = discardFixture();
+  await mount("git/worktree/new.md");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="git-discard-preview"]')?.disabled).toBe(true);
+  expect(container.textContent).toContain("未跟踪文件不会由弃用操作删除");
+  await mount("git/worktree/one.md");
+  call.mockResolvedValueOnce(approval);
+  await click("git-discard-preview");
+  data.set("git.status", { ...status, workbenchRepository: { ...approval.repository, index: "f".repeat(64) } });
+  await mount();
+  expect(button("确认放弃未暂存更改", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(0);
+});
+
+test("Git 弃用结果未知只回查原意图，原回执成功不覆盖后来工作区变化", async () => {
+  const { status, approval } = discardFixture();
+  call.mockResolvedValueOnce(approval).mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce({
+    capability: discardLookup.capability,
+    operationId: "22222222-2222-4222-8222-222222222222",
+    state: "accepted",
+  });
+  await mount("git/worktree/one.md");
+  await click("git-discard-preview");
+  await clickButton(button("确认放弃未暂存更改", dialog()));
+  expect(discardNotice()).toContain("已受理");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="git-discard-preview"]')?.disabled).toBe(true);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  readOperation.mockResolvedValueOnce({
+    capability: discardLookup.capability,
+    operationId: "22222222-2222-4222-8222-222222222222",
+    state: "completed",
+    result: {
+      ok: true,
+      data: {
+        ok: true,
+        path: approval.path,
+        index: approval.repository.index,
+        restoredSha256: approval.restoredSha256,
+      },
+    },
+  });
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", status);
+  });
+  await click("git-discard-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([discardLookup, discardLookup]);
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
+  expect(discardNotice()).toContain("当前工作文件或 Git 状态已变化");
+});

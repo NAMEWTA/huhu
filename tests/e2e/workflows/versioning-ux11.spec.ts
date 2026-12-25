@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import path from "node:path";
 import { formatWebLocation } from "../../../packages/contracts/src/public-host.js";
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";

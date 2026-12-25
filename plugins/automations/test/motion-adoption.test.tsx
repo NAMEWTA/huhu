@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { MotionProvider } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -1124,4 +1124,49 @@ test("历史页原生下拉仅同步文本，按历史或当前计划名筛选�
   await search("晨间提醒");
   expect(host.querySelectorAll("tr[data-occurrence-id]")).toHaveLength(2);
   expect(harness.planReads).toEqual([]);
+});
+
+test("保留挂载的自动化中心由来源账本再次打开同一计划时，把真实焦点交还详情标题", async () => {
+  const { AutomationsModule } = await import("../src/ui/AutomationsModule.js");
+  const { writeAutomationPlanLink } = await import("@huhu/workbench");
+  const render = async (active: boolean) => {
+    await act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <CrossfadeSwitch
+            activeKey={active ? "automation" : "ledger"}
+            panes={[
+              {
+                key: "automation",
+                node: <AutomationsModule active={active} section="" onSection={() => undefined} />,
+              },
+              { key: "ledger", node: <button data-testid="ledger-return">在自动化中心管理计划</button> },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+    await settle();
+  };
+  await render(true);
+  await click(rowOf("晨间提醒"));
+  const heading = () => planDrawer()?.querySelector<HTMLElement>("[data-detail-focus]");
+  expect(heading()?.textContent).toContain("晨间提醒");
+  expect(document.activeElement).toBe(heading());
+  const retainedHeading = heading();
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  list.scrollTop = 109;
+  await render(false);
+  const from = host.querySelector<HTMLButtonElement>("[data-testid=ledger-return]")!;
+  from.focus();
+  expect(document.activeElement).toBe(from);
+  // The real Ledger center(plan) writes this existing URL plan link before changing the shell pane.
+  writeAutomationPlanLink("vault-auto", "plan-1");
+  await render(true);
+  expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
+  expect(list.scrollTop).toBe(109);
+  expect(heading()).toBe(retainedHeading);
+  expect(heading()?.textContent).toContain("晨间提醒");
+  expect(document.activeElement).toBe(heading());
+  expect(harness.calls).toEqual([]);
 });
