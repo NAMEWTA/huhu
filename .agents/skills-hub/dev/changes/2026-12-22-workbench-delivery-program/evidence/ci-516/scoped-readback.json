@@ -1,0 +1,101 @@
+{
+  "run": 51749706635,
+  "attempt": 1,
+  "artifactId": 17834396660,
+  "zipSha256": "d3373f3a3c6c2b1640115ee39949bc14ce0d0a468e20cef5f686a6ac653b02bb",
+  "zipBytes": 109913,
+  "members": 45,
+  "summarySha256": "ac915309b5bac41e7aacf870ff6715397b844496df7edeb145b965d1b2f4a4c4",
+  "qa": "e1277c6fe7ed239dd8c5301ace6793b2036f48fb",
+  "product": "19a9719d15156e377104ac61960f9b2780ef189e",
+  "productTree": "0a5e315f97f824783d8922c8e1c9a8a46f043244",
+  "ordinaryCI": false,
+  "finalAcceptance": false,
+  "result": "specialized-workflow-failed",
+  "socketBudget": {
+    "projectedBytes": 97,
+    "capBytes": 103,
+    "qualified": true
+  },
+  "coherentUnitPassCount": {
+    "dispatch-summary": 1,
+    "git-document-history": 2,
+    "notes-compare": 3,
+    "notes-saved-versions": 7,
+    "notes-session": 138,
+    "task-folder-views": 12,
+    "task-graph-memo": 2,
+    "task-lists": 7,
+    "tasks-module-window": 5,
+    "virtual-row-groups": 1
+  },
+  "outsideRequestedCases": {
+    "dispatch-summary": {
+      "outsideSelectionRegistered": 10,
+      "outsideSelectionNotRun": 10,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "git-document-history": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "notes-compare": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "notes-saved-versions": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "notes-session": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "task-folder-views": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "task-graph-memo": {
+      "outsideSelectionRegistered": 30,
+      "outsideSelectionNotRun": 30,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "task-lists": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "tasks-module-window": {
+      "outsideSelectionRegistered": 125,
+      "outsideSelectionNotRun": 125,
+      "outsideSelectionUnexpectedExecuted": 0
+    },
+    "virtual-row-groups": {
+      "outsideSelectionRegistered": 0,
+      "outsideSelectionNotRun": 0,
+      "outsideSelectionUnexpectedExecuted": 0
+    }
+  },
+  "ordinaryPassCount": 178,
+  "A19": 28,
+  "B05": 150,
+  "observedUnexpectedFailuresOrSkips": 0,
+  "productBuildChildExit": 0,
+  "supervisorDrained": true,
+  "reaped": 6,
+  "postcondition": "failed: expected private graph HTML at non-emitted path",
+  "expectedOriginalGraphEntry": "desktop/src/renderer/desktop.html",
+  "expectedRuntimeProjection": "apps/desktop/out/renderer/desktop.html",
+  "nativeNotRun": [
+    "browser-completed-many-dates",
+    "browser-rail-window",
+    "browser-note-rich",
+    "browser-note-source",
+    "browser-note-read"
+  ]
+}
