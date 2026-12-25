@@ -51,6 +51,7 @@
 
   .notes-image-viewer-surface[data-original] > img {
     flex: none;
+    align-self: start;
     inline-size: auto;
     block-size: auto;
     max-inline-size: none;
