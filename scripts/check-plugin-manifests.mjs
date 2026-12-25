@@ -33,9 +33,56 @@ const syntax = compilerSyntax(ts);
 /** @typedef {ts.PropertyAccessExpression | ts.ElementAccessExpression | ts.ObjectBindingPattern | ts.ObjectLiteralExpression} MethodNode */
 
 const root = resolve(import.meta.dirname, "..");
-/** @param {string} file */
-const readJson = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
+/** @typedef {"commands" | "modules" | "settingsPages" | "homeWidgets"} UiField */
+/** @typedef {{ id: string; plugin: string }} OwnedEntry */
+/** @typedef {{ id?: unknown; origin?: unknown; activation?: unknown; defaultEnabled?: unknown;
+ *   dependsOn?: string[]; optionalDeps?: string[]; contributes?: Partial<Record<UiField | "capabilities", string[]>> }} RawManifest */
+/** @typedef {{ manifests: Record<string, RawManifest>; packages: Record<string, unknown>; excluded: string[];
+ *   prefixes: string[]; engine: {id: string; capabilities: OwnedEntry[]; homeWidgets: OwnedEntry[]}[];
+ *   ui: (Record<UiField, OwnedEntry[]> & {id:string})[] }} ManifestSnapshot */
+/** @type {readonly UiField[]} */
 const uiFields = ["commands", "modules", "settingsPages", "homeWidgets"];
+
+/** @param {string} file @returns {unknown} */
+const readJson = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
+/** @param {unknown} value @returns {value is Record<string, unknown>} */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/** @param {unknown} value @returns {value is string[]} */
+const stringList = (value) => Array.isArray(value) && value.every((item) => typeof item === "string");
+/** @param {unknown} value @returns {value is RawManifest} */
+function isRawManifest(value) {
+  if (!isRecord(value)) return false;
+  for (const key of ["dependsOn", "optionalDeps"])
+    if (value[key] !== undefined && !stringList(value[key])) return false;
+  const contributions = value.contributes;
+  if (contributions === undefined) return true;
+  return isRecord(contributions) && [...uiFields, "capabilities"].every(
+    (field) => contributions[field] === undefined || stringList(contributions[field]),
+  );
+}
+
+/** @param {string} id @returns {[string, RawManifest]} */
+function manifestEntry(id) {
+  const file = `plugins/${id}/huhu-plugin.json`;
+  const value = readJson(file);
+  // Do not apply schema defaults: missing fields, extra IDs and duplicates must
+  // remain visible to the independent source comparison.
+  if (!isRawManifest(value)) throw new Error(`${file}: invalid declaration field type`);
+  return [id, value];
+}
+
+/** @param {string} id @returns {[string, unknown]} */
+function packageEntry(id) {
+  const value = readJson(`plugins/${id}/package.json`);
+  return [id, isRecord(value) ? value.name : undefined];
+}
+
+/** @param {unknown} value @param {string} name @returns {unknown} */
+function ownField(value, name) {
+  return isRecord(value) ? value[name] : undefined;
+}
 
 // Tasks receipts and the HomeCLI dispatch protocol are private handlers, with
 // no public catalog descriptors. Read their actual api.defineCapability calls
@@ -386,7 +433,7 @@ export function extractDirectCapabilities(id, sources) {
 
 // Use Vite's in-memory module runner to read the real TS/TSX exports. No server,
 // optimizer, on-disk bundle, vault, plugin activation or renderer is needed.
-/** @param {(stage: string) => void} [observeStage] */
+/** @param {(stage: string) => void} [observeStage] @returns {Promise<ManifestSnapshot>} */
 export async function readDeclarations(observeStage = () => {}) {
   observeStage("vite-import");
   const { createRunnableDevEnvironment, resolveConfig } = await import("vite");
@@ -427,8 +474,16 @@ export async function readDeclarations(observeStage = () => {}) {
   try {
     observeStage("environment-init");
     await environment.init();
-    /** @param {string} file */
-    const load = (file) => environment.runner.import(resolve(root, file));
+    // These four real Vite paths each expose different exports. Keep the path and
+    // its actual module type together, without statically importing or starting the app.
+    /** @overload @param {"apps/engine/src/builtin-engine-registry.ts"} file @returns {Promise<Pick<typeof import("../apps/engine/src/builtin-engine-registry.ts"), "builtinEnginePlugins">>} */
+    /** @overload @param {"packages/workbench-app/src/builtin-ui-registry.ts"} file @returns {Promise<Pick<typeof import("../packages/workbench-app/src/builtin-ui-registry.ts"), "builtinUiModules" | "BuiltinUiRegistry">>} */
+    /** @overload @param {"packages/workbench/src/index.ts"} file @returns {Promise<Pick<typeof import("../packages/workbench/src/index.ts"), "createUiStore">>} */
+    /** @overload @param {"apps/desktop/electron.vite.config.ts"} file @returns {Promise<{default: unknown}>} */
+    /** @param {string} file @returns {Promise<unknown>} */
+    function load(file) {
+      return environment.runner.import(resolve(root, file));
+    }
     observeStage("engine-registry");
     const { builtinEnginePlugins } = await load("apps/engine/src/builtin-engine-registry.ts");
     observeStage("ui-registry");
@@ -443,10 +498,13 @@ export async function readDeclarations(observeStage = () => {}) {
     const directories = readdirSync(resolve(root, "plugins"), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map(({ name }) => name);
+    const excluded = ownField(ownField(ownField(ownField(desktop, "main"), "build"), "externalizeDeps"), "exclude");
+    if (!stringList(excluded)) throw new Error("desktop.main.build.externalizeDeps.exclude: expected string array");
+    /** @type {ManifestSnapshot} */
     const declarations = {
-      manifests: Object.fromEntries(directories.map((id) => [id, readJson(`plugins/${id}/huhu-plugin.json`)])),
-      packages: Object.fromEntries(directories.map((id) => [id, readJson(`plugins/${id}/package.json`).name])),
-      excluded: desktop.main.build.externalizeDeps.exclude.filter((name) => name.startsWith("@huhu/plugin-")),
+      manifests: Object.fromEntries(directories.map(manifestEntry)),
+      packages: Object.fromEntries(directories.map(packageEntry)),
+      excluded: excluded.filter((name) => name.startsWith("@huhu/plugin-")),
       prefixes: Object.values(builtinPluginMeta)
         .map(({ cssPrefix }) => cssPrefix)
         .filter((prefix) => hasCssClassPrefix(prefix + "probe")),
@@ -458,12 +516,14 @@ export async function readDeclarations(observeStage = () => {}) {
         ],
         homeWidgets: homeWidget ? [{ plugin: homeWidget.definition.owner, id: homeWidget.definition.id }] : [],
       })),
-      ui: ui.map(({ id, contributions }) => ({
-        id,
-        ...Object.fromEntries(
-          uiFields.map((field) => [field, (contributions[field] ?? []).map(({ id, plugin }) => ({ id, plugin }))]),
-        ),
-      })),
+      ui: ui.map(({ id, contributions }) => {
+        /** @param {UiField} field */
+        const owned = (field) => (contributions[field] ?? []).map(({ id, plugin }) => ({ id, plugin }));
+        return {
+          id, commands: owned("commands"), modules: owned("modules"),
+          settingsPages: owned("settingsPages"), homeWidgets: owned("homeWidgets"),
+        };
+      }),
     };
     declarationsComplete = true;
     return declarations;
@@ -474,18 +534,20 @@ export async function readDeclarations(observeStage = () => {}) {
   }
 }
 
+/** @param {ManifestSnapshot} snapshot @param {(issue: string) => void} [report] */
 export function checkPluginManifests({ manifests, packages, excluded, prefixes, engine, ui }, report = console.error) {
   let status = 0;
+  /** @param {string} issue */
   const fail = (issue) => {
     status = 1;
     report(issue);
   };
+  /** @param {string} label @param {readonly string[]} expected @param {unknown} actual */
   function compare(label, expected, actual) {
     if (!Array.isArray(actual)) return fail(`${label}: expected an array`);
-    for (const [side, values] of [
-      ["source", expected],
-      ["declared", actual],
-    ]) {
+    /** @type {readonly (readonly [string, readonly unknown[]])[]} */
+    const sides = [["source", expected], ["declared", actual]];
+    for (const [side, values] of sides) {
       const seen = new Set();
       for (const value of values) {
         if (seen.has(value)) fail(`${label}: duplicate ${side} ${value}`);
@@ -518,15 +580,15 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     metadata.map(({ cssPrefix }) => cssPrefix),
     prefixes,
   );
-  const dependencies = ids.map((id) => {
+  const dependencies = Object.entries(builtinPluginMeta).map(([id, expectedMeta]) => {
     const { dependsOn = [] } = manifests[id] ?? {};
-    compare(`${id}.dependsOn`, builtinPluginMeta[id].dependsOn, dependsOn);
+    compare(`${id}.dependsOn`, expectedMeta.dependsOn, dependsOn);
     return { id, dependsOn: Array.isArray(dependsOn) ? dependsOn : [] };
   });
   try {
     builtinDependencyOrder(dependencies);
   } catch (error) {
-    fail(error.message);
+    fail(error instanceof Error ? error.message : String(error));
   }
   for (const meta of metadata) {
     const { id } = meta;
@@ -540,11 +602,12 @@ export function checkPluginManifests({ manifests, packages, excluded, prefixes, 
     if (manifest.id !== id || manifest.origin !== "builtin") fail(`${id}: invalid builtin manifest identity`);
     if (meta.hasBackgroundGuards && meta.activation !== "vault-open")
       fail(`${id}.activation: background guards require vault-open`);
-    for (const field of ["activation", "defaultEnabled"]) {
+    for (const field of /** @type {const} */ (["activation", "defaultEnabled"])) {
       if (manifest[field] !== meta[field]) fail(`${id}.${field}: expected ${meta[field]}, got ${manifest[field]}`);
     }
     compare(`${id}.optionalDeps`, meta.optionalDeps, manifest.optionalDeps === undefined ? [] : manifest.optionalDeps);
     const contributions = manifest.contributes ?? {};
+    /** @param {string} field @param {readonly OwnedEntry[]} entries */
     const names = (field, entries) =>
       entries.map((entry) => {
         if (entry.plugin !== id) fail(`${id}.${field}: ${entry.id} owned by ${entry.plugin}`);
