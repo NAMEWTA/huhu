@@ -100,7 +100,6 @@ test.skipIf(process.platform !== "linux")("真实新子进程的当前已知父�
   await exit;
 });
 
-
 test("已知仍活跃的夹具线程缺少子链文件，不能被当作真实空子链", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "huhu-own-child-links-"));
   dirs.add(dir);
