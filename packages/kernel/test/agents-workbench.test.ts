@@ -17,6 +17,7 @@ import {
 test("真实调用主体仅从工作台目的列举和读取根技能文本，普通目录与知识索引保持原范围", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-agents-workbench-"));
   const vault = await Vault.open(root, { create: true });
+  const index = new VaultIndex(root);
   try {
     const put = (rel: string, text: string) => {
       mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -26,7 +27,6 @@ test("真实调用主体仅从工作台目的列举和读取根技能文本，�
     put(".agents/custom/SKILL.md", "first synthetic instruction");
     put(".agents/custom/nontext.bin", "metadata only");
     put(".agents/skills/huhu-guide/SKILL.md", "synthetic bundled-location example");
-    const index = new VaultIndex(root);
     await index.build();
     const registry = new CapabilityRegistry();
     registerVaultCapabilities(registry, vault, index);
@@ -147,7 +147,14 @@ test("真实调用主体仅从工作台目的列举和读取根技能文本，�
     });
     expect(index.entries().some((entry) => entry.path.startsWith(".agents/"))).toBe(false);
   } finally {
-    await vault.close();
-    rmSync(root, { recursive: true, force: true });
+    try {
+      await index.close();
+    } finally {
+      try {
+        await vault.close();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
   }
 });

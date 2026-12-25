@@ -41,3 +41,47 @@ test("受控访问技能目录：自建文本真实回读、随包来源只读�
     await close();
   }
 });
+
+test("受控访问技能目录和编辑自建文本：显式建立来源、真实保存、外部修改后重开", async () => {
+  const { page, vault, close } = await openApp();
+  const folder = ".agents/fixture-personal";
+  const relative = folder + "/MY-SKILL.md";
+  const absolute = path.join(vault, relative);
+  try {
+    mkdirSync(path.join(vault, folder), { recursive: true });
+    writeFileSync(path.join(vault, folder, "existing.txt"), "原来已有的合成文本");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    const tree = page.getByTestId("notes-resource-tree");
+    const row = (name: string) => tree.locator(`[data-item-path="${name}"]`);
+    await row(".agents/").click();
+    await row(folder + "/").click();
+    await tree.getByTestId("agents-create-text").click();
+    const dialog = page.getByRole("dialog", { name: "新建个人技能文本" });
+    await dialog.getByRole("textbox", { name: "文件名" }).fill("MY-SKILL.md");
+    await dialog.getByRole("button", { name: "创建", exact: true }).click();
+    const viewer = page.getByTestId("agents-text-view");
+    await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
+    const editor = viewer.locator(".cm-content[contenteditable=true]");
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.insertText("真实自建技能正文");
+    await expect(editor).toHaveText("真实自建技能正文");
+    await editor.press("ControlOrMeta+s");
+    await expect.poll(() => readFileSync(absolute, "utf8")).toBe("真实自建技能正文");
+    await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
+    await expect(row(relative)).toBeVisible();
+    await row(folder + "/existing.txt").click();
+    await expect(viewer.locator("pre")).toHaveText("原来已有的合成文本");
+    await expect(viewer.locator(".cm-content")).toHaveCount(0);
+    writeFileSync(absolute, "磁盘外部修改后重新打开");
+    await row(relative).click();
+    await expect(viewer.getByText("本机创建 · 可编辑", { exact: true })).toBeVisible();
+    await expect(editor).toHaveText("磁盘外部修改后重新打开");
+    expect(readFileSync(absolute, "utf8")).toBe("磁盘外部修改后重新打开");
+    expect(readFileSync(path.join(vault, folder, "existing.txt"), "utf8")).toBe("原来已有的合成文本");
+  } finally {
+    await close();
+  }
+});
