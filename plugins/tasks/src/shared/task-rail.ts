@@ -55,27 +55,156 @@ export function railLayout(
     y.crossings < x.crossings || (y.crossings === x.crossings && y.lanes < x.lanes) ? y : x,
   );
 
-  const paths = edges
-    .map(([a, b]) => {
-      const [xu, xl, xv] = [laneX(best.col.get(a)!), laneX(best.lane([a, b])), laneX(best.col.get(b)!)];
-      const [u, v] = [row(index.get(a)!), row(index.get(b)!)];
-      let d = `M${xu} ${u.mid}`;
-      if (xl !== xu) d += ` L${xu} ${u.mid + u.clear} ${bend(xu, xl, u.mid + u.clear, u.bottom)}`;
-      d += ` L${xl} ${v.top}`;
-      if (xl !== xv) d += ` ${bend(xl, xv, v.top, v.mid - v.clear)}`;
-      d += ` L${xv} ${v.mid}`;
-      return { key: `${a}>${b}`, d, live: list[index.get(a)!]?.readiness === "ready" };
-    })
-    // Over the others where they share a lane.
-    .sort((p, q) => Number(p.live) - Number(q.live));
+  const routes: RailRoute[] = edges.map(([a, b]) => ({
+    key: `${a}>${b}`,
+    start: index.get(a)!,
+    end: index.get(b)!,
+    fromX: laneX(best.col.get(a)!),
+    laneX: laneX(best.lane([a, b])),
+    toX: laneX(best.col.get(b)!),
+    live: list[index.get(a)!]?.readiness === "ready",
+  }));
   const { lanes, crossings: crossed, col } = best;
+  // Placement/crossings depend only on the task graph. Reflow changes measured
+  // y coordinates, never re-runs the four whole-graph lane candidates.
+  let ordinary: RailPath[] | undefined;
+  let windowDraw: ReturnType<typeof prepareWindowPaths> | undefined;
   return {
     lanes,
     crossings: crossed,
     gutter: 16 + lanes * LANE + 12,
     height: row(list.length - 1).bottom,
-    paths,
+    routeCount: routes.length,
+    get paths() {
+      return (ordinary ??= drawFullPaths(routes, row));
+    },
+    drawRows(geometry: (index: number) => RailRow, mounted?: readonly number[]) {
+      if (!mounted) return drawFullPaths(routes, geometry);
+      windowDraw ??= prepareWindowPaths(routes, list.length);
+      return windowDraw(geometry, mounted);
+    },
     x: (t: TaskGraphNode) => laneX(col.get(t.id)!),
+  };
+}
+
+interface RailRoute {
+  key: string;
+  start: number;
+  end: number;
+  fromX: number;
+  laneX: number;
+  toX: number;
+  live: boolean;
+}
+interface RailPath {
+  key: string;
+  d: string;
+  live: boolean;
+}
+
+/** The full small-list path syntax and ordering are the original rail,
+ * including exact measured row centers, curves, and live color layering. */
+function drawFullPaths(routes: readonly RailRoute[], row: (index: number) => RailRow): RailPath[] {
+  return (
+    routes
+      .map(({ key, start, end, fromX: xu, laneX: xl, toX: xv, live }) => {
+        const [u, v] = [row(start), row(end)];
+        let d = `M${xu} ${u.mid}`;
+        if (xl !== xu) d += ` L${xu} ${u.mid + u.clear} ${bend(xu, xl, u.mid + u.clear, u.bottom)}`;
+        d += ` L${xl} ${v.top}`;
+        if (xl !== xv) d += ` ${bend(xl, xv, v.top, v.mid - v.clear)}`;
+        d += ` L${xv} ${v.mid}`;
+        return { key, d, live };
+      })
+      // Over the others where they share a lane.
+      .sort((p, q) => Number(p.live) - Number(q.live))
+  );
+}
+
+type RowBend = { kind: "from" | "to"; fromX: number; toX: number; live: boolean };
+type LaneRuns = { x: number; live: boolean; spans: [number, number][] };
+
+/** Long rails have at most five lanes, but thousands of edges can share a
+ * lane. Draw the equivalent union of same-color vertical spans and distinct
+ * endpoint curves ONLY in mounted row intervals. A rank is a row's top, mid,
+ * or bottom: top=2*i, mid=2*i+1, bottom=2*i+2 (the next row starts there).
+ * It needs no physical height until the visible geometry is supplied.
+ */
+function prepareWindowPaths(routes: readonly RailRoute[], count: number) {
+  const bendsByRow = new Map<number, Map<string, RowBend>>();
+  const runs = new Map<string, LaneRuns>();
+  const addBend = (index: number, bend: RowBend) => {
+    const key = `${bend.kind}:${bend.fromX}:${bend.toX}:${Number(bend.live)}`;
+    const at = bendsByRow.get(index) ?? new Map<string, RowBend>();
+    at.set(key, bend);
+    bendsByRow.set(index, at);
+  };
+  for (const route of routes) {
+    const { start, end, fromX, laneX: xl, toX, live } = route;
+    if (fromX !== xl) addBend(start, { kind: "from", fromX, toX: xl, live });
+    if (xl !== toX) addBend(end, { kind: "to", fromX: xl, toX, live });
+    const key = `${xl}:${Number(live)}`;
+    const lane = runs.get(key) ?? { x: xl, live, spans: [] };
+    lane.spans.push([start * 2 + (fromX === xl ? 1 : 2), end * 2 + (toX === xl ? 1 : 0)]);
+    runs.set(key, lane);
+  }
+  const lanes = [...runs.values()].map(({ x, live, spans }) => ({ x, live, spans: join(spans) }));
+  return (row: (index: number) => RailRow, mounted: readonly number[]): RailPath[] => {
+    const indexes = [...new Set(mounted)].filter((index) => index >= 0 && index < count).sort((a, b) => a - b);
+    const intervals: [number, number][] = [];
+    for (const index of indexes) {
+      const end = intervals.at(-1);
+      if (end?.[1] === index) end[1] = index + 1;
+      else intervals.push([index, index + 1]);
+    }
+    const paths: RailPath[] = [];
+    const y = (rank: number) => {
+      if (rank === count * 2) return row(count - 1).bottom;
+      const r = row(Math.floor(rank / 2));
+      return rank % 2 === 0 ? r.top : r.mid;
+    };
+    for (const [start, end] of intervals) {
+      const lo = start * 2,
+        hi = end * 2;
+      for (const { x, live, spans } of lanes) {
+        // Sorted disjoint spans: seek the first one intersecting the mounted
+        // interval, rather than testing all dependencies on every scroll.
+        let left = 0,
+          right = spans.length;
+        while (left < right) {
+          const i = (left + right) >>> 1;
+          if (spans[i]![1] <= lo) left = i + 1;
+          else right = i;
+        }
+        for (let i = left; i < spans.length && spans[i]![0] < hi; i++) {
+          const [a, b] = spans[i]!;
+          const from = Math.max(a, lo),
+            to = Math.min(b, hi);
+          if (from < to)
+            paths.push({
+              key: `span:${x}:${Number(live)}:${from}:${to}`,
+              d: `M${x} ${y(from)} L${x} ${y(to)}`,
+              live,
+            });
+        }
+      }
+    }
+    for (const index of indexes) {
+      const bends = bendsByRow.get(index);
+      if (!bends) continue;
+      const r = row(index);
+      for (const [key, { kind, fromX, toX, live }] of bends) {
+        paths.push({
+          key: `bend:${index}:${key}`,
+          d:
+            kind === "from"
+              ? `M${fromX} ${r.mid} L${fromX} ${r.mid + r.clear} ${bend(fromX, toX, r.mid + r.clear, r.bottom)}`
+              : `M${fromX} ${r.top} ${bend(fromX, toX, r.top, r.mid - r.clear)} L${toX} ${r.mid}`,
+          live,
+        });
+      }
+    }
+    return paths.sort((p, q) => Number(p.live) - Number(q.live));
   };
 }
 

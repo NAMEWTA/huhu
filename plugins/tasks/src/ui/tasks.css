@@ -1241,10 +1241,13 @@
   .tasks-rail-list .tasks-row-wrap {
     position: relative;
   }
-  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap {
-    border-block-start: 0;
+  .tasks-rail-window {
+    position: relative;
   }
-  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap::before {
+  .tasks-rail-selection .tasks-rail-batch:not([data-index="0"]) > .tasks-row-wrap {
+    border-block-start: 1px solid var(--line);
+  }
+  .tasks-rail-list .tasks-rail-batch:not([data-index="0"]) > .tasks-row-wrap::before {
     content: "";
     position: absolute;
     inset-block-start: 0;
