@@ -1527,6 +1527,100 @@ test("任务临时目录只展示真实受控会话的唯一位置，选择后�
   expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
 });
 
+// These cases keep automatic preparation separate from explicit user intent.
+function prepareRuntimeView() {
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", [space]);
+  fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
+  fake.call.mockImplementation(async (name) =>
+    name === "homecli.runtime.status"
+      ? {
+          host: "fixture",
+          phase: "idle",
+          executable: { path: "/fixture/hc", version: "1.0.0", source: "fixture", manager: null },
+          daemon: null,
+          ownership: "owned",
+        }
+      : {},
+  );
+  return (active = true) => mount(<HomecliModule section="" onSection={() => {}} active={active} />);
+}
+
+test("连接状态未核实及已核实连接时不自动准备，显式重新检测仍实际发出原操作", async () => {
+  const render = prepareRuntimeView();
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(0);
+  expect(capability("homecli.runtime.status").length).toBeGreaterThan(0);
+  fake.fetching.clear();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  await render();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  const retry = button("重新检测终端服务");
+  expect(retry.disabled).toBe(false);
+  await click(retry);
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  // An explicit preparation already took ownership of this visit.
+  expect(capability("homecli.runtime.prepare")).toHaveLength(1);
+});
+
+test("普通工作区核实未运行的状态后每连接与激活代次自动准备一次，轮询不重发", async () => {
+  const render = prepareRuntimeView();
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(0);
+  fake.fetching.clear();
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  fake.fetching.add("homecli.runtime.coreStatus");
+  await render();
+  fake.fetching.clear();
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(1);
+  fake.connectionGeneration++;
+  fake.data.set("homecli.runtime.coreStatus", { state: "unavailable", version: null });
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(2);
+  await render(false);
+  expect(capability("homecli.runtime.prepare")).toHaveLength(2);
+  await render();
+  expect(capability("homecli.runtime.prepare")).toHaveLength(3);
+});
+
+test("任务临时目录即使连接后来失去或原投影消失也不自动准备，回普通空间才启动", async () => {
+  const render = prepareRuntimeView();
+  fake.data.set("homecli.runtime.coreStatus", { state: "connected", version: "1.0.0" });
+  const task = {
+    id: "task-one",
+    spaceId: "space-task" + "1".repeat(32),
+    name: "任务终端",
+    provider: "shell",
+    cwd: "/fixture/task-directory",
+    terminalId: "terminal-one",
+    generation: "generation-one",
+    controlled: true,
+    state: "running",
+  };
+  fake.data.set("homecli.sessions.list", [task]);
+  await render();
+  const directory = outer.querySelector<HTMLElement>('section[aria-label="任务临时目录"]')!;
+  await click(directory.querySelector<HTMLButtonElement>("button")!);
+  expect(directory.querySelector("button")?.getAttribute("aria-current")).toBe("page");
+  fake.data.set("homecli.runtime.coreStatus", { state: "idle", version: null });
+  await render();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  fake.data.set("homecli.sessions.list", []);
+  await render();
+  expect(outer.querySelector('section[aria-label="任务临时目录"]')).toBeNull();
+  expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
+  await click(outer.querySelector<HTMLButtonElement>("[data-space-id='local']")!);
+  expect(capability("homecli.runtime.prepare")).toEqual([["homecli.runtime.prepare", {}, { write: true }]]);
+  expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
+});
+
 test("后台窗格和抽屉后的完成结果保持未读，查看后空闲，下一轮恢复待处理", async () => {
   stubNarrowNavigation();
   const agent: WorkbenchAgent = {
