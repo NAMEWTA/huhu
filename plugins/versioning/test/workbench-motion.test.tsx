@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { observedReviewLines } from "../../../packages/ui/test/review-line-spy.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
@@ -15,6 +16,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
+const failedReads = vi.hoisted(() => new Set<string>());
 const call = vi.hoisted(() =>
   vi.fn(
     async (
@@ -50,7 +52,8 @@ vi.mock("@huhu/workbench", () => ({
     const value = data.get(`${name}:${input?.entryId ?? input?.path}`) ?? data.get(name);
     return {
       data: value,
-      isSuccess: value !== undefined,
+      isSuccess: value !== undefined && !failedReads.has(name),
+      isError: failedReads.has(name),
       refetch: name === "git.status" ? refetchGitStatus : async () => undefined,
     };
   },
@@ -61,6 +64,8 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   data.clear();
+  failedReads.clear();
+  observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
   connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
   call.mockReset();
@@ -744,5 +749,145 @@ test.each(["resolve", "cancel"] as const)(
     expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toBe("已选 2 / 2");
     await clickButton(button("whole.txt"));
     expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
+  },
+);
+
+test("文件历史同一真实正文只计算一次排序行，忽略空白与头部计数共用，读取失败不恢复旧缓存", async () => {
+  const path = "比较.md";
+  const old = "alpha\nbeta\n";
+  const live = "  alpha  \nnew\n";
+  data.set("notes.list", [{ path, title: "比较" }]);
+  data.set("history.timeline", [{ id: "old", path, title: "可比较版本", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.read", { text: old });
+  data.set("notes.read", { text: live, version: "v1" });
+  const computed = () => observedReviewLines.mock.calls.filter(([before, after]) => before === old && after === live);
+  const counts = (added: number, removed: number) => {
+    const summary = container.querySelector('[data-testid="history-stats"]')!;
+    expect(summary.querySelector(".added")?.textContent).toBe("+" + added);
+    expect(summary.querySelector(".removed")?.textContent).toBe("−" + removed);
+    expect(container.querySelector(".hu-review-count-add")?.textContent).toBe("+" + added);
+    expect(container.querySelector(".hu-review-count-remove")?.textContent).toBe("−" + removed);
+  };
+  await mount();
+  await click("history-entry");
+  counts(2, 2);
+  expect(computed()).toHaveLength(1);
+  const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!.querySelector<HTMLInputElement>("input")!;
+  await act(() => ignore.click());
+  counts(1, 1);
+  expect(computed()).toHaveLength(2);
+  expect(computed().map(([, , options]) => options)).toEqual([
+    { ignoreWhitespace: false, maxEditLength: 12000 },
+    { ignoreWhitespace: true, maxEditLength: 12000 },
+  ]);
+  expect(button("恢复到此版本").disabled).toBe(false);
+
+  await act(() => ignore.click());
+  counts(2, 2);
+  // Returning to the exact model should not re-run its shortest-path diff.
+  expect(computed()).toHaveLength(2);
+
+  const newer = "  alpha  \nnew\nextra\n";
+  data.set("notes.read", { text: newer, version: "v2" });
+  await mount();
+  counts(3, 2);
+  expect(observedReviewLines.mock.calls.filter(([before, after]) => before === old && after === newer)).toHaveLength(1);
+  expect(container.querySelector(".hu-review-body")?.textContent).toContain("extra");
+
+  // The mock deliberately retains last-known-good data on errors. Each read
+  // failure must hide both results and reject an already open confirmation.
+  await clickButton(button("恢复到此版本"));
+  for (const source of ["history.read", "notes.read", "history.timeline", "notes.list"]) {
+    const computedBefore = observedReviewLines.mock.calls.length;
+    failedReads.add(source);
+    await mount();
+    expect(container.querySelector('[data-testid="history-stats"]')).toBeNull();
+    expect(container.querySelector(".hu-review-body")).toBeNull();
+    expect(container.textContent).toContain("无法读取版本差异");
+    expect(observedReviewLines.mock.calls.length).toBe(computedBefore);
+    expect(button("恢复到此版本").disabled).toBe(true);
+    expect(button("确认恢复", dialog()).disabled).toBe(true);
+    await clickButton(button("确认恢复", dialog()));
+    expect(call).not.toHaveBeenCalled();
+    failedReads.delete(source);
+    await mount();
+    expect(button("确认恢复", dialog()).disabled).toBe(false);
+  }
+  await clickButton(button("取消", dialog()));
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("超原有双版本字数门槛时不计算也不提供恢复批准，即使切忽略空白", async () => {
+  const path = "长文.md";
+  data.set("notes.list", [{ path, title: "长文" }]);
+  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.read", { text: "旧".repeat(400_001) });
+  data.set("notes.read", { text: "新".repeat(400_001), version: "v1" });
+  await mount();
+  await click("history-entry");
+  expect(container.textContent).toContain("双版本合计超过 800,000 字符");
+  expect(container.querySelector('[data-testid="history-stats"]')).toBeNull();
+  expect(button("恢复到此版本").disabled).toBe(true);
+  const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!.querySelector<HTMLInputElement>("input")!;
+  await act(() => ignore.click());
+  expect(container.textContent).toContain("双版本合计超过 800,000 字符");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  expect(observedReviewLines).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("正文差异计算超出精确预算后，空白视图的成功不得授予恢复权限", async () => {
+  const path = "预算.md";
+  const before = "  alpha  \nbeta\n";
+  const after = "alpha\nnew\n";
+  data.set("notes.list", [{ path, title: "预算" }]);
+  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.read", { text: before });
+  data.set("notes.read", { text: after, version: "v1" });
+  // jsdiff's actual maxEditLength contract returns undefined. Force that one
+  // outcome without making the integration test execute an enormous long task.
+  observedReviewLines.mockReturnValue(undefined);
+  await mount();
+  await click("history-entry");
+  expect(container.textContent).toContain("差异超过计算预算");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  observedReviewLines.mockReset();
+  const ignore = container.querySelector<HTMLInputElement>(".hu-review-check input")!;
+  await act(() => ignore.click());
+  expect(container.querySelector(".hu-review-body")?.textContent).toContain("new");
+  expect(container.querySelector('[data-testid="history-stats"] .added')?.textContent).toBe("+1");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  await clickButton(button("恢复到此版本"));
+  expect(call).not.toHaveBeenCalled();
+  await act(() => ignore.click());
+  expect(container.textContent).toContain("差异超过计算预算");
+  expect(button("恢复到此版本").disabled).toBe(true);
+});
+
+test.each(["只读资料库", "未确认权限", "权限读取失败"] as const)(
+  "%s 仍可阅读和忽略空白，但不会提供恢复审批入口",
+  async (permission) => {
+    const path = "可读.md";
+    if (permission === "只读资料库") data.set("vault.info", { readOnly: true });
+    else if (permission === "未确认权限") data.delete("vault.info");
+    else failedReads.add("vault.info");
+    data.set("notes.list", [{ path, title: "可读" }]);
+    data.set("history.timeline", [
+      { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+    ]);
+    data.set("history.read", { text: "  old  \n" });
+    data.set("notes.read", { text: "new\n", version: "v1" });
+    await mount();
+    await click("history-entry");
+    expect(container.querySelector(".hu-review-body")?.textContent).toContain("old");
+    const ignore = container.querySelector<HTMLInputElement>(".hu-review-check input")!;
+    await act(() => ignore.click());
+    expect(container.querySelector(".hu-review-body")?.textContent).toContain("new");
+    expect(button("恢复到此版本").disabled).toBe(true);
+    await clickButton(button("恢复到此版本"));
+    expect(dialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
   },
 );
