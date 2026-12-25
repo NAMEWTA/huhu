@@ -966,6 +966,7 @@
     container: archive-record / inline-size;
     padding-inline: clamp(14px, 2.5cqw, 32px);
     gap: 18px;
+    outline: none;
   }
   .notes-archive-head > *,
   .notes-archive-head .row {
@@ -1548,10 +1549,6 @@
     min-inline-size: 0;
     padding: var(--space-2) var(--space-4);
     border-block-end: 1px solid var(--line);
-  }
-
-  .notes-archive-view[data-detail-focus] {
-    outline: none;
   }
 
   .notes-knowledge-model-form {
