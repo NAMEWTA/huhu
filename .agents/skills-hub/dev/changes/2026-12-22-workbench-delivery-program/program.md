@@ -2,6 +2,9 @@
 
 ## 当前接续点
 
+2026-12-25 09:14 UTC+8 跨电脑接续：从[最新 handoff](handoff.md#2026-12-25-0914-utc8--跨电脑接续保全非整批验收)及[恢复包说明](reproduction/cross-computer-2026-12-25/README.md)开始。已完整提交原A14叶 d7889f244（未验收）；实际29本地分支的SHA/有序父/已确认远端见证见[branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv)，原A14增量bundle独立真恢复通过，100份待验候选原字节保全。本次交接分支不合main。最新#446 Windows native v2两原见证与完整Mail Vitest项目通过，完整native Mail/session-flush失败；先获取原脱敏artifact真实case失败再依原票推进。原39票、E1/E2、A24三安装器/Linux server、双main推送及复盘/清理门槛仍有效；不发行、升版、标签、部署、归档或提前删 reproduction。
+
+
 **2026-12-24 16:39 · A12 实际 E2、真实三平台资源资格及 A14 双宿主投影。** 见 [最新交接首节](handoff.md)。A12 尚有 M2 检索/外改性能红线，A14 仅宿主构建子片实际通过，10 插件/系统页懒分包、A15–A24/B 及全部跨 Change 门禁仍待验证。两次 admission-only QA 远端资格均失败，未运行产品 CI；用户许可隔离 Mac 原685编译已通过，真桌面受目录及资源边界阻止。不以局部构建代替 A24。正式 main 两次推送和收尾均未开始。
 
 **2026-12-24 15:43 · 实际同机试合并进展与性能首败。** [最新 handoff](handoff.md)记录 QA `ffaf7c751` 五双亲试合并、全原始lint/format/knip/typecheck/vendor/build实证及154组合回归；E2新侧数字、两早期探针口径首败与真实M2性能未达标均保留。A14、A15、A16独立可做子切片未签整票；目标宿主/权限恢复条件仍开，正式两次main推送均未发生。

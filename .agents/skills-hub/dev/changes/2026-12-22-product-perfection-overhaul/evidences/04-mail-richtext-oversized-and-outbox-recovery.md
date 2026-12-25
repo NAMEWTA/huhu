@@ -61,3 +61,8 @@ A04 全部交付与三轮独立审查闭环（终审 `APPROVE`），已双亲合
 双亲最新 scope `b86983cd3a4995afb356e19c84ccde1690c8c8b9` = d51487d6 + 旧QA d6b8142e；子叶→直接A04 `684dd41d947ceefb0c5e5488801960f2898c2878` = 775f1f0b + b86983cd，开发保全 `c5a28890949248b1041a5c0bfd44ad3568b2f12f` 已非强推实际远端回读/该head Actions[]（不是CI绿）；直接A04→QA 产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c` = d6b8142e + c5a28890，各父检出只 fast-forward 到实际验证双亲对象，各树完全相同；以实际新 product SHA 再 `pnpm build` exit0、CSS A/B/C0、build-info commit **523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c**、原版本0.0.23（未升版）。
 
 未通过原 Windows 22/24 的两真旅程仍必须按该固定 product 的 workflow-only 新 Windows QA（先两条完整原名/source line，再原24，原全 Mail project，原 session-flush 35）实测。之前原 Dot 四AI/CLI/MCP网络红保留。其它模块未登记业务current、主进程多窗口最终actuation/停Engine边界、真实IME/native三平台不能由Mail/global容器或合成界面等价；待 A13/A20 等归属逐票与 A24 同源真实检查。不签收 A04 整票，不推主线。
+
+
+## 2026-12-25 09:14 UTC+8 · Windows原native v2 实测（未签收）
+
+原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`，新exact候选 `4826027886bee204ea8be8c355621aee7024f9a0` 唯一父为该产品、只变3授权CI/guard路径。[CI 51570193849](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) (Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957)) 实际失败；资源准入、install/build/Chromium、两个原A04定向 Windows 首败见证2/2、完整Mail项目24文件均通过，完整原生Mail旅程和完整session-flush均实际exit1；其余4job skipped。官方原脱敏[artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325)，65,178B，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，2027-01-07 11:08:41 UTC期满。阶段结果真实核，逐case数/失败名称仍待原artifact内容验证，不按推测写数。旧v1 [51569180500](https://github.com/NAMEWTA/huhu/actions/runs/51569180500)因额外vendor超scope取消且Win旧PS context guard拒新ref，未跑任何原生真实见证。恢复先取并核官方summary/cases，不重触旧run。当前 scoped 本地组合237/237与build不等于native整体/A24通过。
