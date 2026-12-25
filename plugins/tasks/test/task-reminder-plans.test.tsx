@@ -603,3 +603,68 @@ test("断续显示的已知长排期可查看完整文字，关闭提醒恢复�
   expect(document.activeElement).toBe(trigger());
   expect(fixture.call).not.toHaveBeenCalled();
 });
+
+test("真实保存中的 Esc 不关闭提醒、不将焦点移出；结算后再 Esc 正常只关闭外层且只写一次", async () => {
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.intent.mockReturnValueOnce("busy-escape");
+  fixture.call.mockReturnValueOnce(response.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  await act(() => surface.focus());
+  expect(document.activeElement).toBe(surface);
+  const busyEscape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => surface.dispatchEvent(busyEscape));
+  expect(busyEscape.defaultPrevented).toBe(true);
+  expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(surface);
+  expect(panel().querySelector(".tasks-reminder-form")).not.toBeNull();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  const saved = planFor("busy-escape", "2026-12-18T01:30:00.000Z");
+  fixture.plans.set(saved.planId, saved);
+  await act(async () => response.resolve({ outcome: "completed", plan: saved }));
+  const add = button("添加提醒", panel());
+  expect(row(saved.planId)).toBeTruthy();
+  expect(document.activeElement).toBe(add);
+  await act(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector('[data-testid="detail-reminders"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.intent).toHaveBeenCalledOnce();
+});
+
+test("保存中拒绝 Esc 后断线仍能逐层关闭并重新核对原提醒，绝不重复提交", async () => {
+  const failure = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.intent.mockReturnValueOnce("busy-disconnect");
+  fixture.call.mockReturnValueOnce(failure.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  await act(() => surface.focus());
+  await act(() =>
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
+  expect(document.activeElement).toBe(surface);
+  expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  await act(async () => failure.reject(new Error("连接中断")));
+  expect(panel().textContent).toContain("连接中断");
+  const retry = button("核对原提醒", panel());
+  expect(retry.disabled).toBe(false);
+  await act(() => retry.focus());
+  await act(() =>
+    retry.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await click(trigger());
+  await click(button("核对原提醒", panel()));
+  expect(panel().querySelector(".tasks-reminder-form")).not.toBeNull();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.intent).toHaveBeenCalledOnce();
+});
