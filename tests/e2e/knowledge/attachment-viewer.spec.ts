@@ -67,8 +67,21 @@ async function viewer(page: Page, resize: (w: number, h: number) => Promise<void
   await expect(surface).toHaveAttribute("data-original", "true");
   await expect(page.locator("dialog[open]")).toHaveCount(1);
   await expect.poll(() => surface.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+  await expect.poll(() => surface.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      dialog.getByTestId("file-image").evaluate((image: HTMLImageElement) => {
+        const bounds = image.getBoundingClientRect();
+        return [Math.round(bounds.width), Math.round(bounds.height)];
+      }),
+    )
+    .toEqual([1200, 900]);
+  await surface.evaluate((el) => el.scrollTo({ left: 24, top: 24 }));
+  await expect.poll(() => surface.evaluate((el) => Math.min(el.scrollLeft, el.scrollTop))).toBeGreaterThan(0);
   await dialog.getByRole("button", { name: "适应窗口", exact: true }).click();
   await expect(surface).not.toHaveAttribute("data-original", /.*/);
+  await expect(surface).toHaveJSProperty("scrollLeft", 0);
+  await expect(surface).toHaveJSProperty("scrollTop", 0);
   await resize(390, 640);
   await expect(info).not.toHaveAttribute("open", /.*/);
   await info.locator("summary").click();
@@ -271,10 +284,16 @@ test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用�
 async function delayedNativeDocumentViewer(page: Page) {
   await treeItem(page, pendingNote).click();
   const rich = page.getByTestId("note-document").getByTestId("markdown-editor").locator(".ProseMirror");
-  const imgs = rich.getByTestId("image-slot").locator("img");
+  const slots = rich.getByTestId("image-slot");
+  const imgs = slots.locator("img");
   await expect(imgs).toHaveCount(2);
+  // Inline assets are intentionally loaded lazily. Bring each actual slot into view before decoding it.
+  await slots.nth(0).scrollIntoViewIfNeeded();
   await expect.poll(() => imgs.nth(0).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(1200);
+  await expect(imgs.nth(0)).toHaveAttribute("data-vault-path", photo);
+  await slots.nth(1).scrollIntoViewIfNeeded();
   await expect.poll(() => imgs.nth(1).evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(640);
+  await expect(imgs.nth(1)).toHaveAttribute("data-vault-path", second);
   const tabCount = await page.getByTestId("document-tabs").getByRole("tab").count();
   let waiting = 0,
     delivered = 0,

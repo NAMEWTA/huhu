@@ -280,6 +280,10 @@ it("switches actual zoom in the same original dialog without opening another mod
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(view());
   await waitFor(() => expect(button("查看原图").disabled).toBe(false));
+  Object.defineProperties(cover()!, { naturalWidth: { value: 1200 }, naturalHeight: { value: 900 } });
+  await act(() => cover()!.dispatchEvent(new Event("load")));
+  expect(cover()!.style.inlineSize).toBe("");
+  expect(cover()!.style.blockSize).toBe("");
   const trigger = button("查看原图");
   trigger.focus();
   await act(async () => trigger.click());
@@ -287,10 +291,14 @@ it("switches actual zoom in the same original dialog without opening another mod
   expect(dialog.open).toBe(true);
   expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
   expect(surface().getAttribute("data-original")).toBe("true");
+  expect(cover()!.style.inlineSize).toBe("1200px");
+  expect(cover()!.style.blockSize).toBe("900px");
   expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
   expect(document.activeElement).toBe(trigger);
   await act(() => button("适应窗口").click());
   expect(surface().hasAttribute("data-original")).toBe(false);
+  expect(cover()!.style.inlineSize).toBe("");
+  expect(cover()!.style.blockSize).toBe("");
   expect(dialog.open).toBe(true);
   expect(readsOf()).toEqual(["shots/a.png"]);
 });
