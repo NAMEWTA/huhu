@@ -42,11 +42,13 @@ function executableSha256(file) {
   }
 }
 
+/** @returns {import("./codex-dispatch-types.cjs").OutputReader} */
 function createNativeAnswerOutputReader() {
+  /** @type {Map<string, boolean>} */
   const calls = new Map();
   const tool = "request_user_input";
   return (method, params, threadId, turnId) => {
-    if (!turnId || params?.threadId !== threadId || params?.turnId !== turnId || !params.item) return null;
+    if (!turnId || params?.threadId !== threadId || params?.turnId !== turnId || !params?.item) return null;
     const { item } = params;
     let itemId;
     let pairedRaw = false;
@@ -307,24 +309,40 @@ function main(file) {
   );
   const pending = new Map();
   const sockets = new Set();
+  /** @type {import("node:net").Server | undefined} */
   let server;
+  /** @type {string | undefined} */
   let threadId;
+  /** @type {string | undefined} */
   let resumedStamp;
+  /** @type {number | undefined} */
   let resumeTurnOffset;
   let defaultChoices = false;
+  /** @type {string | undefined} */
   let turnId;
+  /** @type {import("./codex-dispatch-types.cjs").ExecutionBinding | undefined} */
   let executionBinding;
+  /** @type {string | undefined} */
   let stopRequest;
+  /** @type {"allow_no_update" | undefined} */
   let resultMode;
+  /** @type {Map<import("./codex-dispatch-types.cjs").RpcId, import("./codex-dispatch-types.cjs").QuestionEntry>} */
   const questions = new Map();
+  /** @type {Map<import("./codex-dispatch-types.cjs").RpcId, import("./codex-dispatch-types.cjs").SubmittedAnswer>} */
   const submittedAnswers = new Map();
   let readAnswerOutput = createNativeAnswerOutputReader();
+  /** @type {Set<import("./codex-dispatch-types.cjs").RpcId>} */
   const seenQuestionIds = new Set();
+  /** @type {Set<string>} */
   const seenQuestionItems = new Set();
+  /** @type {import("./codex-dispatch-types.cjs").QuestionEntry | undefined} */
   let currentQuestion;
+  /** @type {Map<string, { source: import("./codex-dispatch-types.cjs").FinalSource; text: string } | null>} */
   const finals = new Map();
   const completed = new Map();
+  /** @type {Set<string>} */
   const emitted = new Set();
+  /** @type {Set<string>} */
   const observedTurns = new Set();
   let closing = false;
   let submitted = false;
@@ -337,6 +355,7 @@ function main(file) {
     send({ id: rpcId, method, params });
   };
 
+  /** @param {string} state */
   function stop(state) {
     if (closing) return;
     closing = true;
@@ -394,8 +413,13 @@ function main(file) {
    */
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
-  function report(source, payload) {
-    const { vaultId, runId, attempt, dispatchId, sessionBinding } = executionBinding;
+  /**
+   * @param {import("./codex-dispatch-types.cjs").ExecutionBinding} execution
+   * @param {import("./codex-dispatch-types.cjs").QuestionSource | import("./codex-dispatch-types.cjs").FinalSource} source
+   * @param {unknown} payload
+   */
+  function report(execution, source, payload) {
+    const { vaultId, runId, attempt, dispatchId, sessionBinding } = execution;
     const receiptId =
       "codex-" +
       hash([
@@ -412,12 +436,13 @@ function main(file) {
         source.questionId,
       ]);
     if (emitted.has(receiptId)) return false;
-    const receipt = { version: 1, receiptId, execution: executionBinding, kind: source.kind, payload };
+    const receipt = { version: 1, receiptId, execution, kind: source.kind, payload };
     save("report-" + receiptId, { source, receipt });
     emitted.add(receiptId);
     return true;
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").QuestionSource} source */
   function questionIdentity(source) {
     const nativeRequestId = "codex-request-" + hash([source.threadId, source.turnId, source.itemId, source.rpcId]);
     return {
@@ -428,14 +453,14 @@ function main(file) {
   }
 
   function publishBoundReports() {
-    if (!turnId) return;
+    if (!turnId || !executionBinding) return;
     const completion = completed.get(turnId);
     if (!completion) {
       for (const entry of questions.values()) {
         const { source, question } = entry;
         if (source.turnId !== turnId) continue;
         if (
-          report(source, {
+          report(executionBinding, source, {
             mode: "native_deferred",
             ...questionIdentity(source),
             text: question.question,
@@ -449,7 +474,7 @@ function main(file) {
     const final = finals.get(turnId);
     const { status, error } = completion;
     endTaskMcp();
-    if (status === "completed" && final) report(final.source, { message: final.text });
+    if (status === "completed" && final) report(executionBinding, final.source, { message: final.text });
     const withoutFinal =
       status === "completed" && !final
         ? final === undefined && resultMode === "allow_no_update"
@@ -476,10 +501,25 @@ function main(file) {
     readAnswerOutput = createNativeAnswerOutputReader();
   }
 
+  /** @param {unknown} option
+   * @returns {option is import("./codex-dispatch-types.cjs").ChoiceOption}
+   */
+  function isChoiceOption(option) {
+    return !!option && typeof option === "object" && "label" in option &&
+      validText(option.label, 512) && "description" in option && typeof option.description === "string" &&
+      (!("isOther" in option) || option.isOther !== true);
+  }
+
+  /**
+   * @param {unknown} rpcId
+   * @param {import("./codex-dispatch-types.cjs").QuestionEnvelope | null | undefined} params
+   */
   function boundQuestion(rpcId, params) {
+    if (!(typeof rpcId === "number" && Number.isSafeInteger(rpcId)) && !validId(rpcId)) return false;
     if (seenQuestionIds.has(rpcId)) return true;
     if (
       !submitted ||
+      !threadId ||
       params?.threadId !== threadId ||
       !validId(params.turnId) ||
       !validId(params.itemId) ||
@@ -488,7 +528,6 @@ function main(file) {
     )
       return false;
     if (
-      !(Number.isSafeInteger(rpcId) || validId(rpcId)) ||
       !Array.isArray(params.questions) ||
       params.questions.length !== 1
     )
@@ -509,16 +548,12 @@ function main(file) {
       question.isOther === true &&
       questions.size === 0;
     if (!legacyChoice && !defaultChoice) return false;
-    if (!Array.isArray(question.options) || question.options.length < 2 || question.options.length > 8) return false;
-    if (
-      !question.options.every(
-        (option) => validText(option?.label, 512) && typeof option.description === "string" && option.isOther !== true,
-      )
-    )
-      return false;
-    if (new Set(question.options.map(({ label }) => label)).size !== question.options.length) return false;
+    const options = question.options;
+    if (!Array.isArray(options) || options.length < 2 || options.length > 8 || !options.every(isChoiceOption)) return false;
+    if (new Set(options.map(({ label }) => label)).size !== options.length) return false;
     const itemKey = hash([params.turnId, params.itemId]);
     if (questions.size >= 32 || seenQuestionIds.size >= 128 || seenQuestionItems.has(itemKey)) return false;
+    /** @type {import("./codex-dispatch-types.cjs").QuestionSource} */
     const source = {
       kind: "question",
       threadId,
@@ -534,8 +569,12 @@ function main(file) {
     return true;
   }
 
+  /**
+   * @param {string} turn
+   * @param {import("./codex-dispatch-types.cjs").OutputEnvelope["item"]} item
+   */
   function recordFinal(turn, item) {
-    if (item?.type !== "agentMessage" || item.phase !== "final_answer") return;
+    if (!threadId || item?.type !== "agentMessage" || item.phase !== "final_answer") return;
     const prior = finals.get(turn);
     if (prior === null || (prior === undefined && finals.size >= 32)) return;
     if (
@@ -602,6 +641,7 @@ function main(file) {
     }
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").ReadOutput | null} evidence */
   function recordAnswerOutput(evidence) {
     if (!evidence) return;
     const answer = [...submittedAnswers.values()].find((entry) => entry.source.itemId === evidence.itemId);
@@ -615,6 +655,7 @@ function main(file) {
     confirmAnswer(answer);
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").SubmittedAnswer} answer */
   function confirmAnswer(answer) {
     if (!answer.resolved || !answer.consumed || answer.accepted) return;
     save("answer-ack-" + answer.fingerprint, { fingerprint: answer.fingerprint });
@@ -831,7 +872,7 @@ function main(file) {
   function listenForControl() {
     const socketDir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-codex-"));
     const socket = socketDir ? path.join(socketDir, "control.sock") : undefined;
-    if (socket && Buffer.byteLength(socket) > 103) {
+    if (socketDir && socket && Buffer.byteLength(socket) > 103) {
       rmdirSync(socketDir);
       throw new Error("Control socket path is too long");
     }
@@ -858,6 +899,10 @@ function main(file) {
     });
   }
 
+  /**
+   * @param {string | undefined} cursor
+   * @param {number} remaining
+   */
   function prepareDefaultChoices(cursor, remaining) {
     request("experimentalFeature/list", { threadId, limit: 100, ...(cursor && { cursor }) }, (result) => {
       const feature = Array.isArray(result?.data)
@@ -962,6 +1007,12 @@ function main(file) {
   );
 }
 
+/**
+ * @param {string} command
+ * @param {string[]} argv
+ * @param {NodeJS.ProcessEnv} env
+ * @param {NodeJS.Platform} [platform]
+ */
 function historyInvocation(command, argv, env, platform = process.platform) {
   const batch = platform === "win32" && /\.(?:cmd|bat)$/i.test(command);
   if (!batch) return { command, argv, env, windowsVerbatimArguments: false };
@@ -998,6 +1049,10 @@ async function openHistory(file) {
     if (!stat.isFile() || realpathSync(location) !== location) throw new Error("File changed");
     return [stat.dev, stat.ino, stat.birthtimeNs, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
   };
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const sameFile = (actual, expected) =>
     typeof actual === "string" && path.isAbsolute(actual) && path.relative(realpathSync(actual), expected) === "";
   const commandTarget = config.commandTarget ?? config.command;
@@ -1044,10 +1099,12 @@ async function openHistory(file) {
   const output = createInterface({ input: app.stdout });
   const pending = new Map();
   let serial = 0;
+  /** @param {Error} error */
   const stop = (error) => {
     for (const request of pending.values()) request.reject(error);
     pending.clear();
   };
+  /** @type {Promise<void>} */
   const ended = new Promise((resolve) => {
     app.once("error", (error) => {
       stop(error);
@@ -1169,7 +1226,7 @@ if (require.main === module) {
       writeSync(
         2,
         "HUHU Codex: " +
-          (error instanceof Error && !error.code ? error.message : "native history launch unavailable") +
+          (error instanceof Error && (!("code" in error) || !error.code) ? error.message : "native history launch unavailable") +
           "\n",
       );
       process.exitCode = 1;
