@@ -14,8 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15, ubuntu-22.04]
+        os: [windows-2022, macos-26, ubuntu-22.04]
+        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
+    env:
+      HUHU_E2E_PLATFORM: ${{ matrix.os }}
+      HUHU_E2E_SHARD: ${{ matrix.shard }}
     # Windows 单 worker 的桌面旅程本身就可能超过三小时。
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 330 || 180 }}
     steps:
@@ -25,7 +29,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.shard == 1
         run: node scripts/check-development-evidence.mjs
       - run: pnpm install --frozen-lockfile
       - name: 安装官方 HC 测试宿主（Unix）
@@ -47,14 +51,18 @@ jobs:
           & $bin --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "HUHU_HOMECLI_HC_BIN=$bin" >> $env:GITHUB_ENV
-      - run: pnpm lint
-      - if: runner.os == 'Linux'
+      - if: matrix.shard == 1
+        run: node --test --test-concurrency=1 scripts/e2e-shards.test.mjs scripts/check-ordinary-e2e-workflow.test.mjs
+      - if: matrix.shard == 1
+        run: pnpm lint
+      - if: runner.os == 'Linux' && matrix.shard == 1
         run: pnpm knip # 未使用的文件/依赖/导出；与平台无关，只在 Linux 跑一次
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.shard == 1
         run: pnpm format:check # 格式化与平台无关，只在 Linux 检查一次
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.shard == 1
         run: node scripts/sync-version.mjs --check # 各包版本与根 package.json 一致
-      - run: pnpm typecheck
+      - if: matrix.shard == 1
+        run: pnpm typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=4096
       - if: runner.os == 'macOS'
@@ -75,12 +83,17 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !$canonical) { throw '无法解析测试目录' }
           "TEMP=$canonical" >> $env:GITHUB_ENV
           "TMP=$canonical" >> $env:GITHUB_ENV
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && matrix.shard == 1
         # Windows runners reported ERR_IPC_CHANNEL_CLOSED with both two and three workers.
         run: pnpm test --maxWorkers=1 --minWorkers=1
-      - if: runner.os != 'Windows'
+      - if: runner.os != 'Windows' && matrix.shard == 1
         run: pnpm test
+      # Every independent E2E runner builds its exact native host artefacts; ordinary
+      # lint/typecheck/unit tests above execute only once per platform.
       - run: pnpm build
+      - name: Plan the complete ordinary E2E inventory and this whole-file shard
+        id: e2e-plan
+        run: node scripts/e2e-shards.mjs prepare ${{ matrix.shard }} "${{ runner.temp }}/huhu-e2e-plan"
       - if: runner.os == 'Linux'
         name: Linux 旅程前置（Playwright Chromium、固定 Codex、Secret Service）
         shell: bash
@@ -111,12 +124,27 @@ jobs:
             if [ -x /usr/sbin/sshd ]; then echo "HUHU_TEST_OPENSSH_SSHD=/usr/sbin/sshd"; fi
             echo "HUHU_MCP_KEYRING_ACCEPTANCE=1"
           } >> "$GITHUB_ENV"
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && steps.e2e-plan.outputs.server_archive == 'true'
         name: 准备独立 Linux amd64 服务包供发行物旅程使用
         run: pnpm --filter @huhu/server run package:linux
+      - if: runner.os == 'Linux' && matrix.shard == 1
+        name: Discover the original unsharded Linux journey identities
+        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --reporter=json'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-full-raw.json
+      - if: runner.os == 'Linux' && matrix.shard == 1
+        run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" full "${{ runner.temp }}/huhu-e2e-full-raw.json"
       - if: runner.os == 'Linux'
+        name: Confirm the assigned Linux spec and test identities
+        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=json'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-discovery-raw.json
+      - if: runner.os == 'Linux'
+        run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" discovery "${{ runner.temp }}/huhu-e2e-discovery-raw.json"
+      - if: runner.os == 'Linux'
+        id: e2e-linux
         # 凭据走 Secret Service：在独立 D-Bus 会话里解锁一个临时 login 钥匙串，随会话退出。
-        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --reporter=list,json,github'
+        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=list,json,github'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/journeys.json
       - name: 准备 Windows 旅程所需的固定 Codex
@@ -148,17 +176,63 @@ jobs:
           echo "HUHU_CODEX_DISPATCH_BIN=$dir/$binary" >> "$GITHUB_ENV"
       - if: runner.os != 'Linux'
         run: pnpm exec playwright install chromium
+      - if: runner.os != 'Linux' && matrix.shard == 1
+        name: Discover the original unsharded native journey identities
+        run: pnpm e2e --list --workers=1 --forbid-only --reporter=json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-full-raw.json
+      - if: runner.os != 'Linux' && matrix.shard == 1
+        run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" full "${{ runner.temp }}/huhu-e2e-full-raw.json"
       - if: runner.os != 'Linux'
-        run: pnpm e2e --reporter=list,json
+        name: Confirm the assigned native spec and test identities
+        run: pnpm e2e --list --workers=1 --forbid-only --test-list "${{ runner.temp }}/huhu-e2e-plan/files.txt" --reporter=json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-discovery-raw.json
+      - if: runner.os != 'Linux'
+        run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" discovery "${{ runner.temp }}/huhu-e2e-discovery-raw.json"
+      - if: runner.os != 'Linux'
+        id: e2e-other
+        run: pnpm e2e --workers=1 --forbid-only --test-list "${{ runner.temp }}/huhu-e2e-plan/files.txt" --reporter=list,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/journeys.json
+      - if: always() && !cancelled() && (steps.e2e-linux.outcome == 'success' || steps.e2e-linux.outcome == 'failure' || steps.e2e-other.outcome == 'success' || steps.e2e-other.outcome == 'failure')
+        name: Verify actual execution identities against this shard's original discovery
+        run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" execution test-results/journeys.json
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: journeys-${{ github.sha }}-${{ matrix.os }}
+          name: e2e-proof-${{ github.sha }}-${{ matrix.os }}-${{ matrix.shard }}-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/huhu-e2e-plan
+          retention-days: 14
+          if-no-files-found: error
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journeys-${{ github.sha }}-${{ matrix.os }}-shard-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: test-results
           retention-days: 14
           if-no-files-found: ignore
+
+  e2e-coverage:
+    # This is an ordinary, non-release required acceptance result, not just an
+    # informational merge. Run even when a runner fails so missing proofs fail.
+    needs: verify
+    if: always() && !cancelled()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-proof-${{ github.sha }}-*-a${{ github.run_attempt }}
+          path: ${{ runner.temp }}/huhu-e2e-proofs
+          merge-multiple: false
+      - run: node scripts/e2e-shards.mjs aggregate "${{ runner.temp }}/huhu-e2e-proofs"
+        env:
+          HUHU_ORDINARY_VERIFY_RESULT: ${{ needs.verify.result }}
 
   test-vendor:
     runs-on: ubuntu-22.04
