@@ -1,0 +1,1110 @@
+{
+  "official": {
+    "run": {
+      "id": 51723719559,
+      "run_number": 487,
+      "run_attempt": 1,
+      "head_sha": "082e5aa55688456ef26f7d9e3e9f61fddc6bb2e7",
+      "head_branch": "qa/workbench-delivery-joint-ordinary-r2-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51723719559"
+    },
+    "artifact": {
+      "id": 17824761294,
+      "name": "joint-ordinary-r2-082e5aa55688456ef26f7d9e3e9f61fddc6bb2e7-ubuntu-22.04",
+      "digest": "sha256:972823ff988c9a7a13032c2210777e4176c9a505b31593565d4b1e45b10c1768",
+      "size_in_bytes": 282989
+    }
+  },
+  "productSource": "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+  "productTree": "ec3dd3c2d7b25b2f9f569b384818638ea6441c73",
+  "stageCounts": {
+    "passed": 48,
+    "failed": 2,
+    "incomplete": 9
+  },
+  "vitest": {
+    "passed": 157
+  },
+  "node": [
+    {
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ],
+  "native": {
+    "passed": 11,
+    "failed": 9
+  },
+  "nativeStages": [
+    {
+      "name": "browser-versioning-desktop",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-versioning-web",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-versioning-saved",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-versioning-graph",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-workbench-graph",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-reminders-narrow",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-tree-tags",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-tree-desktop-paths",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-tree-web-paths",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-attachment-native-web",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-attachment-existing",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-storage-layout",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-dashboard-native-web",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-outer-scroll",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-attachment-original-viewer",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-math-first-use",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-attachment-in-flight",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-task-links-narrow",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-ssh-settings-layout",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    }
+  ],
+  "actuallyFailedEntries": [
+    {
+      "stage": "browser-attachment-in-flight",
+      "entry": "knowledge/attachment-viewer.spec.ts",
+      "testTitle": "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置",
+      "failureCategory": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 277,
+        "sourceSymbols": [
+          "expect"
+        ]
+      },
+      "host": "real Electron and independent Chromium, wholly owned static SVG"
+    },
+    {
+      "stage": "browser-attachment-native-web",
+      "entry": "knowledge/attachment-viewer.spec.ts",
+      "testTitle": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+      "failureCategory": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 69,
+        "sourceSymbols": [
+          "expect"
+        ]
+      },
+      "host": "real Electron and independent Chromium"
+    },
+    {
+      "stage": "browser-dashboard-native-web",
+      "entry": "workflows/b15-dashboard-card-settings.spec.ts",
+      "testTitle": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+      "failureCategory": {
+        "kind": "other",
+        "category": "other",
+        "sourceLine": 21
+      },
+      "host": "real Electron and independent Chromium"
+    },
+    {
+      "stage": "browser-reminders-narrow",
+      "entry": "workflows/tasks-layout.spec.ts",
+      "testTitle": "B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦",
+      "failureCategory": {
+        "kind": "timeout",
+        "category": "timeout",
+        "sourceLine": 1574
+      },
+      "host": "real Electron 390/320; retain original screenshot hashes"
+    },
+    {
+      "stage": "browser-task-links-narrow",
+      "entry": "workflows/task-journey.spec.ts",
+      "testTitle": "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务",
+      "failureCategory": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 3065,
+        "sourceSymbols": [
+          "expect"
+        ]
+      },
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host"
+    },
+    {
+      "stage": "browser-tree-desktop-paths",
+      "entry": "knowledge/explorer-keyboard.spec.ts",
+      "testTitle": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+      "failureCategory": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 465,
+        "sourceSymbols": [
+          "expect"
+        ]
+      },
+      "host": "real Electron"
+    },
+    {
+      "stage": "browser-tree-web-paths",
+      "entry": "knowledge/explorer-keyboard.spec.ts",
+      "testTitle": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位",
+      "failureCategory": {
+        "kind": "other",
+        "category": "other",
+        "sourceLine": 532
+      },
+      "host": "independent Chromium Web"
+    },
+    {
+      "stage": "browser-versioning-desktop",
+      "entry": "workflows/versioning-ux11.spec.ts",
+      "testTitle": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+      "failureCategory": {
+        "kind": "timeout",
+        "category": "timeout",
+        "sourceLine": 48
+      },
+      "host": "real Electron"
+    },
+    {
+      "stage": "browser-workbench-graph",
+      "entry": "agents/u01-commit-graph.spec.ts",
+      "testTitle": "U01 工作区提交图谱在 560px 分栏，窄栏按键返回同一节点",
+      "failureCategory": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 120
+      },
+      "host": "real Electron (two separate original cases)"
+    }
+  ],
+  "globalStages": [
+    {
+      "name": "lint",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original bounded lint exited nonzero"
+    },
+    {
+      "name": "typecheck",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original bounded typecheck exited nonzero"
+    },
+    {
+      "name": "format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "web-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    }
+  ],
+  "lintDiagnostics": {
+    "logBytes": 6439,
+    "scanTruncated": false,
+    "limitedRows": false,
+    "diagnostics": [
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      }
+    ]
+  },
+  "typeDiagnostics": {
+    "logBytes": 24372,
+    "scanTruncated": false,
+    "limitedRows": true,
+    "diagnostics": [
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/config-provider.tsx",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/config-provider.tsx",
+        "line": 3,
+        "column": 29,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/config-provider.tsx",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/config-provider.tsx",
+        "line": 6,
+        "column": 56,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/desktop-bridge.ts",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/desktop-bridge.ts",
+        "line": 3,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 5
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 5,
+        "column": 32,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 7,
+        "column": 47,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 8,
+        "column": 76,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 9,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 13,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 14,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/provider-pool.ts",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/provider-pool.ts",
+        "line": 4,
+        "column": 61,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/routes/core.ts",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/routes/core.ts",
+        "line": 4,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 7,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 8,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 9,
+        "column": 43,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 10,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 99,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 14
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 14,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 15
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 15,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 10,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 11
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 11,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 12
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 12,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 13
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 13,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 14
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 14,
+        "column": 64,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 15
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 15,
+        "column": 46,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 16
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 16,
+        "column": 27,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 17
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 17,
+        "column": 53,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 18
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 18,
+        "column": 80,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 19
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 19,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 20
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 20,
+        "column": 22,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 21
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 21,
+        "column": 32,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 22
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/OkRoot.tsx",
+        "line": 22,
+        "column": 94,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 13
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 13,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 34
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 34,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 35
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 35,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 36
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 36,
+        "column": 62,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 37
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 37,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 38
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 38,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 39
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 39,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 40
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 40,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 43
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 43,
+        "column": 78,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 44
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 44,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 45
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 45,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 46
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 46,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 47
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 47,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 49
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 49,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 50
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 50,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 51
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 51,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 4,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 9,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 144,
+        "column": 17,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 157,
+        "column": 12,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/rich/compact.tsx",
+        "line": 157,
+        "column": 20,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 7,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 8
+      }
+    ]
+  },
+  "scope": "Original selected registered test inventories only; two passing builds are not package signing or A24. The limited TS diagnostics are not complete; lint ELIFECYCLE alone does not identify a rule. Nine real native cases failed, not skipped."
+}
