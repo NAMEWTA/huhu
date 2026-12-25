@@ -10,7 +10,54 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a23-manifest-contract:
+    name: "A23 actual manifest owner, new root and unchanged full typecheck"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA inputs and actual hosted resource preflight
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'QA_SHA256'
+          6422956db727653f1e83833d23ad174f9e18a8ae1e4af21ba922bbba2c7cf4c8  .github/scripts/workbench-owned-command.py
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          207ad53eeee214ad18b3d86159516ecac74877150dde951faeaf4d745b22e67c  .github/scripts/workbench-a23-cause-controller.mjs
+          7de9f85a9a135c728f6cfb63d5d94d3c01faad2bf3ebf1b481a9693363bce428  .github/scripts/workbench-a23-cause-graph.mjs
+          ab94780d28761e3b0d39f31f145f822144bafe82a8eb0eadc46ac5897f7daa35  .github/scripts/workbench-a23-cause-scope.json
+          2794ba076cb4d16366b6ccb22a280f83cc507cb4979fc50db9cea889cb38b43c  .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          QA_SHA256
+          node --check .github/scripts/workbench-a23-cause-controller.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-a23-cause-graph.mjs
+          node --check .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node .github/scripts/workbench-a23-cause-controller.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact new-root and old/new owner, original runtime tests and stock aggregate
+        run: node .github/scripts/workbench-a23-cause-controller.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a23-manifest-contract-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/ac23-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +208,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
