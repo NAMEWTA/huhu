@@ -1,0 +1,930 @@
+{
+  "official": {
+    "run": {
+      "id": 51800530390,
+      "run_number": 546,
+      "head_sha": "ef3849fec92eaf1bbfef0ef6d44ac82f86cbcb7c",
+      "head_branch": "qa/workbench-delivery-a14-quality-r12-20261225",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51800530390",
+      "updated_at": "2026-12-25T14:53:17Z"
+    },
+    "artifact": {
+      "id": 17855566584,
+      "name": "a14-quality-r12-ef3849fec92eaf1bbfef0ef6d44ac82f86cbcb7c-ubuntu-22.04",
+      "digest": "sha256:6cfafbcb494da70be3ddd08cc1b7be43dadd53cbc4fcf3a46db81b7ce98fcbf7",
+      "size_in_bytes": 516963,
+      "expires_at": "2027-01-08T14:53:10Z"
+    },
+    "jobs": [
+      {
+        "id": 160142452812,
+        "name": "A14 exact product, three projections, four cold entries, three Home reveals and Notes first use",
+        "conclusion": "failure"
+      },
+      {
+        "id": 160142454494,
+        "name": "test-vendor",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 160142454870,
+        "name": "verify",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "product": "99e078429463d2194489bc86eb233532a8a6820b",
+  "tree": "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff",
+  "QA": "ef3849fec92eaf1bbfef0ef6d44ac82f86cbcb7c",
+  "CRC": 55,
+  "stages": [
+    {
+      "name": "install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "quality-format-full",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "quality-lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "quality-typecheck",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "quality-typecheck-set",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "a14-targeted-vitest",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "a14-r21-rank-ime",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "a14-r23-owner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "a14-archive-owner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "ui-author-fixtures",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "web-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "renderer-structure",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "source-asset-inventory",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "feature-widgets-css",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "system-page-first-use",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 8,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "chromium-headless",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "home-route-first-use",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 13,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "notes-math-first-use",
+      "status": "failed",
+      "reason": "Linux supervisor: live-descendant",
+      "exit": {
+        "code": 124,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "live-descendant",
+        "rootExitCode": 1,
+        "exitCode": 124,
+        "reaped": 14,
+        "drained": true,
+        "survivors": {
+          "observedCount": 1,
+          "classifiedCount": 1,
+          "capped": false,
+          "byKind": {
+            "xvfb": 1,
+            "dbus": 0,
+            "electron": 0,
+            "chromium": 0,
+            "crashpad": 0,
+            "node": 0,
+            "pnpm": 0,
+            "shell": 0,
+            "core": 0,
+            "python": 0,
+            "other": 0,
+            "unavailable": 0
+          },
+          "byState": {
+            "running": 1,
+            "sleeping": 0,
+            "uninterruptible": 0,
+            "stopped": 0,
+            "zombie": 0,
+            "dead": 0,
+            "other": 0,
+            "unavailable": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "notes-knowledge-first-use",
+      "status": "not run",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-source-mode-first-use",
+      "status": "not run",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-locale-first-use",
+      "status": "not run",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "observed-and-structural-budgets",
+      "status": "not run",
+      "reason": "resource hard stop / interruption"
+    }
+  ],
+  "stageTotals": {
+    "passed": 16,
+    "failed": 3,
+    "notRun": 4
+  },
+  "original497PassedOnTargetNewOneSeparate": [
+    [
+      "packages/ui/test/access-style-topology.test.ts",
+      "adjustable splitters and grid handles are workspace-only, including their pointer and keyboard feedback"
+    ]
+  ],
+  "ordinaryGroups": {
+    "a14-targeted-vitest": {
+      "fileCount": 45,
+      "result": {
+        "passed": 498,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 498
+      },
+      "receiptSha256": "c73b961d882df60dcbe2bca33d3e638ed42a57665213c82d1c141f84cc97b100",
+      "uniqueOriginal534IdentityOverlap": 497,
+      "unique546TargetOverlap": 498
+    },
+    "a14-r21-rank-ime": {
+      "fileCount": 10,
+      "result": {
+        "passed": 141,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 141
+      },
+      "receiptSha256": "dce5e0929d3e7d352587f275a4a13a019e3dce514bcb45da8e81193f3a961c1f",
+      "uniqueOriginal534IdentityOverlap": 0,
+      "unique546TargetOverlap": 0
+    },
+    "a14-r23-owner": {
+      "fileCount": 3,
+      "result": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 6
+      },
+      "receiptSha256": "249a81099ea6c63ed642487b3666d90c0bd823848b2a6d996170b934fed2eef0",
+      "uniqueOriginal534IdentityOverlap": 3,
+      "unique546TargetOverlap": 4
+    },
+    "a14-archive-owner": {
+      "fileCount": 4,
+      "result": {
+        "passed": 50,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 50
+      },
+      "receiptSha256": "e9e48dc6756a2fbf9ae14dec2b04964caefa53e191b1950825633f06a3aee00a",
+      "uniqueOriginal534IdentityOverlap": 0,
+      "unique546TargetOverlap": 0
+    }
+  },
+  "actualDistinctCaseFileAndNameAcrossFourOrdinaryGroups": 691,
+  "authorFixtures": {
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "registeredEntryCases": {
+    "executedPassed": 5,
+    "executedFailed": 2,
+    "notExecuted": 4,
+    "originalTotal": 11,
+    "sevenExecuted": {
+      "feature-widgets-css": {
+        "result": {
+          "passed": 2,
+          "failed": 0,
+          "skipped": 0,
+          "todo": 0,
+          "total": 2
+        },
+        "cases": [
+          {
+            "file": "workflows/feature-widgets-css.spec.ts",
+            "line": 9,
+            "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+            "status": "expected",
+            "outcomes": [
+              {
+                "status": "passed",
+                "duration": 417
+              }
+            ]
+          },
+          {
+            "file": "workflows/feature-widgets-css.spec.ts",
+            "line": 23,
+            "name": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+            "status": "expected",
+            "outcomes": [
+              {
+                "status": "passed",
+                "duration": 509
+              }
+            ]
+          }
+        ]
+      },
+      "system-page-first-use": {
+        "result": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "todo": 0,
+          "total": 1
+        },
+        "cases": [
+          {
+            "file": "workflows/system-page-style-first-use.spec.ts",
+            "line": 5,
+            "name": "A14 系统页面在实际首用时具备自己的布局，往返后仍可操作",
+            "status": "expected",
+            "outcomes": [
+              {
+                "status": "passed",
+                "duration": 8244
+              }
+            ]
+          }
+        ]
+      },
+      "home-route-first-use": {
+        "result": {
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "todo": 0,
+          "total": 1
+        },
+        "cases": [
+          {
+            "file": "workflows/home-route-style-first-use.spec.ts",
+            "line": 53,
+            "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+            "status": "expected",
+            "outcomes": [
+              {
+                "status": "passed",
+                "duration": 11302
+              }
+            ]
+          }
+        ]
+      },
+      "notes-math-first-use": {
+        "result": {
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "todo": 0,
+          "total": 3
+        },
+        "cases": [
+          {
+            "file": "workflows/notes-math-style-first-use.spec.ts",
+            "line": 79,
+            "name": "A14 普通笔记立即可编辑；含公式文档的第一笔行内和块公式已带真实 KaTeX 样式",
+            "status": "unexpected",
+            "outcomes": [
+              {
+                "status": "failed",
+                "duration": 38803
+              }
+            ]
+          },
+          {
+            "file": "workflows/notes-math-style-first-use.spec.ts",
+            "line": 192,
+            "name": "A14 三个构建投影将数学样式静态绑定至实际公式入口而非普通编辑代码",
+            "status": "expected",
+            "outcomes": [
+              {
+                "status": "passed",
+                "duration": 368
+              }
+            ]
+          },
+          {
+            "file": "workflows/notes-math-style-first-use.spec.ts",
+            "line": 268,
+            "name": "A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块不抢焦点，重开才显示可编辑首字段",
+            "status": "unexpected",
+            "outcomes": [
+              {
+                "status": "timedOut",
+                "duration": 150001
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "includesStructuralThreeProjectionMathCase": true
+  },
+  "typecheck": {
+    "quality-typecheck": {
+      "locations": [
+        {
+          "kind": "TS2554",
+          "file": "plugins/ledger/test/backup-engine.test.ts",
+          "line": 186,
+          "column": 16,
+          "owner": "product"
+        }
+      ],
+      "unresolved": [],
+      "typeCodes": {
+        "TS2554": 1
+      },
+      "checks": {},
+      "toolClasses": {},
+      "nonemptyLines": 37,
+      "skippedLongLines": 0,
+      "diagnosticScope": "tracked quality locations",
+      "completeLocationSet": true
+    },
+    "quality-typecheck-set": {
+      "locations": [
+        {
+          "kind": "TS2554",
+          "file": "plugins/ledger/test/backup-engine.test.ts",
+          "line": 186,
+          "column": 16,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2769",
+          "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+          "line": 136,
+          "column": 62,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2769",
+          "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+          "line": 139,
+          "column": 69,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2322",
+          "file": "plugins/notes/test/tree-path-actions.test.ts",
+          "line": 88,
+          "column": 30,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2375",
+          "file": "plugins/tasks/src/ui/TaskPages.tsx",
+          "line": 399,
+          "column": 6,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2554",
+          "file": "plugins/tasks/test/task-folder-copy.test.ts",
+          "line": 42,
+          "column": 18,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2554",
+          "file": "plugins/tasks/test/task-folder-copy.test.ts",
+          "line": 52,
+          "column": 18,
+          "owner": "product"
+        },
+        {
+          "kind": "TS2352",
+          "file": "plugins/tasks/test/task-folder-views.test.tsx",
+          "line": 246,
+          "column": 10,
+          "owner": "product"
+        }
+      ],
+      "unresolved": [
+        {
+          "identity": [
+            "TS2554",
+            null,
+            2011,
+            16
+          ],
+          "count": 1
+        },
+        {
+          "identity": [
+            "TS2554",
+            null,
+            2288,
+            20
+          ],
+          "count": 1
+        },
+        {
+          "identity": [
+            "TS2554",
+            null,
+            2355,
+            18
+          ],
+          "count": 1
+        },
+        {
+          "identity": [
+            "TS2554",
+            null,
+            2561,
+            22
+          ],
+          "count": 1
+        },
+        {
+          "identity": [
+            "TS2554",
+            null,
+            3189,
+            16
+          ],
+          "count": 1
+        }
+      ],
+      "typeCodes": {
+        "TS2554": 8,
+        "TS2769": 2,
+        "TS2322": 1,
+        "TS2375": 1,
+        "TS2352": 1
+      },
+      "checks": {},
+      "toolClasses": {},
+      "nonemptyLines": 71,
+      "skippedLongLines": 0,
+      "diagnosticScope": "tracked quality locations",
+      "completeLocationSet": false
+    }
+  },
+  "observedEntryActual": {
+    "thresholds": {
+      "cssRawIncludingInline": 120000,
+      "jsGzip9": 600000
+    },
+    "fourColdTwoSucceeded": true,
+    "primaryExceeded": [
+      "restored-home",
+      "direct-notes"
+    ],
+    "allSeven": {
+      "no-vault": {
+        "host": "desktop",
+        "cssRaw": 99958,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 114874,
+        "jsGzip9": 303553,
+        "fontRaw": 423684,
+        "cssWithin120000": true,
+        "jsWithin600000": true,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 120386,
+          "jsGzip9": 300021,
+          "fontRaw": 423684
+        }
+      },
+      "vault-to-home": {
+        "host": "desktop",
+        "cssRaw": 178704,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 193620,
+        "jsGzip9": 429927,
+        "fontRaw": 668468,
+        "cssWithin120000": false,
+        "jsWithin600000": true,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 190989,
+          "jsGzip9": 425808,
+          "fontRaw": 668468
+        }
+      },
+      "restored-home": {
+        "host": "desktop",
+        "cssRaw": 178704,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 193620,
+        "jsGzip9": 429927,
+        "fontRaw": 611008,
+        "cssWithin120000": false,
+        "jsWithin600000": true,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 190989,
+          "jsGzip9": 425808,
+          "fontRaw": 611008
+        }
+      },
+      "login": {
+        "host": "web",
+        "cssRaw": 101500,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 116416,
+        "jsGzip9": 306749,
+        "fontRaw": 428668,
+        "cssWithin120000": true,
+        "jsWithin600000": true,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 121928,
+          "jsGzip9": 303212,
+          "fontRaw": 428668
+        }
+      },
+      "login-to-home": {
+        "host": "web",
+        "cssRaw": 180246,
+        "injectedStyleTextBytes": 14916,
+        "cssIncludingInjected": 195162,
+        "jsGzip9": 428545,
+        "fontRaw": 673452,
+        "cssWithin120000": false,
+        "jsWithin600000": true,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 192531,
+          "jsGzip9": 424568,
+          "fontRaw": 673452
+        }
+      },
+      "direct-notes": {
+        "host": "web",
+        "cssRaw": 530963,
+        "injectedStyleTextBytes": 16245,
+        "cssIncludingInjected": 547208,
+        "jsGzip9": 1601064,
+        "fontRaw": 612220,
+        "cssWithin120000": false,
+        "jsWithin600000": false,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 544577,
+          "jsGzip9": 1819263,
+          "fontRaw": 612220
+        }
+      },
+      "notes-to-home": {
+        "host": "web",
+        "cssRaw": 547496,
+        "injectedStyleTextBytes": 16245,
+        "cssIncludingInjected": 563741,
+        "jsGzip9": 1648951,
+        "fontRaw": 673408,
+        "cssWithin120000": false,
+        "jsWithin600000": false,
+        "ownershipMatches": true,
+        "previous534": {
+          "cssIncludingInjected": 561110,
+          "jsGzip9": 1867116,
+          "fontRaw": 673408
+        }
+      }
+    },
+    "threeIncrementalRevealsWithin": [
+      {
+        "from": "no-vault",
+        "to": "vault-to-home",
+        "host": "desktop",
+        "consistent": true,
+        "revealedHome": true,
+        "addedAssets": 73,
+        "cssRaw": 78746,
+        "jsGzip9": 126374,
+        "positiveInlineDelta": 0,
+        "beforeInline": 14916,
+        "afterInline": 14916,
+        "cumulativeCssIncludingInjected": 193620,
+        "cumulativeJsGzip9": 429927,
+        "within": true
+      },
+      {
+        "from": "login",
+        "to": "login-to-home",
+        "host": "web",
+        "consistent": true,
+        "revealedHome": true,
+        "addedAssets": 69,
+        "cssRaw": 78746,
+        "jsGzip9": 121796,
+        "positiveInlineDelta": 0,
+        "beforeInline": 14916,
+        "afterInline": 14916,
+        "cumulativeCssIncludingInjected": 195162,
+        "cumulativeJsGzip9": 428545,
+        "within": true
+      },
+      {
+        "from": "direct-notes",
+        "to": "notes-to-home",
+        "host": "web",
+        "consistent": true,
+        "revealedHome": true,
+        "addedAssets": 15,
+        "cssRaw": 16533,
+        "jsGzip9": 47887,
+        "positiveInlineDelta": 0,
+        "beforeInline": 16245,
+        "afterInline": 16245,
+        "cumulativeCssIncludingInjected": 563741,
+        "cumulativeJsGzip9": 1648951,
+        "within": true
+      }
+    ],
+    "overall": false,
+    "finalCombinedSummaryStageNotRun": true,
+    "individualOwnerAttributionFileInArchive": false
+  },
+  "readyForA24": false
+}
