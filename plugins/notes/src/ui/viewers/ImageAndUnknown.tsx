@@ -197,6 +197,7 @@ export function ImageView({
   openIntent?: ImageOpenIntent | null | undefined;
   overlay?: {
     origin: HTMLElement | null;
+    restoreFocus?: (() => boolean) | undefined;
     isCurrent(): boolean;
     canRead(): boolean;
     onBeginClose(): boolean;
@@ -432,6 +433,7 @@ export function ImageView({
             ? {
                 owner: documentScroll.owner,
                 target: documentScroll.origin,
+                restoreFocus: overlay.restoreFocus,
                 isCurrent: () =>
                   overlayAction.current.kind === "dismiss" &&
                   overlay.isCurrent() &&

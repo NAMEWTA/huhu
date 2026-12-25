@@ -36,7 +36,15 @@ export interface DialogProps {
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
   /** Preserve a caller-owned, still-current local viewport only across normal
    * native close and its synchronous focus handoff. No deferred scroll writes. */
-  returnFocusScroll?: { owner: HTMLElement; target: HTMLElement; isCurrent(): boolean } | undefined;
+  returnFocusScroll?:
+    | {
+        owner: HTMLElement;
+        target: HTMLElement;
+        isCurrent(): boolean;
+        /** Optional synchronous focus handoff for a caller with its own selection model. */
+        restoreFocus?: (() => boolean) | undefined;
+      }
+    | undefined;
   testId?: string;
   layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
@@ -239,15 +247,23 @@ export function Dialog({
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      if (active)
+      // A model-backed target may need to finish its selection handoff even
+      // when the native close already focused the same element. The caller
+      // owns that model; the dialog only runs it inside the validated close.
+      const focusedElement = () => {
+        let focused = d.ownerDocument.activeElement;
+        while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+        return focused;
+      };
+      const restoredByOwner =
+        lease && position && currentScroll() && lease.restoreFocus?.() === true && focusedElement() === lease.target;
+      if (active && !restoredByOwner)
         restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
       if (lease && position && currentScroll()) {
         // Native close can scroll its restored invoker or editor selection even
         // before the explicit preventScroll focus. Only correct this close's
         // same, still-current target; never a later input or another pane.
-        let focused = d.ownerDocument.activeElement;
-        while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
-        if (focused === lease.target) {
+        if (focusedElement() === lease.target) {
           if (lease.owner.scrollTop !== position.top) lease.owner.scrollTop = position.top;
           if (lease.owner.scrollLeft !== position.left) lease.owner.scrollLeft = position.left;
         }

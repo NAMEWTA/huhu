@@ -9,6 +9,7 @@ import {
   useCommentsReadOnlySync,
   uploadRoutes,
   type EditorAssetActions,
+  type EditorAssetOpenOrigin,
   type EditorViewMode,
   type HostRoutes,
   type ReferenceCandidate,
@@ -54,7 +55,7 @@ export interface NoteEditorSurfaceProps {
   onRevealSource(): void;
   notes: readonly SurfaceNoteRef[];
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
-  onOpen(path: string): void;
+  onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onPort(port: RichEditorPort | null): void;
   fontSize?: number;
@@ -231,7 +232,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
           direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null
         );
       },
-      open: (path) => onOpen.current(path),
+      open: (path, origin) => (origin ? onOpen.current(path, origin) : onOpen.current(path)),
       reveal: (path) => onRevealPath.current(path),
       copy: (path) => void copyPath(path),
     }),
