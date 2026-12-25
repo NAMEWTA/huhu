@@ -70,7 +70,14 @@ export function TaskReferenceRows({ references, status, catalog, resolve, onOpen
                       </ul>
                     </>
                   ) : found.state === "unresolved" ? (
-                    <small data-testid="reference-missing">当前获准列表中未找到</small>
+                    <>
+                      <small data-testid="reference-missing">当前获准列表中未找到</small>
+                      <small data-testid="reference-create-unavailable">
+                        {/\.mdx$/i.test(r.path)
+                          ? "当前新建能力仅支持 .md，不会把 .mdx 改成 .md。"
+                          : "未能证明目标真实缺失与写权限；请在知识库确认父目录后新建。"}
+                      </small>
+                    </>
                   ) : null}
                 </>
               )}

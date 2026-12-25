@@ -152,7 +152,7 @@ function useCompactHost(docName: string, props: CompactBase) {
         ambiguous: "多个符合的资源，请选择",
         loading: "正在核对资源…",
         unavailable: "无法核对资源，请重试",
-        unresolved: "当前获准列表中未找到",
+        unresolved: "当前获准列表中未找到；未证明真实缺失和写权限，此链接不能创建。",
       },
       open(target, chosen) {
         const result = scope.resolve(target);
