@@ -373,7 +373,6 @@ test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () 
   expect(document.activeElement).toBe(entry);
 });
 
-
 test("a controlled busy surface consumes Escape without losing focus or poisoning the next permitted dismissal", async () => {
   const requested = vi.fn();
   const escapedParent = vi.fn();
@@ -404,11 +403,11 @@ test("a controlled busy surface consumes Escape without losing focus or poisonin
   }
   const render = (busy: boolean) => act(() => root.render(<Fixture busy={busy} />));
   await render(false);
-  const anchor = host.querySelector<HTMLButtonElement>('[aria-expanded]')!;
+  const anchor = host.querySelector<HTMLButtonElement>("[aria-expanded]")!;
   await act(() => anchor.click());
   await render(true);
   const surface = host.querySelector<HTMLElement>('[aria-label="保存浮层"]')!;
-  const content = surface.querySelector<HTMLButtonElement>('[data-popover-focus]')!;
+  const content = surface.querySelector<HTMLButtonElement>("[data-popover-focus]")!;
   await act(() => content.focus());
   const composing = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true });
   await act(() => content.dispatchEvent(composing));
@@ -434,7 +433,6 @@ test("a controlled busy surface consumes Escape without losing focus or poisonin
   expect(document.activeElement).toBe(anchor);
   expect(host.querySelector("dialog")?.open).toBe(true);
 });
-
 
 test("a guarded parent does not intercept the deepest child Escape before its own dismissal is allowed", async () => {
   const parentClose = vi.fn();
