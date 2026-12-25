@@ -17,6 +17,7 @@ import {
   normalizeRelPath,
   protectedKindOf,
   publicationIdentity,
+  type CreationPeerProof,
   type OperationLog,
   type VaultFiles,
 } from "@huhu/vault";
@@ -66,12 +67,15 @@ function target(files: VaultFiles, value: string) {
   if (realpathSync.native(parent) !== parent) throw changed();
   return { relative, absolute, parent, parentIdentity: sha(directoryIdentity(parent)) };
 }
-function readTarget(files: VaultFiles, name: string) {
+function readTarget(files: VaultFiles, name: string, ownedCreationPeer?: (info: BigIntStats) => boolean) {
   const entry = target(files, name);
   const info = lstatSync(entry.absolute, { bigint: true, throwIfNoEntry: false });
   if (!info) return { parentIdentity: entry.parentIdentity, before: null, executable: null };
   const regular = (s: BigIntStats) =>
-    s.isFile() && s.nlink === 1n && !!publicationIdentity(s) && s.size <= BigInt(MAX_BYTES);
+    s.isFile() &&
+    !!publicationIdentity(s) &&
+    s.size <= BigInt(MAX_BYTES) &&
+    (s.nlink === 1n || (s.nlink === 2n && ownedCreationPeer?.(s) === true));
   const state = (s: BigIntStats) =>
     [s.dev, s.ino, s.mode, s.nlink, s.size, s.birthtimeNs, s.mtimeNs, s.ctimeNs].join("\0");
   if (!regular(info) || realpathSync.native(entry.absolute) !== entry.absolute) throw notSupported();
@@ -250,9 +254,15 @@ export async function discardWorkbenchFile(
           if (value.parentIdentity !== reviewed.parentIdentity || !equal(value.before, reviewed.before))
             throw changed();
         };
-        const verifyPublished = () => {
+        const verifyPublished = (proof: CreationPeerProof) => {
           assertPinned();
-          const value = readTarget(files, reviewed.path);
+          const value = readTarget(
+            files,
+            reviewed.path,
+            reviewed.before === null
+              ? (info) => proof(reviewed.path, info, reviewed.restoredSha256.slice(0, 16))
+              : undefined,
+          );
           if (
             value.parentIdentity !== reviewed.parentIdentity ||
             value.before?.sha256 !== reviewed.restoredSha256 ||
@@ -279,7 +289,7 @@ export async function discardWorkbenchFile(
           {
             beforeCommit: current,
             beforePublish: current,
-            afterPublish: verifyPublished,
+            afterPublish: (_index, proof) => verifyPublished(proof),
             beforeFinalize: verifyPublished,
           },
         );
