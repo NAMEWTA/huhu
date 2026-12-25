@@ -7,7 +7,7 @@ import { describe, expect, test } from "vitest";
 import { buildPatchRows } from "../src/components/review-diff-model.js";
 import { commitSelection, graphPaths, graphRefs, graphRows, laneX } from "../src/components/commit-graph-model.js";
 import { gitHistoryEnvironment, historyCounts, readGitHistory } from "@huhu/contracts/git-history";
-import { initGraphRepository, seedCommitGraph } from "./commit-graph-fixture.js";
+import { initGraphRepository, seedCommitGraph, seedLargeCommitGraph } from "./commit-graph-fixture.js";
 
 const allow = (path: string) => !path.startsWith("restricted");
 function fixture() {
@@ -73,6 +73,79 @@ describe("真实 Git 提交图谱", () => {
       rmSync(copy, { recursive: true, force: true });
     }
   });
+
+  test("真实 1001 提交、三父合并和跨页 frontier 保留同一批已布局行", async () => {
+    const repo = fixture();
+    try {
+      seedLargeCommitGraph(repo.root, 1001);
+      const beforeRefs = repo.git("show-ref");
+      const beforeTree = repo.git("status", "--porcelain=v1", "-uall");
+      const expected = repo
+        .git("rev-list", "--topo-order", "--parents", "HEAD", "--branches", "--remotes", "--tags")
+        .split("\n")
+        .map((line) => line.split(" "));
+      expect(expected).toHaveLength(1001);
+      const first = await readGitHistory(repo.run, { kind: "history", ref: "*", limit: 1000 }, allow);
+      if (first.kind !== "history") throw new Error("预期图谱");
+      expect(first.commits).toHaveLength(1000);
+      expect(first.more).toBe(true);
+      const tail = await readGitHistory(repo.run, { kind: "commit", id: expected[1000]![0]! }, allow);
+      if (tail.kind !== "commit") throw new Error("预期最后一个真实提交");
+      const commits = [...first.commits, tail.commit];
+      expect(commits.map((commit) => [commit.id, ...commit.parents])).toEqual(expected);
+      expect(commits.filter((commit) => commit.parents.length === 3)).toHaveLength(25);
+      expect(new Set(commits.map((commit) => commit.id)).size).toBe(1001);
+
+      // Function assignability lets this test run against the old three-arg
+      // API too: before incremental layout it ignores the optional prior rows.
+      const layout: (
+        commits: Parameters<typeof graphRows>[0],
+        refs: Parameters<typeof graphRows>[1],
+        head: Parameters<typeof graphRows>[2],
+        previous?: ReturnType<typeof graphRows>,
+      ) => ReturnType<typeof graphRows> = graphRows;
+      const initial = layout(first.commits.slice(0, 100), first.refs, first.head);
+      const next = layout(first.commits, first.refs, first.head, initial);
+      const appended = layout(commits, first.refs, first.head, next);
+      expect(appended).toEqual(graphRows(commits, first.refs, first.head));
+      for (const [index, row] of initial.entries()) expect(next[index]).toBe(row);
+      for (const [index, row] of next.entries()) expect(appended[index]).toBe(row);
+      expect(appended[1000]!.incoming).toBe(next[999]!.outgoing);
+      expect(appended[1000]!.outgoing).toEqual([]);
+
+      for (const [index, row] of appended.entries()) {
+        expect(row.incoming).toEqual(index ? appended[index - 1]!.outgoing : []);
+        const paths = graphPaths(row);
+        expect(paths).toHaveLength(row.incoming.length + row.commit.parents.length);
+        for (const [parentIndex, parent] of row.commit.parents.entries()) {
+          const slot = parentIndex === 0 ? row.index : row.outgoing.length - row.commit.parents.length + parentIndex;
+          expect(row.outgoing[slot]?.id).toBe(parent);
+          const edge = paths[row.incoming.length + parentIndex]!;
+          expect(edge.d).toBe(
+            parentIndex === 0
+              ? `M${laneX(row.index)} 28 V56`
+              : `M${laneX(row.index)} 28 C${laneX(row.index)} 44 ${laneX(slot)} 40 ${laneX(slot)} 56`,
+          );
+        }
+      }
+      const selected = first.commits[99]!.id;
+      expect(commitSelection(commits, first.head, selected)).toBe(selected);
+      expect(appended[99]!.commit.id).toBe(selected);
+      expect(repo.git("status", "--porcelain=v1", "-uall")).toBe(beforeTree);
+      expect(repo.git("show-ref")).toBe(beforeRefs);
+
+      // Refresh with genuinely changed reference colors, not a fabricated graph row.
+      const side = repo.git("rev-parse", "refs/heads/side-a");
+      repo.git("update-ref", "refs/remotes/origin/side-a", side);
+      const refreshed = await readGitHistory(repo.run, { kind: "history", ref: "*", limit: 1000 }, allow);
+      if (refreshed.kind !== "history") throw new Error("预期刷新图谱");
+      const relayout = layout(refreshed.commits, refreshed.refs, refreshed.head, next);
+      expect(relayout).toEqual(graphRows(refreshed.commits, refreshed.refs, refreshed.head));
+      expect(relayout[0]).not.toBe(next[0]);
+    } finally {
+      repo.close();
+    }
+  }, 30_000);
 
   test("完整引用、父边、首父比较、改名、二进制和来源只读", async () => {
     const { root, git, run, close } = fixture();
