@@ -635,3 +635,150 @@ test("卸载扩展的明确确认与默认保留数据保持独立，取消不�
   expect(byId("plugin-action-result").textContent).toContain("扩展已卸载");
   expect(currentDialog()).toBeNull();
 });
+
+function gridEntries() {
+  const grid = byId("plugin-permissions-runtime").querySelector("dl.hu-key-value-grid");
+  return [...(grid?.querySelectorAll(":scope > div") ?? [])].map((row) => [
+    row.querySelector("dt")?.textContent,
+    row.querySelector("dd")?.textContent,
+  ]);
+}
+
+function requiredPermissions() {
+  const list = byId<HTMLDListElement>("plugin-required-permissions");
+  expect(list.tagName).toBe("DL");
+  expect(list.querySelector("dt")?.textContent).toBe("所需权限");
+  return {
+    codes: [...list.querySelectorAll("dd code")].map((node) => node.textContent),
+    text: list.querySelector("dd")?.textContent,
+  };
+}
+
+test("内置详情用共享七项定义网格，权限独立且列表键盘排序与两处开关仍按原选择", async () => {
+  rows = [plugin("核心测试", { dependsOn: ["必需项"], optionalDeps: ["可选项"] }), plugin("必需项"), plugin("可选项")];
+  reply = (capability, input) => {
+    if (capability !== "plugins.setEnabled") return failed("NOT_FOUND");
+    rows = rows.map((p): PluginStatus =>
+      p.id === input["id"]
+        ? {
+            ...p,
+            desiredEnabled: Boolean(input["enabled"]),
+            selectionSource: "user",
+            runtimeState: input["enabled"] ? "active" : "inactive",
+            reasonCode: input["enabled"] ? undefined : "plugin-disabled",
+          }
+        : p,
+    );
+    return ok({ ...rows.find((p) => p.id === input["id"])!, alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  await click(button("核心测试"));
+  expect(gridEntries()).toEqual([
+    ["生效范围", "当前资料库"],
+    ["目标状态", "已停用"],
+    ["运行状态", "已停用"],
+    ["选择来源", "插件默认"],
+    ["激活时机", "打开资料库时"],
+    ["所需插件", "必需项"],
+    ["可选依赖", "可选项"],
+  ]);
+  expect(requiredPermissions()).toEqual({ codes: [], text: "内置清单" });
+  const grip = button("调整可选项的位置");
+  await act(async () => {
+    grip.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    await flush();
+  });
+  expect(
+    [...target.querySelectorAll('[data-testid="plugin-row"]')].map((node) => node.getAttribute("data-plugin")),
+  ).toEqual(["核心测试", "可选项", "必需项"]);
+  expect(button("核心测试").getAttribute("aria-current")).toBe("true");
+  expect(writes()).toHaveLength(0);
+  await click(button("启用核心测试"));
+  expect(gridEntries()).toContainEqual(["目标状态", "已启用"]);
+  expect(gridEntries()).toContainEqual(["运行状态", "运行中"]);
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  await click(selection());
+  expect(selection().getAttribute("aria-checked")).toBe("false");
+  expect(gridEntries()).toContainEqual(["目标状态", "已停用"]);
+  expect(gridEntries()).toContainEqual(["选择来源", "用户选择"]);
+  expect(writes()).toEqual([
+    { capability: "plugins.setEnabled", input: { id: "核心测试", enabled: true, expectedVersion: "1.0.0" } },
+    { capability: "plugins.setEnabled", input: { id: "核心测试", enabled: false, expectedVersion: "1.0.0" } },
+  ]);
+});
+
+test("外部详情八项包含真实摘要信任变化，权限代码与工具授权独立，取消和确认仍是原动作", async () => {
+  const permissions = ["notes.read", "tasks.read"];
+  const contributes = { modules: [], settingsPages: [], capabilities: ["external.notes"] };
+  const original = plugin("外部扩展", {
+    origin: "external",
+    activation: "on-demand",
+    desiredEnabled: true,
+    selectionSource: "user",
+    reasonCode: "hash-mismatch",
+    contentDigest: "synthetic-current-digest",
+    permissions,
+    contributes,
+  });
+  rows = [original];
+  reply = (capability, input) => {
+    if (capability === "capabilities.list")
+      return ok([{ plugin: original.id, name: "external.notes", exposable: true, selected: null }]);
+    if (capability !== "plugins.setEnabled" || input["trustContent"] !== original.contentDigest)
+      return failed("PERMISSION_DENIED");
+    rows = [{ ...original, runtimeState: "active", reasonCode: undefined }];
+    return ok({ ...rows[0], alsoEnabled: [], alsoDisabled: [] });
+  };
+  await mount();
+  await click(button("外部 1"));
+  expect(gridEntries()).toEqual([
+    ["生效范围", "当前资料库"],
+    ["目标状态", "已启用"],
+    ["运行状态", "未运行"],
+    ["选择来源", "用户选择"],
+    ["激活时机", "首次使用时"],
+    ["所需插件", "无"],
+    ["可选依赖", "无"],
+    ["本机信任", "需重新核对"],
+  ]);
+  expect(requiredPermissions().codes).toEqual(permissions);
+  expect(byId("plugin-capabilities").textContent).toContain("external.notes未确认授权");
+  await click(byId("plugin-trust"));
+  expect(byId("plugin-trust-digest").textContent).toBe(original.contentDigest);
+  expect([...currentDialog().querySelectorAll("li code")].map((node) => node.textContent)).toEqual(permissions);
+  await click(button("取消", currentDialog()));
+  expect(writes()).toHaveLength(0);
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(gridEntries()).toContainEqual(["本机信任", "需重新核对"]);
+  await click(byId("plugin-trust"));
+  await click(byId("plugin-trust-confirm"));
+  expect(writes()).toEqual([
+    {
+      capability: "plugins.setEnabled",
+      input: { id: original.id, expectedVersion: "1.0.0", enabled: true, trustContent: original.contentDigest },
+    },
+  ]);
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(gridEntries()).toContainEqual(["本机信任", "已核对当前包"]);
+  expect(gridEntries()).toContainEqual(["运行状态", "运行中"]);
+  expect(requiredPermissions().codes).toEqual(permissions);
+  expect(byId("plugin-capabilities").textContent).toContain("external.notes未确认授权");
+});
+
+test("外部未声明权限不造出代码项，仍独立展示无和八项状态", async () => {
+  rows = [
+    plugin("空权限扩展", {
+      origin: "external",
+      desiredEnabled: true,
+      runtimeState: "active",
+      reasonCode: undefined,
+      permissions: [],
+    }),
+  ];
+  await mount();
+  await click(button("外部 1"));
+  expect(gridEntries()).toHaveLength(8);
+  expect(gridEntries()).toContainEqual(["本机信任", "已核对当前包"]);
+  expect(requiredPermissions()).toEqual({ codes: [], text: "无" });
+  expect(writes()).toHaveLength(0);
+});

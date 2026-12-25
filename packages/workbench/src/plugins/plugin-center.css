@@ -256,26 +256,6 @@
     user-select: text;
   }
 
-  .shell-plugin-center-properties {
-    table-layout: fixed;
-    inline-size: 100%;
-    border-collapse: collapse;
-  }
-
-  .shell-plugin-center-properties :is(th, td) {
-    border-block-end: 1px solid var(--line);
-    padding-block: var(--space-2);
-    text-align: start;
-    vertical-align: top;
-  }
-
-  .shell-plugin-center-properties th {
-    inline-size: 35%;
-    padding-inline-end: var(--space-2);
-    font-weight: 500;
-    color: var(--muted);
-  }
-
   .shell-plugin-center-placeholder {
     padding: var(--space-3);
     color: var(--muted);
