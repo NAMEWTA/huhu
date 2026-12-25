@@ -1012,6 +1012,7 @@ function main(file) {
  * @param {string[]} argv
  * @param {NodeJS.ProcessEnv} env
  * @param {NodeJS.Platform} [platform]
+ * @returns {import("./codex-history-types.cjs").HistoryInvocation}
  */
 function historyInvocation(command, argv, env, platform = process.platform) {
   const batch = platform === "win32" && /\.(?:cmd|bat)$/i.test(command);
@@ -1038,7 +1039,9 @@ function historyInvocation(command, argv, env, platform = process.platform) {
   };
 }
 
+/** @param {string | undefined} file */
 async function openHistory(file) {
+  /** @type {import("./codex-history-types.cjs").HistoryLaunchConfig} */
   const config = JSON.parse(readFileSync(file, "utf8"));
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
@@ -1084,6 +1087,10 @@ async function openHistory(file) {
   delete env.ELECTRON_RUN_AS_NODE;
   // Reject invalid TUI arguments before sending any fork request.
   historyInvocation(config.command, config.argv, env);
+  /**
+   * @param {string[]} args
+   * @param {["pipe", "pipe", "ignore"] | "inherit"} stdio
+   */
   const spawnCodex = (args, stdio) => {
     const launch = historyInvocation(config.command, args, env);
     return spawn(launch.command, launch.argv, {
@@ -1097,6 +1104,7 @@ async function openHistory(file) {
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
   const app = spawnCodex(["app-server", "--listen", "stdio://"], ["pipe", "pipe", "ignore"]);
   const output = createInterface({ input: app.stdout });
+  /** @type {Map<number, import("./codex-history-types.cjs").PendingHistoryRequest>} */
   const pending = new Map();
   let serial = 0;
   /** @param {Error} error */
@@ -1117,6 +1125,7 @@ async function openHistory(file) {
   });
   app.stdin.on("error", stop);
   output.on("line", (line) => {
+    /** @type {unknown} */
     let response;
     try {
       response = JSON.parse(line);
@@ -1132,6 +1141,12 @@ async function openHistory(file) {
   });
   /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
+  /**
+   * @template {keyof import("./codex-history-types.cjs").HistoryRequests} Method
+   * @param {Method} method
+   * @param {import("./codex-history-types.cjs").HistoryRequests[Method]} params
+   * @returns {Promise<unknown>}
+   */
   const request = (method, params) =>
     new Promise((resolve, reject) => {
       const id = ++serial;
@@ -1222,7 +1237,7 @@ async function openHistory(file) {
 module.exports = { createNativeAnswerOutputReader, historyInvocation };
 if (require.main === module) {
   if (process.argv[2] === "--history") {
-    openHistory(process.argv[3]).catch((error) => {
+    openHistory(process.argv[3]).catch(/** @param {unknown} error */ (error) => {
       writeSync(
         2,
         "HUHU Codex: " +
