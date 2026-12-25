@@ -1,3 +1,4 @@
+import "./habit-list.css";
 import type { DashboardBoard } from "@huhu/contracts";
 import { Badge, Button, IconButton, useWorkbenchFeedback } from "@huhu/ui";
 import { CircleCheck, Plus, X } from "lucide-react";

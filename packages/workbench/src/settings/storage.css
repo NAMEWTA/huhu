@@ -317,3 +317,19 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@layer components {
+  .hu-storage-browser > header .hu-search-box {
+    flex: 1;
+  }
+  @media (max-width: 740px) {
+    .hu-storage-browser > header .hu-search-box {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 740px) {
+    .hu-storage-local-tabs .hu-segmented-alt {
+      flex-shrink: 0;
+    }
+  }
+}

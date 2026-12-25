@@ -1,6 +1,3 @@
-.hu-storage-browser > header .hu-search-box {
-  flex: 1;
-}
 .vault-write-warning {
   display: flex;
   align-items: center;
@@ -17,16 +14,6 @@
 .vault-write-warning > button {
   color: var(--accent-text);
   text-decoration: underline;
-}
-@media (max-width: 740px) {
-  .hu-storage-browser > header .hu-search-box {
-    flex-basis: 100%;
-  }
-}
-@media (max-width: 740px) {
-  .hu-storage-local-tabs .hu-segmented-alt {
-    flex-shrink: 0;
-  }
 }
 .huhu-reading-task {
   display: inline-flex;

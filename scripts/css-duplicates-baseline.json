@@ -15,7 +15,7 @@
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-main-body": 2,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head": 2,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-card-head h2": 2,
-    "packages/workbench/src/shell/shell.css|@layer shell|.shell-habit-row": 2,
+    "packages/workbench/src/home/habit-list.css|@layer shell|.shell-habit-row": 2,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-system-layout .hu-resource-pane": 2,
     "packages/workbench/src/shell/shell.css|@layer shell|.shell-nav-module-description": 2,
     "plugins/notes/src/ui/notes.css|@layer modules|.notes-reading-pane": 3,

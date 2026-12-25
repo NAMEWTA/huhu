@@ -1,0 +1,22 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-habit-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-label);
+    color: var(--muted);
+    padding: 6px 18px;
+    width: 100%;
+    text-align: left;
+  }
+  .shell-habit-row:last-child {
+    padding-bottom: 17px;
+  }
+  .shell-habit-row {
+    font-size: var(--fs-list);
+    min-height: 34px;
+    padding: 7px 20px;
+  }
+}

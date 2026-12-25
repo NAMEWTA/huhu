@@ -1,3 +1,4 @@
+import "./focus-card.css";
 import { FOCUS_SECONDS, type FocusView } from "@huhu/contracts";
 import { Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
 import { Pause, Play, RotateCcw, Timer } from "lucide-react";

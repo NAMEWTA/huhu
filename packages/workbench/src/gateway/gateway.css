@@ -106,3 +106,32 @@
     }
   }
 }
+
+@layer shell {
+  .shell-plugin-large-icon {
+    width: 46px;
+    height: 46px;
+    display: grid;
+    place-items: center;
+    background: var(--muted-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+  .shell-desktop-action-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 1250px) {
+    .shell-desktop-action-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-desktop-action-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}
