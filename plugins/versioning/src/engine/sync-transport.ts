@@ -11,13 +11,12 @@ import {
   isSyncAuthError,
   toolRemote,
   SyncAuthFailure,
-  type GitAuthSummary,
   type GitLogin,
   type GitRemoteCredentials,
-  type VersioningAuth,
 } from "./remote-auth.js";
 import type { SyncConfig } from "./sync-config-store.js";
 import type { KnowledgeSyncPolicy } from "./sync-content.js";
+import type { HeadNetwork, NetworkAuth } from "./sync-contract.js";
 
 /**
  * 只回答针对配置主机（HUHU_GIT_HOST，含端口）的提示：被重定向到别的主机（含名字相似的主机）时不交出令牌。
@@ -38,9 +37,6 @@ case "$1" in
   *) printf %s "$HUHU_GIT_TOKEN" ;;
 esac
 `;
-
-export type HeadNetwork = { id: string; operation: "read" | "hydrate" | "send" };
-export type NetworkAuth = { scope: VersioningAuth; summary: GitAuthSummary };
 
 /** Original Git egress only. VaultSync retains the authentic authority,
  * target/revision reads, operation queue, Safe lock and outcome ownership.
