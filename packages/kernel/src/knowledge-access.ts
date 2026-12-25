@@ -1,7 +1,5 @@
-import { lstatSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { types } from "node:util";
-import path from "node:path";
 import {
   archiveSegments,
   decodeKnowledgeRef,
@@ -17,6 +15,7 @@ import {
 import { normalizeRelPath, searchFileKey, type SearchAccess } from "@huhu/vault";
 import { z } from "zod";
 import { describeSearchPath, knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
+import { createKnowledgePathAliases } from "./knowledge-path-aliases.js";
 
 type ObserveBytes = (relative: string, sha256: string) => void;
 type SearchObservation = {
@@ -413,48 +412,14 @@ export class KnowledgeAccessGate {
         return false;
       return rule.permits?.(purpose, (scope) => allowScope(scope, purpose), owner) ?? true;
     };
-    const aliases = (
-      relative: string,
-      normalized = normalizeRelPath(relative),
-      initial = KEY(normalized),
-      identity?: (value: SearchAccess) => void,
-    ) => {
-      const absolute = path.join(this.root, normalized);
-      if (!active) return [initial];
-      try {
-        // SearchIdentity visits every visible document before ranking and
-        // again at both delivery checks. Use the same native canonicalization
-        // as the index byte reader, independently for the file and root on
-        // each visit. Never reuse either real path or a prior authorization.
-        const canonical = identity ? realpathSync.native : realpathSync;
-        const actual = canonical(absolute);
-        const root = canonical(this.root);
-        // For a search visit on POSIX, the independently resolved absolute
-        // strings may exactly equal the original normalized join and root.
-        // Only then is the original normalized relative string already the
-        // result of path.relative. No realpath, identity or policy is reused.
-        const rel =
-          identity && path.sep === "/" && root === this.root && actual === absolute
-            ? normalized
-            : path.relative(root, actual).split(path.sep).join("/");
-        if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];
-        const info = lstatSync(actual, { bigint: true });
-        if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
-        identity?.({ realRelative: rel, stat: info, dynamic: false });
-        // Both real paths and nlink have already been checked on this visit.
-        // Only eliminate duplicate *string keys*, never a physical check.
-        const physicalKey = rel === normalized ? initial : KEY(rel);
-        return physicalKey === initial ? [initial] : [initial, physicalKey];
-      } catch (error) {
-        return !identity && (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
-      }
-    };
+    const aliases = createKnowledgePathAliases(this.root, active);
     const checking = new Set<string>();
     const allowPath = (
       relative: string,
       purpose: Purpose = "recall",
       subtree = false,
       check?: SearchCheck,
+      projectedHit = false,
     ): boolean => {
       if (!active) return true;
       try {
@@ -473,6 +438,7 @@ export class KnowledgeAccessGate {
             ((value) => {
               check.access = value;
             }),
+          projectedHit,
         );
         if (!candidates.length) return false;
         const allowed = candidates.every((candidate) => {
@@ -565,6 +531,7 @@ export class KnowledgeAccessGate {
             rule.permits?.("recall", allowScope, owner) !== false,
         ),
       allowPath,
+      allowProjectedSearchHit: (relative: string, purpose: Purpose) => allowPath(relative, purpose, false, undefined, true),
       searchParentDenied,
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
@@ -662,7 +629,7 @@ export class KnowledgeAccessGate {
       }
       return value;
     }
-    const visible = (item: unknown) => {
+    const visible = (item: unknown, projectedSearchHit = false) => {
       const data = object(item);
       if (!data) return typeof item !== "string" || guard.allowPath(item);
       const evidence =
@@ -692,7 +659,9 @@ export class KnowledgeAccessGate {
             const ref = KnowledgeRef.safeParse(value).data;
             return !!ref && guard.allowId(decodeKnowledgeRef(ref).id, purpose);
           }
-          return guard.allowPath(value, purpose);
+          return projectedSearchHit && key === "path"
+            ? guard.allowProjectedSearchHit(value, purpose)
+            : guard.allowPath(value, purpose);
         }) &&
         ID_KEYS.every(
           (key) =>
@@ -704,7 +673,7 @@ export class KnowledgeAccessGate {
         )
       );
     };
-    if (Array.isArray(value)) return value.filter(visible);
+    if (Array.isArray(value)) return value.filter((item) => visible(item));
     const data = object(value);
     if (!data) return value;
     if (capability.startsWith("memory.") && KnowledgeRef.safeParse(data.ref).success) {
@@ -737,7 +706,8 @@ export class KnowledgeAccessGate {
     ]) {
       const rows = projected[key];
       if (!Array.isArray(rows)) continue;
-      const permitted = rows.filter(visible);
+      const projectedSearchHit = capability === "vault.search" && key === "hits";
+      const permitted = rows.filter((item) => visible(item, projectedSearchHit));
       // A filtered ranked page would still disclose the old counts, order and cursor.
       if (
         key === "hits" &&
