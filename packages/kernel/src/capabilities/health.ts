@@ -11,6 +11,7 @@ export interface HealthDeps {
   fileProblems(): { path: string; kind: string; code: string; message: string }[];
   index: {
     indexing: boolean;
+    searchIncomplete: boolean;
     rootUnavailable?: boolean;
     searchCleanupPending?: boolean;
     searchCacheFailure?: unknown;
@@ -108,10 +109,14 @@ export async function runHealth(
           },
   );
   const cacheFailed = d.index.searchCacheFailure !== undefined;
+  const incomplete = d.index.searchIncomplete;
   checks.push({
     id: "index",
     title: "索引",
-    status: rootUnavailable || d.index.searchCleanupPending || cacheFailed || d.index.indexing ? "warning" : "ok",
+    status:
+      rootUnavailable || d.index.searchCleanupPending || cacheFailed || d.index.indexing || incomplete
+        ? "warning"
+        : "ok",
     detail: rootUnavailable
       ? "无法核实只读资料库的索引，请恢复原目录后重建索引或重新打开资料库"
       : d.index.searchCleanupPending
@@ -120,7 +125,9 @@ export async function runHealth(
           ? "检索缓存尚未同步，请重建索引"
           : d.index.indexing
             ? "正在建立索引"
-            : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
+            : incomplete
+              ? "全文索引尚未完整，请重建索引"
+              : `已索引 ${d.index.counts()["files"] ?? 0} 个文件`,
   });
   checks.push(
     d.watcherCatchupPending()

@@ -109,11 +109,20 @@ const denied = () => errors.notFound("资料不存在或不可访问");
 const object = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
+// Compare the current own enumerable fields in both directions; do not cache
+// an access decision or assume today's five scope fields are exhaustive.
+function scopeFieldsMatch(left: KnowledgeScope, right: KnowledgeScope): boolean {
+  for (const key in left) {
+    if (Object.hasOwn(left, key)) {
+      const field = key as keyof KnowledgeScope;
+      if (left[field] !== right[field]) return false;
+    }
+  }
+  return true;
+}
+
 function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
-  return (
-    Object.entries(scope).every(([key, val]) => grant[key as keyof KnowledgeScope] === val) &&
-    Object.entries(grant).every(([key, val]) => scope[key as keyof KnowledgeScope] === val)
-  );
+  return scopeFieldsMatch(scope, grant) && scopeFieldsMatch(grant, scope);
 }
 
 export function noteSaveVersion(data: unknown): string | undefined {
@@ -330,7 +339,10 @@ export class KnowledgeAccessGate {
         const info = lstatSync(actual, { bigint: true });
         if ((identity && !info.isFile()) || (info.isFile() && info.nlink > 1n)) return [];
         identity?.({ realRelative: rel, stat: info, dynamic: false });
-        return [initial, KEY(rel)];
+        // Both real paths and nlink have already been checked on this visit.
+        // Only eliminate duplicate *string keys*, never a physical check.
+        const physicalKey = rel === normalized ? initial : KEY(rel);
+        return physicalKey === initial ? [initial] : [initial, physicalKey];
       } catch (error) {
         return !identity && (error as NodeJS.ErrnoException).code === "ENOENT" ? [initial] : [];
       }
@@ -360,7 +372,7 @@ export class KnowledgeAccessGate {
           return false;
         const candidates = aliases(relative, normalized, initial, check?.identity);
         if (!candidates.length) return false;
-        const allowed = [...new Set(candidates)].every((candidate) => {
+        const allowed = candidates.every((candidate) => {
           if (
             AT_OR_UNDER(candidate, KNOWLEDGE_BASE) &&
             (!isKnowledgeWikiPath(candidate) || !roots.some((root) => AT_OR_UNDER(candidate, root)))

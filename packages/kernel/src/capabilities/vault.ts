@@ -23,7 +23,6 @@ import {
   protectedKindOf,
   readAsset,
   resolveReadableAsset,
-  searchFileKey,
   VaultIndex,
   type Vault,
 } from "@huhu/vault";
@@ -393,9 +392,12 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
         const identities = new Map<string, string | false>();
         const check = (current: NonNullable<typeof guard>, path: string) => {
           const access = current.searchIdentity(path, syntaxMemo);
-          if (index.searchGeneration !== generation || (access && !index.matchesSearchSource(path, access)))
-            throw errors.notFound("资料不存在或不可访问");
-          return access === false ? false : access.realRelative + "\0" + searchFileKey(access.stat);
+          if (index.searchGeneration !== generation) throw errors.notFound("资料不存在或不可访问");
+          if (access === false) return false;
+          const key = index.confirmedSearchFileKey(path, access);
+          if (key === undefined) throw errors.notFound("资料不存在或不可访问");
+          // 已核对真实相对路径等于当前 Map 键，因此这里只需比较本次文件键。
+          return key;
         };
         const r = index.query(i.query, {
           limit: i.limit,

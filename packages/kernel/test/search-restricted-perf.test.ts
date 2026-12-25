@@ -162,9 +162,13 @@ test.skipIf(!mode)(
         ];
         fs.writeFileSync(path.join(directory, "scenarios.json"), JSON.stringify(scenarios, null, 2));
         let external = f.seeds.length;
+        let physical = f.seeds;
+        let logical = f.seeds;
         for (const scenario of scenarios) {
           const { label, percent, entry = "cli" } = scenario;
           const aliases = scenario.links ? changeLinks(f, workspace.path) : new Map<string, Alias>();
+          // Cross-path replacements can pass a logical grant but cannot justify the old indexed bytes.
+          const staleSource = !!scenario.links && process.platform !== "win32";
           const state = policy(percent, scenario.extra);
           if (scenario.unrestricted) Object.assign(state, { roots: [], paths: [] });
           if (scenario.verified)
@@ -234,46 +238,63 @@ test.skipIf(!mode)(
                 previousBytes: before,
                 writeBytes: storage !== null && after !== null ? after - storage : null,
                 result,
-                reference,
+                reference: scenario.denied
+                  ? { error: "CAPABILITY_NOT_EXPOSED" }
+                  : staleSource
+                    ? { error: "NOT_FOUND" }
+                    : reference,
                 stats: stats && { ...stats, actors: [...stats.actors] },
               };
               try {
                 if (scenario.denied) assert(!result.ok && result.error.code === "CAPABILITY_NOT_EXPOSED");
+                else if (staleSource) assert(!result.ok && result.error.code === "NOT_FOUND" && !("data" in result));
                 else verify(result, reference);
                 assert.equal(audit.length, Math.min(500, external));
                 if (entry !== "desktop") {
                   assert.equal(last?.entry, entry);
                   assert.equal(last?.code, result.ok ? "OK" : result.error.code);
                 }
-                const persisted = fs
-                  .readFileSync(f.file, "utf8")
-                  .trimEnd()
-                  .split("\n")
-                  .map((line) => JSON.parse(line));
-                assert.deepEqual(persisted, audit);
+                const compact = entry !== "desktop" && physical.length === 625;
+                if (entry !== "desktop") {
+                  assert(last);
+                  logical = [...logical, last].slice(-500);
+                  physical = compact ? logical : [...physical, last];
+                }
+                assert.deepEqual(audit, logical);
+                // The logical 500 window is unchanged. The physical file appends
+                // to 625, then atomically replaces it with precisely the next window.
+                assert.equal(fs.readFileSync(f.file, "utf8"), physical.map((r) => JSON.stringify(r) + "\n").join(""));
                 if (stats) {
                   const restricted = bulk && !scenario.denied;
                   if (guard) assert.deepEqual([...stats.actors], [JSON.stringify([actor.caller, actor.subject])]);
                   else assert.equal(stats.guards.calls, 0);
-                  assert.equal(stats.scanRows, restricted ? f.docs.length : 0);
-                  assert.equal(stats.insert.calls, restricted ? visible.length : 0);
-                  assert.equal(stats.rank.calls, scenario.denied ? 0 : 1);
-                  assert.equal(stats.audit.calls, entry === "desktop" ? 0 : 1);
-                  assert.equal(stats.append.calls, entry !== "desktop" && external <= 500 ? 1 : 0);
-                  assert.equal(stats.rewrite.calls, entry !== "desktop" && external > 500 ? 1 : 0);
-                  assert.equal(
-                    stats.auditBytes,
-                    entry === "desktop" ? 0 : external <= 500 ? fileBytes - before : fileBytes,
-                  );
-                  if (restricted) {
-                    assert(stats.comparisons && stats.scanBytes);
-                    // Every visible row still resolves both root and file. Logical denials may stop earlier.
-                    assert(stats.realpath.calls >= visible.length * 2);
-                    if (scenario.percent === 0) assert.equal(stats.realpath.calls, 0);
-                  }
+                  const rank = !scenario.denied && !staleSource && (!restricted || visible.length > 0);
+                  assert.equal(stats.rank.calls, Number(rank));
+                  // Our table enters each partial policy cold; all following requests reuse it.
+                  // All-visible ranks on the primary DB; empty, closed and stale views never copy rows.
+                  const copies =
+                    restricted && rank && visible.length < f.docs.length && query === rare && n === 0
+                      ? visible.length
+                      : 0;
+                  assert.equal(stats.create.calls, Number(copies > 0));
+                  assert.equal(stats.copyRead.calls, copies);
+                  assert.equal(stats.copiedRows, copies);
+                  assert.equal(stats.insert.calls, copies);
+                  if (copies) assert(stats.copiedBytes && stats.insertBytes);
+                  assert.equal(stats.audit.calls, Number(entry !== "desktop"));
+                  assert.equal(stats.append.calls, Number(entry !== "desktop" && !compact));
+                  assert.equal(stats.rewrite.calls, Number(compact));
+                  assert.equal(stats.auditBytes, entry === "desktop" ? 0 : compact ? fileBytes : fileBytes - before);
+                  if (staleSource) assert(stats.different.calls > 0);
+                  else if (restricted) {
+                    // Ranking and both delivery barriers independently check every indexed identity.
+                    assert.equal(stats.allowed, 3 * visible.length);
+                    assert.equal(stats.denied, 3 * (f.docs.length - visible.length));
+                    assert(stats.realpath.calls >= stats.allowed * 2);
+                    if (!visible.length) assert.equal(stats.realpath.calls, 0);
+                    if (scenario.links) assert(stats.early.calls > 0);
+                  } else assert.equal(stats.allowed + stats.denied, 0);
                   if (scenario.verified) assert(stats.current.calls);
-                  if (scenario.links)
-                    assert(stats.early.calls && (process.platform === "win32" || stats.different.calls));
                 }
                 record({ ...sample, verified: true });
               } catch (error) {

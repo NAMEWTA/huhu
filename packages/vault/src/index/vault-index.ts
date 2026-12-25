@@ -17,10 +17,10 @@ import { normalizeRelPath } from "../paths.js";
 import { isIgnored, SnapshotIncomplete, takeSnapshot, type FileInfo } from "../watch/snapshot.js";
 import { folderNoteDir, folderNoteLinkTargets } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
-import { RootChanged, type ReadOnlyRoot } from "../identity.js";
+import { directoryInstance, RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { VaultFiles } from "../write.js";
 import { SearchCorpus } from "./search-corpus.js";
-import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
+import { SearchIndex, type SearchDoc, type SearchHit, type SearchOptions, type SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
 
@@ -322,7 +322,9 @@ export class VaultIndex {
   }
 
   get searchIncomplete(): boolean {
-    return this.rootUnavailable || !this.built || this.searchCleared || this.failedPaths.size > 0;
+    return (
+      this.rootUnavailable || !this.built || this.searchCleared || this.search.needsRebuild || this.failedPaths.size > 0
+    );
   }
 
   /** 是否有已完成的旧索引。 */
@@ -422,7 +424,7 @@ export class VaultIndex {
   private indexFile(
     rel: string,
     notes: Map<string, NoteMeta>,
-    search: SearchIndex,
+    search: Pick<SearchIndex, "upsert" | "withdraw">,
     expected?: BigIntStats,
     suppressed: ReadonlySet<string> = this.withdrawn,
   ): boolean {
@@ -513,6 +515,106 @@ export class VaultIndex {
     if (this.closed || this.rootUnavailable) return;
     this.invalidateVisibility();
     this.syncProjections([], changes);
+  }
+
+  hasFailedWatchRead(path: string): boolean {
+    return this.failedPaths.has(path) && !this.withdrawn.has(path) && !this.searchCleared && !this.search.needsRebuild;
+  }
+
+  /**
+   * A watcher read failure has already withheld the old row. Retry only that named, small regular file:
+   * use the same guarded reader, parser, metadata, tokenizer and reserved row order as the normal index.
+   * Large/unknown files remain honestly incomplete until the user's existing reindex action.
+   */
+  retryObservedRead(rel: string): boolean {
+    if (!this.hasFailedWatchRead(rel) || this.closed || this.rootUnavailable) return true;
+    if (this._indexing || !this.requested || this.corpus?.mandatoryPending) return false;
+    const search = this.search;
+    const policy = this.requested;
+    const tree = this.tree.get(rel);
+    const stat = this.statPath(rel);
+    if (tree?.type !== "file" || search.sourceOf(rel) || !stat || !regular(stat) || stat.size > 65536n) return false;
+    const real = realpathSync.native(this.root);
+    const rootId = directoryInstance(real);
+    if (!rootId) return false;
+    const rootStamp = JSON.stringify([real, ...rootId]);
+    const version = searchFileKey(stat);
+    const notes = new Map<string, NoteMeta>();
+    const prepared: { row?: { doc: SearchDoc; source: SearchSource } } = {};
+    const read = this.indexFile(
+      rel,
+      notes,
+      {
+        withdraw() {},
+        upsert(doc, source) {
+          if (source) prepared.row = { doc, source };
+        },
+      },
+      stat,
+    );
+    if (!read || !prepared.row) return false;
+    const { doc, source } = prepared.row;
+    const confirm = () => {
+      if (
+        this.closed ||
+        this._indexing ||
+        this.rootUnavailable ||
+        this.search !== search ||
+        this.requested !== policy ||
+        !this.hasFailedWatchRead(rel) ||
+        this.tree.get(rel) !== tree
+      )
+        return false;
+      const actual = realpathSync.native(this.root);
+      const id = directoryInstance(actual);
+      if (
+        !id ||
+        JSON.stringify([actual, ...id]) !== rootStamp ||
+        path
+          .relative(actual, realpathSync.native(path.join(this.root, rel)))
+          .split(path.sep)
+          .join("/") !== rel
+      )
+        return false;
+      const current = this.statPath(rel);
+      if (!current || !regular(current) || searchFileKey(current) !== version || source.fileKey !== version)
+        return false;
+      if (source.kind === "text") {
+        const reread = readIndexBytes(this.root, rel, current, this.binding);
+        if (reread?.kind !== "text" || reread.fileKey !== version || reread.sha256 !== source.sha256) return false;
+      }
+      return (
+        !this.closed &&
+        !this.rootUnavailable &&
+        this.requested === policy &&
+        this.hasFailedWatchRead(rel) &&
+        this.tree.get(rel) === tree
+      );
+    };
+    const disk = this.corpus;
+    if (disk && !disk.begin()) return false;
+    let published = false;
+    try {
+      published = search.restoreMissing(doc, source, confirm);
+    } finally {
+      if (disk) {
+        const persisted = disk.finish(published);
+        if (published) disk.recordPersistence([rel], persisted);
+        else if (!persisted) {
+          disk.requestPurge(new Set([rel]));
+          disk.reconcileCleanup();
+        }
+      }
+    }
+    if (!published) return false;
+    const note = notes.get(rel);
+    if (note) this.notes.set(rel, note);
+    if (tree.size !== Number(stat.size) || tree.mtimeMs !== Number(stat.mtimeMs)) {
+      this.tree.set(rel, { path: rel, type: "file", size: Number(stat.size), mtimeMs: Number(stat.mtimeMs) });
+      this.revision++;
+    }
+    this.failedPaths.delete(rel);
+    return true;
   }
 
   private applyBatch(changes: Changes, removed: Set<string>) {
@@ -737,15 +839,15 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  /** 守卫已经独立核对授权。这里只确认参与排序的是同一份获准内容。 */
-  matchesSearchSource(relative: string, access: SearchAccess): boolean {
+  /** 守卫已经独立核对授权。确认排序来源后，只返回本次真实文件键；不以旧索引键替代当前身份。 */
+  confirmedSearchFileKey(relative: string, access: SearchAccess): string | undefined {
     const source = this.search.sourceOf(relative);
     const { stat, realRelative, dynamic, sha256 } = access;
-    if (!source || realRelative !== relative || !regular(stat)) return false;
-    if (source.kind === "path") return true;
-    if (source.kind === "oversize") return stat.size > MAX_INDEX_BYTES;
-    if (stat.size > MAX_INDEX_BYTES) return false;
-    if (sha256 !== undefined) return sha256 === source.sha256;
+    if (!source || realRelative !== relative || !regular(stat)) return;
+    if (source.kind === "path") return searchFileKey(stat);
+    if (source.kind === "oversize") return stat.size > MAX_INDEX_BYTES ? searchFileKey(stat) : undefined;
+    if (stat.size > MAX_INDEX_BYTES) return;
+    if (sha256 !== undefined) return sha256 === source.sha256 ? searchFileKey(stat) : undefined;
     // 动态授权、弱文件身份及时间粒度不足时逐条核对完整摘要。
     const strong =
       stat.dev !== 0n &&
@@ -753,17 +855,21 @@ export class VaultIndex {
       stat.birthtimeNs > 0n &&
       stat.ctimeNs > 0n &&
       stat.ctimeNs % 1000000n !== 0n;
-    if (!dynamic && strong && searchFileKey(stat) === source.fileKey) return true;
+    if (!dynamic && strong) {
+      const key = searchFileKey(stat);
+      if (key === source.fileKey) return key;
+    }
     try {
       const current = readIndexBytes(this.root, relative, stat, this.binding);
-      return current?.kind === "text" && current.sha256 === source.sha256;
+      return current?.kind === "text" && current.sha256 === source.sha256 ? current.fileKey : undefined;
     } catch {
-      return false;
+      return;
     }
   }
 
   query(term: string, opts: SearchOptions = {}): { indexing: boolean; hits: SearchHit[] } {
-    if (opts.allow && this.requested === null) throw errors.notFound("资料不存在或不可访问");
+    if (opts.allow && (this.requested === null || this.search.needsRebuild))
+      throw errors.notFound("资料不存在或不可访问");
     const hits = !this.awaitingFirstBuild && !this.closed && !this.rootUnavailable ? this.search.query(term, opts) : [];
     return { indexing: this._indexing, hits: this.rootUnavailable ? [] : hits };
   }

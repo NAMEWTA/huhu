@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { SearchCorpus } from "./search-corpus.js";
 
 const CJK = /[㐀-鿿豈-﫿]/;
@@ -77,8 +77,13 @@ export class SearchIndex {
   private db = SearchIndex.open();
   private ids = new Map<string, { id: number; source?: SearchSource }>();
 
+  private uncertain = false;
+  get needsRebuild(): boolean {
+    return this.uncertain;
+  }
+
   sourceOf(relative: string): Readonly<SearchSource> | undefined {
-    return this.ids.get(relative)?.source;
+    return this.uncertain ? undefined : this.ids.get(relative)?.source;
   }
   private reserved = new Map<string, number>();
   private sequence = 0;
@@ -89,6 +94,9 @@ export class SearchIndex {
   }
 
   private partition?: { key: string; ids: number[]; db: DatabaseSync };
+  // SQL shape only: at most two statements per live FTS connection.
+  // The statement never carries a reusable principal, authorization or result.
+  private readonly ranking = new WeakMap<DatabaseSync, [all?: StatementSync, kind?: StatementSync]>();
   private insert = this.db.prepare(insertDoc);
   private remove = this.db.prepare("DELETE FROM docs WHERE rowid = ?");
 
@@ -99,7 +107,10 @@ export class SearchIndex {
 
   invalidateVisibility(invalidateGeneration = false) {
     if (invalidateGeneration) delete this.token;
-    this.partition?.db.close();
+    if (this.partition) {
+      this.ranking.delete(this.partition.db);
+      this.partition.db.close();
+    }
     delete this.partition;
   }
 
@@ -121,14 +132,53 @@ export class SearchIndex {
     return [...new Set(this.tokenizer.index(text))].join(" ");
   }
 
+  private documentTerms(doc: SearchDoc, source?: SearchSource) {
+    const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
+    return this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
+  }
+
   upsert(doc: SearchDoc, source?: SearchSource): void {
+    if (this.uncertain) return;
     const id = this.ids.get(doc.path)?.id ?? this.reserved.get(doc.path) ?? ++this.sequence;
     this.drop(doc.path);
-    const compute = () => [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
-    const terms = this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
+    const terms = this.documentTerms(doc, source);
     this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
     this.reserved.delete(doc.path);
     this.ids.set(doc.path, { id, ...(source && { source }) });
+  }
+
+  /** One previously withdrawn, currently absent row. No async or filesystem call inside the FTS transaction. */
+  restoreMissing(doc: SearchDoc, source: SearchSource, confirm: () => boolean): boolean {
+    const id = this.reserved.get(doc.path);
+    if (this.uncertain || id === undefined || this.ids.has(doc.path) || this.db.isTransaction) return false;
+    const terms = this.documentTerms(doc, source);
+    if (!confirm() || this.reserved.get(doc.path) !== id || this.ids.has(doc.path)) return false;
+    const find = this.db.prepare("SELECT rowid FROM docs WHERE rowid = ?");
+    const quarantine = () => {
+      this.uncertain = true;
+      delete this.token;
+      return false;
+    };
+    if (find.get(id)) return quarantine();
+    this.invalidateVisibility();
+    try {
+      this.db.exec("BEGIN");
+      this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
+      this.db.exec("COMMIT");
+      if (this.db.isTransaction) throw new Error("索引行未确认提交");
+    } catch {
+      try {
+        if (this.db.isTransaction) this.db.exec("ROLLBACK");
+        if (this.db.isTransaction || find.get(id)) return quarantine();
+      } catch {
+        return quarantine();
+      }
+      return false;
+    }
+    this.ids.set(doc.path, { id, source });
+    this.reserved.delete(doc.path);
+    delete this.token;
+    return true;
   }
 
   private drop(p: string) {
@@ -143,11 +193,13 @@ export class SearchIndex {
 
   /** 撤回只保留与快照顺序对应的行号，不保留正文、词表或标题。 */
   withdraw(p: string) {
+    if (this.uncertain) return;
     if (!this.reserved.has(p)) this.reserved.set(p, this.ids.get(p)?.id ?? ++this.sequence);
     this.drop(p);
   }
 
   removePath(p: string): void {
+    if (this.uncertain) return;
     this.reserved.delete(p);
     this.drop(p);
   }
@@ -165,6 +217,7 @@ export class SearchIndex {
     delete this.token;
     this.reserved.clear();
     this.invalidateVisibility();
+    this.ranking.delete(this.db);
     if (this.db.isOpen) this.db.close();
     this.ids.clear();
   }
@@ -224,7 +277,20 @@ export class SearchIndex {
     }
   }
 
+  private rankStatement(db: DatabaseSync, kind: boolean): StatementSync {
+    let statements = this.ranking.get(db);
+    if (!statements) {
+      statements = [];
+      this.ranking.set(db, statements);
+    }
+    const slot = kind ? 1 : 0;
+    return (statements[slot] ??= db.prepare(
+      `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${kind ? " AND kind = ?" : ""} ORDER BY score DESC, rowid LIMIT ?`,
+    ));
+  }
+
   query(term: string, opts: SearchOptions = {}): SearchHit[] {
+    if (this.uncertain) return [];
     const db = opts.allow ? this.visible(opts.allow, JSON.stringify([opts.scopeKey, opts.policyStamp])) : this.db;
     if (!db) return [];
     const toks = [...new Set(this.tokenizer.query(term))];
@@ -235,11 +301,11 @@ export class SearchIndex {
       ? terms.flatMap((first, i) => terms.slice(i + 1).map((second) => `(${first} AND ${second})`)).join(" OR ")
       : terms.join(" AND ");
     if (!match) return [];
-    const rows = db
-      .prepare(
-        `SELECT path, kind, title, entity_id, -bm25(docs, 0, 0, 0, 0, 3.0, 1.0, 2.0, 1.0) AS score FROM docs WHERE docs MATCH ?${opts.kind ? " AND kind = ?" : ""} ORDER BY score DESC, rowid LIMIT ?`,
-      )
-      .all(match, ...(opts.kind ? [opts.kind] : []), opts.limit ?? 50) as {
+    const rows = this.rankStatement(db, !!opts.kind).all(
+      match,
+      ...(opts.kind ? [opts.kind] : []),
+      opts.limit ?? 50,
+    ) as {
       path: string;
       kind: string;
       title: string;
