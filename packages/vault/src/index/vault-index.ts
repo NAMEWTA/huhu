@@ -737,15 +737,15 @@ export class VaultIndex {
     return selected.map((path) => this.tree.get(path)!);
   }
 
-  /** 守卫已经独立核对授权。这里只确认参与排序的是同一份获准内容。 */
-  matchesSearchSource(relative: string, access: SearchAccess): boolean {
+  /** 守卫已经独立核对授权。确认排序来源后，只返回本次真实文件键；不以旧索引键替代当前身份。 */
+  confirmedSearchFileKey(relative: string, access: SearchAccess): string | undefined {
     const source = this.search.sourceOf(relative);
     const { stat, realRelative, dynamic, sha256 } = access;
-    if (!source || realRelative !== relative || !regular(stat)) return false;
-    if (source.kind === "path") return true;
-    if (source.kind === "oversize") return stat.size > MAX_INDEX_BYTES;
-    if (stat.size > MAX_INDEX_BYTES) return false;
-    if (sha256 !== undefined) return sha256 === source.sha256;
+    if (!source || realRelative !== relative || !regular(stat)) return;
+    if (source.kind === "path") return searchFileKey(stat);
+    if (source.kind === "oversize") return stat.size > MAX_INDEX_BYTES ? searchFileKey(stat) : undefined;
+    if (stat.size > MAX_INDEX_BYTES) return;
+    if (sha256 !== undefined) return sha256 === source.sha256 ? searchFileKey(stat) : undefined;
     // 动态授权、弱文件身份及时间粒度不足时逐条核对完整摘要。
     const strong =
       stat.dev !== 0n &&
@@ -753,12 +753,15 @@ export class VaultIndex {
       stat.birthtimeNs > 0n &&
       stat.ctimeNs > 0n &&
       stat.ctimeNs % 1000000n !== 0n;
-    if (!dynamic && strong && searchFileKey(stat) === source.fileKey) return true;
+    if (!dynamic && strong) {
+      const key = searchFileKey(stat);
+      if (key === source.fileKey) return key;
+    }
     try {
       const current = readIndexBytes(this.root, relative, stat, this.binding);
-      return current?.kind === "text" && current.sha256 === source.sha256;
+      return current?.kind === "text" && current.sha256 === source.sha256 ? current.fileKey : undefined;
     } catch {
-      return false;
+      return;
     }
   }
 
