@@ -133,9 +133,10 @@ export function createFilesDeps(o: FilesDepsOptions) {
   };
   return {
     async list(dir: string) {
-      const entries: HostFsEntry[] = [];
+      const entriesByPath = new Map<string, HostFsEntry | null>();
       let cursor: string | undefined;
       let truncated = false;
+      let repeated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
         const r = await o.engine.call<VaultListOutput>("vault.list", {
           dir,
@@ -144,18 +145,29 @@ export function createFilesDeps(o: FilesDepsOptions) {
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
-        entries.push(
-          ...r.entries
-            .filter(
-              (entry) =>
-                (entry.protected === "agents" && !!entry.agentsAccess) ||
-                (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith("."))),
-            )
-            .map(toFs),
-        );
+        for (const entry of r.entries) {
+          if (entriesByPath.has(entry.path)) {
+            // The same path may change kind between cursor pages. Even a
+            // filtered receipt makes this an observed incomplete snapshot.
+            repeated = true;
+            truncated = true;
+          }
+          const visible =
+            (entry.protected === "agents" && !!entry.agentsAccess) ||
+            (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")));
+          // Keep the path identity, but never retain metadata from an earlier
+          // visible receipt if this one fails the existing projection.
+          entriesByPath.set(entry.path, visible ? toFs(entry) : null);
+        }
         cursor = r.nextCursor;
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
+      }
+      const entries = [...entriesByPath.values()].filter((entry): entry is HostFsEntry => entry !== null);
+      if (repeated) {
+        // Match listDir's directory-first, code-point order for the latest kind.
+        const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
+        entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
       }
       o.onListed?.(dir, { entries, truncated });
       return { entries, truncated };
