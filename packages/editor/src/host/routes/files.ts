@@ -1,6 +1,6 @@
 // hostFetch 的 files 路由（S5）：OK 文件树（FileTree / use-file-tree-listing）发出的 /api 请求 → Huhu 资源能力。
 // 数据与写操作由宿主（plugins/notes）通过 FilesRouteDeps 注入；本包不依赖业务模块。
-// 隐藏（hiddenPaths）只在 `showAll=true` 的树列举里叠加：`@` / 双链 / 搜索 / 已打开标签走别的数据源，不经过这里（design §5.2）。
+// 显示忽略规则只在 `showAll=true` 的树列举里叠加：`@` / 双链 / 搜索 / 已打开标签走别的数据源，不经过这里（design §5.2）。
 import type { HostRoutes } from "../host-fetch";
 import { handleUploadForm, type UploadProvider } from "./upload";
 
@@ -29,7 +29,7 @@ export interface FilesRouteDeps {
   /** 全部可作页面的 Markdown 文件（不受隐藏影响）；用于 PageList / 非 showAll 的 /api/documents。 */
   listDocumentPaths?(): Promise<HostFsEntry[]>;
   /** 当前隐藏规则；仅叠加在树视图。 */
-  hiddenPaths(): readonly string[];
+  isDisplayHidden(path: string, kind: HostFsEntry["kind"]): boolean;
   /** “显示已隐藏项目”开关。 */
   showHidden(): boolean;
   rename(input: {
@@ -82,11 +82,6 @@ function templatesForFolder(folder: string, templates: readonly string[]) {
     }
   }
   return available;
-}
-
-/** 路径或其祖先命中隐藏规则。 */
-export function isHidden(path: string, rules: readonly string[]): boolean {
-  return rules.some((r) => path === r || path.startsWith(`${r}/`));
 }
 
 /** vault.list 条目 → OK 的 DocumentListEntry（见上游 DocumentListEntrySchema 的 refine 约束）。 */
@@ -182,9 +177,9 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
       const dir = url.searchParams.get("dir") ?? "";
       const { entries, truncated } = await deps.list(dir);
       remember(entries);
-      const rules = deps.showHidden() ? [] : deps.hiddenPaths();
+      const showHidden = deps.showHidden();
       return {
-        documents: entries.filter((e) => !isHidden(e.path, rules)).map(toDocumentEntry),
+        documents: entries.filter((e) => showHidden || !deps.isDisplayHidden(e.path, e.kind)).map(toDocumentEntry),
         truncated: truncated === true,
       };
     },

@@ -1,8 +1,10 @@
-import { noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
+import { DisplayRulePreferences, noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
 import { copyText } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import {
   host,
+  queryKey,
+  useQueryClient,
   useEngine,
   useEngineEvents,
   useCapability,
@@ -18,7 +20,14 @@ import {
   type ListedDirState,
   type HostFsEntry,
 } from "./filesDeps.js";
-import { addHiddenRule, isHiddenPath, removeHiddenRule } from "./hiddenPaths.js";
+import { compileDisplayIgnore } from "../../shared/display-ignore.js";
+import {
+  appendDisplayLiteral,
+  displayHidden,
+  displayRuleLines,
+  removeDisplayLine,
+  showAllDisplayEntries,
+} from "./displayRules.js";
 import { checkedTreePaths, treePathText } from "./tree-path-actions.js";
 import { r } from "./i18n.js";
 import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
@@ -60,6 +69,7 @@ function useThemeMode(): "light" | "dark" {
 export function ResourceTree(p: ResourceTreeProps) {
   const engine = useEngine();
   const feedback = useWorkbenchFeedback();
+  const qc = useQueryClient();
   const pathLifetime = useRef<object | null>(null);
   const pathEpoch = useRef(0);
   useEffect(() => {
@@ -72,29 +82,47 @@ export function ResourceTree(p: ResourceTreeProps) {
   const { lastKnownZone } = useWorkbenchTimeZone();
   const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
   const locale = useKnowledgeLocale();
-  const hiddenQ = useCapability<{ hiddenPaths: string[] }>("notes.hidden.get", {});
-  const location = useCapability<{ root: string }>("vault.location", {});
-  const hidden = useMemo(() => hiddenQ.data?.hiddenPaths ?? [], [hiddenQ.data]);
+  const hiddenQ = useCapability<DisplayRulePreferences>("notes.hidden.get", {});
+  const location = useCapability<{ root: string; readOnly: boolean }>("vault.location", {});
+  const parsed = useMemo(
+    () => (hiddenQ.data ? DisplayRulePreferences.safeParse(hiddenQ.data) : undefined),
+    [hiddenQ.data],
+  );
+  const storedText = parsed?.success ? parsed.data.displayIgnore : undefined;
+  const matcher = useMemo(() => {
+    if (storedText === undefined) return undefined;
+    try {
+      return compileDisplayIgnore(storedText);
+    } catch {
+      return undefined;
+    }
+  }, [storedText]);
+  const prefs = parsed?.success && matcher ? parsed.data : undefined;
+  const readFailed = hiddenQ.isError || (!!hiddenQ.data && !prefs);
+  const predicate = useMemo(() => displayHidden(matcher), [matcher]);
+  const ruleText = prefs?.displayIgnore;
+  const ruleLines = useMemo(() => (ruleText === undefined ? [] : displayRuleLines(ruleText)), [ruleText]);
   const [showHidden, setShowHidden] = useState(false);
-  const pathView = useRef({ visible: p.visibleFilePaths, hidden, showHidden });
+  const pathView = useRef({ visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden });
   if (
     pathView.current.visible !== p.visibleFilePaths ||
-    pathView.current.hidden !== hidden ||
+    pathView.current.version !== prefs?.version ||
+    pathView.current.readFailed !== readFailed ||
     pathView.current.showHidden !== showHidden
   ) {
     pathEpoch.current++;
-    pathView.current = { visible: p.visibleFilePaths, hidden, showHidden };
+    pathView.current = { visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden };
   }
   const [managing, setManaging] = useState(false);
   const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
   useEffect(() => {
-    if (!hidden.length) {
+    if (!ruleLines.length) {
       setManaging(false);
       setShowHidden(false);
     }
-  }, [hidden.length]);
-  const rules = useMemo(() => (showHidden ? [] : hidden), [hidden, showHidden]);
+  }, [ruleLines.length]);
+  const rules = showHidden ? showAllDisplayEntries : predicate;
   const indexed = useMemo(
     () => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths),
     [p.indexEntries, rules, p.visibleFilePaths],
@@ -110,8 +138,15 @@ export function ResourceTree(p: ResourceTreeProps) {
   }, [indexed, rules, loaded, locale, p.visibleFilePaths]);
   const mode = useThemeMode();
 
-  const hiddenRef = useRef(hidden);
-  hiddenRef.current = hidden;
+  const hiddenRef = useRef(predicate);
+  hiddenRef.current = predicate;
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const readableRef = useRef(false);
+  readableRef.current = !!prefs && !readFailed;
+  const writeAllowedRef = useRef(false);
+  writeAllowedRef.current = readableRef.current && !location.isError && location.data?.readOnly === false;
+  const writingRules = useRef(false);
   const showRef = useRef(showHidden);
   showRef.current = showHidden;
   const rootRef = useRef("");
@@ -130,13 +165,13 @@ export function ResourceTree(p: ResourceTreeProps) {
   useEffect(() => {
     setLoaded(new Map());
     setToken((t) => t + 1);
-  }, [hidden, showHidden]);
+  }, [prefs?.version, showHidden]);
 
   const deps = useMemo(
     () =>
       createFilesDeps({
         engine,
-        getHidden: () => hiddenRef.current,
+        isDisplayHidden: (path, kind) => hiddenRef.current(path, kind),
         getShowHidden: () => showRef.current,
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
         holdOpenPaths: (from, move) => cb.current.holdOpenPaths(from, move),
@@ -158,9 +193,13 @@ export function ResourceTree(p: ResourceTreeProps) {
         epoch = pathEpoch.current,
         vaultId = engine.vaultId;
       const current = () =>
-        !!life && pathLifetime.current === life && pathEpoch.current === epoch && engine.vaultId === vaultId;
+        !!life &&
+        readableRef.current &&
+        pathLifetime.current === life &&
+        pathEpoch.current === epoch &&
+        engine.vaultId === vaultId;
       const allowed = (entry: HostFsEntry) =>
-        (showRef.current || !isHiddenPath(entry.path, hiddenRef.current)) &&
+        (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
         (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
       try {
         // Finish validation of the entire selection before beginning even one clipboard operation.
@@ -217,9 +256,13 @@ export function ResourceTree(p: ResourceTreeProps) {
           epoch = pathEpoch.current,
           vaultId = engine.vaultId;
         const current = () =>
-          !!life && pathLifetime.current === life && pathEpoch.current === epoch && engine.vaultId === vaultId;
+          !!life &&
+          readableRef.current &&
+          pathLifetime.current === life &&
+          pathEpoch.current === epoch &&
+          engine.vaultId === vaultId;
         const allowed = (entry: HostFsEntry) =>
-          (showRef.current || !isHiddenPath(entry.path, hiddenRef.current)) &&
+          (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
           (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
         try {
           await checkedTreePaths([path], { list: deps.list, allowed, current });
@@ -233,13 +276,62 @@ export function ResourceTree(p: ResourceTreeProps) {
   };
 
   const writeHidden = useCallback(
-    async (next: string[]) => {
-      await engine.call("notes.hidden.set", { hiddenPaths: next }, { write: true });
-      await hiddenQ.refetch();
+    async (next: string, expectedVersion: string) => {
+      if (
+        !pathLifetime.current ||
+        !writeAllowedRef.current ||
+        writingRules.current ||
+        prefsRef.current?.version !== expectedVersion
+      ) {
+        feedback("显示规则不可写或已变化，请重新读取后重试。", "warning");
+        return false;
+      }
+      const life = pathLifetime.current;
+      writingRules.current = true;
+      try {
+        const result = DisplayRulePreferences.parse(
+          await engine.call(
+            "notes.hidden.set",
+            {
+              kind: "displayRules",
+              displayIgnore: next,
+              expectedVersion,
+            },
+            { write: true },
+          ),
+        );
+        const key = queryKey(engine.vaultId, "notes.hidden.get", {});
+        await qc.cancelQueries({ queryKey: key, exact: true });
+        qc.setQueryData(key, result);
+        void qc.invalidateQueries({ queryKey: key, exact: true });
+        return pathLifetime.current === life;
+      } catch (e) {
+        if (pathLifetime.current === life) {
+          feedback(e instanceof Error ? e.message : String(e), "error");
+          void hiddenQ.refetch();
+        }
+        return false;
+      } finally {
+        writingRules.current = false;
+      }
     },
-    [engine, hiddenQ],
+    [engine, qc, feedback, hiddenQ],
   );
-  const onHide = useCallback((path: string) => writeHidden(addHiddenRule(hiddenRef.current, path)), [writeHidden]);
+  const onHide = useCallback(
+    async (path: string, kind: "file" | "folder") => {
+      const current = prefsRef.current;
+      if (!current) return;
+      try {
+        if (!hiddenRef.current(path, kind === "folder" ? "dir" : "file")) {
+          const next = appendDisplayLiteral(current.displayIgnore, path, kind === "folder" ? "dir" : "file");
+          if (await writeHidden(next, current.version)) feedback("已添加文件显示规则。", "success");
+        }
+      } catch (e) {
+        feedback(e instanceof Error ? e.message : String(e), "error");
+      }
+    },
+    [writeHidden, feedback],
+  );
   const onOpen = useCallback(
     (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) =>
       t.kind === "folder" ? cb.current.onOpenFolder(t.path) : cb.current.onOpenFile(t.path, t.restricted),
@@ -266,7 +358,12 @@ export function ResourceTree(p: ResourceTreeProps) {
 
   return (
     <div className="notes-resource-tree" data-testid="notes-resource-tree">
-      {hidden.length > 0 && (
+      {readFailed ? (
+        <div className="hu-callout" role="alert">
+          无法读取显示规则。<Button onClick={() => void hiddenQ.refetch()}>重试</Button>
+        </div>
+      ) : null}
+      {ruleLines.length > 0 && (
         <div className="notes-resource-actions">
           <Button
             variant="ghost"
@@ -275,7 +372,7 @@ export function ResourceTree(p: ResourceTreeProps) {
             aria-expanded={managing}
             onClick={() => setManaging((v) => !v)}
           >
-            {r.manageHidden(hidden.length)}
+            {"显示规则 " + ruleLines.length + " 条"}
           </Button>
           <Button
             variant="ghost"
@@ -290,18 +387,21 @@ export function ResourceTree(p: ResourceTreeProps) {
           </Button>
         </div>
       )}
-      {managing && hidden.length > 0 ? (
+      {managing && ruleLines.length > 0 && prefs ? (
         <ul className="notes-hidden-list" data-testid="notes-hidden-list" aria-label={r.hiddenTitle}>
-          {hidden.map((rule) => (
-            <li key={rule}>
-              <span title={rule}>{rule}</span>
+          {ruleLines.map(({ raw, line }) => (
+            <li key={line}>
+              <span title={raw}>
+                {line}. {raw}
+              </span>
               <Button
                 variant="ghost"
                 controlSize="compact"
                 data-testid="notes-hidden-restore"
-                onClick={() => {
-                  const next = removeHiddenRule(hidden, rule);
-                  if (next) void writeHidden(next);
+                disabled={!writeAllowedRef.current}
+                onClick={async () => {
+                  if (await writeHidden(removeDisplayLine(prefs.displayIgnore, line), prefs.version))
+                    feedback("已移除该行；仍受其他规则匹配的项目继续隐藏。", "success");
                 }}
               >
                 {r.restore}
@@ -311,24 +411,30 @@ export function ResourceTree(p: ResourceTreeProps) {
         </ul>
       ) : null}
       <div className="notes-resource-body" data-testid="notes-resource-body">
-        <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
-          <OkExplorer
-            newNotePrefix={newNotePrefix}
-            treeCommand={p.treeCommand}
-            visibleFilePaths={p.visibleFilePaths}
-            folderCount={folderCount}
-            onDelete={p.onDelete}
-            deps={deps}
-            hostPathActions={hostPathActions}
-            onOpen={onOpen}
-            onHide={onHide}
-            menuItems={menuItems}
-            locale={locale}
-            refreshToken={token}
-            mode={mode}
-            activePath={p.selected}
-          />
-        </Suspense>
+        {!prefs ? (
+          <div className="notes-resource-loading" role="status">
+            {readFailed ? "显示规则暂不可用" : "读取显示规则…"}
+          </div>
+        ) : (
+          <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
+            <OkExplorer
+              newNotePrefix={newNotePrefix}
+              treeCommand={p.treeCommand}
+              visibleFilePaths={p.visibleFilePaths}
+              folderCount={folderCount}
+              onDelete={p.onDelete}
+              deps={deps}
+              hostPathActions={hostPathActions}
+              onOpen={onOpen}
+              onHide={onHide}
+              menuItems={menuItems}
+              locale={locale}
+              refreshToken={token}
+              mode={mode}
+              activePath={p.selected}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );
