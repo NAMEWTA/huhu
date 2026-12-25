@@ -375,8 +375,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     opts.knowledgeSync,
     opts.candidateValidation,
     opts.scopeSources,
-    new ScopeSendJournal(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-scope-receipts.ndjson")),
-    new ScopeRestorePointerJournal(path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-restore-pointer.ndjson")),
+    new ScopeSendJournal(
+      path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-scope-receipts.ndjson"),
+    ),
+    new ScopeRestorePointerJournal(
+      path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-restore-pointer.ndjson"),
+    ),
   );
   let publishStatus = () => {};
   const auto = new AutoSync({
@@ -534,7 +538,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   };
   api.defineCapability(
     bindCapability(caps.syncScopePrepare, (c, draft) => {
-      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopePrepare.name); };
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopePrepare.name);
+      };
       assertCurrent();
       return sync.prepareScopeSend(draft, c.signal, assertCurrent, scopeOwner(c));
     }),
@@ -547,7 +554,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.syncScopeSend, (c, { id }) => {
-      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopeSend.name); };
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopeSend.name);
+      };
       assertCurrent();
       return sync.sendApprovedScope(id, c.signal, assertCurrent, scopeOwner(c));
     }),
@@ -587,7 +597,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
   );
   api.defineCapability(
     bindCapability(caps.syncScopeRestoreTrack, (c, { id, bookId, previewId }) => {
-      const assertCurrent = () => { files.assertWritable(); checkScope(c, caps.syncScopeRestoreTrack.name); };
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopeRestoreTrack.name);
+      };
       assertCurrent();
       return sync.trackScopeRestore(id, bookId, previewId, c.signal, assertCurrent, scopeOwner(c));
     }),

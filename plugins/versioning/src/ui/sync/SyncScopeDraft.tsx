@@ -16,7 +16,15 @@ const options = [
   ["includeMcpPortable", "MCP 可移植声明（仅命名空间和传输类型）"],
 ] as const satisfies readonly (readonly [keyof SyncScopeSelection, string])[];
 
-export function SyncScopeDraft({ revision, writable, onCancel }: { revision: string | undefined; writable: boolean; onCancel(): void }) {
+export function SyncScopeDraft({
+  revision,
+  writable,
+  onCancel,
+}: {
+  revision: string | undefined;
+  writable: boolean;
+  onCancel(): void;
+}) {
   const engine = useEngine();
   const [selection, setSelection] = useState<SyncScopeSelection>({ ...DEFAULT_SYNC_SCOPE });
   const [preview, setPreview] = useState<SyncScopePreview | null>(null);
@@ -36,9 +44,12 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
   const generation = useRef(0);
-  const dropApproval = useCallback((id: string) => {
-    void engine.call("sync.scope.cancel", { id }).catch(() => undefined);
-  }, [engine]);
+  const dropApproval = useCallback(
+    (id: string) => {
+      void engine.call("sync.scope.cancel", { id }).catch(() => undefined);
+    },
+    [engine],
+  );
   const cancelApproval = useCallback(() => {
     const approved = confirmationRef.current;
     confirmationRef.current = null;
@@ -122,8 +133,14 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
   }
 
   const canPrepare = Boolean(
-    writable && receiptReady && receipt?.phase !== "unknown" && !sending && !pending && !confirmation &&
-    preview?.destination.status === "matched" && preview.planned.some(({ category }) => category !== "default"),
+    writable &&
+    receiptReady &&
+    receipt?.phase !== "unknown" &&
+    !sending &&
+    !pending &&
+    !confirmation &&
+    preview?.destination.status === "matched" &&
+    preview.planned.some(({ category }) => category !== "default"),
   );
 
   async function prepare() {
@@ -138,17 +155,25 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
     setError(null);
     try {
       // An explicit separate request to read only the existing dedicated ref.
-      const response = await engine.call<unknown>("sync.scope.prepare", draft, { write: true, signal: controller.signal });
+      const response = await engine.call<unknown>("sync.scope.prepare", draft, {
+        write: true,
+        signal: controller.signal,
+      });
       const checked = ScopeSendConfirmation.safeParse(response);
       if (generation.current !== current || request.current !== controller || controller.signal.aborted) {
         if (checked.success) dropApproval(checked.data.id);
         return;
       }
-      if (!checked.success || checked.data.revision !== draft.revision ||
-        checked.data.remote !== draft.destination.remote || checked.data.ordinaryBranch !== draft.destination.branch ||
+      if (
+        !checked.success ||
+        checked.data.revision !== draft.revision ||
+        checked.data.remote !== draft.destination.remote ||
+        checked.data.ordinaryBranch !== draft.destination.branch ||
         JSON.stringify(checked.data.sourceRevisions) !== JSON.stringify(draft.sourceRevisions) ||
         options.some(([key]) => checked.data.selection[key] !== draft.selection[key]) ||
-        JSON.stringify(checked.data.planned) !== JSON.stringify(draft.planned.filter(({ category }) => category !== "default"))) {
+        JSON.stringify(checked.data.planned) !==
+          JSON.stringify(draft.planned.filter(({ category }) => category !== "default"))
+      ) {
         if (checked.success) dropApproval(checked.data.id);
         setError("远端或所选资料已变化，请重新预览。");
         return;
@@ -180,13 +205,22 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
     try {
       // The accepted operation may finish while this view is parked.
       // The durable original receipt is looked up on the next open.
-      const result = await engine.call<unknown>("sync.scope.send", { id: approved.id }, { write: true, idempotencyKey: approved.id });
+      const result = await engine.call<unknown>(
+        "sync.scope.send",
+        { id: approved.id },
+        { write: true, idempotencyKey: approved.id },
+      );
       if (generation.current !== current) return;
       const checked = ScopeSendReceipt.safeParse(result);
-      if (!checked.success || checked.data.id !== approved.id || checked.data.remote !== approved.remote ||
-        checked.data.ref !== approved.ref || checked.data.previous !== approved.previous ||
+      if (
+        !checked.success ||
+        checked.data.id !== approved.id ||
+        checked.data.remote !== approved.remote ||
+        checked.data.ref !== approved.ref ||
+        checked.data.previous !== approved.previous ||
         checked.data.files !== approved.planned.length ||
-        options.some(([key]) => checked.data.selection[key] !== approved.selection[key]))
+        options.some(([key]) => checked.data.selection[key] !== approved.selection[key])
+      )
         throw new Error("invalid original receipt");
       setReceipt(checked.data);
       setReceiptReady(true);
@@ -218,8 +252,13 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
       const result = await engine.call<unknown>("sync.scope.readback", {}, { write: true, signal: controller.signal });
       if (request.current !== controller || controller.signal.aborted) return;
       const checked = ScopeSendReceipt.safeParse(result);
-      if (!checked.success || checked.data.id !== original.id || checked.data.candidate !== original.candidate ||
-        checked.data.ref !== original.ref || checked.data.remote !== original.remote)
+      if (
+        !checked.success ||
+        checked.data.id !== original.id ||
+        checked.data.candidate !== original.candidate ||
+        checked.data.ref !== original.ref ||
+        checked.data.remote !== original.remote
+      )
         throw new Error("invalid original receipt");
       setReceipt(checked.data);
     } catch {
@@ -233,7 +272,8 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
     }
   }
 
-  if (receiveOpen) return <SyncScopeReceive writable={writable} onBack={() => setReceiveOpen(false)} onClose={onCancel} />;
+  if (receiveOpen)
+    return <SyncScopeReceive writable={writable} onBack={() => setReceiveOpen(false)} onClose={onCancel} />;
 
   return (
     <section className="hu-sync-scope-draft" data-testid="sync-scope-draft" aria-label="显式同步范围">
@@ -242,34 +282,67 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
       {receipt ? (
         <div data-testid="sync-scope-receipt" role="status">
           <p>
-            {receipt.phase === "confirmed" ? "远端已回读并确认显式资料快照。" :
-              receipt.phase === "not-sent" ? "本次在发送前拒绝，未尝试写入远端。" :
-              "显式快照发送结果尚未确认，不会再次发送。目标服务也可能不支持专用 ref；不会退到普通分支。"}
+            {receipt.phase === "confirmed"
+              ? "远端已回读并确认显式资料快照。"
+              : receipt.phase === "not-sent"
+                ? "本次在发送前拒绝，未尝试写入远端。"
+                : "显式快照发送结果尚未确认，不会再次发送。目标服务也可能不支持专用 ref；不会退到普通分支。"}
           </p>
-          <p>目标远端：<code>{receipt.remote}</code> · <code>{receipt.ref}</code></p>
-          <p>原候选：<code>{receipt.candidate}</code> · {receipt.files} 个选择资料项</p>
-          {receipt.phase === "unknown" ? <Button data-testid="sync-scope-readback" disabled={pending || sending}
-            onClick={() => void readBack()}>回查原候选（不发送）</Button> : null}
+          <p>
+            目标远端：<code>{receipt.remote}</code> · <code>{receipt.ref}</code>
+          </p>
+          <p>
+            原候选：<code>{receipt.candidate}</code> · {receipt.files} 个选择资料项
+          </p>
+          {receipt.phase === "unknown" ? (
+            <Button data-testid="sync-scope-readback" disabled={pending || sending} onClick={() => void readBack()}>
+              回查原候选（不发送）
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {sending ? <p role="status">已确认发送，正在核对专用远端结果；不会重复发出。</p> : null}
-      {!receiptReady && !sending ? <Button data-testid="sync-scope-refresh-receipt" onClick={() => void refreshReceipt()}>核对本机原回执（当前不可发送）</Button> : null}
-      <Button data-testid="sync-scope-receive-open" disabled={sending || pending || !!confirmation} onClick={() => {
-        cancelRequest(); cancelApproval(); setConfirmation(null); setPreview(null);
-        setSelection({ ...DEFAULT_SYNC_SCOPE }); setReceiveOpen(true);
-      }}>收取已明确发送的资料</Button>
+      {!receiptReady && !sending ? (
+        <Button data-testid="sync-scope-refresh-receipt" onClick={() => void refreshReceipt()}>
+          核对本机原回执（当前不可发送）
+        </Button>
+      ) : null}
+      <Button
+        data-testid="sync-scope-receive-open"
+        disabled={sending || pending || !!confirmation}
+        onClick={() => {
+          cancelRequest();
+          cancelApproval();
+          setConfirmation(null);
+          setPreview(null);
+          setSelection({ ...DEFAULT_SYNC_SCOPE });
+          setReceiveOpen(true);
+        }}
+      >
+        收取已明确发送的资料
+      </Button>
 
       <fieldset>
         <legend>候选扩展范围（默认均不纳入）</legend>
         {options.map(([key, label]) => (
           <label key={key}>
-            <input type="checkbox" disabled={sending} checked={selection[key]} onChange={(event) => change(key, event.target.checked)} />
+            <input
+              type="checkbox"
+              disabled={sending}
+              checked={selection[key]}
+              onChange={(event) => change(key, event.target.checked)}
+            />
             {label}
           </label>
         ))}
       </fieldset>
       <div className="hu-row">
-        <Button loading={pending} disabled={pending || sending} data-testid="sync-scope-inspect" onClick={() => void inspect()}>
+        <Button
+          loading={pending}
+          disabled={pending || sending}
+          data-testid="sync-scope-inspect"
+          onClick={() => void inspect()}
+        >
           预览已选范围
         </Button>
         <Button
@@ -331,26 +404,45 @@ export function SyncScopeDraft({ revision, writable, onCancel }: { revision: str
           <p role="status">
             本地草稿尚未确认专用远端与旧快照，当前不可发送；取消后仍可使用原默认同步。取消不会撤回既有远端 Git 历史。
           </p>
-          <Button data-testid="sync-scope-prepare" disabled={!canPrepare} onClick={() => void prepare()}>核对专用远端及旧版本</Button>
+          <Button data-testid="sync-scope-prepare" disabled={!canPrepare} onClick={() => void prepare()}>
+            核对专用远端及旧版本
+          </Button>
         </div>
       ) : null}
       {confirmation ? (
         <div data-testid="sync-scope-confirmation">
           <h3>最终核对：显式资料快照</h3>
-          <p>普通分支：<code>{confirmation.ordinaryBranch}</code>（不会推送此分支）</p>
-          <p>目标远端：<code>{confirmation.remote}</code> · 专用 ref：<code>{confirmation.ref}</code></p>
-          <p>已核对旧版本：<code>{confirmation.previous ?? "尚未存在"}</code></p>
+          <p>
+            普通分支：<code>{confirmation.ordinaryBranch}</code>（不会推送此分支）
+          </p>
+          <p>
+            目标远端：<code>{confirmation.remote}</code> · 专用 ref：<code>{confirmation.ref}</code>
+          </p>
+          <p>
+            已核对旧版本：<code>{confirmation.previous ?? "尚未存在"}</code>
+          </p>
           <ul data-testid="sync-scope-confirmed-paths">
             {confirmation.planned.map(({ path, detail, category }) => (
-              <li key={path} data-category={category}><code>{path}</code> · {detail}</li>
+              <li key={path} data-category={category}>
+                <code>{path}</code> · {detail}
+              </li>
             ))}
-            <li><code>{confirmation.manifestPath}</code> · 本次快照的选择与完整性清单</li>
+            <li>
+              <code>{confirmation.manifestPath}</code> · 本次快照的选择与完整性清单
+            </li>
           </ul>
-          <p>原默认同步范围和普通 Git 暂存区均不随此次发送。专用 ref 不是远端访问控制；远端现有权限决定谁能读取。
-            取消、后续删除或取消勾选不能撤回已发送的历史和其他副本。本机的 MCP 命令、秘密和授权不随声明发送，换机需要重新授权。
-            可另行显式收取快照并恢复为新账本；孤立凭证自动关联尚未接入，MCP须在本机重新配置授权。</p>
-          <Button data-testid="sync-scope-confirm-send" type="button"
-            disabled={!writable || sending || !receiptReady || receipt?.phase === "unknown"} onClick={() => void send()}>
+          <p>
+            原默认同步范围和普通 Git 暂存区均不随此次发送。专用 ref 不是远端访问控制；远端现有权限决定谁能读取。
+            取消、后续删除或取消勾选不能撤回已发送的历史和其他副本。本机的 MCP
+            命令、秘密和授权不随声明发送，换机需要重新授权。
+            可另行显式收取快照并恢复为新账本；孤立凭证自动关联尚未接入，MCP须在本机重新配置授权。
+          </p>
+          <Button
+            data-testid="sync-scope-confirm-send"
+            type="button"
+            disabled={!writable || sending || !receiptReady || receipt?.phase === "unknown"}
+            onClick={() => void send()}
+          >
             确认发送上述资料到专用 ref
           </Button>
         </div>

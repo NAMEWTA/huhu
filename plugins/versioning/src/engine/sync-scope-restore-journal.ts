@@ -30,7 +30,11 @@ export class ScopeRestorePointerJournal {
 
   private accept(row: Row) {
     if (this.last?.active) {
-      if (row.active || this.last.owner !== row.owner || canonicalJson(this.last.pointer) !== canonicalJson(row.pointer))
+      if (
+        row.active ||
+        this.last.owner !== row.owner ||
+        canonicalJson(this.last.pointer) !== canonicalJson(row.pointer)
+      )
         throw this.unavailable();
     } else if (!row.active) throw this.unavailable();
     this.last = row;
@@ -41,7 +45,12 @@ export class ScopeRestorePointerJournal {
     const line = "\n" + JSON.stringify(row) + "\n";
     try {
       mkdirSync(path.dirname(this.file), { recursive: true });
-      if ((statSync(this.file, { throwIfNoEntry: false })?.size ?? 0) + Buffer.byteLength(line) + (row.active ? 4096 : 0) > bound)
+      if (
+        (statSync(this.file, { throwIfNoEntry: false })?.size ?? 0) +
+          Buffer.byteLength(line) +
+          (row.active ? 4096 : 0) >
+        bound
+      )
         throw this.unavailable();
       appendJournal(this.file, line);
       this.accept(row);
@@ -64,7 +73,8 @@ export class ScopeRestorePointerJournal {
   track(owner: string, pointer: ScopeRestorePointer) {
     if (this.damaged) throw this.unavailable();
     if (this.last?.active) {
-      if (this.last.owner === owner && canonicalJson(this.last.pointer) === canonicalJson(pointer)) return this.last.pointer;
+      if (this.last.owner === owner && canonicalJson(this.last.pointer) === canonicalJson(pointer))
+        return this.last.pointer;
       throw errors.invalidInput("上一次新账本恢复仍待回查");
     }
     const row = Row.parse({ owner, pointer, active: true });

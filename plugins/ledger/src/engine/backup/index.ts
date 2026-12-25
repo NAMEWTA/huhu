@@ -15,7 +15,16 @@ import {
   type InspectBackup,
 } from "../../shared/backups.js";
 import { BookName } from "../../shared/books.js";
-import { attachmentPath, bookPath, indexPath, indexSchema, stateSchema, withLedgerSnapshot, type StoredBookState, type LedgerStore } from "../store.js";
+import {
+  attachmentPath,
+  bookPath,
+  indexPath,
+  indexSchema,
+  stateSchema,
+  withLedgerSnapshot,
+  type StoredBookState,
+  type LedgerStore,
+} from "../store.js";
 import { archiveJson } from "./archive-json.js";
 import { inspectHomibook } from "./homibook.js";
 import {
@@ -98,7 +107,11 @@ function nativeBackup(files: FileSet, rawManifest: unknown): PreparedBackup {
   };
 }
 
-function nativeBackupArchive(files: Map<string, Uint8Array>, name: string, modules: readonly BackupModule[]): ExportedBackup {
+function nativeBackupArchive(
+  files: Map<string, Uint8Array>,
+  name: string,
+  modules: readonly BackupModule[],
+): ExportedBackup {
   const entries = [...files].map(([path, bytes]) => ({ name: path, size: bytes.length, sha256: digest(bytes) }));
   files.set(manifestName, json({ format: "huhu-ledger", version: 1, modules, files: entries }));
   // eslint-disable-next-line no-control-regex -- Replace control characters that cannot appear in the download filename.
@@ -118,7 +131,12 @@ export function exportScopeLedgerBackup(files: FileSet, bookId: string, includeA
   if (!indexBytes || !bookBytes) throw errors.invalidInput("快照未包含此账本索引和正文，不能自动恢复孤立凭证");
   const index = indexSchema.parse(JSON.parse(Buffer.from(indexBytes).toString("utf8")));
   const state = stateSchema.parse(JSON.parse(Buffer.from(bookBytes).toString("utf8")));
-  if (!index.ids.includes(bookId) || state.book.id !== bookId || Object.keys(index.restores).length || state.importReceipts.length)
+  if (
+    !index.ids.includes(bookId) ||
+    state.book.id !== bookId ||
+    Object.keys(index.restores).length ||
+    state.importReceipts.length
+  )
     throw errors.invalidInput("收到的账本身份或便携投影不完整");
   validateBookRelations(state);
   if (!includeAttachments && (state.attachments.length || state.records.some((row) => row.attachmentIds.length)))
@@ -130,7 +148,10 @@ export function exportScopeLedgerBackup(files: FileSet, bookId: string, includeA
   for (const attachment of selected.attachments) {
     if (payload.size + 2 > limits.entries || (total += attachment.size) > limits.totalBytes)
       throw errors.invalidInput("此账本超出单次原生恢复包上限");
-    payload.set("attachments/" + attachment.id, requireAttachment(files.get(attachmentPath(bookId, attachment.id)), attachment));
+    payload.set(
+      "attachments/" + attachment.id,
+      requireAttachment(files.get(attachmentPath(bookId, attachment.id)), attachment),
+    );
   }
   return nativeBackupArchive(payload, selected.book.name, modules);
 }
@@ -219,7 +240,10 @@ export class LedgerBackups {
   /** Resolve the exact original native preview under the existing Ledger
    * queue. Never infer a missing receipt from UI state or a stale read. */
   settleScopeRestore(
-    context: CapabilityContext, previewId: string, decision: "confirmed" | "abandon", ownerCurrent: () => void,
+    context: CapabilityContext,
+    previewId: string,
+    decision: "confirmed" | "abandon",
+    ownerCurrent: () => void,
   ): Promise<"confirmed" | "cancelled" | null> {
     if (context.caller !== "desktop" || context.delegatedBy) throw errors.permissionDenied("账本恢复回查");
     const owner = caller(context);

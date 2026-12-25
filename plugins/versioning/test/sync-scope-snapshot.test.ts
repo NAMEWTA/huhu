@@ -282,25 +282,69 @@ test("仅勾选凭证原件时的真实快照没有正文、MCP或默认文件",
 test("显式读取只浅取独立资料ref，核完整快照后仅返回此时选择的owner资料；普通工作区和默认ref不变", async () => {
   const f = fixture();
   const { material } = await prepare(f, "original snapshot");
-  const first = await sendScopeSnapshot(material, f.peer, f.ref, null, signal(), bind, () => undefined, () => {});
-  const actual = await receiveScopeSnapshot(f.peer, f.ref, undefined, signal(), bind, () => undefined,
-    ({ category }) => category === "mcp-portable");
+  const first = await sendScopeSnapshot(
+    material,
+    f.peer,
+    f.ref,
+    null,
+    signal(),
+    bind,
+    () => undefined,
+    () => {},
+  );
+  const actual = await receiveScopeSnapshot(
+    f.peer,
+    f.ref,
+    undefined,
+    signal(),
+    bind,
+    () => undefined,
+    ({ category }) => category === "mcp-portable",
+  );
   expect(actual.tip).toBe(first.commit);
   expect([...actual.files.keys()]).toEqual([MCP_PORTABLE_SYNC_PATH]);
   const received = receiveSummary(actual, "11111111-1111-4111-8111-111111111111", f.peer, f.ref);
-  expect(received).toMatchObject({ commit: first.commit, indexPresent: true,
+  expect(received).toMatchObject({
+    commit: first.commit,
+    indexPresent: true,
     books: [{ id: book, hasBody: true, attachments: 0 }],
-    portableSources: [{ namespace: "fixture", transport: "stdio" }] });
+    portableSources: [{ namespace: "fixture", transport: "stdio" }],
+  });
   expect(JSON.stringify(received)).not.toContain("original snapshot");
-  const selected = await receiveScopeSnapshot(f.peer, f.ref, received.commit, signal(), bind, () => undefined,
-    ({ path }) => bookMember(path, book));
+  const selected = await receiveScopeSnapshot(
+    f.peer,
+    f.ref,
+    received.commit,
+    signal(),
+    bind,
+    () => undefined,
+    ({ path }) => bookMember(path, book),
+  );
   expect(selected.files.has(MCP_PORTABLE_SYNC_PATH)).toBe(false);
   expect(selected.files.get(body)).toEqual(material.bytes.get(body));
   expect(f.git(f.ordinary, "rev-parse", "HEAD")).toBe(f.main);
   const updated = (await prepare(f, "next snapshot")).material;
-  await sendScopeSnapshot(updated, f.peer, f.ref, first.commit, signal(), bind, () => undefined, () => {});
-  await expect(receiveScopeSnapshot(f.peer, f.ref, first.commit, signal(), bind, () => undefined,
-    ({ path }) => bookMember(path, book))).rejects.toThrow();
+  await sendScopeSnapshot(
+    updated,
+    f.peer,
+    f.ref,
+    first.commit,
+    signal(),
+    bind,
+    () => undefined,
+    () => {},
+  );
+  await expect(
+    receiveScopeSnapshot(
+      f.peer,
+      f.ref,
+      first.commit,
+      signal(),
+      bind,
+      () => undefined,
+      ({ path }) => bookMember(path, book),
+    ),
+  ).rejects.toThrow();
   expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
 });
 
@@ -308,17 +352,30 @@ test("正文和附件同时选择但现有排除规则命中附件，准备失�
   const f = fixture();
   const source = owner("body marker");
   const selected = { ...selection, includeLedgerAttachments: true };
-  const draft = await buildScopePreview(selected, "config-revision", f.main,
+  const draft = await buildScopePreview(
+    selected,
+    "config-revision",
+    f.main,
     { remote: f.peer, branch: "main", status: "matched" },
-    { push: [], skipped: [] }, (file) => file === attachment ? "fixture excluded attachment" : undefined,
-    source.sources, signal());
+    { push: [], skipped: [] },
+    (file) => (file === attachment ? "fixture excluded attachment" : undefined),
+    source.sources,
+    signal(),
+  );
   expect(draft.skipped).toContainEqual({ path: attachment, reason: "命中现有排除规则 fixture excluded attachment" });
   expect(() => requireScopeDraftReady(draft, f.ref)).toThrow();
   await expect(captureScopeMaterial(draft, f.ref, source.sources, signal())).rejects.toThrow();
   expect(source.captureLedger).not.toHaveBeenCalled();
-  const reselected = await buildScopePreview({ ...selected, includeLedgerAttachments: false }, "config-revision",
-    f.main, { remote: f.peer, branch: "main", status: "matched" }, { push: [], skipped: [] },
-    (file) => file === attachment ? "fixture excluded attachment" : undefined, source.sources, signal());
+  const reselected = await buildScopePreview(
+    { ...selected, includeLedgerAttachments: false },
+    "config-revision",
+    f.main,
+    { remote: f.peer, branch: "main", status: "matched" },
+    { push: [], skipped: [] },
+    (file) => (file === attachment ? "fixture excluded attachment" : undefined),
+    source.sources,
+    signal(),
+  );
   expect(requireScopeDraftReady(reselected, f.ref).selection.includeLedgerAttachments).toBe(false);
   expect(f.git(f.peer, "for-each-ref", "--format=%(refname)", "refs/huhu")).toBe("");
 });

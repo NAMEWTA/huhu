@@ -16,13 +16,15 @@ export interface ScopeReceiveContext {
 /** Holds only the last explicit read receipt, not any ledger or credential
  * bytes. A subsequent chosen book must be fetched from the same immutable tip. */
 export class ScopeReceiveSession {
-  private active: {
-    owner: string;
-    expires: number;
-    summary: ScopeReceivePreview;
-    manifest: ScopeSnapshotManifest;
-    preparedBookId: string | undefined;
-  } | undefined;
+  private active:
+    | {
+        owner: string;
+        expires: number;
+        summary: ScopeReceivePreview;
+        manifest: ScopeSnapshotManifest;
+        preparedBookId: string | undefined;
+      }
+    | undefined;
 
   dispose() {
     this.active = undefined;
@@ -36,23 +38,44 @@ export class ScopeReceiveSession {
   async preview(context: ScopeReceiveContext, owner: string, signal: AbortSignal) {
     this.active = undefined;
     const { remote, ref, invoke, checkCurrent } = context;
-    const snapshot = await receiveScopeSnapshot(remote, ref, undefined, signal, invoke, checkCurrent,
-      ({ category }) => category === "mcp-portable");
+    const snapshot = await receiveScopeSnapshot(
+      remote,
+      ref,
+      undefined,
+      signal,
+      invoke,
+      checkCurrent,
+      ({ category }) => category === "mcp-portable",
+    );
     const summary = receiveSummary(snapshot, randomUUID(), remote, ref);
     await checkCurrent();
     signal.throwIfAborted();
-    this.active = { owner, expires: Date.now() + 15 * 60_000, summary, manifest: snapshot.manifest, preparedBookId: undefined };
+    this.active = {
+      owner,
+      expires: Date.now() + 15 * 60_000,
+      summary,
+      manifest: snapshot.manifest,
+      preparedBookId: undefined,
+    };
     return summary;
   }
 
   restorePointer(owner: string, id: string, bookId: string, previewId: string) {
     const current = this.active;
-    if (!current || current.owner !== owner || current.summary.id !== id ||
-      current.expires <= Date.now() || current.preparedBookId !== bookId)
+    if (
+      !current ||
+      current.owner !== owner ||
+      current.summary.id !== id ||
+      current.expires <= Date.now() ||
+      current.preparedBookId !== bookId
+    )
       throw errors.invalidInput("找不到此书的已核验原生恢复包");
     return ScopeRestorePointer.parse({
-      previewId, remote: current.summary.remote, ref: current.summary.ref,
-      commit: current.summary.commit, sourceBookId: bookId,
+      previewId,
+      remote: current.summary.remote,
+      ref: current.summary.ref,
+      commit: current.summary.commit,
+      sourceBookId: bookId,
     });
   }
 
@@ -62,25 +85,41 @@ export class ScopeReceiveSession {
   }
 
   async book(
-    context: ScopeReceiveContext, owner: string, id: string, bookId: string,
-    source: SyncScopeSources | undefined, signal: AbortSignal,
+    context: ScopeReceiveContext,
+    owner: string,
+    id: string,
+    bookId: string,
+    source: SyncScopeSources | undefined,
+    signal: AbortSignal,
   ) {
     const active = this.active;
     const { remote, ref, invoke, checkCurrent } = context;
-    if (!active || active.owner !== owner || active.summary.id !== id || active.expires <= Date.now() ||
-      active.summary.remote !== remote || active.summary.ref !== ref)
+    if (
+      !active ||
+      active.owner !== owner ||
+      active.summary.id !== id ||
+      active.expires <= Date.now() ||
+      active.summary.remote !== remote ||
+      active.summary.ref !== ref
+    )
       throw errors.invalidInput("显式读取预览已失效，请重新读取远端");
     if (!active.summary.indexPresent || !active.summary.books.some((book) => book.id === bookId && book.hasBody))
       throw errors.invalidInput("此账本未同时收到索引和正文，不能自动恢复孤立凭证");
     if (!source?.ledgerBackup) throw errors.invalidInput("请先在本机启用账本，再恢复到新账本");
     const before = active.summary;
-    const snapshot = await receiveScopeSnapshot(remote, ref, before.commit, signal, invoke, checkCurrent,
-      ({ path }) => bookMember(path, bookId));
+    const snapshot = await receiveScopeSnapshot(remote, ref, before.commit, signal, invoke, checkCurrent, ({ path }) =>
+      bookMember(path, bookId),
+    );
     if (JSON.stringify(snapshot.manifest) !== JSON.stringify(active.manifest) || this.active !== active)
       throw errors.versionConflict("原资料快照已变化");
     await checkCurrent();
     signal.throwIfAborted();
-    const archive = await source.ledgerBackup(snapshot.files, bookId, before.selection.includeLedgerAttachments, signal);
+    const archive = await source.ledgerBackup(
+      snapshot.files,
+      bookId,
+      before.selection.includeLedgerAttachments,
+      signal,
+    );
     await checkCurrent();
     signal.throwIfAborted();
     if (!archive || this.active !== active) throw errors.invalidInput("当前账本无法生成原生恢复包");

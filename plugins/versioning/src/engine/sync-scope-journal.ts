@@ -52,7 +52,8 @@ export class ScopeSendJournal {
       mkdirSync(path.dirname(this.file), { recursive: true });
       const actual = statSync(this.file, { throwIfNoEntry: false })?.size ?? 0;
       // Keep room for the terminal row too. Never compact/discard a pending approval.
-      if (actual + Buffer.byteLength(line) + (row.receipt.phase === "unknown" ? 4096 : 0) > MaxJournalBytes) throw this.unavailable();
+      if (actual + Buffer.byteLength(line) + (row.receipt.phase === "unknown" ? 4096 : 0) > MaxJournalBytes)
+        throw this.unavailable();
       appendJournal(this.file, line);
       this.accept(row);
     } catch {
@@ -63,8 +64,7 @@ export class ScopeSendJournal {
 
   assertCanPrepare() {
     if (this.damaged) throw this.unavailable();
-    if (this.last?.receipt.phase === "unknown")
-      throw errors.invalidInput("上一次显式同步结果待回查，不能再次发送");
+    if (this.last?.receipt.phase === "unknown") throw errors.invalidInput("上一次显式同步结果待回查，不能再次发送");
   }
 
   receipt(owner: string) {
@@ -76,8 +76,14 @@ export class ScopeSendJournal {
     this.assertCanPrepare();
     if (this.seen.has(approval.id)) throw errors.invalidInput("该确认已使用，不能再次发送");
     const receipt = ScopeSendReceipt.parse({
-      id: approval.id, remote: approval.remote, ref: approval.ref, previous: approval.previous, candidate,
-      selection: approval.selection, files: approval.planned.length, phase: "unknown",
+      id: approval.id,
+      remote: approval.remote,
+      ref: approval.ref,
+      previous: approval.previous,
+      candidate,
+      selection: approval.selection,
+      files: approval.planned.length,
+      phase: "unknown",
     });
     this.append({ owner, receipt });
     return receipt;

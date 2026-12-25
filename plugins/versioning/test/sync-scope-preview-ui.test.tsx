@@ -12,7 +12,11 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 const fixture = vi.hoisted(() => {
   const call =
     vi.fn<
-      (_capability: string, _input: unknown, _options?: { signal?: AbortSignal; write?: boolean; idempotencyKey?: string }) => Promise<unknown>
+      (
+        _capability: string,
+        _input: unknown,
+        _options?: { signal?: AbortSignal; write?: boolean; idempotencyKey?: string },
+      ) => Promise<unknown>
     >();
   return {
     call,
@@ -42,7 +46,9 @@ let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   fixture.call.mockReset();
-  fixture.call.mockImplementation(async (name) => ["sync.scope.receipt", "sync.scope.restore.pointer"].includes(name) ? null : undefined);
+  fixture.call.mockImplementation(async (name) =>
+    ["sync.scope.receipt", "sync.scope.restore.pointer"].includes(name) ? null : undefined,
+  );
   fixture.engine.endpoint.host.kind = "desktop";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.body.appendChild(document.createElement("div"));
@@ -98,11 +104,13 @@ test("三项初始未勾选，范围预览真实只读，取消恢复原默认�
   expect(get("sync-push-head").disabled).toBe(true);
   fixture.call.mockResolvedValueOnce(response({ ...selection, includeLedgerRecords: true, includeMcpPortable: true }));
   await click("sync-scope-inspect");
-  expect(fixture.call.mock.calls.filter(([name]) => name === "sync.scope.preview")).toEqual([[
-    "sync.scope.preview",
-    { ...selection, includeLedgerRecords: true, includeMcpPortable: true },
-    { signal: expect.any(AbortSignal) },
-  ]]);
+  expect(fixture.call.mock.calls.filter(([name]) => name === "sync.scope.preview")).toEqual([
+    [
+      "sync.scope.preview",
+      { ...selection, includeLedgerRecords: true, includeMcpPortable: true },
+      { signal: expect.any(AbortSignal) },
+    ],
+  ]);
   expect(get("sync-scope-result").textContent).toContain(configured);
   expect(get("sync-scope-planned").textContent).toContain(".huhu/ledger/books.json");
   expect(get("sync-scope-skipped").textContent).toContain("本机授权不纳入");
@@ -115,7 +123,11 @@ test("三项初始未勾选，范围预览真实只读，取消恢复原默认�
   expect(checked().map((item) => item.checked)).toEqual([false, false, false]);
   expect(fixture.call.mock.calls.filter(([name]) => name === "sync.scope.preview")).toHaveLength(1);
   expect(fixture.call.mock.calls.filter(([name]) => name === "sync.scope.receipt")).toHaveLength(2);
-  expect(fixture.call.mock.calls.every(([name, , opts]) => ["sync.scope.preview", "sync.scope.receipt"].includes(name) && !opts?.write)).toBe(true);
+  expect(
+    fixture.call.mock.calls.every(
+      ([name, , opts]) => ["sync.scope.preview", "sync.scope.receipt"].includes(name) && !opts?.write,
+    ),
+  ).toBe(true);
 });
 
 test("取消或改变范围会撤回在途只读请求；旧读取晚到不恢复旧选择或变成写调用", async () => {
@@ -142,7 +154,11 @@ test("取消或改变范围会撤回在途只读请求；旧读取晚到不恢�
   );
   expect(get("sync-scope-draft")).toBeNull();
   expect(get("sync-run").disabled).toBe(false);
-  expect(fixture.call.mock.calls.every(([name, , opts]) => ["sync.scope.preview", "sync.scope.receipt"].includes(name) && !opts?.write)).toBe(true);
+  expect(
+    fixture.call.mock.calls.every(
+      ([name, , opts]) => ["sync.scope.preview", "sync.scope.receipt"].includes(name) && !opts?.write,
+    ),
+  ).toBe(true);
 });
 
 test("已有独立Web工作台同步默认入口保持，敏感本机范围预览不对其扩大暴露", async () => {
@@ -156,17 +172,32 @@ test("已有独立Web工作台同步默认入口保持，敏感本机范围预�
 const approvedId = "11111111-1111-4111-8111-111111111111";
 const ref = "refs/huhu/explicit-scope-v1/" + "d".repeat(64);
 const confirmation = (draft: ReturnType<typeof response>) => ({
-  id: approvedId, revision: draft.revision, remote: configured, ordinaryBranch: "main", ref, previous: null,
-  selection: draft.selection, sourceRevisions: draft.sourceRevisions, planned: draft.planned,
+  id: approvedId,
+  revision: draft.revision,
+  remote: configured,
+  ordinaryBranch: "main",
+  ref,
+  previous: null,
+  selection: draft.selection,
+  sourceRevisions: draft.sourceRevisions,
+  planned: draft.planned,
   manifestPath: ".huhu/explicit-scope/v1/manifest.json",
 });
 const receipt = (phase: "unknown" | "confirmed" | "not-sent", picked: typeof selection) => ({
-  id: approvedId, remote: configured, ref, previous: null, candidate: "e".repeat(40), selection: picked,
-  files: 1, phase,
+  id: approvedId,
+  remote: configured,
+  ref,
+  previous: null,
+  candidate: "e".repeat(40),
+  selection: picked,
+  files: 1,
+  phase,
 });
 
 test("正常显式范围入口先本地预览再只读核对远端；最终确认显示专用ref/文件/历史不可撤回，取消销毁未使用确认", async () => {
-  await mount(); await click("sync-scope-open"); await toggle(0);
+  await mount();
+  await click("sync-scope-open");
+  await toggle(0);
   const picked = { ...selection, includeLedgerRecords: true };
   const draft = response(picked);
   fixture.call.mockResolvedValueOnce(draft);
@@ -178,8 +209,18 @@ test("正常显式范围入口先本地预览再只读核对远端；最终确�
     ["sync.scope.prepare", draft, { write: true, signal: expect.any(AbortSignal) }],
   ]);
   const final = get("sync-scope-confirmation").textContent!;
-  for (const text of [configured, ref, ".huhu/ledger/books.json", ".huhu/explicit-scope/v1/manifest.json",
-    "普通分支", "不是远端访问控制", "不能撤回", "重新授权", "尚未接入"]) expect(final).toContain(text);
+  for (const text of [
+    configured,
+    ref,
+    ".huhu/ledger/books.json",
+    ".huhu/explicit-scope/v1/manifest.json",
+    "普通分支",
+    "不是远端访问控制",
+    "不能撤回",
+    "重新授权",
+    "尚未接入",
+  ])
+    expect(final).toContain(text);
   expect(fixture.call.mock.calls.some(([name]) => name === "sync.scope.send")).toBe(false);
   await click("sync-scope-cancel");
   expect(fixture.call.mock.calls).toContainEqual(["sync.scope.cancel", { id: approvedId }]);
@@ -191,7 +232,9 @@ test("正常显式范围入口先本地预览再只读核对远端；最终确�
 });
 
 test("一次实际用户点击发送后unknown，关闭重开回读原durable回执；仅可回查原候选不再发送", async () => {
-  await mount(); await click("sync-scope-open"); await toggle(0);
+  await mount();
+  await click("sync-scope-open");
+  await toggle(0);
   const picked = { ...selection, includeLedgerRecords: true };
   const draft = response(picked);
   fixture.call.mockResolvedValueOnce(draft);
@@ -220,7 +263,9 @@ test("一次实际用户点击发送后unknown，关闭重开回读原durable回
 });
 
 test("用户改变范围使迟到远端核对确认失效，销毁原确认且不发送", async () => {
-  await mount(); await click("sync-scope-open"); await toggle(0);
+  await mount();
+  await click("sync-scope-open");
+  await toggle(0);
   const draft = response({ ...selection, includeLedgerRecords: true });
   fixture.call.mockResolvedValueOnce(draft);
   await click("sync-scope-inspect");
@@ -246,19 +291,35 @@ const receivedTip = "c".repeat(40);
 const nativeName = "原账本（远端快照）";
 const pointer = { previewId: ledgerPreviewId, remote: configured, ref, commit: receivedTip, sourceBookId: sourceBook };
 const receiving = {
-  id: receiveId, remote: configured, ref, commit: receivedTip,
+  id: receiveId,
+  remote: configured,
+  ref,
+  commit: receivedTip,
   selection: { ...selection, includeLedgerRecords: true, includeMcpPortable: true },
   files: [
     { path: ".huhu/ledger/books.json", category: "ledger-records", size: 12, sha256: "a".repeat(64) },
-    { path: ".huhu/ledger/books/" + sourceBook + "/state.json", category: "ledger-records", size: 50, sha256: "b".repeat(64) },
+    {
+      path: ".huhu/ledger/books/" + sourceBook + "/state.json",
+      category: "ledger-records",
+      size: 50,
+      sha256: "b".repeat(64),
+    },
     { path: ".huhu/mcp-portable/sources.json", category: "mcp-portable", size: 40, sha256: "c".repeat(64) },
   ],
-  indexPresent: true, books: [{ id: sourceBook, hasBody: true, attachments: 0 }],
+  indexPresent: true,
+  books: [{ id: sourceBook, hasBody: true, attachments: 0 }],
   portableSources: [{ namespace: "portable-demo", transport: "stdio" }],
 };
-const native = { previewId: ledgerPreviewId, source: "huhu", sourceBookId: sourceBook,
-  suggestedName: "原账本", modules: ["accounts", "records", "budgets", "cycles", "mappings"],
-  counts: { accounts: 2, records: 7, attachments: 0 }, issues: [], warnings: [] };
+const native = {
+  previewId: ledgerPreviewId,
+  source: "huhu",
+  sourceBookId: sourceBook,
+  suggestedName: "原账本",
+  modules: ["accounts", "records", "budgets", "cycles", "mappings"],
+  counts: { accounts: 2, records: 7, attachments: 0 },
+  issues: [],
+  warnings: [],
+};
 const nativeBook = { id: restoredBookId, name: nativeName };
 async function openReceive() {
   await click("sync-scope-open");
@@ -277,50 +338,89 @@ test("真实SyncPage收到资料仅用户显式读取，严格展示便携声明
   expect(fixture.call.mock.calls.some(([name]) => name === "sync.scope.receive.preview")).toBe(false);
   await prepareReceive();
   const preview = get("sync-scope-receive-result").textContent!;
-  for (const text of [configured, ref, receivedTip, sourceBook, "portable-demo", "stdio", "重新配置与授权"]) expect(preview).toContain(text);
+  for (const text of [configured, ref, receivedTip, sourceBook, "portable-demo", "stdio", "重新配置与授权"])
+    expect(preview).toContain(text);
   expect(get("sync-scope-native-preview").textContent).toContain("7 条流水");
-  expect(fixture.call.mock.calls).toContainEqual(["ledger.backups.preview", { base64: "dGVzdA==" }, { signal: expect.any(AbortSignal) }]);
-  expect(fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm")).toBe(false);
-  fixture.call.mockResolvedValueOnce(pointer).mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true, outcome: "confirmed" });
-  await click("sync-scope-restore-confirm");
-  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.track",
-    { id: receiveId, bookId: sourceBook, previewId: ledgerPreviewId }, { write: true, idempotencyKey: ledgerPreviewId }]);
-  expect(fixture.call.mock.calls.filter(([name]) => name === "ledger.backups.confirm")).toEqual([
-    ["ledger.backups.confirm", { previewId: ledgerPreviewId, name: nativeName, modules: native.modules, decisions: {} },
-      { write: true, idempotencyKey: ledgerPreviewId }],
+  expect(fixture.call.mock.calls).toContainEqual([
+    "ledger.backups.preview",
+    { base64: "dGVzdA==" },
+    { signal: expect.any(AbortSignal) },
   ]);
-  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.clear", { previewId: ledgerPreviewId, decision: "confirmed" }, { write: true, idempotencyKey: ledgerPreviewId }]);
+  expect(fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm")).toBe(false);
+  fixture.call
+    .mockResolvedValueOnce(pointer)
+    .mockResolvedValueOnce(nativeBook)
+    .mockResolvedValueOnce({ cleared: true, outcome: "confirmed" });
+  await click("sync-scope-restore-confirm");
+  expect(fixture.call.mock.calls).toContainEqual([
+    "sync.scope.restore.track",
+    { id: receiveId, bookId: sourceBook, previewId: ledgerPreviewId },
+    { write: true, idempotencyKey: ledgerPreviewId },
+  ]);
+  expect(fixture.call.mock.calls.filter(([name]) => name === "ledger.backups.confirm")).toEqual([
+    [
+      "ledger.backups.confirm",
+      { previewId: ledgerPreviewId, name: nativeName, modules: native.modules, decisions: {} },
+      { write: true, idempotencyKey: ledgerPreviewId },
+    ],
+  ]);
+  expect(fixture.call.mock.calls).toContainEqual([
+    "sync.scope.restore.clear",
+    { previewId: ledgerPreviewId, decision: "confirmed" },
+    { write: true, idempotencyKey: ledgerPreviewId },
+  ]);
   expect(get("sync-scope-restore-done").textContent).toContain(nativeName);
   expect(get("sync-scope-restore-done").textContent).toContain("已有账本保留");
   expect(fixture.call.mock.calls.some(([name]) => name.startsWith("mcp.") || name === "sync.scope.send")).toBe(false);
 });
 
 test("账本原恢复回执丢失后关闭重开，只回查 Ledger 原previewId，确认后清指针，绝不再建第二个账本", async () => {
-  await mount(); await openReceive(); await prepareReceive();
-  fixture.call.mockResolvedValueOnce(pointer).mockRejectedValueOnce(new Error("response lost")).mockResolvedValueOnce(pointer);
+  await mount();
+  await openReceive();
+  await prepareReceive();
+  fixture.call
+    .mockResolvedValueOnce(pointer)
+    .mockRejectedValueOnce(new Error("response lost"))
+    .mockResolvedValueOnce(pointer);
   await click("sync-scope-restore-confirm");
   expect(get("sync-scope-restore-original").textContent).toContain(ledgerPreviewId);
   expect(get("sync-scope-restore-confirm")).toBeNull();
   await click("sync-scope-receive-close");
   fixture.call.mockImplementation(async (name) =>
-    name === "sync.scope.receipt" ? null : name === "sync.scope.restore.pointer" ? pointer : undefined);
+    name === "sync.scope.receipt" ? null : name === "sync.scope.restore.pointer" ? pointer : undefined,
+  );
   await openReceive();
   expect(get("sync-scope-restore-original").textContent).toContain(ledgerPreviewId);
   expect(get("sync-scope-native-preview")).toBeNull();
   fixture.call.mockResolvedValueOnce(nativeBook).mockResolvedValueOnce({ cleared: true, outcome: "confirmed" });
   await click("sync-scope-restore-status");
-  expect(fixture.call.mock.calls).toContainEqual(["ledger.backups.status", { previewId: ledgerPreviewId }, { signal: expect.any(AbortSignal) }]);
+  expect(fixture.call.mock.calls).toContainEqual([
+    "ledger.backups.status",
+    { previewId: ledgerPreviewId },
+    { signal: expect.any(AbortSignal) },
+  ]);
   expect(fixture.call.mock.calls.filter(([name]) => name === "ledger.backups.confirm")).toHaveLength(1);
   expect(get("sync-scope-restore-done").textContent).toContain(nativeName);
 });
 
 test("仅收到孤立凭证不能自动恢复账本；正常取消原生预览不会调用账本确认", async () => {
-  await mount(); await openReceive();
-  fixture.call.mockResolvedValueOnce({ ...receiving, indexPresent: false,
+  await mount();
+  await openReceive();
+  fixture.call.mockResolvedValueOnce({
+    ...receiving,
+    indexPresent: false,
     selection: { ...selection, includeLedgerAttachments: true },
-    books: [{ id: sourceBook, hasBody: false, attachments: 1 }], portableSources: [],
-    files: [{ path: ".huhu/ledger/books/" + sourceBook + "/attachments/66666666-6666-4666-8666-666666666666",
-      category: "ledger-attachments", size: 14, sha256: "d".repeat(64) }] });
+    books: [{ id: sourceBook, hasBody: false, attachments: 1 }],
+    portableSources: [],
+    files: [
+      {
+        path: ".huhu/ledger/books/" + sourceBook + "/attachments/66666666-6666-4666-8666-666666666666",
+        category: "ledger-attachments",
+        size: 14,
+        sha256: "d".repeat(64),
+      },
+    ],
+  });
   await click("sync-scope-receive-preview");
   expect(get("sync-scope-receive-book").disabled).toBe(true);
   expect(get("sync-scope-receive-result").textContent).toContain("孤立凭证不能自动关联或恢复");
@@ -332,23 +432,33 @@ test("仅收到孤立凭证不能自动恢复账本；正常取消原生预览�
   await click("sync-scope-receive-book");
   await click("sync-scope-restore-cancel");
   expect(fixture.call.mock.calls).toContainEqual(["ledger.backups.cancel", { previewId: ledgerPreviewId }]);
-  expect(fixture.call.mock.calls.some(([name]) => name === "sync.scope.restore.track" || name === "ledger.backups.confirm")).toBe(false);
+  expect(
+    fixture.call.mock.calls.some(([name]) => name === "sync.scope.restore.track" || name === "ledger.backups.confirm"),
+  ).toBe(false);
 });
 
 test("原UI观察取消后无账本也不能独立决定清理：若真实Ledger owner在最终队列已确认，显示原新账本而不是已取消", async () => {
   await mount();
   await click("sync-scope-open");
   fixture.call.mockImplementation(async (name) =>
-    name === "sync.scope.receipt" ? null : name === "sync.scope.restore.pointer" ? pointer : undefined);
+    name === "sync.scope.receipt" ? null : name === "sync.scope.restore.pointer" ? pointer : undefined,
+  );
   await click("sync-scope-receive-open");
   fixture.call.mockResolvedValueOnce(null);
   await click("sync-scope-restore-status");
   expect(get("sync-scope-restore-abandon")).not.toBeNull();
-  fixture.call.mockResolvedValueOnce(null).mockResolvedValueOnce({ cancelled: true }).mockResolvedValueOnce(null)
-    .mockResolvedValueOnce({ cleared: true, outcome: "confirmed" }).mockResolvedValueOnce(nativeBook);
+  fixture.call
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ cancelled: true })
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ cleared: true, outcome: "confirmed" })
+    .mockResolvedValueOnce(nativeBook);
   await click("sync-scope-restore-abandon");
-  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.restore.clear", { previewId: ledgerPreviewId, decision: "abandon" },
-    { write: true, idempotencyKey: ledgerPreviewId }]);
+  expect(fixture.call.mock.calls).toContainEqual([
+    "sync.scope.restore.clear",
+    { previewId: ledgerPreviewId, decision: "abandon" },
+    { write: true, idempotencyKey: ledgerPreviewId },
+  ]);
   expect(get("sync-scope-restore-done").textContent).toContain(nativeName);
   expect(get("sync-scope-receive").textContent).not.toContain("已取消原预览并核实尚无已提交新账本");
   expect(fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm")).toBe(false);
