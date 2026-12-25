@@ -16,6 +16,7 @@ import {
   SyncConfigSchema,
 } from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
+import { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
 
 const Entry = z.object({
   id: z.string(),
@@ -109,6 +110,7 @@ export const versioningTools = {
       isRepo: z.boolean(),
       installed: z.boolean().default(true),
       repository: Repository.optional(),
+      workbenchRepository: WorkbenchRepositoryBaseline.nullable().optional(),
     }),
   }),
   gitInit: descriptor({
@@ -152,6 +154,17 @@ export const versioningTools = {
     scope: "read",
     input: z.object({ path: z.string().optional(), staged: z.boolean().optional(), commit: z.string().optional() }),
     output: z.object({ diff: z.string() }),
+  }),
+  gitStagedPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.staged.preview",
+    title: "读取当前暂存区差异",
+    description: "在工作台已观察到的 Git 分支、HEAD 和 index 基线内读取暂存文件的差异；不授权后续写入。",
+    scope: "read",
+    risk: "high",
+    input: z.strictObject({ path: gitHistoryPath, expected: WorkbenchRepositoryBaseline }),
+    output: z.strictObject({ diff: z.string(), workbenchRepository: WorkbenchRepositoryBaseline }),
   }),
   gitStage: descriptor({
     name: "git.stage",

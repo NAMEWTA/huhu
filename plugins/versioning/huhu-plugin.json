@@ -25,6 +25,7 @@
       "git.init",
       "git.log",
       "git.stage",
+      "git.staged.preview",
       "git.status",
       "git.unstage",
       "history.checkpoint",

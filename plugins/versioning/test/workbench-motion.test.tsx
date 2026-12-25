@@ -264,9 +264,15 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   );
 });
 
-test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支变化需重新核对", async () => {
+test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支或实际暂存内容变化需重新核对", async () => {
   const files = ["one.md", "two.md"].map((path) => ({ path, index: "A", worktree: " " }));
-  const status = { isRepo: true, branch: "main", files };
+  const workbenchRepository = {
+    id: "a".repeat(64),
+    head: "1".repeat(40),
+    symbolicRef: "refs/heads/main",
+    index: "b".repeat(64),
+  };
+  const status = { isRepo: true, branch: "main", files, workbenchRepository };
   data.set("git.status", status);
   await mount("history");
   await click("versioning-nav-git");
@@ -279,9 +285,25 @@ test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支变�
   await clickButton(button("取消", dialog()));
   expect(message.value).toBe("说明");
   await clickButton(button("提交"));
-  data.set("git.status", { ...status, branch: "another" });
+  data.set("git.status", { ...status, workbenchRepository: { ...workbenchRepository, index: "c".repeat(64) } });
   await mount();
   expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(message.value).toBe("说明");
+  await clickButton(button("提交"));
+  data.set("git.status", {
+    ...status,
+    branch: "another",
+    workbenchRepository: { ...workbenchRepository, symbolicRef: "refs/heads/another", index: "c".repeat(64) },
+  });
+  await mount();
+  expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(message.value).toBe("说明");
+  data.set("git.status", { ...status, workbenchRepository: null });
+  await mount();
+  expect(button("提交").disabled).toBe(true);
+  expect(container.textContent).toContain("暂存基线尚未核验");
   expect(call).not.toHaveBeenCalled();
 });
 

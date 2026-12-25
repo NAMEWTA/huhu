@@ -23,6 +23,12 @@ import {
   resolveInVault,
 } from "@huhu/vault";
 import { GitRunner } from "./git.js";
+import {
+  captureWorkbenchBaseline,
+  readWorkbenchStable,
+  workbenchBaselineChanged,
+  type WorkbenchRepositoryBaseline,
+} from "./workbench-baseline.js";
 
 export interface GitFileStatus {
   path: string;
@@ -132,6 +138,32 @@ export class VaultGit {
     return JSON.stringify(instance);
   }
 
+  /** Read-only comparison token. It does not authorize or lock a later write. */
+  workbenchBaseline(signal?: AbortSignal): Promise<WorkbenchRepositoryBaseline> {
+    return captureWorkbenchBaseline(this.root, this.git, signal);
+  }
+
+  async workbenchStatus(signal?: AbortSignal) {
+    const { value, workbenchRepository } = await readWorkbenchStable(
+      this.root,
+      this.git,
+      () => this.status(false, signal),
+      { signal, listOnlyFallback: true },
+    );
+    return { ...value, workbenchRepository };
+  }
+
+  async stagedPreview(path: string, expected: WorkbenchRepositoryBaseline, signal?: AbortSignal) {
+    const { value, workbenchRepository } = await readWorkbenchStable(
+      this.root,
+      this.git,
+      () => this.diff({ path, staged: true, stablePreview: true, signal }),
+      { signal, expected },
+    );
+    if (!workbenchRepository) throw workbenchBaselineChanged();
+    return { diff: value, workbenchRepository };
+  }
+
   async baseline(): Promise<RepositoryBaseline> {
     const id = await this.toolIdentity();
     const head =
@@ -161,7 +193,7 @@ export class VaultGit {
     return { created: true, gitignore: DEFAULT_GITIGNORE };
   }
 
-  async status(tool = false): Promise<{ branch: string | null; files: GitFileStatus[] }> {
+  async status(tool = false, signal?: AbortSignal): Promise<{ branch: string | null; files: GitFileStatus[] }> {
     this.assertRepo();
     const out = (
       await this.git.run(
@@ -173,7 +205,7 @@ export class VaultGit {
           "--untracked-files=all",
           ...(tool ? ["--ignore-submodules=all"] : []),
         ],
-        tool ? toolReadOptions : {},
+        { ...(tool ? toolReadOptions : {}), signal },
       )
     ).stdout;
     const parts = out.split("\0").filter(Boolean);
@@ -243,14 +275,22 @@ export class VaultGit {
   }
 
   /** 差异：`staged` 比较暂存区与 HEAD，否则工作区与暂存区；`commit` 给出某次提交的变更。 */
-  async diff(opts: { path?: string; staged?: boolean; commit?: string; tool?: boolean }): Promise<string> {
+  async diff(opts: {
+    path?: string;
+    staged?: boolean;
+    commit?: string;
+    tool?: boolean;
+    stablePreview?: boolean;
+    signal?: AbortSignal;
+  }): Promise<string> {
     this.assertRepo();
     if (opts.commit !== undefined && !/^[0-9a-f]{40,64}$/.test(opts.commit)) throw errors.invalidInput("提交 id 无效");
     const p = opts.path !== undefined ? normalizeRelPath(opts.path) : undefined;
     if (p && isVaultLocalPath(p)) throw errors.permissionDenied(p);
     const flags = [
       "--no-color",
-      ...(opts.tool ? ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--no-renames"] : []),
+      ...(opts.tool || opts.stablePreview ? ["--no-ext-diff", "--no-textconv"] : []),
+      ...(opts.tool ? ["--ignore-submodules=all", "--no-renames"] : []),
     ];
     const args = opts.commit
       ? ["show", "--format=", ...flags, opts.commit]
@@ -260,6 +300,7 @@ export class VaultGit {
         [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
         {
           ...(opts.tool ? toolReadOptions : {}),
+          signal: opts.signal,
           env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
         },
       )
