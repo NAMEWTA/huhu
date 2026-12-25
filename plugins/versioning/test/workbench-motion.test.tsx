@@ -372,6 +372,42 @@ const completedCommitReceipt = () => ({
   state: "completed",
   result: { ok: true, data: approvedCommitResponse, opId: "22222222-2222-4222-8222-222222222222" },
 });
+test("已核对的提交收到版本冲突时，仍在退场动画中的原窗口不再拥有取消动作", async () => {
+  const animations = installFakeAnimate();
+  try {
+    commitApprovedFixture();
+    const message = "保留原批准说明";
+    call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "暂存内容已发生变化"));
+    await mount("git/staged");
+    await fill(commitMessage(), message);
+    await clickButton(button("提交"));
+    const owner = dialog();
+    expect(owner.hasAttribute("inert")).toBe(false);
+    await clickButton(button("确认提交", owner));
+    expect(commitNotice()).toContain("分支、HEAD 或暂存内容已变化");
+    expect(owner.open).toBe(true);
+    expect(owner.hasAttribute("data-closing")).toBe(true);
+    expect(owner.hasAttribute("inert")).toBe(true);
+    expect(owner.querySelector('[role="alert"]')?.textContent ?? "").not.toContain("请取消并重新核对");
+    expect(commitMessage().value).toBe(message);
+    expect(call).toHaveBeenCalledTimes(1);
+    const exit = animations.filter((entry) => entry.target === owner && entry.state === "running");
+    expect(exit.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const entry of exit) entry.finish();
+      await Promise.all(exit.map((entry) => entry.finished));
+    });
+    expect(owner.open).toBe(false);
+    expect(dialog()).toBeNull();
+    expect(commitNotice()).toContain("原提交未创建");
+    expect(commitMessage().value).toBe(message);
+    expect(call).toHaveBeenCalledTimes(1);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
+});
+
 test("整组提交展示并传递已核对的原生路径、HEAD/index、原意图，成功只刷新一次真实结果", async () => {
   const { expected, status } = commitApprovedFixture();
   await mount("git/staged");
