@@ -444,6 +444,39 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
       const bottom = Math.ceil(rect.y + viewport.scrollY + rect.height - 1e-3);
       const width = right - left;
       const height = bottom - top;
+      if (reference && (width !== 320 || height !== 276)) {
+        try {
+          const observed = await b13CalibrationGeometry(card);
+          const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+          const pngSize =
+            reference.length >= 24 && reference.subarray(0, 8).equals(signature)
+              ? [reference.readUInt32BE(16), reference.readUInt32BE(20)]
+              : null;
+          await testInfo.attach("B13-initial-calibration-layout", {
+            body: JSON.stringify({
+              protocol: 1,
+              gate: {
+                rect: [rect.x, rect.y, rect.width, rect.height],
+                viewport: [
+                  viewport.scrollX,
+                  viewport.scrollY,
+                  viewport.width,
+                  viewport.height,
+                  viewport.dpr,
+                  viewport.scale,
+                ],
+                edges: [left, top, right, bottom],
+                size: [width, height],
+                pngSize,
+              },
+              observed,
+            }),
+            contentType: "application/json",
+          });
+        } catch {
+          // Diagnostic only; the original dimension assertion below still fails.
+        }
+      }
       expect([width, height]).toEqual([320, 276]);
       expect(left).toBeGreaterThanOrEqual(viewport.scrollX);
       expect(top).toBeGreaterThanOrEqual(viewport.scrollY);
@@ -1285,3 +1318,119 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     await test.step("B13-native-42-close-app", () => close());
   }
 });
+
+// Read only the known synthetic card and its fixed layout ancestors. No text,
+// arbitrary selectors, font names, source paths, URLs, network, input, or layout mutation.
+async function b13CalibrationGeometry(card: Locator) {
+  return card.evaluate(
+    (root) => {
+      const base = root.getBoundingClientRect();
+      const px = (value: string) => (/^-?\d+(?:\.\d+)?px$/.test(value) ? Number.parseFloat(value) : null);
+      const take = (node: Element | null) => {
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        const family = style.fontFamily.includes("Noto Sans SC Variable")
+          ? "noto-sc"
+          : style.fontFamily.includes("JetBrains Mono Variable")
+            ? "jetbrains-mono"
+            : "other";
+        const display = [
+          "block",
+          "flex",
+          "grid",
+          "inline",
+          "inline-flex",
+          "inline-grid",
+          "inline-block",
+          "contents",
+          "none",
+        ].includes(style.display)
+          ? style.display
+          : "other";
+        const direction = ["row", "row-reverse", "column", "column-reverse"].includes(style.flexDirection)
+          ? style.flexDirection
+          : "other";
+        const rows = style.gridTemplateRows.split(" ");
+        const gridRows = rows.length <= 8 && rows.every((value) => px(value) !== null) ? rows.map(px) : null;
+        return {
+          rect: [r.x - base.x, r.y - base.y, r.width, r.height],
+          font: [
+            px(style.fontSize),
+            px(style.lineHeight),
+            /^\d{1,4}$/.test(style.fontWeight) ? Number(style.fontWeight) : null,
+            px(style.letterSpacing),
+          ],
+          family,
+          height: px(style.height),
+          padding: [px(style.paddingBlockStart), px(style.paddingBlockEnd)],
+          margin: [px(style.marginBlockStart), px(style.marginBlockEnd)],
+          border: [px(style.borderBlockStartWidth), px(style.borderBlockEndWidth)],
+          overflow: [node.clientHeight, node.scrollHeight, node instanceof HTMLElement ? node.offsetHeight : null],
+          gap: [px(style.rowGap), px(style.columnGap)],
+          display,
+          flexDirection: direction,
+          gridRows,
+          boxSizing:
+            style.boxSizing === "border-box"
+              ? "border-box"
+              : style.boxSizing === "content-box"
+                ? "content-box"
+                : "other",
+        };
+      };
+      const one = (selector: string) => {
+        const matched = root.querySelectorAll(selector);
+        return matched.length === 1 ? take(matched[0]!) : null;
+      };
+      const buttons = root.querySelectorAll(".hu-arc-shortcuts > button");
+      const shortcuts =
+        buttons.length === 3
+          ? Array.from(buttons, (button) => ({
+              button: take(button),
+              caption: take(button.querySelector(":scope > span")),
+              target: take(button.querySelector(":scope > span > strong")),
+            }))
+          : null;
+      const axes = root.querySelectorAll("svg.hu-arc-horizon");
+      const axis = axes.length === 1 && axes[0] instanceof SVGSVGElement ? axes[0] : null;
+      const labelNodes = axis?.querySelectorAll("text");
+      const vb = axis?.viewBox.baseVal;
+      const fontRows = { unloaded: 0, loading: 0, loaded: 0, error: 0 };
+      document.fonts.forEach((face) => {
+        if (face.family.replace(/^["']|["']$/g, "") === "Noto Sans SC Variable") fontRows[face.status]++;
+      });
+      return {
+        cardViewport: [base.x, base.y, base.width, base.height],
+        nodes: {
+          card: take(root),
+          heading: one(".hu-arc-heading"),
+          headingTitle: one(".hu-arc-heading > strong"),
+          switch: one(".hu-arc-heading .hu-switch"),
+          readout: one(".hu-arc-readout"),
+          segments: one(".hu-arc-readout .hu-date-segments"),
+          dial: one(".hu-arc-dial"),
+          horizon: take(axis),
+          shortcuts: one(".hu-arc-shortcuts"),
+          layout: take(root.closest(".hu-date-time-layout")),
+          popover: take(root.closest(".hu-date-popover")),
+        },
+        shortcutCount: buttons.length,
+        shortcuts,
+        svg: {
+          viewBox: vb ? [vb.x, vb.y, vb.width, vb.height] : null,
+          labelCount: labelNodes?.length ?? 0,
+          labels: labelNodes?.length === 5 ? Array.from(labelNodes, take) : null,
+        },
+        fonts: {
+          status: document.fonts.status === "loaded" ? "loaded" : "loading",
+          notoFaces: fontRows,
+          rootSize: px(getComputedStyle(document.documentElement).fontSize),
+          bodySize: px(getComputedStyle(document.body).fontSize),
+        },
+      };
+    },
+    undefined,
+    { timeout: 1000 },
+  );
+}
