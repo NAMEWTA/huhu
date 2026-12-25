@@ -18,3 +18,15 @@ export function taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null |
   if (run?.state === "unknown" && run.finishedAt) return "执行已结束，结果待核实";
   return row.superseded ? "已失败" : ((run ? t.detail.runState[run.state] : undefined) ?? receiptState[row.state]);
 }
+
+export const receiptReason: Record<NonNullable<DispatchReceipt["reason"]>, string> = {
+  waiting_resource: "等待派遣名额或原会话可用。",
+  waiting_schedule: "等最早派遣时间。",
+  task_occupied: "此任务已有活动运行。",
+  task_closed: "任务已完成。",
+  task_unavailable: "任务当前不可派遣。",
+  target_unavailable: "原会话未连接或已不可用。",
+  target_unsupported: "此 Agent 或会话目标不支持受控派遣。",
+  foreign_machine: "此运行由另一处本地环境持有。",
+  awaiting_confirmation: "未收到可靠的发送确认，继续核对原派遣。",
+};
