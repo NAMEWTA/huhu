@@ -133,9 +133,10 @@ export function createFilesDeps(o: FilesDepsOptions) {
   };
   return {
     async list(dir: string) {
-      const entries: HostFsEntry[] = [];
+      const entriesByPath = new Map<string, HostFsEntry>();
       let cursor: string | undefined;
       let truncated = false;
+      let repeated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
         const r = await o.engine.call<VaultListOutput>("vault.list", {
           dir,
@@ -144,18 +145,32 @@ export function createFilesDeps(o: FilesDepsOptions) {
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
-        entries.push(
-          ...r.entries
-            .filter(
-              (entry) =>
-                (entry.protected === "agents" && !!entry.agentsAccess) ||
-                (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith("."))),
+        for (const entry of r.entries) {
+          if (
+            !(
+              (entry.protected === "agents" && !!entry.agentsAccess) ||
+              (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")))
             )
-            .map(toFs),
-        );
+          )
+            continue;
+          const row = toFs(entry);
+          if (entriesByPath.has(row.path)) {
+            // A directory may become a file between cursor pages. Keep the
+            // latest visible row, and don't claim a complete single snapshot.
+            repeated = true;
+            truncated = true;
+          }
+          entriesByPath.set(row.path, row);
+        }
         cursor = r.nextCursor;
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
+      }
+      const entries = [...entriesByPath.values()];
+      if (repeated) {
+        // Match listDir's directory-first, code-point order for the latest kind.
+        const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
+        entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
       }
       o.onListed?.(dir, { entries, truncated });
       return { entries, truncated };
