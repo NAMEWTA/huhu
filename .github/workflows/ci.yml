@@ -10,7 +10,60 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a23-manifest-contract:
+    name: "A23 exact #580 HomeCLI engine correction and unchanged full typecheck"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA inputs and actual hosted resource preflight
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'QA_SHA256'
+          6cbe7c409e75d8f104af96c87d7fade69cfec74b5b6a0270110db2576db7205d  .github/scripts/workbench-owned-command.py
+          e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
+          2d33e29163d22a1a420b8518abbc74c214ee57839674a4aa93ebc1e83d6aa2ae  .github/scripts/workbench-a23-cause-controller.mjs
+          b9de59fc044898fc3dfe902e7d65b1ea8301ef31ab06e5c47311fa0c33c92504  .github/scripts/workbench-a23-cause-graph.mjs
+          698536bd782732a3629779bd45ca9643e0c9db80ecac4ad15d291f87c54a4e67  .github/scripts/workbench-a23-cause-scope.json
+          8d605afb52c5738292308eb082f4c5ca9ab36137a1efe83ea6649d0a27995705  .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          9ddee503db89b9bf0fcf1f40e401f7a8b7b6a313b65ad1b5259156fa9208fa3d  .github/scripts/workbench-a23-aggregate-parser-controls.mjs
+          faefe52f6961c748e72dc31944badd0c4b65155546b28675bf43e7ddeb284fbe  .github/scripts/workbench-a23-suite-inventory-controls.mjs
+          b212654a0d07e80dbf9fdf2642e1fea8fcbae50300e295c2408178e9ea2491b3  .github/scripts/workbench-a23-provider-selection-controls.mjs
+          QA_SHA256
+          node --check .github/scripts/workbench-a23-cause-controller.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-a23-cause-graph.mjs
+          node --check .github/scripts/workbench-a23-manifest-runtime-report.mjs
+          node --check .github/scripts/workbench-a23-aggregate-parser-controls.mjs
+          node --check .github/scripts/workbench-a23-suite-inventory-controls.mjs
+          node --check .github/scripts/workbench-a23-provider-selection-controls.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+          node .github/scripts/workbench-a23-cause-controller.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Exact corrected HomeCLI engine then stock aggregate, ordinary provider fixtures and prior consumers
+        run: node .github/scripts/workbench-a23-cause-controller.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a23-homecli-d263-aggregate-r2-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/ac23-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +214,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
