@@ -704,3 +704,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 - B11 `app/src/editor/extensions/wiki-link.doc-activation.test.ts`：紧凑任务链接走当前授权条目的真实节点状态和激活见证，完整编辑器保持原解析。
 - B11 `app/src/lib/host-features.ts`、`app/src/editor/extensions/wiki-link.ts`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`：任务紧凑文档实例持有独立授权解析，保留原始目标及精确扩展名。加载与失败不冒充缺页，重名显示获准候选，通用编辑器保持原流程。
+
+## A14：按编辑器实际配置加载本地校验引擎
+
+- 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。
+- 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。

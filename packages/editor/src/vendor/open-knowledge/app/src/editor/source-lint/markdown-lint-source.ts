@@ -4,8 +4,8 @@ import type {
   LintDiagnostic,
   LinterConfig,
   LintPosition,
-} from '@inkeep/open-knowledge-core/markdown/lint';
-import { lintDocument } from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
+import { lintDocument } from '@inkeep/open-knowledge-core/markdown/lint/editor';
 
 export function createMarkdownLintExtension(config: LinterConfig, docName?: string): Extension {
   if (!config.enabled) return [];
