@@ -381,6 +381,105 @@ function installMailObservationSocket() {
   restoreMailObservationVisibility = () => visibility.mockRestore();
 }
 
+it("A21 前台邮件拥有三种搜索快捷键、弹窗优先且离开后不抢全局", async () => {
+  installMailObservationSocket();
+  const mail = await mount({ keepMailMounted: true });
+  const workspace = () => container.querySelector<HTMLElement>('[data-testid="mail-workspace"]')!;
+  const trigger = () => workspace().querySelector<HTMLButtonElement>('button[aria-label="搜索邮件"]')!;
+  const searchDialog = () => container.querySelector(".hu-mail-search")?.closest<HTMLDialogElement>("dialog") ?? null;
+  const press = async (target: Element, options: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...options });
+    await act(() => {
+      target.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+  const closeSearch = async () => {
+    const dialog = searchDialog()!;
+    expect(dialog.open).toBe(true);
+    await act(() => {
+      dialog.dispatchEvent(new Event("cancel", { bubbles: true, cancelable: true }));
+    });
+    await waitFor(() => expect(dialog.open).toBe(false));
+    await waitFor(() => expect(searchDialog()).toBeNull());
+  };
+  const keys: KeyboardEventInit[] = [
+    { key: "/" },
+    { key: "F", ctrlKey: true, shiftKey: true },
+    { key: "k", metaKey: true },
+  ];
+  expect(await press(trigger(), { key: "/", repeat: true })).toBe(true);
+  expect(searchDialog()).toBeNull();
+  for (const key of keys) {
+    expect(await press(trigger(), key)).toBe(true);
+    await waitFor(() => expect(searchDialog()?.open).toBe(true));
+    const input = searchDialog()!.querySelector("input")!;
+    expect(await press(input, { key: "/" })).toBe(false);
+    expect(await press(input, { key: "F", ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(await press(trigger(), { key: "/", repeat: true })).toBe(false);
+    expect(container.querySelectorAll("dialog[open]")).toHaveLength(1);
+    await closeSearch();
+  }
+  const focusedTrigger = trigger();
+  await mail.render(false);
+  expect(focusedTrigger.isConnected).toBe(true);
+  expect(await press(focusedTrigger, { key: "/" })).toBe(false);
+  expect(await press(focusedTrigger, { key: "k", ctrlKey: true })).toBe(false);
+  expect(searchDialog()).toBeNull();
+  await mail.render(true);
+  expect(await press(trigger(), { key: "/" })).toBe(true);
+  await waitFor(() => expect(searchDialog()?.open).toBe(true));
+  expect(mail.draftWrites).toHaveLength(0);
+  expect(mail.submits).toHaveLength(0);
+});
+
+it("A21 备用搜索键不抢输入、IME、原生查找、其它顶层对话或全局搜索", async () => {
+  installMailObservationSocket();
+  await mount();
+  const workspace = container.querySelector<HTMLElement>('[data-testid="mail-workspace"]')!;
+  const trigger = workspace.querySelector<HTMLButtonElement>('button[aria-label="搜索邮件"]')!;
+  const input = document.createElement("input");
+  const editor = document.createElement("div");
+  editor.setAttribute("contenteditable", "true");
+  workspace.append(input, editor);
+  const press = async (target: Element, options: KeyboardEventInit) => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...options });
+    await act(() => {
+      target.dispatchEvent(event);
+    });
+    expect(event.defaultPrevented).toBe(false);
+    expect(container.querySelector(".hu-mail-search")).toBeNull();
+  };
+  const externalDialog = document.createElement("dialog");
+  const palette = document.createElement("div");
+  palette.dataset.testid = "command-palette";
+  try {
+    for (const target of [input, editor]) {
+      await press(target, { key: "/" });
+      await press(target, { key: "F", ctrlKey: true, shiftKey: true });
+    }
+    await press(editor, { key: "k", ctrlKey: true });
+    await press(trigger, { key: "/", isComposing: true });
+    await press(trigger, { key: "F", ctrlKey: true, shiftKey: true, keyCode: 229 });
+    await press(trigger, { key: "f", ctrlKey: true });
+    await press(trigger, { key: "F", metaKey: true, shiftKey: true });
+    await press(trigger, { key: "/", altKey: true });
+    document.body.append(externalDialog);
+    externalDialog.showModal();
+    await press(trigger, { key: "/" });
+    await press(trigger, { key: "k", ctrlKey: true });
+    externalDialog.close();
+    document.body.append(palette);
+    await press(trigger, { key: "/" });
+    await press(trigger, { key: "F", ctrlKey: true, shiftKey: true });
+  } finally {
+    input.remove();
+    editor.remove();
+    externalDialog.remove();
+    palette.remove();
+  }
+});
+
 it("A21 健康事件流下打开实际邮件搜索六十秒无账号轮询或全工作区时钟渲染，新信事件才读真实结果", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
   installMailObservationSocket();

@@ -1,8 +1,17 @@
-import { DialogPresence, Banner, controlMotion, Dialog, EmptyState, PageLayout, SlideDrawer } from "@huhu/ui";
+import {
+  DialogPresence,
+  Banner,
+  controlMotion,
+  Dialog,
+  EmptyState,
+  PageLayout,
+  SlideDrawer,
+  useCrossfadePaneActive,
+} from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { host } from "@huhu/workbench";
+import { host, ModuleReadsActive } from "@huhu/workbench";
 import { ChevronRight, Folder, Mail, Plus, Search } from "lucide-react";
-import { type CSSProperties } from "react";
+import { type CSSProperties, useContext } from "react";
 import { mailPreset } from "../shared/presets.js";
 import { MailAccountDialog } from "./MailAccountDialog.js";
 import { MailAccountNameDialog } from "./MailAccountNameDialog.js";
@@ -17,6 +26,7 @@ import { MailTime } from "./MailPresentation.js";
 import { deliveryLabels, MailOutbox } from "./MailOutbox.js";
 import { MailPaneSeparator } from "./MailPaneSeparator.js";
 import { MailSearch } from "./MailSearch.js";
+import { mailSearchShortcut } from "./mail-search-shortcut.js";
 import { MailSyncSettings } from "./MailSyncSettings.js";
 import { MailSubsetSettings } from "./MailSubsetSettings.js";
 import { MailReadRevision } from "./mail-observation.js";
@@ -25,6 +35,8 @@ import { Mailbox } from "./MailModuleMailbox.js";
 import { accountTitle, canRefreshAccount, accountStatus } from "./mail-module-model.js";
 
 export function MailModuleWorkspaceView({ model }: { model: MailModuleViewModel }) {
+  const paneActive = useCrossfadePaneActive();
+  const moduleActive = useContext(ModuleReadsActive);
   const {
     access,
     account,
@@ -314,19 +326,16 @@ export function MailModuleWorkspaceView({ model }: { model: MailModuleViewModel 
         } as CSSProperties
       }
       onKeyDown={(event) => {
-        if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
-        const inDialog = event.target instanceof Element && !!event.target.closest("dialog");
-        const searchKey =
-          (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k";
-        if (searchKey && searchOpen) event.preventDefault();
-        else if (
-          searchKey &&
-          !inDialog &&
-          !(event.target instanceof Element && event.target.closest("[contenteditable]"))
-        ) {
-          event.preventDefault();
-          openSearch();
-        }
+        if (event.defaultPrevented) return;
+        const action = mailSearchShortcut(
+          event.nativeEvent,
+          event.currentTarget,
+          paneActive && moduleActive,
+          searchOpen,
+        );
+        if (!action) return;
+        event.preventDefault();
+        if (action === "open") openSearch();
       }}
     >
       <PageLayout
