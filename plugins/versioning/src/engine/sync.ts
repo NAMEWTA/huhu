@@ -12,6 +12,7 @@ import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.
 import type { ScopeSendJournal } from "./sync-scope-journal.js";
 import type { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
+import { SyncMergeCandidate } from "./sync-merge-candidate.js";
 import { loadSession } from "./conflicts/session.js";
 import { GitRunner, gitCancelled, type GitResult } from "./git.js";
 import { allowToolPath, assertToolPath, VaultGit } from "./repo.js";
@@ -92,6 +93,7 @@ export class VaultSync {
   private readonly transport: SyncTransport;
   private _status: { name: SyncStatusName; detail: string } = { name: "idle", detail: "" };
   private readonly cf: SyncConflicts;
+  private readonly mergeCandidate: SyncMergeCandidate;
   private readonly safeGit: SafeGit;
   private readonly content: SyncContent;
   private readonly configStore: SyncConfigStore;
@@ -154,6 +156,15 @@ export class VaultSync {
         if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
         await this.assertCandidateWorktree(tree, localParent);
       },
+    });
+    this.mergeCandidate = new SyncMergeCandidate({
+      git: this.git,
+      safeGit: this.safeGit,
+      content: this.content,
+      cf: this.cf,
+      identity: this.identity,
+      candidateValidation: this.candidateValidation,
+      head: (ref) => this.head(ref),
     });
     this.explicitScope = new ExplicitScopeSync<NetworkAuth>({
       root,
@@ -674,176 +685,32 @@ export class VaultSync {
     }
   }
 
-  private async verifyMergedSafe(
+  private verifyMergedSafe(
     tree: string,
     expected: ReturnType<typeof safeTree>,
     ours: ReturnType<typeof safeTree>,
   ): Promise<void> {
-    if (differentSafePaths(expected, safeTree(await gitTree(this.git, tree))).length)
-      throw errors.invalidInput("合并结果改变了保险箱整代，已保留两侧资料");
-    if (differentSafePaths(ours, expected).length) {
-      if (!expected.size || !(await this.safeGit.matches(ours, this.safeGit.capture())))
-        throw errors.invalidInput("拉取会覆盖或移除本地保险箱资料，请先处理本地改动");
-      await this.safeGit.verifyCheckout(tree, [...expected.keys()]);
-    }
+    return this.mergeCandidate.verifyMergedSafe(tree, expected, ours);
   }
 
   private validateCandidate(tree: Awaited<ReturnType<typeof gitTree>>) {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    const files = [...tree].flatMap(([path, { mode, oid }]) =>
-      (mode === "100644" || mode === "100755") && validator.matches(path)
-        ? [{ path, read: () => this.git.runBuffer(["cat-file", "blob", oid]) }]
-        : [],
-    );
-    return validator.validate(files);
+    return this.mergeCandidate.validateCandidate(tree);
   }
 
-  private async assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    if (localHead) {
-      const { stdout } = await this.git.run(["diff", "--name-only", "--no-renames", "-z", localHead, tree, "--"]);
-      if (!stdout.split("\0").some(validator.matches)) return;
-    }
-    if ((await this.content.changedPaths()).some(validator.matches))
-      throw errors.invalidInput("本地任务图有尚未提交的改动，请保存 Git 版本后重试同步");
+  private assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
+    return this.mergeCandidate.assertCandidateWorktree(tree, localHead);
   }
 
   private withCandidateWrite<T>(write: () => Promise<T>): Promise<T> {
     return this.candidateValidation ? this.candidateValidation.withWrite(write) : write();
   }
 
-  private async verifyIncomingCandidate(
-    tree: string,
-    localHead: string | null,
-    remoteHead: string,
-    remoteRef: string,
-    base: string | null,
-  ): Promise<void> {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    const candidate = await gitTree(this.git, tree);
-    const issue = await this.validateCandidate(candidate);
-    if (!issue) return;
-    if (!localHead) throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: issue.paths } });
-    const [parent, local, remote] = await Promise.all([
-      gitTree(this.git, base),
-      gitTree(this.git, localHead),
-      gitTree(this.git, remoteHead),
-    ]);
-    // Include removed task files so an orphan can be resolved by restoring its prerequisite.
-    const removed = [...parent.keys()].filter(
-      (path) => !candidate.has(path) && (local.has(path) || remote.has(path)) && validator.matches(path),
-    );
-    const paths = [...new Set([...issue.paths, ...removed])];
-    const files = paths.map((path) => ({
-      path,
-      base: parent.get(path) ?? null,
-      ours: local.get(path) ?? null,
-      theirs: remote.get(path) ?? null,
-      wholeReason: issue.reason,
-    }));
-    const session = await this.cf.record(localHead, remoteHead, remoteRef, files);
-    throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: paths, sessionId: session.id } });
-  }
-
-  private async mergeRemote(
+  private mergeRemote(
     remoteRef: string,
     remoteHead: string,
     policy: KnowledgeSyncPolicy | undefined,
   ): Promise<boolean> {
-    const localHead = await this.head();
-    if (
-      localHead &&
-      (await this.git.run(["merge-base", "--is-ancestor", remoteHead, localHead], { okCodes: [1] })).code === 0
-    )
-      return false;
-    const base = localHead
-      ? (await this.git.run(["merge-base", localHead, remoteHead], { okCodes: [1] })).stdout.trim() || null
-      : null;
-    await this.content.verifyIncomingKnowledge(remoteHead, base, policy);
-    const ours = safeTree(await gitTree(this.git, localHead));
-    const theirs = safeTree(await gitTree(this.git, remoteHead));
-    const changed = differentSafePaths(ours, theirs);
-    const fastForward =
-      !localHead ||
-      (await this.git.run(["merge-base", "--is-ancestor", localHead, remoteHead], { okCodes: [1] })).code === 0;
-    const safeFastForward = changed.length > 0 && fastForward;
-    let verifiedTree: string | undefined;
-    if (safeFastForward) {
-      await this.safeGit.validate(theirs);
-      await this.verifyMergedSafe(remoteHead, theirs, ours);
-    } else if (localHead) {
-      const expected = await this.safeGit.mergeGeneration(localHead, remoteHead, ours, theirs);
-      if (!expected) {
-        const sess = await this.cf.record(
-          localHead,
-          remoteHead,
-          remoteRef,
-          changed.map((file) => ({
-            path: file,
-            base: null,
-            ours: ours.get(file) ?? null,
-            theirs: theirs.get(file) ?? null,
-          })),
-          true,
-        );
-        throw new HuhuError("GIT_CONFLICT", "保险箱整代发生分歧，已保留本地和远端版本", {
-          details: { files: changed, sessionId: sess.id },
-        });
-      }
-      if (changed.length) await this.safeGit.validate(expected);
-      const merge = await this.cf.detect(localHead, remoteHead, remoteRef);
-      if (merge && "conflict" in merge) {
-        const sess = merge.conflict;
-        const files = sess.files.map((f) => f.path);
-        throw new HuhuError("GIT_CONFLICT", `同步冲突：${files.join("、")}`, {
-          details: { files, sessionId: sess.id },
-        });
-      }
-      if (merge) {
-        await this.verifyMergedSafe(merge.tree, expected, ours);
-        await this.content.verifyIncomingKnowledge(merge.tree, localHead, policy);
-        if (changed.length || ((policy || this.candidateValidation) && !fastForward)) verifiedTree = merge.tree;
-      } else if (ours.size || theirs.size || ((policy || this.candidateValidation) && !fastForward))
-        throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
-    }
-    await this.verifyIncomingCandidate(verifiedTree ?? remoteHead, localHead, remoteHead, remoteRef, base);
-    await this.assertCandidateWorktree(verifiedTree ?? remoteHead, localHead);
-    if ((await this.head()) !== localHead || (await this.head("MERGE_HEAD")))
-      throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
-    policy?.assertCurrent();
-    if (localHead && verifiedTree) {
-      await this.cf.mergeVerifiedTree(localHead, remoteHead, verifiedTree);
-      return true;
-    }
-    try {
-      await this.git.run([
-        "-c",
-        `user.name=${this.identity.name}`,
-        "-c",
-        `user.email=${this.identity.email}`,
-        "merge",
-        "--no-edit",
-        "--no-overwrite-ignore",
-        ...(fastForward ? ["--ff-only"] : []),
-        remoteHead,
-      ]);
-      return true;
-    } catch {
-      const files = (
-        await this.git.run(["diff", "--name-only", "--diff-filter=U", "-z"]).catch(() => ({ stdout: "" }))
-      ).stdout
-        .split("\0")
-        .filter(Boolean);
-      await this.git.run(["merge", "--abort"]).catch(() => undefined);
-      if (!files.length)
-        throw new HuhuError("INTERNAL", "无法合并远端变更：本地有未提交且会被覆盖的文件，请先处理这些文件", {
-          retryable: false,
-        });
-      throw new HuhuError("GIT_CONFLICT", `同步冲突：${files.join("、")}`, { details: { files } });
-    }
+    return this.mergeCandidate.mergeRemote(remoteRef, remoteHead, policy);
   }
 
   /** 同步一次：follow = 只拉取；full = 拉取后推送。冲突 → 回退合并、状态 conflict，抛 GIT_CONFLICT（附冲突文件）。 */
