@@ -3,13 +3,13 @@ import { Trans } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Button } from '../../components/ui/button.tsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover.tsx';
 import { ViewInSourceBubbleButton } from '../bubble-menu/ViewInSourceBubbleButton.tsx';
 import { OPT_OUT_ATTR } from '../clipboard/index.ts';
-import { PropPanel } from '../components/PropPanel.tsx';
+import { useNodePropertyPanel } from '../components/NodePropertyPanel';
 import { getDescriptor } from '../registry/index.ts';
 import { attrsWithChangedProp, getElementJsxAttrs, stableHash } from './JsxComponentView.tsx';
 import { resolveJsxActionTarget } from './jsx-node-action.ts';
@@ -41,7 +41,8 @@ function RegisteredInlineView({
 }: NodeViewProps & { name: string }) {
   const descriptor = getDescriptor(name);
   const { Component } = descriptor;
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const { open: popoverOpen, radixOpen, triggerCapture, setOpen: setPopoverOpen, Panel: PropPanel } =
+    useNodePropertyPanel(editor, node, getPos, descriptor.name);
   const wasSelected = useRef(false);
 
   const { props: primitiveProps, error: propsError } = prepareJsxProps(
@@ -107,9 +108,9 @@ function RegisteredInlineView({
       contentEditable={false}
       className={selected ? 'jsx-inline-selected' : undefined}
     >
-      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+      <Popover open={popoverOpen} onOpenChange={(open) => setPopoverOpen(radixOpen(open))}>
         <PopoverTrigger asChild>
-          <span data-jsx-inline-widget="">
+          <span {...triggerCapture} data-jsx-inline-widget="">
             <ErrorBoundary
               resetKeys={[resetKey]}
               onError={(error, info) => {

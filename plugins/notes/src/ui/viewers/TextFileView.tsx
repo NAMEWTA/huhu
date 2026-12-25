@@ -72,21 +72,36 @@ export function TextFileView({
   );
 }
 
+/** The trusted root-tree skill viewer has already checked supported text
+ * and local creation provenance. Reuse this exact editor/exit lifecycle
+ * without generic encoding, external-open or resource affordances. */
+export function AgentsOwnedTextEditor({ path, readOnly }: { path: string; readOnly: boolean }) {
+  return (
+    <TextEditorBody
+      path={path}
+      language={path.toLowerCase().endsWith(".json") ? "json" : "text"}
+      ownedSource={{ readOnly }}
+    />
+  );
+}
+
 function TextEditorBody({
   path,
   language,
   toolbarLead,
   sidecar,
+  ownedSource,
 }: {
   path: string;
   language: "text" | "json";
   toolbarLead?: ReactNode | undefined;
   sidecar?: ((text: string) => ReactNode) | undefined;
+  ownedSource?: { readOnly: boolean };
 }) {
   const { zone } = useWorkbenchTimeZone();
   const settings = useCapability<{ editor: { autosave: boolean } }>("settings.get", {});
   const autosave = settings.data?.editor.autosave !== false;
-  const { session, snap } = useDocumentSession(path, autosave);
+  const { session, snap } = useDocumentSession(path, autosave, ownedSource ? "agents" : "note");
   const editor = useRef<PlainTextEditorHandle>(null);
   const [note, setNote] = useState<string | null>(null);
   const [diffOf, setDiffOf] = useState<string | null>(null);
@@ -101,7 +116,8 @@ function TextEditorBody({
   const eol = lineSeparatorFor(detectPlainFormat(text).eol);
   const vaultReadOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly !== false;
   const encodingError = snap.flushError === unsupportedEncoding;
-  const readOnly = vaultReadOnly || !eol.editable || encodingError;
+  const sourceReadOnly = ownedSource?.readOnly === true;
+  const readOnly = vaultReadOnly || sourceReadOnly || !eol.editable || encodingError;
   const [verifying, setVerifying] = useState(false);
   const canSave = loaded && !readOnly && !snap.writeUnconfirmed && state === "dirty";
   const verify = async () => {
@@ -133,6 +149,7 @@ function TextEditorBody({
     if (
       !session ||
       vaultReadOnly ||
+      sourceReadOnly ||
       encodingError ||
       snap.writeUnconfirmed ||
       state !== "saved" ||
@@ -159,22 +176,26 @@ function TextEditorBody({
         if (!event.nativeEvent.isComposing && event.keyCode !== 229) void save();
       }}
     >
-      {encodingError ? <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} /> : null}
-      <FileToolbar path={path}>
-        {toolbarLead}
-        {language === "json" ? (
-          <Button
-            icon={Braces}
-            title={v.formatHint}
-            aria-label={v.format}
-            data-testid="file-format-json"
-            disabled={!loaded || readOnly || diag?.ok === false}
-            onClick={format}
-          >
-            <span className="notes-file-action-label">{v.format}</span>
-          </Button>
-        ) : null}
-      </FileToolbar>
+      {encodingError && !ownedSource ? (
+        <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
+      ) : null}
+      {ownedSource ? null : (
+        <FileToolbar path={path}>
+          {toolbarLead}
+          {language === "json" ? (
+            <Button
+              icon={Braces}
+              title={v.formatHint}
+              aria-label={v.format}
+              data-testid="file-format-json"
+              disabled={!loaded || readOnly || diag?.ok === false}
+              onClick={format}
+            >
+              <span className="notes-file-action-label">{v.format}</span>
+            </Button>
+          ) : null}
+        </FileToolbar>
+      )}
       {(state === "conflict" || snap.writeUnconfirmed) && session ? (
         <Banner
           data-testid="note-save-conflict"
@@ -250,7 +271,7 @@ function TextEditorBody({
             before={presentedDiff}
             after={session?.currentText() ?? ""}
             path={path}
-            writeClipboard={host()?.copyText}
+            writeClipboard={ownedSource ? undefined : host()?.copyText}
           />
         </Dialog>
       ) : null}
@@ -278,7 +299,7 @@ function TextEditorBody({
           tone="warning"
           data-testid="file-readonly-note"
           action={
-            !vaultReadOnly && !snap.writeUnconfirmed && state === "saved" ? (
+            !vaultReadOnly && !sourceReadOnly && !snap.writeUnconfirmed && state === "saved" ? (
               <>
                 <Button onClick={() => normalize("\n")}>统一为 LF</Button>
                 <Button onClick={() => normalize("\r\n")}>统一为 CRLF</Button>
@@ -287,7 +308,7 @@ function TextEditorBody({
           }
         >
           {v.mixedEol}
-          {!vaultReadOnly && autosave && "统一换行后将自动保存。"}
+          {!vaultReadOnly && !sourceReadOnly && autosave && "统一换行后将自动保存。"}
         </Banner>
       )}
       {diag ? (
@@ -337,7 +358,7 @@ function TextEditorBody({
                   : v.dirty}
         </span>
         <span className="hu-flex-fill" />
-        {!autosave ? (
+        {!autosave || ownedSource ? (
           <Button variant="primary" icon={Save} disabled={!canSave} data-testid="note-save" onClick={() => void save()}>
             {v.save}
           </Button>

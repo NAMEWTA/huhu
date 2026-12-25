@@ -51,7 +51,7 @@ import { DescriptorPlaceholder } from '../components/DescriptorPlaceholder.tsx';
 import { isLiveBoardSrc } from '../components/ExcalidrawEmbed.tsx';
 import { JsxComponentHostProvider } from '../components/jsx-host-context.tsx';
 import { MermaidLightbox } from '../components/Mermaid';
-import { PropPanel } from '../components/PropPanel.tsx';
+import { useNodePropertyPanel } from '../components/NodePropertyPanel';
 import { getWrapperBridgeId } from '../extensions/selection-state-plugin.ts';
 import { useBlockSelection } from '../hooks/use-block-selection.ts';
 import { markUserTyping } from '../observers.ts';
@@ -185,7 +185,8 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
   const { t } = useLingui();
   const descriptor = getDescriptor(node.attrs.componentName as string);
   const [renderError, setRenderError] = useState<Error | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const { open: popoverOpen, radixOpen, triggerCapture, setOpen: setPopoverOpen, Panel: PropPanel } =
+    useNodePropertyPanel(editor, node, getPos, descriptor.name);
   const panelInteractedOutside = useRef(false);
   const wasSelected = useRef(false);
 
@@ -637,7 +638,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
   };
 
   return (
-    <Popover open={popoverOpen} onOpenChange={handleOpenChange}>
+    <Popover open={popoverOpen} onOpenChange={(open) => handleOpenChange(radixOpen(open))}>
       <NodeViewWrapper
         className={JSX_WRAPPER_CLASS}
         {...jsxWrapperDataAttributes(descriptor, currentProps)}
@@ -909,6 +910,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
               <button
                 type="button"
                 className="jsx-chrome-btn"
+                {...triggerCapture}
                 data-jsx-gear=""
                 aria-label={t`${settingsDescriptorLabel} properties`}
               >

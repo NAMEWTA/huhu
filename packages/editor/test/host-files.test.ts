@@ -303,3 +303,39 @@ test.each([
     }
   },
 );
+
+test("受控技能 Markdown 只在树列举为受保护文件，不登记为页面或通用文档", async () => {
+  const stop = registerHostRoutes(
+    filesRoutes({
+      ...deps,
+      list: async () =>
+        ({
+          entries: [
+            {
+              name: "SKILL.md",
+              path: ".agents/custom/SKILL.md",
+              kind: "file",
+              protected: "agents",
+              agentsAccess: "text",
+            },
+          ],
+        }) as Awaited<ReturnType<FilesRouteDeps["list"]>>,
+      listDocumentPaths: async () => [{ name: "ordinary.md", path: "ordinary.md", kind: "file" }],
+    }),
+  );
+  try {
+    const listing = await get("/api/documents?showAll=true&dir=.agents%2Fcustom");
+    expect(listing.documents).toEqual([
+      expect.objectContaining({
+        kind: "file",
+        path: ".agents/custom/SKILL.md",
+        assetExt: ".md",
+        protected: "agents",
+      }),
+    ]);
+    expect((await get("/api/pages")).pages).toMatchObject([{ docName: "ordinary" }]);
+    expect((await get("/api/documents")).documents).toMatchObject([{ kind: "document", docName: "ordinary" }]);
+  } finally {
+    stop();
+  }
+});

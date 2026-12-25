@@ -284,3 +284,37 @@ test("B07 固定200行规则一份编译结果用于10000授权条目树计数�
   ]);
   expect(folderFileCounts(count, loaded, predicate, null)("out")).toBe("1");
 });
+
+test("受控根技能目录只接受当前树标记，未列子树显示下限而非全库计数", async () => {
+  const { engine, calls } = fakeEngine({
+    "vault.list": () => ({
+      entries: [
+        { name: ".agents", path: ".agents", kind: "dir", protected: "agents", agentsAccess: "directory" },
+        { name: ".git", path: ".git", kind: "dir", protected: "git" },
+        { name: ".config", path: ".config", kind: "dir" },
+      ],
+    }),
+    "notes.list": () => [{ path: "ordinary.md" }],
+  });
+  const deps = createFilesDeps(opts(engine));
+  expect((await deps.list("")).entries).toEqual([
+    { name: ".agents", path: ".agents", kind: "dir", protected: "agents", agentsAccess: "directory" },
+  ]);
+  expect(calls[0]).toMatchObject({ cap: "vault.list", input: { purpose: "workbench-files", includeProtected: false } });
+  expect(await deps.listDocumentPaths()).toEqual([{ name: "ordinary.md", path: "ordinary.md", kind: "file" }]);
+  const loaded: Map<string, ListedDirState> = new Map([
+    [
+      ".agents",
+      {
+        entries: [
+          { path: ".agents/custom", kind: "dir", agentsAccess: "directory" },
+          { path: ".agents/README.md", kind: "file", agentsAccess: "text" },
+        ],
+        truncated: false,
+      },
+    ],
+  ]);
+  const counts = folderFileCounts(new Map(), loaded, showAllDisplayEntries, null);
+  expect(counts(".agents")).toBe("1+");
+  expect(counts(".agents/custom")).toBe("0+");
+});

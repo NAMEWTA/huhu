@@ -172,3 +172,42 @@ describe("vault.list 的目录列举（A01 / A05 / A09 / A10）", () => {
     expect(listDir(v, "").entries).toEqual([]);
   });
 });
+
+test("工作台受控文件用途只显示根技能目录，保留保护分类和未展开计数", () => {
+  const v = tmp();
+  put(v, "ordinary.md");
+  put(v, ".agents/custom/SKILL.md", "合成用户技能文本");
+  put(v, ".agents/custom/notes.txt");
+  put(v, ".agents/custom/image.bin");
+  put(v, ".agents/custom/.huhu/fixture.txt");
+  mkdirSync(path.join(v, ".agents", "empty"));
+  const first = listDir(v, "", { workbenchAgents: true, limit: 1 } as Parameters<typeof listDir>[2]);
+  expect(first.entries).toEqual([
+    expect.objectContaining({ path: ".agents", kind: "dir", protected: "agents", agentsAccess: "directory" }),
+  ]);
+  expect(first.total).toBeUndefined();
+  const second = listDir(v, "", { workbenchAgents: true, limit: 1, cursor: first.nextCursor } as Parameters<
+    typeof listDir
+  >[2]);
+  expect(second.entries).toEqual([expect.objectContaining({ path: "ordinary.md", kind: "file" })]);
+  expect(second.counts).toEqual({ files: 1, dirs: 1 });
+  expect(listDir(v, "").entries.map((entry) => entry.path)).toEqual(["ordinary.md"]);
+  expect(() => listDir(v, ".agents/custom")).toThrow();
+  const page = listDir(v, ".agents/custom", { workbenchAgents: true, limit: 2 } as Parameters<typeof listDir>[2]);
+  expect(page.entries.map((entry) => entry.path)).toEqual([".agents/custom/SKILL.md", ".agents/custom/image.bin"]);
+  expect(page.entries).toMatchObject([
+    { protected: "agents", agentsAccess: "text" },
+    { protected: "agents", agentsAccess: "metadata" },
+  ]);
+  expect(page.nextCursor).toBeDefined();
+  const end = listDir(v, ".agents/custom", { workbenchAgents: true, limit: 2, cursor: page.nextCursor } as Parameters<
+    typeof listDir
+  >[2]);
+  expect(end.entries).toMatchObject([{ path: ".agents/custom/notes.txt", protected: "agents", agentsAccess: "text" }]);
+  expect(end.counts).toEqual({ dirs: 0, files: 3 });
+  expect(listDir(v, ".agents/empty", { workbenchAgents: true } as Parameters<typeof listDir>[2])).toEqual({
+    entries: [],
+    total: 0,
+    counts: { files: 0, dirs: 0 },
+  });
+});

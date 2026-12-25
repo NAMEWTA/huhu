@@ -1,5 +1,5 @@
 import { DisplayRulePreferences, noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
-import { copyText, useWorkbenchFeedback } from "@huhu/ui";
+import { copyText, Dialog, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import {
   host,
@@ -27,7 +27,7 @@ import {
   removeDisplayLine,
   showAllDisplayEntries,
 } from "./displayRules.js";
-import { checkedTreePaths, treePathText } from "./tree-path-actions.js";
+import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
 import { r } from "./i18n.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
@@ -42,6 +42,7 @@ export interface ResourceTreeProps {
   selected: string | null;
   selectedFolder?: string | null | undefined;
   onOpenFile(path: string, restricted?: boolean): void;
+  onOpenAgentsFile?(path: string): void;
   onOpenFolder(path: string): void;
   /** A08：移动 / 重命名 / 复制 / 删除之前，先把打开着的相关文档落盘；false = 失败，操作取消。 */
   beforeMutate(paths: string[]): Promise<boolean>;
@@ -117,6 +118,9 @@ export function ResourceTree(p: ResourceTreeProps) {
   const [managing, setManaging] = useState(false);
   const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
+  const loadedRef = useRef(loaded);
+  loadedRef.current = loaded;
+  const openSequence = useRef(0);
   useEffect(() => {
     if (!ruleLines.length) {
       setManaging(false);
@@ -157,7 +161,18 @@ export function ResourceTree(p: ResourceTreeProps) {
 
   // 外部 / 内部写入都会发 entity.changed / vault.dirChanged：树重新列举
   useEngineEvents((e) => {
-    if (e.type === "entity.changed" || e.type === "vault.dirChanged" || e.type === "vault.fileChanged") {
+    if (e.type === "engine.closing") {
+      pathEpoch.current++;
+      setLoaded(new Map());
+      return;
+    }
+    if (
+      e.type === "entity.changed" ||
+      e.type === "vault.dirChanged" ||
+      e.type === "vault.fileChanged" ||
+      e.type === "knowledge.policyChanged" ||
+      e.type === "plugin.stateChanged"
+    ) {
       pathEpoch.current++;
       setLoaded(new Map());
       setToken((t) => t + 1);
@@ -188,6 +203,17 @@ export function ResourceTree(p: ResourceTreeProps) {
   const native = host();
   const hostPathActions = {
     copyFull: native != null,
+    canCopyRestrictedPath: (path: string) => {
+      if (!pathLifetime.current || !readableRef.current) return false;
+      const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+      const entry = loadedRef.current.get(parent)?.entries.find((item) => item.path === path);
+      return (
+        !!entry &&
+        isAgentsCopyMarker(entry) &&
+        (showRef.current || !hiddenRef.current(path, entry.kind)) &&
+        (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
+      );
+    },
     revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
     copy: async (paths: readonly string[], kind: "full" | "relative") => {
       const life = pathLifetime.current,
@@ -203,9 +229,7 @@ export function ResourceTree(p: ResourceTreeProps) {
         (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
         (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
       try {
-        // Finish validation of the entire selection before beginning even one clipboard operation.
-        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current });
-        const count = selected.length;
+        if (!paths.length || !current()) throw new Error("选区已失效。");
         let local: { root: string; platform: string } | undefined;
         if (kind === "full") {
           if (!native) throw new Error("当前宿主不能提供完整路径。");
@@ -217,6 +241,10 @@ export function ResourceTree(p: ResourceTreeProps) {
           if (!state.path || !current()) throw new Error("原 Vault 已切换。");
           local = { root: location.root, platform: info.platform };
         }
+        // With the native root resolved, make the authoritative selected
+        // parents check the last asynchronous read before clipboard write.
+        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current, allowAgentsCopy: true });
+        const count = selected.length;
         const text = treePathText(selected, kind, local);
         if (!current()) throw new Error("原 Vault 已切换。");
         const result = await copyText(
@@ -334,10 +362,168 @@ export function ResourceTree(p: ResourceTreeProps) {
     [writeHidden, feedback],
   );
   const onOpen = useCallback(
-    (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) =>
-      t.kind === "folder" ? cb.current.onOpenFolder(t.path) : cb.current.onOpenFile(t.path, t.restricted),
-    [],
+    (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => {
+      const serial = ++openSequence.current;
+      if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
+      const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
+      const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
+      if (
+        !t.restricted ||
+        (listed?.agentsAccess !== "text" && listed?.agentsAccess !== "metadata") ||
+        !cb.current.onOpenAgentsFile
+      )
+        return cb.current.onOpenFile(t.path, t.restricted);
+      // Only a currently authorized ordinary skill file row opened by this real tree gets
+      // the special viewer. Never infer a readable file from a path string.
+      const lifetime = pathLifetime.current;
+      const epoch = pathEpoch.current;
+      const current = () =>
+        !!lifetime &&
+        pathLifetime.current === lifetime &&
+        pathEpoch.current === epoch &&
+        openSequence.current === serial &&
+        readableRef.current;
+      void deps
+        .list(parent)
+        .then(({ entries }) => {
+          if (!current()) return;
+          const entry = entries.find((entry) => entry.path === t.path);
+          if (
+            (entry?.agentsAccess === "text" || entry?.agentsAccess === "metadata") &&
+            entry.kind === "file" &&
+            entry.protected === "agents" &&
+            !entry.linkOutside &&
+            !entry.linkCycle &&
+            (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
+            (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path))
+          ) {
+            cb.current.onOpenAgentsFile?.(entry.path);
+          } else feedback("当前技能文件不可用，请刷新目录。", "error");
+        })
+        .catch(() => {
+          if (current()) feedback("当前技能文件不可用，请刷新目录。", "error");
+        });
+    },
+    [deps, feedback],
   );
+
+  // An explicit desktop-only creation in a currently listed protected-tree
+  // directory. Arbitrary existing files never gain an editing entitlement.
+  const [newSkill, setNewSkill] = useState<{
+    kind: "text" | "skill";
+    folder: string;
+    name: string;
+    engine: typeof engine;
+  } | null>(null);
+  const [newSkillError, setNewSkillError] = useState<string | null>(null);
+  const [creatingSkill, setCreatingSkill] = useState(false);
+  const creationBusy = useRef(false);
+  useEffect(() => {
+    setNewSkill(null);
+    setCreatingSkill(false);
+    setNewSkillError(null);
+  }, [engine]);
+  const folder = p.selectedFolder?.replace(/\/+$/, "");
+  const folderParent = folder?.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : "";
+  const knownFolder =
+    folder &&
+    loaded.get(folderParent)?.entries.some((entry) => entry.path === folder && entry.agentsAccess === "directory");
+  const personalFolder =
+    folder &&
+    (folder === ".agents" ||
+      (folder.startsWith(".agents/") && folder.split("/")[1]?.normalize("NFKC").toLowerCase() !== "skills"));
+  const offerCreate =
+    !!knownFolder &&
+    !!personalFolder &&
+    engine.endpoint.host.kind === "desktop" &&
+    writeAllowedRef.current &&
+    !!p.onOpenAgentsFile;
+  const offerCreateSkill =
+    !!knownFolder &&
+    folder === ".agents/skills" &&
+    engine.endpoint.host.kind === "desktop" &&
+    writeAllowedRef.current &&
+    !!p.onOpenAgentsFile;
+  const submitSkill = async () => {
+    const draft = newSkill;
+    const life = pathLifetime.current;
+    if (
+      !draft ||
+      draft.engine !== engine ||
+      !life ||
+      creationBusy.current ||
+      !(draft.kind === "skill" ? offerCreateSkill : offerCreate) ||
+      folder !== draft.folder
+    )
+      return;
+    const name = draft.name.trim();
+    if (!name || /[\\/]/.test(name)) {
+      setNewSkillError(
+        draft.kind === "skill" ? "请输入一个全新的个人技能目录名，例如 自建" : "请输入一个文件名，例如 SKILL.md",
+      );
+      return;
+    }
+    const parent = draft.kind === "skill" ? `${draft.folder}/${name}` : draft.folder;
+    const path = draft.kind === "skill" ? `${parent}/SKILL.md` : `${parent}/${name}`;
+    creationBusy.current = true;
+    setCreatingSkill(true);
+    setNewSkillError(null);
+    let committed = false;
+    try {
+      const created = await engine.call<{ path: string; version: string }>(
+        draft.kind === "skill" ? "vault.agents.createSkill" : "vault.agents.createText",
+        { path },
+        { write: true },
+      );
+      if (pathLifetime.current !== life) return;
+      committed = created.path === path;
+      if (!committed) throw new Error("创建回执与请求不匹配");
+      setNewSkill(null);
+      setToken((token) => token + 1);
+      let listed = await deps.list(draft.folder);
+      if (draft.kind === "skill") {
+        if (pathLifetime.current !== life || cb.current.selectedFolder?.replace(/\/+$/, "") !== draft.folder) return;
+        const newFolder = listed.entries.find((entry) => entry.path === parent);
+        if (
+          newFolder?.protected !== "agents" ||
+          newFolder.kind !== "dir" ||
+          newFolder.agentsAccess !== "directory" ||
+          newFolder.linkOutside ||
+          newFolder.linkCycle ||
+          (!showRef.current && hiddenRef.current(parent, "dir"))
+        ) {
+          feedback("技能已创建；暂不能自动打开，请刷新该目录。", "error");
+          return;
+        }
+        listed = await deps.list(parent);
+      }
+      if (pathLifetime.current !== life || created.path !== path) return;
+      const entry = listed.entries.find((entry) => entry.path === path);
+      if (
+        entry?.protected === "agents" &&
+        entry.kind === "file" &&
+        entry.agentsAccess === "text" &&
+        !entry.linkOutside &&
+        !entry.linkCycle &&
+        cb.current.selectedFolder?.replace(/\/+$/, "") === draft.folder &&
+        (showRef.current || !hiddenRef.current(path, "file")) &&
+        (!cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
+      ) {
+        cb.current.onOpenAgentsFile?.(path);
+        feedback(draft.kind === "skill" ? "本机个人技能已创建。" : "本机个人技能文本已创建。", "success");
+      } else {
+        feedback("文件已创建；暂不能自动打开，请刷新该目录。", "error");
+      }
+    } catch (error) {
+      if (pathLifetime.current === life) {
+        if (committed) feedback("文件已创建；暂不能自动打开，请刷新该目录。", "error");
+        else setNewSkillError(error instanceof Error ? error.message : String(error));
+      }
+    } finally {
+      creationBusy.current = false;
+      if (pathLifetime.current === life) setCreatingSkill(false);
+    }
+  };
 
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
     const isNote = kind === "file" && /\.md$/i.test(path);
@@ -364,6 +550,89 @@ export function ResourceTree(p: ResourceTreeProps) {
           无法读取显示规则。<Button onClick={() => void hiddenQ.refetch()}>重试</Button>
         </div>
       ) : null}
+      {loaded.get("")?.entries.some((entry) => entry.path === ".agents" && entry.agentsAccess === "directory") && (
+        <div className="notes-resource-actions">
+          <Button variant="ghost" controlSize="micro" onClick={() => setToken((value) => value + 1)}>
+            {locale === "en" ? "Refresh files" : "刷新文件目录"}
+          </Button>
+        </div>
+      )}
+      {offerCreate && folder && (
+        <div className="notes-resource-actions">
+          <Button
+            variant="ghost"
+            controlSize="micro"
+            data-testid="agents-create-text"
+            onClick={() => {
+              setNewSkillError(null);
+              setNewSkill({ kind: "text", folder, name: "SKILL.md", engine });
+            }}
+          >
+            新建个人技能文本
+          </Button>
+        </div>
+      )}
+      {offerCreateSkill && folder && (
+        <div className="notes-resource-actions">
+          <Button
+            variant="ghost"
+            controlSize="micro"
+            data-testid="agents-create-skill"
+            onClick={() => {
+              setNewSkillError(null);
+              setNewSkill({ kind: "skill", folder, name: "自建", engine });
+            }}
+          >
+            新建个人技能
+          </Button>
+        </div>
+      )}
+      <Dialog
+        open={!!newSkill && newSkill.engine === engine}
+        title={newSkill?.kind === "skill" ? "新建个人技能" : "新建个人技能文本"}
+        onClose={() => {
+          if (!creatingSkill) setNewSkill(null);
+        }}
+        actions={
+          <>
+            <Button disabled={creatingSkill} onClick={() => setNewSkill(null)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              disabled={
+                creatingSkill ||
+                !(newSkill?.kind === "skill" ? offerCreateSkill : offerCreate) ||
+                newSkill?.folder !== folder
+              }
+              onClick={() => void submitSkill()}
+            >
+              创建
+            </Button>
+          </>
+        }
+      >
+        {newSkill && (
+          <>
+            <p>
+              {newSkill.kind === "skill"
+                ? "创建全新目录和空白 SKILL.md。仅新建正文拥有本机编辑来源，已有目录和随包技能不会被覆盖。"
+                : "仅在当前目录新建；已有文件和随包技能不会被覆盖。"}
+            </p>
+            <p>{newSkill.folder}</p>
+            <label>
+              {newSkill.kind === "skill" ? "目录名" : "文件名"}
+              <input
+                aria-label={newSkill.kind === "skill" ? "目录名" : "文件名"}
+                value={newSkill.name}
+                disabled={creatingSkill}
+                onChange={(event) => setNewSkill({ ...newSkill, name: event.target.value })}
+              />
+            </label>
+            {newSkillError && <p role="alert">{newSkillError}</p>}
+          </>
+        )}
+      </Dialog>
       {ruleLines.length > 0 && (
         <div className="notes-resource-actions">
           <Button

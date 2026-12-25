@@ -470,8 +470,9 @@ const DROPDOWN_FILE_TARGET_MENU_PRIMITIVES = {
   SubTrigger: DropdownMenuSubTrigger,
 } satisfies FileTargetMenuPrimitives;
 
-function restrictionMessage(entry: FileEntry | undefined, locale: string): string | null {
+function restrictionMessage(entry: FileEntry | undefined, locale: string, admittedSkill = false): string | null {
   const zh = locale.startsWith('zh');
+  if (entry?.protected === 'agents' && admittedSkill) return zh ? '受保护的技能资源，可在工作台受控查看和复制路径；普通文件操作受限' : 'Protected skill resource: controlled workbench viewing and path copying; ordinary file operations restricted';
   if (entry?.protected) return zh ? '受保护的资源，仅可查看元信息' : 'Protected resource: metadata only';
   if (entry?.linkCycle) return zh ? '目录符号链接形成循环' : 'Directory symlink forms a cycle';
   if (entry?.linkOutside) return zh ? '链接目标不在 Vault 内或已失效' : 'Link destination is unavailable or outside the Vault';
@@ -490,15 +491,21 @@ function ignoreComposingKeys(event: ReactKeyboardEvent) {
  * authority; the generic independent editor keeps its existing behavior. */
 export interface HostTreePathActions {
   copyFull: boolean;
+  canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
   copy(paths: readonly string[], kind: 'full' | 'relative'): Promise<void>;
   reveal?: ((path: string) => Promise<void>) | undefined;
   revealLabel: string;
 }
 
-function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null): string[] {
+function copyableTreePath(path: string, restriction: (path: string) => string | null, host: HostTreePathActions): boolean {
+  const relative = path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path;
+  return (!restriction(path) && !hasOkPathSegment(path)) || host.canCopyRestrictedPath?.(relative) === true;
+}
+
+function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null, host: HostTreePathActions): string[] {
   const selected = model.getSelectedPaths();
   const requested = [...new Set(selected.includes(anchor) ? selected : [anchor])];
-  if (!requested.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))) return [];
+  if (!requested.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, host))) return [];
   // Use the locked Pierre model's public default sort, only on this exact
   // logical selection (including virtual rows). Never walk the DOM or expand.
   const membership = new Set(requested);
@@ -579,8 +586,8 @@ function FileTreeMenu({
   const deleteLabel = plural(deleteTargets.length, { one: 'Delete', other: 'Delete # items' });
   const relativePath = relativePathForTreeItem(item);
   // A menu belongs to one opening, not the latest subsequent React selection.
-  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction) : []);
-  const checkedSnapshot = () => pathSnapshot.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))
+  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction, hostPathActions) : []);
+  const checkedSnapshot = () => hostPathActions && pathSnapshot.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, hostPathActions))
     ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
   const copyHostPaths = (kind: 'full' | 'relative') => {
     const paths = checkedSnapshot();
@@ -1048,10 +1055,14 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   );
   const assetTreePathsRef = useRef(assetTreePaths);
   const entriesByTreePath = useMemo(() => new Map(documents.map((entry) => [fileEntryToTreePath(entry), entry])), [documents]);
-  const restrictionForPath = (path: string) => restrictionMessage(
-    entriesByTreePath.get(path) ?? entriesByTreePath.get(folderPathToTreeDirectoryPath(path)),
-    i18n.locale,
-  );
+  const restrictionForPath = (path: string) => {
+    const entry = entriesByTreePath.get(path) ?? entriesByTreePath.get(folderPathToTreeDirectoryPath(path));
+    const relative = path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path;
+    // This is only a truthful display reason for the host's admitted skill
+    // row. It stays nonempty: existing drag/rename/delete gates are unchanged.
+    const admittedSkill = entry?.protected === 'agents' && hostPathActions?.canCopyRestrictedPath?.(relative) === true;
+    return restrictionMessage(entry, i18n.locale, admittedSkill);
+  };
   const restrictionRef = useRef(restrictionForPath);
   restrictionRef.current = restrictionForPath;
   const rootMenuActivating = useRef(false);

@@ -14,12 +14,13 @@ export interface HostFsEntry {
   size?: number;
   mtimeMs?: number;
   protected?: string;
+  agentsAccess?: VaultListEntry["agentsAccess"];
   linkOutside?: boolean;
   linkCycle?: boolean;
 }
 
 export interface ListedDirState {
-  entries: { path: string; kind: "file" | "dir" | "symlink" }[];
+  entries: Pick<HostFsEntry, "path" | "kind" | "agentsAccess">[];
   truncated: boolean;
 }
 
@@ -58,7 +59,12 @@ export function folderFileCounts(
     if (cached) return cached;
     const listing = loaded.get(dir);
     // 索引由文件反推目录，因此已知快照中不含任何文件的目录没有条目。
-    if (!listing) return indexed && { files: indexed.get(dir) ?? 0, partial: false };
+    if (!listing) {
+      // .agents is intentionally excluded from the index; an unread branch
+      // is not an empty one.
+      if (dir === ".agents" || dir.startsWith(".agents/")) return { files: 0, partial: true };
+      return indexed && { files: indexed.get(dir) ?? 0, partial: false };
+    }
     let files = 0;
     let partial = listing.truncated;
     for (const entry of listing.entries) {
@@ -116,6 +122,7 @@ const toFs = (e: VaultListEntry): HostFsEntry => ({
   ...(e.size !== undefined ? { size: e.size } : {}),
   ...(e.mtimeMs !== undefined ? { mtimeMs: e.mtimeMs } : {}),
   ...(e.protected ? { protected: e.protected } : {}),
+  ...(e.agentsAccess ? { agentsAccess: e.agentsAccess } : {}),
   ...(e.linkTarget && !e.linkTarget.inside ? { linkOutside: true } : {}),
   ...(e.linkTarget?.cycle ? { linkCycle: true } : {}),
 });
@@ -133,12 +140,17 @@ export function createFilesDeps(o: FilesDepsOptions) {
         const r = await o.engine.call<VaultListOutput>("vault.list", {
           dir,
           includeProtected: false,
+          purpose: "workbench-files",
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
         entries.push(
           ...r.entries
-            .filter((entry) => !entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")))
+            .filter(
+              (entry) =>
+                (entry.protected === "agents" && !!entry.agentsAccess) ||
+                (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith("."))),
+            )
             .map(toFs),
         );
         cursor = r.nextCursor;

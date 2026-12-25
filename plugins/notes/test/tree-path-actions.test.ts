@@ -58,3 +58,50 @@ test("任一项失效、未获准、受限、含换行或后续换库时整个�
   expect(() => treePathText(["x".repeat(100_001)], "relative")).toThrow();
   expect(() => treePathText(["甲\nb.md"], "relative")).toThrow();
 });
+
+test("B06 只有真实工作台许可的根技能条目可在当次选区复制，默认其他操作仍受保护", async () => {
+  const folder = { ...entry(".agents/sample", "dir"), protected: "agents", agentsAccess: "directory" as const };
+  const child = { ...entry(".agents/sample/SKILL.md"), protected: "agents", agentsAccess: "text" as const };
+  const nontext = { ...entry(".agents/sample/asset.bin"), protected: "agents", agentsAccess: "metadata" as const };
+  const paths = [folder.path, child.path, nontext.path];
+  const list = vi.fn(async (dir: string) => ({
+    entries: [folder, child, nontext].filter((e) => e.path.slice(0, e.path.lastIndexOf("/")) === dir),
+  }));
+  const options = { list, allowed: () => true, current: () => true };
+  await expect(checkedTreePaths(paths, options)).rejects.toThrow();
+  list.mockClear();
+  await expect(checkedTreePaths(paths, { ...options, allowAgentsCopy: true })).resolves.toEqual(paths);
+  expect(list.mock.calls).toEqual([[".agents"], [".agents/sample"]]);
+  expect(treePathText(paths, "relative")).toBe(paths.join("\n"));
+  // A protected marker must be the exact admitted projection, not a generic protected result.
+  for (const replacement of [
+    { ...child, agentsAccess: undefined },
+    { ...child, protected: "internal" },
+    { ...child, protected: undefined },
+    { ...child, linkOutside: true },
+    { ...child, kind: "symlink" as const },
+  ]) {
+    await expect(
+      checkedTreePaths(paths, {
+        ...options,
+        allowAgentsCopy: true,
+        list: async (dir) => ({ entries: dir === ".agents" ? [folder] : [replacement, nontext] }),
+      }),
+    ).rejects.toThrow();
+  }
+  await expect(
+    checkedTreePaths(paths, { ...options, allowAgentsCopy: true, allowed: (e) => e.path !== child.path }),
+  ).rejects.toThrow();
+  let current = true;
+  await expect(
+    checkedTreePaths(paths, {
+      ...options,
+      allowAgentsCopy: true,
+      current: () => current,
+      list: async (dir) => {
+        if (dir === ".agents/sample") current = false;
+        return list(dir);
+      },
+    }),
+  ).rejects.toThrow();
+});

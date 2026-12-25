@@ -6,11 +6,25 @@ export async function measurePreviewModalOwnership(build, editorRoot) {
     "jsx-preview-owner": path.join(base, "extensions/JsxComponentView.tsx"),
   };
   const heavy = path.join(base, "components/CodePreviewEditModal.tsx");
-  const nodes = new Set([
-    ...Object.values(inputs),
-    heavy,
+  return measureOptionalEditorOwner(build, editorRoot, inputs, heavy, [
     path.join(base, "components/DeferredCodePreviewEditModal.tsx"),
   ]);
+}
+
+export async function measurePropertyPanelOwnership(build, editorRoot) {
+  const base = path.join(editorRoot, "src/vendor/open-knowledge/app/src/editor");
+  const cases = ["JsxComponentView", "JsxInlineView", "MathInlineView"];
+  const inputs = Object.fromEntries(cases.map((name) => [name, path.join(base, "extensions", name + ".tsx")]));
+  const panel = path.join(base, "components/PropPanel.tsx");
+  const field = path.join(base, "components/CodeMirrorPropInput.tsx");
+  const gate = path.join(base, "components/NodePropertyPanel.tsx");
+  const panels = await measureOptionalEditorOwner(build, editorRoot, inputs, panel, [gate, field]);
+  const languageFields = await measureOptionalEditorOwner(build, editorRoot, inputs, field, [gate, panel]);
+  return { panels, languageFields };
+}
+
+async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via) {
+  const nodes = new Set([...Object.values(inputs), heavy, ...via]);
   const selected = new Set([...nodes].map((x) => path.basename(x, ".tsx")));
   const asPath = (x) => x.split("?")[0].replaceAll("\\", "/");
   const result = await build({
@@ -54,7 +68,7 @@ export async function measurePreviewModalOwnership(build, editorRoot) {
   const target = chunks
     .filter((x) => Object.keys(x.modules).some((id) => asPath(id) === asPath(heavy)))
     .map((x) => x.fileName);
-  if (target.length !== 1) throw new Error("the real source modal must appear exactly once");
+  if (target.length !== 1) throw new Error("the real optional editor module must appear exactly once");
   return Object.fromEntries(
     Object.entries(inputs).map(([name, file]) => {
       const e = chunks.find((x) => x.facadeModuleId && asPath(x.facadeModuleId) === asPath(file));
