@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
@@ -64,14 +65,23 @@ vi.mock("@huhu/workbench", () => ({
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath,
   useEngine: () => connection.engine,
+  useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
-    const value = data.get(`${name}:${input?.entryId ?? input?.path}`) ?? data.get(name);
+    const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
+    const raw = data.get(`${fixtureName}:${input?.entryId ?? input?.path}`) ?? data.get(fixtureName);
+    const value =
+      name === "history.timelinePage" && Array.isArray(raw)
+        ? { entries: raw, next: null, snapshot: createHash("sha256").update(JSON.stringify(raw)).digest("hex") }
+        : raw;
     return {
       data: value,
-      isSuccess: value !== undefined && !failedReads.has(name),
-      isError: failedReads.has(name),
-      refetch: name === "git.status" ? refetchGitStatus : async () => undefined,
+      isSuccess: value !== undefined && !failedReads.has(fixtureName),
+      isError: failedReads.has(fixtureName),
+      refetch:
+        name === "git.status"
+          ? refetchGitStatus
+          : async () => ({ data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) }),
     };
   },
 }));
@@ -147,7 +157,7 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   const path = "会议/记录 #1.md";
   const at = "2026-12-09T12:00:00Z";
   data.set("notes.list", [{ path, title: "记录 #1" }]);
-  data.set("history.timeline", [
+  data.set("history.timelinePage", [
     { id: "latest", path, title: "最新", at, source: "checkpoint" },
     { id: "old", path, title: "旧版", at, source: "checkpoint" },
   ]);
@@ -178,10 +188,10 @@ test("从 Notes 导航到当前文件的确切保存版本，旧路径记录仍�
     { path: unrelated, title: "其它" },
     { path, title: "记录 #1" },
   ]);
-  data.set("history.timeline:" + unrelated, [
+  data.set("history.timelinePage:" + unrelated, [
     { id: "unrelated", path: unrelated, title: "其它版本", at, source: "checkpoint" },
   ]);
-  data.set("history.timeline:" + path, [
+  data.set("history.timelinePage:" + path, [
     { id: "latest", path, title: "最新", at, source: "checkpoint" },
     { id: "old", path: "会议/改名前.md", title: "旧版", at, source: "checkpoint" },
   ]);
@@ -208,7 +218,9 @@ test("从 Notes 导航到当前文件的确切保存版本，旧路径记录仍�
 test("桌面取消恢复后把焦点还给所选历史修订", async () => {
   const path = "记录.md";
   data.set("notes.list", [{ path, title: "记录" }]);
-  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" },
+  ]);
   data.set("history.read", { text: "旧版正文" });
   data.set("notes.read", { text: "当前正文", version: "v1" });
   await mount();
@@ -225,7 +237,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   const second = { ...first, id: "second", title: "复核版" };
   data.set("notes.list", [{ path }]);
   data.set("notes.read", { text: "初稿文字", version: "v1" });
-  data.set("history.timeline", []);
+  data.set("history.timelinePage", []);
   data.set("history.read:first", { text: "初稿文字" });
   data.set("history.read:second", { text: "复核文字" });
   await mount();
@@ -233,7 +245,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   await fill(name(), "  ");
   expect(button("保存当前版本").disabled).toBe(true);
   call.mockImplementationOnce(async () => {
-    data.set("history.timeline", [first]);
+    data.set("history.timelinePage", [first]);
     return first;
   });
   await fill(name(), " 初稿 ");
@@ -249,7 +261,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
 
   data.set("notes.read", { text: "复核文字", version: "v2" });
   call.mockImplementationOnce(async () => {
-    data.set("history.timeline", [second, first]);
+    data.set("history.timelinePage", [second, first]);
     return second;
   });
   await fill(name(), "复核版");
@@ -1533,7 +1545,7 @@ test("文件历史同一真实正文只计算一次排序行，忽略空白与�
   const old = "alpha\nbeta\n";
   const live = "  alpha  \nnew\n";
   data.set("notes.list", [{ path, title: "比较" }]);
-  data.set("history.timeline", [
+  data.set("history.timelinePage", [
     { id: "old", path, title: "可比较版本", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
   ]);
   data.set("history.read", { text: old });
@@ -1577,7 +1589,7 @@ test("文件历史同一真实正文只计算一次排序行，忽略空白与�
   // The mock deliberately retains last-known-good data on errors. Each read
   // failure must hide both results and reject an already open confirmation.
   await clickButton(button("恢复到此版本"));
-  for (const source of ["history.read", "notes.read", "history.timeline", "notes.list"]) {
+  for (const source of ["history.read", "notes.read", "history.timelinePage", "notes.list"]) {
     const computedBefore = observedReviewLines.mock.calls.length;
     failedReads.add(source);
     await mount();
@@ -1600,7 +1612,9 @@ test("文件历史同一真实正文只计算一次排序行，忽略空白与�
 test("超原有双版本字数门槛时不计算也不提供恢复批准，即使切忽略空白", async () => {
   const path = "长文.md";
   data.set("notes.list", [{ path, title: "长文" }]);
-  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
   data.set("history.read", { text: "旧".repeat(400_001) });
   data.set("notes.read", { text: "新".repeat(400_001), version: "v1" });
   await mount();
@@ -1623,7 +1637,9 @@ test("正文差异计算超出精确预算后，空白视图的成功不得授�
   const before = "  alpha  \nbeta\n";
   const after = "alpha\nnew\n";
   data.set("notes.list", [{ path, title: "预算" }]);
-  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
   data.set("history.read", { text: before });
   data.set("notes.read", { text: after, version: "v1" });
   // jsdiff's actual maxEditLength contract returns undefined. Force that one
@@ -1654,7 +1670,7 @@ test.each(["只读资料库", "未确认权限", "权限读取失败"] as const)
     else if (permission === "未确认权限") data.delete("vault.info");
     else failedReads.add("vault.info");
     data.set("notes.list", [{ path, title: "可读" }]);
-    data.set("history.timeline", [
+    data.set("history.timelinePage", [
       { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
     ]);
     data.set("history.read", { text: "  old  \n" });

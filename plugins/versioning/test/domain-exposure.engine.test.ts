@@ -329,6 +329,7 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
         "git.history",
         "git.staged.preview",
         "git.unstage.approved",
+        "history.timelinePage",
         "sync.preview.file",
         "sync.pushHead",
         "sync.pushHead.preview",
@@ -473,6 +474,12 @@ describe.each(["cli", "mcp"] as const)("%s Versioning and Safe audit", (entry) =
         },
         { title: "A different title" },
       );
+      const page = await f.callDesktop("history.timelinePage", { path: note });
+      expect(page).toMatchObject({
+        entries: [{ id: checkpoint, path: note }],
+        next: null,
+        snapshot: expect.any(String),
+      });
       await row("history.read", "read", "high", { path: note, entryId: checkpoint }, (data) =>
         expect(data).toEqual({ text: body }),
       );

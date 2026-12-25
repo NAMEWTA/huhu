@@ -69,13 +69,14 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
   expect(declarations.manifests.versioning.contributes.capabilities).toEqual(
     expect.arrayContaining([
       "git.history",
+      "history.timelinePage",
       "sync.preview.file",
       "git.commit.approved",
       "git.discard.approved",
       "git.discard.preview",
     ]),
   );
-  for (const id of ["git.commit.approved", "git.discard.approved", "git.discard.preview"])
+  for (const id of ["git.commit.approved", "git.discard.approved", "git.discard.preview", "history.timelinePage"])
     expect(
       capabilities.filter((entry) => entry.id === id),
       id,
