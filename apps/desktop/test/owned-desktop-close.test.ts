@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { OwnedDesktopProcesses } from "./owned-desktop-close.js";
+import { OwnedDesktopProcesses } from "../../../tests/e2e/helpers/owned-desktop-close.js";
 
 const scopes = new Set<OwnedDesktopProcesses>();
 const children = new Set<ChildProcess>();
