@@ -3084,8 +3084,14 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
       const chosenTab = page.getByTestId("document-tab").and(page.getByTitle(target, { exact: true }));
       await expect(chosenTab).toHaveAttribute("aria-selected", "true");
       step = "visible-body";
-      await expect(page.getByTestId("note-document").getByTestId("markdown-editor")).toContainText("B11 合成乙");
-      await expect(page.getByText("B11 合成乙", { exact: true })).toBeVisible();
+      const editor = page.getByTestId("note-document").getByTestId("markdown-editor");
+      await expect(editor).toContainText("B11 合成乙");
+      // The task preview and other retained panes may carry the same label.
+      // Prove the selected note's actual visible editable paragraph, not a page-wide text hit.
+      const paragraph = editor.locator(".ProseMirror p:visible").filter({ hasText: /^B11 合成乙$/u });
+      await expect(paragraph).toHaveCount(1);
+      await expect(paragraph).toHaveText("B11 合成乙", { useInnerText: true });
+      await expect(paragraph).toBeVisible();
     } catch (error) {
       // Classify only the three synthetic fixture values; never report an arbitrary path, body or event.
       try {

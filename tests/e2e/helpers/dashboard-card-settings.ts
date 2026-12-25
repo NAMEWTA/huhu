@@ -43,6 +43,14 @@ export async function cardSettingsJourney(
     value.layout.find((p) => p.instanceId === key)!;
   const changedName = "B15 " + label + " 同名卡片";
   await resize(1280, 900);
+  // Read the resting board before editing. Editing shows hidden instances,
+  // and resizing a draft can move neighbours: neither is the cancellation baseline.
+  const visibleSaved = [...initial.layout]
+    .sort((a, b) => a.y - b.y || a.x - b.x)
+    .map(({ instanceId }) => instanceId)
+    .filter((key) => byId(initial, key).hidden === false);
+  await expect.poll(ids).toEqual(visibleSaved);
+  const originalIds = await ids();
   await begin();
   let dialog = await open(id);
   const groups = () => dialog.locator("fieldset > legend");
@@ -94,11 +102,11 @@ export async function cardSettingsJourney(
   await finish(dialog);
   dialog = await open(id);
   await expect(title()).toHaveValue(changedName);
-  const originalIds = await ids();
+  const beforeCopyIds = await ids();
   await dialog.getByRole("button", { name: "复制卡片", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect.poll(async () => (await ids()).length).toBe(originalIds.length + 1);
-  const added = (await ids()).find((key) => !originalIds.includes(key))!;
+  await expect.poll(async () => (await ids()).length).toBe(beforeCopyIds.length + 1);
+  const added = (await ids()).find((key) => !beforeCopyIds.includes(key))!;
   expect(added).toBeTruthy();
   dialog = await open(added);
   await expect(title()).toHaveValue(changedName);
@@ -138,6 +146,10 @@ export async function cardSettingsJourney(
   await board.getByRole("button", { name: "取消编辑", exact: true }).click();
   expect(await fetchBoard()).toEqual(initial);
   await expect.poll(ids).toEqual(originalIds);
+  // The narrow and wide resting layouts must both restore the original instance order.
+  await resize(1280, 900);
+  await expect.poll(ids).toEqual(originalIds);
+  await resize(320, 568);
   await begin();
   dialog = await open(id);
   await expect(title()).toHaveValue(byId(initial, id).title ?? "");
