@@ -402,9 +402,102 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           const el = node as HTMLElement;
           return !!el.dataset.b13Pointer && el.hasPointerCapture(Number(el.dataset.b13Pointer));
         });
-      await nativeMouse("mousePressed", x(435));
-      await nativeMouse("mouseMoved", x(810));
-      await expect.poll(ownsCapture).toBe(true);
+      // Record only synthetic-target categories and capture/geometry booleans. This
+      // observes browser events; it does not dispatch events or change app state.
+      const witness = await slider.evaluateHandle((target) => {
+        const input = target as HTMLInputElement;
+        const owner = input.closest(".hu-time-arc")!;
+        const initial = input.getBoundingClientRect();
+        const startValue = input.getAttribute("aria-valuetext");
+        const events: {
+          kind: string;
+          trusted: boolean;
+          primary: boolean;
+          slider: boolean;
+          samePointer: boolean;
+          captures: boolean;
+          previewing: boolean;
+          disabled: boolean;
+        }[] = [];
+        let id: number | undefined;
+        const observation = (event: Event) => {
+          if (events.length >= 24) return;
+          const p = event as PointerEvent;
+          if (p.type === "pointerdown" && id === undefined) id = p.pointerId;
+          events.push({
+            kind: p.type,
+            trusted: p.isTrusted,
+            primary: p.isPrimary,
+            slider: p.target === input,
+            samePointer: p.pointerId === id,
+            captures: input.isConnected && input.hasPointerCapture(p.pointerId),
+            previewing: owner.hasAttribute("data-dragging"),
+            disabled: input.disabled,
+          });
+        };
+        const kinds = [
+          "pointerdown",
+          "gotpointercapture",
+          "pointermove",
+          "lostpointercapture",
+          "pointercancel",
+          "pointerup",
+        ];
+        const doc = input.ownerDocument;
+        kinds.forEach((kind) => doc.addEventListener(kind, observation, { capture: true, passive: true }));
+        const hit = (point: { x: number; y: number }) => {
+          const at = doc.elementFromPoint(point.x, point.y);
+          return at === input
+            ? "slider"
+            : owner.contains(at)
+              ? "card"
+              : at?.closest(".hu-date-popover")
+                ? "calendar"
+                : "outside";
+        };
+        return {
+          sample: (points: { x: number; y: number }[]) => {
+            const rect = input.getBoundingClientRect();
+            return {
+              hit: points.map(hit),
+              connected: input.isConnected,
+              enabled: !input.disabled,
+              boxStable:
+                Math.abs(rect.x - initial.x) <= 1 &&
+                Math.abs(rect.y - initial.y) <= 1 &&
+                Math.abs(rect.width - initial.width) <= 1 &&
+                Math.abs(rect.height - initial.height) <= 1,
+              captures: id !== undefined && input.isConnected && input.hasPointerCapture(id),
+              previewing: owner.hasAttribute("data-dragging"),
+              ariaChanged: input.getAttribute("aria-valuetext") !== startValue,
+              events: events.slice(),
+            };
+          },
+          dispose: () => kinds.forEach((kind) => doc.removeEventListener(kind, observation, true)),
+        };
+      });
+      const sample = async (name: "before-press" | "after-press" | "after-move" | "after-capture-check") => {
+        const data = await witness.evaluate(
+          (w, points) => w.sample(points),
+          [
+            { x: x(435), y },
+            { x: x(810), y },
+          ],
+        );
+        await testInfo.attach("B13-pointer-" + name, { body: JSON.stringify(data), contentType: "application/json" });
+      };
+      try {
+        await sample("before-press");
+        await nativeMouse("mousePressed", x(435));
+        await sample("after-press");
+        await nativeMouse("mouseMoved", x(810));
+        await sample("after-move");
+        await expect.poll(ownsCapture).toBe(true);
+      } finally {
+        await sample("after-capture-check").catch(() => undefined);
+        await witness.evaluate((w) => w.dispose()).catch(() => undefined);
+        await witness.dispose().catch(() => undefined);
+      }
       await b13CheckArc(card, "13:30", "day");
       await expect(card).toHaveAttribute("data-adjusting", "");
       await expectDate(field, b13VisualDate + "T07:15");
@@ -585,51 +678,73 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
 
 test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口", async () => {
   test.setTimeout(150_000);
-  const { page, close } = await openApp();
+  const { page, close } = await test.step("B13-native-01-open-app", () => openApp());
   try {
-    await engineReady(page);
-    await call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } });
-    await openModuleFromDrawer(page, "自动化");
+    await test.step("B13-native-02-engine-ready", () => engineReady(page));
+    await test.step("B13-native-03-workbench-zone", () =>
+      call(page, "settings.update", { patch: { dateTime: { zone: "Asia/Taipei" } } }));
+    await test.step("B13-native-04-open-automations", () => openModuleFromDrawer(page, "自动化"));
     const dir = page.getByTestId("plan-directory");
-    if (!(await dir.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
+    await test.step("B13-native-05-plan-directory", async () => {
+      if (!(await dir.isVisible())) await page.getByRole("button", { name: "计划", exact: true }).click();
+    });
     const list = () =>
       call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
         actionId: DOMAIN_AUTOMATION_ACTIONS.reminder,
         managementKind: "user",
         limit: 10,
       });
-    await dir.getByRole("button", { name: "新建计划", exact: true }).click();
+    await test.step("B13-native-06-open-create", () =>
+      dir.getByRole("button", { name: "新建计划", exact: true }).click());
     const dialog = page.getByRole("dialog", { name: "新建计划", exact: true });
-    await dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder);
-    await dialog.getByRole("textbox", { name: "提醒文本", exact: true }).fill("B13 本地时间夹具");
-    await dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "日历" });
-    await dialog.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每天" });
+    await test.step("B13-native-07-action", () =>
+      dialog.getByRole("combobox", { name: "动作", exact: true }).selectOption(DOMAIN_AUTOMATION_ACTIONS.reminder));
+    await test.step("B13-native-08-input-text", () =>
+      dialog.getByRole("textbox", { name: "提醒文本", exact: true }).fill("B13 本地时间夹具"));
+    await test.step("B13-native-09-trigger", () =>
+      dialog.getByRole("combobox", { name: "触发方式", exact: true }).selectOption({ label: "日历" }));
+    await test.step("B13-native-10-frequency", () =>
+      dialog.getByRole("combobox", { name: "周期", exact: true }).selectOption({ label: "每天" }));
     const startOn = dialog.getByRole("group", { name: "起始日期", exact: true });
     const time = dialog.getByRole("group", { name: "本地时间", exact: true });
-    await fillDate(startOn, "2099-04-13");
-    await fillTime(time, "07:15");
+    await test.step("B13-native-11-start-on", () => fillDate(startOn, "2099-04-13"));
+    await test.step("B13-native-12-fill-time", () => fillTime(time, "07:15"));
     const trigger = time.getByRole("button", { name: "选择本地时间", exact: true });
-    await trigger.click();
+    await test.step("B13-native-13-open-clock", () => trigger.click());
     const clock = page.getByRole("dialog", { name: "选择本地时间", exact: true });
     const dial = clock.getByRole("slider", { name: "时刻滑尺", exact: true });
-    await expect(dial).toHaveAttribute("aria-valuetext", "07:15");
-    await dial.press("End");
-    await expectTime(time, "23:59");
-    await clock.getByRole("button", { name: "完成", exact: true }).click();
-    await expect(trigger).toBeFocused();
-    await trigger.click();
-    await expect(dial).toHaveAttribute("aria-valuetext", "23:59");
-    await fillTime(clock.locator(".hu-time-arc"), "19:03");
-    await expectTime(time, "19:03");
-    await expectDate(startOn, "2099-04-13");
-    await clock.getByRole("button", { name: "完成", exact: true }).click();
-    expect((await list()).plans).toHaveLength(0);
-    await dialog.getByRole("button", { name: "预览计划", exact: true }).click();
-    await dialog.getByRole("button", { name: "保存计划", exact: true }).click();
-    await expect(dialog).toBeHidden();
-    const [plan] = (await list()).plans;
+    await test.step("B13-native-14-clock-value", () => expect(dial).toHaveAttribute("aria-valuetext", "07:15"));
+    await test.step("B13-native-15-keyboard-end", async () => {
+      await dial.press("End");
+      await expectTime(time, "23:59");
+    });
+    await test.step("B13-native-16-close-return-focus", async () => {
+      await clock.getByRole("button", { name: "完成", exact: true }).click();
+      await expect(trigger).toBeFocused();
+    });
+    await test.step("B13-native-17-clock-reopen", async () => {
+      await trigger.click();
+      await expect(dial).toHaveAttribute("aria-valuetext", "23:59");
+    });
+    await test.step("B13-native-18-exact-segments", async () => {
+      await fillTime(clock.locator(".hu-time-arc"), "19:03");
+      await expectTime(time, "19:03");
+      await expectDate(startOn, "2099-04-13");
+    });
+    await test.step("B13-native-19-uncommitted", async () => {
+      await clock.getByRole("button", { name: "完成", exact: true }).click();
+      expect((await list()).plans).toHaveLength(0);
+    });
+    await test.step("B13-native-20-preview", () =>
+      dialog.getByRole("button", { name: "预览计划", exact: true }).click());
+    await test.step("B13-native-21-save", async () => {
+      await dialog.getByRole("button", { name: "保存计划", exact: true }).click();
+      await expect(dialog).toBeHidden();
+    });
+    const [plan] = (await test.step("B13-native-22-read-list", () => list())).plans;
     expect(plan).toBeDefined();
-    const detail = await call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", { planId: plan!.planId });
+    const detail = await test.step("B13-native-23-read-plan", () =>
+      call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", { planId: plan!.planId }));
     expect(detail).toMatchObject({
       policy: {
         fieldValues: {
@@ -639,26 +754,37 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       },
     });
 
-    await call(page, "settings.update", { patch: { dateTime: { zone: "America/New_York" } } });
-    const task = await call<TaskDto>(page, "tasks.create", { title: "B13 夏令时提醒夹具" });
-    const reminders = await b13OpenReminders(page, task);
-    await reminders.getByRole("button", { name: "添加提醒", exact: true }).click();
+    await test.step("B13-native-24-dst-zone", () =>
+      call(page, "settings.update", { patch: { dateTime: { zone: "America/New_York" } } }));
+    const task = await test.step("B13-native-25-create-task", () =>
+      call<TaskDto>(page, "tasks.create", { title: "B13 夏令时提醒夹具" }));
+    const reminders = await test.step("B13-native-26-open-reminders", () => b13OpenReminders(page, task));
+    await test.step("B13-native-27-add-reminder", () =>
+      reminders.getByRole("button", { name: "添加提醒", exact: true }).click());
     const field = reminders.locator(".tasks-reminder-form > .hu-date-control");
-    await fillDate(field, "2099-03-08T01:30");
-    const gap = await b13OpenArc(page, field);
-    await fillTime(gap.card, "02:30");
-    await expect(gap.calendar).toContainText("此时区没有这个时间");
+    await test.step("B13-native-28-gap-date", () => fillDate(field, "2099-03-08T01:30"));
+    const gap = await test.step("B13-native-29-gap-open", () => b13OpenArc(page, field));
+    await test.step("B13-native-30-gap-invalid", async () => {
+      await fillTime(gap.card, "02:30");
+      await expect(gap.calendar).toContainText("此时区没有这个时间");
+    });
     const save = reminders.getByRole("button", { name: "保存提醒", exact: true });
-    await expect(save).toBeDisabled();
-    await gap.calendar.getByRole("button", { name: "完成" }).click();
-    await fillDate(field, "2099-11-01T00:30");
-    const overlap = await b13OpenArc(page, field);
-    await fillTime(overlap.card, "01:30");
-    await expect(overlap.calendar.getByRole("radiogroup", { name: "该时刻出现两次" })).toBeVisible();
-    await expect(save).toBeDisabled();
-    await overlap.calendar.getByRole("radio", { name: "较晚（第二次）" }).click();
-    await overlap.calendar.getByRole("button", { name: "完成" }).click();
-    await save.click();
+    await test.step("B13-native-31-gap-save-block", async () => {
+      await expect(save).toBeDisabled();
+      await gap.calendar.getByRole("button", { name: "完成" }).click();
+    });
+    await test.step("B13-native-32-overlap-date", () => fillDate(field, "2099-11-01T00:30"));
+    const overlap = await test.step("B13-native-33-overlap-open", () => b13OpenArc(page, field));
+    await test.step("B13-native-34-overlap-block", async () => {
+      await fillTime(overlap.card, "01:30");
+      await expect(overlap.calendar.getByRole("radiogroup", { name: "该时刻出现两次" })).toBeVisible();
+      await expect(save).toBeDisabled();
+    });
+    await test.step("B13-native-35-overlap-resolve", async () => {
+      await overlap.calendar.getByRole("radio", { name: "较晚（第二次）" }).click();
+      await overlap.calendar.getByRole("button", { name: "完成" }).click();
+    });
+    await test.step("B13-native-36-save-reminder", () => save.click());
     const plans = async () =>
       (
         await call<{ plans: PlanRef[] }>(page, "automations.plans.list", {
@@ -666,7 +792,7 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
           reminderTaskId: task.id,
         })
       ).plans;
-    await expect.poll(async () => (await plans()).length).toBe(1);
+    await test.step("B13-native-37-read-reminder", () => expect.poll(async () => (await plans()).length).toBe(1));
     const [created] = await plans();
     const saved = await call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", {
       planId: created!.planId,
@@ -674,13 +800,18 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
     expect(saved).toMatchObject({
       policy: { fieldValues: { "trigger.at": { safeValue: "2099-11-01T06:30:00.000Z" } } },
     });
-    await reminders.locator(`[data-plan-id="${created!.planId}"]`).getByRole("button", { name: "编辑提醒" }).click();
-    const again = await b13OpenArc(page, field);
-    await expect(again.slider).toHaveAttribute("aria-valuetext", "01:30");
-    await expect(again.calendar.getByRole("radio", { name: "较晚（第二次）" })).toBeChecked();
-    await again.calendar.getByRole("button", { name: "完成" }).click();
-    await reminders.getByRole("button", { name: "返回", exact: true }).click();
+    await test.step("B13-native-38-edit-reminder", () =>
+      reminders.locator(`[data-plan-id="${created!.planId}"]`).getByRole("button", { name: "编辑提醒" }).click());
+    const again = await test.step("B13-native-39-overlap-reopen", () => b13OpenArc(page, field));
+    await test.step("B13-native-40-reopen-value", async () => {
+      await expect(again.slider).toHaveAttribute("aria-valuetext", "01:30");
+      await expect(again.calendar.getByRole("radio", { name: "较晚（第二次）" })).toBeChecked();
+    });
+    await test.step("B13-native-41-return-list", async () => {
+      await again.calendar.getByRole("button", { name: "完成" }).click();
+      await reminders.getByRole("button", { name: "返回", exact: true }).click();
+    });
   } finally {
-    await close();
+    await test.step("B13-native-42-close-app", () => close());
   }
 });
