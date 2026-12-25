@@ -93,8 +93,15 @@ it("never translates an incomplete first surface, honors the latest language and
     expect(selectors("[data-copy]")).toEqual(["Verified English", "Verified English"]);
     expect(edit).toBe(container.querySelector("[data-edit]"));
     expect(edit.textContent).toBe("typed");
+    const retryButtons = [...container.querySelectorAll<HTMLButtonElement>("[role=alert] button")];
+    expect(retryButtons).toHaveLength(2);
+    for (const retry of retryButtons) {
+      expect(retry.classList.contains("hu-btn")).toBe(true);
+      expect(retry.dataset.controlSize).toBe("compact");
+      expect(retry.type).toBe("button");
+    }
     zh = request();
-    act(() => container.querySelector<HTMLButtonElement>("[role=alert] button")!.click());
+    act(() => retryButtons[0]!.click());
     await act(async () => {
       zh.yes({ "probe-message": ["已验证中文"] });
       await zh.promise;
