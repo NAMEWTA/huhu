@@ -775,3 +775,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/preview-tab-promotion.ts`
 - `app/src/locales/en/messages.po`
 - `app/src/locales/zh-Hans/messages.po`
+
+## 工作台 A14：编辑器属性面板的失败恢复
+
+- `app/src/editor/components/NodePropertyPanel.tsx` 的错误面板使用宿主共享的紧凑按钮。重试仍由原节点触发当前请求，取消仍走原面板关闭与焦点回还；不改变加载、编辑、缓存或上游文件归属。
