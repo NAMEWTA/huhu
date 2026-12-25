@@ -24,15 +24,24 @@ const views = { plans: "计划", activations: "触发记录", runs: "运行结�
 type View = keyof typeof views;
 const viewIcons = { plans: CalendarClock, activations: History, runs: CirclePlay };
 
-export function AutomationsModule({ onNavigate, registerLeaveGuard }: ModuleProps) {
+export function AutomationsModule({ active = true, onNavigate, registerLeaveGuard }: ModuleProps) {
   const engine = useEngine();
-  return <AutomationCenter key={engine.vaultId} onNavigate={onNavigate} registerLeaveGuard={registerLeaveGuard} />;
+  return (
+    <AutomationCenter
+      key={engine.vaultId}
+      hostActive={active}
+      onNavigate={onNavigate}
+      registerLeaveGuard={registerLeaveGuard}
+    />
+  );
 }
 
 function AutomationCenter({
+  hostActive,
   onNavigate,
   registerLeaveGuard,
 }: {
+  hostActive: boolean;
   onNavigate: ModuleProps["onNavigate"];
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
 }) {
@@ -170,6 +179,7 @@ function AutomationCenter({
                 node: (
                   <PlanDirectory
                     active={view === "plans" && !occurrence}
+                    hostActive={hostActive}
                     selection={{ id: plan, set: setPlan }}
                     onNavigate={onNavigate}
                     registerLeaveGuard={register}
