@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "9e5d174359e184ba814f0903ceaf5e83fd6a90819c66ba03b0dc0d01f689c976",
+      "sha256": "46ec61e1d2a445dfa3c535d0a4c8c1baa11680dd9c3553dc56452bd933ac1dfe",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -3021,8 +3021,9 @@
       "target": "app/src/editor/components/DocumentAutocomplete.tsx",
       "upstream": "packages/app/src/editor/components/DocumentAutocomplete.tsx",
       "blob": "a93e5d5643fc641be9253c4873757f891a22a555",
-      "sha256": "924ca8529c3ce72e11046a27a4ad65cbb3b497c5744d150b7223f870aed76baf",
-      "method": "copy"
+      "sha256": "e46a505862dce79b9d55828cd611484a4e76138e5ff42341546b93c0a7e59398",
+      "method": "patch",
+      "description": "PATCHES.md:787 - `app/src/editor/components/DocumentAutocomplete.tsx`"
     },
     {
       "target": "app/src/editor/components/Embed.tsx",
@@ -3465,8 +3466,9 @@
       "target": "app/src/editor/composer-mention/composer-mention.ts",
       "upstream": "packages/app/src/editor/composer-mention/composer-mention.ts",
       "blob": "53c2f5d9d7a83d094d09732f9ac07a50761ecfb9",
-      "sha256": "02fac213b585f79c20629ac62c24db82654f42fe663d67aa72a5368d0d75cc00",
-      "method": "copy"
+      "sha256": "78482454512d2a8218e6daed57829fb20ef11456c2e16063f596559e5547bea5",
+      "method": "patch",
+      "description": "PATCHES.md:788 - `app/src/editor/composer-mention/composer-mention.ts`"
     },
     {
       "target": "app/src/editor/composer-mention/composer-slash-command.test.ts",
@@ -3481,6 +3483,14 @@
       "blob": "f6a467d2cf128ab167c977e514e1d47c61ff08a8",
       "sha256": "81847e0d1a9bb07ed0e5d11867b81e7510d34bebb81f57126bd663546e9f5eab",
       "method": "copy"
+    },
+    {
+      "target": "app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx",
+      "upstream": null,
+      "blob": null,
+      "sha256": "d7596e01fe722870e079ce62d9e03ce51c7aa8f335ebe2b529d93e0350b3eb31",
+      "method": "local",
+      "description": "PATCHES.md:789 - `app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx`"
     },
     {
       "target": "app/src/editor/document-history.ts",
@@ -4566,8 +4576,41 @@
       "target": "app/src/editor/extensions/use-headings.ts",
       "upstream": "packages/app/src/editor/extensions/use-headings.ts",
       "blob": "9a03983651fa897cb1af65b9d9dfa74f7dd55894",
-      "sha256": "5466d159d6a5810296d483a90af9d86b3a8b72819ae7b6b4fcbf1f7278468594",
-      "method": "copy"
+      "sha256": "53a28d890ca1c356d92ba9053bdfadce6f6efdb50bafcdc14fe2df31f72cb798",
+      "method": "patch",
+      "description": "PATCHES.md:790 - `app/src/editor/extensions/use-headings.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-cold-owner.dom.test.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "0ffa6fb5ec9ce817fe365d5dd2399b74d25200f1ce4aa739568ec4aa7a85bc3d",
+      "method": "local",
+      "description": "PATCHES.md:791 - `app/src/editor/extensions/wiki-link-cold-owner.dom.test.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-data.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "bb1b5a8ed8e505e13baffb437c1f590cc5d34e769dd7fb07c894a33bec107132",
+      "method": "local",
+      "description": "PATCHES.md:792 - `app/src/editor/extensions/wiki-link-data.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-defaults.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "14d7782169912ec8b64a0ae1783debc0736ecac48b58151ddf9f408e60b765d4",
+      "method": "local",
+      "description": "PATCHES.md:793 - `app/src/editor/extensions/wiki-link-defaults.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-demand-lifecycle.test.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "f05c555578e84920c676f102ca2440c95e7df30b9bcc5a68d9ad0737ea40cf24",
+      "method": "local",
+      "description": "PATCHES.md:794 - `app/src/editor/extensions/wiki-link-demand-lifecycle.test.ts`"
     },
     {
       "target": "app/src/editor/extensions/wiki-link-embed.test.ts",
@@ -4598,6 +4641,38 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/extensions/wiki-link-items.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "e5b61a2832deae17dff8901bd909130a504fb9a2d0a71594d97db9d752fdcef2",
+      "method": "local",
+      "description": "PATCHES.md:795 - `app/src/editor/extensions/wiki-link-items.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-rank-demand.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "6e87ba2285ba63153675ed4212a9931f42662fabc8cf8103a9cbbed7ed6fba18",
+      "method": "local",
+      "description": "PATCHES.md:796 - `app/src/editor/extensions/wiki-link-rank-demand.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-ranking.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "45a537d03304254f5802d4e318603ef48dd0e6c261678ab5955e3af32b90ca05",
+      "method": "local",
+      "description": "PATCHES.md:797 - `app/src/editor/extensions/wiki-link-ranking.ts`"
+    },
+    {
+      "target": "app/src/editor/extensions/wiki-link-suggestion-plugin.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "dc2dad5056da9c606b27458648f006b673d608f7029f35785cbd5551a6e3796b",
+      "method": "local",
+      "description": "PATCHES.md:798 - `app/src/editor/extensions/wiki-link-suggestion-plugin.ts`"
+    },
+    {
       "target": "app/src/editor/extensions/wiki-link-suggestion.test.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link-suggestion.test.ts",
       "blob": "655a9037ebf4291c09a333956db2cc10a4da2bd4",
@@ -4608,7 +4683,7 @@
       "target": "app/src/editor/extensions/wiki-link-suggestion.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link-suggestion.ts",
       "blob": "f877214504cf1419e4ef507ea946f4c3d4cae66b",
-      "sha256": "f419d8cceccc528c61192ab7ba8edd3e03a8994205d94921bf5e48acf75cd4a1",
+      "sha256": "638d3ab14ff994ba789a37a82151570d45ae9611491eb7761d4438bb99d02af9",
       "method": "patch",
       "description": "PATCHES.md:115 - `app/src/editor/extensions/wiki-link-suggestion.ts`：同一文档的快速标题查询共用在途请求，等待返回后用各自查询词过滤。"
     },
@@ -4639,7 +4714,7 @@
       "target": "app/src/editor/extensions/wiki-link.ts",
       "upstream": "packages/app/src/editor/extensions/wiki-link.ts",
       "blob": "cf51a12c12f98a0901ae783064cf07ab714c5784",
-      "sha256": "f75b67abb6dc0ea15750b9e440ae404d8a455b9b5493da3869740c6d0800a687",
+      "sha256": "f8ad6771d4a6c711e99680a3ae44fe117b606586312dc7679bb7f30d5925c264",
       "method": "patch",
       "description": "PATCHES.md:651 - `app/src/editor/extensions/wiki-link.ts`：文档链接同窗口导航沿用资产分支的 `Location.hash`，在宿主带 `<base>` 时保留当前 pathname 和 query，避免片段链接解析到根页面并重载。来源仍为 R-46 / Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4` / GPL-3.0-or-later；G07 回归检查真实点击、目标文档、HashChangeEvent 和页面 timeOrigin。"
     },
@@ -5211,6 +5286,14 @@
       "method": "copy"
     },
     {
+      "target": "app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts",
+      "upstream": null,
+      "blob": null,
+      "sha256": "75d173a5e081489e196437bfd20d006b99c7ab6a47b772eff3022f2844070e52",
+      "method": "local",
+      "description": "PATCHES.md:801 - `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`"
+    },
+    {
       "target": "app/src/editor/plugins/wiki-link-source.destination.test.ts",
       "upstream": "packages/app/src/editor/plugins/wiki-link-source.destination.test.ts",
       "blob": "cd3c2fd0acb408af991b032e03538d3a0afff828",
@@ -5228,8 +5311,9 @@
       "target": "app/src/editor/plugins/wiki-link-source.ts",
       "upstream": "packages/app/src/editor/plugins/wiki-link-source.ts",
       "blob": "a9cd7d66eadebb43ab50d7a3e32fe9c2c8608406",
-      "sha256": "b9c4018f875f04385b798e35f4260ef597f018d110a027dfdc0a2fb064d9f859",
-      "method": "copy"
+      "sha256": "58ed8ad69aa0b4c90a1417d580d057b9d59aea980d8117b6489a8210c5a305f8",
+      "method": "patch",
+      "description": "PATCHES.md:802 - `app/src/editor/plugins/wiki-link-source.ts`"
     },
     {
       "target": "app/src/editor/preview-open-disposition.ts",

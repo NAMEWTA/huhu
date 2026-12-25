@@ -21,15 +21,9 @@ import {
 import { openExternalUrl } from '@/lib/external-link';
 import { hashFromAssetPath, hashFromDocName } from '../../lib/doc-hash';
 import { resolveWikiLinkAssetTarget, toWikiLinkSlug } from '../extensions/wiki-link-helpers';
-import {
-  fetchHeadings,
-  fetchPages,
-  filterHeadings,
-  filterPages,
-  loadWikiLinkContext,
-  type PageItem,
-  type WikiLinkContext,
-} from '../extensions/wiki-link-suggestion';
+import { fetchHeadings, fetchPages, loadWikiLinkContext } from '../extensions/wiki-link-data';
+import { defaultWikiLinkHeadings, defaultWikiLinkPages, type PageItem, type WikiLinkContext } from '../extensions/wiki-link-defaults';
+import { requestWikiLinkRank } from '../extensions/wiki-link-rank-demand';
 import { openHashHrefInNewTab, shouldOpenInNewTab } from '../internal-link-helpers';
 import {
   isLinkValidationVisible,
@@ -305,10 +299,10 @@ async function wikiLinkCompletionSource(
     const anchorQuery = query.slice(hashIdx + 1);
     const anchorPos = triggerPos + hashIdx + 1;
 
-    const headings = await getHeadings(pageTarget);
-    if (!headings.length) return null;
+    const [rank, headings] = await Promise.all([requestWikiLinkRank(anchorQuery), getHeadings(pageTarget)]);
+    if (context.aborted || !headings.length || (rank && !rank.ok)) return null;
 
-    const filtered = filterHeadings(headings, anchorQuery);
+    const filtered = rank ? rank.ranker.filterHeadings(headings, anchorQuery) : defaultWikiLinkHeadings(headings);
     if (!filtered.length) return null;
 
     return {
@@ -328,18 +322,17 @@ async function wikiLinkCompletionSource(
     };
   }
 
-  const [pages, linkContext] = await Promise.all([
+  const [rank, pages, linkContext] = await Promise.all([
+    requestWikiLinkRank(query),
     getPages().catch((err) => {
       console.warn('[wiki-link-source] Failed to fetch pages:', err);
       return [] as PageItem[];
     }),
     getWikiLinkContext(currentDocName),
   ]);
-  const filtered = filterPages(
-    pages.filter((p) => p.kind !== 'folder'),
-    query,
-    linkContext,
-  );
+  if (context.aborted || (rank && !rank.ok)) return null;
+  const eligible = pages.filter((page) => page.kind !== 'folder');
+  const filtered = rank ? rank.ranker.filterPages(eligible, query, linkContext) : defaultWikiLinkPages(eligible, linkContext);
 
   return {
     from: triggerPos,
