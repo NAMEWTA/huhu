@@ -2977,6 +2977,16 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
     await expect(selected.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
     const chip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/会议 纪要", exact: true });
     await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
+    const ambiguousChip = detail.getByRole("button", { name: "Wiki link: 同名", exact: true });
+    await expect(ambiguousChip).toHaveAttribute("data-resolution-state", "ambiguous");
+    await ambiguousChip.hover();
+    const choices = page.locator('[data-slot="host-wiki-reference-state"]');
+    await expect(choices).toContainText("多个符合的资源，请选择");
+    await expect(choices.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
     await chip.press("Enter");
     await expect(page.getByTestId("document-tab").filter({ hasText: "会议 纪要" })).toBeVisible();
     await expect(page.getByText("B11 合成 MDX 正文", { exact: true })).toBeVisible();
@@ -2996,7 +3006,9 @@ test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任�
       .getByRole("button", { name: "任务", exact: true })
       .click();
     await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
-    await selected.getByRole("button", { name: "B11乙/同名.md", exact: true }).click();
+    await ambiguousChip.hover();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await choices.getByRole("button", { name: "B11乙/同名.md", exact: true }).click();
     await expect(page.getByText("B11 合成乙", { exact: true })).toBeVisible();
     expect((await call<TaskDto>("tasks.read", { id: task.id })).body).toBe(body);
     expect(await readFile(path.join(vault, exact), "utf8")).toBe("B11 合成 MDX 正文");

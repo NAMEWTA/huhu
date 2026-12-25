@@ -701,3 +701,5 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。
 - P-S5-17 `app/src/components/FileTree.tsx`、`app/src/components/NewItemDialog.tsx`。文件树新建笔记与从模板新建均先确认名称，使用宿主提供的日期前缀，光标停在前缀末尾。仅新建文件夹沿用树内就地命名。
 - P-S5-18 `app/src/components/file-tree-icon-sprite.ts`、`app/src/env.d.ts`。编辑器与工作台统一使用 lucide-react 1.70.0。该版本的图标子路径只声明默认导出，补充三个图标的 `__iconData` 类型，读取 `__iconData.node` 生成链接、Agent 和受限标识，保留原有符号 ID 与样式。
+
+- B11 `app/src/editor/extensions/wiki-link.doc-activation.test.ts`：紧凑任务链接走当前授权条目的真实节点状态和激活见证，完整编辑器保持原解析。
