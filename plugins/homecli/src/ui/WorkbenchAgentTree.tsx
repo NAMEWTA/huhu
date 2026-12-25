@@ -1,6 +1,6 @@
-import { Button, controlMotion, IconButton, useTextCopy } from "@huhu/ui";
+import { ActionMenuButton, Button, controlMotion, IconButton, useTextCopy } from "@huhu/ui";
 import { host, useCapability } from "@huhu/workbench";
-import { ChevronRight, Copy, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
+import { ChevronRight, Copy, Ellipsis, CornerDownRight, ListFilter, PanelsTopLeft } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { Space } from "../shared/space.js";
 import { agentById } from "../shared/catalog.js";
@@ -15,7 +15,6 @@ import {
   type WorkbenchAgent,
 } from "../shared/workbench-agents.js";
 import { AgentIcon } from "./AgentIcon.js";
-import { WorkbenchMenu } from "./WorkbenchMenu.js";
 import { SessionMarker } from "./SessionMarker.js";
 export interface AgentSelection {
   space: Space | null;
@@ -152,37 +151,17 @@ function AgentActions({
   if (!address) return null;
   return (
     <>
-      <WorkbenchMenu label={`${agent.title} 的会话操作`}>
-        {(close) => (
-          <>
-            <Button
-              variant="ghost"
-              role="menuitem"
-              tabIndex={-1}
-              icon={PanelsTopLeft}
-              disabled={!agent.sessionId && !host()}
-              onClick={(event) => {
-                const trigger = event.currentTarget;
-                close(() => onOpen(agent, trigger));
-              }}
-            >
-              {agent.sessionId ? "定位终端" : "预览终端"}
-            </Button>
-            <Button
-              variant="ghost"
-              role="menuitem"
-              tabIndex={-1}
-              icon={Copy}
-              onClick={() => {
-                void clipboard.copy(address).then((result) => setCopied(result === "copied"));
-                close();
-              }}
-            >
-              复制终端地址 · {address}
-            </Button>
-          </>
-        )}
-      </WorkbenchMenu>
+      <ActionMenuButton
+        label={`${agent.title} 的会话操作`} icon={Ellipsis} controlSize="micro"
+        entries={[
+          { id: "locate", label: agent.sessionId ? "定位终端" : "预览终端", icon: PanelsTopLeft,
+            disabled: !agent.sessionId && !host(),
+            // Let the destination establish focus once the preceding surface has closed.
+            resolveNextFocus: () => null, run: trigger => onOpen(agent, trigger) },
+          { id: "copy", label: `复制终端地址 · ${address}`, icon: Copy,
+            run: () => { void clipboard.copy(address).then(result => setCopied(result === "copied")); } },
+        ]}
+      />
       {copied && (
         <span role="status" className="homecli-session-sr-only">
           已复制终端地址

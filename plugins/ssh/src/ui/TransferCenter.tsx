@@ -1,9 +1,8 @@
-import { DialogPresence, Button, Dialog, EmptyState } from "@huhu/ui";
+import { ActionMenuButton, type ActionMenuEntry, DialogPresence, Button, Dialog, EmptyState } from "@huhu/ui";
 import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Download, Upload } from "lucide-react";
 import { useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import type { TransferJob, TransferLocation, TransferOrigin, TransferQueue } from "../shared/transfers.js";
 
 const labels: Record<TransferJob["state"], string> = {
@@ -114,7 +113,7 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
       return { label: "重查提交结果", run: () => void action("ssh.transfers.recheck", { transferId: job.transferId }) };
     return undefined;
   }
-  function menu(job: TransferJob, external: boolean): MenuEntry[] {
+  function menu(job: TransferJob, external: boolean): ActionMenuEntry[] {
     return [
       { label: "传输详情", run: () => setDetail(job) },
       ...(external ? [] : [{ label: "返回原文件会话", run: () => void returnOrigin(job.transferId) }]),
@@ -127,7 +126,7 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
               disabled: saving,
               run: () => void action("ssh.transfers.cancel", { transferId: job.transferId }),
             },
-          ] as MenuEntry[])
+          ] as ActionMenuEntry[])
         : []),
     ];
   }
@@ -237,7 +236,7 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
                 ) : (
                   <span />
                 )}
-                <FloatingMenu label={`操作 ${leaf(job.source)}`} entries={menu(job, external)} />
+                <ActionMenuButton label={`操作 ${leaf(job.source)}`} entries={menu(job, external)} />
               </li>
             );
           })}

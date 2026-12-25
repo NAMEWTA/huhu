@@ -288,3 +288,52 @@ test("A20 同次可见文件行复用库区参考年，跨年重绘仍更新真�
     vi.unstubAllGlobals();
   }
 });
+
+test("A20 数值排序的首个窗口不预读非可见文件名，全选保持输入顺序且排除链接和特殊项", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  const setAll = vi.fn();
+  const noop = () => {};
+  let offscreenNameReads = 0;
+  const items = entries.map((entry, index): FileEntry => {
+    const type = index === 0 ? "link" : index === 1 ? "other" : index === 2 ? "dir" : "file";
+    if (index !== 2500) return { ...entry, type };
+    return { ...entry, type, get name() { offscreenNameReads++; return entry.name; } };
+  }).reverse();
+  const expected = entries.slice(2).reverse().map((entry) => entry.name);
+  const view = (rows: FileEntry[], names: string[] = []) => (
+    <FileTable caption="纯合成选择目录" entries={rows} onOpen={noop}
+      menuActions={() => []} menuScope="initial"
+      selection={{ names, disabled: false, toggle: noop, setAll }} />
+  );
+  const check = () => element.querySelector<HTMLInputElement>('th input[type="checkbox"]')!;
+  try {
+    await act(() => root.render(view([])));
+    await act(() => element.querySelector<HTMLButtonElement>('th[data-file-column="size"] button')!.click());
+    expect(element.querySelector('th[data-file-column="size"]')?.getAttribute("aria-sort")).toBe("ascending");
+    await act(() => root.render(view(items)));
+    expect(element.querySelector("table")?.getAttribute("aria-rowcount")).toBe("5001");
+    expect(element.querySelector('[data-file-row-name="fixture-2500.txt"]')).toBeNull();
+    expect([check().disabled, check().checked, check().indeterminate]).toEqual([false, false, false]);
+    expect(offscreenNameReads).toBe(0);
+    await act(() => check().click());
+    expect(setAll).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(offscreenNameReads).toBeGreaterThan(0);
+    await act(() => root.render(view(items, ["absent-from-directory"])));
+    expect([check().checked, check().indeterminate]).toEqual([false, false]);
+    await act(() => root.render(view(items, [expected[9]!, "absent-from-directory"])));
+    expect([check().checked, check().indeterminate]).toEqual([false, true]);
+    await act(() => root.render(view(items, expected)));
+    expect([check().checked, check().indeterminate]).toEqual([true, false]);
+    await act(() => check().click());
+    expect(setAll).toHaveBeenLastCalledWith([]);
+    await act(() => root.render(view(items.filter((item) => item.type === "link" || item.type === "other"))));
+    expect([check().disabled, check().checked, check().indeterminate]).toEqual([true, false, false]);
+  } finally {
+    await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
+});

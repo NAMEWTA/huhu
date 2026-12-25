@@ -1,9 +1,8 @@
 import { EntryInput } from "@huhu/ui/controls";
-import { Button, IconButton } from "@huhu/ui";
+import { ActionMenuButton, Button, IconButton } from "@huhu/ui";
 import { ArrowLeft, ArrowRight, ArrowUp, ChevronRight, Pencil, RefreshCw, X, MoreHorizontal } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { crumbs, foldCrumbs } from "./file-address.js";
-import { FloatingMenu } from "./FloatingMenu.js";
 
 /**
  * 单行地址栏：后退/前进/上级 + 可编辑面包屑 + 刷新。点击空白或编辑键切换为单行完整路径。
@@ -113,7 +112,7 @@ export function FileAddressBar({
   const shown = folded.length
     ? [
         ...head.map(crumb),
-        <FloatingMenu
+        <ActionMenuButton
           key="folded"
           label="折叠的目录"
           icon={MoreHorizontal}

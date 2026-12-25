@@ -1,10 +1,10 @@
+import { ActionMenuButton, type ActionMenuEntry } from "@huhu/ui";
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FileAddressBar } from "../src/ui/FileAddressBar.js";
-import { FloatingMenu, type MenuEntry } from "../src/ui/FloatingMenu.js";
 import { Toolbar } from "../src/ui/Toolbar.js";
 
 // Reuse the desktop renderer for the component test.
@@ -33,8 +33,8 @@ afterEach(async () => {
 const key = (target: Element, name: string) =>
   target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
 
-async function renderMenu(entries: readonly MenuEntry[]) {
-  await act(() => root.render(<FloatingMenu label="更多" entries={entries} />));
+async function renderMenu(entries: readonly ActionMenuEntry[]) {
+  await act(() => root.render(<ActionMenuButton label="更多" entries={entries} />));
   const trigger = container.querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
   return { trigger, items: () => [...menu()!.querySelectorAll<HTMLButtonElement>("[role^='menuitem']")] };
 }
@@ -108,6 +108,53 @@ test("激活条目后菜单收起、焦点回到触发器并执行动作；Space
   expect(menu()).toBeNull();
 });
 
+test("普通操作在原生激活回合派发一次，不等待退出动画，焦点交接不倒退", async () => {
+  let finish!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const order: string[] = [];
+  const next = document.createElement("button");
+  container.after(next);
+  try {
+    const { trigger, items } = await renderMenu([
+      { label: "查看", run: () => { order.push("run"); next.focus(); } },
+    ]);
+    await act(async () => trigger.click());
+    const entry = items()[0]!;
+    const surface = entry.closest<HTMLElement>(".hu-anchored-popover")!;
+    Object.defineProperty(surface, "getAnimations", { value: () => [{ finished: exit }] });
+    await act(() => {
+      order.push("before");
+      entry.click();
+      entry.click();
+      order.push("returned");
+    });
+    expect(order).toEqual(["before", "run", "returned"]);
+    expect(document.activeElement).toBe(next);
+    await act(async () => finish());
+    expect(document.activeElement).toBe(next);
+  } finally {
+    finish();
+    next.remove();
+  }
+});
+
+test("勾选项忽略合成、229 与长按重复，正常 Space 保留当前菜单", async () => {
+  const toggle = vi.fn();
+  const { trigger, items } = await renderMenu([{ label: "选项", checked: "mixed", run: toggle }]);
+  await act(async () => trigger.click());
+  const item = items()[0]!;
+  for (const extra of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
+    await act(() => void item.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true, ...extra })));
+  }
+  expect(toggle).not.toHaveBeenCalled();
+  await act(() => void key(item, " "));
+  expect(toggle).toHaveBeenCalledTimes(1);
+  expect(item.getAttribute("aria-checked")).toBe("mixed");
+  expect(menu()).not.toBeNull();
+});
+
 test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，菜单内的按键不被工具栏接管", async () => {
   await act(() =>
     root.render(
@@ -117,7 +164,7 @@ test("工具栏只有一个 Tab 入口，左右方向键与 Home/End 移动，�
           新建
         </button>
         <button type="button">搜索</button>
-        <FloatingMenu label="更多" entries={[{ label: "新建文件", run() {} }]} />
+        <ActionMenuButton label="更多" entries={[{ label: "新建文件", run() {} }]} />
       </Toolbar>,
     ),
   );
@@ -252,15 +299,15 @@ test("勾选项支持混合态：aria-checked=mixed，标记符号 aria-hidden �
   expect(
     items().map((item) => [
       item.getAttribute("aria-checked"),
-      item.querySelector(".ssh-menu-mark")?.textContent,
-      item.querySelector(".ssh-menu-mark")?.getAttribute("aria-hidden"),
+      item.querySelector(".hu-action-menu-mark")?.textContent,
+      item.querySelector(".hu-action-menu-mark")?.getAttribute("aria-hidden"),
     ]),
   ).toEqual([
     ["mixed", "–", "true"],
     ["true", "✓", "true"],
     [null, "", "true"],
   ]);
-  expect(items().map((item) => item.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent)).toEqual([
+  expect(items().map((item) => item.querySelector(":scope > .hu-action-menu-label")?.textContent)).toEqual([
     "终端与目录跟随",
     "显示隐藏文件",
     "新建文件",

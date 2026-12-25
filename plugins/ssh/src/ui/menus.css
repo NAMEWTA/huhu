@@ -1,16 +1,5 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .ssh-menu-mark {
-    flex: none;
-    inline-size: 1rem;
-  }
-  .ssh-floating-heading {
-    margin: 0;
-    padding: 4px 8px 2px;
-    color: var(--muted);
-    font-size: var(--fs-meta);
-  }
-
   .ssh-toolbar {
     display: flex;
     align-items: center;

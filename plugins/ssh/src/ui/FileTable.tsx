@@ -11,7 +11,7 @@ import {
 } from "react";
 import { FileTableDataRow } from "./FileTableDataRow.js";
 import { createVaultInstantFormatter } from "@huhu/contracts/vault-time";
-import { ActionMenu, Button, type ActionMenuProps, type MenuAction } from "@huhu/ui";
+import { ActionMenu, Button, type MenuCommandItem, type MenuAction } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import {
@@ -38,6 +38,36 @@ const compactWidths: Record<FileColumn, number> = { name: 0, size: 64, mtime: 10
 /** 并排双栏：名称列占剩余宽度，不显示权限列，默认不出现横向滚动；用户拖动过的列宽仍然生效。 */
 const fitWidths: Record<FileColumn, number> = { ...fileColumnDefaults, size: 72, mtime: 128 };
 
+function isSelectable(entry: FileEntry) {
+  return entry.type === "file" || entry.type === "dir";
+}
+
+/** 全选表头只需四态；初始空选择无需建立整份目录的名称集合。 */
+function selectionMark(entries: readonly FileEntry[], selected: ReadonlySet<string>) {
+  if (!selected.size) return entries.some(isSelectable) ? "none" : "empty";
+  let hit = false;
+  let miss = false;
+  for (const entry of entries) {
+    if (!isSelectable(entry)) continue;
+    if (selected.has(entry.name)) hit = true;
+    else miss = true;
+    if (hit && miss) return "mixed";
+  }
+  return hit ? "all" : miss ? "none" : "empty";
+}
+
+/** 仅在首个实际行定位动作时建立索引；每个排序结果拥有独立的缓存。 */
+function nameLookup(rows: readonly FileEntry[]) {
+  let index: Map<string, number> | undefined;
+  return (name: string) => {
+    if (!index) {
+      index = new Map<string, number>();
+      for (let i = 0; i < rows.length; i++) index.set(rows[i]!.name, i);
+    }
+    return index.get(name);
+  };
+}
+
 export function FileTable({
   caption,
   entries,
@@ -53,7 +83,7 @@ export function FileTable({
   caption: string;
   entries: FileEntry[];
   onOpen: (entry: FileEntry) => void;
-  menuActions?: (entry: FileEntry) => ActionMenuProps["items"];
+  menuActions?: (entry: FileEntry) => readonly MenuCommandItem[];
   menuScope?: string;
   current?: string | null;
   disabled?: boolean;
@@ -102,15 +132,9 @@ export function FileTable({
     }
   }
   const sort = override ?? { key: fileSort === "modified" ? "mtime" : fileSort, desc: fileSort !== "name" };
-  const selectableNames = useMemo(
-    () => entries.filter(({ type }) => type === "file" || type === "dir").map(({ name }) => name),
-    [entries],
-  );
   const selected = useMemo(() => new Set(selection?.names), [selection?.names]);
-  const selectedCount = useMemo(
-    () => selectableNames.filter((name) => selected.has(name)).length,
-    [selectableNames, selected],
-  );
+  const canSelect = !!selection;
+  const mark = useMemo(() => canSelect ? selectionMark(entries, selected) : "empty", [entries, selected, canSelect]);
   const { key: sortKey, desc: descending } = sort;
   const sorted = useMemo(
     () =>
@@ -127,29 +151,26 @@ export function FileTable({
       }),
     [entries, sortKey, descending],
   );
-  const names = useMemo(() => new Map(sorted.map((entry, index) => [entry.name, index])), [sorted]);
+  const indexOfName = useMemo(() => nameLookup(sorted), [sorted]);
   const virtual = useFileTableWindow(sorted.length, compact, menuScope);
   const { window: visible } = virtual;
   type MenuTarget = { entry: FileEntry; scope: string; anchor: HTMLButtonElement; open: boolean };
   const [menu, setMenu] = useState<MenuTarget>();
   const menuId = useId();
-  const observed = { sorted, names, menuActions, menuScope, disabled };
+  const observed = { sorted, indexOfName, menuActions, menuScope, disabled };
   const latest = useRef(observed);
   useLayoutEffect(() => {
-    latest.current = { sorted, names, menuActions, menuScope, disabled };
-  }, [sorted, names, menuActions, menuScope, disabled]);
+    latest.current = { sorted, indexOfName, menuActions, menuScope, disabled };
+  }, [sorted, indexOfName, menuActions, menuScope, disabled]);
   const rowFor = (name: string) =>
     Array.from(virtual.regionRef.current?.querySelectorAll<HTMLElement>("[data-file-row-name]") ?? []).find(
       (row) => row.dataset.fileRowName === name,
     );
   const belongsTo = (target: MenuTarget, state: typeof observed) => {
-    const index = state.names.get(target.entry.name);
+    if (state.disabled || state.menuScope !== target.scope || !target.anchor.isConnected) return false;
+    const index = state.indexOfName(target.entry.name);
     return (
-      !state.disabled &&
-      state.menuScope === target.scope &&
-      index !== undefined &&
-      state.sorted[index] === target.entry &&
-      target.anchor.isConnected &&
+      index !== undefined && state.sorted[index] === target.entry &&
       target.anchor.closest<HTMLElement>("[data-file-row-name]")?.dataset.fileRowName === target.entry.name
     );
   };
@@ -171,7 +192,7 @@ export function FileTable({
     if (menu?.open && !stillOwned(menu)) setMenu({ ...menu, open: false });
   }, [menu, menuScope, disabled, sorted, visible.start, visible.end]);
   const items = menu && owned && menuActions ? menuActions(menu.entry) : [];
-  const flatten = (list: ActionMenuProps["items"]) => list.flatMap((item) => ("items" in item ? item.items : [item]));
+  const flatten = (list: readonly MenuCommandItem[]) => list.flatMap((item) => ("items" in item ? item.items : [item]));
   const protect = (item: MenuAction): MenuAction => ({
     ...item,
     run: () => {
@@ -186,7 +207,7 @@ export function FileTable({
   useLayoutEffect(() => {
     const pending = focus.current;
     if (!pending) return;
-    const ix = names.get(pending.entry.name);
+    const ix = indexOfName(pending.entry.name);
     if (menuScope !== pending.scope || ix === undefined || sorted[ix] !== pending.entry) {
       focus.current = undefined;
       return;
@@ -201,15 +222,17 @@ export function FileTable({
           : row.querySelector<HTMLElement>('[data-testid="files-open"]:not(:disabled)');
     (target ?? row).focus({ preventScroll: true });
     focus.current = undefined;
-  }, [visible.start, visible.end, sorted, names, menuScope, selection]);
+  }, [visible.start, visible.end, sorted, indexOfName, menuScope, selection]);
   function keyboard(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.nativeEvent.isComposing) return;
     const target = event.target as HTMLElement;
     if (target.closest("thead,[role=menu]")) return;
+    const forMenu = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
+    if (!forMenu && (!virtual.enabled || !["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key))) return;
     const row = target.closest<HTMLElement>("[data-file-row-name]");
     const name = row?.dataset.fileRowName;
-    const index = name === undefined ? -1 : (names.get(name) ?? -1);
-    if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && index >= 0) {
+    const index = name === undefined ? -1 : (indexOfName(name) ?? -1);
+    if (forMenu && index >= 0) {
       const button = row?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:not(:disabled)');
       if (button) {
         event.preventDefault();
@@ -309,12 +332,12 @@ export function FileTable({
                     type="checkbox"
                     aria-label="选择全部可见文件"
                     title="全选"
-                    checked={selectableNames.length > 0 && selectedCount === selectableNames.length}
+                    checked={mark === "all"}
                     ref={(element) => {
-                      if (element) element.indeterminate = selectedCount > 0 && selectedCount < selectableNames.length;
+                      if (element) element.indeterminate = mark === "mixed";
                     }}
-                    disabled={selection.disabled || selectableNames.length === 0}
-                    onChange={(event) => selection.setAll(event.target.checked ? selectableNames : [])}
+                    disabled={selection.disabled || mark === "empty"}
+                    onChange={(event) => selection.setAll(event.target.checked ? entries.filter(isSelectable).map((entry) => entry.name) : [])}
                   />
                 </th>
               )}

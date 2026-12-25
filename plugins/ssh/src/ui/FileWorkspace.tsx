@@ -1,5 +1,5 @@
 import { NewTabIconLink } from "@huhu/ui/controls";
-import { DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
+import { ActionMenuButton, DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
 import {
   ArrowLeftRight,
   Archive,
@@ -21,7 +21,6 @@ import { FileTable } from "./FileTable.js";
 import { TransferCenter } from "./TransferCenter.js";
 import { FileBatchProvider, useFileBatch } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
-import { FloatingMenu } from "./FloatingMenu.js";
 import { Toolbar } from "./Toolbar.js";
 import { useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
@@ -289,7 +288,7 @@ function LocalFiles({ id }: { id: string }) {
                 onChange={(event) => setFilter(event.target.value)}
               />
             </label>
-            <FloatingMenu
+            <ActionMenuButton
               label="本机书签"
               icon={Bookmark}
               disabled={!where}

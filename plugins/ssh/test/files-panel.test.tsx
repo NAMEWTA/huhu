@@ -76,7 +76,7 @@ async function render(props: Partial<Parameters<typeof FilesPanel>[0]> = {}) {
 }
 /** 条目文字不含 aria-hidden 的勾选标记。 */
 const itemLabel = (node: Element) =>
-  node.querySelector(":scope > span:not(.ssh-menu-mark)")?.textContent ?? node.textContent;
+  node.querySelector(":scope > .hu-action-menu-label")?.textContent ?? node.textContent;
 const labels = (nodes: Iterable<Element>) =>
   [...nodes].map((node) => node.getAttribute("aria-label") ?? node.textContent);
 
