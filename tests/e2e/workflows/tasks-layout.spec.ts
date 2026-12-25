@@ -13,7 +13,6 @@ import type {
   TaskFolderTree,
   TaskFolderWriteResult,
 } from "../../../packages/contracts/src/index.js";
-import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { openApp, root, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 

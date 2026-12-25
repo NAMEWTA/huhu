@@ -5,7 +5,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { HuhuError, errors } from "@huhu/contracts";
 import { filesystemIdentity, isVaultLocalPath, normalizeRelPath } from "@huhu/vault";
-import type { GitRunner } from "./git.js";
+import { gitSignal, type GitRunner } from "./git.js";
 import {
   observeWorkbenchRepository,
   sameWorkbenchBaseline,
@@ -156,7 +156,7 @@ async function rejectUnsupportedIndex(git: GitRunner, gitdir: string, signal?: A
   if (operations.some((entry) => existsSync(path.join(gitdir, entry))))
     throw errors.invalidInput("当前 Git 正在合并或延续其他操作，请先完成该操作再取消暂存。");
   for (const key of ["core.splitIndex", "core.sparseCheckout", "index.sparse"]) {
-    const result = await git.run(["config", "--bool", "--get", key], { signal, okCodes: [1] });
+    const result = await git.run(["config", "--bool", "--get", key], { ...gitSignal(signal), okCodes: [1] });
     if (result.code === 0 && result.stdout.trim() !== "false")
       throw errors.invalidInput("当前 Git 使用尚未核验的拆分或稀疏索引，不能安全取消暂存。");
   }
@@ -259,6 +259,7 @@ export async function unstageWorkbenchIndex(
   let hooksId: string | null = null;
   let candidateId: string | null = null;
   let lockIdentity: string | null = null;
+  let outcome: { done: true; value: { ok: true; index: string } } | { done: false; error: unknown };
   try {
     const opened = await lock.stat({ bigint: true });
     lockIdentity = filesystemIdentity(opened);
@@ -271,10 +272,10 @@ export async function unstageWorkbenchIndex(
     await mkdir(emptyHooks, { mode: 0o700 });
     hooksId = directoryIdentity(emptyHooks);
     if (!hooksId) throw changed();
-    const format = (await git.run(["rev-parse", "--show-object-format"], { signal })).stdout.trim();
+    const format = (await git.run(["rev-parse", "--show-object-format"], gitSignal(signal))).stdout.trim();
     if (format !== "sha1" && format !== "sha256") throw changed();
     const oid = expected.head ?? "0".repeat(format === "sha1" ? 40 : 64);
-    return await withHeadVerification(root, oid, emptyHooks, signal, async (assertHeld) => {
+    const value = await withHeadVerification(root, oid, emptyHooks, signal, async (assertHeld) => {
       const current = await observeWorkbenchRepository(root, git, signal);
       if (!sameWorkbenchBaseline(current, expected)) throw changed();
       await rejectUnsupportedIndex(git, layout.gitdirPath, signal);
@@ -300,7 +301,7 @@ export async function unstageWorkbenchIndex(
         if (directoryIdentity(directory!) !== directoryId || directoryIdentity(emptyHooks) !== hooksId) throw changed();
         return git.run(["-c", "core.hooksPath=" + emptyHooks, ...args], {
           env,
-          signal,
+          ...gitSignal(signal),
           ...(payload && { input: payload }),
         });
       };
@@ -371,63 +372,69 @@ export async function unstageWorkbenchIndex(
       published = true;
       return { ok: true as const, index };
     });
-  } catch (e) {
-    if (published)
-      throw new HuhuError("WRITE_PARTIAL", "暂存区已发生变化，但原 Git 事务回执未核验，请刷新后回查原操作。", {
-        retryable: false,
-        details: { outcome: "unknown" },
-      });
-    throw e;
-  } finally {
-    let cleanupFailed = false;
-    try {
-      if (!closed) await lock.close();
-    } catch {
-      cleanupFailed = true;
-    }
-    try {
-      // Never remove another writer's lock or alter the real index as cleanup.
-      if (!published && lockIdentity && nativeLockIdentity(lockPath) === lockIdentity) unlinkSync(lockPath);
-      else if (!published && existsSync(lockPath)) cleanupFailed = true;
-    } catch {
-      cleanupFailed = true;
-    }
-    try {
-      // Only resources created/observed by this transaction are ours to
-      // remove. Leave unexpected material for inspection instead of using a
-      // recursive deletion of the directory.
-      if (directory) {
-        if (!directoryId || directoryIdentity(directory) !== directoryId) throw changed();
-        const candidate = path.join(directory, "index");
-        const emptyHooks = path.join(directory, "empty-hooks");
-        const candidateInfo = lstatSync(candidate, { bigint: true, throwIfNoEntry: false });
-        if (candidateInfo) {
-          if (
-            !candidateId ||
-            !candidateInfo.isFile() ||
-            candidateInfo.nlink !== 1n ||
-            filesystemIdentity(candidateInfo) !== candidateId
-          )
-            throw changed();
-          unlinkSync(candidate);
-        }
-        const hooksInfo = lstatSync(emptyHooks, { bigint: true, throwIfNoEntry: false });
-        if (hooksInfo) {
-          if (!hooksId || !hooksInfo.isDirectory() || filesystemIdentity(hooksInfo) !== hooksId) throw changed();
-          rmdirSync(emptyHooks);
-        }
-        rmdirSync(directory);
-      }
-    } catch {
-      cleanupFailed = true;
-    }
-    if (cleanupFailed)
-      throw new HuhuError(
-        published ? "WRITE_PARTIAL" : "INTERNAL",
-        published
-          ? "暂存区已更新，但临时事务材料未完全清理，请回查原操作。"
-          : "暂存区未发布，临时事务材料未完全清理，请核对 Git 状态。",
-        { retryable: false, details: { outcome: published ? "unknown" : "not-accepted" } },
-      );
+    outcome = { done: true, value };
+  } catch (error) {
+    outcome = {
+      done: false,
+      error: published
+        ? new HuhuError("WRITE_PARTIAL", "暂存区已发生变化，但原 Git 事务回执未核验，请刷新后回查原操作。", {
+            retryable: false,
+            details: { outcome: "unknown" },
+          })
+        : error,
+    };
   }
+  // Report the owned cleanup result before settling the original operation.
+  let cleanupFailed = false;
+  try {
+    if (!closed) await lock.close();
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    // Never remove another writer's lock or alter the real index as cleanup.
+    if (!published && lockIdentity && nativeLockIdentity(lockPath) === lockIdentity) unlinkSync(lockPath);
+    else if (!published && existsSync(lockPath)) cleanupFailed = true;
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    // Only resources created/observed by this transaction are ours to
+    // remove. Leave unexpected material for inspection instead of using a
+    // recursive deletion of the directory.
+    if (directory) {
+      if (!directoryId || directoryIdentity(directory) !== directoryId) throw changed();
+      const candidate = path.join(directory, "index");
+      const emptyHooks = path.join(directory, "empty-hooks");
+      const candidateInfo = lstatSync(candidate, { bigint: true, throwIfNoEntry: false });
+      if (candidateInfo) {
+        if (
+          !candidateId ||
+          !candidateInfo.isFile() ||
+          candidateInfo.nlink !== 1n ||
+          filesystemIdentity(candidateInfo) !== candidateId
+        )
+          throw changed();
+        unlinkSync(candidate);
+      }
+      const hooksInfo = lstatSync(emptyHooks, { bigint: true, throwIfNoEntry: false });
+      if (hooksInfo) {
+        if (!hooksId || !hooksInfo.isDirectory() || filesystemIdentity(hooksInfo) !== hooksId) throw changed();
+        rmdirSync(emptyHooks);
+      }
+      rmdirSync(directory);
+    }
+  } catch {
+    cleanupFailed = true;
+  }
+  if (cleanupFailed)
+    throw new HuhuError(
+      published ? "WRITE_PARTIAL" : "INTERNAL",
+      published
+        ? "暂存区已更新，但临时事务材料未完全清理，请回查原操作。"
+        : "暂存区未发布，临时事务材料未完全清理，请核对 Git 状态。",
+      { retryable: false, details: { outcome: published ? "unknown" : "not-accepted" } },
+    );
+  if (!outcome.done) throw outcome.error;
+  return outcome.value;
 }

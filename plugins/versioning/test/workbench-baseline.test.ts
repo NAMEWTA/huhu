@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
+import { GitRunner } from "../src/engine/git.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { errors } from "@huhu/contracts";
 
@@ -481,3 +482,32 @@ test("原生对象包导入后最终撤权仍不发布提交，保留正常待�
   expect(existsSync(path.join(f.root, ".git", "HEAD.lock"))).toBe(false);
   expect(existsSync(path.join(f.root, ".git", "refs", "heads", "main.lock"))).toBe(false);
 }, 60_000);
+
+test("普通 Git 读取未提供取消令牌时不传空属性，提供时保留同一令牌和真实取消", async () => {
+  const f = approvedCommitFixture();
+  const repo = new VaultGit(f.root);
+  const observed = vi.spyOn(GitRunner.prototype, "run");
+  try {
+    const before = await repo.workbenchStatus();
+    expect(before.workbenchRepository?.head).toBe(f.git("rev-parse", "HEAD"));
+    expect(before.files.map((file) => file.path)).toContain("笔记.md");
+    expect(observed.mock.calls.length).toBeGreaterThan(2);
+    for (const [, options] of observed.mock.calls) {
+      if (options) expect(Object.hasOwn(options, "signal")).toBe(false);
+    }
+    observed.mockClear();
+    const controller = new AbortController();
+    const bound = await repo.workbenchStatus(controller.signal);
+    expect(bound.workbenchRepository).toEqual(before.workbenchRepository);
+    const shared = observed.mock.calls.filter(([args]) => args.includes("--shared-index-path"));
+    expect(shared.length).toBeGreaterThan(0);
+    for (const [, options] of shared) expect(options?.signal).toBe(controller.signal);
+    const reason = new Error("停止本次普通读取");
+    controller.abort(reason);
+    await expect(repo.workbenchStatus(controller.signal)).rejects.toBe(reason);
+    expect(f.index()).not.toBeNull();
+    expect(f.git("rev-parse", "HEAD")).toBe(before.workbenchRepository?.head);
+  } finally {
+    observed.mockRestore();
+  }
+}, 30_000);
