@@ -1,5 +1,5 @@
 import { DisplayRulePreferences, noteNamePrefix, type VaultIndexSnapshot } from "@huhu/contracts";
-import { copyText } from "@huhu/ui";
+import { copyText, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import {
   host,
@@ -8,7 +8,6 @@ import {
   useEngine,
   useEngineEvents,
   useCapability,
-  useWorkbenchFeedback,
   useWorkbenchTimeZone,
 } from "@huhu/workbench";
 import { EyeOff, Eye } from "lucide-react";

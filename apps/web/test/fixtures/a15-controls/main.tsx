@@ -1,6 +1,8 @@
 // Test-only component browser entry. No vault, host, real directory or external services.
 import "@huhu/ui/styles.css";
-import { Button, DirectoryFileTree, MotionProvider, SwipeCategoryBar, type LoadFileTreePage } from "@huhu/ui";
+import { Button, MotionProvider } from "@huhu/ui";
+import { DirectoryFileTree, type LoadFileTreePage } from "@huhu/ui/file-tree";
+import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 
