@@ -6,6 +6,7 @@ import { firstAction } from "./measure-e1.mjs";
 import { checkVault, editorReady, navigate, ready, saveAndRead, typeEdit, verifyPlugins } from "./hosts.mjs";
 import { rendererBuild } from "./renderer-build.mjs";
 import { startTrace, traceOK } from "./trace.mjs";
+import { retainedOriginalBody, workerFinish } from "./worker-response.mjs";
 
 const ext = file => /\.m?js$/i.test(file) ? "js" : /\.css$/i.test(file) ? "css" :
   /\.(?:woff2?|ttf|otf)$/i.test(file) ? "font" : null;
@@ -78,24 +79,7 @@ function totals(rows) {
 }
 // Read only retained bytes of the exact observed page request after sealing the
 // measurement window. No second network request, interception or source fallback.
-async function originalWorkerResponse(response,expected) {
-  const attempt={method:"Playwright.Response.body",status:"unavailable"};
-  try {
-    // Response.body() reads this completed browser request. Never replay via
-    // fetch, APIRequestContext, HTTP to the service, or evaluation in a worker.
-    const bytes=await bounded(response.body(),2500,"sealed-playwright-response");
-    if(!Buffer.isBuffer(bytes) || !bytes.length){attempt.status="empty";return {status:"unavailable",attempt};}
-    const match=bytes.equals(expected);
-    attempt.status=match?"matched":bytes.length===expected.length?"content-mismatch":"size-mismatch";
-    return {status:match?"matched":"mismatch",attempt,rawBytes:bytes.length,sha256:hash(bytes)};
-  } catch(error) {
-    const message=String(error?.message??"");
-    attempt.status=message.includes("sealed-playwright-response-timeout")?"timeout":
-      /no (resource|data)|evicted|not found for resource/i.test(message)?"not-retained":"protocol-error";
-    return {status:"unavailable",attempt};
-  }
-}
-async function sealedWorkerResponse(cdp,requestId,expected,original) {
+async function sealedWorkerResponse(cdp,requestId,expected) {
   const audit={status:"unavailable",attempts:[],rawBytes:null,sha256:null};
   for(const method of ["Network.getResponseBody","Network.streamResourceContent"]){
     const attempt={method,status:"unavailable"};
@@ -116,15 +100,6 @@ async function sealedWorkerResponse(cdp,requestId,expected,original) {
       attempt.status=message.includes("sealed-worker-response-timeout")?"timeout":
         /no (resource|data)|evicted|not found for resource/i.test(message)?"not-retained":
         /method not found|wasn't found|not supported/i.test(message)?"method-unavailable":"protocol-error";
-    }
-  }
-  // A mismatch is a hard negative. The independently bound original response
-  // can supply missing bytes only after both native CDP readouts were unavailable.
-  if(audit.status==="unavailable" && original){
-    const result=await originalWorkerResponse(original,expected);
-    audit.attempts.push(result.attempt);
-    if(result.status!=="unavailable"){
-      audit.status=result.status;audit.rawBytes=result.rawBytes;audit.sha256=result.sha256;
     }
   }
   return audit;
@@ -475,8 +450,11 @@ export async function assets(ctx) {
           !url.username && !url.password && !url.search && !url.hash && ext(key)==="js";
         const response=localWorker
           ? await bounded(request.response(),2500,"original-worker-response").catch(()=>null) : null;
-        const finishMs=(child.end-navigationUs)/1000;
-        const scopedFinish=Number.isFinite(child.end) && child.end>=q.t && finishMs<=trace.all.endMs;
+        // Do not replay, intercept or add headers. Capture alternate clocks and
+        // the retained, previously observed response only after all windows are sealed.
+        const finish=workerFinish({childEnd:child.end,parentEnd:q.end,requestStartUs:q.t,navigationUs,
+          traceEnd:trace.all.endMs,resource:only,documentOrigin:timing.origin,documentEnd:timing.end,
+          requestTiming:request.timing(),finishedBeforeSeal:observed.finishedBeforeWindowSeal});
         const identifiesResponse=response && response.request()===request && response.url()===q.url &&
           !response.fromServiceWorker() && response.status()===200 && !request.failure() &&
           !request.redirectedFrom() && !request.redirectedTo() && !requestRedirects.has(requestId);
@@ -484,20 +462,27 @@ export async function assets(ctx) {
           (child.responseURL===undefined || child.responseURL===q.url) &&
           (child.startURL===undefined || child.startURL===q.url) &&
           (!detail.errors || child.bodyUnavailable===1);
-        // Retain booleans for the original three gates. Conflicting clocks or
-        // ownership still fail; diagnostic bytes alone can never qualify a row.
-        observation.originalWorker={
-          sameOriginalResponse:!!identifiesResponse,childConsistent:!!childConsistent,childFinishInWindow:!!scopedFinish,
-          childEndPresent:Number.isFinite(child.end),childAfterRequest:Number.isFinite(child.end)&&child.end>=q.t,
-          documentResponseEndMs:Number.isFinite(only.responseEnd)?only.responseEnd:null,
-          childFinishMs:Number.isFinite(finishMs)?finishMs:null,windowEndMs:trace.all.endMs};
-        if(!scopedFinish && identifiesResponse && childConsistent){
-          const diagnostic=await originalWorkerResponse(response,bytes);
-          observation.originalWorker.diagnosticResponseStatus=diagnostic.status;
+        observation.responseGates={uniqueOriginal:!!identifiesResponse,localWorker,childConsistent,
+          hasChildEnd:Number.isFinite(child.end),hasPageEnd:Number.isFinite(q.end),boundedClock:finish?.source??null};
+        // If explicit clocks disagree, exact retained bytes remain diagnostic only.
+        // No replay or source substitution may turn that into an eligible sample.
+        if(!finish && identifiesResponse && childConsistent){
+          const diagnostic=await retainedOriginalBody(request,response,bytes,p=>bounded(p,2500,"clock-diagnostic-worker-body"));
+          observation.responseGates.diagnosticResponseStatus=diagnostic.status;
         }
-        if(scopedFinish && identifiesResponse && childConsistent){
-          const audit=await sealedWorkerResponse(cdp,requestId,bytes,response);
-          observation.browserBody={...audit,finishMs,finishedInEntry:finishMs<=trace.entry.endMs};
+        if(finish && identifiesResponse && childConsistent){
+          const audit=await sealedWorkerResponse(cdp,requestId,bytes);
+          if(audit.status==="unavailable"){
+            // Playwright's retained Response is tied to its original browser session;
+            // child vs page CDP custody can differ. A conflicting byte proof vetoes fallback.
+            const original=await retainedOriginalBody(request,response,bytes,p=>bounded(p,2500,"original-worker-response-body"));
+            audit.attempts.push({method:"original-response-body",status:original.status});
+            if(original.status!=="unavailable"){
+              audit.status=original.status;audit.rawBytes=original.rawBytes;
+              audit.sha256=original.status==="matched"?hash(bytes):null;
+            }
+          }
+          observation.browserBody={...audit,finishMs:finish.ms,finishSource:finish.source,finishedInEntry:finish.ms<=trace.entry.endMs};
           browserBodyMatch=audit.status==="matched" && sourceChannel() && !pending.size &&
             !closed.has(associated[0]) && !child.closed;
         }
@@ -513,7 +498,9 @@ export async function assets(ctx) {
         matched.add(only);
         assets.requests.push({kind,id:observation.key,group:owner(key),projection:expected?.projection??null,stage:startMs<trace.entry.endMs?"entry":
           startMs<trace.action.endMs?"action":"tail",startMs,statusCode:child.status ?? observed.status,failed:false,
-          durationMs:(child.end-q.t)/1000,endMs:(child.end-navigationUs)/1000,clock:"CDP parent to child",timing:times[0],
+          durationMs:browserBodyMatch?observation.browserBody.finishMs-startMs:(child.end-q.t)/1000,
+          endMs:browserBodyMatch?observation.browserBody.finishMs:(child.end-navigationUs)/1000,
+          clock:browserBodyMatch?observation.browserBody.finishSource:"CDP parent to child",timing:times[0],
           cdpEncodedBytes:child.encoded ?? null,
           proof:browserBodyMatch?"worker-original-page-body-equals-build":"worker-body-equals-build",
           rawBytes:bytes.length,sha256:hash(bytes),
