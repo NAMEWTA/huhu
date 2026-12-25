@@ -211,6 +211,7 @@ test("UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边�
   for (const { file, source } of uiAuthorFixtures) write(file, source + "\n");
   for (const pkg of ["plugins/tasks", "plugins/mail", "plugins/ledger", "packages/ui", "packages/workbench-app"])
     copy(pkg + "/package.json");
+  copy("packages/workbench-app/src/styled-workbench.ts");
   for (const plugin of ["tasks", "mail", "ledger", "notes"]) copy(`plugins/${plugin}/huhu-plugin.json`);
   for (const name of ["tokens.css", "themes.generated.css"]) copy(`packages/ui/src/styles/${name}`);
   write(
