@@ -53,7 +53,10 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
         // Minifiers can remove quotes around identifier-valued attribute
         // selectors without changing ownership.
         const selectors = rule.selectors.map((s) =>
-          s.replace(/\s+/g, " ").replace(/="([a-z][a-z-]*)"/g, "=$1").trim(),
+          s
+            .replace(/\s+/g, " ")
+            .replace(/="([a-z][a-z-]*)"/g, "=$1")
+            .trim(),
         );
         for (const marker of [...markers, ...shared]) {
           if (!selectors.includes(marker)) continue;

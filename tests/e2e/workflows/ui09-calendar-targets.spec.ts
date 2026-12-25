@@ -181,9 +181,17 @@ async function firstVisibleDisplay(page: Page, selector: string, expected: strin
       const visible = [...document.querySelectorAll<HTMLElement>(selector)].find((node) => {
         const box = node.getBoundingClientRect();
         const style = getComputedStyle(node);
-        return box.width > 0 && box.height > 0 && box.right > 0 && box.left < innerWidth &&
-          box.bottom > 0 && box.top < innerHeight && style.visibility === "visible" && style.display !== "none" &&
-          !node.closest('[inert], [aria-hidden="true"]');
+        return (
+          box.width > 0 &&
+          box.height > 0 &&
+          box.right > 0 &&
+          box.left < innerWidth &&
+          box.bottom > 0 &&
+          box.top < innerHeight &&
+          style.visibility === "visible" &&
+          style.display !== "none" &&
+          !node.closest('[inert], [aria-hidden="true"]')
+        );
       });
       if (visible) first = getComputedStyle(visible).display;
       else frame = requestAnimationFrame(tick);

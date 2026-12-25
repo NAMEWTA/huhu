@@ -30,8 +30,15 @@ const owners = [
     entry: "date-controls",
     components: ["DateFields", "TimeArc", "ScheduleSummary"],
     names: [
-      "CalendarDateField", "DateTimeField", "ClockField", "CalendarDateRangeField", "DateCalendarControl", "DateRange",
-      "TimeArc", "ScheduleSummary", "ScheduledInstantField",
+      "CalendarDateField",
+      "DateTimeField",
+      "ClockField",
+      "CalendarDateRangeField",
+      "DateCalendarControl",
+      "DateRange",
+      "TimeArc",
+      "ScheduleSummary",
+      "ScheduledInstantField",
     ],
     markers: [".hu-date-control", ".hu-date-box", ".hu-date-time-layout", ".hu-time-arc", ".hu-schedule-summary"],
   },
@@ -43,8 +50,7 @@ const owners = [
   },
 ];
 
-const syntax = (file: string) =>
-  ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+const syntax = (file: string) => ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.name === "vendor" || entry.name === "node_modules") return [];
@@ -54,8 +60,12 @@ function files(dir: string): string[] {
 }
 function from(file: string) {
   return syntax(file).statements.flatMap((item) => {
-    if ((!ts.isImportDeclaration(item) && !ts.isExportDeclaration(item)) || !item.moduleSpecifier ||
-      !ts.isStringLiteral(item.moduleSpecifier)) return [];
+    if (
+      (!ts.isImportDeclaration(item) && !ts.isExportDeclaration(item)) ||
+      !item.moduleSpecifier ||
+      !ts.isStringLiteral(item.moduleSpecifier)
+    )
+      return [];
     return [{ source: item.moduleSpecifier.text, item }];
   });
 }
@@ -95,29 +105,44 @@ test("date controls and MonthCalendar own their different CSS; shared touch geom
 
 test("no lazy date or automation plan UI is reintroduced through the general workbench/UI barrel", () => {
   const planNames = [
-    "AutomationPlanDetail", "usePlanSubmission", "planFieldApplies", "PlanFieldInput", "focusPlanField",
-    "useAutomationPlanTargetName", "AutomationPlanFields", "SourcePlanFields", "PlanPreviewSave",
+    "AutomationPlanDetail",
+    "usePlanSubmission",
+    "planFieldApplies",
+    "PlanFieldInput",
+    "focusPlanField",
+    "useAutomationPlanTargetName",
+    "AutomationPlanFields",
+    "SourcePlanFields",
+    "PlanPreviewSave",
   ];
   const workbenchRoot = from(path.join(workbench, "index.ts")).map(({ source }) => source);
   expect(workbenchRoot).not.toContain("./AutomationPlanFields.js");
   expect(workbenchRoot).not.toContain("./PlanPreviewSave.js");
   expect(from(path.join(workbench, "automation-plan-fields.ts")).map(({ source }) => source)).toEqual([
-    "./AutomationPlanFields.js", "./PlanPreviewSave.js",
+    "./AutomationPlanFields.js",
+    "./PlanPreviewSave.js",
   ]);
 
-  const reserved = new Map(owners.flatMap(({ entry, names }) =>
-    names.map((name) => [name, "@huhu/ui/" + entry] as const),
-  ));
+  const reserved = new Map(
+    owners.flatMap(({ entry, names }) => names.map((name) => [name, "@huhu/ui/" + entry] as const)),
+  );
   for (const name of planNames) reserved.set(name, "@huhu/workbench/automation-plan-fields");
   const sources = [
-    "packages/workbench/src", "packages/workbench-app/src", "apps/desktop/src/renderer", "apps/web/src",
+    "packages/workbench/src",
+    "packages/workbench-app/src",
+    "apps/desktop/src/renderer",
+    "apps/web/src",
     "plugins",
   ].flatMap((dir) => files(path.join(workspace, dir)));
   const used = new Set<string>();
   for (const file of sources) {
     for (const { source, item } of from(file)) {
-      if (!ts.isImportDeclaration(item) || !item.importClause?.namedBindings ||
-        !ts.isNamedImports(item.importClause.namedBindings)) continue;
+      if (
+        !ts.isImportDeclaration(item) ||
+        !item.importClause?.namedBindings ||
+        !ts.isNamedImports(item.importClause.namedBindings)
+      )
+        continue;
       if (!source.startsWith("@huhu/ui") && !source.startsWith("@huhu/workbench")) continue;
       for (const element of item.importClause.namedBindings.elements) {
         const name = element.propertyName?.text ?? element.name.text;
