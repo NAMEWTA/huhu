@@ -53,6 +53,7 @@ export function reminderWrite(engine: ReturnType<typeof useEngine>, taskId: stri
 
 type Reminder = PlanPage["plans"][number];
 type Rule = "once" | "daily" | "weekly";
+type ReminderFocus = { planId: string; action: "edit" | "delete" | "switch" } | { action: "add" };
 type Draft = { original?: Reminder; at: string | null; rule: Rule; zone: string | null };
 const labels = { once: "一次性", daily: "每日", weekly: "每周" };
 export function reminderSchedule(at: string, rule: Rule, zone: string): PlanSchedule {
@@ -214,7 +215,9 @@ function ReminderRow({
   return (
     <div className="tasks-reminder-read" data-plan-id={plan.planId} data-plan-revision={plan.revision}>
       <div>
-        <time dateTime={at ?? undefined}>{label}</time>
+        <time dateTime={at ?? undefined} title={label}>
+          {label}
+        </time>
         <small>
           {rule ? labels[rule] : "排期不可见"} · {state}
         </small>
@@ -264,10 +267,12 @@ export function TaskReminderPlans({
     !!has(op) &&
     (op === "read" || (writable && (!["update", "createUser", "resume"].includes(op) || task.status === "open")));
   const [open, setOpen] = useState(false);
-  const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<ReminderFocus | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
   const scroll = useRef(0);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [remove, setRemove] = useState<Reminder | null>(null);
@@ -289,47 +294,88 @@ export function TaskReminderPlans({
     futureReminderTime(draft.at) &&
     !conflict &&
     can(draft.original ? "update" : "createUser");
-  function back() {
-    setFocusTarget(draft?.original?.planId ?? remove?.planId ?? "add");
+  function back(target?: ReminderFocus) {
+    setFocusTarget(
+      target ??
+        (draft?.original
+          ? { planId: draft.original.planId, action: "edit" }
+          : remove
+            ? { planId: remove.planId, action: "delete" }
+            : { action: "add" }),
+    );
     setRemove(null);
     setDraft(null);
     setUnresolved(false);
   }
+  const editing = !!draft;
+  const recovering = !!pending;
+  const rowsReady = !!plans.rows;
+  const draftPlanId = draft?.original?.planId;
   useLayoutEffect(() => {
-    if (remove || pending) cancel.current?.focus();
-    else if (draft)
-      cancel.current?.closest(".tasks-reminder-form")?.querySelector<HTMLElement>("[data-segment]")?.focus();
-    else if (list.current) {
-      list.current.scrollTop = scroll.current;
-      if (focusTarget) {
-        const target = [...list.current.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
-          (row) => row.dataset["planId"] === focusTarget,
-        );
-        (
-          target?.querySelector<HTMLButtonElement>('[aria-label="编辑提醒"]') ??
-          list.current.parentElement?.querySelector<HTMLButtonElement>("[data-add-reminder]")
-        )?.focus({ preventScroll: true });
-        setFocusTarget(null);
-      }
+    if (!open) return;
+    if (remove || (editing && recovering)) {
+      cancel.current?.focus();
+      return;
     }
-  }, [draft?.original?.planId, !!draft, remove]);
+    if (editing) {
+      cancel.current?.closest(".tasks-reminder-form")?.querySelector<HTMLElement>("[data-segment]")?.focus();
+      return;
+    }
+  }, [open, draftPlanId, editing, remove, recovering]);
+  useLayoutEffect(() => {
+    if (!open || editing || remove || !focusTarget || busy || !rowsReady || !list.current || !scrollArea.current)
+      return;
+    scrollArea.current.scrollTop = scroll.current;
+    let target: HTMLButtonElement | null | undefined;
+    if (focusTarget.action !== "add") {
+      const row = [...list.current.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
+        (entry) => entry.dataset["planId"] === focusTarget.planId,
+      );
+      const selector = {
+        edit: '[aria-label="编辑提醒"]',
+        delete: '[aria-label="删除提醒"]',
+        switch: '[role="switch"]',
+      }[focusTarget.action];
+      target = row?.querySelector<HTMLButtonElement>(selector);
+    }
+    if (target && !target.disabled) target.focus({ preventScroll: true });
+    else {
+      const add = scrollArea.current.querySelector<HTMLButtonElement>("[data-add-reminder]");
+      if (add && !add.disabled) add.focus();
+      else closeButton.current?.focus({ preventScroll: true });
+    }
+    setFocusTarget(null);
+  }, [open, editing, remove, busy, rowsReady, focusTarget]);
+  function rememberScroll() {
+    scroll.current = scrollArea.current?.scrollTop ?? 0;
+  }
   function edit(value: Draft) {
-    scroll.current = list.current?.scrollTop ?? 0;
+    rememberScroll();
     setExpired(false);
     setDraft(value);
     write.clearError();
   }
-  async function refresh() {
-    back();
+  async function refresh(target?: ReminderFocus) {
+    back(target);
     onSaved?.();
     await plans.reload();
   }
+  function mutationFocus(op: string, input: Record<string, unknown>): ReminderFocus | undefined {
+    if (typeof input.planId !== "string") return undefined;
+    if (op === "pause" || op === "resume") return { planId: input.planId, action: "switch" };
+    if (op !== "delete") return undefined;
+    const rows = plans.rows ?? [];
+    const index = rows.findIndex((row) => row.planId === input.planId);
+    const neighbor = index < 0 ? rows[0] : (rows[index + 1] ?? rows[index - 1]);
+    return neighbor ? { planId: neighbor.planId, action: "delete" } : { action: "add" };
+  }
   async function submit(op: string, input: Record<string, unknown>) {
     if (busy || !writable) return;
+    const target = mutationFocus(op, input);
     const result = await mutation.submit("automations.plans." + op, input);
-    if (result?.outcome === "completed") await refresh();
+    if (result?.outcome === "completed") await refresh(target);
     else if (result?.outcome === "not-accepted") {
-      setRemove(null);
+      if (remove) back();
       await plans.reload();
     }
   }
@@ -369,6 +415,7 @@ export function TaskReminderPlans({
     if (!busy) {
       setOpen(false);
       back();
+      scroll.current = 0;
       setFocusTarget(null);
     }
   }
@@ -391,7 +438,9 @@ export function TaskReminderPlans({
         variant="panel"
         role="dialog"
         aria-label="提醒计划"
+        data-task-reminder-surface=""
         anchor={anchor.current}
+        returnFocus={anchor.current}
         open={open}
         onOpenChange={(value) => {
           if (!value) close();
@@ -413,143 +462,153 @@ export function TaskReminderPlans({
                 }
               />
             )}
-            <IconButton label="关闭提醒" icon={X} disabled={busy} onClick={close} />
+            <IconButton ref={closeButton} label="关闭提醒" icon={X} disabled={busy} onClick={close} />
           </header>
-          {block ? (
-            <p role="alert">
-              {block}
-              {plans.error && <Button onClick={() => void plans.reload()}>重新读取</Button>}
-            </p>
-          ) : !writable ? (
-            <p role="status">当前任务或资料库只读。</p>
-          ) : task.status === "completed" ? (
-            <p role="status">已完成，后续提醒停止。</p>
-          ) : has("createUser") === false ? (
-            <p role="status">自动化计划能力受限。</p>
-          ) : null}
-          {mutation.message && <p role="alert">{mutation.message}</p>}
-          {mutation.original && !mutation.busy ? (
-            <Button
-              disabled={busy || !writable}
-              onClick={() =>
-                void submit(mutation.original!.capability.slice("automations.plans.".length), mutation.original!.input)
-              }
-            >
-              核对原请求
-            </Button>
-          ) : remove ? (
-            <div>
-              <p>删除 {remove.scheduleSummary} 的提醒？</p>
-              <Button ref={cancel} disabled={busy} onClick={back}>
-                取消
-              </Button>
+          <div className="tasks-reminder-body" ref={scrollArea}>
+            {!block && !plans.rows && <p role="status">正在读取提醒…</p>}
+            {block ? (
+              <p role="alert">
+                {block}
+                {plans.error && <Button onClick={() => void plans.reload()}>重新读取</Button>}
+              </p>
+            ) : !writable ? (
+              <p role="status">当前任务或资料库只读。</p>
+            ) : task.status === "completed" ? (
+              <p role="status">已完成，后续提醒停止。</p>
+            ) : has("createUser") === false ? (
+              <p role="status">自动化计划能力受限。</p>
+            ) : null}
+            {mutation.message && <p role="alert">{mutation.message}</p>}
+            {mutation.original && !mutation.busy ? (
               <Button
-                variant="danger"
-                disabled={busy || !can("delete")}
-                onClick={() => void submit("delete", { planId: remove.planId, expectedRevision: remove.revision })}
+                disabled={busy || !writable}
+                onClick={() =>
+                  void submit(
+                    mutation.original!.capability.slice("automations.plans.".length),
+                    mutation.original!.input,
+                  )
+                }
               >
-                确认删除
+                核对原请求
               </Button>
-            </div>
-          ) : draft ? (
-            <div className="tasks-reminder-form">
-              <WorkbenchTimeZoneStatus status={settings} />
-              <DateTimeField
-                label="提醒时间"
-                showLabel
-                required
-                field={{ kind: "instant", value: pending?.scheduledFor ?? draft.at }}
-                timeZone={zone}
-                disabled={busy || !!pending || !zone}
-                onUnresolvedChange={setUnresolved}
-                onChange={(next) => {
-                  if (next.kind === "instant") {
-                    setExpired(false);
-                    setDraft({ ...draft, at: next.value });
-                    write.clearError();
-                  }
-                }}
-              />
-              <Select
-                aria-label="重复规则"
-                value={draft.rule}
-                disabled={busy || !!pending}
-                onChange={(e) => setDraft({ ...draft, rule: e.target.value as Rule })}
-              >
-                {Object.entries(labels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              {conflict && (
-                <p role="alert">
-                  {current ? "排期已变化：" + current.scheduleSummary : "计划已移除"}
-                  {current && (
-                    <Button onClick={() => setDraft({ ...draft, original: current })}>核对后保留我的修改</Button>
-                  )}
-                </p>
-              )}
-              {draft.zone !== zone && <p role="alert">资料库时区已变化，请返回后重新核对。</p>}
-              {!pending && dstLaterRepeat && (
-                <p role="alert">
-                  重复提醒按该日历时刻的首次出现排期，夏令时重叠的较晚一次请选择「一次性」或改选其他时刻。
-                </p>
-              )}
-              {!pending && !once.error && draft.at && (expired || !futureReminderTime(draft.at)) && (
-                <p role="alert">请选择未来时刻。</p>
-              )}
-              {once.error && <p role="alert">{once.error}</p>}
-              {pending && <p role="status">提醒保存结果尚待核对。</p>}
-              <div className="tasks-plan-actions">
-                <Button ref={cancel} disabled={busy} onClick={back}>
-                  返回
+            ) : remove ? (
+              <div>
+                <p>删除 {remove.scheduleSummary} 的提醒？</p>
+                <Button ref={cancel} disabled={busy} onClick={() => back()}>
+                  取消
                 </Button>
                 <Button
-                  variant="primary"
-                  disabled={busy || !writable || (!pending && !saveAllowed)}
-                  onClick={() => void save()}
+                  variant="danger"
+                  disabled={busy || !can("delete")}
+                  onClick={() => void submit("delete", { planId: remove.planId, expectedRevision: remove.revision })}
                 >
-                  {pending ? "核对原提醒" : draft.original ? "应用更改" : "保存提醒"}
+                  确认删除
                 </Button>
               </div>
-            </div>
-          ) : (
-            plans.rows && (
-              <>
-                <div className="tasks-reminder-list" ref={list}>
-                  {plans.rows.map((plan) => (
-                    <ReminderRow
-                      key={plan.planId}
-                      plan={plan}
-                      zone={zone}
-                      busy={busy || !!pending}
-                      can={can}
-                      edit={edit}
-                      remove={() => setRemove(plan)}
-                      toggle={() =>
-                        void submit(plan.intent === "enabled" ? "pause" : "resume", {
-                          planId: plan.planId,
-                          expectedRevision: plan.revision,
-                        })
-                      }
-                    />
+            ) : draft ? (
+              <div className="tasks-reminder-form">
+                <WorkbenchTimeZoneStatus status={settings} />
+                <DateTimeField
+                  label="提醒时间"
+                  showLabel
+                  required
+                  field={{ kind: "instant", value: pending?.scheduledFor ?? draft.at }}
+                  timeZone={zone}
+                  disabled={busy || !!pending || !zone}
+                  onUnresolvedChange={setUnresolved}
+                  onChange={(next) => {
+                    if (next.kind === "instant") {
+                      setExpired(false);
+                      setDraft({ ...draft, at: next.value });
+                      write.clearError();
+                    }
+                  }}
+                />
+                <Select
+                  aria-label="重复规则"
+                  value={draft.rule}
+                  disabled={busy || !!pending}
+                  onChange={(e) => setDraft({ ...draft, rule: e.target.value as Rule })}
+                >
+                  {Object.entries(labels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
                   ))}
-                  {!plans.rows.length && <p>还没有提醒计划</p>}
-                </div>
-                {writable && (pending || can("createUser")) && (
-                  <Button
-                    data-add-reminder=""
-                    icon={Plus}
-                    disabled={busy}
-                    onClick={() => edit({ rule: "once", at: pending?.scheduledFor ?? null, zone })}
-                  >
-                    {pending ? "核对原提醒" : "添加提醒"}
-                  </Button>
+                </Select>
+                {conflict && (
+                  <p role="alert">
+                    {current ? "排期已变化：" + current.scheduleSummary : "计划已移除"}
+                    {current && (
+                      <Button onClick={() => setDraft({ ...draft, original: current })}>核对后保留我的修改</Button>
+                    )}
+                  </p>
                 )}
-              </>
-            )
-          )}
+                {draft.zone !== zone && <p role="alert">资料库时区已变化，请返回后重新核对。</p>}
+                {!pending && dstLaterRepeat && (
+                  <p role="alert">
+                    重复提醒按该日历时刻的首次出现排期，夏令时重叠的较晚一次请选择「一次性」或改选其他时刻。
+                  </p>
+                )}
+                {!pending && !once.error && draft.at && (expired || !futureReminderTime(draft.at)) && (
+                  <p role="alert">请选择未来时刻。</p>
+                )}
+                {once.error && <p role="alert">{once.error}</p>}
+                {pending && <p role="status">提醒保存结果尚待核对。</p>}
+                <div className="tasks-plan-actions">
+                  <Button ref={cancel} disabled={busy} onClick={() => back()}>
+                    返回
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={busy || !writable || (!pending && !saveAllowed)}
+                    onClick={() => void save()}
+                  >
+                    {pending ? "核对原提醒" : draft.original ? "应用更改" : "保存提醒"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              plans.rows && (
+                <>
+                  <div className="tasks-reminder-list" ref={list}>
+                    {plans.rows.map((plan) => (
+                      <ReminderRow
+                        key={plan.planId}
+                        plan={plan}
+                        zone={zone}
+                        busy={busy || !!pending}
+                        can={can}
+                        edit={edit}
+                        remove={() => {
+                          rememberScroll();
+                          setRemove(plan);
+                        }}
+                        toggle={() => {
+                          rememberScroll();
+                          void submit(plan.intent === "enabled" ? "pause" : "resume", {
+                            planId: plan.planId,
+                            expectedRevision: plan.revision,
+                          });
+                        }}
+                      />
+                    ))}
+                    {!plans.rows.length && <p>还没有提醒计划</p>}
+                  </div>
+                  {writable && (pending || can("createUser")) && (
+                    <Button
+                      data-add-reminder=""
+                      icon={Plus}
+                      disabled={busy}
+                      onClick={() => edit({ rule: "once", at: pending?.scheduledFor ?? null, zone })}
+                    >
+                      {pending ? "核对原提醒" : "添加提醒"}
+                    </Button>
+                  )}
+                </>
+              )
+            )}
+          </div>
         </div>
       </AnchoredPopover>
     </>
