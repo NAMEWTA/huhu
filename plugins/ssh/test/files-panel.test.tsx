@@ -5,7 +5,7 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
-import type { FileSession } from "../src/shared/files.js";
+import type { DirectoryFollowState, FileDirectory, FileSession } from "../src/shared/files.js";
 import { FilesPanel } from "../src/ui/FilesPanel.js";
 
 // Reuse the desktop renderer for the component test.
@@ -15,12 +15,18 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
+type FixtureReply =
+  | DirectoryFollowState
+  | FileDirectory
+  | { text: string }
+  | { paths: string[] }
+  | Record<string, never>;
 const call = vi.fn(
   async (
     capability: string,
     _input?: Record<string, unknown>,
     _options?: { write?: boolean; signal?: AbortSignal },
-  ) => {
+  ): Promise<FixtureReply> => {
     if (capability === "ssh.fileSessions.bookmarks.get") return { paths: [] as string[] };
     if (capability === "ssh.fileSessions.directory") return { state: "unsupported", revision: 0 };
     if (capability === "ssh.sftp.list") {
@@ -410,14 +416,8 @@ test("A20 新会话列表尚未发布时不显示旧行，也不能用新会话�
   dialogAdapter();
   const oldPanel = await render();
   const oldButton = filesButton(oldPanel, "notes.txt");
-  let publish!: (reply: {
-    path: string;
-    entries: { name: string; type: string; size: number; mtime: number; mode: string }[];
-  }) => void;
-  const newList = new Promise<{
-    path: string;
-    entries: { name: string; type: string; size: number; mtime: number; mode: string }[];
-  }>((resolve) => {
+  let publish!: (reply: FileDirectory) => void;
+  const newList = new Promise<FileDirectory>((resolve) => {
     publish = resolve;
   });
   call.mockImplementationOnce(async () => newList);
