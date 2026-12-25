@@ -9,6 +9,7 @@ import {
   AutomationHomeSummarySchema,
   PlanDetailSchema,
   PlanListPageSchema,
+  PlanHistoryPageSchema,
   PlanMutationResultSchema,
   PlanPreviewSchema,
   PluginManifestSchema,
@@ -605,7 +606,7 @@ test("a chmod read-only Vault reads the original DELETE database and leaves main
 
 test("readonly diagnostics return an empty list for a missing database and preserve a real hot journal until writable recovery", async () => {
   const empty = await setup(temporaryVault(), true);
-  expect(await empty.list()).toEqual({ plans: [], nextCursor: null });
+  expect(await empty.list()).toEqual({ plans: [], nextCursor: null, permissions: [] });
   expect(existsSync(path.join(empty.vault.root, AUTOMATION_DATABASE_PATH))).toBe(false);
 
   const root = temporaryVault();
@@ -901,4 +902,145 @@ test("AW6 Web can pause the same user revision while its source is explicitly di
       nextAt: null,
     }),
   );
+});
+
+test("单页计划操作按当前主体与实际修订同步返回，不另读取或扩大操作权", async () => {
+  const env = await setup(temporaryVault());
+  const normal = completed(await env.mutate("createUser", { ...draft, intentId: randomUUID() }));
+  const desktopOnly = { ...action, actionId: "other.desktop-page", workbenchUse: "desktop" as const };
+  env.other.registerAction(desktopOnly, env.callbacks);
+  const desktop = completed(
+    await env.mutate("createUser", {
+      ...draft,
+      actionId: desktopOnly.actionId,
+      intentId: randomUUID(),
+    }),
+  );
+  const list = async (caller: Caller, filter: Record<string, unknown> = {}) =>
+    PlanListPageSchema.parse(
+      caller === "plugin:fixture"
+        ? env.plans.list({ caller, signal: new AbortController().signal }, { limit: 20, ...filter })
+        : await env.call("list", { limit: 20, ...filter }, caller),
+    );
+  const read = async (planId: string, caller: Caller) =>
+    PlanDetailSchema.parse(
+      caller === "plugin:fixture"
+        ? env.plans.read({ caller, signal: new AbortController().signal }, planId)
+        : await env.call("read", { planId }, caller),
+    );
+  for (const who of ["desktop", "web:local", "plugin:fixture"] as const) {
+    const page = await list(who);
+    const expected = [];
+    for (const row of page.plans) {
+      const detail = await read(row.planId, who);
+      expected.push({ planId: row.planId, revision: row.revision, allowedOperations: detail.policy.allowedOperations });
+    }
+    expect(page).toMatchObject({ permissions: expected });
+    if (who === "web:local") {
+      expect(page).toMatchObject({
+        permissions: expect.arrayContaining([
+          { planId: desktop.planId, revision: desktop.revision, allowedOperations: [] },
+        ]),
+      });
+    }
+    if (who === "plugin:fixture") expect(page.plans.map(({ planId }) => planId)).toEqual([normal.planId]);
+  }
+  const firstPage = await list("desktop", { limit: 1 });
+  expect(firstPage.plans).toHaveLength(1);
+  expect(firstPage.nextCursor).not.toBeNull();
+  const secondPage = await list("desktop", { limit: 1, cursor: firstPage.nextCursor });
+  expect(secondPage.plans).toHaveLength(1);
+  for (const page of [firstPage, secondPage]) {
+    expect(page).toMatchObject({
+      permissions: [
+        { planId: page.plans[0]!.planId, revision: page.plans[0]!.revision, allowedOperations: expect.any(Array) },
+      ],
+    });
+  }
+  const paused = completed(await env.mutate("pause", request(normal)));
+  const current = await list("desktop", { actionId: action.actionId });
+  expect(current).toMatchObject({
+    permissions: [
+      {
+        planId: paused.planId,
+        revision: paused.revision,
+        allowedOperations: (await read(paused.planId, "desktop")).policy.allowedOperations,
+      },
+    ],
+  });
+});
+
+test("历史页仅聚合本页获权计划的当前名，保留发生时原名，旧无快照记录不可补造", async () => {
+  const env = await setup(temporaryVault());
+  const original = await env.host.ensureBuiltin(baseline.definitionId, first);
+  const oldTitle = (await env.read(original.planId)).title;
+  const old = addOccurrence(env.plans, original, "acknowledged", "completed").occurrence;
+  const oldWithoutSnapshot = addOccurrence(env.plans, original, "acknowledged", "completed").occurrence;
+  // A legitimate pre-upgrade history row has no display-title snapshot. Only
+  // this synthetic journal row is stripped to its original persisted shape.
+  env.plans.database.write((db) =>
+    db
+      .prepare("UPDATE occurrences SET payload=json_remove(payload, ?) WHERE occurrence_id=?")
+      .run("$.planTitle", oldWithoutSnapshot.occurrenceId),
+  );
+  const currentTitle = "当前已登记的新计划名称";
+  await env.upgrade({ ...baseline, version: "2" }, { ...action, version: "2", title: currentTitle });
+  const upgraded = await env.host.ensureBuiltin(baseline.definitionId, first);
+  expect(upgraded.planId).toBe(original.planId);
+  expect((await env.read(upgraded.planId)).title).toBe(currentTitle);
+  const now = addOccurrence(env.plans, upgraded, "acknowledged", "completed").occurrence;
+  const otherAction = { ...action, actionId: "other.private-page" };
+  env.other.registerAction(otherAction, env.callbacks);
+  const other = completed(
+    await env.mutate("createUser", { ...draft, actionId: otherAction.actionId, intentId: randomUUID() }),
+  );
+  addOccurrence(env.plans, other, "acknowledged", "completed");
+
+  const history = async (caller: Caller, input: Record<string, unknown> = {}) =>
+    PlanHistoryPageSchema.parse(
+      caller === "plugin:fixture"
+        ? env.plans.history({ caller, signal: new AbortController().signal }, { limit: 20, ...input })
+        : await env.call("history", { limit: 20, ...input }, caller),
+    );
+  const connection = env.plans.database.read((db) => db)!;
+  const prepare = vi.spyOn(connection, "prepare");
+  let planReads: string[] = [];
+  const page = await history("plugin:fixture").finally(() => {
+    planReads = prepare.mock.calls
+      .map(([sql]) => sql)
+      .filter((sql) => /SELECT .* FROM plans WHERE plan_id = \?/i.test(sql));
+    prepare.mockRestore();
+  });
+  expect(page.occurrences).toHaveLength(3);
+  expect(page).toMatchObject({
+    planTitles: [{ planId: original.planId, title: currentTitle, knowledgeConsolidation: false }],
+  });
+  expect(planReads).toHaveLength(1);
+  expect(page.occurrences.find(({ occurrenceId }) => occurrenceId === old.occurrenceId)).toMatchObject({
+    planTitle: oldTitle,
+  });
+  expect(page.occurrences.find(({ occurrenceId }) => occurrenceId === now.occurrenceId)).toMatchObject({
+    planTitle: currentTitle,
+  });
+  expect(
+    page.occurrences.find(({ occurrenceId }) => occurrenceId === oldWithoutSnapshot.occurrenceId),
+  ).not.toHaveProperty("planTitle");
+  expect(page.occurrences.every(({ plan }) => plan.planId === original.planId)).toBe(true);
+  const all = await history("desktop");
+  expect(all.occurrences).toHaveLength(4);
+  expect(all).toMatchObject({
+    planTitles: expect.arrayContaining([
+      { planId: original.planId, title: currentTitle, knowledgeConsolidation: false },
+      { planId: other.planId, title: other.title, knowledgeConsolidation: false },
+    ]),
+  });
+  expect((all as unknown as { planTitles: unknown[] }).planTitles).toHaveLength(2);
+  await expect(history("plugin:fixture", { planId: other.planId })).resolves.toMatchObject({
+    occurrences: [],
+    planTitles: [],
+  });
+  expect(PlanHistoryPageSchema.parse(await env.call("history", { limit: 1 }))).toMatchObject({
+    occurrences: [expect.objectContaining({ occurrenceId: expect.any(String) })],
+    planTitles: [expect.objectContaining({ planId: expect.any(String) })],
+  });
 });
