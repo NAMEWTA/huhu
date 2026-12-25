@@ -43,6 +43,9 @@ export function createTerminalInputPublication() {
       source = next;
       sync();
     },
+    published(owner: object) {
+      return scope === owner && active !== undefined;
+    },
     revoke(owner: object) {
       if (scope !== owner) return;
       source = undefined;

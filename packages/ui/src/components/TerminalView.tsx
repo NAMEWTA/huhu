@@ -606,7 +606,7 @@ export function TerminalView({
     });
     // xterm's keyboard event excludes device reports, mouse events, and programmatic paste.
     const keySub = term.onKey(({ key }) => {
-      if (visibleView.current && inputGranted && canSend()) terminalKey.current?.(key);
+      if (visibleView.current && inputGranted && input.published(connection) && canSend()) terminalKey.current?.(key);
     });
     let frame: number | undefined;
     const measure = () => {
