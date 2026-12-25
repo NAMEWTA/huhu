@@ -1,0 +1,19 @@
+{
+  "run": 528,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51765138928",
+  "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "qa": "2a9c9bd9ed9b2f5db2973a484a6f8860baba4db1",
+  "host": "hosted Ubuntu 22.04",
+  "job": 160029208343,
+  "sourceLog": {
+    "job": "160029208343",
+    "bytes": 57181,
+    "sha256": "23828c06d3ebda9461bab37881a06acf6bac0ea53080d522bf98173bc2190321"
+  },
+  "status": "failed before the preflight program was run",
+  "expectedPinnedScriptSha256": "9b7536e80419be11721b99e84a884aec59c94610202ec83d206564426f10817e",
+  "actualScriptSha256": "2aca9b84b87f871ca578859a87abe0a43b98b9b70fcb27dbe6a37c98925eeb64",
+  "witness": "sha256sum -c rejected the controller before its preflight command. No resource outcome, baseline, browser or first-load result. No official artifact.",
+  "realBrowserCases": 0,
+  "realBaselineCases": 0
+}

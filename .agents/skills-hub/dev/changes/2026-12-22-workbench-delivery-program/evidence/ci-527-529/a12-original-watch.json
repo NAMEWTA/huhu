@@ -1,0 +1,164 @@
+{
+  "run": 527,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51764421687",
+  "source": "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
+  "tree": "5c9112a3187f23c8284f87dde6408820cbecfeb1",
+  "qa": "86b7bb26390c7e7f60dd061003120ce963dda714",
+  "officialArtifact": {
+    "id": 17839499464,
+    "bytes": 100395,
+    "members": 58,
+    "sha256": "76b45dec01661354e05dd5d61c7e823374df4afee841a5507cada9c10faca152",
+    "zipCrc": "all verified"
+  },
+  "stageVerdicts": {
+    "create-product": "passed",
+    "pnpm-version": "passed",
+    "pnpm-store": "passed",
+    "frozen-install": "passed",
+    "vitest-version": "passed",
+    "red-private-projection": "expected-red",
+    "red-final-relative": "expected-red",
+    "checkout-product": "passed",
+    "unit-prepared-lane": "passed",
+    "unit-staged-creation": "passed",
+    "unit-index-health": "passed",
+    "unit-creation-transaction": "passed",
+    "unit-local-comparison": "passed",
+    "unit-watcher": "passed",
+    "unit-prepared-fanout": "passed",
+    "unit-final-relative": "passed",
+    "unit-engine-watch-index-health": "passed",
+    "materialize-staged": "passed",
+    "wbase": "passed",
+    "wstagedprofile": "passed"
+  },
+  "oldBehaviorRed": {
+    "expectedCases": 3,
+    "qualifiedSuites": 2,
+    "directBehaviorRed": 3,
+    "missingApiOnlyRed": 0,
+    "actualProof": [
+      {
+        "caseId": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+        "classification": "direct-private-copy-in-final-window",
+        "sourceLine": 310,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+        "classification": "direct-private-copy-cannot-yield-to-current-write",
+        "sourceLine": 351,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "546df1ce00767f8b1797401eae8fa3a3e4aaeec57e05f5999df39f2b2c8a9631",
+        "classification": "direct-identical-native-path-reformats",
+        "sourceLine": 59,
+        "reasonVerified": true
+      }
+    ],
+    "notProductPass": true
+  },
+  "selectedCorrectness": {
+    "expected": 55,
+    "passedInFullyPassingSuites": 55,
+    "exactObserved": {
+      "total": 55,
+      "passed": 55,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "notRunSuites": 0,
+    "expectedSuites": 9,
+    "verifiedSuites": 9,
+    "zeroSkippedOrUnhandled": true
+  },
+  "originalUninstrumented": {
+    "product": "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
+    "driverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+    "rawReportSha256": "1410cb13918751e2ec79e4fd34bcafe0beed8b2f23b90862963a29d1cd239a38",
+    "state": "complete",
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0
+    },
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "workerPeakBytes": 607899648,
+    "writerMs": 149.724899,
+    "firstEventMs": 1324.0364019999997,
+    "allEventsMs": 2023.6193309999999,
+    "searchableMs": 2079.366610000001,
+    "afterLastEventMs": 55.74727900000107,
+    "intervalMs": {
+      "n": 86,
+      "min": 19.21375199999966,
+      "p50": 20.61109900000156,
+      "p95": 25.989176000000953,
+      "max": 138.9952290000001
+    },
+    "lagMs": {
+      "n": 86,
+      "min": 0,
+      "p50": 0.611099000001559,
+      "p95": 5.989176000000953,
+      "max": 118.99522900000011
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false,
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "priorSameInput": true,
+    "configuration": "original driver unchanged; no explicit versioning selection or instrumentation"
+  },
+  "instrumentedAttributionOnly": {
+    "product": "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
+    "driverSha256": "53082295924f774ffd0c2011c1a4c1bfad263870cc2812c02ba636d214e006e7",
+    "rawReportSha256": "d91addb9944ed7b99f569041b9108014098c976b601ffdde0aefeffe6727ce9a",
+    "state": "complete",
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0
+    },
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "workerPeakBytes": 607145984,
+    "writerMs": 164.088455,
+    "firstEventMs": 1412.6054530000001,
+    "allEventsMs": 2139.927441,
+    "searchableMs": 2189.089824999999,
+    "afterLastEventMs": 49.16238399999929,
+    "intervalMs": {
+      "n": 90,
+      "min": 19.25158399999964,
+      "p50": 21.098943999999392,
+      "p95": 27.17131999999947,
+      "max": 155.44470799999908
+    },
+    "lagMs": {
+      "n": 90,
+      "min": 0,
+      "p50": 1.098943999999392,
+      "p95": 7.171319999999469,
+      "max": 135.44470799999908
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false,
+    "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+    "seedDiskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+    "burstDiskSha256": "1f31acfaf33fc97998b292adfe4b520d34bab238e922beb70c6dd8248602cdc1",
+    "priorSameInput": true,
+    "configuration": "diagnostic derived copy; original timing and byte proof; default Versioning inactive by real capability"
+  },
+  "note": "Prior #519 reused the same input, not the same hosted machine. Both strict 50ms gates remain unmet; neither favorable p95 nor a diagnostic window substitutes for those gates. No release or A24 qualification."
+}
