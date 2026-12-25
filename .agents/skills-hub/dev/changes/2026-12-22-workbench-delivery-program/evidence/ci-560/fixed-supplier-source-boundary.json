@@ -1,0 +1,267 @@
+{
+  "scope": "Historical original CI output plus independently reproduced exact output digests. No original Node exception or later qualification inferred.",
+  "run": {
+    "number": 560,
+    "id": 51821585762,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51821585762",
+    "conclusion": "failure",
+    "artifactId": 17862112342,
+    "zipSHA256": "2be3c1b5f9cb62c652236a462e1e5f6cb14a465e3791b7ae2cc0977652cee028",
+    "zipBytes": 20806,
+    "zipValidEntries": 9
+  },
+  "product": "bfc462ddd638179fb8c11e4a82ac285941d62a3d",
+  "productTree": "5bb59e3238a79f14a7b4ee2dda36429c642891c0",
+  "qa": "94ce09be1ee661dca354eed67f12bc7399c18fe0",
+  "qaTree": "6689c79360bb7cea3b7130761a269809e25052e7",
+  "outer": [
+    {
+      "id": "install",
+      "status": "passed",
+      "ownedSupervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "id": "source-qualification",
+      "status": "failed",
+      "ownedSupervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "id": "quality-format-full",
+      "status": "not run"
+    },
+    {
+      "id": "quality-lint",
+      "status": "not run"
+    },
+    {
+      "id": "quality-typecheck",
+      "status": "not run"
+    },
+    {
+      "id": "a14-targeted-vitest",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r21-rank-ime",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r23-owner",
+      "status": "not run"
+    },
+    {
+      "id": "a14-archive-owner",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r24-emoji-owners",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r26-handoff-owner",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r25-css-collision",
+      "status": "not run"
+    },
+    {
+      "id": "a14-r25-ui-author",
+      "status": "not run"
+    },
+    {
+      "id": "ui-author-fixtures",
+      "status": "not run"
+    },
+    {
+      "id": "build",
+      "status": "not run"
+    },
+    {
+      "id": "web-build",
+      "status": "not run"
+    },
+    {
+      "id": "renderer-structure",
+      "status": "not run"
+    },
+    {
+      "id": "source-asset-inventory",
+      "status": "not run"
+    },
+    {
+      "id": "feature-widgets-css",
+      "status": "not run"
+    },
+    {
+      "id": "system-page-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "chromium-headless",
+      "status": "not run"
+    },
+    {
+      "id": "home-route-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "notes-math-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "notes-knowledge-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "notes-source-mode-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "notes-locale-first-use",
+      "status": "not run"
+    },
+    {
+      "id": "observed-and-structural-budgets",
+      "status": "not run"
+    }
+  ],
+  "sourceOriginal": {
+    "scope": "exact source qualification only; not builds or user journeys",
+    "product": "bfc462ddd638179fb8c11e4a82ac285941d62a3d",
+    "candidate": "94ce09be1ee661dca354eed67f12bc7399c18fe0",
+    "expectedProductTree": "5bb59e3238a79f14a7b4ee2dda36429c642891c0",
+    "checks": {},
+    "stages": [
+      {
+        "id": "fixed-upstream-init",
+        "actualExit": 0,
+        "elapsedMs": 5,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-remote",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-config",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-config",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-remote",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "616619357ae775811df04c08c425bb5418f60d5b69aff04ae5c02eecb7629d20",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-fetch",
+        "actualExit": 0,
+        "elapsedMs": 211,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "39a2dca265deb4d889b54207ef276bd96cd5bf4a4b73cb74d43717e156c32507"
+      },
+      {
+        "id": "fixed-upstream-symbolic-ref",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-for-each-ref",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "ecf0112628cd8e6b6e4048f337b4ac13b886bb8da8fc816c397a39483a206eea",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-rev-parse",
+        "actualExit": 0,
+        "elapsedMs": 4,
+        "stdoutSha256": "065db581dd08677e92d1a7fac7adba57ae0b9967b4e6a503b01f7a1df766401c",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-ls-tree",
+        "actualExit": 0,
+        "elapsedMs": 9,
+        "stdoutSha256": "641c9fa8a2baf672d71982ff97a280bb7122d64d1415eaf485b6a447a5672427",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-ls-tree",
+        "actualExit": 0,
+        "elapsedMs": 9,
+        "stdoutSha256": "ba0516fec0dcb130f86c89bba1e418db7255344de4a3e30919df7f4acbc9af65",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "id": "fixed-upstream-cat-file",
+        "actualExit": 0,
+        "elapsedMs": 5,
+        "stdoutSha256": "e0248b67d69cbb033f61e99393ded5e12be24daa3c6c0a4474f14aff72dd3ec1",
+        "stderrSha256": "e9c1e943ba36926d8826ec0e39b9c3ed51ed7e2e7378647493a6f81ccb4c7e01"
+      }
+    ],
+    "formatBefore": {},
+    "formatAfter": {},
+    "changedFormat": [],
+    "changedCanonical": [],
+    "passed": false,
+    "reason": "source qualification failed at fixed-ok-source-fetch"
+  },
+  "fixedGitCensus": {
+    "uniqueTreeCount": 358,
+    "commitCount": 1,
+    "commit": "44a2e0a6acce5952da0764746e3693fded5025b4",
+    "rootTree": "1e3b6ed018b5d2145c7faf0e135ccdba4747aa08",
+    "blobCount": 0,
+    "unexpectedTreeOrCommitCount": 0,
+    "allExpectedObjectPairsSHA256": "e0248b67d69cbb033f61e99393ded5e12be24daa3c6c0a4474f14aff72dd3ec1",
+    "actualStdoutSHA256": "e0248b67d69cbb033f61e99393ded5e12be24daa3c6c0a4474f14aff72dd3ec1",
+    "stderrExactlyKnownPromisorWarning": true
+  },
+  "allTwelveReconstructionSha256": "456fb9cb35adbf4346a8aaf48a187f31db550528c4bff679e9a9d61e687b29d9",
+  "narrowProposedCorrectionSha256": "2769fa28e3fb67ce1911a668cd32578d7f703f9f372e67a55bb3a1b563d8c7f1",
+  "classification": {
+    "firstUnrecorded": "first command with stdin: cat-file --batch-check",
+    "originalThrownExceptionIdentity": "not captured",
+    "fixedRuntimeMechanism": "Node v24.24.0 spawnSync string input uses Buffer.from(input, options.encoding); encoding buffer is not a recognized input text encoding. Explicit bytes preserve the projected object request.",
+    "guard": "expected trees and commits only before requesting selected blobs; no broad fetch or bypass",
+    "productQualified": false,
+    "actualSecondSupplierRead": false,
+    "stockGeneratorRun": false,
+    "firstLoadBudgetExecuted": false,
+    "originalSubsequentStagesNotRun": 25,
+    "mainOrRelease": false
+  }
+}
