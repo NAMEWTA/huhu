@@ -1161,6 +1161,19 @@ test("真实保留面板仅为已接收的笔记打开恢复原任务身份，�
   route("notes");
   route("tasks");
   expect(get("task-detail")).toBeNull();
+  const unbind = bindOpenRequestSource(fixture.engine, () => true);
+  try {
+    await click(get("task-open"));
+    await click(link());
+    expect(fixture.openPath).toHaveBeenCalledTimes(2);
+    route("notes");
+    discardPendingOpenRequests(fixture.engine, "tasks");
+    route("tasks");
+    expect(get("task-detail")).toBeNull();
+    expect(fixture.openPath).toHaveBeenCalledTimes(2);
+  } finally {
+    unbind();
+  }
 });
 
 const folderTree = {
