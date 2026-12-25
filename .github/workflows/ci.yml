@@ -10,7 +10,117 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  a12-matched-ordinary-precontrol:
+    name: "A12 exact ordinary old-red/new-green + strict scoped quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          7e41009d9dc458c6e93cb708bbb277018f7f77f48c1f238cb345b370ecf04a6b  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          faebfe17383cb0a9a81103494db54a32f4313b720bd394e468f43667be7a0bbd  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          8a0b52b74a32e8f4bfa00d7d40055eaf9edd425a9e28aed05565e3e391dd65b4  .github/scripts/workbench-a12-matched-precontrol.mjs
+          79f9a60d8093ee2add939cb8824b2ab29ab85cc42a6e111ddb88c2c800ebf3a7  .github/scripts/workbench-a12-matched-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          d8f79885d92fa8be6247824b8760a242e53749fc4f1c7f11a9b41aa73aa2e189  .github/scripts/workbench-owned-command.py
+          c3a7bc89612d348f5b44348f5b51a6f0848c00e05896e560dec23aa768088126  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-platform-probes.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-a12-matched-precontrol.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-a12-matched-precontrol.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-matched-ordinary-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-matched-precontrol-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
+  a12-dispatcher-original-pair:
+    name: "A12 original 10k E2 dispatcher A/B (same separate hosted instance)"
+    needs: a12-matched-ordinary-precontrol
+    if: needs['a12-matched-ordinary-precontrol'].result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    env:
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact QA script bytes and syntax checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c - <<'CHECKSUMS'
+          d4f4ff2aab4dd3d5b996327dc40cd82f52bb49961637ba7df30a2e1b5a18502d  .github/scripts/workbench-a12-e2-summary.mjs
+          7e41009d9dc458c6e93cb708bbb277018f7f77f48c1f238cb345b370ecf04a6b  .github/scripts/workbench-a12-matched-precontrol-guard.py
+          faebfe17383cb0a9a81103494db54a32f4313b720bd394e468f43667be7a0bbd  .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          8a0b52b74a32e8f4bfa00d7d40055eaf9edd425a9e28aed05565e3e391dd65b4  .github/scripts/workbench-a12-matched-precontrol.mjs
+          79f9a60d8093ee2add939cb8824b2ab29ab85cc42a6e111ddb88c2c800ebf3a7  .github/scripts/workbench-a12-matched-scope.json
+          1af48291cebf2aa8f1e8e147288c2dfd4219e6e8a7d7278489207e16003690be  .github/scripts/workbench-a12-report.mjs
+          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
+          d8f79885d92fa8be6247824b8760a242e53749fc4f1c7f11a9b41aa73aa2e189  .github/scripts/workbench-owned-command.py
+          c3a7bc89612d348f5b44348f5b51a6f0848c00e05896e560dec23aa768088126  .github/scripts/workbench-platform-probes.mjs
+          CHECKSUMS
+          node --check .github/scripts/workbench-a12-e2-summary.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol-report.mjs
+          node --check .github/scripts/workbench-a12-matched-precontrol.mjs
+          node --check .github/scripts/workbench-a12-report.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          node --check .github/scripts/workbench-platform-probes.mjs
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-matched-precontrol-guard.py").read_text())'
+          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Actual serial fixed stage commands
+        run: node .github/scripts/workbench-platform-probes.mjs --run
+      - if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a12-dispatcher-original-pair-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-dispatcher-original-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
+          retention-days: 14
+          if-no-files-found: ignore
+
   verify:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -161,6 +271,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
