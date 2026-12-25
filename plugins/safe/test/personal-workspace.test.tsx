@@ -192,6 +192,7 @@ const contributions = createSafeContributions(() => (harness.connected ? harness
   SafeSettingsPage,
 });
 const { PersonalWorkspace } = await import("../src/ui/PersonalWorkspace.js");
+const { lockCurrentSafe } = await import("../src/ui/useSafeStatus.js");
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -2085,4 +2086,70 @@ test("设置页未知写只重读，同代未锁不开放改密，新代已锁�
   await act(() => root.render(<SafeSettingsPage onNavigate={() => undefined} />));
   expect(button("前往解锁")).toBeDefined();
   expect(lockWrites()).toHaveLength(1);
+});
+
+test("普通可读字段只复制当前元数据，打开确认使迟到密码复制失效，取消后仍须真实重新读取", async () => {
+  const copyText = vi.fn(async (_value: string, _options?: { clearAfterMs: number }) => undefined);
+  vi.stubGlobal("huhuHost", { copyText });
+  await mount("reduced");
+  await openFirstDetail();
+
+  await click(button("复制网址"));
+  await settle();
+  await click(button("复制备注"));
+  await settle();
+  expect(copyText.mock.calls).toEqual([["https://example.test"], ["私人备注"]]);
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.reveal")).toHaveLength(0);
+  expect(harness.authorize).not.toHaveBeenCalled();
+  expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("••••••••");
+
+  const pending = deferred<{ password: string }>();
+  let signal: AbortSignal | undefined;
+  harness.revealImpl = (value) => {
+    signal = value;
+    return pending.promise;
+  };
+  await click(button("复制密码"));
+  expect(signal?.aborted).toBe(false);
+  await click(button("删除账号"));
+  expect(signal?.aborted).toBe(true);
+  await act(() => pending.resolve({ password: SECRET }));
+  expect(copyText.mock.calls).toEqual([["https://example.test"], ["私人备注"]]);
+  expect(document.body.textContent).not.toContain(SECRET);
+  expect(document.body.textContent).not.toContain("已复制密码");
+
+  await click(button("取消"));
+  await settle();
+  expect(host.querySelector('[data-testid="secret-value"]')?.textContent).toBe("••••••••");
+  harness.revealImpl = async () => ({ password: SECRET });
+  await reveal();
+  expect(harness.calls.filter(({ capability }) => capability === "safe.accounts.reveal")).toHaveLength(2);
+  expect(copyText).toHaveBeenCalledTimes(2);
+});
+
+test("公共锁定入口与工作台命令共享同一真实会话锁所有者，待决时只写一次并清除当前明文", async () => {
+  const session = { ...SESSION, generation: 105 };
+  harness.status = { ...unlockedStatus, ...session };
+  await renderSafe();
+  await openFirstDetail();
+  await reveal();
+  const receipt = deferred<{ locked: boolean; generation: number }>();
+  harness.lockImpl = () => receipt.promise;
+
+  await act(async () => {
+    void lockCurrentSafe(() => harness.client);
+  });
+  expect(host.textContent).not.toContain(SECRET);
+  expect(host.textContent).not.toContain("私人备注");
+  expect(lockWrites()).toEqual([{ capability: "safe.lock", input: { session } }]);
+  await runGlobalLock();
+  expect(lockWrites()).toHaveLength(1);
+  expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+
+  await act(() => receipt.resolve({ locked: true, generation: session.generation + 1 }));
+  harness.status = { ...unlockedStatus, ...session, locked: true, generation: session.generation + 1 };
+  await renderSafe();
+  expect(host.querySelector('[data-testid="safe-unlocked"]')).toBeNull();
+  expect(lockWrites()).toHaveLength(1);
+  expect(host.textContent).not.toContain(SECRET);
 });

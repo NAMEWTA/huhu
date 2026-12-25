@@ -5,6 +5,7 @@ import { MotionProvider } from "@huhu/ui";
 import { LedgerMoneySummary, RecordAmount, ledgerMonthRange } from "../src/ui/presentation.js";
 import { LedgerCalendar, useRecordDrill } from "../src/ui/Reports.js";
 import { HealthChart, MonthlyTrend } from "../src/ui/ReportCharts.js";
+import type { DictionaryItem } from "../src/shared/entries.js";
 import type { RecordFilterDraft } from "../src/ui/Records.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -21,6 +22,7 @@ const harness = vi.hoisted(() => ({
   reads: [] as string[],
   records: undefined as unknown,
   recordSearchPending: false,
+  recordDictionary: [] as DictionaryItem[],
   recurring: [] as unknown[],
   accountId: "a1",
 }));
@@ -83,7 +85,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         ],
         zone: "UTC",
         businessDate: "2026-12-02",
-        dictionary: [],
+        dictionary: harness.recordDictionary,
       };
     },
   };
@@ -187,6 +189,7 @@ beforeEach(() => {
   harness.recordQueries = [];
   harness.reads = [];
   harness.recordSearchPending = false;
+  harness.recordDictionary = [];
   harness.accountId = "a1";
   harness.records = {
     book: (view as { book: unknown }).book,
@@ -1048,4 +1051,54 @@ test("U07 跨币种转账两端分别保留零位和三位小数以及方向", a
   };
   await act(() => root.render(<RecordAmount record={record} />));
   expect(host.textContent).toBe("JPY -123,456 → KWD +1,234.001");
+});
+
+test("closed advanced record filters do not enumerate the dictionary; opening shows the current choices", async () => {
+  const previous = harness.recordDictionary;
+  const source: DictionaryItem[] = [{ id: "c1", bookId: "b1", kind: "category", name: "餐饮", status: "active" }];
+  const reads: number[] = [];
+  harness.recordDictionary = new Proxy(source, {
+    get(target, key, receiver) {
+      if (typeof key === "string" && /^(0|[1-9][0-9]*)$/.test(key)) reads.push(Number(key));
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  try {
+    await act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <RecordsSection
+            book={(view as { book: never }).book}
+            readOnly={false}
+            quickEntry={false}
+            consumeQuickEntry={() => undefined}
+            linkedRecordId={undefined}
+            openLinkedRecord={() => undefined}
+            closeLinkedRecord={() => undefined}
+            openResource={() => undefined}
+          />
+        </MotionProvider>,
+      ),
+    );
+    expect(reads).toEqual([]);
+    const commandsBeforeOpen = harness.calls.length;
+    source.push({ id: "t1", bookId: "b1", kind: "tag", name: "旅行", status: "active" });
+    const trigger = button("更多筛选")!;
+    await click(trigger);
+    const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+    const choices = (name: string) => {
+      const field = [...panel.querySelectorAll("select")].find((candidate) => candidate.name === name);
+      if (!field) throw new Error("missing filter " + name);
+      return Array.from(field.options, (item) => item.textContent);
+    };
+    expect(choices("categoryId")).toContain("餐饮");
+    expect(choices("tagId")).toContain("旅行");
+    expect(choices("toAccountId")).toContain("现金");
+    expect(new Set(reads)).toEqual(new Set([0, 1]));
+    await click([...panel.querySelectorAll("button")].find((item) => item.textContent === "完成"));
+    expect(document.activeElement).toBe(trigger);
+    expect(harness.calls.slice(commandsBeforeOpen)).toEqual([]);
+  } finally {
+    harness.recordDictionary = previous;
+  }
 });
