@@ -64,6 +64,7 @@ export async function measureSourceViewOwnership(build, editorRoot) {
   const actual = chunks.filter((c) => Object.keys(c.modules).some((id) => same(id, heavy)));
   const [sourceChunk] = actual;
   if (actual.length !== 1 || sourceChunk === undefined) throw new Error("expected one actual Markdown SourceEditor");
+  const sourceFileName = sourceChunk.fileName;
   /**
    * @param {string} root
    * @param {boolean} dynamic
@@ -82,7 +83,7 @@ export async function measureSourceViewOwnership(build, editorRoot) {
       const c = by.get(key);
       if (c) q.push(...c.imports, ...(dynamic ? c.dynamicImports : []));
     }
-    return visited.has(sourceChunk.fileName);
+    return visited.has(sourceFileName);
   }
   return Object.fromEntries(
     Object.entries({ rich, direct }).map(([k, v]) => [k, { eager: seen(v, false), reachable: seen(v, true) }]),

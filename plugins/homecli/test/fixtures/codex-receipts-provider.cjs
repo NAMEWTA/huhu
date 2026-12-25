@@ -4,8 +4,9 @@ const { appendFileSync, existsSync } = require("node:fs");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
-const directory = process.argv[2];
-if (directory === undefined) throw new TypeError("Missing isolated provider directory");
+const directoryArgument = process.argv[2];
+if (directoryArgument === undefined) throw new TypeError("Missing isolated provider directory");
+const directory = directoryArgument;
 /** @param {string} event */
 const log = (event) => appendFileSync(path.join(directory, "native-events.log"), event + "\n");
 /** @param {unknown} frame */

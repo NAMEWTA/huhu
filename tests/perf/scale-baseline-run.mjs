@@ -42,12 +42,21 @@ const seed = source ? path.join(base, source) : run;
  */
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 /**
+ * Decoded JSON objects, never arrays or primitives. The callers still check
+ * each required result field against its actual expected type.
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/**
  * @param {unknown} value
  * @param {string} context
- * @returns {Record<string,unknown>}
+ * @returns {Record<string, unknown>}
  */
 function record(value, context) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("Invalid actual " + context);
+  if (!isRecord(value)) throw new Error("Invalid actual " + context);
   return value;
 }
 /**

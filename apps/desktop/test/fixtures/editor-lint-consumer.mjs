@@ -60,7 +60,8 @@ const modern = {
   ],
 };
 const okf = { enabled: true, rules: {} };
-/** @param {Partial<{markdownlint:typeof markdown, frontmatter:typeof front, okf:typeof okf}>} selected */
+/** @typedef {typeof front | typeof modern} FixtureFrontmatterProfile */
+/** @param {Partial<{markdownlint:typeof markdown, frontmatter:FixtureFrontmatterProfile, okf:typeof okf}>} selected */
 const config = (selected) => ({
   ...m.DEFAULT_LINTER_CONFIG,
   plugins: { ...m.DEFAULT_LINTER_CONFIG.plugins, ...selected },
