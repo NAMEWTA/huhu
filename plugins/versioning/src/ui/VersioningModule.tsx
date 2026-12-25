@@ -34,7 +34,7 @@ import {
   useQueryClient,
   type ModuleProps,
 } from "@huhu/workbench";
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApprovedGitMutation, type GitReadback } from "./approved-unstage.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
@@ -847,6 +847,24 @@ function GitPage({
   }, [graphOpen]);
   const narrow = useNarrowNavigation();
   const status = useCapability<GitStatus>("git.status", {});
+  // External Git clients and ordinary filesystem writes need not pass through
+  // our mutation hooks. Reconcile the exact read on each real presentation of
+  // the changes surface; the graph, hidden tabs and repeated renders do not poll.
+  const displayedStatus = useRef<
+    { engine: typeof engine; vault: string; generation: typeof engine.connectionGeneration } | undefined
+  >(undefined);
+  useEffect(() => {
+    if (!viewActive || location.tab !== "git" || graphOpen) {
+      displayedStatus.current = undefined;
+      return;
+    }
+    const last = displayedStatus.current;
+    if (last?.engine === engine && last.vault === engine.vaultId && last.generation === engine.connectionGeneration)
+      return;
+    displayedStatus.current = { engine, vault: engine.vaultId, generation: engine.connectionGeneration };
+    void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "git.status"), exact: true, refetchType: "active" });
+  }, [engine, engine.vaultId, engine.connectionGeneration, graphOpen, location.tab, qc, viewActive]);
+
   const vault = useCapability<{ root: string }>("vault.location", {});
   const [confirmation, setConfirmation] = useState<CommitReview | null>(null);
   const commitTrigger = useRef<HTMLButtonElement>(null);
