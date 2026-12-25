@@ -1,0 +1,17 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@import "../module-rail.css";
+@import "../module-navigation.css";
+@import "../shell-bars.css";
+@import "../../command-palette/search-trigger.css";
+@import "../navigation-drawer.css";
+@import "../workbench-surface.css";
+@import "../../command-palette/search-results.css";
+@import "../../notifications/notice-preview.css";
+@import "../shared-cards.css";
+@import "../system-resource-pane.css";
+@import "../vault-menu.css";
+@import "../section-navigation.css";
+@import "../page-surface.css";
+@import "../../notifications/notification-list.css";
+@import "../module-content.css";

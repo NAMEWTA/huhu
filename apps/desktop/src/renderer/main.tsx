@@ -1,5 +1,6 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
-import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
+import { deferredUi } from "@huhu/ui/deferred";
+import { AccessSkinRetry, startAfterAccessSkin } from "@huhu/workbench-app/access-skin";
 import {
   checkExitParticipants,
   runFlushers,
@@ -9,11 +10,25 @@ import {
   type VaultHostState,
 } from "@huhu/workbench";
 import type { EngineState } from "@huhu/workbench-app";
-import { DesktopWorkbenchApp } from "@huhu/workbench-app/desktop";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { exitSaveMessage, isExitSaveReceipt, type PrepareExit, type ReleaseExit } from "../exit-ipc.js";
+
+const DesktopWorkbenchApp = deferredUi(
+  "工作台",
+  async () => {
+    const [view] = await Promise.all([
+      import("@huhu/workbench-app/desktop-surface"),
+      import("@huhu/workbench-app/workspace-skin").then((m) => m.installWorkspaceSkin()),
+    ]);
+    return view.DesktopWorkbenchApp;
+  },
+  <div className="shell-workbench-loading" role="status">
+    <span className="hu-skeleton" />
+    正在加载工作台…
+  </div>,
+).component;
 
 // 首帧：用 localStorage 里缓存的最近一次外观（没有就是默认主题 + 跟随系统），打开 Vault 后再以 Vault 的设置为准
 appearanceController().refresh();
@@ -204,4 +219,7 @@ function DesktopRoot() {
 }
 
 const root = createRoot(document.getElementById("root")!);
-void installWorkbenchUiFonts().then(() => root.render(<DesktopRoot />));
+startAfterAccessSkin(
+  () => root.render(<DesktopRoot />),
+  (retry) => root.render(<AccessSkinRetry retry={retry} />),
+);

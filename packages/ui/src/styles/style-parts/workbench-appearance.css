@@ -1,0 +1,6 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@import "@fontsource-variable/jetbrains-mono/wght.css" layer(base);
+@import "../themes.generated.css";
+@import "../tokens.css" layer(tokens);
+@import "../base.css" layer(base);

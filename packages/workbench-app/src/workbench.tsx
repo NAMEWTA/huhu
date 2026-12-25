@@ -1,6 +1,4 @@
 import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
-import "@huhu/ui/styles.css";
-import "@huhu/workbench/shell.css";
 import { EVENT_PAYLOADS, hasPluginContributions, parseWebLocation, type PluginStatus } from "@huhu/contracts";
 import { appearanceController, EmptyState, WorkbenchToaster } from "@huhu/ui";
 import { describePlanTrigger } from "@huhu/plugin-automations/ui-runtime";

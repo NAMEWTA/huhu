@@ -213,7 +213,7 @@ export function readAuthorSources(root, entries = rendererEntries) {
         const alias = aliases.find(({ find }) => find.test(reference));
         if (alias) target = reference.replace(alias.find, alias.replacement).split("?")[0];
         else {
-          const match = /^(@[^/]+\/[^/]+|[^/]+)(.*)$/.exec(reference);
+          const match = /^(@[^/]+\/[^/]+|[^/]+)(.*)$/.exec(reference.replace(/(\.css)\?url$/, "$1"));
           const pkg = match && packages.get(match[1]);
           const entry = pkg && runtimeExport(pkg.exports, match[2] ? "." + match[2] : ".");
           if (typeof entry === "string") target = path.resolve(pkg.directory, entry);
