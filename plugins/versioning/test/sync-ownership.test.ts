@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { DEFAULT_SYNC, SyncConfigPatch, SyncConfigSchema, VaultSync, classify } from "../src/engine/sync.js";
-import { SyncConfigStore, DEFAULT_SYNC as configurationDefaults, SyncConfigPatch as configurationPatch, SyncConfigSchema as configurationSchema } from "../src/engine/sync-config-store.js";
+import {
+  SyncConfigStore,
+  DEFAULT_SYNC as configurationDefaults,
+  SyncConfigPatch as configurationPatch,
+  SyncConfigSchema as configurationSchema,
+} from "../src/engine/sync-config-store.js";
 import { classify as classifyPolicy, matchingExclude } from "../src/engine/sync-policy.js";
 
 const dirs: string[] = [];
@@ -26,8 +31,14 @@ test("配置和通常同步范围由独立所有者导出，保留原入口身�
   expect(DEFAULT_SYNC.mode).toBe("off");
   for (const file of ["Readme.md", "资料/图片.png", ".huhu/notes/index.json"])
     expect(classifyPolicy(file, DEFAULT_SYNC.exclude)).toEqual({ include: true });
-  for (const file of [".huhu/ledger/books.json", ".huhu/mcp/sources.json", ".huhu/mcp-portable/sources.json",
-    ".huhu/local/fixture", ".huhu/runtime/fixture", ".huhu/cache/fixture"])
+  for (const file of [
+    ".huhu/ledger/books.json",
+    ".huhu/mcp/sources.json",
+    ".huhu/mcp-portable/sources.json",
+    ".huhu/local/fixture",
+    ".huhu/runtime/fixture",
+    ".huhu/cache/fixture",
+  ])
     expect(classifyPolicy(file, DEFAULT_SYNC.exclude)).toMatchObject({ include: false });
   const rules = ["cache/", "*.tmp", "/draft.md", "a/**/memo.md"];
   expect(matchingExclude("docs/cache/data.md", rules)).toBe("cache/");
@@ -37,8 +48,18 @@ test("配置和通常同步范围由独立所有者导出，保留原入口身�
 
 test("读取、计划覆盖和版本身份不写盘；正常计划设置更新不持久化调度器自己的字段", () => {
   const { root, dir, file } = fixture();
-  writeFileSync(file, JSON.stringify({ remote: "https://example.invalid/project", branch: "main", exclude: ["draft/"],
-    pullIntervalSec: 2, pushIntervalSec: 9999, mode: "off", authReconfigurationRequired: true }));
+  writeFileSync(
+    file,
+    JSON.stringify({
+      remote: "https://example.invalid/project",
+      branch: "main",
+      exclude: ["draft/"],
+      pullIntervalSec: 2,
+      pushIntervalSec: 9999,
+      mode: "off",
+      authReconfigurationRequired: true,
+    }),
+  );
   const before = readFileSync(file);
   const scheduler = () => ({ mode: "follow" as const, pullIntervalSec: 43, pushIntervalSec: 68 });
   const configStore = new SyncConfigStore(root, scheduler);
@@ -52,10 +73,19 @@ test("读取、计划覆盖和版本身份不写盘；正常计划设置更新�
   expect(readFileSync(file)).toEqual(before);
   const oldRevision = publicSync.toolConfig().revision;
   publicSync.update({ branch: "notes" });
-  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ remote: "https://example.invalid/project", branch: "notes",
-    exclude: ["draft/"], authReconfigurationRequired: true });
+  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({
+    remote: "https://example.invalid/project",
+    branch: "notes",
+    exclude: ["draft/"],
+    authReconfigurationRequired: true,
+  });
   expect(publicSync.toolConfig().revision).not.toBe(oldRevision);
-  expect(publicSync.config()).toMatchObject({ mode: "follow", branch: "notes", pullIntervalSec: 43, pushIntervalSec: 68 });
+  expect(publicSync.config()).toMatchObject({
+    mode: "follow",
+    branch: "notes",
+    pullIntervalSec: 43,
+    pushIntervalSec: 68,
+  });
   expect(readdirSync(dir)).toEqual(["config.json"]);
   publicSync.dispose();
 });
@@ -68,7 +98,10 @@ test("只读 Vault 保持拒绝，普通新目标清除旧配置迁移状态但�
   expect(() => readOnly.update({ branch: "notes" })).toThrow();
   expect(readFileSync(file)).toEqual(before);
   const sync = new VaultSync(root);
-  expect(sync.update({ remote: "https://example.invalid/other" })).toEqual({ ...DEFAULT_SYNC, remote: "https://example.invalid/other" });
+  expect(sync.update({ remote: "https://example.invalid/other" })).toEqual({
+    ...DEFAULT_SYNC,
+    remote: "https://example.invalid/other",
+  });
   expect(JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("authReconfigurationRequired");
   sync.dispose();
   readOnly.dispose();

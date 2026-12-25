@@ -665,8 +665,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
         if (claim.entry.phase === "completed" && claim.entry.result.ok)
           return caps.syncPushHead.output.parse(claim.entry.result.data);
         if (claim.entry.phase === "failed" && !claim.entry.result.ok) {
-          const { code, message, ...options } = claim.entry.result.error;
-          throw new HuhuError(code, message, options);
+          const { code, message, retryable, details, recovery } = claim.entry.result.error;
+          throw new HuhuError(code, message, {
+            retryable,
+            ...(details !== undefined && { details }),
+            ...(recovery !== undefined && { recovery }),
+          });
         }
         const running = runningPushHeads.get(claim.entry.operationId);
         if (running) {
@@ -703,7 +707,11 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
             const data = error.toJSON();
             const failure = { ...data, details: { ...data.details, outcome: "not-sent" } };
             pushHeadReceipts.complete(accepted, "failed", { ok: false, error: failure });
-            throw new HuhuError(failure.code, failure.message, failure);
+            throw new HuhuError(failure.code, failure.message, {
+              retryable: failure.retryable,
+              details: failure.details,
+              ...(failure.recovery !== undefined && { recovery: failure.recovery }),
+            });
           }
           throw error;
         },

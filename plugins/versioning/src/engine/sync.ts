@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -17,10 +10,7 @@ import {
 } from "@huhu/contracts/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
-import {
-  readAsset,
-  resolveInVault,
-} from "@huhu/vault";
+import { readAsset, resolveInVault } from "@huhu/vault";
 import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
 import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";

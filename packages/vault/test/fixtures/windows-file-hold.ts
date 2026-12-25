@@ -47,6 +47,7 @@ export async function withWindowsFileHold<T>(
     null,
   );
   if (type(handle) !== 1 /* FILE_TYPE_DISK */) throw new Error("actual synthetic file sharing handle unavailable");
+  let settled: { ok: true; value: T } | { ok: false; error: unknown };
   try {
     let code: unknown;
     if (mode === "deny-delete") {
@@ -72,8 +73,18 @@ export async function withWindowsFileHold<T>(
     }
     if (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")
       throw new Error("actual Windows sharing conflict was not observed");
-    return await run(code);
-  } finally {
-    if (!close(handle)) throw new Error("failed to release actual synthetic file sharing hold");
+    settled = { ok: true, value: await run(code) };
+  } catch (error) {
+    settled = { ok: false, error };
   }
+  if (!close(handle)) {
+    const cleanup = new Error("failed to release actual synthetic file sharing hold");
+    if (!settled.ok)
+      throw new AggregateError([settled.error, cleanup], "synthetic file hold and cleanup failed", {
+        cause: settled.error,
+      });
+    throw cleanup;
+  }
+  if (!settled.ok) throw settled.error;
+  return settled.value;
 }

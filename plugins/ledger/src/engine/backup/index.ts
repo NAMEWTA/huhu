@@ -12,6 +12,7 @@ import {
   type BackupPreview,
   type ConfirmBackup,
   type ExportBackup,
+  type ExportedBackup,
   type InspectBackup,
 } from "../../shared/backups.js";
 import { BookName } from "../../shared/books.js";
