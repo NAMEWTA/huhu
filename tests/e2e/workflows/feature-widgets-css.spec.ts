@@ -77,9 +77,12 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
       expect(files?.size, root + " " + marker).toBe(1);
       expect([...files!.values()]).toEqual([false]);
     }
-    for (const marker of shared) {
-      expect([...(found.get(marker)?.values() ?? [])], root + " " + marker).toContain(true);
-    }
+    const graphPath =
+      host === "standalone-web"
+        ? path.resolve(artifact!, "../web/out/renderer-graph/renderer-graph.json")
+        : path.join(artifact!, "out/renderer-graph/renderer-graph.json");
+    const { graph } = JSON.parse(readFileSync(graphPath, "utf8")) as { graph: RendererGraph };
+    verifyCommonSkin(host, graph, manifest.files, found, shared);
     ownership.set(root, found);
     await info.attach("widget-css-" + host, {
       contentType: "application/json",
@@ -89,6 +92,66 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
     });
   }
   return ownership;
+}
+
+const commonSkin = {
+  ".hu-table": ["workspace", "workbench-workspace-tabs"],
+  ".hu-sortable-list": ["workspace", "workbench-workspace-details"],
+  ".hu-settings-row": ["workspace", "workbench-workspace-settings"],
+  ".hu-collapsible-row[data-collapse-finished]": ["workspace", "workbench-workspace-tabs"],
+  ".hu-date-box:has(:focus-visible)": ["access", "workbench-control-surfaces"],
+  ".hu-date-popup[role=dialog]": ["access", "workbench-overlays"],
+  ".hu-view-content": ["workspace", "workbench-workspace-settings"],
+  ".hu-select": ["workspace", "workbench-workspace-settings"],
+} as const;
+
+/** Check the actual client import, source module and emitted CSS, not a filename prefix or optional flag alone. */
+function verifyCommonSkin(
+  host: string,
+  graph: RendererGraph,
+  files: Record<string, { required: boolean }>,
+  found: Map<string, Map<string, boolean>>,
+  markers: readonly string[],
+) {
+  const unique = (source: string) => {
+    const matches = Object.keys(graph).filter((name) => graph[name]!.modules.includes(source));
+    expect(matches, host + " unique " + source).toHaveLength(1);
+    return matches[0]!;
+  };
+  const boot = unique(host === "desktop" ? "apps/desktop/src/renderer/main.tsx" : "apps/web/src/main.tsx");
+  const access = unique("packages/workbench-app/src/access-skin.tsx");
+  const workspace = unique("packages/workbench-app/src/workspace-skin.ts");
+  const eager = new Set<string>();
+  function visit(name: string) {
+    if (eager.has(name)) return;
+    eager.add(name);
+    for (const next of graph[name]?.imports ?? []) visit(next);
+  }
+  visit(boot);
+  expect(eager.has(access), host + " startup must load the real access skin").toBe(true);
+  expect(eager.has(workspace), host + " workspace skin must not be on the access path").toBe(false);
+  expect(
+    [...eager].some((name) => graph[name]?.dynamicImports.includes(workspace)),
+    host + " workspace reveal",
+  ).toBe(true);
+  for (const marker of markers) {
+    const contract = commonSkin[marker as keyof typeof commonSkin];
+    expect(contract, host + " source-owned skin marker " + marker).toBeDefined();
+    const [scope, group] = contract;
+    const required = scope === "access";
+    const owner = required ? access : workspace,
+      other = required ? workspace : access;
+    const entries = [...(found.get(marker) ?? [])];
+    expect(entries, host + " unique shipped owner " + marker).toHaveLength(1);
+    const [file, flag] = entries[0]!;
+    expect(flag, host + " manifest flag " + marker).toBe(required);
+    expect(files[owner]?.required, host + " matching owner flag " + marker).toBe(required);
+    expect(graph[owner]!.modules, host + " source group " + marker).toContain(
+      "packages/ui/src/styles/style-parts/" + group + ".css",
+    );
+    expect(graph[owner]!.assets, host + " direct CSS edge " + marker).toContain(file);
+    expect(graph[other]!.assets, host + " unrelated skin must not prepay " + marker).not.toContain(file);
+  }
 }
 
 const dashboardPluginStyles = [

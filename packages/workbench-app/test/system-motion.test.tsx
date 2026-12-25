@@ -602,7 +602,13 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   await click(button("状态"));
   expect(box().checked).toBe(false);
   await click(box());
-  await pointer(dialog(), "pointerdown", -10, -10);
+  const policyDialog = dialog();
+  expect(policyDialog.getAttribute("closedby")).toBe("any");
+  await pointer(policyDialog, "pointerdown", -10, -10);
+  expect(dialog()).toBe(policyDialog);
+  expect(box().checked).toBe(true);
+  // Native Dialog's fallback closes only on a complete same-pointer backdrop gesture.
+  await pointer(policyDialog, "pointerup", -10, -10);
   expect(dialog()).toBeNull();
   await click(button("状态"));
   expect(box().checked).toBe(false);

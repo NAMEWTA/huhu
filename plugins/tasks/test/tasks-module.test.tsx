@@ -2040,11 +2040,20 @@ test.each(["cancel", "esc", "backdrop"] as const)("详细新建经 %s 关闭且�
   change(get<HTMLSelectElement>("task-folder"), "work");
   if (entry === "cancel") await click(button("取消", editor));
   else if (entry === "esc") await act(async () => editor.dispatchEvent(new Event("cancel", { cancelable: true })));
-  else
-    await act(async () => {
-      editor.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -1 }));
-      editor.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    });
+  else {
+    expect(editor.getAttribute("closedby")).toBe("any");
+    const outside = (type: "pointerdown" | "pointerup") =>
+      act(() => {
+        editor.dispatchEvent(
+          new PointerEvent(type, { bubbles: true, pointerId: 1, isPrimary: true, button: 0, clientX: -1, clientY: -1 }),
+        );
+      });
+    await outside("pointerdown");
+    expect(editor.open).toBe(true);
+    expect(editor.hasAttribute("data-closing")).toBe(false);
+    expect(editorTitle().value).toBe("详细草稿");
+    await outside("pointerup");
+  }
   expect(editor.hasAttribute("data-closing")).toBe(true);
   await settle();
   expect(get("task-editor")).toBeNull();
