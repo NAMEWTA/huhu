@@ -1,5 +1,11 @@
 # 工作台云端交接
 
+## 2026-12-25 21:00 UTC+8 · #541 终态（不得据此发布）
+
+[#541 真实 Linux](https://github.com/NAMEWTA/huhu/actions/runs/51787923308) 在产品 5d43eeeb、QA a0a0c26d 上结束为失败：19 组普通 **166/166**，实际原始 GUI **7/8**（零重试），38 阶段为 36 通过、1 失败、1 不完整。B10 两条原附件旅程均已通过；B09 中段修改键多选在真实 Electron 的原断言（691 行）失败。实际首个 pointerdown 以前视口已经上移 182px；仅凭这段时序不能认定根因。lint、format、产品及 Web build 通过。串行全仓类型检查首停 @huhu/kernel，仅该失败阶段报两个诊断；后序工程尚未证明。
+
+[逐组正式回执、原 ZIP 固定提交与两处准确诊断](evidence/ci-541/official-result.json)。原 ZIP 未放入活动 Change 树；发行清理前必须证该固定归档提交可从最终真实远端 main 到达并能在全新 clone 读取。开发后续 647a83f9 与 40dd0e33 不等于本次产品父。A24 仍是 0/39。
+
 ## 2026-12-25 20:55 UTC+8 · 交接增量（不是最终签收）
 
 当前开发整合 [647a83f9](https://github.com/NAMEWTA/huhu/commit/647a83f9b3e8b3e7eb515933148a8f0f50315d75)。冻结运行中的候选和后续开发分开：[Linux #541](https://github.com/NAMEWTA/huhu/actions/runs/51787923308) 的产品父是 **5d43eeeb**，保留原 8 个真实旅程，普通登记 160+6；102 个控制、38 个命令准入/120 个拒绝不等于旅程通过。主线仍 2c0bcd3f，公开版 v0.0.23，最终同 SHA 0/39。
