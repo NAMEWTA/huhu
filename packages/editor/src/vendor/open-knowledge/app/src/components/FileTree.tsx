@@ -490,15 +490,21 @@ function ignoreComposingKeys(event: ReactKeyboardEvent) {
  * authority; the generic independent editor keeps its existing behavior. */
 export interface HostTreePathActions {
   copyFull: boolean;
+  canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
   copy(paths: readonly string[], kind: 'full' | 'relative'): Promise<void>;
   reveal?: ((path: string) => Promise<void>) | undefined;
   revealLabel: string;
 }
 
-function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null): string[] {
+function copyableTreePath(path: string, restriction: (path: string) => string | null, host: HostTreePathActions): boolean {
+  const relative = path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path;
+  return (!restriction(path) && !hasOkPathSegment(path)) || host.canCopyRestrictedPath?.(relative) === true;
+}
+
+function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null, host: HostTreePathActions): string[] {
   const selected = model.getSelectedPaths();
   const requested = [...new Set(selected.includes(anchor) ? selected : [anchor])];
-  if (!requested.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))) return [];
+  if (!requested.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, host))) return [];
   // Use the locked Pierre model's public default sort, only on this exact
   // logical selection (including virtual rows). Never walk the DOM or expand.
   const membership = new Set(requested);
@@ -579,8 +585,8 @@ function FileTreeMenu({
   const deleteLabel = plural(deleteTargets.length, { one: 'Delete', other: 'Delete # items' });
   const relativePath = relativePathForTreeItem(item);
   // A menu belongs to one opening, not the latest subsequent React selection.
-  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction) : []);
-  const checkedSnapshot = () => pathSnapshot.every(path => model.getItem(path)?.getPath() === path && !restriction(path) && !hasOkPathSegment(path))
+  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction, hostPathActions) : []);
+  const checkedSnapshot = () => hostPathActions && pathSnapshot.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, hostPathActions))
     ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
   const copyHostPaths = (kind: 'full' | 'relative') => {
     const paths = checkedSnapshot();

@@ -728,3 +728,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## A14：描述符占位的指针与键盘激活
 
 - `app/src/editor/components/DescriptorPlaceholder.tsx`、`app/src/editor/extensions/JsxComponentView.tsx`：单击标签或图标、按回车或空格时均将真实占位元素交给源码编辑入口；不依赖事件对象在回调之后仍有效，保持节点拖动以及既有属性面板操作。
+
+## B06 根技能路径复制
+
+- `app/src/components/FileTree.tsx`：宿主可在原受限行的当次复制选区提供精确已授权路径标记；捕获及执行前只对复制重新核对，不更改普通受限理由、重命名、删除、复制副本、系统定位等操作。最终整批路径授权和剪贴板仍由宿主完成。

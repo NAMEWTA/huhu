@@ -27,7 +27,7 @@ import {
   removeDisplayLine,
   showAllDisplayEntries,
 } from "./displayRules.js";
-import { checkedTreePaths, treePathText } from "./tree-path-actions.js";
+import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
 import { r } from "./i18n.js";
 import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
 
@@ -160,7 +160,18 @@ export function ResourceTree(p: ResourceTreeProps) {
 
   // 外部 / 内部写入都会发 entity.changed / vault.dirChanged：树重新列举
   useEngineEvents((e) => {
-    if (e.type === "entity.changed" || e.type === "vault.dirChanged" || e.type === "vault.fileChanged") {
+    if (e.type === "engine.closing") {
+      pathEpoch.current++;
+      setLoaded(new Map());
+      return;
+    }
+    if (
+      e.type === "entity.changed" ||
+      e.type === "vault.dirChanged" ||
+      e.type === "vault.fileChanged" ||
+      e.type === "knowledge.policyChanged" ||
+      e.type === "plugin.stateChanged"
+    ) {
       pathEpoch.current++;
       setLoaded(new Map());
       setToken((t) => t + 1);
@@ -191,6 +202,17 @@ export function ResourceTree(p: ResourceTreeProps) {
   const native = host();
   const hostPathActions = {
     copyFull: native != null,
+    canCopyRestrictedPath: (path: string) => {
+      if (!pathLifetime.current || !readableRef.current) return false;
+      const parent = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+      const entry = loadedRef.current.get(parent)?.entries.find((item) => item.path === path);
+      return (
+        !!entry &&
+        isAgentsCopyMarker(entry) &&
+        (showRef.current || !hiddenRef.current(path, entry.kind)) &&
+        (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(path))
+      );
+    },
     revealLabel: locale === "en" ? "Show in file manager" : "在系统文件管理器中显示",
     copy: async (paths: readonly string[], kind: "full" | "relative") => {
       const life = pathLifetime.current,
@@ -206,9 +228,7 @@ export function ResourceTree(p: ResourceTreeProps) {
         (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
         (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
       try {
-        // Finish validation of the entire selection before beginning even one clipboard operation.
-        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current });
-        const count = selected.length;
+        if (!paths.length || !current()) throw new Error("选区已失效。");
         let local: { root: string; platform: string } | undefined;
         if (kind === "full") {
           if (!native) throw new Error("当前宿主不能提供完整路径。");
@@ -220,6 +240,10 @@ export function ResourceTree(p: ResourceTreeProps) {
           if (!state.path || !current()) throw new Error("原 Vault 已切换。");
           local = { root: location.root, platform: info.platform };
         }
+        // With the native root resolved, make the authoritative selected
+        // parents check the last asynchronous read before clipboard write.
+        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current, allowAgentsCopy: true });
+        const count = selected.length;
         const text = treePathText(selected, kind, local);
         if (!current()) throw new Error("原 Vault 已切换。");
         const result = await copyText(

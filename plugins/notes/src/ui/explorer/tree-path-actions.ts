@@ -9,6 +9,19 @@ const validPath = (path: string) =>
   !path.endsWith("/") &&
   path.split("/").every((part) => !!part && part !== "." && part !== "..");
 
+/** Marker from the dedicated authenticated workbench-files projection; no
+ * generic protected result or path string by itself authorizes copying. */
+export function isAgentsCopyMarker(entry: Pick<HostFsEntry, "path" | "kind" | "agentsAccess">): boolean {
+  const [first, ...parts] = entry.path.split("/");
+  return (
+    first === ".agents" &&
+    validPath(entry.path) &&
+    !parts.some((part) => part.startsWith(".") || part.toLowerCase() === "node_modules") &&
+    ((entry.kind === "dir" && entry.agentsAccess === "directory") ||
+      (entry.kind === "file" && (entry.agentsAccess === "text" || entry.agentsAccess === "metadata")))
+  );
+}
+
 /** Re-read only the actual parents of the captured selection via the authorized
  * listing. A denied/missing/filtered target rejects the entire batch. Never
  * read file contents or expand/load descendants for copying. */
@@ -18,6 +31,8 @@ export async function checkedTreePaths(
     list(dir: string): Promise<{ entries: HostFsEntry[] }>;
     allowed(entry: HostFsEntry): boolean;
     current(): boolean;
+    /** Only the copy path opts into this exact list projection; reveal never does. */
+    allowAgentsCopy?: true;
   },
 ): Promise<string[]> {
   const exact = [...new Set(paths)];
@@ -38,7 +53,15 @@ export async function checkedTreePaths(
     for (const entry of entries) byPath.set(entry.path, byPath.has(entry.path) ? null : entry);
     for (const path of paths) {
       const entry = byPath.get(path);
-      if (!entry || entry.protected || entry.linkCycle || entry.linkOutside || !options.allowed(entry)) throw failure();
+      if (
+        !entry ||
+        ((entry.protected || path.split("/")[0] === ".agents") &&
+          !(options.allowAgentsCopy && entry.protected === "agents" && isAgentsCopyMarker(entry))) ||
+        entry.linkCycle ||
+        entry.linkOutside ||
+        !options.allowed(entry)
+      )
+        throw failure();
       verified.push(entry);
     }
   }
