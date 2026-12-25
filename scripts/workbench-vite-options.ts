@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import type { UserConfig } from "vite";
 import { okAliases } from "../packages/editor/build/aliases.mjs";
+import { editorCatalogKeyspace } from "../packages/editor/build/editor-catalog-keyspace.mjs";
 import { mathRendererAssets } from "../packages/editor/build/math-renderer-assets.mjs";
 import { offlineEmojiAssets } from "../packages/editor/build/offline-emoji.mjs";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
@@ -38,6 +39,7 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
         presets: [],
       } as never),
       lingui({ configPath }),
+      editorCatalogKeyspace(editorRoot),
       tailwindcss(),
     ],
     css: { postcss: { plugins: [okScopePlugin(), workbenchThemeCss(workspaceRoot)] } },
