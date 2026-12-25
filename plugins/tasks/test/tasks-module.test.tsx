@@ -2343,6 +2343,41 @@ test("详情来源被删除时避开折叠组，返焦到仍可见的相邻任�
   expect(document.activeElement).toBe(row("neighbor").querySelector('[data-testid="task-open"]'));
 });
 
+test("A19 一批任务消失后按原逻辑邻序还焦，每轮不重复从可见行查所有旧 ID", async () => {
+  fixture.width = 600;
+  const missing = Array.from({ length: 64 }, (_, index) => makeTask(`missing-${index}`, { order: index + 1 }));
+  fixture.tasks = [
+    makeTask("origin"),
+    ...missing,
+    makeTask("preferred", { order: 80 }),
+    makeTask("other", { order: 81 }),
+  ];
+  render();
+  const origin = row("origin").querySelector<HTMLButtonElement>('[data-testid="task-open"]')!;
+  origin.focus();
+  await click(origin);
+  await settle();
+  // The two survivors trade DOM positions. The original order still gives "preferred" priority.
+  const reads = vi.spyOn(Element.prototype, "closest");
+  try {
+    fixture.tasks = [makeTask("other", { order: 1 }), makeTask("preferred", { order: 2 })];
+    render();
+    await settle();
+    expect(document.activeElement).toBe(row("preferred").querySelector('[data-testid="task-open"]'));
+    const lookups = reads.mock.calls.filter(([selector], index) => {
+      const element: unknown = reads.mock.contexts[index];
+      return (
+        selector === "[data-task-id]" && element instanceof Element && element.getAttribute("data-testid") === "task-open"
+      );
+    });
+    expect(lookups.length).toBeGreaterThan(0);
+    // Allow multiple physical focus transitions, but not a full DOM walk for each of 64 unseen identities.
+    expect(lookups.length).toBeLessThan(32);
+  } finally {
+    reads.mockRestore();
+  }
+});
+
 test("行删除事件先于回执，原位保留至收缩结束后交接焦点", async () => {
   const response = deferred<unknown>();
   fixture.engine.call.mockReturnValueOnce(response.promise);
