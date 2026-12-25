@@ -1,12 +1,12 @@
 import { chromium, expect, test } from "@playwright/test";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { cardSettingsJourney } from "../helpers/dashboard-card-settings.js";
 
 test("B15 卡片设置分区与整板撤销：真实桌面和独立 Web", async () => {
   test.setTimeout(180_000);
   const desktop = await test.step("B15-01-desktop-open", () =>
-    openApp({}, withPluginChoices({ tasks: true, notes: true })));
+    openOwnedApp({}, withPluginChoices({ tasks: true, notes: true })));
   try {
     const resize = async (width: number, height: number) => {
       await desktop.app.evaluate(

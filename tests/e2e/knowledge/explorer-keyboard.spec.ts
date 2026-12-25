@@ -1,7 +1,7 @@
 import { chromium, expect, test, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp, stubSystemTrash } from "../helpers/launch.js";
+import { openApp, openOwnedApp, stubSystemTrash } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
@@ -425,7 +425,7 @@ async function stubRendererCopy(page: Page) {
 
 test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝", async () => {
   test.setTimeout(120_000);
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openOwnedApp();
   try {
     const directory = "B09-父目录";
     mkdirSync(path.join(vault, directory));

@@ -1,7 +1,7 @@
 import { chromium, expect, test, type Locator, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { treeItem } from "../helpers/tree.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
@@ -401,7 +401,7 @@ async function documentViewer(page: Page, host: AttachmentHost) {
 }
 test("B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件", async () => {
   test.setTimeout(150_000);
-  const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
+  const desktop = await openOwnedApp({}, withPluginChoices({ notes: true }, prepare));
   try {
     const resize = async (width: number, height: number) => {
       await desktop.app.evaluate(
@@ -620,7 +620,7 @@ async function delayedNativeDocumentViewer(page: Page, host: AttachmentHost) {
 
 test("B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置", async () => {
   test.setTimeout(150_000);
-  const desktop = await openApp({}, withPluginChoices({ notes: true }, prepare));
+  const desktop = await openOwnedApp({}, withPluginChoices({ notes: true }, prepare));
   try {
     await enter(desktop.page);
     await delayedNativeDocumentViewer(desktop.page, "desktop");
