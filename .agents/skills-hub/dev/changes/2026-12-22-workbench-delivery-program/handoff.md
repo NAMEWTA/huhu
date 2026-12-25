@@ -312,3 +312,10 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 - [#497](https://github.com/NAMEWTA/huhu/actions/runs/51730110948)：新的守卫实际启动物化器，子进程退出 1；其余 10 阶段未跑，仍没有 E1 产品计时。 [原始 ZIP](https://github.com/NAMEWTA/huhu/blob/5ea9ca5e9b3108ebeb4a43c95898d7f66baa27a1/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-493-497/497.zip)｜[有界逐项回执](https://github.com/NAMEWTA/huhu/blob/5ea9ca5e9b3108ebeb4a43c95898d7f66baa27a1/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-493-497/497-receipt.json)。
 
 以上均不是 A24。根因修复另以实际来源和新回执验证，不追认本次未运行的项目。
+
+### Linux #498–499：完整帧分布与普通 GUI 全部真实返回
+
+- [#498](https://github.com/NAMEWTA/huhu/actions/runs/51730859371)：真实 Electron 回环 SFTP 5000 项且可信滚动通过（24 挂载，首可见帧 29.8ms）；600px 五个独立浏览器样本均真实覆盖 5000项，但 p95 92.1ms >50ms。普通测试 13/14，余下为 terminal-view:339。 [原始 ZIP](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/498.zip)｜[逐项清单](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/498-receipt.json)。
+- [#499](https://github.com/NAMEWTA/huhu/actions/runs/51731322298)：990c0f0 全部 32 阶段实际到达，22 过、3 败、7 不完整；两个实际构建通过；117 个 Vitest 有 116 过/1 败；14/14 Node。12 个已选浏览旅程均有绑定报告 6 过/6 败。原 Git 工作区后端两项、实时 UI 却13项且两目标缺失；B15 桌面打开和最终关闭有证，桌面操作失败，独立 Web 未到达。格式2文件、lint 1条、TS2379 2条（路径未取得）。 [原始 ZIP](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/499.zip)｜[逐项清单](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/499-receipt.json)。
+
+这些通过只归对应源和平台；均非 A24，不构成同一 SHA 39 票验收。
