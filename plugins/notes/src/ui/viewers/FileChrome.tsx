@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { Button, FileIcon, useWorkbenchFeedback } from "@huhu/ui";
+import { Button, CopyFeedbackButton, FileIcon, useWorkbenchFeedback } from "@huhu/ui";
 import { host } from "@huhu/workbench";
 import { ExternalLink, FolderSearch } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
@@ -30,13 +30,13 @@ export function FileToolbar({ path, children }: { path: string; children?: React
   );
 }
 
-export function FileOpenExternal({ path }: { path: string }) {
+export function FileOpenExternal({ path, reveal = false }: { path: string; reveal?: boolean }) {
   const feedback = useWorkbenchFeedback();
   const open = host()?.openVaultFile;
   if (!open) return null;
   const openExternally = async () => {
     try {
-      const result = await open(path);
+      const result = await (reveal ? open(path, true) : open(path));
       if (result === "opened") feedback(v.openedExternal);
       else if (result === "revealed") feedback(v.revealed, "info");
       else feedback(result === "missing" ? v.missing : v.cannotOpen, "error");
@@ -44,16 +44,60 @@ export function FileOpenExternal({ path }: { path: string }) {
       feedback(v.cannotOpen, "error");
     }
   };
+  const label = reveal ? v.revealFile : v.openExternal;
   return (
     <Button
-      icon={ExternalLink}
-      title={v.openExternal}
-      aria-label={v.openExternal}
+      icon={reveal ? FolderSearch : ExternalLink}
+      title={label}
+      aria-label={label}
       data-testid="file-open-external"
       onClick={() => void openExternally()}
     >
-      <span className="notes-file-action-label">{v.openExternal}</span>
+      <span className="notes-file-action-label">{label}</span>
     </Button>
+  );
+}
+
+/** Only chooses the label and request kind. The desktop host independently authorizes the actual path and operation. */
+const hostOpenExtensions = new Set([
+  "pdf",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "svg",
+  "bmp",
+  "txt",
+  "csv",
+  "json",
+  "yaml",
+  "yml",
+  "docx",
+  "xlsx",
+  "pptx",
+  "doc",
+  "xls",
+  "ppt",
+  "odt",
+  "ods",
+  "odp",
+  "rtf",
+  "mp3",
+  "mp4",
+  "mov",
+  "wav",
+  "zip",
+]);
+
+/** The explicit primary action for a visual/metadata-only viewer; Web never offers a native action. */
+export function ViewerPrimaryFileAction({ path }: { path: string }) {
+  const name = path.split("/").at(-1) ?? path;
+  const ext = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
+  return host()?.openVaultFile ? (
+    <FileOpenExternal path={path} reveal={!hostOpenExtensions.has(ext)} />
+  ) : (
+    <CopyFeedbackButton label={v.copyRelative} text={v.copyRelative} value={path} />
   );
 }
 

@@ -138,6 +138,14 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [shell, dispatch] = useReducer(shellReducer, vaultId, (v) => restoreShellState(v, loadTabs(v)));
   const vaultRef = useRef(vaultId);
   vaultRef.current = vaultId;
+  const viewerSequence = useRef(0);
+  const [viewerOpenIntent, setViewerOpenIntent] = useState<{
+    vaultId: string;
+    path: string;
+    serial: number;
+    origin: HTMLElement | null;
+    consume(): boolean;
+  } | null>(null);
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
@@ -509,6 +517,15 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
   const selectedFile =
     tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
+  useLayoutEffect(() => {
+    if (
+      viewerOpenIntent &&
+      (viewerOpenIntent.vaultId !== vaultId || viewerOpenIntent.path !== selected || restrictedFile)
+    ) {
+      ++viewerSequence.current;
+      setViewerOpenIntent(null);
+    }
+  }, [viewerOpenIntent, vaultId, selected, restrictedFile]);
   const folderOptions = useMemo(() => {
     const dirs = [
       ...(folders.data ?? []),
@@ -728,6 +745,24 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const openNote = (path: string, restricted = false) => {
     showDocuments();
     pendingArchive.current = null;
+    const serial = ++viewerSequence.current;
+    if (!restricted && !/\.md$/i.test(path) && (!hasProtectedSegment(path) || isKnowledgeWikiPath(path))) {
+      const currentVault = vaultRef.current;
+      let source = document.activeElement;
+      while (source?.shadowRoot?.activeElement) source = source.shadowRoot.activeElement;
+      let used = false;
+      setViewerOpenIntent({
+        vaultId: currentVault,
+        path,
+        serial,
+        origin: source instanceof HTMLElement ? source : null,
+        consume: () => {
+          if (used || viewerSequence.current !== serial || vaultRef.current !== currentVault) return false;
+          used = true;
+          return true;
+        },
+      });
+    } else setViewerOpenIntent(null);
     dispatch({ type: "open", tab: fileTab(vaultRef.current, path, restricted ? "viewer" : "rich") });
     if (!archiveSegments(path) && !isKnowledgeWikiPath(path)) expandTo(path.split("/").slice(0, -1).join("/"));
   };
@@ -1309,6 +1344,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                           inspector={attachmentInspector}
                           ownsCommands={active && knowledgeView === "files"}
                           path={selectedFile.path}
+                          openIntent={
+                            viewerOpenIntent?.vaultId === vaultId && viewerOpenIntent.path === selectedFile.path
+                              ? viewerOpenIntent
+                              : null
+                          }
                           size={selectedFile.file.size}
                           mtimeMs={selectedFile.file.mtimeMs}
                           onOpenFile={openLinked}
@@ -1323,8 +1363,15 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         <UnindexedFileViewer
                           inspector={!restrictedFile && attachmentInspector}
                           ownsCommands={active && knowledgeView === "files"}
-                          key={tab.path}
+                          key={`${vaultId}\u0000${tab.path}`}
                           path={tab.path}
+                          openIntent={
+                            !restrictedFile &&
+                            viewerOpenIntent?.vaultId === vaultId &&
+                            viewerOpenIntent.path === tab.path
+                              ? viewerOpenIntent
+                              : null
+                          }
                           onOpenFile={openLinked}
                         />
                       </Suspense>

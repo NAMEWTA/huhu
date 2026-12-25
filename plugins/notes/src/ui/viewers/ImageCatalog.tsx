@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { FileIcon } from "@huhu/ui";
+import { Button, FileIcon } from "@huhu/ui";
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { useEngine } from "@huhu/workbench";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -55,7 +55,8 @@ export function ImageCatalog({
 }) {
   const engine = useEngine();
   const inspector = useContext(FileInspector);
-  const key = `${engine.vaultId}\u0000${dir}`;
+  const [attempt, setAttempt] = useState(0);
+  const key = `${engine.vaultId}\u0000${dir}\u0000${attempt}`;
   const [listing, setListing] = useState<Listing | null>(null);
   const [thumbnails, setThumbnails] = useState<Record<string, Thumbnail>>({});
   const root = useRef<HTMLDivElement>(null);
@@ -136,9 +137,12 @@ export function ImageCatalog({
         {inspector}
       </div>
       {current && "error" in current ? (
-        <p role="alert" className="hu-field-error">
-          {v.catalogLoadFailed(current.error)}
-        </p>
+        <div>
+          <p role="alert" className="hu-field-error">
+            {v.catalogLoadFailed(current.error)}
+          </p>
+          <Button onClick={() => setAttempt((n) => n + 1)}>{v.retryImage}</Button>
+        </div>
       ) : !entries ? (
         <p role="status" className="hu-hint-text">
           {v.reading}
