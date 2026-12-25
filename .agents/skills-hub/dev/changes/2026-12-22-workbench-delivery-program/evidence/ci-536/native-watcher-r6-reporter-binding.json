@@ -1,0 +1,991 @@
+{
+  "run": "51776670205",
+  "attempt": "1",
+  "qa": "a91c98ece1ebe33d0c31e72475692f47bb7e28cd",
+  "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+  "zipBytes": 76325,
+  "zipSHA256": "1932a43d837b73d0fde3f3752ea41af61401f56063ff6faff75d81cb9f6038fb",
+  "members": {
+    "create-product-admission.json": {
+      "bytes": 12365,
+      "sha256": "828375800c4d2f5122ce8066d3df0a3f91f369f15e34cb2a68cb7abbc6ff47f7"
+    },
+    "checkout-product-resources.jsonl": {
+      "bytes": 15203,
+      "sha256": "0c50fa0676e10145177c6a3d04a59dea752fdf2308d594192cc7f66fc578bfe1"
+    },
+    "create-product-resources.jsonl": {
+      "bytes": 14991,
+      "sha256": "96170317e69d36670e44d5d1970958d3ec66b9578fcd1bb136124b8c98f8509e"
+    },
+    "checkout-product-admission.json": {
+      "bytes": 13219,
+      "sha256": "63c3dbca1d5280fe1d4869c39d082756a82ed466fd5c1114db1b7f8e7b32b31a"
+    },
+    "frozen-install-admission.json": {
+      "bytes": 12692,
+      "sha256": "32c8d40a1d9736b2e4e1246ceb26d4ecf921845fff2efcbef5f6c22143c15575"
+    },
+    "frozen-install-resources.jsonl": {
+      "bytes": 30461,
+      "sha256": "0f1a03a1c03bc7eafbf92a92268786fd82fa1186ecb60f23704d1ccac8def7a8"
+    },
+    "pnpm-store-admission.json": {
+      "bytes": 12550,
+      "sha256": "08ed2c2805014c796bb9c1e00d64674b5600063551a63b56648526d4a78ac35a"
+    },
+    "pnpm-store-resources.jsonl": {
+      "bytes": 14909,
+      "sha256": "1975d8c1632a3bed212aadbfc9a4af5db9278a2514f198898f305116cce95fa6"
+    },
+    "pnpm-version-admission.json": {
+      "bytes": 12550,
+      "sha256": "1f820a4db4eabaeaa312fc0ee45206333411a3ba3cea69305f44c3cbd33c0d80"
+    },
+    "pnpm-version-resources.jsonl": {
+      "bytes": 14869,
+      "sha256": "5f388e9f8f6dcef03c8621c01ce20f7ac53dd1d3561e33a3c7306acdbb3f5c98"
+    },
+    "red-final-relative-admission.json": {
+      "bytes": 13221,
+      "sha256": "c014331df649e9268a2440ef7273b6716a0b3c239f9d737a77711f3566f33ec8"
+    },
+    "red-final-relative-cases.json": {
+      "bytes": 918,
+      "sha256": "807608b015e016128904e6b9c2c0ff748c8bb92459b7e85c10c2272cea674594"
+    },
+    "red-final-relative-resources.jsonl": {
+      "bytes": 15157,
+      "sha256": "dfb45db5da1aee72d784de09d4809efdfde24f3c2936cfdef36179cc84af0dd4"
+    },
+    "red-private-projection-admission.json": {
+      "bytes": 13219,
+      "sha256": "476ff784196986799ebb5b3046870853f1ecf4216533e14744041a4d3ddb843c"
+    },
+    "red-private-projection-cases.json": {
+      "bytes": 1701,
+      "sha256": "97649fbc179c7ca77719a726879865aa7ba99e7d07c75540ba8f0f7da6e242ab"
+    },
+    "red-private-projection-resources.jsonl": {
+      "bytes": 15203,
+      "sha256": "46ffdd47ba1b8ea4ede9baa0c00fb5e4ad3e2e8b0c62dcfa36c830b5e63d48ec"
+    },
+    "runner-admission.json": {
+      "bytes": 10829,
+      "sha256": "b528f57a3f5cded02871ff5c169be65512337dc8d154c7a86731c9a05c46322f"
+    },
+    "runner-periodic-probe.json": {
+      "bytes": 10025,
+      "sha256": "5e7e344878ce10d21f2901093f5a4cd8e8f06c15a38d610d0b5c01dba41ae1d0"
+    },
+    "summary.json": {
+      "bytes": 40278,
+      "sha256": "644c1c21e3da8a1eabeabad666d4ca97322e123f600dbe86e8335a8ccdd36249"
+    },
+    "unit-creation-transaction-admission.json": {
+      "bytes": 13219,
+      "sha256": "a1733dc6b39de3870820d6bb75b80b7414d7f84d4d894596972c4e5754df83c2"
+    },
+    "unit-creation-transaction-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-creation-transaction-resources.jsonl": {
+      "bytes": 15203,
+      "sha256": "a58e5de58b23caea9395afb17c7927dcc73c7b708f1b8ec870dd55f55721291e"
+    },
+    "unit-engine-watch-index-health-admission.json": {
+      "bytes": 13169,
+      "sha256": "808342f6325d592423237fb9c25330c2141f0e7d1275287a981c55c2ab1eb135"
+    },
+    "unit-engine-watch-index-health-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-engine-watch-index-health-resources.jsonl": {
+      "bytes": 22761,
+      "sha256": "06d8cbc5c5e970d0e64885328310ddd46472fade5de200e279a4cfc8709c3423"
+    },
+    "unit-final-relative-admission.json": {
+      "bytes": 13194,
+      "sha256": "3f9d26477629a693a89dd92b5f0e020d4de92b02daf0997746ea5815b86f0099"
+    },
+    "unit-final-relative-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-final-relative-resources.jsonl": {
+      "bytes": 15154,
+      "sha256": "1b2d08b7ce169fcab3425da654f819066792b0cea74cc3c411d02d7aa51e20dd"
+    },
+    "unit-fresh-byte-bound-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-fresh-byte-bound-admission.json": {
+      "bytes": 13194,
+      "sha256": "abdcfcd1cb25a0c6c689f7fb11d2123b4106d0e73d4978dfa7a85c4aa23d5a65"
+    },
+    "unit-fresh-byte-bound-resources.jsonl": {
+      "bytes": 14933,
+      "sha256": "cac3fd3a690d3999248a847688b12577fc76ceb4bd9de4d603126a492b085b01"
+    },
+    "unit-fresh-fts-multirow-admission.json": {
+      "bytes": 13190,
+      "sha256": "bc2983837af1ddc48f257cd80c1f7db53ab7a3a3244bc912fd44d9a3ceaf757d"
+    },
+    "unit-fresh-fts-multirow-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-fresh-fts-multirow-resources.jsonl": {
+      "bytes": 15240,
+      "sha256": "de7eabe99314bd7a5b8d03beff12482585fda8e3c8e880768845c5a403d154cd"
+    },
+    "unit-fresh-search-syntax-admission.json": {
+      "bytes": 13215,
+      "sha256": "cf481cb05cf9421c591bc0993303db6c8b69f0d86907a07b708f13dbdc506095"
+    },
+    "unit-fresh-search-syntax-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-fresh-search-syntax-resources.jsonl": {
+      "bytes": 15324,
+      "sha256": "7b34688a1baeb62ac7f12947a1a3d0bff510d26829932b3d6368c6153b6548ba"
+    },
+    "unit-index-health-admission.json": {
+      "bytes": 13221,
+      "sha256": "6faf6b43b48547c905ebb2b82214e26dfd136181682a78d3af96d4917c8e554e"
+    },
+    "unit-index-health-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-index-health-resources.jsonl": {
+      "bytes": 15250,
+      "sha256": "ce6f6c159f0dd83c9ebbb29f18f63e4262a3ae25ba3eafc42bb324c8107184ee"
+    },
+    "unit-local-comparison-admission.json": {
+      "bytes": 13219,
+      "sha256": "7719fa123f98708c8818925a92577f70c7d2583ac742d1bcc38b5e3fb4159122"
+    },
+    "unit-local-comparison-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-local-comparison-resources.jsonl": {
+      "bytes": 15246,
+      "sha256": "8b184fdc728996cffbee91843b22ca7a7557faaebbce1c811cd1febf9589a028"
+    },
+    "unit-native-fresh-snapshot-admission.json": {
+      "bytes": 13194,
+      "sha256": "c50b96cf0fa99da55ec8556c31eec6d8b7d58d56b21e9dd237274cea18103c4f"
+    },
+    "unit-native-fresh-snapshot-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-native-fresh-snapshot-resources.jsonl": {
+      "bytes": 22802,
+      "sha256": "b1a90215c0b084c8d406117175704342b59de7c9c6e873e19ba5280f79540c03"
+    },
+    "unit-prepared-fanout-admission.json": {
+      "bytes": 13169,
+      "sha256": "613369daab4f08a9f72acb3b362e9661ca75ec6051f3e3a7ca4d5b10aa596071"
+    },
+    "unit-prepared-fanout-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-prepared-fanout-resources.jsonl": {
+      "bytes": 30342,
+      "sha256": "7d7b025aa1b305f67ecbcd95c9aaf855a559893fba0a96bc0a34e8540952b6da"
+    },
+    "unit-prepared-lane-admission.json": {
+      "bytes": 13219,
+      "sha256": "d60466f702a588e5af6e911e1ab5422ce4de60fd778e2ccecd1ac86e30a0a72a"
+    },
+    "unit-prepared-lane-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-prepared-lane-resources.jsonl": {
+      "bytes": 15332,
+      "sha256": "f4c7a47a2198109096e3a09249a7f0ce3db447b5ba93cb5be1ceca358c669b97"
+    },
+    "unit-staged-creation-admission.json": {
+      "bytes": 13138,
+      "sha256": "7ec9d5167d73358b5346b98e7b8727a34d686160948ab837975549a250f55484"
+    },
+    "unit-staged-creation-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-staged-creation-resources.jsonl": {
+      "bytes": 15240,
+      "sha256": "fc8c2c0a499db606b32cd50c74d840651b5bc81c676e11cad737e3a3d6e7301a"
+    },
+    "unit-watcher-admission.json": {
+      "bytes": 13194,
+      "sha256": "582e340164c05c0f47a4b4ff2cccbadf2ee3170428bdd6ceed598ffda989e25e"
+    },
+    "unit-watcher-cases.json": {
+      "bytes": 106,
+      "sha256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23"
+    },
+    "unit-watcher-resources.jsonl": {
+      "bytes": 22753,
+      "sha256": "56e92969dd31436167ba231411ca40ac4a2ee8c07469e920cefbec3dcf6b61f8"
+    },
+    "vitest-version-admission.json": {
+      "bytes": 13194,
+      "sha256": "3ae55ee68d2bc8e868af5d64a17a8cd5775d713f30da4d452c7ebe3866a26bb2"
+    },
+    "vitest-version-resources.jsonl": {
+      "bytes": 15162,
+      "sha256": "2456be9bcc342566440a5db88b4f48cf5fe610b0a0cd739f95b6ed5dcf8b103b"
+    }
+  },
+  "runner": {
+    "release": "6.8.0-1077-azure",
+    "imageOS": "ubuntu22",
+    "imageVersion": "20261213.390.1",
+    "node": "v24.24.0",
+    "sqlite": "3.54.1"
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "before": null,
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 856.241397,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 2
+    },
+    {
+      "name": "pnpm-version",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 231.33084999999983,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 2
+    },
+    {
+      "name": "pnpm-store",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 231.13746899999978,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 2
+    },
+    {
+      "name": "frozen-install",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 9547.556843,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 4
+    },
+    {
+      "name": "vitest-version",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 232.25370499999917,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 2
+    },
+    {
+      "name": "red-private-projection",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "expected-red",
+      "reason": "exact known old failures reproduced; not product pass",
+      "wallMs": 3258.7741370000003,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "c5be5d6a2f2c5e4ddb71bcc053f6f037adfe9ecc20d804d956286c779fffa878",
+      "caseReceiptSHA256": "97649fbc179c7ca77719a726879865aa7ba99e7d07c75540ba8f0f7da6e242ab",
+      "tests": {
+        "verdict": "expected-red",
+        "reason": "exact known old failures reproduced; not product pass",
+        "file": "packages/vault/test/watch-staged-creation.test.ts",
+        "expectedCount": 6,
+        "exactFile": true,
+        "exactTitles": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "total": 6,
+          "passed": 4,
+          "failed": 2,
+          "skippedOrOther": 0
+        },
+        "cases": [
+          {
+            "id": "e59c13cec00ae79caad1d1475eb84f36e7b55788c22d2f2f101e8afc8af9a196",
+            "status": "passed"
+          },
+          {
+            "id": "248ed8f6b89a37e8bec033320bb8e671baddf8588672d4ca4400891c599382f2",
+            "status": "passed"
+          },
+          {
+            "id": "6140cbd7ecd7061b2ce8d48ad16ee8222e4f75d994c2dc4c1a6e60c77494410b",
+            "status": "passed"
+          },
+          {
+            "id": "59885b082681df84da455ba67cec8834ea76cf34923d9873add63923ac415192",
+            "status": "passed"
+          },
+          {
+            "id": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+            "status": "failed",
+            "failure": {
+              "kind": "assertion",
+              "sourceLine": 310
+            }
+          },
+          {
+            "id": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+            "status": "failed",
+            "failure": {
+              "kind": "assertion",
+              "sourceLine": 351
+            }
+          }
+        ],
+        "redProof": [
+          {
+            "caseId": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+            "classification": "direct-private-copy-in-final-window",
+            "sourceLine": 310,
+            "reasonVerified": true
+          },
+          {
+            "caseId": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+            "classification": "direct-private-copy-cannot-yield-to-current-write",
+            "sourceLine": 351,
+            "reasonVerified": true
+          }
+        ]
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "red-final-relative",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "status": "expected-red",
+      "reason": "exact known old failures reproduced; not product pass",
+      "wallMs": 1849.3809389999988,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "a7321b913157772893cb3a6d8bffb4f54702e115cad25944d27cc3b7345d1301",
+      "caseReceiptSHA256": "807608b015e016128904e6b9c2c0ff748c8bb92459b7e85c10c2272cea674594",
+      "tests": {
+        "verdict": "expected-red",
+        "reason": "exact known old failures reproduced; not product pass",
+        "file": "packages/vault/test/watch-final-relative.test.ts",
+        "expectedCount": 2,
+        "exactFile": true,
+        "exactTitles": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "total": 2,
+          "passed": 1,
+          "failed": 1,
+          "skippedOrOther": 0
+        },
+        "cases": [
+          {
+            "id": "546df1ce00767f8b1797401eae8fa3a3e4aaeec57e05f5999df39f2b2c8a9631",
+            "status": "failed",
+            "failure": {
+              "kind": "assertion",
+              "sourceLine": 59
+            }
+          },
+          {
+            "id": "ff941b1e385ac5fcc57c0b92cd096d9f1bc414f6142fbcb961369f3d4e2cf5ad",
+            "status": "passed"
+          }
+        ],
+        "redProof": [
+          {
+            "caseId": "546df1ce00767f8b1797401eae8fa3a3e4aaeec57e05f5999df39f2b2c8a9631",
+            "classification": "direct-identical-native-path-reformats",
+            "sourceLine": 59,
+            "reasonVerified": true
+          }
+        ]
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "checkout-product",
+      "before": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "passed",
+      "reason": null,
+      "wallMs": 232.29604800000016,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "testSourceSha256": null,
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-prepared-lane",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 2049.2221809999974,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 5,
+        "drained": true
+      },
+      "testSourceSha256": "3d90c3a2037abb406a268bf504eeba836c8c779d8797523c72e0681c39482a1b",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-staged-creation",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 2857.3955480000004,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "c5be5d6a2f2c5e4ddb71bcc053f6f037adfe9ecc20d804d956286c779fffa878",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-index-health",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 3059.0777019999987,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true
+      },
+      "testSourceSha256": "be0994655fc7f60b3fb5c3de1de076be9a098269b8c38f01aa15e74b0bc984b4",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-creation-transaction",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 2048.457258999999,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "722f8d8986a481ad7937826cc602276b3831cadf01fd1df9b3f9c0a26cf14370",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-local-comparison",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 1846.080461999998,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "17016b67371f750e755a505b6d11ad3ae1ac37ea08798cb0d33d1d4725b82f14",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-watcher",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 4681.075291000005,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 10,
+        "drained": true
+      },
+      "testSourceSha256": "b46c2661603376c5c2f5a89a04406ac2161c8ea09b88fe92f04ab4a8b72a10ec",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 3
+    },
+    {
+      "name": "unit-prepared-fanout",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 9328.410144000001,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 4,
+        "drained": true
+      },
+      "testSourceSha256": "4c6a956783cd135bc316b8c33ec7c31019cc96177553b9611a83373234686a0a",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 4
+    },
+    {
+      "name": "unit-final-relative",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 1847.0934039999993,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "a7321b913157772893cb3a6d8bffb4f54702e115cad25944d27cc3b7345d1301",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-engine-watch-index-health",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 7303.7087299999985,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true
+      },
+      "testSourceSha256": "67d5d8beb9982f3a22844c3d193a2f1164f2974640550b21b68b2fd705a5e40e",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 3
+    },
+    {
+      "name": "unit-native-fresh-snapshot",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 5084.899888,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 5,
+        "drained": true
+      },
+      "testSourceSha256": "efce0953c6e3439487035b9c5f9224c7ae5b65274c9a968710850f118b334ad1",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 3
+    },
+    {
+      "name": "unit-fresh-byte-bound",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 3061.0660699999935,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 4,
+        "drained": true
+      },
+      "testSourceSha256": "ccd5a3e9b23901be5486177ef7cf2c0b36a00c0a541fa6fd240bf78abaaee14f",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-fresh-fts-multirow",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 2049.6542310000004,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "73e8d72943a388294d74ee2678f09a5846841ffd53badfb38eea19712866beff",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "unit-fresh-search-syntax",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "incomplete",
+      "reason": "bound original structured test evidence absent or unreadable",
+      "wallMs": 2657.2703099999926,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      },
+      "testSourceSha256": "a9252e8fe2c9d5d0aa9ca1db5893e2a9396ccedda9418bc7048a40ac603dcfa2",
+      "caseReceiptSHA256": "278ccd84e08ff56b501abb0725b34309bb5c56a9834baf47765068172677aa23",
+      "tests": {
+        "verdict": "incomplete",
+        "reason": "bound original structured test evidence absent or unreadable"
+      },
+      "resourceSamples": 2
+    },
+    {
+      "name": "materialize-staged",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "not run",
+      "reason": "exact complete correctness gate missing or failed; original timed engine not run",
+      "wallMs": null,
+      "exit": null,
+      "supervisor": null,
+      "testSourceSha256": null
+    },
+    {
+      "name": "wbase",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "not run",
+      "reason": "exact complete correctness gate missing or failed; original timed engine not run",
+      "wallMs": null,
+      "exit": null,
+      "supervisor": null,
+      "testSourceSha256": null
+    },
+    {
+      "name": "wstagedprofile",
+      "before": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "expectedAfter": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+      "status": "not run",
+      "reason": "exact complete correctness gate missing or failed; original timed engine not run",
+      "wallMs": null,
+      "exit": null,
+      "supervisor": null,
+      "testSourceSha256": null
+    }
+  ],
+  "oldRed": {
+    "actualPasses": 5,
+    "actualExpectedFailures": 3,
+    "oldSource": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+    "notProductPass": true,
+    "proof": [
+      {
+        "caseId": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+        "classification": "direct-private-copy-in-final-window",
+        "sourceLine": 310,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+        "classification": "direct-private-copy-cannot-yield-to-current-write",
+        "sourceLine": 351,
+        "reasonVerified": true
+      },
+      {
+        "caseId": "546df1ce00767f8b1797401eae8fa3a3e4aaeec57e05f5999df39f2b2c8a9631",
+        "classification": "direct-identical-native-path-reformats",
+        "sourceLine": 59,
+        "reasonVerified": true
+      }
+    ]
+  },
+  "candidateCorrectness": {
+    "expectedCases": 63,
+    "expectedSuites": 13,
+    "actualObserved": {
+      "total": 0,
+      "passed": 0,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "processesLaunched": 13,
+    "processExit1": 13,
+    "caseReceiptMissingOrUnreadable": 13,
+    "trueProductFailedAssertions": null,
+    "rawVitestStdoutStderrPresent": false
+  },
+  "original": {
+    "originalQualified": false,
+    "priorSameInput": false,
+    "sameHostAsPrior": false,
+    "baselineUninstrumented": false,
+    "attributionOnly": false,
+    "pairedDiagnosticQualified": false,
+    "baselineConfiguration": null,
+    "caseCounts": null,
+    "indexVerified": null,
+    "maximumEventTickIntervalMs": null,
+    "maximumLagBeyond20Ms": null,
+    "originalIntervalStrictlyBelow50Ms": null,
+    "originalLagBeyond20StrictlyBelow50Ms": null,
+    "note": "One original 20ms heartbeat measures interval and lag. Input hashes are matched to #481, but different hosted run and integrated product: no cross-host percentage speed-up claim. Paired instrumented attribution is separate and never qualifies performance.",
+    "execution": "not-run; no performance or 2k input readback"
+  },
+  "diagnostic": {
+    "qualified": false,
+    "sameHostAsPairedOriginal": false,
+    "attributionOnly": true,
+    "derivedDriverSha256": "387d2f8436dcd5b023239a290c5b6aebf22b0ebf475afb48d51a77c899d1de85",
+    "baselineDriverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+    "caseCounts": null,
+    "indexVerified": null,
+    "diagnosticPeakBytes": null,
+    "maximumEventTickIntervalMs": null,
+    "maximumLagBeyond20Ms": null,
+    "qualification": "same owned runner/cgroup and exact product/input; two independent fixture scratch roots, serial original then instrumented diagnostic; only original is performance evidence, no speed-up claim",
+    "execution": "not-run; no native/final/map attribution"
+  },
+  "physical": {
+    "runnerResourceSampleCount": 49,
+    "minimumAvailableGiB": 13.236541748046875,
+    "minimumVolumeFreeGiB": 83.63959121704102,
+    "maximumVolumeUsedPercent": 42.38262901546835,
+    "maximumInodePercent": 6.672799892526455,
+    "allOwnedStageGroupsDrained": true,
+    "oomCountersUnchanged": true
+  },
+  "sourceInconsistency": {
+    "reporter": ".github/scripts/workbench-a12-unit-report.mjs:239",
+    "reporterSHA256": "c8569415b4d939f0e480cd745cc0a812932c9ed75a703a86b3ddfbc295973f43",
+    "reporterGreenExpected": "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
+    "controller": ".github/scripts/workbench-platform-probes.mjs:26,469,483",
+    "controllerSHA256": "0c97e0be954f8e64cc2c56cca541872ddc3b9fd69038f7546559950d98035798",
+    "actualUnitProduct": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+    "oldRedAccepted": "6da29d82ff9dd4402257a2eaa775e2484cdaaf93",
+    "proof": "fixed reporter green predicate compares HUHU_QA_CASE_SHA against historical R5; current controller emits exact R6 stage.before for every unit, so reporter cannot publish qualifying receipt on any R6 unit. This deterministic QA mismatch explains all observed absence; actual private assertions cannot be recovered."
+  }
+}
