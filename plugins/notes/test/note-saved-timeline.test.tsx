@@ -133,10 +133,10 @@ test("Notes 只在当前文档历史分区打开时读取版本元数据，查�
   expect(onOpenHistory).toHaveBeenCalledExactlyOnceWith(old.id);
   fireEvent.click(within(timeline).getByRole("button", { name: "刷新保存版本" }));
   expect(retry).toHaveBeenCalledOnce();
-  fireEvent.click(screen.getByRole("button", { name: "版本历史", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "版本历史" }));
   expect(selectTab).toHaveBeenCalledExactlyOnceWith("history");
   expect(onOpenHistory).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "在全局查看此文件或恢复", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "在全局查看此文件或恢复" }));
   expect(onOpenHistory).toHaveBeenLastCalledWith();
   expect(flush).not.toHaveBeenCalled();
   expect(navigate).not.toHaveBeenCalled();
