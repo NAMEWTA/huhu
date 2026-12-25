@@ -18,6 +18,49 @@ export const queryKey = (vaultId: string, capability: string, input: unknown = {
   input,
 ];
 
+// Mail cache/summary reads have their own event-producing domain.
+const MAILBOX_READS = ["mail.messages.latest", "mail.sync.status", "mail.conversations."] as const;
+const MAIL_CACHE_READS = ["mail.accounts.list", ...MAILBOX_READS];
+const mailCacheStores = new WeakMap<QueryClient, Map<string, ReturnType<typeof createMailCacheStore>>>();
+function createMailCacheStore() {
+  let revision = 0;
+  const listeners = new Set<() => void>();
+  const observation = {
+    getSnapshot: () => revision,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+  return {
+    observation,
+    advance() {
+      revision++;
+      for (const listener of Array.from(listeners)) listener();
+    },
+  };
+}
+function mailCacheStore(qc: QueryClient, vaultId: string) {
+  let vaults = mailCacheStores.get(qc);
+  if (!vaults) mailCacheStores.set(qc, (vaults = new Map()));
+  let store = vaults.get(vaultId);
+  if (!store) vaults.set(vaultId, (store = createMailCacheStore()));
+  return store;
+}
+/** One session-local read observation. Inactive React panels read the latest revision on revival. */
+export function mailCacheObservation(qc: QueryClient, vaultId: string) {
+  return mailCacheStore(qc, vaultId).observation;
+}
+/** An explicit cache reset or a proven event gap invalidates cached and retained Mail reads. */
+export function clearMailCacheReadState(qc: QueryClient, vaultId: string) {
+  mailCacheStore(qc, vaultId).advance();
+  for (const query of qc.getQueryCache().findAll({ queryKey: [vaultId] })) {
+    const capability = query.queryKey[1];
+    if (typeof capability === "string" && MAILBOX_READS.some((prefix) => capability.startsWith(prefix))) query.reset();
+  }
+}
 const ENTITY_CAPS: Record<string, string[]> = {
   task: ["tasks.", "automations.plans."],
   "task-folder": ["tasks."],
@@ -50,6 +93,10 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "automation-plan": ["automations.plans.", "automations.terminal.approval.review"],
   "automation-occurrence": ["automations.plans."],
   "mail-ai-settings": ["mail.ai.getSettings"],
+  "mail-account": MAIL_CACHE_READS,
+  "mail-message": MAIL_CACHE_READS,
+  "mail-mailbox": MAIL_CACHE_READS,
+  "mail-sync": ["mail.sync.settings"],
   "knowledge-model": ["knowledge.model.", "knowledge.jobs.", "knowledge.describe"],
 };
 const PLAN_SOURCE_CAPS: Record<string, string[]> = {
@@ -330,6 +377,24 @@ export function invalidateForEvent(
       return refreshNoteCommit(qc, vaultId, parsed.data, signal);
   }
   const entityKind = e.type === "entity.changed" ? String(p["kind"]) : "";
+  if (entityKind === "mail-cache") {
+    // Clear once before the ordinary active-only refresh. Parked local body
+    // selections also observe this revision when React revives them.
+    clearMailCacheReadState(qc, vaultId);
+    return waitForRefresh(
+      refreshQueries(
+        qc,
+        {
+          predicate: ({ queryKey: [id, capability] }) =>
+            id === vaultId &&
+            typeof capability === "string" &&
+            MAIL_CACHE_READS.some((prefix) => capability.startsWith(prefix)),
+        },
+        [signal],
+      ),
+      signal,
+    );
+  }
   if (entityKind === "ssh-workspace-run") {
     // 创建回执可能先于首次空列表返回。两处观察者共用一次后继读取，不刷新首页汇总。
     return waitForRefresh(refreshQueries(qc, { queryKey: [vaultId, "ssh.workspace.runs.list"] }, [signal]), signal);
@@ -381,6 +446,10 @@ export function invalidateForEvent(
     predicate: ({ queryKey: [id, capability, input] }) => {
       if (id !== vaultId || typeof capability !== "string" || !prefixes.some((prefix) => capability.startsWith(prefix)))
         return false;
+      if (["mail-account", "mail-message", "mail-mailbox"].includes(entityKind) && capability.startsWith("mail.")) {
+        const account = (input as { accountId?: string } | undefined)?.accountId;
+        if (account && typeof p["id"] === "string" && account !== p["id"]) return false;
+      }
       if (!planEvent) return true;
       const parameters = input as { planId?: string; occurrenceId?: string; sourcePlugin?: string } | undefined;
       const changedPlan = p["planId"] ?? (entityKind === "automation-plan" ? p["id"] : undefined);
