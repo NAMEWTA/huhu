@@ -4,6 +4,8 @@ Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-45
 
 ## 当前接续点
 
+先读 [#467–470 正式证据、失败与未测范围](evidence/linux-467-470/README.md)。这些均不是统一提交 A24 或正式发行。
+
 最新 Linux 证据先读 [#455–462 精确原件](evidence/linux-455-462/README.md)。以下各历史开发基线不作为完成门槛；三端 CSS、完整平台及 39 票仍需最终实证。
 
 当前 Mac 分支和逐提交在[交接首表](handoff.md)。A14 原 d788 的 Linux 真实三投影已绿但 CSS 仍超额，见[精确产物回执](evidence/linux-renderer-448/README.md)；A04/A13 的新原生候选及 A12 真实比较三提交分别登记，尚不能签整批。
