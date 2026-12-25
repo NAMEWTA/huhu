@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import postcss from "postcss";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
@@ -2425,9 +2426,14 @@ test("侧栏仅显示机器状态，Space 离线提示可打开登录入口", as
 
 test("远端未连接显示空心点和离线提示，同代接回采用实际活动状态", async ({ onTestFinished }) => {
   const style = document.head.appendChild(document.createElement("style"));
-  style.textContent =
-    readFileSync(new FileURL("../src/ui/workbench-tools.css", import.meta.url), "utf8") +
-    "\n:root { --faint: #666; --success-text: #080; }";
+  const entry = new FileURL("../src/ui/workbench-tools.css", import.meta.url);
+  const css = postcss.parse(readFileSync(entry, "utf8"));
+  css.walkAtRules("import", (rule) => {
+    const local = /^"(\.\/[a-z0-9-]+\.css)"$/.exec(rule.params)?.[1];
+    if (!local) throw new Error("Expected a local HomeCLI style owner");
+    rule.replaceWith(...postcss.parse(readFileSync(new FileURL(local, entry), "utf8")).nodes);
+  });
+  style.textContent = css.toString() + "\n:root { --faint: #666; --success-text: #080; }";
   onTestFinished(() => style.remove());
   const target = { ...space, id: "offline", machineId: "host-box" };
   fake.desktop = true;
