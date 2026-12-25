@@ -8,6 +8,7 @@ export {
   type RichEditorPort,
   type RichMarkdownEditorProps,
 } from "./RichMarkdownEditor";
+export { preloadSourceMode } from "./source-view";
 export { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
 export { ReadonlyMarkdown } from "./ReadonlyMarkdown";
 export { SourceMarkdownEditor } from "../source/SourceMarkdownEditor";

@@ -76,6 +76,10 @@ export interface NoteDocumentProps {
 type Mode = "live" | "source" | "preview";
 const MODES: Mode[] = ["live", "preview", "source"];
 const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", preview: "read" };
+function admitNoteMode(next: Mode): Promise<void> | undefined {
+  if (next === "source") return loadEditorSurface().then((surface) => surface.preloadSourceMode());
+  return undefined;
+}
 
 function NoteLoading() {
   return (
@@ -155,7 +159,10 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   const editor = useRef<RichEditorPort | null>(null);
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
-  const { mode, setMode, changeMode } = useFlushedMode<Mode>("live", session, { prepare: prepareModeChange });
+  const { mode, setMode, changeMode, requestMode, admission, cancelAdmission } = useFlushedMode<Mode>("live", session, {
+    admit: admitNoteMode,
+    prepare: prepareModeChange,
+  });
   const revealSource = useCallback(() => {
     void changeMode("source");
   }, [changeMode]);
@@ -195,14 +202,15 @@ export function NoteDocument(props: NoteDocumentProps) {
     if (destination.current?.request === sourceLocation) return;
     destination.current = { request: sourceLocation, line };
     if (mode !== "source") {
-      void changeMode("source").then((changed) => {
-        if (changed || destination.current?.request !== sourceLocation) return;
+      void requestMode("source").then((result) => {
+        if (result === "changed" || result === "admission-failed" || destination.current?.request !== sourceLocation)
+          return;
         destination.current = undefined;
-        setLocationError("请先处理笔记保存或冲突，再定位来源。");
+        if (result === "save-failed") setLocationError("请先处理笔记保存或冲突，再定位来源。");
         onSourceLocationHandled();
       });
     }
-  }, [sourceLocation, text, mode, changeMode, onSourceLocationHandled]);
+  }, [sourceLocation, text, mode, requestMode, onSourceLocationHandled]);
   /** 立即把全文交给父组件（载入 / 合并 / 恢复草稿等），并取消还在等待的防抖，避免旧文本稍后覆盖新文本。 */
   const pushText = (t: string) => {
     if (textTimer.current) clearTimeout(textTimer.current);
@@ -530,6 +538,33 @@ export function NoteDocument(props: NoteDocumentProps) {
             {n.saveFailed(flushError)}
           </Banner>
         ) : null)}
+      {admission && (
+        <Banner
+          tone={admission.state === "failed" ? "danger" : "blue"}
+          action={
+            <>
+              {admission.state === "failed" ? (
+                <Button onClick={() => void changeMode(admission.mode)}>重试</Button>
+              ) : null}
+              <Button
+                onClick={() => {
+                  cancelAdmission();
+                  if (sourceLocation && destination.current?.request === sourceLocation) {
+                    destination.current = undefined;
+                    onSourceLocationHandled();
+                  }
+                }}
+              >
+                取消
+              </Button>
+            </>
+          }
+        >
+          {admission.state === "failed"
+            ? "未能加载源码编辑器。当前文档仍可使用。"
+            : "正在打开源码编辑器，当前视图仍可使用。"}
+        </Banner>
+      )}
       {locationError && <Banner tone="warning">{locationError}</Banner>}
       {vaultReadOnly ? <Banner tone="blue">此资料库以只读方式打开，不能编辑或保存文档。</Banner> : null}
       <div className="notes-editor-layout">

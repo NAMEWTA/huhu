@@ -4,6 +4,9 @@ import type { CompactReferenceResolution, CompactReferenceStatus } from "../host
 import type { EditorPort, KnowledgePassage } from "@huhu/contracts";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 
+/** Load the source representation without opening or changing a document. */
+export function preloadSourceMode(): Promise<void>;
+
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
 

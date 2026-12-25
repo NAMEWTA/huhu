@@ -33,6 +33,8 @@ import { IMAGE_MIME } from "../viewers/dispatch.js";
 import { documentProviderScope, documentSessions } from "./useDocumentSession.js";
 import type { MarkdownEquivalence } from "./DocumentSession.js";
 
+export { preloadSourceMode } from "@huhu/editor/rich";
+
 /** 编辑面所需的最小笔记引用（来自 notes.list；不依赖 NoteExplorer 的类型，避免循环）。 */
 export interface SurfaceNoteRef {
   path: string;
