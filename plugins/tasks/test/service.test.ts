@@ -3309,3 +3309,58 @@ test("A12 opaque read generation is retained only for the same watched snapshot 
   expect(degraded.generation).not.toBe(next.generation);
   expect(degraded.snapshot).toBeDefined();
 });
+
+test("A12 detail reads the current requested Markdown without waiting for its watcher", async () => {
+  const { svc, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "原任务", body: "原正文" }), desktop);
+  const second = await svc.create(w({ title: "旁边任务" }), desktop);
+  expect(svc.read(first.id).title).toBe("原任务");
+  const read = vi.spyOn(deps.files, "read");
+  try {
+    expect(svc.read(first.id).title).toBe("原任务");
+    expect(read.mock.calls.filter(([relative]) => relative === first.path)).toHaveLength(1);
+    expect(read.mock.calls.filter(([relative]) => relative === second.path)).toHaveLength(0);
+    const file = deps.files.abs(first.path);
+    writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "磁盘新标题" }));
+    const changed = svc.read(first.id);
+    expect(changed.title).toBe("磁盘新标题");
+    expect(changed.version).not.toBe(first.version);
+    expect(changed.editHash).not.toBe(first.editHash);
+    expect(changed.inputHash).toBe(first.inputHash);
+  } finally {
+    read.mockRestore();
+  }
+});
+
+test("A12 detail rechecks its own missing path against the entire verified kind", async () => {
+  const { svc, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "需要移动的任务" }), desktop);
+  expect(svc.read(first.id).path).toBe(first.path);
+  const moved = path.posix.join(path.posix.dirname(first.path), "moved-" + path.posix.basename(first.path));
+  renameSync(deps.files.abs(first.path), deps.files.abs(moved));
+  expect(svc.read(first.id)).toMatchObject({ id: first.id, title: first.title, path: moved });
+  rmSync(deps.files.abs(moved));
+  expect(() => svc.read(first.id)).toThrow("不存在");
+});
+
+test("A12 requested detail verification preserves watched dependency updates and independently verified write reads", async () => {
+  const { svc, repo, deps } = setup(undefined, { watched: true });
+  const first = await svc.create(w({ title: "前置旧名" }), desktop);
+  const dependent = await svc.create(w({ title: "后续", prerequisiteIds: [first.id] }), desktop);
+  expect(svc.read(dependent.id).waitingReasons).toEqual([expect.stringContaining("前置旧名")]);
+  const file = deps.files.abs(first.path);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "前置监听更新" }));
+  // This is an edit to a different task path. The ordinary UI dependency graph
+  // keeps the existing watched-model contract rather than promising a full scan.
+  repo.invalidatePaths([first.path]);
+  expect(svc.read(dependent.id).waitingReasons).toEqual([expect.stringContaining("前置监听更新")]);
+  writeFileSync(file, patchFrontmatter(readFileSync(file, "utf8"), { title: "执行前的核盘更新" }));
+  const verified = vi.spyOn(repo, "snapshotKind");
+  try {
+    expect(svc.readCurrent(dependent.id).waitingReasons).toEqual([expect.stringContaining("执行前的核盘更新")]);
+    expect(verified).toHaveBeenCalledWith("task", "verify");
+    expect(svc.read(dependent.id).waitingReasons).toEqual([expect.stringContaining("执行前的核盘更新")]);
+  } finally {
+    verified.mockRestore();
+  }
+});
