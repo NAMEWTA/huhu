@@ -1390,12 +1390,33 @@ test("冲突细读超出共享预算时保留原逐块选择，不新提供原�
   data.set("conflicts.read", {
     path: "draft.md",
     kind: "blocks",
-    segments: [{ kind: "conflict", index: 0, base: "", ours: "甲".repeat(220_000), theirs: "乙".repeat(220_000) }],
+    segments: [{ kind: "conflict", index: 0, base: "", ours: "甲".repeat(400_001), theirs: "乙".repeat(400_001) }],
   });
   await render(<ConflictView onBack={() => {}} />);
   const panel = container.querySelector<HTMLElement>('[data-testid="conflict-word-diff"]')!;
   await clickButton(panel.querySelector("button")!);
   expect(panel.querySelector('[role="alert"]')).not.toBeNull();
+  expect(panel.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="block-pick-ours"]')?.disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("共享原预算以内的440,000 UTF-16 code units正常只读细读，无新增导出或写入", async () => {
+  const ours = "甲".repeat(220_000), theirs = "乙".repeat(220_000);
+  expect(ours.length + theirs.length).toBe(440_000);
+  data.set("conflicts.list", { conflict: { id: "within-budget", files: [unit] } });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [{ kind: "conflict", index: 0, base: "", ours, theirs }],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panel = container.querySelector<HTMLElement>('[data-testid="conflict-word-diff"]')!;
+  await clickButton(panel.querySelector("button")!);
+  expect(panel.querySelector('[role="alert"]')).toBeNull();
+  expect(panel.querySelector("[data-review-row]")).not.toBeNull();
+  expect(panel.textContent).toContain("甲".repeat(20));
+  expect(panel.textContent).toContain("乙".repeat(20));
   expect(panel.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
   expect(container.querySelector<HTMLButtonElement>('[data-testid="block-pick-ours"]')?.disabled).toBe(false);
   expect(call).not.toHaveBeenCalled();
