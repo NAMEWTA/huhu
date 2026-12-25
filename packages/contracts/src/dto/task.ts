@@ -84,6 +84,26 @@ export const TaskDtoSchema = z
   .refine(taskCompletionMatches, taskCompletionIssue);
 export type TaskDto = z.infer<typeof TaskDtoSchema>;
 
+/** Workbench task selector: only display identity, never task body/history. */
+export const TaskChoiceSchema = z.strictObject({
+  id: z.string(),
+  title: z.string(),
+  status: TaskStatusSchema,
+  readOnly: z.boolean(),
+});
+export type TaskChoice = z.infer<typeof TaskChoiceSchema>;
+export const TaskPickerInputSchema = z.strictObject({
+  query: z.string().max(256),
+  limit: z.int().min(1).max(50),
+  cursor: z.string().max(4096).optional(),
+  reminderOnly: z.boolean().optional(),
+});
+export const TaskPickerPageSchema = z.strictObject({
+  choices: z.array(TaskChoiceSchema).max(50),
+  nextCursor: z.string().nullable(),
+});
+export type TaskPickerPage = z.infer<typeof TaskPickerPageSchema>;
+
 /** 创建和编辑可写字段。完成态由 tasks.setStatus 写入，来源由网关写入。 */
 const TaskFields = z.strictObject({
   title: z.string().min(1).max(200),

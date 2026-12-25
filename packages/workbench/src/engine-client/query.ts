@@ -100,7 +100,7 @@ const ENTITY_CAPS: Record<string, string[]> = {
   "knowledge-model": ["knowledge.model.", "knowledge.jobs.", "knowledge.describe"],
 };
 const PLAN_SOURCE_CAPS: Record<string, string[]> = {
-  tasks: ["tasks.list", "tasks.read"],
+  tasks: ["tasks.list", "tasks.read", "tasks.picker"],
   kernel: ["home.focus.get"],
   ledger: ["ledger.recurring.", "ledger.overview.activity"],
   mail: ["mail.sync.settings"],
