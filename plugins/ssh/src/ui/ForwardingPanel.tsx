@@ -28,6 +28,7 @@ import type { HostKeyPrompt } from "../shared/trust.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
 import { useRemovedRows } from "./useRemovedRows.js";
+import { formatSshBytes } from "./transfer-bytes.js";
 
 const phases: Record<ForwardRun["state"], string> = {
   starting: "正在启动",
@@ -40,7 +41,28 @@ const phases: Record<ForwardRun["state"], string> = {
   stopped: "已停止",
 };
 
+const knownTrafficCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
+const trafficCount = (value: number) => knownTrafficCount(value) ? value : "未知";
+
+/** A rounded display is never substituted for the exact engine counter. */
+function TrafficBytes({ value, direction }: { value: number; direction: "uploaded" | "downloaded" }) {
+  const known = knownTrafficCount(value);
+  const exact = known ? `${value} B` : "字节未知";
+  const summary = known ? formatSshBytes(value) : "—";
+  return (
+    <span data-testid={`ssh-forward-${direction}`} title={exact}>
+      {summary === exact ? summary : (
+        <>
+          <span aria-hidden="true">{summary}</span>
+          <span className="ssh-visually-hidden">{exact}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function RunningState({ run }: { run?: ForwardRun | undefined }) {
+  const accepted = run && knownTrafficCount(run.accepted) ? run.accepted : undefined;
   return (
     <>
       <p role="status">
@@ -69,12 +91,13 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
           {run.connection.kind === "borrowed" ? "借用会话连接" : "专用隧道连接"} · {run.connection.holders} 条规则持有
         </p>
       )}
-      {run && (run.listener || run.accepted > 0) && (
+      {run && (run.listener || (accepted !== undefined && accepted > 0)) && (
         <p>
-          活动 {run.active} · 累计 {run.accepted} · 上传 {run.uploaded} B · 下载 {run.downloaded} B
+          活动 {trafficCount(run.active)} · 累计 {trafficCount(run.accepted)} · 上传 <TrafficBytes value={run.uploaded} direction="uploaded" /> · 下载{" "}
+          <TrafficBytes value={run.downloaded} direction="downloaded" />
         </p>
       )}
-      {run?.state === "running" && <p>{run.accepted > 0 ? "已有连接到达目的地" : "监听已建立，尚未确认目的地可达"}</p>}
+      {run?.state === "running" && <p>{accepted === undefined ? "连接计数未知" : accepted > 0 ? "已有连接到达目的地" : "监听已建立，尚未确认目的地可达"}</p>}
       {run?.message && <p role="alert">{run.message}</p>}
       {run?.lastError && run.state === "running" && <p>{run.lastError}</p>}
     </>
