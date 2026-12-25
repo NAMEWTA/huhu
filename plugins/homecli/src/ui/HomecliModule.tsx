@@ -1,5 +1,4 @@
 import { LaunchMenu, type Detected, type LaunchOptions } from "./LaunchMenu.js";
-import type { PlanListPageSchema } from "@huhu/contracts";
 import { BrowserNavigation, useWebSelection } from "@huhu/workbench/web-location";
 import {
   AdjustableSeparator,
@@ -24,17 +23,13 @@ import {
   FolderTree,
   GitBranch,
   History,
-  Monitor,
   PanelLeft,
-  PanelLeftClose,
   Plus,
   Search,
   SquareTerminal,
-  PanelRight,
   GitCompare,
 } from "lucide-react";
 import {
-  AutomationPlanLink,
   CapabilityError,
   createRequestId,
   host,
@@ -115,7 +110,7 @@ import {
   type WorkbenchAgent,
 } from "../shared/workbench-agents.js";
 import { spaceCanLaunch, type Space } from "../shared/space.js";
-import { WorkspaceDirectory } from "./WorkspaceDirectory.js";
+import { WorkspaceHeader, WorkspaceFooter, AgentPreviewDialog, SessionPlanLinks } from "./WorkspaceChrome.js";
 import { hasPane, WorkspaceCanvas, type WorkspaceSession as Session } from "./WorkspaceCanvas.js";
 import {
   closeWorkspace,
@@ -139,12 +134,12 @@ import {
   type WorkspaceTarget,
   type WorkspaceView,
 } from "../shared/workspace-layout.js";
-import { AgentPreviewTerminal, LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
+import { LiveWorkspaceTerminal, type LiveTerminalSelection } from "./LiveWorkspaceTerminal.js";
 import { HomecliNavigationContent } from "./HomecliNavigationContent.js";
 import { useWorkspaceHistoryAccess } from "./workspace-history-access.js";
 import { WorkspaceInspectorFrame } from "./WorkspaceInspectorFrame.js";
 import { useScopedToolCounts, useWorkspaceInspectorLayout, type AuxiliaryView } from "./workspace-inspector-layout.js";
-import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
+import type { SpaceActions } from "./SpaceActionsMenu.js";
 import {
   parseWorkspaceLocation,
   readSpaceFocus,
@@ -2321,69 +2316,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     : canOpenLocalLaunch;
   const launchDisabled =
     !currentSavedSpace || !canLaunch || !headingOnline || checkoutUnavailable || vault.data?.readOnly === true;
-  function spaceHeader() {
-    if (!currentSavedSpace) return null;
-    return (
-      <header
-        className="homecli-space-heading"
-        data-machine={headingMachine?.name ?? (headingRemote ? "机器待绑定" : "本机")}
-        data-branch={currentCheckout ? worktreeLabel(currentCheckout) : branches.data?.branch}
-      >
-        {!narrow && (
-          <IconButton
-            icon={sidebarHidden ? PanelLeft : PanelLeftClose}
-            label={sidebarHidden ? "显示侧栏" : "收起侧栏"}
-            controlSize="micro"
-            aria-expanded={!sidebarHidden}
-            onClick={() => setSidebarHidden(!sidebarHidden)}
-          />
-        )}
-        <SpaceMark slot={currentSavedSpace.colorSlot} open />
-        <h2 title={currentSavedSpace.name}>{currentSavedSpace.name}</h2>
-        <WorkspaceDirectory
-          directory={
-            explicitCheckout?.root || currentDirectory || checkoutRoot || currentSavedSpace.root || "目录待绑定"
-          }
-          scope={toolKey}
-        />
-        {checkoutUnavailable && <small role="status">工作树目录待核对</small>}
-        <div className="homecli-space-actions-row">
-          <IconButton
-            ref={headingLaunch}
-            icon={Plus}
-            label="新建会话"
-            disabled={launchDisabled}
-            onClick={(event) => openHeadingLaunch(event.currentTarget)}
-          />
-          <IconButton
-            ref={toolsTrigger}
-            icon={PanelRight}
-            label="工作区工具"
-            aria-expanded={toolsOpen}
-            aria-controls={toolsOpen ? inspectorId : undefined}
-            disabled={toolsDisabled}
-            onClick={() => {
-              setShowReview(false);
-              selectTool(toolsOpen ? null : "files");
-            }}
-          />
-          {(!headingRemote || headingMachine) && (
-            <SpaceActionsMenu
-              space={currentSavedSpace}
-              remote={headingRemote}
-              machine={headingMachine}
-              localHcVersion={hosts.data?.core?.version ?? core.data?.version}
-              writable={localWritable}
-              canMaintain={desktop && vault.data?.readOnly !== true}
-              branch={desktop ? branches.data?.branch : undefined}
-              actions={spaceActions}
-            />
-          )}
-        </div>
-      </header>
-    );
-  }
-
   async function saveSpaceConfiguration() {
     if (
       !spaceForm ||
@@ -2640,27 +2572,15 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     />
   );
   const footer = (
-    <footer className="homecli-workbench-footer" data-testid="core-status">
-      {sessionPage?.kind !== "inbox" && (
-        <small>
-          <Monitor size={12} aria-hidden /> {(liveTerminal ? liveTerminal.agent.machine : machine?.name) ?? "本机"}
-          {!liveTerminal?.derivedId && branches.data?.branch && (
-            <>
-              {" "}
-              · <GitBranch size={12} aria-hidden /> {branches.data.branch}
-            </>
-          )}
-          {" · "}
-          {selectedAgents.length} 个 agent{needsAttention ? `（${needsAttention} 个需要处理）` : ""}
-        </small>
-      )}
-      <span role="status" className="homecli-footer-notice" title={notice ?? undefined}>
-        {notice}
-      </span>
-      <Button variant="ghost" controlSize="compact" onClick={() => setPalette("commands")}>
-        Ctrl+Shift+P 命令
-      </Button>
-    </footer>
+    <WorkspaceFooter
+      showMachine={sessionPage?.kind !== "inbox"}
+      machine={(liveTerminal ? liveTerminal.agent.machine : machine?.name) ?? "本机"}
+      branch={!liveTerminal?.derivedId ? branches.data?.branch : undefined}
+      agentCount={selectedAgents.length}
+      needsAttention={needsAttention}
+      notice={notice}
+      onCommands={() => setPalette("commands")}
+    />
   );
 
   const sessionsKnown = desktop ? liveAgents.isSuccess : !!scopedSpaceId;
@@ -2892,51 +2812,17 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
     !liveEnded;
   return (
     <div className="homecli-workbench-root">
-      <DialogPresence>
-        {(presentation) =>
-          peek &&
-          workspaceActive && (
-            <Dialog
-              {...presentation}
-              title="预览终端"
-              testId="homecli-agent-preview"
-              wide
-              description={
-                peekAgent
-                  ? [
-                      peekAgent.machine ?? "本机",
-                      [...allSpaces, ...derivedSpaces].find(({ id }) => id === peekAgent.spaceId)?.name,
-                      peekAgent.address,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : "原会话不可用"
-              }
-              returnFocusRef={peekTrigger}
-              resolveReturnFocus={() =>
-                sessionFilter.current ??
-                navigationButton.current ??
-                desktopNavigation.current?.querySelector<HTMLElement>('button[aria-label="Agents"]') ??
-                null
-              }
-              onClose={() => setPeek(undefined)}
-              actions={<Button onClick={() => setPeek(undefined)}>关闭预览</Button>}
-            >
-              {peekAgent ? (
-                <AgentPreviewTerminal
-                  key={peek.id}
-                  agent={peekAgent}
-                  coreId={peek.coreId}
-                  acknowledge={acknowledge}
-                  onClose={() => setPeek(undefined)}
-                />
-              ) : (
-                <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>
-              )}
-            </Dialog>
-          )
-        }
-      </DialogPresence>
+      <AgentPreviewDialog
+        peek={peek}
+        active={workspaceActive}
+        agent={peekAgent}
+        spaceName={peekAgent ? [...allSpaces, ...derivedSpaces].find(({ id }) => id === peekAgent.spaceId)?.name : undefined}
+        returnFocusRef={peekTrigger}
+        resolveReturnFocus={() => sessionFilter.current ?? navigationButton.current ??
+          desktopNavigation.current?.querySelector<HTMLElement>('button[aria-label="Agents"]') ?? null}
+        acknowledge={acknowledge}
+        onClose={() => setPeek(undefined)}
+      />
       <HcMachinesDialog
         desktop={desktop}
         showTrigger={false}
@@ -3078,7 +2964,35 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           >
             {currentSavedSpace && (
               <div className="homecli-space-frame">
-                {spaceHeader()}
+                <WorkspaceHeader
+                  space={currentSavedSpace}
+                  machineName={headingMachine?.name ?? (headingRemote ? "机器待绑定" : "本机")}
+                  branch={currentCheckout ? worktreeLabel(currentCheckout) : branches.data?.branch}
+                  directory={explicitCheckout?.root || currentDirectory || checkoutRoot || currentSavedSpace.root || "目录待绑定"}
+                  scope={toolKey}
+                  checkoutUnavailable={checkoutUnavailable}
+                  narrow={narrow}
+                  sidebarHidden={sidebarHidden}
+                  onToggleSidebar={() => setSidebarHidden(!sidebarHidden)}
+                  launchRef={headingLaunch}
+                  launchDisabled={launchDisabled}
+                  onLaunch={openHeadingLaunch}
+                  toolsRef={toolsTrigger}
+                  toolsOpen={toolsOpen}
+                  inspectorId={inspectorId}
+                  toolsDisabled={toolsDisabled}
+                  onTools={() => { setShowReview(false); selectTool(toolsOpen ? null : "files"); }}
+                  menu={(!headingRemote || headingMachine) ? {
+                    space: currentSavedSpace,
+                    remote: headingRemote,
+                    machine: headingMachine,
+                    localHcVersion: hosts.data?.core?.version ?? core.data?.version,
+                    writable: localWritable,
+                    canMaintain: desktop && vault.data?.readOnly !== true,
+                    branch: desktop ? branches.data?.branch : undefined,
+                    actions: spaceActions,
+                  } : undefined}
+                />
                 {offlineNotice}
               </div>
             )}
@@ -3916,30 +3830,6 @@ export function HomecliModule({ onNavigate, registerLeaveGuard, active: workspac
           }
         </DialogPresence>
       </div>
-    </div>
-  );
-}
-
-function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string; onNavigate: ModuleProps["onNavigate"] }) {
-  const plans = useCapability<typeof PlanListPageSchema._output>("automations.plans.list", {
-    limit: 100,
-    actionId: "homecli.observe.status",
-    sourcePlugin: "homecli",
-    sourceObject: { kind: "homecli-observation", id: sessionId },
-  });
-  if (!plans.data?.plans.length) return null;
-  return (
-    <div className="hu-row" aria-label="原会话的状态观察">
-      {plans.data.plans
-        .filter((p) => p.state !== "retired")
-        .map((plan) => (
-          <AutomationPlanLink
-            key={plan.planId}
-            planId={plan.planId}
-            onNavigate={onNavigate}
-            label={`管理观察 · ${plan.title}`}
-          />
-        ))}
     </div>
   );
 }
