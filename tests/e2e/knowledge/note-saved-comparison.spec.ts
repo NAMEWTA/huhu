@@ -26,6 +26,27 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
     // This is the private fixture's user-visible repository, not HUHU's separate history store.
     expect(existsSync(path.join(vault, ".git"))).toBe(false);
     await engineReady(page);
+    // Already-open synthetic fixture only: verify the actual renderer's
+    // current Vault and loopback endpoint without returning any path, URL,
+    // credential, endpoint token, or creating another connection.
+    const ownedBoundary = await page.evaluate(async (expectedVault) => {
+      const host = window.huhuHost;
+      const current = await host?.vault?.state();
+      const endpoint = await host?.engine();
+      let localDesktopEndpoint = false;
+      if (endpoint?.baseUrl) {
+        try {
+          const url = new URL(endpoint.baseUrl);
+          const port = Number(url.port);
+          localDesktopEndpoint = endpoint.host.kind === "desktop" && url.protocol === "http:" &&
+            url.hostname === "127.0.0.1" && Number.isInteger(port) && port > 0 && port <= 65535;
+        } catch {
+          // Unknown endpoint is not a valid owned fixture.
+        }
+      }
+      return { currentVaultMatches: current?.path === expectedVault, localDesktopEndpoint };
+    }, vault);
+    expect(ownedBoundary).toEqual({ currentVaultMatches: true, localDesktopEndpoint: true });
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
     type Entry = { id: string; path: string; title: string | null; source: string };
     const head = await call<{ text: string; version: string }>(page, "notes.read", { path: file });
