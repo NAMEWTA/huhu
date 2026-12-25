@@ -1,11 +1,6 @@
 import { Button, Disclosure } from "@huhu/ui/controls";
-import {
-  AutomationPlanLink,
-  SourcePlanFields,
-  type AutomationPlanDetail,
-  type useCapability,
-  type ModuleProps,
-} from "@huhu/workbench";
+import { AutomationPlanLink, type useCapability, type ModuleProps } from "@huhu/workbench";
+import { SourcePlanFields, type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import type { Ref } from "react";
 
 export type SyncState = {

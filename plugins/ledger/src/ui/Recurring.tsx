@@ -4,7 +4,8 @@ import {
   PlanMutationResultSchema,
   type PlanOperationInput,
 } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Banner, Dialog, Select } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Button, Disclosure } from "@huhu/ui/controls";

@@ -23,8 +23,6 @@ import {
 } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
 import {
-  AutomationPlanFields,
-  useAutomationPlanTargetName,
   useWorkbenchTimeZone,
   createPlanIntentId,
   readAutomationPlanLink,
@@ -37,11 +35,15 @@ import {
   useModuleIcons,
   useSettingsPages,
   useQueryClient,
-  usePlanSubmission,
   writeAutomationPlanLink,
-  type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
+import {
+  AutomationPlanFields,
+  useAutomationPlanTargetName,
+  usePlanSubmission,
+  type AutomationPlanDetail,
+} from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowUpRight, Clock3, ListFilter, MoreHorizontal, Plus } from "lucide-react";
 import { z } from "zod";

@@ -172,10 +172,54 @@ async function month(cdp: CDPSession, label: string, grid: Locator) {
   return days;
 }
 
+/** Record, rather than poll away, the first rendered usable owner frame. */
+async function firstVisibleDisplay(page: Page, selector: string, expected: string, reveal: () => Promise<unknown>) {
+  const trace = await page.evaluateHandle((selector) => {
+    let first: string | null = null;
+    let frame = 0;
+    const tick = () => {
+      const visible = [...document.querySelectorAll<HTMLElement>(selector)].find((node) => {
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return box.width > 0 && box.height > 0 && box.right > 0 && box.left < innerWidth &&
+          box.bottom > 0 && box.top < innerHeight && style.visibility === "visible" && style.display !== "none" &&
+          !node.closest('[inert], [aria-hidden="true"]');
+      });
+      if (visible) first = getComputedStyle(visible).display;
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return { read: () => first, stop: () => cancelAnimationFrame(frame) };
+  }, selector);
+  try {
+    await reveal();
+    await expect.poll(() => trace.evaluate((probe) => probe.read())).toBe(expected);
+  } finally {
+    await trace.evaluate((probe) => probe.stop());
+    await trace.dispose();
+  }
+}
+
 async function notes(page: Page, cdp: CDPSession, narrow: boolean) {
   await enterMotionModule(page, "知识库");
   const list = page.getByRole("complementary", { name: "知识库", exact: true });
-  await list.getByRole("tab", { name: "日记", exact: true }).click();
+  const daily = list.getByRole("tab", { name: "日记", exact: true });
+  await expect(list.locator(".hu-month-calendar")).toHaveCount(0);
+  if (!narrow) {
+    const all = list.getByTestId("notes-section-all");
+    const favorites = list.getByTestId("notes-section-favorites");
+    await all.focus();
+    await all.press("ArrowRight");
+    await expect(favorites).toBeFocused();
+    await favorites.press("ArrowRight");
+    await expect(daily).toBeFocused();
+    await expect(all).toHaveAttribute("aria-selected", "true");
+  }
+  await firstVisibleDisplay(page, 'aside[aria-label="知识库"] .hu-month-calendar', "grid", () =>
+    narrow ? daily.click() : daily.press("Enter"),
+  );
+  await expect(daily).toHaveAttribute("aria-selected", "true");
+  if (!narrow) await expect(daily).toBeFocused();
   const calendar = list.locator(".hu-month-calendar");
   const grid = calendar.getByRole("grid");
   const title = calendar.getByRole("status");
@@ -212,7 +256,9 @@ const segments = '[data-segment]:not([data-segment="literal"])';
 
 async function dateFields(page: Page, cdp: CDPSession) {
   await enterMotionModule(page, "任务");
-  await page.getByTestId("task-new").click();
+  await firstVisibleDisplay(page, '[data-testid="task-editor"] .hu-date-box', "flex", () =>
+    page.getByTestId("task-new").click(),
+  );
   const editor = page.getByTestId("task-editor");
   const due = editor.getByTestId("task-due");
   const popup = editor.locator(".hu-date-popup");

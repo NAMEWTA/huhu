@@ -442,7 +442,7 @@ test("核实和重试各自的原效果，已完成效果和只读详情没有�
   expect(host.textContent).not.toMatch(/核实该效果|重试该效果/);
 });
 test("来源暂停提交确认时看到的原修订，只读来源没有写入口", async () => {
-  const { SourcePlanFields } = await import("@huhu/workbench");
+  const { SourcePlanFields } = await import("@huhu/workbench/automation-plan-fields");
   const show = (writable: boolean) =>
     act(() => root.render(<SourcePlanFields planId="plan-1" writable={writable} changed={async () => {}} />));
   const button = (label: string) =>
@@ -464,7 +464,7 @@ test("来源暂停提交确认时看到的原修订，只读来源没有写入�
 });
 
 test("预览分别展示候选、真实跳过原因和超出展示范围的数量，预览不创建计划", async () => {
-  const { PlanPreviewSave } = await import("@huhu/workbench");
+  const { PlanPreviewSave } = await import("@huhu/workbench/automation-plan-fields");
   await act(() =>
     root.render(
       <PlanPreviewSave
@@ -646,7 +646,7 @@ test("折起的动作选项收到校验错误后自动展开，聚焦并保留�
 });
 
 test("固定条件可展开查看执行目标与锁定原因，不披露技术编号", async () => {
-  const { AutomationPlanFields } = await import("@huhu/workbench");
+  const { AutomationPlanFields } = await import("@huhu/workbench/automation-plan-fields");
   const detail = {
     ...plans[0],
     createdVia: "centre",
@@ -658,7 +658,7 @@ test("固定条件可展开查看执行目标与锁定原因，不披露技术�
         { path: "createdVia", safeValue: "centre", reason: "创建入口由宿主记录" },
       ],
     },
-  } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+  } as unknown as import("@huhu/workbench/automation-plan-fields").AutomationPlanDetail;
   await act(() =>
     root.render(
       <AutomationPlanFields
@@ -683,7 +683,7 @@ test("固定条件可展开查看执行目标与锁定原因，不披露技术�
 test.each(["固定", "可编辑"])(
   "采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）",
   async (kindPolicy) => {
-    const { AutomationPlanFields } = await import("@huhu/workbench");
+    const { AutomationPlanFields } = await import("@huhu/workbench/automation-plan-fields");
     const reload = vi.fn(async () => undefined);
     const editableFields = [
       { path: "trigger.expression", label: "Cron", kind: "text", required: true },
@@ -719,7 +719,7 @@ test.each(["固定", "可编辑"])(
             "params.maxConcurrent": { safeValue: concurrent },
           },
         },
-      } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+      } as unknown as import("@huhu/workbench/automation-plan-fields").AutomationPlanDetail;
       return act(() => root.render(<AutomationPlanFields plan={detail} writable reload={reload} />));
     };
     await show("r1", "初版", 3);

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./web-location": "./src/state/web-location.ts",
     "./resources": "./src/resources/index.ts",
+    "./automation-plan-fields": "./src/automation-plan-fields.ts",
     "./shell.css": "./src/shell/shell.css",
     "./settings-module": "./src/settings/SettingsModule.tsx",
     "./settings-editor": "./src/settings/EditorPage.tsx",

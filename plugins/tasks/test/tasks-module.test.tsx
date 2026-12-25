@@ -115,7 +115,6 @@ vi.mock("@huhu/workbench", async () => ({
   SystemDeleteDialog: (await import("../../../packages/workbench/src/resources/SystemDeleteDialog.js"))
     .SystemDeleteDialog,
   ...(await import("../../../packages/workbench/src/state/exit-participants.js")),
-  SourcePlanFields: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).SourcePlanFields,
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: (await import("../../../packages/workbench/src/state/automation-navigation.js"))
     .writeAutomationPlanLink,
@@ -170,7 +169,6 @@ vi.mock("@huhu/workbench", async () => ({
   useHasCapability: (name: string) =>
     (name !== "tasks.drafts.read" || fixture.draftRead) && fixtureCapabilities.includes(name),
   useDiscoveredCapabilities: () => ({ data: fixtureCapabilities.map((name) => ({ name })) }),
-  usePlanSubmission: (await import("../../../packages/workbench/src/AutomationPlanFields.js")).usePlanSubmission,
   useQueryClient: () => fixture.cache,
   registerFlusher: () => () => undefined,
   useWorkbenchTimeZone: () => fixture.zone,

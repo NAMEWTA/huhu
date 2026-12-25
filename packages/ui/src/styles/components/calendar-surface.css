@@ -1,0 +1,29 @@
+.hu-month-calendar,
+.hu-date-popup {
+  --calendar-week-size: calc(7 * var(--control-min));
+  grid-template-columns: minmax(0, 1fr);
+}
+.hu-month-calendar > header strong,
+.hu-date-grid th,
+.hu-date-navigation h2 {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.hu-calendar-scroll {
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.hu-calendar-scroll > table {
+  min-inline-size: var(--calendar-week-size);
+  border-spacing: var(--calendar-gap, 2px);
+}
+.hu-month-calendar td button::before,
+.hu-date-day::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.hu-month-calendar td button::before {
+  inset: -1px;
+}

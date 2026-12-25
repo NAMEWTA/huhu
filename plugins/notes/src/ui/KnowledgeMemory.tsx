@@ -14,7 +14,6 @@ import {
   CrossfadeSwitch,
   Banner,
   Button,
-  CalendarDateField,
   ChoiceSwitch,
   Dialog,
   EmptyState,
@@ -24,6 +23,7 @@ import {
   SearchBox,
   Select,
 } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
 import { buildDiffRows } from "@huhu/ui/diff-model";

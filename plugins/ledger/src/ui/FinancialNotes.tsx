@@ -1,5 +1,6 @@
 import type { ArchiveDto, PluginStatus } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Button, CalendarDateField, Dialog, Select } from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
 import { useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";

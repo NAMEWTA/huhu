@@ -1,5 +1,6 @@
 import { LedgerAccount, ledgerDecimalToMinor } from "@huhu/contracts";
-import { Button, CalendarDateField, Dialog, DialogPresence, Select } from "@huhu/ui";
+import { Button, Dialog, DialogPresence, Select } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
 import { useId, useState, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
 import { bookVersion, currencies, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";

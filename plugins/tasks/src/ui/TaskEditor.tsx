@@ -15,13 +15,12 @@ import {
   copyText,
   Segmented,
   Combobox,
-  CalendarDateField,
-  DateTimeField,
   Field,
   FormDialog,
   IconButton,
   Select,
 } from "@huhu/ui";
+import { CalendarDateField, DateTimeField } from "@huhu/ui/date-controls";
 import {
   registerDirtyDoc,
   type SavePermit,

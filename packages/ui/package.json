@@ -14,6 +14,8 @@
     "./swipe-row": "./src/swipe-row.ts",
     "./master-detail": "./src/master-detail.ts",
     "./image-transition": "./src/image-transition.ts",
+    "./date-controls": "./src/date-controls.ts",
+    "./month-calendar": "./src/month-calendar.ts",
     "./styles.css": "./src/styles/index.css",
     "./noto-fonts": "./src/fonts/workbench-fonts.ts",
     "./review": "./src/components/ReviewDiff.tsx",

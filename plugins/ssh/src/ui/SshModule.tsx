@@ -7,15 +7,14 @@ import {
   SlideDrawer,
   Badge,
   Button,
-  CalendarDateRangeField,
   Dialog,
   Field,
   SearchBox,
   TabStrip,
   stripTabId,
   useNarrowNavigation,
-  type DateRange,
 } from "@huhu/ui";
+import { CalendarDateRangeField, type DateRange } from "@huhu/ui/date-controls";
 import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { DataTable } from "@huhu/ui/data-table";
 import { Folder, List, PanelLeft, Play } from "lucide-react";

@@ -5,7 +5,8 @@ import {
   ledgerMinorToDecimal,
   ledgerSourceTime,
 } from "@huhu/contracts";
-import { FileInput, type DialogPresentation, Button, CalendarDateField, Dialog, FormDialog, Select } from "@huhu/ui";
+import { FileInput, type DialogPresentation, Button, Dialog, FormDialog, Select } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
 import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";

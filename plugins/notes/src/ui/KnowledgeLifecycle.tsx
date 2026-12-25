@@ -11,12 +11,12 @@ import {
   Badge,
   Banner,
   Button,
-  DateTimeField,
   Dialog,
   EmptyState,
   Field,
   Select,
 } from "@huhu/ui";
+import { DateTimeField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { useWorkbenchTimeZone, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState } from "react";

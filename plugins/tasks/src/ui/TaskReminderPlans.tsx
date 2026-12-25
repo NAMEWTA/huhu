@@ -10,7 +10,8 @@ import {
 } from "@huhu/contracts";
 import { ContentButton } from "@huhu/ui/controls";
 import { isLaterDstOverlap, formatVaultInstant } from "@huhu/contracts/vault-time";
-import { AnchoredPopover, ChoiceSwitch, Button, DateTimeField, IconButton, Select } from "@huhu/ui";
+import { AnchoredPopover, ChoiceSwitch, Button, IconButton, Select } from "@huhu/ui";
+import { DateTimeField } from "@huhu/ui/date-controls";
 import {
   CapabilityError,
   createPlanIntentId,
@@ -18,13 +19,12 @@ import {
   useDiscoveredCapabilities,
   useEngine,
   useModuleIcons,
-  usePlanSubmission,
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
   writeAutomationPlanLink,
-  type AutomationPlanDetail,
   type ModuleProps,
 } from "@huhu/workbench";
+import { usePlanSubmission, type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, Bell, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import { leaveTaskDetail } from "./detail-draft.js";
