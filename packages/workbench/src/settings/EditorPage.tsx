@@ -4,10 +4,12 @@ import { NotebookPen } from "lucide-react";
 import { useState } from "react";
 import { RangeField } from "./RangeField.js";
 import { t } from "../i18n/zh-CN.js";
-import { useSettingsData } from "./settings-data.js";
+import { requireRangeWrites, useSettingsData } from "./settings-data.js";
 
 export function EditorPage() {
-  const { s, update } = useSettingsData();
+  const data = useSettingsData();
+  const { s, update } = data;
+  const rangeWrites = requireRangeWrites(data);
   const e = s.editor;
   const set = (patch: Record<string, unknown>) => update({ editor: patch });
   const feedback = useWorkbenchFeedback();
@@ -43,9 +45,16 @@ export function EditorPage() {
           <RangeField
             label={t.settings.editorFontSize}
             value={e.fontSize}
+            writeOwner={rangeWrites.owner}
+            {...(rangeWrites.publication && {
+              publication: {
+                sequence: rangeWrites.publication.sequence,
+                value: rangeWrites.publication.settings.editor.fontSize,
+              },
+            })}
             min={14}
             max={20}
-            onCommit={(n) => set({ fontSize: n })}
+            onCommit={(n) => rangeWrites.commit("editorFontSize", n)}
           />
         </SettingsRow>
         <SettingsRow title={t.settings.editorLineHeight} description="调整阅读节奏。">

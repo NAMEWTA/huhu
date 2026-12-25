@@ -16,7 +16,13 @@ import type { EngineClient } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient, useEngineEvents } from "../engine-client/react.js";
 import { invalidateForEvent, queryKey } from "../engine-client/query.js";
 import { t } from "../i18n/zh-CN.js";
-import { SettingsDataContext, type AppearanceRange, type DensitySave } from "./settings-data.js";
+import {
+  SettingsDataContext,
+  type AppearanceRange,
+  type DensitySave,
+  type RangeSetting,
+  type RangeWriteReceipt,
+} from "./settings-data.js";
 
 interface SettingsWrites {
   pending: number;
@@ -66,6 +72,7 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
   const settings = useCapability<Settings>("settings.get", {});
   const [error, setError] = useState<string | null>(null);
   const [densitySave, setDensitySave] = useState<DensitySave | null>(null);
+  const [rangePublication, setRangePublication] = useState<{ owner: object; sequence: number } | null>(null);
   const feedback = useWorkbenchFeedback("settings");
   const writes = writesFor(engine);
   useLayoutEffect(
@@ -119,6 +126,15 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
   }
 
   function update(patch: Record<string, unknown>, density?: AppearanceDensity) {
+    return submit(patch, density).then(({ saved }) => saved);
+  }
+  function commitRange(field: RangeSetting, value: number): Promise<RangeWriteReceipt> {
+    if (field === "editorFontSize") return submit({ editor: { fontSize: value } });
+    delete writes.preview[field];
+    return submit({ appearance: { [field]: value } });
+  }
+
+  function submit(patch: Record<string, unknown>, density?: AppearanceDensity): Promise<RangeWriteReceipt> {
     setError(null);
     if (density !== undefined) setDensitySave({ phase: "pending", value: density });
     const request = ++writes.latest;
@@ -149,6 +165,9 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
             // 取消旧读取时保留可用查询状态，避免迟到的取消错误卸载正在操作的设置页。
             void qc.cancelQueries({ queryKey: key, exact: true });
             qc.setQueryData(key, saved);
+            // Structural sharing may leave the numeric prop unchanged. Publish
+            // this actual writer's sequence only alongside the durable cache.
+            setRangePublication({ owner: writes, sequence: request });
           }
           if (writes.densityResult) setDensitySave(writes.densityResult);
           if (density === undefined) {
@@ -176,10 +195,11 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
       });
     return submitted.then(async (saved) => {
       await refresh;
-      return saved;
+      return { saved, owner: writes, sequence: request };
     });
   }
 
+  const rangePublished = rangePublication?.owner === writes ? qc.getQueryData<Settings>(key) : undefined;
   return (
     <div className="hu-module-layout" data-testid="settings-module">
       <div className="hu-view-content shell-outer-scroll-frame" data-settings-page={page?.id}>
@@ -219,7 +239,22 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
             </div>
           ) : null}
           <SettingsDataContext.Provider
-            value={{ s, update, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave }}
+            value={{
+              s,
+              update,
+              updateAppearance,
+              previewAppearance,
+              cancelAppearancePreview,
+              densitySave,
+              rangeWrites: {
+                owner: writes,
+                commit: commitRange,
+                ...(rangePublished &&
+                  rangePublication && {
+                    publication: { sequence: rangePublication.sequence, settings: rangePublished },
+                  }),
+              },
+            }}
           >
             <CrossfadeSwitch
               mode={sensitive || wasSensitive.current ? "instant" : "peer"}

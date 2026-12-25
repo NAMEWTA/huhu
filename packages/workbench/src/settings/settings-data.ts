@@ -1,6 +1,13 @@
 import type { AppearanceDensity, Settings } from "@huhu/contracts";
 import { createContext, useContext } from "react";
 
+export type RangeSetting = "fontSize" | "navWidth" | "editorFontSize";
+export interface RangeWriteReceipt {
+  saved: boolean;
+  owner: object;
+  sequence: number;
+}
+
 export interface SettingsData {
   s: Settings;
   update(patch: Record<string, unknown>): Promise<boolean>;
@@ -8,6 +15,12 @@ export interface SettingsData {
   previewAppearance(key: AppearanceRange, value: number): void;
   cancelAppearancePreview(key: AppearanceRange): void;
   densitySave: DensitySave | null;
+  /** The existing serialized writer and its latest actual query-cache publication. */
+  rangeWrites?: {
+    owner: object;
+    commit(field: RangeSetting, value: number): Promise<RangeWriteReceipt>;
+    publication?: { sequence: number; settings: Settings };
+  };
 }
 export type AppearanceRange = "fontSize" | "navWidth";
 export type DensitySave =
@@ -21,4 +34,9 @@ export function useSettingsData(): SettingsData {
   const v = useContext(SettingsDataContext);
   if (!v) throw new Error("useSettingsData 只能在设置模块内使用");
   return v;
+}
+
+export function requireRangeWrites(data: SettingsData): NonNullable<SettingsData["rangeWrites"]> {
+  if (!data.rangeWrites) throw new Error("Range settings must use the real SettingsModule writer");
+  return data.rangeWrites;
 }
