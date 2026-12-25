@@ -1,5 +1,14 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
-import { Button, ChoiceSegmented, controlMotion, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import {
+  Button,
+  ChoiceSegmented,
+  controlMotion,
+  CrossfadeSwitch,
+  useCrossfadePaneActive,
+  EmptyState,
+  FileIcon,
+  IconButton,
+} from "@huhu/ui";
 import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
@@ -48,7 +57,6 @@ export function NoteInspector({
   onNavigate?(module: string): void;
 }) {
   const setTab = onTab;
-  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
   const labels = { ...n.props.tabs, sources: "来源", history: "历史" };
   const title = labels[tab];
   // Only the active section is listed: the one that just left stays as an inert picture for 200ms, and nothing else is mounted.
@@ -69,18 +77,9 @@ export function NoteInspector({
           <EmptyState icon={FileText} title={n.outlineEmpty} hint={n.outlineEmptyHint} />
         )
       ) : tab === "links" ? (
-        <section className="notes-inspector-detail">
-          <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
-          {(backlinks.data ?? []).map((b) => (
-            <Button key={b.path} variant="ghost" layout="item" title={b.title} onClick={() => onOpen(b.path)}>
-              <FileIcon name={b.path} size={15} />
-              <span className="hu-flex-fill">{b.title}</span>
-              <ArrowUpRight size={13} aria-hidden />
-            </Button>
-          ))}
-          {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
-          <RelatedSections path={path} onNavigate={onNavigate} />
-        </section>
+        open && active ? (
+          <InspectorLinks path={path} onOpen={onOpen} onNavigate={onNavigate} />
+        ) : null
       ) : tab === "history" ? (
         <NoteSavedTimeline open={open && active} path={path} onOpenHistory={onNavigate ? onOpenHistory : undefined} />
       ) : tab === "sources" ? (
@@ -135,11 +134,47 @@ export function NoteInspector({
   );
 }
 
+function InspectorLinks({
+  path,
+  onOpen,
+  onNavigate,
+}: {
+  path: string;
+  onOpen: (path: string) => void;
+  onNavigate: ((module: string) => void) | undefined;
+}) {
+  // A peer that is leaving remains mounted for its picture, not its reads.
+  const visible = useCrossfadePaneActive();
+  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path }, { enabled: visible });
+  return (
+    <section className="notes-inspector-detail">
+      <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
+      {(backlinks.data ?? []).map((b) => (
+        <Button key={b.path} variant="ghost" layout="item" title={b.title} onClick={() => onOpen(b.path)}>
+          <FileIcon name={b.path} size={15} />
+          <span className="hu-flex-fill">{b.title}</span>
+          <ArrowUpRight size={13} aria-hidden />
+        </Button>
+      ))}
+      {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
+      <RelatedSections path={path} active={visible} onNavigate={onNavigate} />
+    </section>
+  );
+}
+
 /** 关联任务：只在“关联”分区打开时才查询（Vault 很大时 notes.list 不便宜）；插件停用时对应查询失败，分区不显示。 */
-function RelatedSections({ path, onNavigate }: { path: string; onNavigate?: ((module: string) => void) | undefined }) {
+function RelatedSections({
+  path,
+  active,
+  onNavigate,
+}: {
+  path: string;
+  active: boolean;
+  onNavigate?: ((module: string) => void) | undefined;
+}) {
   const tasks = useCapability<
     { id: string; title: string; status: string; references: { kind: string; path: string }[] }[]
-  >("tasks.list", { category: "all" });
+  >("tasks.list", { category: "all" }, { enabled: active });
   const relatedTasks = (tasks.data ?? []).filter((x) =>
     x.references.some(
       (r) =>
