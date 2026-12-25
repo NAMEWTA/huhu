@@ -5,7 +5,7 @@
 - **决策记录**：[decisions.md](decisions.md)
 - **UI/UX 与微动效设计**：[design.md](design.md)
 - **实施计划**：[plan.md](plan.md)
-- **交互确认原型**：[prototype/index.html](prototype/index.html)（v2，SHA-256 `019ff619...`，确认状态见 [prototype-review.md](prototype-review.md)）
+- **交互确认原型**：[prototype/index.html](prototype/index.html)（v3 真实工作台布局复刻，SHA-256 `d841f34c...`，确认状态见 [prototype-review.md](prototype-review.md)）
 
 ---
 

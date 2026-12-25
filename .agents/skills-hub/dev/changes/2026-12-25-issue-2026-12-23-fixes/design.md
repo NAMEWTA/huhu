@@ -2,7 +2,7 @@
 
 - **所属 Change**：[spec.md](spec.md)
 - **依据基准**：[design-system.md](../../notes/context/design-system.md)、`dev-ui-design`、`dev-ui-motion`、`Modern Web Guidance`（`branded-select-styling`、`responsive-table`、`copy-button`、`size-aware-styling`）
-- **交互确认原型**：[prototype/index.html](prototype/index.html)（v2，状态见 [prototype-review.md](prototype-review.md)）
+- **交互确认原型**：[prototype/index.html](prototype/index.html)（v3 真实工作台布局复刻，状态见 [prototype-review.md](prototype-review.md)）
 
 ---
 

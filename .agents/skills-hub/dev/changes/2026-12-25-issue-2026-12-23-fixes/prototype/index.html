@@ -1,73 +1,109 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-mode="light" data-motion="normal">
+<html lang="zh-CN" data-theme="claude" data-mode="light" data-motion="normal">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Huhu 2026-12-23 实机反馈优化 · 交互确认原型 v2</title>
+<title>Huhu Workbench · 2026-12-23 实机反馈真实布局确认原型 v3</title>
 <style>
+  /* ===== Huhu Exact Design System Tokens (from packages/ui/src/styles/tokens.css & themes.generated.css) ===== */
   :root {
     --font-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --bg: #fcfcfa;
-    --panel: #ffffff;
-    --sidebar: #f6f6f3;
-    --rail: #f5f0e8;
-    --chrome: #fafaf8;
-    --elevated: #ffffff;
-    --muted-bg: #f3f2ee;
-    --text: #242421;
-    --muted: #63645f;
-    --faint: #8c8c85;
-    --line: #e6e6e1;
-    --line-strong: #d4d3cc;
-    --accent: #984226;
-    --accent-strong: #a9583e;
-    --accent-fg: #ffffff;
-    --accent-soft: #faeee8;
-    --selection: #f7e5db;
-    --income: #2c7a4b;
-    --income-soft: #eaf5ee;
-    --expense: #b53f2f;
-    --expense-soft: #fceded;
-    --warn: #9a6510;
-    --warn-soft: #fdf5e6;
-    --info-bg: #f5f3ee;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --fs-page: 15px;
+    --fs-page-title: 13px;
+    --fs-section: 12px;
+    --fs-body: 13px;
+    --fs-list: 12px;
+    --fs-meta: 11px;
+    --fs-mono: 12px;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
     --radius-control: 7px;
     --radius-card: 15px;
+    --radius-popover: 13px;
     --radius-badge: 5px;
-    --radius-pill: 999px;
-    --shadow-sm: 0 1px 2px rgba(36, 36, 33, 0.04);
-    --shadow-md: 0 8px 24px rgba(36, 36, 33, 0.09);
-    --motion-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    --motion-med: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    --radius-button-primary: 999px;
+    --rail-w: 45px;
+    --control-h: 30px;
+    --field-h: 32px;
+    --motion-fast: 140ms cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-med: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  [data-mode="light"] {
+    color-scheme: light;
+    --bg: #fcfcfa;
+    --panel: #ffffff;
+    --elevated: #ffffff;
+    --sidebar: #f6f6f3;
+    --rail-base: #f5f0e8;
+    --rail-over: #f0e4da;
+    --rail-active: #e9d4c8;
+    --chrome: #fafaf8;
+    --muted-bg: #f1f1ee;
+    --hover: #f4f4f0;
+    --text: #242421;
+    --muted: #63645f;
+    --faint: #6b6c67;
+    --line: #e6e6e1;
+    --line-strong: #c7c8c2;
+    --hairline: #efefeb;
+    --accent: #984226;
+    --accent-strong: #a9583e;
+    --accent-hover: #98523b;
+    --accent-fg: #ffffff;
+    --accent-soft: #faeee8;
+    --accent-text: #984226;
+    --selection: #f7e5db;
+    --success-bg: #e8f4ec;
+    --success-text: #287653;
+    --warning-bg: #fff2d8;
+    --warning-text: #935b0e;
+    --danger-bg: #fceceb;
+    --danger-text: #ac342e;
+    --info-bg: #eaf1fb;
+    --info-text: #365f9a;
+    --shadow-card: 0 1px 2px #16161008, 0 3px 9px #16161003;
+    --shadow-popover: 0 2px 4px #00000008, 0 10px 28px #00000018;
   }
   [data-mode="dark"] {
+    color-scheme: dark;
     --bg: #1b1c1b;
     --panel: #232422;
-    --sidebar: #171817;
-    --rail: #241f1c;
-    --chrome: #1d1e1d;
     --elevated: #292a28;
-    --muted-bg: #272826;
+    --sidebar: #171817;
+    --rail-base: #241f1c;
+    --rail-over: #312823;
+    --rail-active: #43342d;
+    --chrome: #1d1e1d;
+    --muted-bg: #30312f;
+    --hover: #292a28;
     --text: #f2f2ef;
     --muted: #b6b6af;
-    --faint: #84857e;
+    --faint: #a8a9a3;
     --line: #373935;
-    --line-strong: #494b46;
+    --line-strong: #545650;
+    --hairline: #2d2e2b;
     --accent: #f3ab8d;
     --accent-strong: #e9a184;
+    --accent-hover: #ebab91;
     --accent-fg: #1b1c1b;
     --accent-soft: #3e2d26;
+    --accent-text: #f3ab8d;
     --selection: #473228;
-    --income: #5ec282;
-    --income-soft: #1f3427;
-    --expense: #f08070;
-    --expense-soft: #3b2320;
-    --warn: #e5b55c;
-    --warn-soft: #362c1a;
-    --info-bg: #252522;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.38);
+    --success-bg: #203b31;
+    --success-text: #87d6ab;
+    --warning-bg: #433423;
+    --warning-text: #f2c481;
+    --danger-bg: #4a292a;
+    --danger-text: #ffa9a0;
+    --info-bg: #25344b;
+    --info-text: #a1c7ff;
+    --shadow-card: 0 1px 2px #00000033, 0 4px 12px #00000024;
+    --shadow-popover: 0 4px 12px #00000044, 0 12px 32px #00000055;
   }
   [data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
     transition-duration: 0.01ms !important; animation-duration: 0.01ms !important;
@@ -76,660 +112,1093 @@
     *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: var(--font-ui); font-size: 13px; line-height: 1.5;
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: var(--font-ui); font-size: var(--fs-body); line-height: 1.5;
     color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased;
   }
-  .proto-bar {
-    position: sticky; top: 0; z-index: 50;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 10px 18px; background: var(--chrome); border-bottom: 1px solid var(--line);
-  }
-  .proto-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
-  .proto-badge {
-    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--radius-pill);
-    background: var(--accent-soft); color: var(--accent);
-  }
-  .proto-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
-  .proto-tab {
-    border: 1px solid transparent; background: transparent; color: var(--muted);
-    font: inherit; font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: var(--radius-control);
-    cursor: pointer; transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast);
-  }
-  .proto-tab:hover { background: var(--muted-bg); color: var(--text); }
-  .proto-tab.active {
-    background: var(--accent-soft); color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 26%, transparent);
-  }
-  .proto-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-  .btn {
+  /* ===== Top Slim Prototype Review Strip (32px) ===== */
+  .proto-strip {
+    height: 34px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #1f1e1c; color: #eceae4; font-size: 11px; border-bottom: 1px solid #35332f;
+    flex-shrink: 0; overflow-x: auto;
+  }
+  .proto-strip-left { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .proto-pill {
+    padding: 1px 7px; border-radius: 999px; background: #984226; color: #fff; font-weight: 600; font-size: 10px;
+  }
+  .proto-jumps { display: flex; align-items: center; gap: 4px; }
+  .proto-jump {
+    border: 1px solid #3d3a35; background: #2a2825; color: #d8d5ce; border-radius: 5px;
+    padding: 3px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
+    transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
+  }
+  .proto-jump:hover { background: #383530; color: #fff; }
+  .proto-jump.active { background: #faeee8; color: #984226; border-color: #d9a08a; font-weight: 600; }
+  .proto-strip-right { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .proto-ctl {
+    border: 1px solid #44413b; background: transparent; color: #d8d5ce; border-radius: 5px;
+    padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .proto-ctl:hover { background: #34322d; color: #fff; }
+
+  /* ===== Desktop Shell Viewport Wrapper ===== */
+  .viewport-host {
+    height: calc(100vh - 34px); width: 100%; display: flex; justify-content: center;
+    background: color-mix(in srgb, var(--bg) 82%, #000 18%);
+    overflow: hidden;
+  }
+  .app-shell {
+    width: 100%; height: 100%; display: grid;
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+    grid-template-rows: 40px minmax(0, 1fr) 28px;
+    background: var(--bg); color: var(--text);
+    transition: max-width var(--motion-med);
+    container-type: inline-size;
+  }
+  .viewport-host.narrow .app-shell {
+    max-width: 760px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover);
+  }
+  .viewport-host.phone .app-shell {
+    max-width: 440px; box-shadow: 0 0 0 1px var(--line-strong), var(--shadow-popover);
+  }
+
+  /* ===== 1. Window Title Bar (40px, spanning full width) ===== */
+  .win-titlebar {
+    grid-column: 1 / -1; grid-row: 1;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+    padding: 0 8px 0 12px; background: var(--chrome); border-bottom: 1px solid var(--line);
+    user-select: none;
+  }
+  .win-brand { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+  .win-logo {
+    width: 18px; height: 18px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--rail-base); border: 1px solid var(--line); color: var(--accent); font-size: 11px; font-weight: 700;
+  }
+  .win-name { font-weight: 700; letter-spacing: -0.01em; }
+  .win-sub { color: var(--muted); font-size: 11px; font-weight: 400; }
+  .win-vault {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 6px;
+    color: var(--muted); font-size: 12px; cursor: pointer;
+  }
+  .win-vault:hover { background: var(--hover); color: var(--text); }
+  .win-bell {
+    height: 26px; min-width: 78px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font-size: 12px;
+  }
+  .win-bell:hover { background: var(--hover); color: var(--text); }
+  .win-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .win-search {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px;
+    border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .win-search:hover { background: var(--hover); color: var(--text); }
+  .kbd {
+    font-size: 10px; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--muted); font-family: var(--font-ui);
+  }
+  .win-ctrls { display: inline-flex; align-items: center; margin-left: 6px; color: var(--muted); }
+  .win-ctrl {
+    width: 34px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; border-radius: 5px;
+  }
+
+  /* ===== 2. Left Functional Rail (45px, warm beige #f5f0e8) ===== */
+  .shell-rail {
+    grid-column: 1; grid-row: 2 / 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 6px 2px; background: var(--rail-base); border-right: 1px solid var(--line);
+    user-select: none; overflow-y: auto;
+  }
+  .rail-group { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; }
+  .rail-btn {
+    width: 41px; min-height: 28px; padding: 4px 2px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    font-family: var(--font-ui); font-size: 10px; line-height: 1.15; position: relative;
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .rail-btn:hover { background: var(--rail-over); color: var(--text); }
+  .rail-btn.active { background: var(--rail-active); color: var(--accent-text); font-weight: 600; padding: 5px 2px; }
+  .rail-btn.active::before {
+    content: ""; position: absolute; left: 0; top: 6px; bottom: 6px; width: 2.5px;
+    border-radius: 99px; background: var(--accent);
+  }
+  .rail-btn svg { width: 15px; height: 15px; stroke-width: 1.75; flex-shrink: 0; }
+  .rail-label { display: none; }
+  .rail-btn.active .rail-label { display: block; color: var(--text); font-size: 10px; font-weight: 500; }
+
+  /* ===== 3. Main Module Area (Grid: Top Tabstrip + Inline Tools + Module Content) ===== */
+  .shell-module-area {
+    grid-column: 2; grid-row: 2;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr);
+    min-width: 0; min-height: 0; background: var(--bg);
+  }
+  /* Inline status mode (FIXED S1) */
+  .shell-module-area[data-inline-status] > .hu-tabstrip { grid-column: 1; grid-row: 1; }
+  .shell-module-area[data-inline-status] > .hu-breadcrumb-bar {
+    grid-column: 2; grid-row: 1; align-self: stretch;
+    border-bottom: 1px solid var(--line); padding: 3px 10px 3px 4px;
+  }
+  .shell-module-area[data-inline-status] .hu-breadcrumb { display: none; }
+  /* Broken mode (BUG demo S1) */
+  .shell-module-area:not([data-inline-status]) > .hu-tabstrip { grid-column: 1 / -1; grid-row: 1; }
+  .shell-module-area:not([data-inline-status]) > .hu-breadcrumb-bar {
+    grid-column: 1 / -1; grid-row: 2;
+    justify-content: space-between; padding: 4px 12px;
+    background: color-mix(in srgb, var(--danger-bg) 55%, var(--chrome));
+    border-bottom: 1px solid color-mix(in srgb, var(--danger-text) 28%, var(--line));
+  }
+  .shell-module-area > .shell-module-body {
+    grid-column: 1 / -1; grid-row: 3; min-width: 0; min-height: 0; display: flex; overflow: hidden;
+  }
+
+  .hu-tabstrip {
+    display: flex; align-items: center; gap: 2px; min-height: 36px; padding: 4px 6px 4px 8px;
+    background: var(--chrome); border-bottom: 1px solid var(--line); overflow-x: auto;
+  }
+  .ws-tab {
+    display: inline-flex; align-items: center; gap: 6px; height: 27px; padding: 0 9px;
+    border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap;
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .ws-tab:hover { background: var(--hover); color: var(--text); }
+  .ws-tab.active {
+    background: var(--panel); color: var(--text); font-weight: 500;
+    border-color: var(--line); box-shadow: var(--shadow-card);
+  }
+  .ws-tab svg { width: 13px; height: 13px; stroke-width: 1.75; opacity: 0.8; }
+  .ws-tab .tab-x { opacity: 0.55; font-size: 11px; margin-left: 2px; }
+  .ws-tab:hover .tab-x { opacity: 1; }
+  .hu-breadcrumb-bar {
+    display: flex; align-items: center; gap: 3px; min-height: 36px;
+    background: var(--chrome); color: var(--muted); font-size: 12px;
+  }
+  .hu-breadcrumb { font-weight: 500; color: var(--danger-text); }
+
+  /* ===== 4. Bottom Status Bar (28px) ===== */
+  .shell-status-bar {
+    grid-column: 2; grid-row: 3;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 12px; background: var(--chrome); border-top: 1px solid var(--line);
+    color: var(--muted); font-size: var(--fs-meta); user-select: none;
+  }
+  .status-left, .status-right { display: flex; align-items: center; gap: 10px; }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success-text); display: inline-block; }
+
+  /* ===== Shared Huhu Controls ===== */
+  .hu-icon-btn {
+    width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+    transition: background var(--motion-fast), color var(--motion-fast);
+  }
+  .hu-icon-btn:hover { background: var(--hover); color: var(--text); }
+  .hu-icon-btn.active { background: var(--accent-soft); color: var(--accent-text); }
+  .hu-icon-btn svg { width: 15px; height: 15px; stroke-width: 1.75; }
+
+  .hu-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    min-height: 30px; padding: 0 12px; font: inherit; font-size: 12px; font-weight: 500;
+    min-height: var(--control-h); padding: 0 12px; font: inherit; font-size: 12px; font-weight: 500;
     border-radius: var(--radius-control); border: 1px solid var(--line);
     background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap;
-    transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast), opacity var(--motion-fast);
+    transition: background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast);
   }
-  .btn:hover:not(:disabled) { background: var(--muted-bg); border-color: var(--line-strong); }
-  .btn:focus-visible, .input:focus-visible, .select:focus-visible, .switch:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 1px;
-  }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-primary {
+  .hu-btn:hover:not(:disabled) { background: var(--hover); border-color: var(--line-strong); }
+  .hu-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hu-btn-primary {
     background: var(--accent); color: var(--accent-fg); border-color: var(--accent);
-    border-radius: var(--radius-pill); padding: 0 15px;
+    border-radius: var(--radius-button-primary); padding: 0 15px;
   }
-  .btn-primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
-  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-  .btn-ghost:hover:not(:disabled) { background: var(--muted-bg); color: var(--text); }
-  .btn-danger-ghost { background: transparent; border-color: transparent; color: var(--expense); }
-  .btn-danger-ghost:hover:not(:disabled) { background: var(--expense-soft); }
-  .btn-sm { min-height: 26px; padding: 0 9px; font-size: 12px; }
-  .btn-icon { min-width: 28px; min-height: 28px; padding: 0; }
-  .btn.active-seg { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .hu-btn-primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .hu-btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .hu-btn-ghost:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+  .hu-btn-danger-ghost { background: transparent; border-color: transparent; color: var(--danger-text); }
+  .hu-btn-danger-ghost:hover:not(:disabled) { background: var(--danger-bg); }
+  .hu-btn-sm { min-height: 26px; padding: 0 9px; font-size: 12px; }
+  .hu-btn.seg-active { background: var(--accent-soft); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
 
-  .input, .select {
-    height: 32px; padding: 0 10px; font: inherit; font-size: 13px; color: var(--text);
+  .hu-input, .hu-select {
+    height: var(--field-h); padding: 0 10px; font: inherit; font-size: 13px; color: var(--text);
     background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-control);
-    outline: none; width: 100%; min-width: 0;
+    width: 100%; min-width: 0; outline: none;
     transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
   }
-  .input[aria-invalid="true"] { border-color: var(--expense); }
-  .badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px; border-radius: var(--radius-badge); font-size: 11px; font-weight: 500;
+  .hu-input:focus, .hu-select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+  .hu-input[aria-invalid="true"] { border-color: var(--danger-text); }
+
+  .hu-badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
+    border-radius: var(--radius-badge); font-size: var(--fs-meta); font-weight: 500;
     background: var(--muted-bg); color: var(--muted); white-space: nowrap;
   }
-  .badge-success { background: var(--income-soft); color: var(--income); }
-  .badge-accent { background: var(--accent-soft); color: var(--accent); }
-  .badge-danger { background: var(--expense-soft); color: var(--expense); }
-  .badge-warn { background: var(--warn-soft); color: var(--warn); }
+  .hu-badge-success { background: var(--success-bg); color: var(--success-text); }
+  .hu-badge-accent { background: var(--accent-soft); color: var(--accent-text); }
+  .hu-badge-danger { background: var(--danger-bg); color: var(--danger-text); }
+  .hu-badge-warn { background: var(--warning-bg); color: var(--warning-text); }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-  .stage-wrap {
-    max-width: 1080px; margin: 20px auto 64px; padding: 0 20px;
-    container-type: inline-size; transition: max-width var(--motion-med);
-  }
-  .stage-wrap.narrow { max-width: 480px; }
-  .panel-view { display: none; }
-  .panel-view.active { display: block; animation: fadeIn var(--motion-fast); }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-
-  .page-head { margin-bottom: 14px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .page-title { font-size: 16px; font-weight: 600; margin: 0; }
-  .page-desc { font-size: 12px; color: var(--muted); margin: 3px 0 0; }
-  .card {
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card);
-    box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 14px;
-  }
-  .card-head {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;
-    padding: 13px 18px; border-bottom: 1px solid var(--line);
-  }
-  .card-title { font-size: 14px; font-weight: 600; margin: 0; }
-  .card-sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
-  .card-body { padding: 16px 18px; }
-  .settings-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 12px 18px; border-bottom: 1px solid var(--line);
-  }
-  .settings-row:last-child { border-bottom: none; }
-  .settings-row-title { font-size: 13px; font-weight: 500; }
-  .settings-row-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .mono { font-family: var(--font-mono); font-size: 12px; }
-  .tabular { font-variant-numeric: tabular-nums; }
-  .error-line { color: var(--expense); font-size: 12px; margin: 8px 0 0; }
-
-  .switch {
-    position: relative; width: 38px; height: 22px; border-radius: 999px; border: none;
+  .hu-switch {
+    position: relative; width: 38px; height: 22px; border-radius: 999px; border: 0;
     background: var(--line-strong); cursor: pointer; padding: 0; flex-shrink: 0;
     transition: background var(--motion-fast);
   }
-  .switch[aria-checked="true"] { background: var(--accent); }
-  .switch::after {
+  .hu-switch[aria-checked="true"] { background: var(--accent); }
+  .hu-switch::after {
     content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
     border-radius: 50%; background: #fff; transition: transform var(--motion-fast);
   }
-  .switch[aria-checked="true"]::after { transform: translateX(16px); }
+  .hu-switch[aria-checked="true"]::after { transform: translateX(16px); }
 
-  /* ===== S1: Shell Mock ===== */
-  .shell-mock { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); }
-  .shell-top {
-    display: grid; grid-template-columns: 1fr auto; align-items: center;
-    background: var(--chrome); border-bottom: 1px solid var(--line); padding: 0 10px; min-height: 38px;
+  .hu-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card); overflow: hidden;
   }
-  .shell-tabs { display: flex; gap: 4px; overflow: hidden; padding: 4px 0; }
-  .shell-tab {
-    padding: 4px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); white-space: nowrap;
+  .hu-card-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    padding: 13px 16px; border-bottom: 1px solid var(--hairline);
   }
-  .shell-tab.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: var(--shadow-sm); }
-  .shell-right-tools { display: flex; align-items: center; gap: 4px; }
-  .shell-bug-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 4px 12px; min-height: 36px; background: var(--expense-soft);
-    border-bottom: 1px solid color-mix(in srgb, var(--expense) 30%, transparent);
-    font-size: 12px; color: var(--expense);
+  .hu-card-title { font-size: 13px; font-weight: 600; margin: 0; }
+  .hu-card-sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+  .mono { font-family: var(--font-mono); font-size: var(--fs-mono); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .small { font-size: var(--fs-list); }
+
+  /* ===== Module View Switching ===== */
+  .mod-view { display: none; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+  .mod-view.active { display: flex; }
+
+  /* ===== Generic Left Module Sidebar (Settings & Ledger) ===== */
+  .mod-sidebar {
+    width: 204px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line);
+    padding: 14px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
   }
-  .shell-notes-body { display: grid; grid-template-columns: 170px 1fr; min-height: 200px; }
-  @container (width < 560px) { .shell-notes-body { grid-template-columns: 1fr; } }
-  .shell-explorer { background: var(--sidebar); border-right: 1px solid var(--line); padding: 10px; font-size: 12px; color: var(--muted); }
-  .shell-doc-tabs {
-    display: flex; flex-wrap: wrap; gap: 5px; padding: 7px 10px;
-    background: var(--chrome); border-bottom: 1px solid var(--line);
+  @container (width < 680px) { .mod-sidebar { display: none; } }
+  .mod-sidebar-title { font-size: 13px; font-weight: 600; padding: 0 10px 8px; }
+  .mod-sidebar-sec { font-size: 11px; color: var(--faint); padding: 10px 10px 4px; font-weight: 500; }
+  .mod-nav-item {
+    display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px;
+    border-radius: 8px; color: var(--text); font-size: 12.5px; cursor: pointer; border: 0; background: transparent;
+    text-align: left; width: 100%;
   }
-  .shell-doc-tabs.single { flex-wrap: nowrap; overflow: hidden; }
+  .mod-nav-item:hover { background: var(--hover); }
+  .mod-nav-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
+  .mod-nav-item svg { width: 14px; height: 14px; opacity: 0.78; flex-shrink: 0; }
+
+  .mod-scroll {
+    flex: 1; min-width: 0; height: 100%; overflow-y: auto; padding: 20px 28px 40px;
+    container-type: inline-size;
+  }
+  @container (width < 560px) { .mod-scroll { padding: 14px 14px 32px; } }
+  .mod-stack { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+
+  /* =====================================================================
+     MODULE A: NOTES (S1 Multi-row Tabs + S5 Properties + S7 Attachments/AI)
+     ===================================================================== */
+  .notes-explorer {
+    width: 236px; flex-shrink: 0; background: var(--sidebar); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  @container (width < 680px) { .notes-explorer { display: none; } }
+  .explorer-head {
+    display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 12px;
+  }
+  .explorer-title { font-size: 13px; font-weight: 600; }
+  .explorer-search { padding: 0 10px 8px; }
+  .explorer-search input { height: 28px; font-size: 12px; }
+  .explorer-seg {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 10px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .explorer-seg button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px;
+    padding: 4px 2px; border-radius: 6px; cursor: pointer;
+  }
+  .explorer-seg button.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: var(--shadow-card); }
+  .explorer-tree { flex: 1; overflow-y: auto; padding: 6px 6px; font-size: 12px; }
+  .tree-row {
+    display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: 6px;
+    cursor: pointer; color: var(--text); user-select: none;
+  }
+  .tree-row:hover { background: var(--hover); }
+  .tree-row.selected { background: var(--selection); color: var(--accent-text); font-weight: 500; }
+  .tree-row.att-folder { color: var(--accent-text); font-weight: 500; }
+  .tree-count { margin-left: auto; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .explorer-foot {
+    border-top: 1px solid var(--line); padding: 8px 10px; font-size: 11px; color: var(--muted);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tag-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tag-pill { padding: 1px 7px; border-radius: 5px; background: var(--muted-bg); color: var(--muted); font-size: 11px; }
+  .tag-pill.active { background: var(--accent-soft); color: var(--accent-text); }
+
+  .notes-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg); }
+  .notes-doctabs-bar {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    padding: 5px 10px; background: var(--chrome); border-bottom: 1px solid var(--line);
+  }
+  .notes-doctabs-list {
+    display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; align-items: center;
+  }
+  .notes-doctabs-list.single { flex-wrap: nowrap; overflow-x: auto; }
   .doc-tab {
-    padding: 3px 9px; border-radius: 6px; font-size: 11px; background: var(--muted-bg); color: var(--muted); white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px;
+    border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--muted);
+    font-size: 12px; cursor: pointer; white-space: nowrap;
   }
-  .doc-tab.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+  .doc-tab:hover { background: var(--hover); color: var(--text); }
+  .doc-tab.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 500; border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .notes-doctabs-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-top: 1px; }
 
-  /* ===== S2: Host Access (Container Query) ===== */
-  .host-form-box { container-type: inline-size; }
-  .host-grid {
-    display: grid; grid-template-columns: 1fr; gap: 12px; align-items: end;
+  .notes-toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 6px 14px; border-bottom: 1px solid var(--hairline); background: var(--bg); font-size: 12px;
   }
+  .notes-mode-seg {
+    display: inline-flex; background: var(--muted-bg); padding: 2px; border-radius: 7px; gap: 2px;
+  }
+  .notes-mode-seg button {
+    border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11px;
+    padding: 3px 9px; border-radius: 5px; cursor: pointer;
+  }
+  .notes-mode-seg button.active { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: var(--shadow-card); }
+  .copy-menu-wrap { position: relative; }
+  .copy-dropdown {
+    position: absolute; right: 0; top: calc(100% + 5px); width: 270px; z-index: 40;
+    background: var(--elevated); border: 1px solid var(--line); border-radius: var(--radius-popover);
+    box-shadow: var(--shadow-popover); padding: 6px; display: none;
+  }
+  .copy-dropdown.open { display: block; }
+  .copy-menu-item {
+    width: 100%; border: 0; background: transparent; color: var(--text); text-align: left;
+    padding: 8px 10px; border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+  }
+  .copy-menu-item:hover { background: var(--hover); }
+  .copy-menu-item strong { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .copy-menu-item span { font-size: 11px; color: var(--muted); }
+
+  .notes-editor-scroll { flex: 1; overflow-y: auto; padding: 18px 28px 40px; container-type: inline-size; }
+  .notes-editor-inner { max-width: 760px; margin: 0 auto; }
+
+  /* S5 Property Panel inside realistic note header */
+  .ok-prop-panel {
+    margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline);
+    container-type: inline-size;
+  }
+  .ok-prop-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;
+  }
+  .ok-prop-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .ok-prop-row {
+    display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 4px; border-radius: 6px;
+  }
+  .ok-prop-row:hover { background: var(--hover); }
+  .ok-prop-icon { width: 22px; text-align: center; color: var(--faint); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .ok-prop-key { width: 128px; flex-shrink: 0; font-size: 13px; color: var(--muted); }
+  .ok-prop-val-input {
+    flex: 1; min-width: 0; height: 26px; padding: 0 8px; border-radius: 5px; border: 1px solid transparent;
+    background: transparent; color: var(--text); font: inherit; font-size: 13px;
+  }
+  .ok-prop-val-input:hover { background: var(--muted-bg); }
+  .ok-prop-val-input:focus { background: var(--panel); border-color: var(--line-strong); outline: none; }
+
+  /* FIXED S5 AddPropertyRow */
+  .ok-add-row-wrap {
+    margin-top: 6px; padding: 6px 8px; border-radius: 8px;
+    border: 1px dashed var(--line-strong); background: color-mix(in srgb, var(--muted-bg) 45%, var(--bg));
+  }
+  .ok-add-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .ok-add-type {
+    width: 30px; height: 28px; padding: 0; text-align: center; border-radius: 6px;
+    border: 1px solid transparent; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; flex-shrink: 0;
+  }
+  .ok-add-type:hover { background: var(--muted-bg); color: var(--text); }
+  .ok-add-name {
+    flex: 0 0 144px; min-width: 96px; max-width: 180px; height: 28px; padding: 0 8px;
+    border: 1px solid transparent; border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
+  }
+  .ok-add-name:focus { border-color: var(--accent); outline: none; }
+  .ok-add-val {
+    flex: 1 1 120px; min-width: 90px; height: 28px; padding: 0 8px;
+    border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
+  }
+  .ok-add-val:focus { border-color: var(--accent); outline: none; }
+  .ok-add-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  @container (max-width: 28rem) {
+    .ok-add-row { flex-wrap: wrap; }
+    .ok-add-name { flex: 1 1 120px; max-width: none; }
+    .ok-add-val { flex: 1 1 100%; order: 3; }
+  }
+  /* Contrast: simulate the old core.css width:100% bug */
+  .ok-add-row-wrap.bug-demo .ok-add-name {
+    flex: 1 0 82%; max-width: none; height: 32px; border: 2px solid var(--accent); border-radius: 7px;
+  }
+  .ok-add-row-wrap.bug-demo .ok-add-val { flex: 0 0 28px; min-width: 28px; padding: 0 2px; overflow: hidden; }
+  .ok-add-row-wrap.bug-demo .ok-add-actions { margin-left: -14px; }
+
+  .note-doc-h1 { font-size: 24px; font-weight: 700; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .note-img-chip {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+    margin: 8px 0; font-size: 12px;
+  }
+  .ai-copy-drawer {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+    background: var(--accent-soft);
+  }
+  .ai-copy-pre {
+    margin: 8px 0 0; padding: 10px; border-radius: 7px; background: var(--panel);
+    border: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px;
+    white-space: pre-wrap; word-break: break-all; color: var(--text);
+  }
+  .notes-footer-bar {
+    padding: 5px 16px; border-top: 1px solid var(--hairline); font-size: 11px; color: var(--faint);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  /* Attachment Preview & Backlinks View (S7) */
+  .att-preview-hero {
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px;
+    height: 170px; border-radius: 12px; border: 1px solid var(--line); background: var(--muted-bg);
+    color: var(--muted); margin-bottom: 16px;
+  }
+  .ref-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; border-bottom: 1px solid var(--hairline);
+  }
+  .ref-row:last-child { border-bottom: none; }
+  .ref-row:hover { background: var(--hover); }
+
+  /* =====================================================================
+     MODULE B: SETTINGS -> HOST ACCESS (S2, 1:1 with image-15.png)
+     ===================================================================== */
+  .settings-page-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .settings-page-head h1 { font-size: var(--fs-page); font-weight: 600; margin: 0; }
+  .settings-group-label {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+    font-size: 12px; font-weight: 600; color: var(--muted);
+  }
+  .settings-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 16px; border-bottom: 1px solid var(--hairline);
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row-t { font-size: 13px; font-weight: 500; }
+  .settings-row-d { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .host-form-area { padding: 14px 16px; border-bottom: 1px solid var(--hairline); container-type: inline-size; }
+  .host-grid { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: end; }
   @container (min-width: 26rem) {
-    .host-grid { grid-template-columns: minmax(11rem, 1.4fr) minmax(6.5rem, 0.7fr); }
-    .host-grid .field-origin { grid-column: 1 / -1; }
+    .host-grid { grid-template-columns: minmax(11rem, 1.35fr) minmax(6.5rem, 0.65fr); }
+    .host-grid .host-origin-field { grid-column: 1 / -1; }
   }
   @container (min-width: 40rem) {
     .host-grid { grid-template-columns: minmax(12.5rem, 1.15fr) minmax(6.5rem, 0.55fr) minmax(13.5rem, 1.3fr); }
-    .host-grid .field-origin { grid-column: auto; }
+    .host-grid .host-origin-field { grid-column: auto; }
   }
-  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .field-label { font-size: 12px; font-weight: 500; color: var(--muted); }
-  .form-footer {
+  .hu-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .hu-field label { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .host-form-foot {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);
+    margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line);
   }
-  .addr-row {
+  .addr-item {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 18px; border-bottom: 1px solid var(--line);
+    padding: 10px 16px; border-bottom: 1px solid var(--hairline);
   }
-  .addr-row:last-child { border-bottom: none; }
-  .addr-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-  .addr-label { font-size: 12px; font-weight: 500; min-width: 98px; flex-shrink: 0; }
-  .addr-url { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .addr-item:last-child { border-bottom: none; }
+  .addr-meta { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .addr-k { font-size: 12.5px; font-weight: 500; min-width: 106px; flex-shrink: 0; }
+  .addr-v { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-  /* ===== S3: MCP Management ===== */
-  .grant-item {
+  /* =====================================================================
+     MODULE C: MCP MANAGEMENT (S3, 1:1 with image-16.png)
+     ===================================================================== */
+  .mcp-tool-row {
+    display: grid; grid-template-columns: 24px 160px 64px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 8px 14px; border-bottom: 1px solid var(--hairline); font-size: 12px;
+  }
+  .mcp-tool-row:last-child { border-bottom: none; }
+  .mcp-grant-item {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg);
-    transition: border-color var(--motion-fast), background var(--motion-fast);
   }
-  .grant-item:hover { border-color: var(--line-strong); }
-  .grant-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .undo-bar {
+  .mcp-empty-box {
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    margin-top: 10px; padding: 9px 12px; border-radius: 9px;
-    background: var(--accent-soft); color: var(--accent); font-size: 12px;
-  }
-  .empty-compact {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--line-strong);
+    padding: 11px 14px; border-radius: 10px; border: 1px dashed var(--line-strong);
     background: var(--bg); color: var(--muted); font-size: 12px;
   }
-  .sub-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-  .sub-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 10px; }
-  .table-shell { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
-  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .data-table th {
-    text-align: left; font-weight: 600; color: var(--muted);
-    padding: 9px 12px; background: var(--muted-bg); border-bottom: 1px solid var(--line); white-space: nowrap;
+  .mcp-undo {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-top: 10px; padding: 8px 12px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px;
   }
-  .data-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-  .data-table tbody tr:last-child td { border-bottom: none; }
-  .data-table tbody tr:hover td { background: color-mix(in srgb, var(--muted-bg) 55%, transparent); }
-  .callout-bar {
+  .mcp-subsec { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+  .mcp-subsec-title { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+  .hu-table-box { border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+  .hu-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .hu-table th {
+    text-align: left; font-weight: 600; color: var(--muted); padding: 9px 12px;
+    background: var(--muted-bg); border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  .hu-table td { padding: 10px 12px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  .hu-table tbody tr:last-child td { border-bottom: none; }
+  .hu-table tbody tr:hover td { background: var(--hover); }
+  .mcp-callout {
     display: flex; align-items: center; gap: 10px; padding: 11px 14px;
-    border-radius: 11px; border: 1px solid var(--line); background: var(--info-bg);
+    border-radius: 11px; border: 1px solid var(--line); background: var(--sidebar);
     font-size: 12px; color: var(--muted);
   }
 
-  /* ===== S5: Note Properties ===== */
-  .prop-panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 14px 18px; container-type: inline-size; }
-  .prop-header { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; margin-bottom: 10px; }
-  .prop-row { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 7px; }
-  .prop-row:hover { background: var(--muted-bg); }
-  .prop-type { width: 24px; text-align: center; color: var(--muted); font-weight: 600; flex-shrink: 0; }
-  .prop-key { width: 136px; flex-shrink: 0; color: var(--muted); font-size: 12px; }
-  .prop-val { flex: 1; min-width: 0; }
-  .add-prop-box { margin-top: 8px; padding: 8px 10px; border-radius: 9px; border: 1px dashed var(--line-strong); background: var(--bg); }
-  .add-prop-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
-  .add-prop-name { flex: 0 0 156px; min-width: 110px; max-width: 200px; }
-  .add-prop-value { flex: 1 1 140px; min-width: 100px; }
-  .add-prop-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
-  @container (max-width: 28rem) {
-    .add-prop-row { flex-wrap: wrap; }
-    .add-prop-name { flex: 1 1 120px; max-width: none; }
-    .add-prop-value { flex: 1 1 100%; order: 3; }
+  /* =====================================================================
+     MODULE D: LEDGER OVERVIEW (S6, 1:1 with image-19.png)
+     ===================================================================== */
+  .ledger-top-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 12px; border-bottom: 1px solid var(--hairline); margin-bottom: 12px;
   }
-  /* Broken demo state to contrast with fixed state */
-  .add-prop-box.demo-broken .add-prop-name { flex: 0 0 86%; max-width: none; border: 2px solid var(--accent); }
-  .add-prop-box.demo-broken .add-prop-value { flex: 0 0 24px; min-width: 24px; overflow: hidden; }
-  .add-prop-box.demo-broken .add-prop-actions { margin-left: -14px; }
-
-  /* ===== S6: Ledger BI Trend ===== */
-  .kpi-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-  @container (width < 520px) { .kpi-strip { grid-template-columns: 1fr; } }
-  .kpi-card { padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
-  .kpi-label { font-size: 11px; color: var(--muted); }
-  .kpi-val { font-size: 16px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi-val.income { color: var(--income); }
-  .kpi-val.expense { color: var(--expense); }
-  .chart-wrap { position: relative; border: 1px solid var(--line); border-radius: 11px; background: var(--bg); padding: 12px 14px 10px; margin-bottom: 12px; }
-  .chart-legend { display: flex; align-items: center; justify-content: flex-end; gap: 14px; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-  .legend-swatch { width: 9px; height: 9px; border-radius: 3px; }
-  .legend-line { width: 14px; height: 0; border-top: 2px dashed var(--accent); }
-  .chart-tooltip {
-    position: absolute; pointer-events: none; opacity: 0; transition: opacity 120ms ease;
+  .ledger-period-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .ledger-tx-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px;
+  }
+  .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+  @container (width < 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+  .kpi-box { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+  .kpi-k { font-size: 11px; color: var(--muted); }
+  .kpi-v { font-size: 15px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .chart-surface {
+    position: relative; border: 1px solid var(--line); border-radius: 11px; background: var(--bg);
+    padding: 12px 14px 8px; margin-bottom: 10px;
+  }
+  .chart-tip {
+    position: absolute; pointer-events: none; opacity: 0; transition: opacity 110ms ease;
     background: var(--elevated); border: 1px solid var(--line-strong); border-radius: 9px;
-    padding: 8px 10px; box-shadow: var(--shadow-md); font-size: 12px; z-index: 5; min-width: 148px;
+    padding: 8px 10px; box-shadow: var(--shadow-popover); font-size: 12px; z-index: 6; min-width: 152px;
   }
-  .bi-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  .bi-table th { padding: 8px 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--muted-bg); }
-  .bi-table td, .bi-table tbody th { padding: 8px 12px; border-bottom: 1px solid var(--line); font-weight: 400; background: transparent; }
-  .bi-table tbody th { font-weight: 500; }
-  .bi-table tbody tr:last-child :is(td, th) { border-bottom: none; }
-  .bi-table tbody tr:hover :is(td, th) { background: color-mix(in srgb, var(--muted-bg) 55%, transparent); }
-  .bi-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .bi-table .lbl { text-align: left; }
-  .drill-btn {
-    border: none; background: transparent; color: inherit; font: inherit; padding: 3px 6px; margin: -3px -6px;
-    border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums;
-  }
-  .drill-btn:hover { background: var(--accent-soft); color: var(--accent); }
-  .disclosure-btn {
+  .bi-disclosure {
     width: 100%; display: flex; align-items: center; justify-content: space-between;
     padding: 8px 12px; border: 1px solid var(--line); border-radius: 9px;
     background: var(--bg); color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
   }
-  .disclosure-btn:hover { background: var(--muted-bg); }
+  .bi-disclosure:hover { background: var(--hover); }
+  .bi-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .bi-table th { padding: 8px 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); background: var(--muted-bg); }
+  .bi-table tbody th, .bi-table td { padding: 8px 12px; border-bottom: 1px solid var(--hairline); background: transparent; font-weight: 400; }
+  .bi-table tbody th { font-weight: 500; }
+  .bi-table tbody tr:last-child :is(th, td) { border-bottom: none; }
+  .bi-table tbody tr:hover :is(th, td) { background: var(--hover); }
+  .bi-table .lbl { text-align: left; }
+  .bi-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .drill-link {
+    border: 0; background: transparent; color: inherit; font: inherit; padding: 3px 6px; margin: -3px -6px;
+    border-radius: 5px; cursor: pointer; font-variant-numeric: tabular-nums;
+  }
+  .drill-link:hover { background: var(--accent-soft); color: var(--accent-text); }
+  .ledger-bottom-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @container (width < 560px) { .ledger-bottom-2 { grid-template-columns: 1fr; } }
 
-  /* ===== S7: Attachments & AI Copy ===== */
-  .split-2 { display: grid; grid-template-columns: 280px 1fr; gap: 14px; }
-  @container (width < 680px) { .split-2 { grid-template-columns: 1fr; } }
-  .att-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; border: 1px solid transparent;
-  }
-  .att-item:hover { background: var(--muted-bg); }
-  .att-item.selected { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 26%, transparent); font-weight: 500; }
-  .ref-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); margin-bottom: 8px;
-  }
-  .code-preview {
-    margin: 10px 0 0; padding: 12px; border-radius: 9px; border: 1px solid var(--line);
-    background: var(--bg); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; word-break: break-all;
-  }
-
+  /* Toast */
   .toast {
-    position: fixed; right: 20px; bottom: 20px; z-index: 100;
-    background: var(--text); color: var(--bg); padding: 9px 14px; border-radius: 9px;
-    font-size: 12px; box-shadow: var(--shadow-md); opacity: 0; transform: translateY(8px);
-    pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
+    position: fixed; right: 18px; bottom: 38px; z-index: 120;
+    background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 9px;
+    font-size: 12px; box-shadow: var(--shadow-popover); opacity: 0; transform: translateY(8px);
+    pointer-events: none; transition: opacity 160ms ease, transform 160ms ease;
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 </style>
 </head>
 <body>
-  <header class="proto-bar">
-    <div class="proto-brand">
-      <span>Huhu 2026-12-23 实机反馈 · 交互确认原型</span>
-      <span class="proto-badge">v2 待确认</span>
+  <!-- Slim Prototype Scenario Switcher Strip -->
+  <div class="proto-strip">
+    <div class="proto-strip-left">
+      <span class="proto-pill">原型 v3 · 1:1 真实工作台复刻</span>
+      <div class="proto-jumps" role="tablist" aria-label="快捷定位走查场景">
+        <button class="proto-jump active" data-scene="s1">S1 多行标签页</button>
+        <button class="proto-jump" data-scene="s2">S2 网页与远程访问</button>
+        <button class="proto-jump" data-scene="s3">S3 MCP 管理</button>
+        <button class="proto-jump" data-scene="s5">S5 笔记属性</button>
+        <button class="proto-jump" data-scene="s6">S6 账本 BI 趋势</button>
+        <button class="proto-jump" data-scene="s7">S7 附件反链 &amp; AI 复制</button>
+      </div>
     </div>
-    <nav class="proto-tabs" role="tablist" aria-label="原型页面切换">
-      <button class="proto-tab active" data-tab="s1" role="tab" aria-selected="true">S1 多行标签页顶栏</button>
-      <button class="proto-tab" data-tab="s2" role="tab" aria-selected="false">S2 网页与远程访问</button>
-      <button class="proto-tab" data-tab="s3" role="tab" aria-selected="false">S3 MCP 管理</button>
-      <button class="proto-tab" data-tab="s5" role="tab" aria-selected="false">S5 笔记属性</button>
-      <button class="proto-tab" data-tab="s6" role="tab" aria-selected="false">S6 账本 BI 趋势</button>
-      <button class="proto-tab" data-tab="s7" role="tab" aria-selected="false">S7 附件与复制给 AI</button>
-    </nav>
-    <div class="proto-tools">
-      <button class="btn btn-sm" id="toggle-width">窄屏预览</button>
-      <button class="btn btn-sm" id="toggle-theme">切换深色</button>
-      <button class="btn btn-sm" id="toggle-motion">降动效: 关</button>
+    <div class="proto-strip-right">
+      <button class="proto-ctl" id="ctl-viewport">视口: 桌面宽屏</button>
+      <button class="proto-ctl" id="ctl-motion">降动效: 关</button>
+      <button class="proto-ctl" id="ctl-bug-s1" title="在知识库多行标签页下对比修复前的顶栏空白行缺陷">S1 缺陷对照: 关</button>
     </div>
-  </header>
+  </div>
 
-  <main class="stage-wrap" id="stage">
-    <!-- ==================== S1: 多行标签页顶栏 ==================== -->
-    <section class="panel-view active" id="view-s1">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S1 · 知识库多行标签页顶栏布局修复对照</h1>
-          <p class="page-desc">多行模式仅向下折行知识库文档标签条，主工作台顶栏右侧按钮（专注模式 / + / 主题切换）始终留在顶栏同行。</p>
+  <!-- Real Huhu Desktop Workbench Shell -->
+  <div class="viewport-host" id="viewport-host">
+    <div class="app-shell">
+      <!-- 1. Window Titlebar -->
+      <header class="win-titlebar">
+        <div class="win-brand">
+          <span class="win-logo">H</span>
+          <span class="win-name">huhu</span>
+          <span class="win-sub">workbench</span>
+          <span class="win-vault" onclick="showToast('当前资料库：wta-notebooks')">📁 wta-notebooks ▾</span>
         </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm active-seg" id="s1-fixed">修复后（目标状态）</button>
-          <button class="btn btn-sm" id="s1-broken">修复前（原空白行缺陷）</button>
-          <button class="btn btn-sm" id="s1-toggle-rows">切换单行 / 多行</button>
-        </div>
-      </div>
-
-      <div class="shell-mock">
-        <div class="shell-top">
-          <div class="shell-tabs">
-            <span class="shell-tab">工作台</span>
-            <span class="shell-tab active">知识库 ×</span>
-            <span class="shell-tab">任务</span>
-            <span class="shell-tab">设置</span>
-            <span class="shell-tab">MCP 管理</span>
-          </div>
-          <div class="shell-right-tools" id="s1-inline-tools">
-            <button class="btn btn-ghost btn-icon" title="专注模式">⛶</button>
-            <button class="btn btn-ghost btn-icon" title="快捷新建">+</button>
-            <button class="btn btn-ghost btn-icon" title="明暗主题">☀</button>
+        <button class="win-bell" aria-label="通知中心" onclick="showToast('当前没有未读通知')">🔔</button>
+        <div class="win-right">
+          <button class="win-search" onclick="showToast('打开全局搜索与命令面板 (Ctrl+K)')">🔍 搜索 <span class="kbd">Ctrl K</span></button>
+          <div class="win-ctrls" aria-hidden="true">
+            <span class="win-ctrl">—</span><span class="win-ctrl">□</span><span class="win-ctrl">✕</span>
           </div>
         </div>
-        <div class="shell-bug-bar" id="s1-bug-bar" style="display:none;">
-          <span>知识库（原缺陷：tabLayout="multi" 取消 data-inline-status 挤出多余空白行）</span>
-          <div style="display:flex; gap:4px;">
-            <button class="btn btn-ghost btn-icon">⛶</button>
-            <button class="btn btn-ghost btn-icon">+</button>
-            <button class="btn btn-ghost btn-icon">☀</button>
+      </header>
+
+      <!-- 2. Left 45px Functional Rail -->
+      <nav class="shell-rail" aria-label="主功能栏">
+        <div class="rail-group">
+          <button class="rail-btn" title="工作台" onclick="showToast('演示聚焦本次改动的 4 个真实模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="rail-label">工作台</span></button>
+          <button class="rail-btn" title="任务" onclick="showToast('任务模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="rail-label">任务</span></button>
+          <button class="rail-btn active" data-mod="notes" title="知识库"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span class="rail-label">知识库</span></button>
+          <button class="rail-btn" data-mod="ledger" title="账本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg><span class="rail-label">账本</span></button>
+          <button class="rail-btn" title="邮件" onclick="showToast('邮件模块：S4 为后端凭据存储 KEK/DEK 架构修复，无界面变更')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg><span class="rail-label">邮件</span></button>
+          <button class="rail-btn" title="保险箱" onclick="showToast('保险箱模块')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span class="rail-label">保险箱</span></button>
+          <button class="rail-btn" data-mod="mcp" title="MCP 管理"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M12 7.5V13m0 0-4.5 4M12 13l4.5 4"/></svg><span class="rail-label">MCP<br/>管理</span></button>
+        </div>
+        <div class="rail-group">
+          <button class="rail-btn" title="插件中心" onclick="showToast('插件中心')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="rail-label">插件</span></button>
+          <button class="rail-btn" data-mod="settings" title="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="rail-label">设置</span></button>
+        </div>
+      </nav>
+
+      <!-- 3. Main Module Area -->
+      <div class="shell-module-area" id="shell-module-area" data-inline-status="true">
+        <div class="hu-tabstrip" role="tablist" aria-label="已打开的功能">
+          <button class="ws-tab" data-mod="settings">⚙ 设置 <span class="tab-x">×</span></button>
+          <button class="ws-tab active" data-mod="notes">📖 知识库 <span class="tab-x">×</span></button>
+          <button class="ws-tab" data-mod="mcp">❖ MCP 管理 <span class="tab-x">×</span></button>
+          <button class="ws-tab" data-mod="ledger">💳 账本 <span class="tab-x">×</span></button>
+          <button class="hu-icon-btn" title="打开功能标签" onclick="showToast('打开功能选择菜单')">+</button>
+          <button class="hu-icon-btn active" id="btn-tablayout" title="切换单行 / 多行文档标签（当前：多行）">↕</button>
+        </div>
+        <div class="hu-breadcrumb-bar">
+          <span class="hu-breadcrumb">知识库（⚠ 原缺陷：多行模式误取消 data-inline-status 挤出此空白行）</span>
+          <div style="display:flex; align-items:center; gap:2px;">
+            <button class="hu-icon-btn" title="专注模式" onclick="showToast('切换专注模式')">⛶</button>
+            <button class="hu-icon-btn" title="全局快捷新建" onclick="showToast('打开全局快捷新建')">+</button>
+            <button class="hu-icon-btn" id="btn-theme" title="切换浅色 / 深色主题">☀</button>
           </div>
         </div>
-        <div class="shell-notes-body">
-          <aside class="shell-explorer">
-            <strong style="color:var(--text);">文件资源管理器</strong>
-            <div style="margin-top:8px;">📁 10_项目 / huhu</div>
-            <div style="padding-left:12px; margin-top:4px;">📄 2026-12-23-ISSUE</div>
-            <div style="padding-left:12px; margin-top:4px;">📁 attachments (20)</div>
-          </aside>
-          <div>
-            <div class="shell-doc-tabs" id="s1-doc-tabs">
-              <span class="doc-tab">2026-11-09-ISSUE ×</span>
-              <span class="doc-tab active">2026-12-23-ISSUE ×</span>
-              <span class="doc-tab">2026-11-18-ISSUE2 ×</span>
-              <span class="doc-tab">2026-11-13-ISSUE3 ×</span>
-              <span class="doc-tab">2026-12-22-ISSUE01 ×</span>
-              <span class="doc-tab">2026-11-12-任务和自动化… ×</span>
-            </div>
-            <div style="padding:16px; color:var(--muted); font-size:12px;">
-              文档正文区紧贴文档标签条下方；主顶栏与文档标签之间不再出现异常空白栏。
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ==================== S2: 网页与远程访问 ==================== -->
-    <section class="panel-view" id="view-s2">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S2 · 设置 · 网页与远程访问</h1>
-          <p class="page-desc">监听地址结构化直选本机/局域网/网卡 IP/自定义；取消“高级选项”折叠，容器查询三列同行消除右侧大面积空白。</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">监听与连接</h2>
-            <p class="card-sub">允许通过局域网或已配置的 HTTPS 域名访问当前资料库。</p>
-          </div>
-          <span class="badge badge-success" id="s2-status-badge"><span class="dot"></span>运行中</span>
-        </div>
-        <div class="settings-row">
-          <div>
-            <div class="settings-row-title">允许浏览器访问</div>
-            <div class="settings-row-desc">桌面退出时对外服务一并停止（临时模式）。</div>
-          </div>
-          <button class="switch" id="s2-enabled" role="switch" aria-checked="true" aria-label="允许浏览器访问"></button>
-        </div>
-        <div class="card-body host-form-box" id="s2-form-body">
-          <div class="host-grid">
-            <div class="field">
-              <label class="field-label" for="s2-bind-preset">监听地址</label>
-              <select id="s2-bind-preset" class="select">
-                <option value="127.0.0.1">仅本机 (127.0.0.1)</option>
-                <option value="0.0.0.0" selected>局域网 · 所有网卡 (0.0.0.0)</option>
-                <option value="192.168.1.24">WLAN · 192.168.1.24</option>
-                <option value="10.0.0.18">以太网 · 10.0.0.18</option>
-                <option value="custom">自定义 IP 地址…</option>
-              </select>
-            </div>
-            <div class="field">
-              <label class="field-label" for="s2-port">端口（0 自动）</label>
-              <input id="s2-port" class="input tabular" type="number" value="2580" min="0" max="65535" />
-            </div>
-            <div class="field field-origin">
-              <label class="field-label" for="s2-origin">外部访问域名（HTTPS，可选）</label>
-              <input id="s2-origin" class="input" type="url" placeholder="https://huhu.example" />
-            </div>
-          </div>
-          <div class="field" id="s2-custom-wrap" style="display:none; margin-top:10px; max-width:280px;">
-            <label class="field-label" for="s2-custom-ip">自定义监听 IP（IPv4 / IPv6）</label>
-            <input id="s2-custom-ip" class="input mono" placeholder="例如 :: 或 172.16.0.10" />
-          </div>
-          <p class="error-line" id="s2-error" role="alert" style="display:none;"></p>
-          <div class="form-footer">
-            <span class="page-desc" style="margin:0;" id="s2-hint">局域网监听开启后，同网段设备可通过下方局域网地址访问。</span>
-            <div style="display:flex; gap:8px;">
-              <button class="btn" id="s2-reset">取消更改</button>
-              <button class="btn btn-primary" id="s2-apply">应用设置</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">当前访问地址</h2>
-            <p class="card-sub">长地址单行截断并保留悬停完整提示，复制按钮点击不禁用且即时显示 Check 反馈。</p>
-          </div>
-        </div>
-        <div id="s2-addresses"></div>
-      </div>
-    </section>
-
-    <!-- ==================== S3: MCP 管理 ==================== -->
-    <section class="panel-view" id="view-s3">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S3 · MCP 管理页面 UI/UX 与微动效精修</h1>
-          <p class="page-desc">精修卡片头操作层级、授权列表、紧凑空态、权限表状态徽标及底部安全策略提示条。</p>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Vault SSH 配置管理权</h2>
-            <p class="card-sub">可创建 SSH 主机并修改端点与路由；工具开放、任务委派、主机信任与设备权限仍适用。</p>
-          </div>
-          <button class="btn btn-primary" id="s3-grant-btn">授予管理权</button>
-        </div>
-        <div class="card-body">
-          <div id="s3-grants-container"></div>
-          <div id="s3-undo-slot"></div>
-
-          <div class="sub-section">
-            <h3 class="sub-title">各主体的实际权限</h3>
-            <div class="table-shell" role="region" aria-label="各主体的实际权限" tabindex="0">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th style="width:24%;">主体</th>
-                    <th style="width:38%;">使用的主机</th>
-                    <th style="width:38%;">配置管理</th>
-                  </tr>
-                </thead>
-                <tbody id="s3-perm-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">外部 MCP 服务</h2>
-            <p class="card-sub">接入外部 MCP 工具源，统一查看传输方式、连接状态与认证。</p>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="s3-add-ext">+ 添加服务</button>
-            <button class="btn btn-sm" id="s3-import-ext">导入 JSON</button>
-            <button class="btn btn-sm" id="s3-export-ext">脱敏导出</button>
-          </div>
-        </div>
-        <div class="table-shell" style="border:none; border-radius:0;" role="region" aria-label="外部 MCP 服务列表" tabindex="0">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>服务</th>
-                <th>传输与地址</th>
-                <th>连接状态</th>
-                <th>认证</th>
-                <th style="text-align:right;">操作</th>
-              </tr>
-            </thead>
-            <tbody id="s3-ext-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="callout-bar">
-        <span class="badge badge-accent">🛡 安全策略</span>
-        <span>发现工具与调用都会检查模块状态和工具开放设置；任务派遣需要单独授权，执行回执由所属模块签收。</span>
-      </div>
-    </section>
-
-    <!-- ==================== S5: 笔记属性 ==================== -->
-    <section class="panel-view" id="view-s5">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S5 · 知识库笔记属性新建行修复与默认「状态: 未完成」</h1>
-          <p class="page-desc">解除 core.css 对 .ok-root 输入框的跨层污染；新建普通笔记默认包含「状态: 未完成」。</p>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm active-seg" id="s5-mode-fixed">修复后布局</button>
-          <button class="btn btn-sm" id="s5-mode-broken">对比原重叠缺陷</button>
-          <button class="btn btn-sm" id="s5-new-note">模拟新建空白笔记</button>
-        </div>
-      </div>
-
-      <div class="prop-panel">
-        <div class="prop-header">
-          <span>▾ 笔记属性</span>
-          <span class="badge" id="s5-count">1</span>
-        </div>
-        <div id="s5-list"></div>
-
-        <div class="add-prop-box" id="s5-add-box">
-          <div class="add-prop-row">
-            <select id="s5-type" class="select" style="width:78px; flex-shrink:0;" aria-label="属性类型">
-              <option value="text">T 文本</option>
-              <option value="list">☰ 列表</option>
-              <option value="date">📅 日期</option>
-            </select>
-            <input id="s5-name" class="input add-prop-name" placeholder="属性名" />
-            <input id="s5-val" class="input add-prop-value" placeholder="属性值（如 待评审）" />
-            <div class="add-prop-actions">
-              <button class="btn btn-primary btn-sm" id="s5-commit">添加</button>
-              <button class="btn btn-ghost btn-icon" id="s5-cancel" aria-label="取消">✕</button>
-            </div>
-          </div>
-        </div>
-        <div style="margin-top:8px;">
-          <button class="btn btn-ghost btn-sm" id="s5-show-add" style="display:none;">+ 添加笔记属性</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== S6: 账本 BI 趋势 ==================== -->
-    <section class="panel-view" id="view-s6">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S6 · 账本总览 · 近六个月收支趋势 BI 可视化</h1>
-          <p class="page-desc">单月有数据也始终展示专业 BI 组合图；明细表列头与数值严格右对齐、去灰底、全等宽数字。</p>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm active-seg" id="s6-mode-single">单月数据（复现截图）</button>
-          <button class="btn btn-sm" id="s6-mode-multi">多月数据</button>
-          <button class="btn btn-sm" id="s6-mode-empty">无收支空态</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">近六个月收支趋势 · CNY</h2>
-            <p class="card-sub">2026-07 至 2026-12 · 点击柱条或明细金额可下钻查看对应月份流水</p>
-          </div>
-          <button class="btn btn-ghost btn-sm" onclick="showToast('跳转至账本完整报表')">查看报表 →</button>
-        </div>
-        <div class="card-body" id="s6-card-body"></div>
-      </div>
-    </section>
-
-    <!-- ==================== S7: 附件与复制给 AI ==================== -->
-    <section class="panel-view" id="view-s7">
-      <div class="page-head">
-        <div>
-          <h1 class="page-title">S7 · 附件命名规则、反向引用追踪与复制给外部 AI 工具</h1>
-          <p class="page-desc">新附件自动命名 YYYYMMDD_&lt;source_name&gt;_01.ext（同内容去重）；支持附件反链跳转与双模式 AI 复制。</p>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-primary btn-sm" id="s7-paste-btn">模拟粘贴新截图</button>
-          <button class="btn btn-sm" id="s7-paste-dup">模拟粘贴相同截图（去重）</button>
-        </div>
-      </div>
-
-      <div class="split-2">
-        <div class="card" style="margin-bottom:0;">
-          <div class="card-head" style="padding:12px 14px;">
-            <div>
-              <h2 class="card-title">attachments/</h2>
-              <p class="card-sub" id="s7-att-count"></p>
-            </div>
-          </div>
-          <div class="card-body" style="padding:8px;" id="s7-att-list"></div>
-        </div>
-
-        <div style="display:flex; flex-direction:column; gap:14px;">
-          <div class="card" style="margin-bottom:0;">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title" id="s7-detail-title"></h2>
-                <p class="card-sub mono" id="s7-detail-path"></p>
+        <div class="shell-module-body">
+          <!-- ==================== VIEW 1: NOTES (S1 + S5 + S7) ==================== -->
+          <section class="mod-view active" id="mod-notes">
+            <aside class="notes-explorer">
+              <div class="explorer-head">
+                <span class="explorer-title">文件资源管理器</span>
+                <div style="display:flex; gap:2px;">
+                  <button class="hu-icon-btn" id="btn-new-note" title="新建空白笔记（验证 S5 默认状态属性）">+</button>
+                  <button class="hu-icon-btn" title="新建文件夹" onclick="showToast('新建文件夹')">📁</button>
+                </div>
               </div>
-              <span class="badge badge-accent" id="s7-ref-badge"></span>
-            </div>
-            <div class="card-body" id="s7-ref-body"></div>
-          </div>
-
-          <div class="card" style="margin-bottom:0;">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">笔记菜单 · 复制给外部 AI 工具</h2>
-                <p class="card-sub">当前笔记：10_项目/huhu/2026-12-23-ISSUE.md</p>
+              <div class="explorer-search">
+                <input class="hu-input" placeholder="筛选名称、路径或标签…" />
               </div>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                <button class="btn btn-sm" id="s7-copy-raw">复制原文</button>
-                <button class="btn btn-primary btn-sm" id="s7-copy-abs">复制给 AI（含绝对路径）</button>
-                <button class="btn btn-sm" id="s7-copy-rich">连带图片富文本复制</button>
+              <div class="explorer-seg">
+                <button class="active">文件</button><button>星标</button><button>日记</button><button>档案</button>
+              </div>
+              <div class="explorer-tree" id="notes-tree"></div>
+              <div class="explorer-foot">
+                <div class="tag-pills">
+                  <span class="tag-pill active">全部标签</span>
+                  <span class="tag-pill"># 学习</span>
+                  <span class="tag-pill"># 参考</span>
+                  <span class="tag-pill"># 工作</span>
+                </div>
+                <div style="display:flex; justify-content:space-between;">
+                  <span>182 个文件</span>
+                  <span>标签列表</span>
+                </div>
+              </div>
+            </aside>
+
+            <div class="notes-main">
+              <!-- Multi-row / Single-row Document Tabs (S1) -->
+              <div class="notes-doctabs-bar">
+                <div class="notes-doctabs-list" id="notes-doctabs"></div>
+                <div class="notes-doctabs-right">
+                  <button class="hu-icon-btn" title="更多标签" onclick="showToast('已打开 6 篇文档')">☰</button>
+                  <button class="hu-icon-btn" id="btn-new-note-2" title="新建笔记（默认状态: 未完成）">+</button>
+                  <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('Wiki 视图')">Wiki</button>
+                  <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('记忆视图')">记忆</button>
+                  <button class="hu-btn hu-btn-sm" onclick="showToast('记住当前内容')">记住…</button>
+                </div>
+              </div>
+
+              <!-- Editor Toolbar -->
+              <div class="notes-toolbar">
+                <div class="mono muted" id="notes-crumb">10_项目/huhu &gt; 2026-12-23-ISSUE.md</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <div class="notes-mode-seg">
+                    <button class="active">实时预览</button><button>阅读</button><button>源码</button>
+                  </div>
+                  <div class="copy-menu-wrap">
+                    <button class="hu-btn hu-btn-primary hu-btn-sm" id="btn-copy-menu">复制给 AI ▾</button>
+                    <div class="copy-dropdown" id="copy-dropdown" role="menu">
+                      <button class="copy-menu-item" id="act-copy-abs" role="menuitem">
+                        <strong>📋 复制给 AI（含绝对路径） <span class="hu-badge hu-badge-accent">CLI 推荐</span></strong>
+                        <span>自动将图片与附件链接转为本机绝对路径，适合 Codex / Claude / agy</span>
+                      </button>
+                      <button class="copy-menu-item" id="act-copy-rich" role="menuitem">
+                        <strong>🖼 连带图片富文本复制</strong>
+                        <span>内联图片写入富文本 + Markdown 剪贴板，适合粘贴到网页/桌面 AI</span>
+                      </button>
+                      <button class="copy-menu-item" id="act-copy-raw" role="menuitem">
+                        <strong>📄 复制笔记原文</strong>
+                        <span>保留原有相对路径 Markdown 原文</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Document OR Attachment Surface -->
+              <div class="notes-editor-scroll">
+                <div class="notes-editor-inner" id="notes-surface"></div>
+              </div>
+              <div class="notes-footer-bar">
+                <span id="notes-word-stat">• 已保存 · 365 字 · 24 行</span>
+                <span>点击左侧 attachments/ 下任意附件可查看反向引用</span>
               </div>
             </div>
-            <div class="card-body">
-              <div class="page-desc" style="margin:0;">剪贴板输出预览（模拟）：</div>
-              <div class="code-preview" id="s7-copy-preview">点击上方任一复制按钮查看写入剪贴板的内容与格式。</div>
+          </section>
+
+          <!-- ==================== VIEW 2: SETTINGS -> HOST ACCESS (S2) ==================== -->
+          <section class="mod-view" id="mod-settings">
+            <aside class="mod-sidebar">
+              <div class="mod-sidebar-title">设置</div>
+              <div class="mod-sidebar-sec">系统</div>
+              <button class="mod-nav-item">🎨 外观</button>
+              <button class="mod-nav-item">📁 当前资料库</button>
+              <button class="mod-nav-item">✎ 编辑器</button>
+              <button class="mod-nav-item">🕒 日期与时间</button>
+              <button class="mod-nav-item">⌨ 快捷键</button>
+              <button class="mod-nav-item active">🌐 网页与远程访问</button>
+              <button class="mod-nav-item">💾 数据与存储</button>
+              <button class="mod-nav-item">ℹ 关于</button>
+              <div class="mod-sidebar-sec">插件</div>
+              <button class="mod-nav-item">🛡 保险箱</button>
+              <button class="mod-nav-item">🔄 版本与同步</button>
+              <button class="mod-nav-item">⌘ SSH 设置</button>
+              <button class="mod-nav-item">🤖 智能体</button>
+              <button class="mod-nav-item">⚡ 自动化</button>
+            </aside>
+            <div class="mod-scroll">
+              <div class="mod-stack">
+                <div class="settings-page-head">
+                  <h1>网页与远程访问</h1>
+                  <input class="hu-input" style="max-width:240px; height:30px; font-size:12px;" placeholder="查找设置…" />
+                </div>
+
+                <div>
+                  <div class="settings-group-label">
+                    <span>监听与连接</span>
+                    <span class="hu-badge hu-badge-success" id="s2-badge"><span class="dot"></span>运行中</span>
+                  </div>
+                  <div class="hu-card">
+                    <div class="settings-row">
+                      <div>
+                        <div class="settings-row-t">网页与远程访问</div>
+                        <div class="settings-row-d">允许通过局域网或已配置的 HTTPS 域名访问当前资料库。</div>
+                      </div>
+                      <button class="hu-switch" id="s2-enabled" role="switch" aria-checked="true" aria-label="允许浏览器访问"></button>
+                    </div>
+                    <div class="settings-row">
+                      <div>
+                        <div class="settings-row-t">服务运行方式</div>
+                        <div class="settings-row-d">桌面退出时对外服务一并停止。</div>
+                      </div>
+                      <span class="hu-badge">临时</span>
+                    </div>
+
+                    <!-- FIXED S2: Flat 3-column adaptive row, NO "高级选项" disclosure, LAN selectable -->
+                    <div class="host-form-area" id="s2-form-wrap">
+                      <div class="host-grid">
+                        <div class="hu-field">
+                          <label for="s2-bind">监听地址</label>
+                          <select id="s2-bind" class="hu-select">
+                            <option value="127.0.0.1">仅本机 (127.0.0.1)</option>
+                            <option value="0.0.0.0" selected>局域网 · 所有网卡 (0.0.0.0)</option>
+                            <option value="192.168.1.24">WLAN · 192.168.1.24</option>
+                            <option value="10.0.0.18">以太网 · 10.0.0.18</option>
+                            <option value="custom">自定义 IP 地址…</option>
+                          </select>
+                        </div>
+                        <div class="hu-field">
+                          <label for="s2-port">端口（0 自动）</label>
+                          <input id="s2-port" class="hu-input tabular" type="number" min="0" max="65535" value="2580" />
+                        </div>
+                        <div class="hu-field host-origin-field">
+                          <label for="s2-origin">外部访问域名（HTTPS，可选）</label>
+                          <input id="s2-origin" class="hu-input" type="url" placeholder="https://huhu.example" />
+                        </div>
+                      </div>
+                      <div class="hu-field" id="s2-custom-row" style="display:none; margin-top:10px; max-width:260px;">
+                        <label for="s2-custom-ip">自定义 IP（IPv4 / IPv6）</label>
+                        <input id="s2-custom-ip" class="hu-input mono" placeholder="例如 :: 或 172.16.10.5" />
+                      </div>
+                      <p id="s2-err" role="alert" style="display:none; color:var(--danger-text); font-size:12px; margin:8px 0 0;"></p>
+                      <div class="host-form-foot">
+                        <span class="small muted" id="s2-hint">局域网监听开启后，同网段设备可通过下方局域网地址访问。</span>
+                        <div style="display:flex; gap:8px;">
+                          <button class="hu-btn" id="s2-cancel">取消更改</button>
+                          <button class="hu-btn hu-btn-primary" id="s2-apply">应用设置</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div id="s2-addr-list"></div>
+                  </div>
+                </div>
+
+                <!-- Real lower card from image-15.png: Access Keys -->
+                <div>
+                  <div class="settings-group-label">
+                    <span>访问密钥</span>
+                    <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="showToast('打开创建访问密钥弹窗')">+ 创建密钥</button>
+                  </div>
+                  <div class="hu-card" style="padding:14px 16px;">
+                    <div style="display:grid; grid-template-columns: 1fr 220px; gap:12px; margin-bottom:12px;">
+                      <div class="hu-field"><label>查找密钥</label><input class="hu-input" placeholder="🔍 输入名称" /></div>
+                      <div class="hu-field"><label>用途</label><select class="hu-select"><option>全部用途</option><option>网页访问密钥</option><option>外部工具访问密钥</option></select></div>
+                    </div>
+                    <div class="hu-table-box">
+                      <table class="hu-table">
+                        <thead><tr><th>名称</th><th>用途</th><th>浏览器会话</th><th>创建时间</th><th style="text-align:right;">操作</th></tr></thead>
+                        <tbody>
+                          <tr>
+                            <td><strong>123</strong> <span class="muted small" style="margin-left:6px;">核对指纹</span></td>
+                            <td><span class="hu-badge">网页访问密钥</span></td>
+                            <td class="tabular">1</td>
+                            <td class="tabular muted">2026年12月24日 11:28</td>
+                            <td style="text-align:right;"><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" onclick="showToast('撤销确认对话框')">撤销</button></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
+
+          <!-- ==================== VIEW 3: MCP MANAGEMENT (S3, 1:1 with image-16.png) ==================== -->
+          <section class="mod-view" id="mod-mcp">
+            <div class="mod-scroll">
+              <div class="mod-stack">
+                <h1 style="font-size:var(--fs-page); font-weight:600; margin:0;">HUHU MCP 服务</h1>
+
+                <!-- Real upper card 1: Built-in tools list -->
+                <div class="hu-card">
+                  <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.addFile</span><span class="hu-badge">notes</span><span class="muted">添加档案附件。</span><button class="hu-switch" role="switch" aria-checked="false" onclick="toggleSw(this)"></button></div>
+                  <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.create</span><span class="hu-badge">notes</span><span class="muted">创建档案。</span><button class="hu-switch" role="switch" aria-checked="false" onclick="toggleSw(this)"></button></div>
+                  <div class="mcp-tool-row"><span></span><span class="mono muted">archives.createFile</span><span class="hu-badge">notes</span><span class="muted">在指定档案及其子目录内新建一个空文件，不能覆盖已有条目。</span><span class="small muted">不可开放</span></div>
+                  <div class="mcp-tool-row"><input type="checkbox" /><span class="mono">archives.list</span><span class="hu-badge">notes</span><span class="muted">列出档案。</span><button class="hu-switch" role="switch" aria-checked="true" onclick="toggleSw(this)"></button></div>
+                </div>
+
+                <!-- Real upper card 2: SSH Host Authorization -->
+                <div class="hu-card">
+                  <div class="hu-card-head">
+                    <div>
+                      <h2 class="hu-card-title">允许外部工具访问的 SSH 主机</h2>
+                      <p class="hu-card-sub">勾选后允许受限外部主体连接所选主机。</p>
+                    </div>
+                    <span class="hu-badge" id="s3-ssh-count">已授权 0 台</span>
+                  </div>
+                  <div style="padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                    <label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">
+                      <input type="checkbox" id="s3-ssh-check" />
+                      <span class="mono">172.16.105.8 · root@172.16.105.8:22</span>
+                    </label>
+                    <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-ssh-save" disabled>保存主机授权</button>
+                  </div>
+                </div>
+
+                <!-- REDESIGNED S3 BLOCK 1: Vault SSH Config Management -->
+                <div class="hu-card">
+                  <div class="hu-card-head">
+                    <div>
+                      <h2 class="hu-card-title">Vault SSH 配置管理权</h2>
+                      <p class="hu-card-sub">可创建 SSH 主机并修改端点和路由。工具开放、任务委派、主机信任和设备权限仍适用。</p>
+                    </div>
+                    <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-grant-btn">授予管理权</button>
+                  </div>
+                  <div style="padding:14px 16px;">
+                    <div id="s3-grants-area"></div>
+                    <div id="s3-undo-area"></div>
+                    <div class="mcp-subsec">
+                      <h3 class="mcp-subsec-title">各主体的实际权限</h3>
+                      <div class="hu-table-box" role="region" aria-label="各主体的实际权限" tabindex="0">
+                        <table class="hu-table">
+                          <thead><tr><th style="width:24%;">主体</th><th style="width:38%;">使用的主机</th><th style="width:38%;">配置管理</th></tr></thead>
+                          <tbody id="s3-perm-body"></tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- REDESIGNED S3 BLOCK 2: External MCP Services -->
+                <div class="hu-card">
+                  <div class="hu-card-head">
+                    <div>
+                      <h2 class="hu-card-title">外部 MCP 服务</h2>
+                      <p class="hu-card-sub">接入外部 MCP 工具源，统一查看传输地址、连接状态与认证。</p>
+                    </div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button class="hu-btn hu-btn-primary hu-btn-sm" id="s3-ext-add">+ 添加服务</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('打开导入 JSON 弹窗')">导入 JSON</button>
+                      <button class="hu-btn hu-btn-sm" onclick="showToast('已脱敏导出外部 MCP 配置')">脱敏导出</button>
+                    </div>
+                  </div>
+                  <div class="hu-table-box" style="border:0; border-radius:0;" role="region" aria-label="外部 MCP 服务列表" tabindex="0">
+                    <table class="hu-table">
+                      <thead><tr><th>服务</th><th>传输与地址</th><th>连接状态</th><th>认证</th><th style="text-align:right;">操作</th></tr></thead>
+                      <tbody id="s3-ext-body"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- REDESIGNED S3 BLOCK 3: Security Policy Callout -->
+                <div class="mcp-callout">
+                  <span class="hu-badge hu-badge-accent">🛡 安全策略</span>
+                  <span>发现工具与调用都会检查模块状态和工具开放设置。任务派遣需要单独授权，执行回执由所属模块签收。</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ==================== VIEW 4: LEDGER OVERVIEW (S6, 1:1 with image-19.png) ==================== -->
+          <section class="mod-view" id="mod-ledger">
+            <aside class="mod-sidebar">
+              <div class="mod-sidebar-title">账本</div>
+              <button class="mod-nav-item active">⊞ 总览</button>
+              <button class="mod-nav-item">☰ 流水</button>
+              <button class="mod-nav-item">💳 账户</button>
+              <button class="mod-nav-item">◎ 预算</button>
+              <button class="mod-nav-item">🔁 固定收支与贷款</button>
+              <button class="mod-nav-item">📅 日历</button>
+              <button class="mod-nav-item">📊 报表</button>
+              <button class="mod-nav-item">⚙ 账本设置</button>
+              <button class="mod-nav-item">⬇ 导入与恢复</button>
+            </aside>
+            <div class="mod-scroll">
+              <div class="mod-stack">
+                <div class="ledger-top-bar">
+                  <select class="hu-select" style="width:190px; height:30px; font-size:12.5px;"><option>📖 个人账户</option><option>🏠 家庭账本</option></select>
+                  <div style="display:flex; gap:8px;">
+                    <button class="hu-btn hu-btn-sm" onclick="showToast('打开新增账户弹窗')">新增账户</button>
+                    <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="showToast('打开记一笔弹窗')">+ 记一笔</button>
+                  </div>
+                </div>
+                <div class="ledger-period-row">
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:14px;">总览</strong>
+                    <button class="hu-icon-btn">‹</button>
+                    <strong class="tabular">2026-12</strong>
+                    <button class="hu-icon-btn">›</button>
+                    <span class="small muted">本月 · 12/01 至 12/24 · 1 笔流水</span>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="hu-btn hu-btn-sm" onclick="showToast('打开本月财务笔记')">财务笔记</button>
+                    <button class="hu-btn hu-btn-sm" onclick="showToast('调整总览卡片顺序')">调整总览卡片</button>
+                  </div>
+                </div>
+
+                <!-- Real card 1: Recent Transactions -->
+                <div class="hu-card">
+                  <div class="hu-card-head">
+                    <h2 class="hu-card-title">最近流水</h2>
+                    <button class="hu-btn hu-btn-ghost hu-btn-sm">全部流水</button>
+                  </div>
+                  <div class="ledger-tx-row">
+                    <div style="display:flex; align-items:center; gap:14px;">
+                      <span class="small muted tabular">12/24</span>
+                      <div><div style="font-weight:500;">11月公司饭堂</div><div class="small muted">微信支付宝</div></div>
+                    </div>
+                    <strong class="tabular" style="color:var(--danger-text);">CNY -162.00</strong>
+                  </div>
+                </div>
+
+                <!-- Real card 2: Category Spending -->
+                <div class="hu-card">
+                  <div class="hu-card-head"><h2 class="hu-card-title">本月支出分类 · CNY</h2></div>
+                  <div class="ledger-tx-row">
+                    <span>未分类</span>
+                    <div style="display:flex; align-items:center; gap:20px;">
+                      <span class="small muted">1 笔</span>
+                      <strong class="tabular">CNY 162.00</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- REDESIGNED S6 CARD: 6-Month BI Trend -->
+                <div class="hu-card">
+                  <div class="hu-card-head">
+                    <div>
+                      <h2 class="hu-card-title">近六个月收支趋势 · CNY</h2>
+                      <p class="hu-card-sub">2026-07 至 2026-12 · 点击柱条或数值可下钻查看对应月份流水</p>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap;">
+                      <button class="hu-btn hu-btn-sm seg-active" id="s6-btn-single">单月数据(原截图)</button>
+                      <button class="hu-btn hu-btn-sm" id="s6-btn-multi">多月数据</button>
+                      <button class="hu-btn hu-btn-sm" id="s6-btn-empty">无收支</button>
+                      <button class="hu-btn hu-btn-ghost hu-btn-sm" onclick="showToast('跳转报表页')">查看报表</button>
+                    </div>
+                  </div>
+                  <div style="padding:14px 16px;" id="s6-body"></div>
+                </div>
+
+                <!-- Real bottom 2 cards -->
+                <div class="ledger-bottom-2">
+                  <div class="hu-card">
+                    <div class="hu-card-head"><h2 class="hu-card-title">当月预算</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看本月预算</button></div>
+                    <div style="padding:14px 16px;" class="muted small">本月暂无预算。</div>
+                  </div>
+                  <div class="hu-card">
+                    <div class="hu-card-head"><h2 class="hu-card-title">固定收支下一期</h2><button class="hu-btn hu-btn-ghost hu-btn-sm">查看固定收支</button></div>
+                    <div style="padding:14px 16px;" class="muted small">暂无已排定的下一期。</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
-    </section>
-  </main>
+
+      <!-- 4. Bottom Status Bar (28px) -->
+      <footer class="shell-status-bar">
+        <div class="status-left">
+          <span><span class="status-dot"></span> 引擎就绪</span>
+        </div>
+        <div class="status-right">
+          <span>10 个插件</span>
+          <span>MCP 已关闭</span>
+          <span>⌘ 命令面板</span>
+          <span>⌨</span>
+        </div>
+      </footer>
+    </div>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  // ===== Utilities =====
   const toastEl = document.getElementById("toast");
   let toastTimer = null;
   function showToast(msg) {
@@ -738,245 +1207,452 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
   }
-
-  // Tab switch & global controls
-  document.querySelectorAll(".proto-tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".proto-tab").forEach((b) => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
-      document.querySelectorAll(".panel-view").forEach((p) => p.classList.remove("active"));
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-      document.getElementById("view-" + btn.dataset.tab).classList.add("active");
-    });
-  });
-  const stage = document.getElementById("stage");
-  document.getElementById("toggle-width").addEventListener("click", (e) => {
-    const narrow = stage.classList.toggle("narrow");
-    e.target.textContent = narrow ? "恢复宽屏" : "窄屏预览";
-  });
-  document.getElementById("toggle-theme").addEventListener("click", (e) => {
-    const html = document.documentElement;
-    const dark = html.dataset.mode === "light";
-    html.dataset.mode = dark ? "dark" : "light";
-    e.target.textContent = dark ? "切换浅色" : "切换深色";
-  });
-  document.getElementById("toggle-motion").addEventListener("click", (e) => {
-    const html = document.documentElement;
-    const reduced = html.dataset.motion === "normal";
-    html.dataset.motion = reduced ? "reduced" : "normal";
-    e.target.textContent = reduced ? "降动效: 开" : "降动效: 关";
-  });
-
-  // ===== S1 =====
-  const s1Fixed = document.getElementById("s1-fixed");
-  const s1Broken = document.getElementById("s1-broken");
-  const s1BugBar = document.getElementById("s1-bug-bar");
-  const s1InlineTools = document.getElementById("s1-inline-tools");
-  const s1DocTabs = document.getElementById("s1-doc-tabs");
-  s1Fixed.addEventListener("click", () => {
-    s1Fixed.classList.add("active-seg"); s1Broken.classList.remove("active-seg");
-    s1BugBar.style.display = "none"; s1InlineTools.style.display = "flex";
-  });
-  s1Broken.addEventListener("click", () => {
-    s1Broken.classList.add("active-seg"); s1Fixed.classList.remove("active-seg");
-    s1BugBar.style.display = "flex"; s1InlineTools.style.display = "none";
-  });
-  document.getElementById("s1-toggle-rows").addEventListener("click", () => {
-    const isSingle = s1DocTabs.classList.toggle("single");
-    showToast(isSingle ? "切换为单行文档标签（顶栏不变）" : "切换为多行文档标签（仅文档标签折行，顶栏不变）");
-  });
-
-  // ===== S2 =====
-  const s2State = { enabled: true, bind: "0.0.0.0", port: "2580", origin: "" };
-  const s2Enabled = document.getElementById("s2-enabled");
-  const s2Preset = document.getElementById("s2-bind-preset");
-  const s2Port = document.getElementById("s2-port");
-  const s2Origin = document.getElementById("s2-origin");
-  const s2CustomWrap = document.getElementById("s2-custom-wrap");
-  const s2CustomIp = document.getElementById("s2-custom-ip");
-  const s2Err = document.getElementById("s2-error");
-  const s2Hint = document.getElementById("s2-hint");
-  const s2Badge = document.getElementById("s2-status-badge");
-  const s2Addrs = document.getElementById("s2-addresses");
-
+  window.toggleSw = (el) => {
+    const next = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(next));
+  };
   window.copyWithCheck = (btn, text) => {
-    const prev = btn.dataset.orig || btn.textContent;
-    btn.dataset.orig = prev;
+    const orig = btn.dataset.orig || btn.textContent;
+    btn.dataset.orig = orig;
     btn.textContent = "✓ 已复制";
     showToast("已复制：" + text);
     clearTimeout(btn._t);
-    btn._t = setTimeout(() => { btn.textContent = prev; }, 1100);
+    btn._t = setTimeout(() => { btn.textContent = orig; }, 1100);
   };
-  function renderS2() {
-    if (!s2State.enabled) {
-      s2Badge.className = "badge";
-      s2Badge.innerHTML = '<span class="dot"></span>已停止';
-      s2Addrs.innerHTML = '<div class="addr-row"><span class="page-desc" style="margin:0;">网页与远程访问已停止。</span></div>';
+
+  // ===== Global Shell & Scene Routing =====
+  const moduleArea = document.getElementById("shell-module-area");
+  let activeMod = "notes";
+  function activateModule(mod) {
+    activeMod = mod;
+    document.querySelectorAll(".mod-view").forEach((el) => el.classList.toggle("active", el.id === "mod-" + mod));
+    document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => {
+      el.classList.toggle("active", el.dataset.mod === mod);
+    });
+  }
+  document.querySelectorAll(".rail-btn[data-mod], .ws-tab[data-mod]").forEach((el) => {
+    el.addEventListener("click", () => activateModule(el.dataset.mod));
+  });
+
+  // Theme toggle (sun/moon button inside the real shell!)
+  const themeBtn = document.getElementById("btn-theme");
+  themeBtn.addEventListener("click", () => {
+    const html = document.documentElement;
+    const toDark = html.dataset.mode === "light";
+    html.dataset.mode = toDark ? "dark" : "light";
+    themeBtn.textContent = toDark ? "🌙" : "☀";
+    showToast(toDark ? "已切换为 Claude 深色主题" : "已切换为 Claude 浅色主题");
+  });
+
+  // Viewport & Motion controls
+  const vpHost = document.getElementById("viewport-host");
+  const vpStates = ["desktop", "narrow", "phone"];
+  const vpLabels = { desktop: "视口: 桌面宽屏", narrow: "视口: 平板窄屏", phone: "视口: 手机窄屏" };
+  let vpIdx = 0;
+  document.getElementById("ctl-viewport").addEventListener("click", (e) => {
+    vpIdx = (vpIdx + 1) % vpStates.length;
+    const mode = vpStates[vpIdx];
+    vpHost.classList.toggle("narrow", mode === "narrow");
+    vpHost.classList.toggle("phone", mode === "phone");
+    e.target.textContent = vpLabels[mode];
+  });
+  document.getElementById("ctl-motion").addEventListener("click", (e) => {
+    const html = document.documentElement;
+    const r = html.dataset.motion === "normal";
+    html.dataset.motion = r ? "reduced" : "normal";
+    e.target.textContent = r ? "降动效: 开" : "降动效: 关";
+  });
+
+  // S1 Bug toggle & multi/single tab toggle
+  let s1BugMode = false;
+  let notesMultiRow = true;
+  document.getElementById("ctl-bug-s1").addEventListener("click", (e) => {
+    s1BugMode = !s1BugMode;
+    if (s1BugMode) moduleArea.removeAttribute("data-inline-status");
+    else moduleArea.setAttribute("data-inline-status", "true");
+    e.target.textContent = s1BugMode ? "S1 缺陷对照: 开(原空白行)" : "S1 缺陷对照: 关";
+    activateModule("notes");
+  });
+  document.getElementById("btn-tablayout").addEventListener("click", (e) => {
+    notesMultiRow = !notesMultiRow;
+    document.getElementById("notes-doctabs").classList.toggle("single", !notesMultiRow);
+    e.target.classList.toggle("active", notesMultiRow);
+    showToast(notesMultiRow ? "已开启多行文档标签（主顶栏与右侧按钮位置保持不变）" : "已切换单行文档标签");
+  });
+
+  // Top strip quick scenario jump
+  document.querySelectorAll(".proto-jump").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".proto-jump").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const sc = btn.dataset.scene;
+      if (sc === "s1") {
+        activateModule("notes");
+        notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md";
+        notesMultiRow = true; document.getElementById("notes-doctabs").classList.remove("single");
+        renderNotes();
+      } else if (sc === "s2") {
+        activateModule("settings");
+      } else if (sc === "s3") {
+        activateModule("mcp");
+      } else if (sc === "s5") {
+        activateModule("notes");
+        notesMode = "note"; activeNoteId = "2026-12-23-ISSUE.md";
+        s5ShowAdd = true; renderNotes();
+        setTimeout(() => document.getElementById("s5-add-name")?.focus(), 40);
+      } else if (sc === "s6") {
+        activateModule("ledger");
+      } else if (sc === "s7") {
+        activateModule("notes");
+        notesMode = "attachment"; activeAttIdx = 0; renderNotes();
+      }
+    });
+  });
+
+  // ===== MODULE A: NOTES LOGIC (S1 + S5 + S7) =====
+  const docTabs = [
+    "2026-11-09-ISSUE", "2026-12-23-ISSUE", "2026-11-18-ISSUE2",
+    "2026-11-13-ISSUE3", "2026-12-22-ISSUE01", "2026-11-12-任务和自动化…"
+  ];
+  const attachments = [
+    { name: "20261225_2026-12-23-ISSUE_01.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png", size: "221 KB", refs: ["10_项目/huhu/2026-12-23-ISSUE.md"] },
+    { name: "20261225_2026-12-23-ISSUE_02.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_02.png", size: "271 KB", refs: ["10_项目/huhu/2026-12-23-ISSUE.md", "10_项目/huhu/00_目录-huhu.md"] },
+    { name: "image-13.png", path: "10_项目/huhu/attachments/image-13.png", size: "423 KB", refs: [] },
+  ];
+  let attSeq = 2;
+  let notesMode = "note"; // "note" | "attachment"
+  let activeNoteId = "2026-12-23-ISSUE.md";
+  let activeAttIdx = 0;
+  let noteProps = [{ type: "T", name: "状态", val: "未完成" }];
+  let s5ShowAdd = true;
+  let s5BugDemo = false;
+  let aiCopyPreview = null;
+
+  function renderNotes() {
+    // 1. Document tabs
+    document.getElementById("notes-doctabs").innerHTML = docTabs.map((t) => {
+      const isAct = notesMode === "note" && activeNoteId.startsWith(t.slice(0, 12));
+      return `<button class="doc-tab ${isAct ? "active" : ""}" onclick="openNote('${t}.md')">📄 ${t} <span style="opacity:.5;">×</span></button>`;
+    }).join("");
+
+    // 2. Explorer tree
+    document.getElementById("notes-tree").innerHTML = `
+      <div class="tree-row"><span>▸</span><span>📁</span><span class="tree-name">00_收件箱</span><span class="tree-count">1</span></div>
+      <div class="tree-row"><span>▾</span><span>📁</span><span class="tree-name">10_项目</span><span class="tree-count">2371</span></div>
+      <div class="tree-row" style="padding-left:18px;"><span>▾</span><span>📁</span><span class="tree-name">huhu</span><span class="tree-count">22</span></div>
+      <div class="tree-row att-folder" style="padding-left:32px;"><span>▾</span><span>📁</span><span class="tree-name">attachments</span><span class="tree-count">${attachments.length}</span></div>
+      ${attachments.map((a, i) => `
+        <div class="tree-row ${notesMode === "attachment" && activeAttIdx === i ? "selected" : ""}" style="padding-left:46px;" onclick="openAtt(${i})" title="${a.name}">
+          <span>🖼</span><span class="tree-name mono" style="font-size:11px;">${a.name}</span><span class="tree-count">${a.refs.length}</span>
+        </div>
+      `).join("")}
+      <div class="tree-row" style="padding-left:32px;" onclick="openNote('00_目录-huhu.md')"><span>📄</span><span class="tree-name">00_目录-huhu</span></div>
+      <div class="tree-row ${notesMode === "note" && activeNoteId === "2026-12-23-ISSUE.md" ? "selected" : ""}" style="padding-left:32px;" onclick="openNote('2026-12-23-ISSUE.md')"><span>📄</span><span class="tree-name">2026-12-23-ISSUE</span></div>
+      <div class="tree-row ${notesMode === "note" && activeNoteId.startsWith("未命名笔记") ? "selected" : ""}" style="padding-left:32px; ${activeNoteId.startsWith("未命名笔记") ? "" : "display:none;"}" onclick="openNote('${activeNoteId}')"><span>📄</span><span class="tree-name">${activeNoteId.replace(/\.md$/,"")}</span></div>
+      <div class="tree-row" style="padding-left:18px;"><span>▸</span><span>📁</span><span class="tree-name">交付管理平台</span><span class="tree-count">1377</span></div>
+      <div class="tree-row" style="padding-left:18px;"><span>▸</span><span>📁</span><span class="tree-name">产权登记平台</span><span class="tree-count">670</span></div>
+    `;
+
+    // 3. Surface
+    const surface = document.getElementById("notes-surface");
+    if (notesMode === "attachment") {
+      const a = attachments[activeAttIdx];
+      document.getElementById("notes-crumb").textContent = a.path;
+      surface.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+          <div>
+            <h1 style="font-size:16px; font-weight:600; margin:0;" class="mono">${a.name}</h1>
+            <div class="small muted">${a.path} · ${a.size}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">模拟粘贴新截图</button>
+            <button class="hu-btn hu-btn-sm" onclick="openNote('2026-12-23-ISSUE.md')">返回笔记</button>
+          </div>
+        </div>
+        <div class="att-preview-hero">
+          <div style="font-size:28px;">🖼</div>
+          <div class="mono">${a.name}</div>
+          <div class="small muted">附件预览区（历史旧附件保持原名，新粘贴自动按 YYYYMMDD_&lt;source_name&gt;_01.ext 命名）</div>
+        </div>
+        <div class="hu-card">
+          <div class="hu-card-head">
+            <div>
+              <h2 class="hu-card-title">反向引用 · 引用此附件的笔记</h2>
+              <p class="hu-card-sub">自动索引 Markdown、HTML &lt;img&gt; 与 Wiki 嵌入引用。</p>
+            </div>
+            <span class="hu-badge ${a.refs.length ? "hu-badge-accent" : ""}">被 ${a.refs.length} 篇笔记引用</span>
+          </div>
+          ${a.refs.length
+            ? a.refs.map((r) => `
+                <div class="ref-row">
+                  <div>
+                    <div style="font-weight:500;">${r.split("/").pop().replace(/\.md$/, "")}</div>
+                    <div class="mono muted" style="font-size:11px;">${r}</div>
+                  </div>
+                  <button class="hu-btn hu-btn-sm" onclick="openNote('${r.split("/").pop()}')">打开笔记 →</button>
+                </div>
+              `).join("")
+            : `<div style="padding:16px;"><div class="mcp-empty-box"><span>暂无笔记引用此附件（历史孤立附件，可安心评估清理）。</span><span class="hu-badge">0 引用</span></div></div>`}
+        </div>
+      `;
       return;
     }
-    s2Badge.className = "badge badge-success";
-    s2Badge.innerHTML = '<span class="dot"></span>运行中';
-    const port = s2State.port === "0" || !s2State.port ? "2580" : s2State.port;
-    const rows = [
-      { label: "本机地址", url: `http://127.0.0.1:${port}` },
-      ...(s2State.bind === "0.0.0.0"
-        ? [{ label: "局域网 (WLAN)", url: `http://192.168.1.24:${port}` }, { label: "局域网 (以太网)", url: `http://10.0.0.18:${port}` }]
-        : s2State.bind !== "127.0.0.1"
-          ? [{ label: "监听地址", url: `http://${s2State.bind}:${port}` }]
-          : []),
-      ...(s2State.origin ? [{ label: "外部访问域名", url: s2State.origin }] : []),
-      { label: "本机 MCP 地址", url: `http://127.0.0.1:${port}/mcp` },
-    ];
-    s2Addrs.innerHTML = rows.map((r) => `
-      <div class="addr-row">
-        <div class="addr-left">
-          <span class="addr-label">${r.label}</span>
-          <code class="mono addr-url" title="${r.url}">${r.url}</code>
+
+    document.getElementById("notes-crumb").textContent = `10_项目/huhu > ${activeNoteId}`;
+    surface.innerHTML = `
+      <div class="ok-prop-panel">
+        <div class="ok-prop-head">
+          <span class="ok-prop-title">▾ 笔记属性 <span class="hu-badge">${noteProps.length}</span></span>
+          <div style="display:flex; gap:6px;">
+            <button class="hu-btn hu-btn-sm ${!s5BugDemo ? "seg-active" : ""}" onclick="setS5Bug(false)">修复后自适应</button>
+            <button class="hu-btn hu-btn-sm ${s5BugDemo ? "seg-active" : ""}" onclick="setS5Bug(true)">对比原重叠缺陷</button>
+          </div>
         </div>
-        <button class="btn btn-sm" onclick="copyWithCheck(this, '${r.url}')">复制</button>
+        ${noteProps.map((p, i) => `
+          <div class="ok-prop-row">
+            <span class="ok-prop-icon">${p.type}</span>
+            <span class="ok-prop-key">${p.name}</span>
+            <input class="ok-prop-val-input" value="${p.val}" oninput="noteProps[${i}].val=this.value" />
+            <button class="hu-icon-btn" title="删除属性" onclick="delNoteProp(${i})">🗑</button>
+          </div>
+        `).join("")}
+        ${s5ShowAdd ? `
+          <div class="ok-add-row-wrap ${s5BugDemo ? "bug-demo" : ""}">
+            <div class="ok-add-row">
+              <select class="ok-add-type" id="s5-add-type" aria-label="属性类型">
+                <option value="T">T</option><option value="☰">☰</option><option value="📅">📅</option>
+              </select>
+              <input class="ok-add-name" id="s5-add-name" placeholder="属性名" />
+              <input class="ok-add-val" id="s5-add-val" placeholder="空" />
+              <div class="ok-add-actions">
+                <button class="hu-btn hu-btn-primary hu-btn-sm" onclick="commitNoteProp()">添加</button>
+                <button class="hu-icon-btn" title="取消" onclick="toggleAddProp(false)">✕</button>
+              </div>
+            </div>
+          </div>
+        ` : `<button class="hu-btn hu-btn-ghost hu-btn-sm" style="margin-top:4px;" onclick="toggleAddProp(true)">+ 添加笔记属性</button>`}
+      </div>
+
+      <h1 class="note-doc-h1">${activeNoteId.replace(/\.md$/, "")}</h1>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(false)">📋 模拟粘贴新截图（自动按规则命名）</button>
+        <button class="hu-btn hu-btn-sm" onclick="pasteScreenshot(true)">♻ 模拟粘贴相同截图（同内容去重）</button>
+      </div>
+      ${attachments.filter((a) => a.refs.some((r) => r.endsWith(activeNoteId))).map((a) => `
+        <div class="note-img-chip">
+          <div>
+            <strong>🖼 ${a.name}</strong>
+            <div class="mono muted" style="font-size:11px;">attachments/${a.name}</div>
+          </div>
+          <button class="hu-btn hu-btn-sm" onclick="openAtt(${attachments.indexOf(a)})">查看反向引用 (${a.refs.length})</button>
+        </div>
+      `).join("")}
+      <p class="muted" style="margin-top:12px;">输入 “/” 打开命令。点击右上角「复制给 AI ▾」可直接体验两种 AI 友好复制结果。</p>
+      ${aiCopyPreview ? `
+        <div class="ai-copy-drawer">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${aiCopyPreview.title}</strong>
+            <button class="hu-icon-btn" onclick="aiCopyPreview=null;renderNotes();">✕</button>
+          </div>
+          <pre class="ai-copy-pre">${aiCopyPreview.text}</pre>
+        </div>
+      ` : ""}
+    `;
+  }
+  window.openNote = (name) => { notesMode = "note"; activeNoteId = name; renderNotes(); };
+  window.openAtt = (i) => { notesMode = "attachment"; activeAttIdx = i; renderNotes(); };
+  window.setS5Bug = (v) => { s5BugDemo = v; s5ShowAdd = true; renderNotes(); };
+  window.toggleAddProp = (v) => { s5ShowAdd = v; renderNotes(); };
+  window.delNoteProp = (i) => { noteProps.splice(i, 1); renderNotes(); };
+  window.commitNoteProp = () => {
+    const n = document.getElementById("s5-add-name").value.trim();
+    const v = document.getElementById("s5-add-val").value.trim();
+    if (!n) return showToast("请输入属性名");
+    noteProps.push({ type: document.getElementById("s5-add-type").value, name: n, val: v || "未设置" });
+    renderNotes(); showToast(`已添加属性「${n}」`);
+  };
+  window.pasteScreenshot = (dup) => {
+    if (dup) {
+      showToast("同内容去重命中：直接复用 20261225_2026-12-23-ISSUE_01.png");
+      return;
+    }
+    attSeq += 1;
+    const stem = activeNoteId.replace(/\.md$/, "");
+    const name = `20261225_${stem}_${String(attSeq).padStart(2, "0")}.png`;
+    attachments.unshift({ name, path: `10_项目/huhu/attachments/${name}`, size: "198 KB", refs: [`10_项目/huhu/${activeNoteId}`] });
+    renderNotes();
+    showToast(`已按新规则写入附件：${name}`);
+  };
+  function createBlankNote() {
+    activeNoteId = "未命名笔记-01.md";
+    notesMode = "note";
+    noteProps = [{ type: "T", name: "状态", val: "未完成" }];
+    aiCopyPreview = null;
+    renderNotes();
+    showToast("已新建空白笔记：自动带有默认属性「状态: 未完成」");
+  }
+  document.getElementById("btn-new-note").addEventListener("click", createBlankNote);
+  document.getElementById("btn-new-note-2").addEventListener("click", createBlankNote);
+
+  // Copy for AI dropdown
+  const copyDd = document.getElementById("copy-dropdown");
+  document.getElementById("btn-copy-menu").addEventListener("click", (e) => {
+    e.stopPropagation(); copyDd.classList.toggle("open");
+  });
+  document.addEventListener("click", () => copyDd.classList.remove("open"));
+  document.getElementById("act-copy-abs").addEventListener("click", () => {
+    notesMode = "note";
+    aiCopyPreview = {
+      title: "✓ 已写入剪贴板：复制给 AI（已转换 2 个本机绝对路径）",
+      text: "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_02.png)"
+    };
+    renderNotes(); showToast("已复制给 AI（已转换 2 个本机绝对路径）");
+  });
+  document.getElementById("act-copy-rich").addEventListener("click", () => {
+    notesMode = "note";
+    aiCopyPreview = {
+      title: "✓ 已写入剪贴板：连带图片富文本（HTML + Markdown）",
+      text: '[text/html]\n<h1>2026-12-23-ISSUE</h1>\n<p><img src="data:image/png;base64,iVBORw0KGgo..." /></p>\n\n[text/plain]\n# 2026-12-23-ISSUE\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)'
+    };
+    renderNotes(); showToast("已连带 2 张图片复制为富文本");
+  });
+  document.getElementById("act-copy-raw").addEventListener("click", () => {
+    notesMode = "note";
+    aiCopyPreview = {
+      title: "✓ 已写入剪贴板：笔记原文（相对路径不变）",
+      text: "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](attachments/20261225_2026-12-23-ISSUE_01.png)"
+    };
+    renderNotes(); showToast("已复制笔记原文");
+  });
+  renderNotes();
+
+  // ===== MODULE B: SETTINGS -> HOST ACCESS (S2) =====
+  const s2 = { enabled: true, bind: "0.0.0.0", port: "2580", origin: "" };
+  const s2Sw = document.getElementById("s2-enabled");
+  const s2Bind = document.getElementById("s2-bind");
+  const s2Port = document.getElementById("s2-port");
+  const s2Origin = document.getElementById("s2-origin");
+  const s2CustomRow = document.getElementById("s2-custom-row");
+  const s2CustomIp = document.getElementById("s2-custom-ip");
+  const s2Err = document.getElementById("s2-err");
+  function renderS2() {
+    const b = document.getElementById("s2-badge");
+    const list = document.getElementById("s2-addr-list");
+    if (!s2.enabled) {
+      b.className = "hu-badge"; b.innerHTML = '<span class="dot"></span>已停止';
+      list.innerHTML = '<div class="addr-item"><span class="small muted">网页与远程访问已停止。</span></div>';
+      return;
+    }
+    b.className = "hu-badge hu-badge-success"; b.innerHTML = '<span class="dot"></span>运行中';
+    const p = s2.port === "0" || !s2.port ? "2580" : s2.port;
+    const rows = [
+      { k: "本机地址", v: `http://127.0.0.1:${p}`, copy: true },
+      ...(s2.bind === "0.0.0.0"
+        ? [{ k: "局域网 (WLAN)", v: `http://192.168.1.24:${p}`, copy: true }, { k: "局域网 (以太网)", v: `http://10.0.0.18:${p}`, copy: true }]
+        : s2.bind !== "127.0.0.1" ? [{ k: "局域网地址", v: `http://${s2.bind}:${p}`, copy: true }] : []),
+      ...(s2.origin ? [{ k: "外部访问域名", v: s2.origin, copy: true }] : []),
+      { k: "外部 MCP 地址", v: "MCP 未启用。", copy: false },
+      { k: "本机 MCP 地址", v: "仅本机可用。", copy: false },
+    ];
+    list.innerHTML = rows.map((r) => `
+      <div class="addr-item">
+        <div class="addr-meta">
+          <span class="addr-k">${r.k}</span>
+          <span class="${r.copy ? "mono" : "small"} addr-v" title="${r.v}">${r.v}</span>
+        </div>
+        ${r.copy ? `<button class="hu-btn hu-btn-sm" onclick="copyWithCheck(this, '${r.v}')">复制</button>` : ""}
       </div>
     `).join("");
   }
-  s2Enabled.addEventListener("click", () => {
-    const next = s2Enabled.getAttribute("aria-checked") !== "true";
-    s2Enabled.setAttribute("aria-checked", String(next));
-    document.getElementById("s2-form-body").style.opacity = next ? "1" : "0.52";
+  s2Sw.addEventListener("click", () => {
+    const n = s2Sw.getAttribute("aria-checked") !== "true";
+    s2Sw.setAttribute("aria-checked", String(n));
+    document.getElementById("s2-form-wrap").style.opacity = n ? "1" : "0.5";
   });
-  s2Preset.addEventListener("change", () => {
-    const v = s2Preset.value;
-    s2CustomWrap.style.display = v === "custom" ? "flex" : "none";
-    s2Hint.textContent = v === "127.0.0.1"
-      ? "仅允许本机浏览器访问，局域网其他设备无法连接。"
-      : v === "custom"
-        ? "请输入自定义 IPv4 或 IPv6 监听地址。"
-        : "局域网监听开启后，同网段设备可通过下方局域网地址访问。";
+  s2Bind.addEventListener("change", () => {
+    const v = s2Bind.value;
+    s2CustomRow.style.display = v === "custom" ? "flex" : "none";
+    document.getElementById("s2-hint").textContent = v === "127.0.0.1"
+      ? "仅允许本机浏览器访问，局域网设备无法连接。"
+      : v === "custom" ? "请输入合法的 IPv4 或 IPv6 地址。" : "局域网监听开启后，同网段设备可通过下方局域网地址访问。";
   });
   document.getElementById("s2-apply").addEventListener("click", () => {
-    s2Err.style.display = "none";
-    s2Port.removeAttribute("aria-invalid");
-    s2Origin.removeAttribute("aria-invalid");
-    const p = Number(s2Port.value);
-    if (!/^\d+$/.test(s2Port.value) || p > 65535) {
-      s2Err.textContent = "端口应为 0 到 65535 的整数。0 代表自动选择。";
-      s2Err.style.display = "block"; s2Port.setAttribute("aria-invalid", "true"); s2Port.focus(); return;
+    s2Err.style.display = "none"; s2Port.removeAttribute("aria-invalid"); s2Origin.removeAttribute("aria-invalid");
+    if (!/^\d+$/.test(s2Port.value) || Number(s2Port.value) > 65535) {
+      s2Err.textContent = "端口应为 0 到 65535 的整数。0 代表自动选择。"; s2Err.style.display = "block";
+      s2Port.setAttribute("aria-invalid", "true"); s2Port.focus(); return;
     }
-    const org = s2Origin.value.trim();
-    if (org && !/^https?:\/\/[^/\s]+$/i.test(org)) {
-      s2Err.textContent = "外部访问域名只能包含 HTTP 或 HTTPS 协议、主机和可选端口。";
-      s2Err.style.display = "block"; s2Origin.setAttribute("aria-invalid", "true"); s2Origin.focus(); return;
+    const o = s2Origin.value.trim();
+    if (o && !/^https?:\/\/[^/\s]+$/i.test(o)) {
+      s2Err.textContent = "外部访问域名只能包含 HTTP 或 HTTPS 协议、主机和可选端口。"; s2Err.style.display = "block";
+      s2Origin.setAttribute("aria-invalid", "true"); s2Origin.focus(); return;
     }
-    s2State.enabled = s2Enabled.getAttribute("aria-checked") === "true";
-    s2State.bind = s2Preset.value === "custom" ? (s2CustomIp.value.trim() || "0.0.0.0") : s2Preset.value;
-    s2State.port = s2Port.value.trim() || "0";
-    s2State.origin = org;
-    renderS2();
-    showToast("已应用网页与远程访问设置");
+    s2.enabled = s2Sw.getAttribute("aria-checked") === "true";
+    s2.bind = s2Bind.value === "custom" ? (s2CustomIp.value.trim() || "0.0.0.0") : s2Bind.value;
+    s2.port = s2Port.value.trim() || "0"; s2.origin = o;
+    renderS2(); showToast("已更新网页与远程访问设置");
   });
-  document.getElementById("s2-reset").addEventListener("click", () => {
+  document.getElementById("s2-cancel").addEventListener("click", () => {
     s2Err.style.display = "none";
-    s2Preset.value = ["127.0.0.1", "0.0.0.0", "192.168.1.24", "10.0.0.18"].includes(s2State.bind) ? s2State.bind : "custom";
-    s2Port.value = s2State.port; s2Origin.value = s2State.origin;
-    s2CustomWrap.style.display = s2Preset.value === "custom" ? "flex" : "none";
-    showToast("已取消未保存更改");
+    s2Bind.value = ["127.0.0.1", "0.0.0.0", "192.168.1.24", "10.0.0.18"].includes(s2.bind) ? s2.bind : "custom";
+    s2Port.value = s2.port; s2Origin.value = s2.origin;
+    s2CustomRow.style.display = s2Bind.value === "custom" ? "flex" : "none";
+    showToast("已恢复已保存配置");
   });
   renderS2();
 
-  // ===== S3 =====
-  let s3Granted = false;
-  let s3ShowUndo = false;
-  let s3Ext = [];
+  // ===== MODULE C: MCP MANAGEMENT (S3) =====
+  let s3Granted = false, s3Undo = false, s3HostAuth = false;
+  const s3Exts = [];
+  const s3HostChk = document.getElementById("s3-ssh-check");
+  const s3HostSave = document.getElementById("s3-ssh-save");
+  s3HostChk.addEventListener("change", () => { s3HostSave.disabled = s3HostChk.checked === s3HostAuth; });
+  s3HostSave.addEventListener("click", () => {
+    s3HostAuth = s3HostChk.checked; s3HostSave.disabled = true;
+    document.getElementById("s3-ssh-count").textContent = `已授权 ${s3HostAuth ? 1 : 0} 台`;
+    renderS3(); showToast("已保存 SSH 主机授权");
+  });
   function renderS3() {
-    const gc = document.getElementById("s3-grants-container");
-    const undo = document.getElementById("s3-undo-slot");
-    if (!s3Granted) {
-      gc.innerHTML = `<div class="empty-compact"><span>没有配置管理授权。受限主体仅能使用已选 SSH 主机。</span><span class="badge">未授权</span></div>`;
-    } else {
-      gc.innerHTML = `<div class="grant-item"><div class="grant-meta"><strong>CLI（本机）</strong><span class="badge badge-success"><span class="dot"></span>有效</span><span class="page-desc" style="margin:0;">长期有效</span></div><button class="btn btn-danger-ghost btn-sm" id="s3-revoke-btn">撤销</button></div>`;
-      document.getElementById("s3-revoke-btn").addEventListener("click", () => {
-        s3Granted = false; s3ShowUndo = true; renderS3(); showToast("已撤销 CLI（本机）的 SSH 配置管理权");
-      });
+    document.getElementById("s3-grants-area").innerHTML = s3Granted
+      ? `<div class="mcp-grant-item"><div style="display:flex; align-items:center; gap:10px;"><strong>CLI（本机）</strong><span class="hu-badge hu-badge-success"><span class="dot"></span>有效</span><span class="small muted">长期有效</span></div><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" id="s3-revoke">撤销</button></div>`
+      : `<div class="mcp-empty-box"><span>没有配置管理授权。受限主体仅能使用已选主机。</span><span class="hu-badge">未授权</span></div>`;
+    if (document.getElementById("s3-revoke")) {
+      document.getElementById("s3-revoke").addEventListener("click", () => { s3Granted = false; s3Undo = true; renderS3(); showToast("已撤销 SSH 配置管理权"); });
     }
-    undo.innerHTML = s3ShowUndo && !s3Granted
-      ? `<div class="undo-bar"><span>已撤销 CLI（本机）的 SSH 配置管理权。</span><button class="btn btn-sm" id="s3-restore-btn">恢复管理权</button></div>`
-      : "";
-    if (document.getElementById("s3-restore-btn")) {
-      document.getElementById("s3-restore-btn").addEventListener("click", () => {
-        s3Granted = true; s3ShowUndo = false; renderS3(); showToast("已恢复 CLI（本机）SSH 配置管理权");
-      });
+    document.getElementById("s3-undo-area").innerHTML = s3Undo && !s3Granted
+      ? `<div class="mcp-undo"><span>已撤销 CLI（本机）的配置管理权。</span><button class="hu-btn hu-btn-sm" id="s3-restore">恢复管理权</button></div>` : "";
+    if (document.getElementById("s3-restore")) {
+      document.getElementById("s3-restore").addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已恢复管理权"); });
     }
-    document.getElementById("s3-perm-tbody").innerHTML = `
+    document.getElementById("s3-perm-body").innerHTML = `
       <tr>
         <td><strong>CLI（本机）</strong></td>
-        <td style="color:var(--muted);">未授权主机</td>
-        <td>${s3Granted ? '<span class="badge badge-success"><span class="dot"></span>允许管理 · 有效</span>' : '<span class="badge">不可管理 · 尚未授权</span>'}</td>
+        <td class="${s3HostAuth ? "" : "muted"}">${s3HostAuth ? "172.16.105.8（1 台已授权）" : "未授权主机"}</td>
+        <td>${s3Granted ? '<span class="hu-badge hu-badge-success"><span class="dot"></span>允许管理 · 有效</span>' : '<span class="hu-badge">不可管理 · 尚未授权</span>'}</td>
       </tr>
     `;
-    const extBody = document.getElementById("s3-ext-tbody");
-    extBody.innerHTML = s3Ext.length
-      ? s3Ext.map((s, idx) => `
+    document.getElementById("s3-ext-body").innerHTML = s3Exts.length
+      ? s3Exts.map((x, i) => `
           <tr>
-            <td><strong>${s.name}</strong></td>
-            <td class="mono" style="color:var(--muted);" title="${s.url}">${s.url}</td>
-            <td><span class="badge badge-success"><span class="dot"></span>已连接</span></td>
-            <td><span class="badge">${s.auth}</span></td>
-            <td style="text-align:right;"><button class="btn btn-danger-ghost btn-sm" onclick="removeExt(${idx})">移除</button></td>
+            <td><strong>${x.name}</strong></td>
+            <td class="mono muted">${x.addr}</td>
+            <td><span class="hu-badge hu-badge-success"><span class="dot"></span>已连接</span></td>
+            <td><span class="hu-badge">${x.auth}</span></td>
+            <td style="text-align:right;"><button class="hu-btn hu-btn-danger-ghost hu-btn-sm" onclick="rmExt(${i})">移除</button></td>
           </tr>
         `).join("")
-      : `<tr><td colspan="5" style="text-align:center; padding:26px 14px; color:var(--muted);">还没有外部来源。点击右上角「添加服务」或「导入 JSON」接入。</td></tr>`;
+      : `<tr><td colspan="5" style="text-align:center; padding:26px 14px;" class="muted">还没有外部来源。点击右上角「+ 添加服务」或「导入 JSON」接入。</td></tr>`;
   }
-  window.removeExt = (i) => { s3Ext.splice(i, 1); renderS3(); showToast("已移除外部 MCP 服务"); };
-  document.getElementById("s3-grant-btn").addEventListener("click", () => { s3Granted = true; s3ShowUndo = false; renderS3(); showToast("已授予 CLI（本机）SSH 配置管理权"); });
-  document.getElementById("s3-add-ext").addEventListener("click", () => {
-    s3Ext.push({ name: `context7-${s3Ext.length + 1}`, url: "stdio · npx -y @upstash/context7-mcp", auth: "无" });
+  window.rmExt = (i) => { s3Exts.splice(i, 1); renderS3(); showToast("已移除外部 MCP 服务"); };
+  document.getElementById("s3-grant-btn").addEventListener("click", () => { s3Granted = true; s3Undo = false; renderS3(); showToast("已授予 CLI（本机）SSH 配置管理权"); });
+  document.getElementById("s3-ext-add").addEventListener("click", () => {
+    s3Exts.push({ name: `context7-${s3Exts.length + 1}`, addr: "stdio · npx -y @upstash/context7-mcp", auth: "无" });
     renderS3(); showToast("已添加外部 MCP 服务");
   });
-  document.getElementById("s3-import-ext").addEventListener("click", () => showToast("打开外部 MCP JSON 导入对话框"));
-  document.getElementById("s3-export-ext").addEventListener("click", () => showToast("已复制脱敏后的 MCP 配置 JSON"));
   renderS3();
 
-  // ===== S5 =====
-  let s5Props = [{ type: "T", name: "状态", val: "未完成" }];
-  const s5AddBox = document.getElementById("s5-add-box");
-  const s5FixedBtn = document.getElementById("s5-mode-fixed");
-  const s5BrokenBtn = document.getElementById("s5-mode-broken");
-  s5FixedBtn.addEventListener("click", () => { s5FixedBtn.classList.add("active-seg"); s5BrokenBtn.classList.remove("active-seg"); s5AddBox.classList.remove("demo-broken"); });
-  s5BrokenBtn.addEventListener("click", () => { s5BrokenBtn.classList.add("active-seg"); s5FixedBtn.classList.remove("active-seg"); s5AddBox.classList.add("demo-broken"); });
-  function renderS5() {
-    document.getElementById("s5-count").textContent = String(s5Props.length);
-    document.getElementById("s5-list").innerHTML = s5Props.map((p, idx) => `
-      <div class="prop-row">
-        <span class="prop-type">${p.type}</span>
-        <span class="prop-key">${p.name}</span>
-        <div class="prop-val">
-          <input class="input" style="height:28px; font-size:12px;" value="${p.val}" oninput="s5Props[${idx}].val=this.value" />
-        </div>
-        <button class="btn btn-ghost btn-icon" aria-label="删除属性 ${p.name}" onclick="delProp(${idx})">✕</button>
-      </div>
-    `).join("");
-  }
-  window.delProp = (i) => { s5Props.splice(i, 1); renderS5(); };
-  document.getElementById("s5-commit").addEventListener("click", () => {
-    const name = document.getElementById("s5-name").value.trim();
-    const val = document.getElementById("s5-val").value.trim();
-    if (!name) return showToast("请输入属性名");
-    const tMap = { text: "T", list: "☰", date: "📅" };
-    s5Props.push({ type: tMap[document.getElementById("s5-type").value], name, val: val || "未设置" });
-    document.getElementById("s5-name").value = ""; document.getElementById("s5-val").value = "";
-    renderS5(); showToast(`已添加属性「${name}」`);
-  });
-  document.getElementById("s5-cancel").addEventListener("click", () => {
-    s5AddBox.style.display = "none"; document.getElementById("s5-show-add").style.display = "inline-flex";
-  });
-  document.getElementById("s5-show-add").addEventListener("click", () => {
-    s5AddBox.style.display = "block"; document.getElementById("s5-show-add").style.display = "none"; document.getElementById("s5-name").focus();
-  });
-  document.getElementById("s5-new-note").addEventListener("click", () => {
-    s5Props = [{ type: "T", name: "状态", val: "未完成" }]; renderS5(); showToast("已新建空白笔记，默认自带「状态: 未完成」");
-  });
-  renderS5();
-
-  // ===== S6 =====
-  const s6Data = {
+  // ===== MODULE D: LEDGER BI TREND (S6) =====
+  const s6Sets = {
     single: [
       { m: "2026-07", inc: 0, exp: 0 }, { m: "2026-08", inc: 0, exp: 0 }, { m: "2026-09", inc: 0, exp: 0 },
       { m: "2026-10", inc: 0, exp: 0 }, { m: "2026-11", inc: 0, exp: 0 }, { m: "2026-12", inc: 0, exp: 162 },
@@ -991,163 +1667,98 @@
     ],
   };
   let s6Mode = "single";
-  const fmt = (n) => "CNY " + n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtCny = (n) => "CNY " + n.toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   function renderS6() {
-    ["single", "multi", "empty"].forEach((k) => {
-      document.getElementById("s6-mode-" + k).classList.toggle("active-seg", s6Mode === k);
-    });
-    const body = document.getElementById("s6-card-body");
-    const data = s6Data[s6Mode];
-    const sumInc = data.reduce((a, b) => a + b.inc, 0);
-    const sumExp = data.reduce((a, b) => a + b.exp, 0);
-    if (sumInc === 0 && sumExp === 0) {
-      body.innerHTML = `<div class="empty-compact"><span>近六个月暂无收入或支出记录。记一笔后此处自动呈现 BI 趋势图。</span><span class="badge">无收支</span></div>`;
+    ["single", "multi", "empty"].forEach((k) => document.getElementById("s6-btn-" + k).classList.toggle("seg-active", s6Mode === k));
+    const el = document.getElementById("s6-body");
+    const rows = s6Sets[s6Mode];
+    const sumInc = rows.reduce((a, b) => a + b.inc, 0);
+    const sumExp = rows.reduce((a, b) => a + b.exp, 0);
+    if (!sumInc && !sumExp) {
+      el.innerHTML = `<div class="mcp-empty-box"><span>近六个月暂无收入或支出记录。记一笔后此处自动呈现 BI 趋势图。</span><span class="hu-badge">无收支</span></div>`;
       return;
     }
     const net = sumInc - sumExp;
-    const maxVal = Math.max(100, ...data.flatMap((d) => [d.inc, d.exp, Math.abs(d.inc - d.exp)])) * 1.15;
-    const W = 640, H = 188, padL = 52, padR = 16, padT = 14, padB = 26;
-    const plotW = W - padL - padR, plotH = H - padT - padB;
-    const step = plotW / data.length, barW = Math.min(20, step * 0.24);
+    const maxV = Math.max(100, ...rows.flatMap((d) => [d.inc, d.exp, Math.abs(d.inc - d.exp)])) * 1.15;
+    const W = 680, H = 186, pL = 52, pR = 16, pT = 14, pB = 26, pw = W - pL - pR, ph = H - pT - pB;
+    const step = pw / rows.length, bw = Math.min(20, step * 0.24);
     const grid = [0, 0.5, 1].map((r) => {
-      const y = padT + plotH * (1 - r);
-      return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3" />
-              <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--faint)">${Math.round(maxVal * r)}</text>`;
+      const y = pT + ph * (1 - r);
+      return `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3" />
+              <text x="${pL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--faint)">${Math.round(maxV * r)}</text>`;
     }).join("");
-    const linePts = data.map((d, i) => {
-      const cx = padL + step * i + step / 2;
-      const y = padT + plotH - (Math.max(0, d.inc - d.exp) / maxVal) * plotH;
-      return `${cx},${y}`;
-    }).join(" ");
-    const bars = data.map((d, i) => {
-      const cx = padL + step * i + step / 2;
-      const hInc = (d.inc / maxVal) * plotH, hExp = (d.exp / maxVal) * plotH;
-      return `<g class="bar-group" data-idx="${i}" style="cursor:pointer;">
-        <rect x="${cx - barW - 2}" y="${padT + plotH - Math.max(2, hInc)}" width="${barW}" height="${Math.max(2, hInc)}" rx="4" fill="var(--income)" opacity="${d.inc ? 0.92 : 0.14}" />
-        <rect x="${cx + 2}" y="${padT + plotH - Math.max(2, hExp)}" width="${barW}" height="${Math.max(2, hExp)}" rx="4" fill="var(--expense)" opacity="${d.exp ? 0.92 : 0.14}" />
+    const line = rows.map((d, i) => `${pL + step * i + step / 2},${pT + ph - (Math.max(0, d.inc - d.exp) / maxV) * ph}`).join(" ");
+    const bars = rows.map((d, i) => {
+      const cx = pL + step * i + step / 2;
+      const hi = (d.inc / maxV) * ph, he = (d.exp / maxV) * ph;
+      return `<g class="s6-bar" data-idx="${i}" style="cursor:pointer;">
+        <rect x="${cx - bw - 2}" y="${pT + ph - Math.max(2, hi)}" width="${bw}" height="${Math.max(2, hi)}" rx="4" fill="var(--success-text)" opacity="${d.inc ? 0.9 : 0.14}" />
+        <rect x="${cx + 2}" y="${pT + ph - Math.max(2, he)}" width="${bw}" height="${Math.max(2, he)}" rx="4" fill="var(--danger-text)" opacity="${d.exp ? 0.9 : 0.14}" />
         <text x="${cx}" y="${H - 7}" text-anchor="middle" font-size="11" fill="var(--muted)">${d.m}</text>
       </g>`;
     }).join("");
-    body.innerHTML = `
-      <div class="kpi-strip">
-        <div class="kpi-card"><div class="kpi-label">近六个月总收入</div><div class="kpi-val income">${fmt(sumInc)}</div></div>
-        <div class="kpi-card"><div class="kpi-label">近六个月总支出</div><div class="kpi-val expense">${fmt(sumExp)}</div></div>
-        <div class="kpi-card"><div class="kpi-label">期间净结余</div><div class="kpi-val" style="color:${net > 0 ? 'var(--income)' : net < 0 ? 'var(--expense)' : 'var(--text)'}">${net < 0 ? "-" : ""}${fmt(Math.abs(net))}</div></div>
+    el.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-box"><div class="kpi-k">近六个月总收入</div><div class="kpi-v" style="color:var(--success-text)">${fmtCny(sumInc)}</div></div>
+        <div class="kpi-box"><div class="kpi-k">近六个月总支出</div><div class="kpi-v" style="color:var(--danger-text)">${fmtCny(sumExp)}</div></div>
+        <div class="kpi-box"><div class="kpi-k">期间净结余</div><div class="kpi-v" style="color:${net > 0 ? "var(--success-text)" : net < 0 ? "var(--danger-text)" : "var(--text)"}">${net < 0 ? "-" : ""}${fmtCny(Math.abs(net))}</div></div>
       </div>
-      <div class="chart-wrap">
-        <div class="chart-legend">
-          <span class="legend-item"><span class="legend-swatch" style="background:var(--income)"></span>收入</span>
-          <span class="legend-item"><span class="legend-swatch" style="background:var(--expense)"></span>支出</span>
-          ${s6Mode === "multi" ? '<span class="legend-item"><span class="legend-line"></span>净结余</span>' : ""}
+      <div class="chart-surface">
+        <div style="display:flex; justify-content:flex-end; gap:14px; font-size:11px; color:var(--muted); margin-bottom:4px;">
+          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--success-text);"></span>收入</span>
+          <span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:9px;height:9px;border-radius:3px;background:var(--danger-text);"></span>支出</span>
+          ${s6Mode === "multi" ? '<span style="display:inline-flex; align-items:center; gap:5px;"><span style="width:14px;border-top:2px dashed var(--accent);"></span>净结余</span>' : ""}
         </div>
-        <div id="s6-chart"><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${bars}${s6Mode === "multi" ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3" points="${linePts}" />` : ""}</svg></div>
-        <div class="chart-tooltip" id="s6-tooltip"></div>
+        <div id="s6-svg-wrap"><svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${grid}${bars}${s6Mode === "multi" ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 3" points="${line}" />` : ""}</svg></div>
+        <div class="chart-tip" id="s6-tip"></div>
       </div>
-      <button class="disclosure-btn" id="s6-toggle-table" aria-expanded="true">
-        <span>▾ 月度趋势数据 <span class="badge" style="margin-left:6px;">6</span></span>
-        <span style="color:var(--muted); font-size:11px;">收起明细</span>
+      <button class="bi-disclosure" id="s6-disc" aria-expanded="true">
+        <span>▾ 月度趋势数据 <span class="hu-badge" style="margin-left:6px;">6</span></span>
+        <span class="small muted">收起明细</span>
       </button>
-      <div class="table-shell" id="s6-table-wrap" style="margin-top:8px;" role="region" aria-label="月度趋势数据" tabindex="0">
+      <div class="hu-table-box" id="s6-tbl-wrap" style="margin-top:8px;" role="region" aria-label="月度趋势数据" tabindex="0">
         <table class="bi-table">
-          <thead>
-            <tr>
-              <th class="lbl" scope="col">月份</th>
-              <th class="num" scope="col">收入</th>
-              <th class="num" scope="col">支出</th>
-              <th class="num" scope="col">净结余</th>
-            </tr>
-          </thead>
+          <thead><tr><th class="lbl" scope="col">月份</th><th class="num" scope="col">收入</th><th class="num" scope="col">支出</th><th class="num" scope="col">净结余</th></tr></thead>
           <tbody>
-            ${data.map((d) => {
+            ${rows.map((d) => {
               const n = d.inc - d.exp;
               return `<tr>
                 <th class="lbl mono" scope="row">${d.m}</th>
-                <td class="num"><button class="drill-btn" onclick="showToast('下钻 ${d.m} 收入明细')">${fmt(d.inc)}</button></td>
-                <td class="num"><button class="drill-btn" onclick="showToast('下钻 ${d.m} 支出明细')">${fmt(d.exp)}</button></td>
-                <td class="num" style="color:${n > 0 ? 'var(--income)' : n < 0 ? 'var(--expense)' : 'var(--muted)'}">${n < 0 ? "-" : ""}${fmt(Math.abs(n))}</td>
+                <td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 收入明细')">${fmtCny(d.inc)}</button></td>
+                <td class="num"><button class="drill-link" onclick="showToast('下钻 ${d.m} 支出明细')">${fmtCny(d.exp)}</button></td>
+                <td class="num" style="color:${n > 0 ? "var(--success-text)" : n < 0 ? "var(--danger-text)" : "var(--muted)"}">${n < 0 ? "-" : ""}${fmtCny(Math.abs(n))}</td>
               </tr>`;
             }).join("")}
           </tbody>
         </table>
       </div>
     `;
-    const chartEl = document.getElementById("s6-chart");
-    const tip = document.getElementById("s6-tooltip");
-    chartEl.querySelectorAll(".bar-group").forEach((g) => {
-      const d = data[Number(g.dataset.idx)];
+    const svgWrap = document.getElementById("s6-svg-wrap");
+    const tip = document.getElementById("s6-tip");
+    svgWrap.querySelectorAll(".s6-bar").forEach((g) => {
+      const d = rows[Number(g.dataset.idx)];
       const n = d.inc - d.exp;
       g.addEventListener("mouseenter", (ev) => {
-        tip.innerHTML = `<strong>${d.m}</strong><div style="color:var(--income)">收入：${fmt(d.inc)}</div><div style="color:var(--expense)">支出：${fmt(d.exp)}</div><div style="color:var(--muted)">结余：${n < 0 ? "-" : ""}${fmt(Math.abs(n))}</div>`;
+        tip.innerHTML = `<strong>${d.m}</strong><div style="color:var(--success-text)">收入：${fmtCny(d.inc)}</div><div style="color:var(--danger-text)">支出：${fmtCny(d.exp)}</div><div class="muted">结余：${n < 0 ? "-" : ""}${fmtCny(Math.abs(n))}</div>`;
         tip.style.opacity = "1";
-        tip.style.left = Math.max(8, Math.min(chartEl.clientWidth - 166, ev.offsetX + 10)) + "px";
-        tip.style.top = "12px";
+        tip.style.left = Math.max(8, Math.min(svgWrap.clientWidth - 168, ev.offsetX + 10)) + "px";
+        tip.style.top = "10px";
       });
       g.addEventListener("mouseleave", () => { tip.style.opacity = "0"; });
-      g.addEventListener("click", () => showToast(`下钻打开 ${d.m} 期间收支明细`));
+      g.addEventListener("click", () => showToast(`下钻打开 ${d.m} 收支明细`));
     });
-    document.getElementById("s6-toggle-table").addEventListener("click", (e) => {
-      const wrap = document.getElementById("s6-table-wrap");
-      const open = wrap.style.display !== "none";
-      wrap.style.display = open ? "none" : "block";
+    document.getElementById("s6-disc").addEventListener("click", (e) => {
+      const w = document.getElementById("s6-tbl-wrap");
+      const open = w.style.display !== "none";
+      w.style.display = open ? "none" : "block";
       e.currentTarget.setAttribute("aria-expanded", String(!open));
       e.currentTarget.lastElementChild.textContent = open ? "展开明细" : "收起明细";
     });
   }
-  document.getElementById("s6-mode-single").addEventListener("click", () => { s6Mode = "single"; renderS6(); });
-  document.getElementById("s6-mode-multi").addEventListener("click", () => { s6Mode = "multi"; renderS6(); });
-  document.getElementById("s6-mode-empty").addEventListener("click", () => { s6Mode = "empty"; renderS6(); });
+  document.getElementById("s6-btn-single").addEventListener("click", () => { s6Mode = "single"; renderS6(); });
+  document.getElementById("s6-btn-multi").addEventListener("click", () => { s6Mode = "multi"; renderS6(); });
+  document.getElementById("s6-btn-empty").addEventListener("click", () => { s6Mode = "empty"; renderS6(); });
   renderS6();
-
-  // ===== S7 =====
-  const s7Atts = [
-    { name: "20261225_2026-12-23-ISSUE_01.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png", refs: ["10_项目/huhu/2026-12-23-ISSUE.md"] },
-    { name: "20261225_2026-12-23-ISSUE_02.png", path: "10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_02.png", refs: ["10_项目/huhu/2026-12-23-ISSUE.md", "10_项目/huhu/00_目录-huhu.md"] },
-    { name: "image-13.png", path: "10_项目/huhu/attachments/image-13.png", refs: [] },
-  ];
-  let s7Sel = 0, s7Seq = 2;
-  function renderS7() {
-    document.getElementById("s7-att-count").textContent = `共 ${s7Atts.length} 个附件（历史文件保持原名）`;
-    document.getElementById("s7-att-list").innerHTML = s7Atts.map((a, i) => `
-      <div class="att-item ${i === s7Sel ? "selected" : ""}" onclick="selectAtt(${i})">
-        <span class="mono" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${a.name}">${a.name}</span>
-        <span class="badge">${a.refs.length}</span>
-      </div>
-    `).join("");
-    const cur = s7Atts[s7Sel];
-    document.getElementById("s7-detail-title").textContent = cur.name;
-    document.getElementById("s7-detail-path").textContent = cur.path;
-    document.getElementById("s7-ref-badge").textContent = `被 ${cur.refs.length} 篇笔记引用`;
-    document.getElementById("s7-ref-body").innerHTML = cur.refs.length
-      ? cur.refs.map((r) => `<div class="ref-item"><span class="mono">${r}</span><button class="btn btn-sm" onclick="showToast('已跳转打开：${r}')">打开笔记</button></div>`).join("")
-      : `<div class="empty-compact"><span>暂无笔记引用此附件（历史孤立附件，可放心评估清理）。</span><span class="badge">0 引用</span></div>`;
-  }
-  window.selectAtt = (i) => { s7Sel = i; renderS7(); };
-  document.getElementById("s7-paste-btn").addEventListener("click", () => {
-    s7Seq += 1;
-    const name = `20261225_2026-12-23-ISSUE_${String(s7Seq).padStart(2, "0")}.png`;
-    s7Atts.unshift({ name, path: `10_项目/huhu/attachments/${name}`, refs: ["10_项目/huhu/2026-12-23-ISSUE.md"] });
-    s7Sel = 0; renderS7(); showToast(`已自动命名并保存：${name}`);
-  });
-  document.getElementById("s7-paste-dup").addEventListener("click", () => {
-    s7Sel = s7Atts.findIndex((a) => a.name.endsWith("_01.png"));
-    if (s7Sel < 0) s7Sel = 0;
-    renderS7();
-    showToast(`同内容去重命中：复用 ${s7Atts[s7Sel].name}（未新建重复文件）`);
-  });
-  const preview = document.getElementById("s7-copy-preview");
-  document.getElementById("s7-copy-raw").addEventListener("click", () => {
-    preview.textContent = "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](attachments/20261225_2026-12-23-ISSUE_01.png)";
-    showToast("已复制笔记原文（相对路径）");
-  });
-  document.getElementById("s7-copy-abs").addEventListener("click", () => {
-    preview.textContent = "---\n状态: 未完成\n---\n\n# 2026-12-23-ISSUE\n\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)";
-    showToast("已复制给 AI（已转换 1 个本地绝对路径）");
-  });
-  document.getElementById("s7-copy-rich").addEventListener("click", () => {
-    preview.textContent = "[text/html]\n<h1>2026-12-23-ISSUE</h1>\n<p><img src=\"data:image/png;base64,iVBORw0KGgo...\" alt=\"20261225_2026-12-23-ISSUE_01.png\" /></p>\n\n[text/plain]\n# 2026-12-23-ISSUE\n\n![](D:/Desktop/wta-notebooks/10_项目/huhu/attachments/20261225_2026-12-23-ISSUE_01.png)";
-    showToast("已连带 1 张图片写入富文本剪贴板");
-  });
-  renderS7();
 </script>
 </body>
 </html>
