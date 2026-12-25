@@ -336,6 +336,38 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
   expect(call.mock.calls.every(([name]) => name === "git.history")).toBe(true);
 });
 
+test("只推送仅在明确确认后调用固定预览，取消不推送，原按范围推送入口保留", async () => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "rev" });
+  const approval = {
+    id: "11111111-1111-4111-8111-111111111111",
+    revision: "rev",
+    repositoryId: "repo",
+    remote: "fixture",
+    branch: "main",
+    localBranch: "main",
+    authRevision: null,
+    head: "a".repeat(40),
+    upstream: "b".repeat(40),
+  };
+  call.mockImplementation(async (capability) =>
+    capability === "sync.pushHead.preview"
+      ? { approval, commits: [approval.head], paths: ["Notes/a.md"] }
+      : { head: approval.head, remoteHead: approval.head, pushed: true, committed: false, pulled: false },
+  );
+  await mount("sync");
+  await click("sync-push-head");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.pushHead.preview"]);
+  expect(container.querySelector('[data-testid="push-head-preview"]')?.textContent).toContain("Notes/a.md");
+  expect(container.querySelector('[data-testid="push-head-preview"]')?.textContent).toContain("未提交");
+  await click("push-head-cancel");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.pushHead.preview"]);
+  await click("sync-push-head");
+  await click("push-head-confirm");
+  expect(call).toHaveBeenLastCalledWith("sync.pushHead", { approval }, { write: true });
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toContain("远端已回读");
+  expect(container.querySelector('[data-testid="sync-push"]')?.textContent).toContain("按范围提交并推送");
+});
+
 test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引、同步或冲突写入", async () => {
   data.set("vault.info", { readOnly: true });
   data.set("notes.list", [{ path: "a.md" }]);
@@ -361,6 +393,7 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
   expect(document.activeElement).toBe(history);
   await click("versioning-nav-sync");
   await click("sync-push");
+  await click("sync-push-head");
   await click("sync-preview");
   const graph = button("打开图谱");
   await clickButton(graph);

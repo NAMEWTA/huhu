@@ -67,6 +67,100 @@ async function twoVaults(validateTasks = false) {
   return { remote, a: { root: a.root, sync: asy }, b: { root: broot, sync: bsy } };
 }
 
+test("只推送预览的已提交 HEAD，保留同一文件的部分暂存、工作副本及未跟踪项", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base\n");
+  await a.sync.run("sync");
+  const upstream = git(remote, "rev-parse", "main").trim();
+  put(a.root, "Notes/base.md", "committed\n");
+  git(a.root, "add", "--", "Notes/base.md");
+  git(a.root, "commit", "-qm", "explicit commit");
+  const head = git(a.root, "rev-parse", "HEAD").trim();
+  put(a.root, "Notes/base.md", "staged\n");
+  git(a.root, "add", "--", "Notes/base.md");
+  put(a.root, "Notes/base.md", "worktree\n");
+  put(a.root, "Notes/untracked.md", "untracked\n");
+  const index = readFileSync(path.join(a.root, ".git", "index"));
+
+  const preview = await a.sync.previewPushHead();
+  expect(preview.approval).toMatchObject({ head, upstream, branch: "main", localBranch: "main", remote });
+  expect(preview.commits).toEqual([head]);
+  expect(preview.paths).toEqual(["Notes/base.md"]);
+  expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+
+  const pushed = await a.sync.pushHead(preview.approval);
+  expect(pushed).toEqual({ head, remoteHead: head, pushed: true, pulled: false, committed: false });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(head);
+  expect(git(remote, "show", "main:Notes/base.md")).toBe("committed\n");
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(head);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+  expect(git(a.root, "show", ":Notes/base.md")).toBe("staged\n");
+  expect(readFileSync(path.join(a.root, "Notes/base.md"), "utf8")).toBe("worktree\n");
+  expect(readFileSync(path.join(a.root, "Notes/untracked.md"), "utf8")).toBe("untracked\n");
+  expect((await a.sync.previewPushHead()).commits).toEqual([]);
+});
+
+test("只推送的远端预览可用于新配置的空 bare 目标，不改变本地 Git 配置", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/first.md", "first\n");
+  git(a.root, "add", "Notes/first.md");
+  git(a.root, "commit", "-qm", "first");
+  const head = git(a.root, "rev-parse", "HEAD").trim();
+  const config = readFileSync(path.join(a.root, ".git", "config"));
+  const preview = await a.sync.previewPushHead();
+  expect(preview.approval).toMatchObject({ upstream: null, head, remote });
+  expect(preview.commits).toEqual([head]);
+  expect(preview.paths).toEqual(["Notes/first.md"]);
+  expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
+  expect(await a.sync.pushHead(preview.approval)).toMatchObject({ pushed: true, remoteHead: head });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(head);
+  expect(readFileSync(path.join(a.root, ".git", "config"))).toEqual(config);
+});
+
+test("只推送在另一设备先更新目标或本地另做提交时拒绝旧预览，不拉取或合并", async () => {
+  const { a, b, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base\n");
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+
+  put(a.root, "Notes/local.md", "local\n");
+  git(a.root, "add", "Notes/local.md");
+  git(a.root, "commit", "-qm", "local");
+  const stale = await a.sync.previewPushHead();
+  put(a.root, "Notes/later.md", "later\n");
+  git(a.root, "add", "Notes/later.md");
+  git(a.root, "commit", "-qm", "later");
+  const head = git(a.root, "rev-parse", "HEAD").trim();
+  await expect(a.sync.pushHead(stale.approval)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const preview = await a.sync.previewPushHead();
+  put(b.root, "Notes/remote.md", "other device\n");
+  await b.sync.run("sync");
+  const other = git(remote, "rev-parse", "main").trim();
+  const index = readFileSync(path.join(a.root, ".git", "index"));
+  await expect(a.sync.pushHead(preview.approval)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  await expect(a.sync.previewPushHead()).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(other);
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(head);
+  expect(readFileSync(path.join(a.root, ".git", "index"))).toEqual(index);
+  expect(existsSync(path.join(a.root, "Notes/remote.md"))).toBe(false);
+});
+
+test("只推送需要配置目标，且取消后改换同步配置要求重新预览", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base\n");
+  await a.sync.run("sync");
+  put(a.root, "Notes/local.md", "local\n");
+  git(a.root, "add", "Notes/local.md");
+  git(a.root, "commit", "-qm", "local");
+  const upstream = git(remote, "rev-parse", "main").trim();
+  const preview = await a.sync.previewPushHead();
+  a.sync.update({ remote: "" });
+  await expect(a.sync.previewPushHead()).rejects.toMatchObject({ code: "INVALID_INPUT" });
+  await expect(a.sync.pushHead(preview.approval)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(git(remote, "rev-parse", "main").trim()).toBe(upstream);
+});
+
 const taskMarkdown = (id: string, prerequisites: string[] = []) => `---
 huhu: { kind: task, id: ${id}, schema: 3 }
 title: ${id}
@@ -207,7 +301,10 @@ describe("纳入范围（ACC-VS-06）", () => {
     expect(remoteFiles).toEqual(expect.arrayContaining(["Wiki/original.md", "Wiki/new.md"]));
     for (const file of privateFiles) expect(remoteFiles, file).not.toContain(file);
     for (const prefix of [".huhu/ledger/", ".huhu/mcp/", ".huhu/local/", ".huhu/runtime/", ".huhu/cache/"])
-      expect(remoteFiles.some((file) => file.startsWith(prefix)), prefix).toBe(false);
+      expect(
+        remoteFiles.some((file) => file.startsWith(prefix)),
+        prefix,
+      ).toBe(false);
     await b.sync.run("pull");
     expect(readFileSync(path.join(b.root, "Wiki/new.md"), "utf8")).toBe("显式普通笔记");
     for (const file of privateFiles) {
