@@ -630,7 +630,9 @@ test("B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并�
     } else {
       await expect(staleReceipt).toBeVisible();
     }
-    const openApproval = page.locator("dialog[open]").filter({ has: page.locator("h2").filter({ hasText: /^确认提交$/ }) });
+    const openApproval = page
+      .locator("dialog[open]")
+      .filter({ has: page.locator("h2").filter({ hasText: /^确认提交$/ }) });
     await expect(openApproval).toHaveCount(0);
 
     await gitPage.getByRole("button", { name: "刷新变更", exact: true }).click();
