@@ -675,6 +675,10 @@ test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快�
       git(vault, "ls-files", "--stage"),
       git(vault, "--no-optional-locks", "status", "--porcelain"),
       readFileSync(path.join(vault, "uncommitted.md"), "utf8"),
+      createHash("sha256").update(readFileSync(path.join(vault, ".git", "index"))).digest("hex"),
+      ...["renamed.md", "main.md", "cover.png", "restricted.txt", ".agents/private.txt"].map((name) =>
+        createHash("sha256").update(readFileSync(path.join(vault, name))).digest("hex"),
+      ),
     ];
     const before = fingerprint();
     for (const area of ["git", "sync"] as const) {
@@ -692,6 +696,45 @@ test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快�
       await graph.getByLabel("范围").selectOption("@head");
       await graph.getByRole("button", { name: "刷新提交" }).click();
       await row(ids.head).press("Enter");
+      await expect(details).toContainText("二进制文件");
+      const compareParent = details.getByLabel("比较父提交", { exact: true });
+      await expect(compareParent).toHaveValue(ids.main);
+      await expect(file("cover.png")).toBeVisible();
+      await expect(file("renamed.md")).toBeVisible();
+      await expect(file("main.md")).not.toBeVisible();
+      // Compare the SAME merge against its second parent. Navigating to a
+      // parent's commit is a distinct action and does not prove this contract.
+      await compareParent.selectOption(ids.side);
+      await expect(compareParent).toHaveValue(ids.side);
+      await expect(row(ids.head)).toHaveAttribute("aria-pressed", "true");
+      await expect(details.getByRole("heading", { name: "合并分叉" })).toBeVisible();
+      const comparedFiles = details.getByRole("tree", { name: "变更文件", exact: true });
+      await expect(comparedFiles.getByRole("treeitem")).toHaveCount(2);
+      await expect(file("cover.png")).not.toBeVisible();
+      await expect(file("renamed.md")).not.toBeVisible();
+      await expect(file("main.md")).toBeVisible();
+      await expect(file("remove.md")).toBeVisible();
+      await expect(details.locator(".hu-graph-stats")).toHaveText("+2 −1");
+      await file("main.md").press("Enter");
+      const mainDiff = details.getByRole("region", { name: "差异 main.md", exact: true });
+      await expect(mainDiff).toContainText("父提交 " + ids.side.slice(0, 12));
+      await expect(mainDiff).toContainText("第二行");
+      await file("remove.md").press("Enter");
+      const removedDiff = details.getByRole("region", { name: "差异 remove.md", exact: true });
+      await expect(removedDiff).toContainText("父提交 " + ids.side.slice(0, 12));
+      await expect(removedDiff).toContainText("删除前正文");
+      // Back must restore the selected graph node; reopening restores its
+      // selected file and comparison parent rather than a different commit.
+      await details.getByRole("button", { name: "返回图谱", exact: true }).press("Enter");
+      await expect(row(ids.head)).toBeFocused();
+      await row(ids.head).press("Enter");
+      await expect(compareParent).toHaveValue(ids.side);
+      await expect(file("remove.md")).toHaveAttribute("aria-selected", "true");
+      await expect(removedDiff).toContainText("删除前正文");
+      await compareParent.selectOption(ids.main);
+      await expect(file("cover.png")).toBeVisible();
+      await expect(file("main.md")).not.toBeVisible();
+      await file("cover.png").press("Enter");
       await expect(details).toContainText("二进制文件");
       await expect(details.getByRole("button", { name: "跳转到父提交 " + ids.main })).toBeVisible();
       await details.getByRole("button", { name: "跳转到父提交 " + ids.side }).click();

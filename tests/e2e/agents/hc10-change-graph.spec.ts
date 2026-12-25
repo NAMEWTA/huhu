@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openApp, openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall } from "../ssh/workbench.js";
 
 const git = (root: string, ...args: string[]) =>
@@ -49,7 +49,7 @@ const node = (surface: Locator, pathname: string) => surface.locator(`[role="tre
 test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后提交原选路径", async () => {
   let source!: ReturnType<typeof topology>;
   const pendingBytes = Buffer.from("未提交内容\n");
-  const { page, vault, close } = await openApp(
+  const { page, vault, close } = await openOwnedApp(
     {},
     withPluginChoices({ homecli: true }, (root) => {
       source = topology(root, "工作区");
@@ -74,6 +74,13 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await inspector.press("ArrowLeft");
     await expect(inspector).toHaveAttribute("aria-valuenow", "326");
     const before = fingerprint(vault);
+    const graphIndexBefore = readFileSync(path.join(vault, ".git", "index"));
+    const graphFiles = () =>
+      ["main.md", "renamed.md", "cover.png", "pending.md"].map((name) =>
+        readFileSync(path.join(vault, name)),
+      );
+    const graphFilesBefore = graphFiles();
+    const firstParent = git(vault, "rev-parse", source.head + "^1");
     await changes.getByRole("button", { name: "打开图谱" }).click();
     const graph = page.getByRole("region", { name: "Git 提交图谱" });
     await expect(changes).toBeHidden();
@@ -92,6 +99,22 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await expect(pane).toHaveAttribute("data-layout", "split");
     await expect(row(graph, source.head).getByRole("button")).toHaveAttribute("aria-pressed", "true");
     await node(details, "cover.png").click();
+    await expect(details.getByRole("status").filter({ hasText: "二进制文件" })).toBeVisible();
+    const compareParent = details.getByLabel("比较父提交", { exact: true });
+    await expect(compareParent).toHaveValue(firstParent);
+    await compareParent.selectOption(source.side);
+    await expect(row(graph, source.head).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    await expect(details.getByRole("heading", { name: "工作区 合并分叉" })).toBeVisible();
+    await expect(details.getByRole("tree", { name: "变更文件" }).getByRole("treeitem")).toHaveCount(1);
+    await expect(node(details, "cover.png")).not.toBeVisible();
+    await expect(node(details, "main.md")).toBeVisible();
+    await expect(details.locator(".hu-graph-stats")).toHaveText("+1 −0");
+    await node(details, "main.md").press("Enter");
+    const comparison = details.getByRole("region", { name: "差异 main.md", exact: true });
+    await expect(comparison).toContainText("父提交 " + source.side.slice(0, 12));
+    await expect(comparison).toContainText("工作区 主分支");
+    await compareParent.selectOption(firstParent);
+    await node(details, "cover.png").press("Enter");
     await expect(details.getByRole("status").filter({ hasText: "二进制文件" })).toBeVisible();
     await details.getByRole("button", { name: `跳转到父提交 ${source.side}` }).click();
     await expect(details.getByRole("heading", { name: "工作区 侧边变更" })).toBeVisible();
@@ -116,6 +139,8 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     await expect(pane).toHaveAttribute("data-layout", "stack");
     await graph.getByRole("button", { name: "返回工作区变更" }).click();
     await expect(pending).toHaveAttribute("aria-selected", "true");
+    expect(readFileSync(path.join(vault, ".git", "index"))).toEqual(graphIndexBefore);
+    expect(graphFiles()).toEqual(graphFilesBefore);
     expect(fingerprint(vault)).toEqual(before);
     expect(readFileSync(path.join(vault, "pending.md"))).toEqual(pendingBytes);
 

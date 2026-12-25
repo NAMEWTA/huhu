@@ -82,3 +82,54 @@ test("同一双父提交分别读取真实第一父和第二父的文件清单�
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("真实提交比较在预览上限内外保留文本版本与超限版本，不误作删除且不改 Git", async () => {
+  const root = mkdtempSync(join(tmpdir(), "huhu-parent-blob-limit-"));
+  try {
+    const git = initGraphRepository(root);
+    const name = "ordinary-long.md";
+    const atLimit = "a".repeat(96 * 1024 - 1) + "\n";
+    const overLimit = "a" + atLimit;
+    writeFileSync(join(root, name), atLimit);
+    git("add", "--", name);
+    git("commit", "-qm", "预览上限内");
+    const parent = git("rev-parse", "HEAD");
+    writeFileSync(join(root, name), overLimit);
+    git("add", "--", name);
+    git("commit", "-qm", "预览超过上限");
+    const head = git("rev-parse", "HEAD");
+    const snapshot = () => ({
+      head: git("rev-parse", "HEAD"),
+      refs: git("show-ref"),
+      index: readFileSync(join(root, ".git", "index")),
+      status: git("--no-optional-locks", "status", "--porcelain=v1", "-uall"),
+      bytes: readFileSync(join(root, name)),
+    });
+    const before = snapshot();
+    const run = async (args: string[]) => {
+      const result = spawnSync("git", ["-C", root, ...args], {
+        encoding: "utf8",
+        env: { ...process.env, ...gitHistoryEnvironment },
+      });
+      return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+    };
+    const read = (input: unknown) => readGitHistory(run, gitHistoryRequest.parse(input), () => true);
+    await expect(read({ kind: "commit", id: head })).resolves.toMatchObject({
+      parent,
+      changes: [{ path: name, oldPath: null, status: "M", additions: 1, deletions: 1 }],
+      truncated: false,
+    });
+    await expect(read({ kind: "file", id: head, parent, path: name })).resolves.toEqual({
+      kind: "file",
+      id: head,
+      parent,
+      path: name,
+      oldPath: null,
+      before: { kind: "text", text: atLimit },
+      after: { kind: "truncated" },
+    });
+    expect(snapshot()).toEqual(before);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
