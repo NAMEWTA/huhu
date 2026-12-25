@@ -1,5 +1,5 @@
 import { hasPluginContributions, type CapabilityCatalogEntry, type PluginStatus } from "@huhu/contracts";
-import { Banner, Button, ChoiceSwitch } from "@huhu/ui";
+import { Banner, Button, ChoiceSwitch, KeyValueGrid, type KeyValueItem } from "@huhu/ui";
 import { Blocks, ExternalLink, RotateCcw, Settings2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ModuleProps, SettingsPageContribution } from "../contributions.js";
@@ -68,16 +68,21 @@ export function PluginCenterDetail({
   const registered = catalog.data?.filter(
     (entry) => entry.plugin === plugin.id && plugin.contributes?.capabilities.includes(entry.name),
   );
-  const details = [
-    ["生效范围", "当前资料库"],
-    ["目标状态", plugin.desiredEnabled ? "已启用" : "已停用"],
-    ["运行状态", stateLabel(plugin)],
-    ["选择来源", plugin.selectionSource === "user" ? "用户选择" : "插件默认"],
-    ["激活时机", plugin.activation === "on-demand" ? "首次使用时" : "打开资料库时"],
-    ["所需插件", plugin.dependsOn.map(titleOf).join("、") || "无"],
-    ["可选依赖", plugin.optionalDeps?.map(titleOf).join("、") || "无"],
+  const details: KeyValueItem[] = [
+    { label: "生效范围", value: "当前资料库" },
+    { label: "目标状态", value: plugin.desiredEnabled ? "已启用" : "已停用" },
+    { label: "运行状态", value: stateLabel(plugin) },
+    { label: "选择来源", value: plugin.selectionSource === "user" ? "用户选择" : "插件默认" },
+    { label: "激活时机", value: plugin.activation === "on-demand" ? "首次使用时" : "打开资料库时" },
+    { label: "所需插件", value: plugin.dependsOn.map(titleOf).join("、") || "无" },
+    { label: "可选依赖", value: plugin.optionalDeps?.map(titleOf).join("、") || "无" },
     ...(external
-      ? [["本机信任", trust ? "需重新核对" : plugin.runtimeState === "active" ? "已核对当前包" : "启动时核对"]]
+      ? [
+          {
+            label: "本机信任",
+            value: trust ? "需重新核对" : plugin.runtimeState === "active" ? "已核对当前包" : "启动时核对",
+          },
+        ]
       : []),
   ];
   return (
@@ -182,26 +187,21 @@ export function PluginCenterDetail({
       </article>
       <section className="hu-card shell-plugin-center-card" data-testid="plugin-permissions-runtime">
         <h2>权限与运行</h2>
-        <table className="shell-plugin-center-properties">
-          <tbody>
-            {details.map(([label, value]) => (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>{value}</td>
-              </tr>
-            ))}
-            <tr>
-              <th scope="row">所需权限</th>
-              <td>
+        <KeyValueGrid items={details} />
+        <dl className="hu-key-value-grid" data-testid="plugin-required-permissions">
+          <div>
+            <dt>所需权限</dt>
+            <dd>
+              <span>
                 {plugin.permissions.length
                   ? plugin.permissions.map((permission) => <code key={permission}>{permission}</code>)
                   : external
                     ? "无"
                     : "内置清单"}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+              </span>
+            </dd>
+          </div>
+        </dl>
         {commandList.length > 0 && (
           <div data-testid="plugin-commands">
             <h3>扩展命令</h3>
