@@ -10,7 +10,7 @@ export async function cardSettingsJourney(
   await engineReady(page);
   const board = page.getByTestId("home-dashboard");
   const customize = page.getByTestId("home-customize");
-  const fetchBoard = async () => (await call<DashboardView>(page, "home.dashboard.get")).board;
+  const fetchBoard = async () => (await call<DashboardView>(page, "home.dashboard.get", {})).board;
   const begin = async () => {
     await customize.click();
     await expect(board.getByRole("button", { name: "取消编辑", exact: true })).toBeVisible();
