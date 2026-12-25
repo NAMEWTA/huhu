@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import type { CapabilityContext } from "@huhu/kernel";
 import {
   MCP_PORTABLE_SYNC_PATH,
   SyncScopePreviewSchema,
@@ -37,6 +38,11 @@ export interface SyncScopeSources {
     includeAttachments: boolean,
     signal: AbortSignal,
   ): Promise<{ fileName: string; base64: string } | null>;
+  settleLedgerRestore?(
+    context: CapabilityContext,
+    previewId: string,
+    decision: "confirmed" | "abandon",
+  ): Promise<"confirmed" | "cancelled" | null>;
   mcp(signal: AbortSignal): Promise<{ document: unknown; rejectedCount: number } | null>;
 }
 function sensitive(file: string) {

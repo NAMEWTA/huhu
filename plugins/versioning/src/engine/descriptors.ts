@@ -357,8 +357,8 @@ export const versioningTools = {
   syncScopeRestoreClear: descriptor({
     ...common, exposable: false, desktopOnly: true, name: "sync.scope.restore.clear",
     title: "清理已核对的原恢复指针", description: "用户核对Ledger真实恢复状态或明确放弃原恢复后，仅清理本机指针。",
-    risk: "normal", scope: "write", idempotency: "handler", input: z.strictObject({ previewId: z.uuidv4() }),
-    output: z.strictObject({ cleared: z.literal(true) }),
+    risk: "normal", scope: "write", idempotency: "handler", input: z.strictObject({ previewId: z.uuidv4(), decision: z.enum(["confirmed", "abandon"]) }),
+    output: z.strictObject({ cleared: z.literal(true), outcome: z.enum(["confirmed", "cancelled"]) }),
   }),
   syncPreviewFile: descriptor({
     ...common,
