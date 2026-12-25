@@ -35,6 +35,7 @@
 @import "./components/symbol-tones.css";
 @import "./components/resource-pane-breakpoints.css";
 @import "./components/core.css" layer(components);
+@import "./components/shortcut-kbd.css" layer(components);
 @import "./components/workspace-separators.css" layer(components);
 @import "./components/workspace-page-content.css" layer(components);
 @import "./components/core-interactions.css" layer(components);

@@ -14,3 +14,4 @@
 @import "../components/symbol-tones.css";
 @import "../components/resource-pane-breakpoints.css";
 @import "../components/core.css" layer(components);
+@import "../components/shortcut-kbd.css" layer(components);
