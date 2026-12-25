@@ -2,6 +2,8 @@
 
 ## 当前接续点
 
+当前 Mac 分支和逐提交在[交接首表](handoff.md)。A14 原 d788 的 Linux 真实三投影已绿但 CSS 仍超额，见[精确产物回执](evidence/linux-renderer-448/README.md)；A04/A13 的新原生候选及 A12 真实比较三提交分别登记，尚不能签整批。
+
 **2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
 
 2026-12-25 09:18 UTC+8 跨电脑接续：从[最新 handoff](handoff.md)及[恢复包说明](reproduction/cross-computer-2026-12-25/README.md)开始。原A14叶 d7889f244 已正常推送对应真实ref并回读SHA/tree（未验收）；29/29个原分支的原SHA/有序父/13个真实远端ref见[branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv)，原A14增量bundle独立真恢复通过，100份待验候选原字节保全。最新#446两原见证2/2、完整Mail Vitest24文件181/181，完整native Mail23/24、session-flush33/35，三原case实际失败见handoff与[官方脱敏验收原件](reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。先复现并修这三条，且A12性能、A14完整构建、39票及同源A24三安装器/Linux server仍未完成。本次交接分支不合main。保留原双main推送、反馈/复盘/清理门槛；不发行、升版、标签、部署、归档或提前删 reproduction。

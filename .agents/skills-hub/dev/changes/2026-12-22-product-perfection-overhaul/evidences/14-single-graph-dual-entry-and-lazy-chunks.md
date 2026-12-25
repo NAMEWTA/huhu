@@ -1,5 +1,7 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+**2026-12-25 · 原 d788 的 Linux 实际三投影与 CSS 私有归属。** [正式回执及两份官方原报告](../../2026-12-22-workbench-delivery-program/evidence/linux-renderer-448/README.md)。双宿主和独立 Web 构建成功，原 CSS 数据表等归属用例1/1。三图必要CSS依次209436/210881/210866字节，超120KB，完整首用/真网络未验；不据此签全票。
+
 2026-12-24 Dot Linux，用户已确认 A 原型与 39 票，但本票只完成宿主投影独立实际构建子切片。原 [A14 任务](../tasks/14-single-graph-dual-entry-and-lazy-chunks.md) 和 [总交接](../../2026-12-22-workbench-delivery-program/handoff.md) 门槛不变。
 
 - 首败 `257f36312fc1780d56ce0ecf49f19130fbe2239b` 使用真实 Hono route 和普通合成文件：旧首页返回不登记 index，未登记 desktop JS 和旧 index 均200。复验原清单隔离正确。正式宿主 12 文件 130/131，唯一旧 IPv6 实际 host bind 后fetch timeout；不将失败改 skip。

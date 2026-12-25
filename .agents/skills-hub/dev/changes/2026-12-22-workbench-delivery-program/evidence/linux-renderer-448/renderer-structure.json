@@ -1,0 +1,73 @@
+{
+  "purpose": "A14 same-source renderer structure, not E1 transfer/timing or final acceptance",
+  "product": "d7889f244c45f0e81d02344efd393dc1488a7103",
+  "candidate": "7955a9137b3a436f55d555ef2c1817f45f3a2ec6",
+  "buildInfo": {
+    "version": "0.0.23",
+    "commit": "7955a9137b3a436f55d555ef2c1817f45f3a2ec6",
+    "builtAt": "2026-12-25T01:45:13.578Z"
+  },
+  "os": "linux",
+  "arch": "x64",
+  "node": "v24.24.0",
+  "graphs": {
+    "dual": {
+      "sha256": "fcc7fba270feab581ee3d58e889565493564c72aeb11b97bad83fc39abd1c87e",
+      "nodes": 609,
+      "entries": 2
+    },
+    "standalone": {
+      "sha256": "8a34d4a32f9c88b7e2651716cce494a88cad634745f0017b863c1afac64e26c1",
+      "nodes": 579,
+      "entries": 1
+    }
+  },
+  "projections": [
+    {
+      "kind": "desktop",
+      "host": "desktop",
+      "manifestSha256": "996c9bb8c7704526050c77e4893d43f97bc8f661fe65d6267079405b092dbd88",
+      "files": 804,
+      "required": 185,
+      "shared": 801,
+      "graphNodes": 605,
+      "requiredCssFiles": 2,
+      "requiredCssRawBytes": 209436,
+      "requiredJsFiles": 75,
+      "requiredJsRawBytes": 1432544,
+      "requiredJsGzipLevel9Bytes": 478392,
+      "bytes": 36937546
+    },
+    {
+      "kind": "dual-web",
+      "host": "web",
+      "manifestSha256": "6aa4ee1bb87b4c6443da5986f9bc830dd2952c172b2230e469c5dee31807f3a1",
+      "files": 804,
+      "required": 183,
+      "shared": 801,
+      "graphNodes": 605,
+      "requiredCssFiles": 3,
+      "requiredCssRawBytes": 210881,
+      "requiredJsFiles": 72,
+      "requiredJsRawBytes": 1432525,
+      "requiredJsGzipLevel9Bytes": 477575,
+      "bytes": 36941834
+    },
+    {
+      "kind": "standalone-web",
+      "host": "web",
+      "manifestSha256": "0498e134137bb88265694a6aa439db5a6d2cb5ddafd5041de814fcce9911f395",
+      "files": 777,
+      "required": 157,
+      "shared": 0,
+      "graphNodes": 579,
+      "requiredCssFiles": 2,
+      "requiredCssRawBytes": 210866,
+      "requiredJsFiles": 47,
+      "requiredJsRawBytes": 1423253,
+      "requiredJsGzipLevel9Bytes": 468262,
+      "bytes": 36928237
+    }
+  ],
+  "sparseDesktopVerified": true
+}

@@ -1,5 +1,16 @@
 # 工作台云端交接
 
+## Mac 接续 · 开发分支和验证状态（非最终审核）
+
+| 作用 / 直接父 | 当前可恢复提交 | 验收范围 |
+| --- | --- | --- |
+| A04/A13 共同产品 `qa/workbench-delivery-w12` / dddf248c6 | [修复叶 bdb38da11](https://github.com/NAMEWTA/huhu/tree/bdb38da116d58b340109bf50f53df9a6d21a0763)，依次 e163f4053 → 6a81e1cd3 → bdb38da11 | 分别修真上传中断的两个后端结果、四槽实淘汰后IME、未发POST时的真取消；三次独立推送，不以跳CI算通过。[#449](https://github.com/NAMEWTA/huhu/actions/runs/51704153455) 绑定CI 8c35939be，唯一父bdb38da11；完整复验按实际终态更新。 |
+| A12 原叶 `feat/a12-restricted-search-and-read-models` / c9ffe5f1b | [修复叶 de2478550](https://github.com/NAMEWTA/huhu/tree/de2478550586b0e8396e98651f52a128c255b4ad)，依次 6c8c6769e → 7b9f59ce3 → de2478550 | 独立加入旧量尺的复用语句反例；按调用计量实际执行；最后才优化产品中同次已核验文件键的重复构造。三个检查点均非性能通过，仍需同宿主的小正反例以及原端到端每比例p95、真实外改至全量回读。 |
+| A14 原叶 `fix/a14-feature-widget-css` / d7889f244 | [#448](https://github.com/NAMEWTA/huhu/actions/runs/51703912341)，CI-only 7955a9137 单父d7889f244 | Linux三产物和私有CSS归属通过；必要CSS在三个投影均超120KB。[正式结果](evidence/linux-renderer-448/README.md)。 |
+| #447 原错误实验与交接 | 原产品523fa320b → CI 8f0d2ac2f；[原回执](evidence/windows-native-original-447/README.md) | 0/3；精确首败用于后续修正，不能给绿。 |
+
+修复与验证叶未提前合主线；生产候选不含用户现有主检出改动。分支未通过对应签收及同源组合验证之前不改 main，不执行两次最终推送、收尾删除、打标签、发行或部署。没有用仓库里的历史绿色替代当前39票终验。
+
 **2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
 
 ## 2026-12-25 09:18 UTC+8 · 原SHA远端保全与#446最终实证
