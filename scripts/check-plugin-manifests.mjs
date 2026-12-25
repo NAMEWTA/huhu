@@ -7,6 +7,31 @@ import { hasCssClassPrefix } from "./check-css-classes.mjs";
 
 import { manifestNativeDictionary } from "./manifest-native-dictionary.mjs";
 
+/**
+ * These three runtime exports belong to the locked TypeScript implementation.
+ * Verify that contract at the single boundary rather than changing the AST traversal.
+ * @typedef {{skipOuterExpressions(node: ts.Node): ts.Node,
+ *   isOuterExpression(node: ts.Node): node is ts.Node & {readonly expression: ts.Node},
+ *   isAssignmentTarget(node: ts.Node): boolean}} CompilerSyntax
+ */
+/** @param {typeof ts} compiler @returns {compiler is typeof ts & CompilerSyntax} */
+function hasCompilerSyntax(compiler) {
+  return "skipOuterExpressions" in compiler && typeof compiler.skipOuterExpressions === "function" &&
+    "isOuterExpression" in compiler && typeof compiler.isOuterExpression === "function" &&
+    "isAssignmentTarget" in compiler && typeof compiler.isAssignmentTarget === "function";
+}
+
+/** @param {typeof ts} compiler @returns {CompilerSyntax} */
+function compilerSyntax(compiler) {
+  if (!hasCompilerSyntax(compiler)) throw new Error("The locked TypeScript syntax helpers are unavailable");
+  return compiler;
+}
+
+const syntax = compilerSyntax(ts);
+/** @typedef {ts.VariableDeclaration | ts.BindingElement} Binding */
+/** @typedef {Binding & {readonly name: ts.Identifier}} LocalBinding */
+/** @typedef {ts.PropertyAccessExpression | ts.ElementAccessExpression | ts.ObjectBindingPattern | ts.ObjectLiteralExpression} MethodNode */
+
 const root = resolve(import.meta.dirname, "..");
 /** @param {string} file */
 const readJson = (file) => JSON.parse(readFileSync(resolve(root, file), "utf8"));
@@ -54,6 +79,7 @@ export function extractDirectCapabilities(id, sources) {
   host.readFile = (name) => files.get(resolve(root, name))?.text;
   const program = ts.createProgram([...files.keys()], options, host);
   const checker = program.getTypeChecker();
+  /** @type {{plugin: string; id: string}[]} */
   const result = [];
   // Descriptor-backed bindings are already counted by the registry. Undefined
   // means the registration is ambiguous and must fail the offline check.
@@ -68,25 +94,31 @@ export function extractDirectCapabilities(id, sources) {
     if (!symbol) return;
     return (symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol).valueDeclaration;
   }
+  /** @param {ts.Node} node */
   function kernelNamespace(node) {
-    const source = ts.skipOuterExpressions(node);
+    const source = syntax.skipOuterExpressions(node);
     if (!ts.isIdentifier(source)) return false;
     const decl = checker.getSymbolAtLocation(source)?.declarations?.[0];
-    return decl && ts.isNamespaceImport(decl) && decl.parent.parent.moduleSpecifier.text === "@huhu/kernel";
+    return !!decl && ts.isNamespaceImport(decl) && ts.isStringLiteralLike(decl.parent.parent.moduleSpecifier) &&
+      decl.parent.parent.moduleSpecifier.text === "@huhu/kernel";
   }
+  /** @param {ts.Node} node @returns {string | undefined} */
   function kernelHelper(node) {
     if (ts.isPropertyAccessExpression(node) && kernelNamespace(node.expression)) return node.name.text;
     const decl = checker.getSymbolAtLocation(node)?.declarations?.[0];
-    if (decl && ts.isImportSpecifier(decl) && decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel")
+    if (decl && ts.isImportSpecifier(decl) && ts.isStringLiteralLike(decl.parent.parent.parent.moduleSpecifier) &&
+      decl.parent.parent.parent.moduleSpecifier.text === "@huhu/kernel")
       return (decl.propertyName ?? decl.name).text;
   }
+  /** @param {ts.Node} node */
   function identityCall(node) {
-    return ts.isCallExpression(node) && kernelHelper(ts.skipOuterExpressions(node.expression)) === "defineCapability";
+    return ts.isCallExpression(node) && kernelHelper(syntax.skipOuterExpressions(node.expression)) === "defineCapability";
   }
+  /** @param {ts.Node | undefined} node @param {string} [kind] @param {Set<ts.Node>} [seen] @returns {ts.Node | undefined} */
   function value(node, kind = "definition", seen = new Set()) {
     if (!node || seen.has(node)) return;
     seen.add(node);
-    node = ts.skipOuterExpressions(node);
+    node = syntax.skipOuterExpressions(node);
     if (!ts.isIdentifier(node)) return node;
     const decl = declaration(node);
     // An array binding cannot prove which definition a factory actually returned.
@@ -104,11 +136,13 @@ export function extractDirectCapabilities(id, sources) {
     }
     return node;
   }
+  /** @param {ts.Node | undefined} node @returns {string | undefined} */
   function literal(node) {
     // A computed key can reference the very object whose uses we are checking.
     const text = value(node, "literal");
     if (text && ts.isStringLiteralLike(text)) return text.text;
   }
+  /** @param {ts.Node | undefined} object @returns {string | typeof bound | undefined} */
   function objectName(object) {
     if (!object || !ts.isObjectLiteralExpression(object)) return;
     // Last assignment wins. An unknown computed key or spread after it can change the name.
@@ -130,9 +164,18 @@ export function extractDirectCapabilities(id, sources) {
       }
       const key = propertyName(prop.name);
       if (key === undefined) return;
-      if (key === "name") return literal(ts.isShorthandPropertyAssignment(prop) ? prop.name : prop.initializer);
+      if (key === "name")
+        return literal(ts.isShorthandPropertyAssignment(prop) ? prop.name : ts.isPropertyAssignment(prop) ? prop.initializer : undefined);
     }
   }
+  /** @param {ts.Declaration | undefined} decl @returns {ts.TypeNode | undefined} */
+  function declaredType(decl) {
+    if (!decl || !("type" in decl)) return;
+    const type = decl.type;
+    const child = decl.getChildren().find((candidate) => candidate === type);
+    return child && ts.isTypeNode(child) ? child : undefined;
+  }
+  /** @param {ts.Node | undefined} argument @returns {string | typeof bound | undefined} */
   function registration(argument) {
     const definition = value(argument);
     if (!definition) return;
@@ -142,18 +185,23 @@ export function extractDirectCapabilities(id, sources) {
       return;
     }
     if (!ts.isCallExpression(definition)) return objectName(definition);
-    const helper = ts.skipOuterExpressions(definition.expression);
-    const type = declaration(helper)?.type;
+    const helper = syntax.skipOuterExpressions(definition.expression);
+    const type = declaredType(declaration(helper));
     const name = kernelHelper(helper) ?? (type && ts.isTypeQueryNode(type) && kernelHelper(type.exprName));
     if (name === "bindCapability") return bound;
     if (identityCall(definition)) return objectName(value(definition.arguments[0]));
   }
   // Index value references before following aliases. A use in a nested function
   // may precede the binding in source order, and equal spellings can shadow it.
+  /** @type {Map<string, ts.Identifier[]>} */
   const identifiers = new Map();
+  /** @type {MethodNode[]} */
   const methods = [];
+  /** @type {ts.CallExpression[]} */
   const sourceCalls = [];
+  /** @type {Set<ts.CallExpression>} */
   const registrations = new Set();
+  /** @param {ts.Node} node */
   function collect(node) {
     if (
       (ts.isTypeNode(node) && !ts.isExpressionWithTypeArguments(node)) ||
@@ -161,25 +209,28 @@ export function extractDirectCapabilities(id, sources) {
     )
       return;
     if (ts.isIdentifier(node)) {
-      if (!identifiers.has(node.text)) identifiers.set(node.text, []);
-      identifiers.get(node.text).push(node);
+      const references = identifiers.get(node.text);
+      if (references) references.push(node);
+      else identifiers.set(node.text, [node]);
     } else if (ts.isCallExpression(node)) {
       sourceCalls.push(node);
     } else if (
       ts.isPropertyAccessExpression(node) ||
       ts.isElementAccessExpression(node) ||
       ts.isObjectBindingPattern(node) ||
-      (ts.isObjectLiteralExpression(node) && ts.isAssignmentTarget(node))
+      (ts.isObjectLiteralExpression(node) && syntax.isAssignmentTarget(node))
     ) {
       methods.push(node);
     }
     ts.forEachChild(node, collect);
   }
+  /** @param {LocalBinding} binding */
   function references(binding) {
     return (identifiers.get(binding.name.text) ?? []).filter(
       (ref) => ref !== binding.name && declaration(ref) === binding,
     );
   }
+  /** @param {ts.Node} decl @returns {decl is ts.VariableDeclaration} */
   function localConst(decl) {
     return (
       ts.isVariableDeclaration(decl) &&
@@ -187,27 +238,32 @@ export function extractDirectCapabilities(id, sources) {
       !(ts.getCombinedModifierFlags(decl) & ts.ModifierFlags.Export)
     );
   }
+  /** @param {ts.Node} node @returns {ts.Node} */
   function outer(node) {
-    while (ts.isOuterExpression(node.parent) && node.parent.expression === node) node = node.parent;
+    while (syntax.isOuterExpression(node.parent) && node.parent.expression === node) node = node.parent;
     return node;
   }
+  /** @param {ts.Node} node @param {string} [message] @returns {never} */
   function fail(node, message = "cannot verify api.defineCapability reference") {
     const file = node.getSourceFile();
     const { line } = file.getLineAndCharacterOfPosition(node.getStart(file));
     throw new Error(`${file.fileName}:${line + 1}: ${message}`);
   }
+  /** @param {ts.Node} binding @returns {binding is LocalBinding} */
   function localBinding(binding) {
-    if (!ts.isIdentifier(binding.name)) return false;
+    if (!(ts.isVariableDeclaration(binding) || ts.isBindingElement(binding)) || !ts.isIdentifier(binding.name)) return false;
     if (ts.isBindingElement(binding))
       return !binding.initializer && !binding.dotDotDotToken && localConst(binding.parent.parent);
     return localConst(binding);
   }
+  /** @param {ts.Node} binding */
   function followBinding(binding) {
     if (!localBinding(binding)) fail(binding);
     const uses = references(binding);
     if (!uses.length) fail(binding);
     for (const ref of uses) followMethod(ref);
   }
+  /** @param {ts.Node} ref */
   function followMethod(ref) {
     const expression = outer(ref);
     const parent = expression.parent;
@@ -215,20 +271,27 @@ export function extractDirectCapabilities(id, sources) {
     else if (localConst(parent) && parent.initializer === expression) followBinding(parent);
     else fail(ref);
   }
+  /** @param {ts.Node | undefined} name @returns {string | undefined} */
   function propertyName(name) {
-    return ts.isComputedPropertyName(name) ? literal(name.expression) : name.text;
+    if (!name) return;
+    if (ts.isComputedPropertyName(name)) return literal(name.expression);
+    if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name) || ts.isStringLiteralLike(name) ||
+      ts.isNumericLiteral(name) || ts.isBigIntLiteral(name)) return name.text;
   }
+  /** @param {ts.Node | undefined} node @param {Set<ts.Node>} [seen] @returns {boolean} */
   function apiReceiver(node, seen = new Set()) {
     if (!node || seen.has(node)) return false;
     seen.add(node);
-    const receiver = ts.skipOuterExpressions(node);
+    const receiver = syntax.skipOuterExpressions(node);
     if (!ts.isIdentifier(receiver)) return false;
     if (receiver.text === "api") return true;
     const decl = declaration(receiver);
     if (!decl) return false;
-    if (decl.type && ts.isTypeReferenceNode(decl.type) && kernelHelper(decl.type.typeName) === "HuhuApi") return true;
+    const type = declaredType(decl);
+    if (type && ts.isTypeReferenceNode(type) && kernelHelper(type.typeName) === "HuhuApi") return true;
     return localConst(decl) && apiReceiver(decl.initializer, seen);
   }
+  /** @param {MethodNode} node */
   function inspectMethod(node) {
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
       const key = ts.isPropertyAccessExpression(node) ? node.name.text : literal(node.argumentExpression);
@@ -237,20 +300,27 @@ export function extractDirectCapabilities(id, sources) {
       return;
     }
     const binding = ts.isObjectBindingPattern(node);
-    const source = binding ? node.parent.initializer : node.parent.right;
+    const owner = node.parent;
+    const source = binding
+      ? ts.isVariableDeclaration(owner) || ts.isParameter(owner) || ts.isBindingElement(owner) ? owner.initializer : undefined
+      : ts.isBinaryExpression(owner) ? owner.right : undefined;
     if (source && kernelNamespace(source)) return;
     for (const element of binding ? node.elements : node.properties) {
-      const key = element.propertyName ?? element.name;
+      const key = ts.isBindingElement(element)
+        ? element.propertyName ?? element.name
+        : ts.isSpreadAssignment(element) ? undefined : element.name;
       if (!key) continue;
       const name = propertyName(key);
       if (name === undefined && apiReceiver(source)) fail(element);
       if (name !== "defineCapability") continue;
-      if (!binding) fail(element);
+      if (!binding || !ts.isBindingElement(element)) fail(element);
       followBinding(element);
     }
   }
 
+  /** @param {ts.ObjectLiteralElementLike} prop */
   const isDataProperty = (prop) => ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop);
+  /** @param {ts.Node} object @param {string | undefined} key */
   function ownDataProperty(object, key) {
     if (!ts.isObjectLiteralExpression(object) || key === undefined || key === "__proto__") return false;
     // A later spread or computed accessor can override an earlier data property.
@@ -265,9 +335,11 @@ export function extractDirectCapabilities(id, sources) {
 
   // Even a read can rewrite the name through a getter. Follow the original
   // object through aliases and the kernel's identity helper.
+  /** @param {Binding} binding @param {ts.Node} initial @param {Set<Binding>} [seen] @returns {boolean} */
   function stableDefinition(binding, initial, seen = new Set()) {
     if (!localBinding(binding) || seen.has(binding)) return false;
     seen.add(binding);
+    /** @param {ts.Node} ref @returns {boolean} */
     function safeUse(ref) {
       const expression = outer(ref);
       const parent = expression.parent;
@@ -277,7 +349,7 @@ export function extractDirectCapabilities(id, sources) {
         return registrations.has(parent) || (identityCall(parent) && safeUse(parent));
       if (ts.isSpreadAssignment(parent))
         return (
-          !ts.isAssignmentTarget(expression) &&
+          !syntax.isAssignmentTarget(expression) &&
           ts.isObjectLiteralExpression(initial) &&
           initial.properties.every(isDataProperty)
         );
@@ -290,7 +362,7 @@ export function extractDirectCapabilities(id, sources) {
         const access = outer(parent);
         const use = access.parent;
         return (
-          !ts.isAssignmentTarget(access) &&
+          !syntax.isAssignmentTarget(access) &&
           !ts.isDeleteExpression(use) &&
           !(ts.isCallExpression(use) && use.expression === access) &&
           !ts.isTaggedTemplateExpression(use)
