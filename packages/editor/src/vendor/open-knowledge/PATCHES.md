@@ -713,3 +713,10 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## B10：选中活动附件的键盘重开
 
 - `app/src/components/FileTree.tsx`：仅当本树内实际有焦点的文件行为唯一选中且对应活动附件时，无修饰回车才调用已有打开入口。自动重复不二次打开；输入法、对话框、拖动、禁用行和多选均不接管。
+
+## A14：代码与 JSX 预览编辑对话框的首次打开
+
+- `app/src/editor/extensions/CodeBlockView.tsx`、`app/src/editor/extensions/JsxComponentView.tsx`：默认预览继续原样渲染；只有实际点击编辑才请求对话框，记录触发按钮及所属文档，保留已有保存与取消逻辑。
+- `app/src/editor/components/DeferredCodePreviewEditModal.tsx`：保留每个文档的单一对话框，等待时支持退出与切换；已关闭、被替代或节点已更换的请求不再显示。加载失败可取消或重试。
+- `app/src/editor/components/CodePreviewEditModal.tsx`：沿用原有 CodeMirror、Radix 及草稿生命周期；由预览打开时尝试将焦点还给同一个已连接的按钮。
+- `app/src/editor/components/CodePreviewEditModal.dom.test.tsx`、`app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx`：现有编辑器测试保留，并增加实际编辑、取消、重开、保存和焦点回返，以及延迟解析、替代、卸载与重试的回归。
