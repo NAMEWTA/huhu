@@ -4,13 +4,15 @@ import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { GitRunner } from "../git.js";
 import { isSafePath } from "../safe-git.js";
-import { applyChoices, countConflicts, splitThreeWay, type Choice, type Segment } from "./diff3.js";
+import { applyChoices, countConflicts, splitThreeWay, splitThreeWayMyers, type Choice, type Segment } from "./diff3.js";
 import {
   clearSession,
+  conflictAnalysisAlgorithm,
   loadSession,
   parseConflictNames,
   parseMergeTree,
   saveSession,
+  type ConflictAnalysisAlgorithm,
   type ConflictFile,
   type ConflictSession,
   type Stage,
@@ -110,13 +112,17 @@ export class SyncConflicts {
     files: ConflictFile[],
     safeGeneration = false,
   ): Promise<ConflictSession> {
-    const projected = await Promise.all(files.map(async (file) => ({ ...file, summary: await this.summarize(file) })));
+    const analysisAlgorithm = "myers-v1" as const;
+    // Bound peak simultaneous blob/line windows across a multi-file conflict set.
+    const projected: ConflictFile[] = [];
+    for (const file of files) projected.push({ ...file, summary: await this.summarize(file, analysisAlgorithm) });
     const s: ConflictSession = {
       id: `cf-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
       localHead,
       remoteHead,
       remoteRef,
+      analysisAlgorithm,
       files: projected,
       ...(safeGeneration ? { safeGeneration } : {}),
     };
@@ -128,7 +134,8 @@ export class SyncConflicts {
     return st ? this.git.runBuffer(["cat-file", "blob", st.oid]) : Promise.resolve(null);
   }
 
-  private async analyze(f: ConflictFile): Promise<Analysis> {
+  private async analyze(f: ConflictFile, algorithm: ConflictAnalysisAlgorithm | null): Promise<Analysis> {
+    if (!algorithm) return { kind: "whole", reason: "冲突分析版本不受支持，请重新同步" };
     if (isSafePath(f.path)) return { kind: "whole", reason: "保险箱资料属于整代冲突，需在同步前保全同一侧的完整版本" };
     if (f.wholeReason) return { kind: "whole", reason: f.wholeReason };
     if (!f.base || !f.ours || !f.theirs)
@@ -143,8 +150,13 @@ export class SyncConflicts {
     ];
     const [bs, os_, ts] = [decodeText(b), decodeText(o), decodeText(t)];
     if (bs === null || os_ === null || ts === null) return { kind: "whole", reason: "二进制文件或体积过大" };
-    const segments = splitThreeWay(bs, os_, ts);
+    const segments = algorithm === "legacy-lcs" ? splitThreeWay(bs, os_, ts) : splitThreeWayMyers(bs, os_, ts);
     if (!segments) return { kind: "whole", reason: "文件改动过大，无法逐块比较" };
+    // Git explicitly recorded three-stage conflict objects. A different
+    // shortest script can be ambiguous even if it returns no conflict block.
+    // Only new sessions conservatively require a person to choose the file.
+    if (algorithm === "myers-v1" && countConflicts(segments) === 0)
+      return { kind: "whole", reason: "Git 已报告冲突，无法确认逐块对齐，请选择整文件版本" };
     return { kind: "blocks", segments, ours: o, theirs: t };
   }
 
@@ -154,8 +166,11 @@ export class SyncConflicts {
     return s;
   }
 
-  private async summarize(file: ConflictFile): Promise<NonNullable<ConflictFile["summary"]>> {
-    const analysis = await this.analyze(file).catch(
+  private async summarize(
+    file: ConflictFile,
+    algorithm: ConflictAnalysisAlgorithm | null,
+  ): Promise<NonNullable<ConflictFile["summary"]>> {
+    const analysis = await this.analyze(file, algorithm).catch(
       () => ({ kind: "whole", reason: "读取冲突内容失败（对象库缺失，请重新同步）" }) as const,
     );
     return analysis.kind === "blocks"
@@ -167,7 +182,8 @@ export class SyncConflicts {
     const s = this.session();
     if (!s) return null;
     const files: ConflictListing["files"] = [];
-    for (const f of s.files) files.push({ path: f.path, ...(await this.summarize(f)) });
+    const algorithm = conflictAnalysisAlgorithm(s);
+    for (const f of s.files) files.push({ path: f.path, ...(await this.summarize(f, algorithm)) });
     return { id: s.id, createdAt: s.createdAt, localHead: s.localHead, remoteHead: s.remoteHead, files };
   }
 
@@ -202,9 +218,10 @@ export class SyncConflicts {
   }
 
   async read(p: string): Promise<ConflictFileView> {
-    const f = this.need().files.find((x) => x.path === p);
+    const session = this.need();
+    const f = session.files.find((x) => x.path === p);
     if (!f) throw errors.invalidInput("该文件不在当前冲突中");
-    const a = await this.analyze(f);
+    const a = await this.analyze(f, conflictAnalysisAlgorithm(session));
     if (a.kind === "whole") {
       const side = isSafePath(p)
         ? (st: Stage | null) => (st ? { exists: true, mode: st.mode, binary: true } : { exists: false })
@@ -223,6 +240,8 @@ export class SyncConflicts {
   async resolve(sessionId: string, resolutions: Resolution[]): Promise<string> {
     const s = this.need();
     if (s.id !== sessionId) throw stale();
+    const algorithm = conflictAnalysisAlgorithm(s);
+    if (!algorithm) throw errors.invalidInput("冲突分析版本不受支持，请重新同步");
     if (s.safeGeneration || s.files.some((file) => isSafePath(file.path)))
       throw errors.invalidInput("保险箱发生整代冲突，无法按文件解决；本地与远端版本均已保留");
     // 重验：本地分支没动、远端对象还在、重新预判的冲突文件集合与会话一致
@@ -270,7 +289,7 @@ export class SyncConflicts {
     const plans: Plan[] = [];
     for (const f of s.files) {
       const r = byPath.get(f.path) as Resolution;
-      const a = await this.analyze(f);
+      const a = await this.analyze(f, algorithm);
       if ("blocks" in r) {
         if (a.kind !== "blocks") throw errors.invalidInput(`${f.path} 只能整文件选择`);
         if (r.blocks.length !== countConflicts(a.segments)) throw errors.invalidInput(`${f.path} 的冲突块选择数量不对`);

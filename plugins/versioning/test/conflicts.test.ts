@@ -153,6 +153,188 @@ describe("同步冲突解决", () => {
     expect(readFileSync(path.join(v.b.root, "a.bin")).equals(bin(3))).toBe(true);
   });
 
+  test("新会话保存分析算法，长而稀疏的实际 Git 冲突重开后保持块编号并真实解决", async () => {
+    const v = await conflicted({
+      "n.md": [lines(5000), lines(5000, { 1: "L1", 4998: "L2" }), lines(5000, { 1: "R1", 4998: "R2" })],
+    });
+    let reopened: VaultSync | undefined;
+    try {
+      const sessionFile = path.join(v.b.root, ".huhu/sync/conflict.json");
+      const stored = readFileSync(sessionFile);
+      expect(JSON.parse(stored.toString("utf8"))).toMatchObject({
+        id: v.sessionId,
+        analysisAlgorithm: "myers-v1",
+        files: [{ path: "n.md", summary: { kind: "blocks", blocks: 2 } }],
+      });
+      const before = await v.b.sync.conflictFile("n.md");
+      expect(before).toMatchObject({ kind: "blocks" });
+      if (before.kind !== "blocks") throw new Error("未产生稀疏冲突块");
+      expect(before.segments.filter((s) => s.kind === "conflict")).toEqual([
+        { kind: "conflict", index: 0, base: "行1\n", ours: "L1\n", theirs: "R1\n" },
+        { kind: "conflict", index: 1, base: "行4998\n", ours: "L2\n", theirs: "R2\n" },
+      ]);
+      v.b.sync.dispose();
+      reopened = new VaultSync(v.b.root);
+      expect((await reopened.conflicts())?.id).toBe(v.sessionId);
+      expect(await reopened.conflictFile("n.md")).toEqual(before);
+      expect(readFileSync(sessionFile)).toEqual(stored);
+      await reopened.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours", "theirs"] }]);
+      expect(read(v.b.root, "n.md")).toBe(lines(5000, { 1: "L1", 4998: "R2" }));
+      expect(git(v.b.root, "rev-list", "--parents", "-n1", "HEAD").trim().split(" ")).toHaveLength(3);
+      await v.a.sync.run("pull");
+      expect(read(v.a.root, "n.md")).toBe(lines(5000, { 1: "L1", 4998: "R2" }));
+    } finally {
+      if (reopened) reopened.dispose();
+      else v.b.sync.dispose();
+      v.a.sync.dispose();
+    }
+  });
+
+  test("老会话无算法字段时仍使用原分段预算；重开只读不重写记录，原整文件选择准确", async () => {
+    const base = lines(5000);
+    const mine = lines(5000, { 1: "L1", 4998: "L2" });
+    const theirs = lines(5000, { 1: "R1", 4998: "R2" });
+    const v = await conflicted({ "n.md": [base, mine, theirs] });
+    let reopened: VaultSync | undefined;
+    try {
+      const sessionFile = path.join(v.b.root, ".huhu/sync/conflict.json");
+      const legacy = JSON.parse(readFileSync(sessionFile, "utf8"));
+      delete legacy.analysisAlgorithm;
+      // Original trimmed LCS exceeded its 4M-cell budget.
+      legacy.files[0].summary = { kind: "whole", blocks: 0, reason: "文件改动过大，无法逐块比较" };
+      const bytes = Buffer.from(JSON.stringify(legacy, null, 2));
+      writeFileSync(sessionFile, bytes);
+      const head = git(v.b.root, "rev-parse", "HEAD").trim();
+      v.b.sync.dispose();
+      reopened = new VaultSync(v.b.root);
+      expect((await reopened.conflicts())?.files).toEqual([
+        { path: "n.md", kind: "whole", blocks: 0, reason: "文件改动过大，无法逐块比较" },
+      ]);
+      expect(await reopened.conflictFile("n.md")).toMatchObject({ kind: "whole" });
+      expect(readFileSync(sessionFile)).toEqual(bytes);
+      expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
+      expect(read(v.b.root, "n.md")).toBe(mine);
+      await reopened.resolveConflicts(v.sessionId, [{ path: "n.md", whole: "theirs" }]);
+      expect(read(v.b.root, "n.md")).toBe(theirs);
+    } finally {
+      if (reopened) reopened.dispose();
+      else v.b.sync.dispose();
+      v.a.sync.dispose();
+    }
+  });
+
+  test("重复行实际 Git 三阶段冲突，即使新最短脚本无冲突块也只允许明确整文件选择", async () => {
+    const base = "b\na\n",
+      mine = "b\n",
+      theirs = "a\nb\nb\n";
+    const v = await conflicted({ "n.md": [base, mine, theirs] });
+    try {
+      const file = path.join(v.b.root, ".huhu/sync/conflict.json");
+      const bytes = readFileSync(file);
+      expect(JSON.parse(bytes.toString("utf8"))).toMatchObject({
+        analysisAlgorithm: "myers-v1",
+        files: [
+          {
+            path: "n.md",
+            summary: { kind: "whole", blocks: 0 },
+            base: { mode: "100644" },
+            ours: { mode: "100644" },
+            theirs: { mode: "100644" },
+          },
+        ],
+      });
+      expect(await v.b.sync.conflictFile("n.md")).toMatchObject({
+        kind: "whole",
+        reason: "Git 已报告冲突，无法确认逐块对齐，请选择整文件版本",
+      });
+      const head = git(v.b.root, "rev-parse", "HEAD").trim();
+      await expect(v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: [] }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+      expect(readFileSync(file)).toEqual(bytes);
+      expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
+      expect(read(v.b.root, "n.md")).toBe(mine);
+      await v.b.sync.resolveConflicts(v.sessionId, [{ path: "n.md", whole: "ours" }]);
+      expect(read(v.b.root, "n.md")).toBe(mine);
+      expect(git(v.b.root, "rev-list", "--parents", "-n1", "HEAD").trim().split(" ")).toHaveLength(3);
+    } finally {
+      v.b.sync.dispose();
+      v.a.sync.dispose();
+    }
+  });
+
+  test("旧重复行真实冲突仍按原 LCS 块号与语义，不把旧选择映射到新对齐", async () => {
+    const base = "b\na\n",
+      mine = "b\n",
+      theirs = "a\nb\nb\n";
+    const v = await conflicted({ "n.md": [base, mine, theirs] });
+    let reopened: VaultSync | undefined;
+    try {
+      const file = path.join(v.b.root, ".huhu/sync/conflict.json");
+      const stored = JSON.parse(readFileSync(file, "utf8"));
+      delete stored.analysisAlgorithm;
+      stored.files[0].summary = { kind: "blocks", blocks: 1 };
+      const bytes = Buffer.from(JSON.stringify(stored, null, 2));
+      writeFileSync(file, bytes);
+      v.b.sync.dispose();
+      reopened = new VaultSync(v.b.root);
+      expect((await reopened.conflicts())?.files).toEqual([{ path: "n.md", kind: "blocks", blocks: 1 }]);
+      expect(await reopened.conflictFile("n.md")).toEqual({
+        path: "n.md",
+        kind: "blocks",
+        segments: [
+          { kind: "common", text: "a\nb\n" },
+          { kind: "conflict", index: 0, base: "a\n", ours: "", theirs: "b\n" },
+        ],
+      });
+      expect(readFileSync(file)).toEqual(bytes);
+      await reopened.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }]);
+      // The old block choice includes the auto-merged unchanged common span.
+      expect(read(v.b.root, "n.md")).toBe("a\nb\n");
+      expect(git(v.b.root, "rev-list", "--parents", "-n1", "HEAD").trim().split(" ")).toHaveLength(3);
+    } finally {
+      if (reopened) reopened.dispose();
+      else v.b.sync.dispose();
+      v.a.sync.dispose();
+    }
+  });
+
+  test("无法识别的未来冲突分析版本不套用任何现有选择，保留原工作区和会话", async () => {
+    const mine = lines(6, { 3: "L" });
+    const v = await conflicted({ "n.md": [lines(6), mine, lines(6, { 3: "R" })] });
+    let reopened: VaultSync | undefined;
+    try {
+      const file = path.join(v.b.root, ".huhu/sync/conflict.json");
+      const stored = JSON.parse(readFileSync(file, "utf8"));
+      stored.analysisAlgorithm = "future-version";
+      const bytes = Buffer.from(JSON.stringify(stored, null, 2));
+      writeFileSync(file, bytes);
+      const head = git(v.b.root, "rev-parse", "HEAD").trim();
+      v.b.sync.dispose();
+      reopened = new VaultSync(v.b.root);
+      expect((await reopened.conflicts())?.files).toEqual([
+        { path: "n.md", kind: "whole", blocks: 0, reason: "冲突分析版本不受支持，请重新同步" },
+      ]);
+      expect(await reopened.conflictFile("n.md")).toMatchObject({
+        kind: "whole",
+        reason: "冲突分析版本不受支持，请重新同步",
+      });
+      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", blocks: ["ours"] }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+      await expect(reopened.resolveConflicts(v.sessionId, [{ path: "n.md", whole: "ours" }])).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+      expect(git(v.b.root, "rev-parse", "HEAD").trim()).toBe(head);
+      expect(read(v.b.root, "n.md")).toBe(mine);
+      expect(readFileSync(file)).toEqual(bytes);
+    } finally {
+      if (reopened) reopened.dispose();
+      else v.b.sync.dispose();
+      v.a.sync.dispose();
+    }
+  });
+
   test("过期：解决前本地又提交了 → VERSION_CONFLICT，会话作废", async () => {
     const v = await conflicted({ "n.md": [lines(6), lines(6, { 3: "L" }), lines(6, { 3: "R" })] });
     git(v.b.root, "-c", "user.name=u", "-c", "user.email=u@u", "commit", "-q", "--allow-empty", "-m", "又提交了一次");
