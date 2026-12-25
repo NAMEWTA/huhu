@@ -7,6 +7,7 @@ type Handler = (
   event: { senderFrame: { url: string } },
   value: unknown,
   clearAfterMs: unknown,
+  vaultId?: unknown,
 ) => Promise<void> | undefined;
 
 const mocks = vi.hoisted(() => ({
@@ -133,4 +134,24 @@ test("旧计时器正在读取时重复制同一值，旧清理发生在新写�
     mocks.clipboard.writeText.mock.invocationCallOrder[1]!,
   );
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("原 Vault 已关闭的等待中路径复制在真正队列写入前拒绝，不碰剪贴板", async () => {
+  const previous = Promise.withResolvers<void>();
+  mocks.clipboard.writeText.mockReturnValueOnce(previous.promise);
+  const first = copy("合成的普通文本", 0);
+  const scoped = mocks.handlers.get("huhu:copyText")!(
+    { senderFrame: { url: "huhu-app://workbench/desktop.html" } },
+    "合成路径.md",
+    undefined,
+    "已关闭的合成Vault",
+  )!;
+  const rejected = expect(scoped).rejects.toThrow("原 Vault 已关闭或已切换");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(mocks.clipboard.writeText).toHaveBeenCalledTimes(1);
+  previous.resolve();
+  await first;
+  await rejected;
+  expect(mocks.clipboard.writeText).toHaveBeenCalledExactlyOnceWith("合成的普通文本");
+  expect(mocks.clipboard.clear).not.toHaveBeenCalled();
 });

@@ -1,8 +1,10 @@
-import { expect, test, type CDPSession, type Locator, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { chromium, expect, test, type Browser, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { openApp, stubSystemTrash } from "../helpers/launch.js";
 import { treeFolder, treeItem, treeMenu, treeSettled } from "../helpers/tree.js";
+import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
 async function openTree(page: Page): Promise<void> {
   await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
@@ -384,6 +386,171 @@ test("B08 标签浮层与保留的树操作：不占首屏、真实纵向列表�
     expect([...listed].some((dir) => dir.startsWith("B08-未展开-"))).toBe(false);
   } finally {
     await cdp?.detach().catch(() => undefined);
+    await close();
+  }
+});
+
+async function copyTreePath(page: Page, row: Locator, kind: "相对路径" | "完整路径", keyboard = false) {
+  if (keyboard) await row.press("Shift+F10");
+  else await row.click({ button: "right" });
+  const copy = page.getByRole("menuitem", { name: "复制路径", exact: true });
+  await expect(copy).toBeVisible();
+  await copy.focus();
+  await copy.press("ArrowRight");
+  const choice = page.getByRole("menuitem", { name: kind, exact: true });
+  await expect(choice).toBeVisible();
+  await choice.press("Enter");
+}
+
+// Synthetic clipboard boundary only: no native system clipboard is read or written.
+// Observe Chromium's old and the real desktop IPC's new writers separately.
+async function stubRendererCopy(page: Page) {
+  await page.evaluate(() => {
+    const fixture = { writes: [] as string[], deny: false };
+    (window as unknown as { b09Copy: typeof fixture }).b09Copy = fixture;
+    const writer = {
+      writeText: async (text: string) => {
+        if (fixture.deny) throw new Error("fixture denied");
+        fixture.writes.push(text);
+      },
+      write: async (items: ClipboardItem[]) => {
+        if (fixture.deny) throw new Error("fixture denied");
+        const text = await (await items[0]!.getType("text/plain")).text();
+        fixture.writes.push(text);
+      },
+    };
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: writer });
+  });
+}
+
+test("B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝", async () => {
+  test.setTimeout(120_000);
+  const { app, page, vault, close } = await openApp();
+  try {
+    const directory = "B09-父目录";
+    mkdirSync(path.join(vault, directory));
+    writeFileSync(path.join(vault, directory, "子.md"), "合成子文件");
+    for (let i = 0; i < 45; i++) writeFileSync(path.join(vault, `B09-选-${String(i).padStart(2, "0")}.md`), "合成正文");
+    await app.evaluate(({ BrowserWindow, clipboard, shell }) => {
+      BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 720);
+      const fixture = { writes: [] as string[], reveals: [] as string[], deny: false };
+      (clipboard as typeof clipboard & { b09Fixture: typeof fixture }).b09Fixture = fixture;
+      clipboard.writeText = (text: string) => {
+        if (fixture.deny) throw new Error("fixture denied");
+        fixture.writes.push(text);
+      };
+      shell.showItemInFolder = (target: string) => {
+        fixture.reveals.push(target);
+      };
+    });
+    await stubRendererCopy(page);
+    const read = async () => {
+      const native = await app.evaluate(
+        ({ clipboard }) =>
+          (clipboard as typeof clipboard & { b09Fixture: { writes: string[]; reveals: string[]; deny: boolean } })
+            .b09Fixture,
+      );
+      const web = await page.evaluate(() => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes);
+      return { writes: [...native.writes, ...web], reveals: native.reveals };
+    };
+    await openTree(page);
+    await treeSettled(page);
+    const tree = page.getByTestId("notes-resource-tree");
+    const scroll = tree.locator("[data-file-tree-virtualized-scroll]");
+    const folder = treeFolder(page, directory);
+    await folder.click();
+    const child = treeItem(page, "子.md");
+    await expect(child).toBeVisible();
+    await child.click({ modifiers: ["ControlOrMeta"] });
+    await expect(folder).toHaveAttribute("data-item-selected", "true");
+    await expect(child).toHaveAttribute("data-item-selected", "true");
+    const reach = async (target: Locator, delta: number) => {
+      for (let i = 0; i < 25 && !(await target.isVisible()); i++) {
+        await scroll.hover();
+        const before = await scroll.evaluate((el) => el.scrollTop);
+        await page.mouse.wheel(0, delta);
+        await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).not.toBe(before);
+      }
+      await expect(target).toBeVisible();
+      await target.scrollIntoViewIfNeeded();
+    };
+    const last = treeItem(page, "B09-选-44.md");
+    await reach(last, 310);
+    await expect(child).toHaveCount(0); // actual virtual-window loss, not loss of logical selection
+    await last.click({ modifiers: ["ControlOrMeta"] });
+    await expect(last).toHaveAttribute("data-item-selected", "true");
+    const middle = treeItem(page, "B09-选-20.md");
+    await reach(middle, -280);
+    await middle.click({ modifiers: ["ControlOrMeta"] });
+    await expect(middle).toHaveAttribute("data-item-selected", "true");
+    const first = treeItem(page, "B09-选-00.md");
+    await reach(first, -280);
+    await first.click({ modifiers: ["ControlOrMeta"] });
+    await expect(first).toHaveAttribute("data-item-selected", "true");
+    await expect(last).toHaveCount(0);
+    const selected = [directory, directory + "/子.md", "B09-选-00.md", "B09-选-20.md", "B09-选-44.md"];
+    const relative = selected.join("\n");
+    const absolute = selected.map((p) => path.join(realpathSync(vault), ...p.split("/"))).join("\n");
+    await copyTreePath(page, first, "相对路径");
+    await expect.poll(read).toEqual({ writes: [relative], reveals: [] });
+    await expect(page.getByText("已复制 5 项相对路径", { exact: true })).toBeVisible();
+    await copyTreePath(page, first, "完整路径", true);
+    await expect.poll(read).toEqual({ writes: [relative, absolute], reveals: [] });
+    await expect(page.getByText("已复制 5 项完整路径", { exact: true })).toBeVisible();
+    await first.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true }).click();
+    await expect
+      .poll(read)
+      .toEqual({ writes: [relative, absolute], reveals: [realpathSync(path.join(vault, "B09-选-00.md"))] });
+    const other = treeItem(page, "B09-选-01.md");
+    await copyTreePath(page, other, "相对路径");
+    const expected = [relative, absolute, "B09-选-01.md"];
+    await expect.poll(read).toMatchObject({ writes: expected });
+    await app.evaluate(({ clipboard }) => {
+      (clipboard as typeof clipboard & { b09Fixture: { deny: boolean } }).b09Fixture.deny = true;
+    });
+    await page.evaluate(() => {
+      (window as unknown as { b09Copy: { deny: boolean } }).b09Copy.deny = true;
+    });
+    await copyTreePath(page, other, "相对路径", true);
+    await expect(page.getByText("路径未复制，请确认选区及剪贴板权限后重试。", { exact: true })).toBeVisible();
+    expect((await read()).writes).toEqual(expected);
+    expect(readFileSync(path.join(vault, directory, "子.md"), "utf8")).toBe("合成子文件");
+  } finally {
+    await close();
+  }
+});
+
+test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位", async () => {
+  test.setTimeout(120_000);
+  const { page: desktop, vault, close } = await openApp();
+  let browser: Browser | undefined;
+  try {
+    writeFileSync(path.join(vault, "B09 Web 夹具.md"), "合成正文");
+    await openTree(desktop);
+    const access = await createWebAccess(desktop, await startLocalHost(desktop), "B09 合成 Web 夹具");
+    browser = await chromium.launch({ headless: false });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 840 }, locale: "zh-CN" });
+    const web = await context.newPage();
+    await connectWebWorkbench(web, access.link);
+    await stubRendererCopy(web);
+    await openModuleFromDrawer(web, "知识库");
+    expect(await web.evaluate(() => typeof window.huhuHost)).toBe("undefined");
+    const row = treeItem(web, "B09 Web 夹具.md");
+    await expect(row).toBeVisible();
+    await row.click({ button: "right" });
+    await expect(web.getByRole("menuitem", { name: "在系统文件管理器中显示", exact: true })).toHaveCount(0);
+    const copy = web.getByRole("menuitem", { name: "复制路径", exact: true });
+    await copy.focus();
+    await copy.press("ArrowRight");
+    await expect(web.getByRole("menuitem", { name: "完整路径", exact: true })).toHaveCount(0);
+    await web.getByRole("menuitem", { name: "相对路径", exact: true }).press("Enter");
+    await expect
+      .poll(() => web.evaluate(() => (window as unknown as { b09Copy: { writes: string[] } }).b09Copy.writes))
+      .toEqual(["B09 Web 夹具.md"]);
+    await expect(web.getByText("已复制 1 项相对路径", { exact: true })).toBeVisible();
+  } finally {
+    await browser?.close();
     await close();
   }
 });
