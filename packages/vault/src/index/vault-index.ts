@@ -23,6 +23,12 @@ import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchDoc, type SearchHit, type SearchOptions, type SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
+// An individual synchronous observation still cannot guarantee a host's I/O
+// latency. Only small ordinary text files qualify for cooperative staging.
+const WATCH_STAGE_MAX_BYTES = 64 * 1024;
+const WATCH_STAGE_BUDGET_MS = 8;
+const WATCH_STAGE_ROWS = 32;
+const WATCH_STAGE_MAX_ROWS = 4096;
 
 export function searchFileKey(info: BigIntStats) {
   return [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.birthtimeNs].join("\0");
@@ -131,6 +137,13 @@ interface NoteMeta {
   links: WikiLink[];
 }
 
+type PreparedCreation = {
+  doc: SearchDoc;
+  source: Extract<SearchSource, { kind: "text" }>;
+  note?: NoteMeta;
+  stat: BigIntStats;
+};
+
 export interface BuildProgress {
   indexing: boolean;
 }
@@ -146,6 +159,8 @@ export class VaultIndex {
   private cancelRequested = false;
   private closed = false;
   private building: Promise<boolean> | undefined;
+  private watchPreparation: Promise<void> | undefined;
+  private watchEpoch = 0;
   /** 已经完成过一次内容索引（之后重建才有“旧索引”可以保留）。 */
   private built = false;
   private awaitingFirstBuild = false;
@@ -252,7 +267,7 @@ export class VaultIndex {
   }
 
   get indexing(): boolean {
-    return this._indexing;
+    return this._indexing || this.watchPreparation !== undefined;
   }
 
   private recoveryAttempt(snapshot: Map<string, FileInfo>, automatic: boolean) {
@@ -356,6 +371,7 @@ export class VaultIndex {
 
   cancel(): void {
     this.cancelRequested = true;
+    this.watchEpoch++;
   }
 
   async close(): Promise<void> {
@@ -364,7 +380,10 @@ export class VaultIndex {
     this.removeRootListener?.();
     this.cancel();
     try {
-      await this.building;
+      // No private observation may resume on the connection being closed.
+      const [watch, build] = await Promise.allSettled([this.watchPreparation, this.building]);
+      if (watch.status === "rejected") throw watch.reason;
+      if (build.status === "rejected") throw build.reason;
     } finally {
       this.search.close();
       this.corpus?.close();
@@ -539,6 +558,137 @@ export class VaultIndex {
     this.syncProjections([], changes);
   }
 
+  private freshCreationBatch(changes: Changes): boolean {
+    return (
+      changes.length >= WATCH_STAGE_ROWS &&
+      changes.length <= WATCH_STAGE_MAX_ROWS &&
+      !this.binding &&
+      this.built &&
+      !this.closed &&
+      !this._indexing &&
+      !this.searchIncomplete &&
+      this.requested !== null &&
+      !this.withdrawn.size &&
+      !this.corpus?.mandatoryPending &&
+      changes.every((c) => c.change === "created" && !c.from && !isIgnored(c.path) && !this.tree.has(c.path)) &&
+      new Set(changes.map((c) => c.path)).size === changes.length
+    );
+  }
+
+  /** Attempt only the same disjoint, healthy ordinary creations that can use
+   * the original single FTS transaction. During yields the live tree, notes,
+   * search connection, disk corpus and their original row order are untouched.
+   * The watcher owns the batch and supplies its current-event fence. Other
+   * callers/conditions keep the existing synchronous path. */
+  prepareWatchChanges(
+    changes: Changes,
+    eventCurrent: () => boolean,
+    beforeApply: () => void,
+  ): Promise<void> | undefined {
+    if (this.watchPreparation || !eventCurrent() || !this.freshCreationBatch(changes)) return;
+    const owner = this.search;
+    const generation = this.searchGeneration;
+    const revision = this.revision;
+    const requested = this.requested;
+    const epoch = this.watchEpoch;
+    const current = () =>
+      !this.closed &&
+      !this._indexing &&
+      owner === this.search &&
+      generation === this.searchGeneration &&
+      revision === this.revision &&
+      requested === this.requested &&
+      epoch === this.watchEpoch &&
+      eventCurrent();
+    const fallback = () => {
+      if (this.closed || this.rootUnavailable) return;
+      beforeApply();
+      this.applyChanges(changes);
+    };
+    const task: Promise<void> = this.stageFreshCreation(changes, owner, current)
+      .catch(() => undefined)
+      .then((prepared) => {
+        if (!prepared || !current() || !this.freshCreationBatch(changes)) return fallback();
+        // At the final ordinary, single-threaded commit boundary every path
+        // is freshly checked. Same strong identity is an existing index
+        // proof; on weak filesystems read the complete bytes and compare SHA
+        // using the original guarded reader. A changed path is not a candidate.
+        for (const row of prepared) {
+          let realRelative: string;
+          let stat: BigIntStats | undefined;
+          try {
+            // Same native identity boundary as the live search guard: both
+            // full physical paths are read afresh for THIS file, followed by
+            // its current ordinary directory entry. No parent/root cache.
+            const absolute = path.join(this.root, row.doc.path);
+            const file = realpathSync.native(absolute);
+            const root = realpathSync.native(this.root);
+            realRelative = path.relative(root, file).split(path.sep).join("/");
+            stat = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });
+          } catch {
+            return fallback();
+          }
+          if (!stat || !regular(stat) || stat.size > WATCH_STAGE_MAX_BYTES) return fallback();
+          const key = this.confirmedSourceKey(row.doc.path, row.source, { realRelative, stat, dynamic: false });
+          if (key !== row.source.fileKey) return fallback();
+          row.stat = stat;
+        }
+        if (!current() || !this.freshCreationBatch(changes)) return fallback();
+        beforeApply();
+        if (!current() || !this.freshCreationBatch(changes)) {
+          this.applyChanges(changes);
+          return;
+        }
+        // No await follows final verification. Original generation invalidation,
+        // separate durable corpus transaction and single FTS publication remain.
+        this.invalidateVisibility();
+        this.syncProjections([], changes, prepared);
+      })
+      .finally(() => {
+        if (this.watchPreparation === task) this.watchPreparation = undefined;
+      });
+    this.watchPreparation = task;
+    return task;
+  }
+
+  private async stageFreshCreation(changes: Changes, owner: SearchIndex, current: () => boolean) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    let started = performance.now();
+    let rows = 0;
+    let bytes = 0;
+    const prepared: PreparedCreation[] = [];
+    for (const { path: relative } of changes) {
+      if (!current()) return;
+      // No remote, large, special, ignored or already registered path takes
+      // this route. Use the exact original stat, source and Markdown rules.
+      const ext = path.extname(relative).toLowerCase();
+      const stat = this.statPath(relative);
+      if ((ext !== ".md" && ext !== ".txt") || !stat || !regular(stat) || stat.size > WATCH_STAGE_MAX_BYTES) return;
+      bytes += Number(stat.size);
+      // Keep private candidate text/terms bounded, including ordinary large
+      // bursts. A larger batch retains the original synchronous behavior.
+      if (bytes > 16 * 1024 * 1024) return;
+      const notes = new Map<string, NoteMeta>();
+      const observation: { row?: { doc: SearchDoc; source: Extract<SearchSource, { kind: "text" }> } } = {};
+      const capture: Pick<SearchIndex, "upsert" | "withdraw"> = {
+        upsert: (doc, source) => {
+          if (source?.kind === "text") observation.row = { doc, source };
+        },
+        withdraw: () => undefined,
+      };
+      if (!this.indexFile(relative, notes, capture, stat) || !observation.row) return;
+      const row = observation.row;
+      const note = notes.get(relative);
+      prepared.push({ ...row, doc: owner.prepareDocument(row.doc), stat, ...(note && { note }) });
+      if (++rows >= WATCH_STAGE_ROWS || performance.now() - started >= WATCH_STAGE_BUDGET_MS) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        started = performance.now();
+        rows = 0;
+      }
+    }
+    return current() ? prepared : undefined;
+  }
+
   hasFailedWatchRead(path: string): boolean {
     return this.failedPaths.has(path) && !this.withdrawn.has(path) && !this.searchCleared && !this.search.needsRebuild;
   }
@@ -675,23 +825,34 @@ export class VaultIndex {
     }
   }
 
-  private updatePath(rel: string, stat: BigIntStats): boolean {
-    const old = this.tree.get(rel);
+  private updateTreePath(rel: string, stat: BigIntStats, tree = this.tree) {
+    const old = tree.get(rel);
     const size = Number(stat.size);
     const mtimeMs = Number(stat.mtimeMs);
+    let revision = 0;
+    let added = false;
     if (old?.type !== "file" || old.size !== size || old.mtimeMs !== mtimeMs) {
-      if (!old) this.sortedPaths = undefined;
-      this.tree.set(rel, { path: rel, type: "file", size, mtimeMs });
-      this.revision++;
+      if (!old) added = true;
+      tree.set(rel, { path: rel, type: "file", size, mtimeMs });
+      revision++;
     }
     for (let i = rel.indexOf("/"); i !== -1; i = rel.indexOf("/", i + 1)) {
       const dir = rel.slice(0, i);
-      if (!this.tree.has(dir)) {
-        this.tree.set(dir, { path: dir, type: "dir", size: 0, mtimeMs: 0 });
-        this.sortedPaths = undefined;
-        this.revision++;
+      if (!tree.has(dir)) {
+        tree.set(dir, { path: dir, type: "dir", size: 0, mtimeMs: 0 });
+        added = true;
+        revision++;
       }
     }
+    if (tree === this.tree) {
+      if (added) this.sortedPaths = undefined;
+      this.revision += revision;
+    }
+    return revision;
+  }
+
+  private updatePath(rel: string, stat: BigIntStats): boolean {
+    this.updateTreePath(rel, stat);
     // 重写失败时不能保留上一个修订的正文、标签或反链。
     this.notes.delete(rel);
     this.failedPaths.add(rel);
@@ -732,7 +893,7 @@ export class VaultIndex {
   }
 
   // 独立清理优先于恢复。普通批写只在自己的事务提交后确认，不能借未完成的重建作回执。
-  private syncProjections(paths: string[], changes?: Changes) {
+  private syncProjections(paths: string[], changes?: Changes, prepared?: PreparedCreation[]) {
     if (this.rootUnavailable) return { failed: new Set(paths), confirmed: false };
     const disk = this.corpus;
     const suppressed = new Set(paths.filter((p) => this.requested?.has(p)));
@@ -772,10 +933,48 @@ export class VaultIndex {
         changes.every((c) => c.change === "created" && !c.from && !this.tree.has(c.path)) &&
         new Set(changes.map((c) => c.path)).size === changes.length;
       if (changes && newCreations) {
+        const admitted =
+          prepared &&
+          prepared.length === changes.length &&
+          prepared.every((row, i) => row.doc.path === changes[i]!.path)
+            ? prepared
+            : undefined;
+        // Prepare complete replacement map values before the FTS transaction.
+        // No allocation/parsing or user callback follows the committed FTS
+        // other than the same original separate durable cache bookkeeping.
+        let next:
+          | { tree: Map<string, TreeEntry>; notes: Map<string, NoteMeta>; failures: Set<string>; revision: number }
+          | undefined;
+        if (admitted) {
+          const tree = new Map(this.tree);
+          const notes = new Map(this.notes);
+          const failures = new Set(this.failedPaths);
+          let revision = this.revision;
+          for (const row of admitted) {
+            const relative = row.doc.path;
+            revision += this.updateTreePath(relative, row.stat, tree);
+            notes.delete(relative);
+            if (row.note) notes.set(relative, row.note);
+            failures.delete(relative);
+          }
+          next = { tree, notes, failures, revision };
+        }
         this.search.commitCreationBatch(() => {
-          this.applyBatch(changes, removed);
+          if (admitted) {
+            for (const row of admitted) this.search.upsert(row.doc, row.source);
+          } else this.applyBatch(changes, removed);
           return undefined;
         });
+        // A rejected FTS commit leaves the previous complete live maps; the
+        // FTS connection's existing quarantine prevents partial search. The
+        // successful case swaps only prepared fields, with no intervening await.
+        if (next) {
+          this.tree = next.tree;
+          this.notes = next.notes;
+          this.failedPaths = next.failures;
+          this.revision = next.revision;
+          this.sortedPaths = undefined;
+        }
         // The checked empty refresh has no additional paths to apply.
       } else if (changes) {
         this.applyBatch(changes, removed);
@@ -887,8 +1086,16 @@ export class VaultIndex {
   /** 守卫已经独立核对授权。确认排序来源后，只返回本次真实文件键；不以旧索引键替代当前身份。 */
   confirmedSearchFileKey(relative: string, access: SearchAccess): string | undefined {
     const source = this.search.sourceOf(relative);
+    return source && this.confirmedSourceKey(relative, source, access);
+  }
+
+  private confirmedSourceKey(
+    relative: string,
+    source: Readonly<SearchSource>,
+    access: SearchAccess,
+  ): string | undefined {
     const { stat, realRelative, dynamic, sha256 } = access;
-    if (!source || realRelative !== relative || !regular(stat)) return;
+    if (realRelative !== relative || !regular(stat)) return;
     if (source.kind === "path") return searchFileKey(stat);
     if (source.kind === "oversize") return stat.size > MAX_INDEX_BYTES ? searchFileKey(stat) : undefined;
     if (stat.size > MAX_INDEX_BYTES) return;
@@ -924,7 +1131,7 @@ export class VaultIndex {
     if (opts.allow && (this.requested === null || this.search.needsRebuild))
       throw errors.notFound("资料不存在或不可访问");
     const hits = !this.awaitingFirstBuild && !this.closed && !this.rootUnavailable ? this.search.query(term, opts) : [];
-    return { indexing: this._indexing, hits: this.rootUnavailable ? [] : hits };
+    return { indexing: this.indexing, hits: this.rootUnavailable ? [] : hits };
   }
 
   /**
