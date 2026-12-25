@@ -419,6 +419,82 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     await capture("B2-07-15-web-morning-idle");
 
     const cdp = await context.newCDPSession(web);
+    // Capture the actual current compositor viewport without a CDP clip or
+    // capture-time scaling: #489 lost trusted pointer ownership while the
+    // clipped 0.5-scale screenshot was in flight. Crop only those already
+    // rendered PNG pixels in a detached canvas; never scroll, resize, focus,
+    // dispatch input or change the product. Retain the exact CSS-card bounds.
+    const captureHeldCard = async () => {
+      const rect = await card.boundingBox();
+      if (!rect) throw new Error("实际时刻卡片不可见");
+      const viewport = await web.evaluate(() => ({
+        scrollX,
+        scrollY,
+        width: innerWidth,
+        height: innerHeight,
+        dpr: devicePixelRatio,
+        scale: visualViewport?.scale,
+      }));
+      expect(viewport.dpr).toBe(2);
+      expect(viewport.scale).toBe(1);
+      const left = Math.floor(rect.x + viewport.scrollX + 1e-3);
+      const top = Math.floor(rect.y + viewport.scrollY + 1e-3);
+      const right = Math.ceil(rect.x + viewport.scrollX + rect.width - 1e-3);
+      const bottom = Math.ceil(rect.y + viewport.scrollY + rect.height - 1e-3);
+      const width = right - left;
+      const height = bottom - top;
+      expect([width, height]).toEqual([320, 276]);
+      expect(left).toBeGreaterThanOrEqual(viewport.scrollX);
+      expect(top).toBeGreaterThanOrEqual(viewport.scrollY);
+      expect(right).toBeLessThanOrEqual(viewport.scrollX + viewport.width);
+      expect(bottom).toBeLessThanOrEqual(viewport.scrollY + viewport.height);
+      const shot = await cdp.send("Page.captureScreenshot", {
+        format: "png",
+        fromSurface: true,
+        captureBeyondViewport: false,
+      });
+      const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      const full = Buffer.from(shot.data, "base64");
+      expect(full.subarray(0, 8)).toEqual(signature);
+      const physicalWidth = viewport.width * viewport.dpr;
+      const physicalHeight = viewport.height * viewport.dpr;
+      expect([full.readUInt32BE(16), full.readUInt32BE(20)]).toEqual([physicalWidth, physicalHeight]);
+      const physical = {
+        x: (left - viewport.scrollX) * viewport.dpr,
+        y: (top - viewport.scrollY) * viewport.dpr,
+        width: width * viewport.dpr,
+        height: height * viewport.dpr,
+      };
+      expect(Object.values(physical).every(Number.isInteger)).toBe(true);
+      expect(physical.x).toBeGreaterThanOrEqual(0);
+      expect(physical.y).toBeGreaterThanOrEqual(0);
+      expect(physical.x + physical.width).toBeLessThanOrEqual(physicalWidth);
+      expect(physical.y + physical.height).toBeLessThanOrEqual(physicalHeight);
+      const cropped = await web.evaluate(
+        async ({ screenshot, physical, width, height, physicalWidth, physicalHeight }) => {
+          // This canvas is never attached to the document. Decode/crop actual
+          // browser screenshot bytes, with no access to app state or elements.
+          const binary = Uint8Array.from(atob(screenshot), (byte) => byte.charCodeAt(0));
+          const bitmap = await createImageBitmap(new Blob([binary], { type: "image/png" }));
+          try {
+            if (bitmap.width !== physicalWidth || bitmap.height !== physicalHeight)
+              throw new Error("实际全视口截图尺寸不符");
+            const canvas = new OffscreenCanvas(width, height);
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("独立截图裁切画布不可用");
+            context.drawImage(bitmap, physical.x, physical.y, physical.width, physical.height, 0, 0, width, height);
+            return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer()));
+          } finally {
+            bitmap.close();
+          }
+        },
+        { screenshot: shot.data, physical, width, height, physicalWidth, physicalHeight },
+      );
+      const png = Buffer.from(cropped);
+      expect(png.subarray(0, 8)).toEqual(signature);
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height]);
+      return png;
+    };
     const box = await slider.boundingBox();
     if (!box) throw new Error("实际全天滑尺不可见");
     const y = box.y + box.height / 2;
@@ -640,6 +716,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           targets.map((minute) => ({ x: x(minute), y })),
         );
         await testInfo.attach("B13-pointer-" + name, { body: JSON.stringify(data), contentType: "application/json" });
+        return data;
       };
       try {
         try {
@@ -658,9 +735,38 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
           await expect(card).toHaveAttribute("data-adjusting", "");
           await expectDate(field, b13VisualDate + "T07:15");
         });
-        await sample("before-day-image", [810, 1080]);
-        await test.step("B13-web-02-day-image", () => capture("B2-13-30-web-day-drag"));
-        await sample("after-day-image", [810, 1080]);
+        const beforeImage = await sample("before-day-image", [810, 1080]);
+        await test.step("B13-web-02-day-image", async () => {
+          let png: Buffer;
+          let afterImage: Awaited<ReturnType<typeof sample>>;
+          try {
+            expect(beforeImage).toMatchObject({
+              captures: true,
+              connected: true,
+              enabled: true,
+              previewing: true,
+              boxStable: true,
+              ariaMinute: 810,
+              lastRulerMinute: 810,
+              explicitReleases: [],
+            });
+            expect(beforeImage.events.at(-1)).toMatchObject({
+              kind: "pointermove",
+              trusted: true,
+              samePointer: true,
+              leftHeld: true,
+            });
+            png = await captureHeldCard();
+          } finally {
+            // Always record the actual after sample, even if PNG decoding/capture
+            // fails. An assertion here would hide the original screenshot error.
+            afterImage = await sample("after-day-image", [810, 1080]);
+          }
+          // Preserve the whole observed gesture unchanged across capture/crop.
+          // Only a qualifying held image is attached; a lost capture remains red.
+          expect(afterImage).toEqual(beforeImage);
+          await testInfo.attach("B2-13-30-web-day-drag", { body: png, contentType: "image/png" });
+        });
         await test.step("B13-web-03-evening-move", () => nativeMouse("mouseMoved", x(1080)));
         await sample("after-evening-move", [1080, 1140]);
         await test.step("B13-web-04-evening-check", () => b13CheckArc(card, "18:00", "evening"));
@@ -950,6 +1056,44 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       call<TaskDto>(page, "tasks.create", { title: "B13 夏令时提醒夹具" }));
     const reminders = await test.step("B13-native-26-open-reminders", async () => {
       await test.step("B13-native-detail-26-plan-closed", () => expect(dialog).toBeHidden());
+      // Saving selects the newly persisted plan and opens its native modal
+      // details drawer. Closing the creation dialog alone does not unblock
+      // the background navigation; dismiss the actual details like a user.
+      const planPane = page.getByTestId("plan-pane");
+      const savedRow = dir.locator(`[data-plan-id="${plan!.planId}"]`);
+      const newPlan = dir.getByRole("button", { name: "新建计划", exact: true });
+      const search = dir.getByRole("textbox", { name: "搜索计划", exact: true });
+      await test.step("B13-native-detail-26-saved-plan-open", async () => {
+        await expect(planPane).toBeVisible();
+        await expect(page.locator('dialog:modal[data-testid="plan-pane"]')).toHaveCount(1);
+        await expect(savedRow).toHaveAttribute("data-selected", "true");
+        const heading = planPane.getByTestId("rule-detail").getByRole("heading", {
+          level: 2,
+          name: detail.title,
+          exact: true,
+        });
+        await expect(heading).toBeVisible();
+        await expect(heading).toBeFocused();
+      });
+      await test.step("B13-native-detail-26-saved-plan-dismissed", async () => {
+        await planPane.getByRole("button", { name: "关闭详情", exact: true }).click();
+        await expect(page.locator('dialog[open][data-testid="plan-pane"]')).toHaveCount(0);
+        await expect(page.locator("dialog:modal")).toHaveCount(0);
+        await expect(savedRow.getByTestId("rule-row")).toBeVisible();
+        await expect(savedRow).not.toHaveAttribute("data-selected", "true");
+        // The native drawer restores its invoker; the directory's explicit
+        // fallback is the search field if the original control was removed.
+        await expect
+          .poll(
+            async () =>
+              (await newPlan.evaluate((el) => el === el.ownerDocument.activeElement)) ||
+              (await search.evaluate((el) => el === el.ownerDocument.activeElement)),
+          )
+          .toBe(true);
+        expect(
+          await call<OwnedAutomationPlan["detail"]>(page, "automations.plans.read", { planId: plan!.planId }),
+        ).toMatchObject({ planId: plan!.planId, revision: detail.revision });
+      });
       return b13OpenReminders(page, task, true);
     });
     await test.step("B13-native-27-add-reminder", () =>
@@ -974,8 +1118,22 @@ test("B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实�
       await expect(save).toBeDisabled();
     });
     await test.step("B13-native-35-overlap-resolve", async () => {
-      await overlap.calendar.getByRole("radio", { name: "较晚（第二次）" }).click();
+      const choices = overlap.calendar.getByRole("radiogroup", { name: "该时刻出现两次" });
+      const later = choices.getByRole("radio", { name: "较晚（第二次）", exact: true });
+      const laterLabel = choices.locator("label").filter({
+        has: page.getByRole("radio", { name: "较晚（第二次）", exact: true }),
+      });
+      // React Aria's actual native radio is visually hidden inside this visible, styled label.
+      // Use the real pointer target instead of forcing a click on its clipped input.
+      await expect(later).toHaveCount(1);
+      await expect(later).toBeEnabled();
+      await expect(later).not.toBeChecked();
+      await expect(laterLabel).toHaveCount(1);
+      await expect(laterLabel).toBeVisible();
+      await laterLabel.click();
+      await expect(later).toBeChecked();
       await overlap.calendar.getByRole("button", { name: "完成" }).click();
+      await expect(save).toBeEnabled();
     });
     await test.step("B13-native-36-save-reminder", () => save.click());
     const plans = async () =>
