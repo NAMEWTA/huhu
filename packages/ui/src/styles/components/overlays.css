@@ -565,6 +565,26 @@ dialog.hu-modal[data-closing] {
   gap: var(--space-3);
 }
 
+/* An explicit subordinate detail may open inside a navigation drawer without replacing its native owner. */
+dialog.hu-modal[data-dialog-layout="detail-drawer"] {
+  --detail-drawer-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--hu-drawer-chrome, 0px),
+    var(--hu-drawer-viewport-top, 0px)
+  );
+  position: fixed;
+  inset: var(--detail-drawer-top) env(safe-area-inset-right, 0px) auto auto;
+  margin: 0;
+  inline-size: min(38rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-inline-size: none;
+  block-size: calc(
+    var(--hu-drawer-viewport-bottom, 100dvh) - var(--detail-drawer-top) - env(safe-area-inset-bottom, 0px)
+  );
+  max-block-size: none;
+  border-end-end-radius: 0;
+  border-start-end-radius: 0;
+}
+
 .hu-modal[data-dialog-layout="small-form"] {
   inline-size: min(425px, calc(100% - 30px));
   max-block-size: 85dvh;

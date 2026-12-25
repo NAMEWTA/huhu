@@ -48,6 +48,7 @@ export function AttachedFiles({
   onSession,
   onSftpReady,
   compact = false,
+  previewActive = true,
 }: {
   hostId: string;
   shellId?: string | null;
@@ -57,6 +58,7 @@ export function AttachedFiles({
   onSession?: (session: FileSession) => void;
   onSftpReady?: (ready: boolean) => void;
   compact?: boolean;
+  previewActive?: boolean;
 }) {
   const engine = useEngine();
   const [session, setSession] = useState<FileSession>();
@@ -174,6 +176,7 @@ export function AttachedFiles({
           session={session}
           title={title}
           compact={compact}
+          previewActive={previewActive}
           onSftpReady={onSftpReady}
           followDirectory={followDirectory && !binding && session.shellId === shellId}
           openStandalone={{
@@ -422,7 +425,10 @@ export function FileWorkspace({
   const remoteFirst = reverse ? !remoteOnLeft : remoteOnLeft;
   const panes =
     current && current.source !== "external"
-      ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} fit />]
+      ? [
+          <LocalFiles key="local" id={selectedId} />,
+          <FilesPanel key="remote" session={current} focus={path} previewActive={active} fit />,
+        ]
       : [];
   if (remoteFirst) panes.reverse();
   return (
