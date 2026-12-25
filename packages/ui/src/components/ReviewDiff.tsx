@@ -53,6 +53,8 @@ type Comparison = { labels: readonly [string, string]; notes?: readonly string[]
 export type ReviewDiffProps = {
   path?: string;
   writeClipboard?: ClipboardWriter | undefined;
+  /** Defaults to the original export actions; a new view can opt out. */
+  allowFileExport?: boolean;
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
 } & (
@@ -94,6 +96,7 @@ export function ReviewDiff({
   gitPatch,
   onLineSelect,
   writeClipboard,
+  allowFileExport = true,
 }: ReviewDiffProps) {
   const before = prepared?.before ?? ownBefore;
   const after = prepared?.after ?? ownAfter;
@@ -244,8 +247,8 @@ export function ReviewDiff({
       ))}
       {error ? (
         <div className="hu-review-large" role="alert">
-          <p>{error}</p>
-          {gitPatch === undefined ? (
+          <p>{allowFileExport ? error : "此处无法完整生成文本差异，请查看上方两侧已读取的原文。"}</p>
+          {gitPatch === undefined && allowFileExport ? (
             <>
               <Button onClick={() => save(`before-${fileName}`, before)}>下载旧版本</Button>
               <Button onClick={() => save(`after-${fileName}`, after)}>下载新版本</Button>
@@ -365,21 +368,25 @@ export function ReviewDiff({
             {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
           </span>
           <div className="hu-flex-fill" />
-          <CopyFeedbackButton
-            label="复制补丁"
-            text="复制补丁"
-            value={patch}
-            writeText={writeClipboard}
-            disabled={!!error}
-            successMessage="已复制补丁。"
-          />
-          <Button
-            icon={Download}
-            disabled={!!error}
-            onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}
-          >
-            导出补丁
-          </Button>
+          {allowFileExport ? (
+            <>
+              <CopyFeedbackButton
+                label="复制补丁"
+                text="复制补丁"
+                value={patch}
+                writeText={writeClipboard}
+                disabled={!!error}
+                successMessage="已复制补丁。"
+              />
+              <Button
+                icon={Download}
+                disabled={!!error}
+                onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}
+              >
+                导出补丁
+              </Button>
+            </>
+          ) : null}
         </footer>
       )}
     </section>

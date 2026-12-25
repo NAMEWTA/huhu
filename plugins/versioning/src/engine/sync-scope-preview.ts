@@ -153,7 +153,11 @@ export async function buildScopePreview(
         attachments = unique(ledger.attachmentPaths);
       if (
         [...ids].some((file) => !ledgerKind(file)) ||
-        [...projected].some((file) => !ids.has(file) || !/^\.huhu\/ledger\/books\/[^/]+\/state\.json$/u.test(file)) ||
+        [...projected].some(
+          (file) =>
+            !ids.has(file) ||
+            (file !== ".huhu/ledger/books.json" && !/^\.huhu\/ledger\/books\/[^/]+\/state\.json$/u.test(file)),
+        ) ||
         [...attachments].some((file) => ledgerKind(file) !== "ledger-attachments") ||
         [...ids].some(
           (file) =>

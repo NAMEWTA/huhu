@@ -1246,6 +1246,161 @@ test("冲突选择删除文件时应用前先确认，取消保留选择且不�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("当前冲突文件批选仅尚未决定的文字块，保留自定义和其它文件，应用前不写", async () => {
+  const path = "draft.md";
+  data.set("conflicts.list", {
+    conflict: {
+      id: "batch-session",
+      files: [
+        { path, kind: "blocks", blocks: 3 },
+        { path: "photo.bin", kind: "whole", blocks: 0 },
+      ],
+    },
+  });
+  data.set("conflicts.read:draft.md", {
+    path,
+    kind: "blocks",
+    segments: [0, 1, 2].map((index) => ({
+      kind: "conflict",
+      index,
+      base: "基线\n",
+      ours: "本地 " + index + "\n",
+      theirs: "远端 " + index + "\n",
+    })),
+  });
+  data.set("conflicts.read:photo.bin", {
+    path: "photo.bin",
+    kind: "whole",
+    reason: "二进制",
+    ours: { exists: true, binary: true, size: 20 },
+    theirs: { exists: true, binary: true, size: 30 },
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const block = (index: number) => container.querySelectorAll<HTMLElement>('[data-testid="conflict-block"]')[index]!;
+  const pick = (index: number, choice: string) =>
+    block(index).querySelector<HTMLButtonElement>(`[data-testid="block-pick-${choice}"]`)!;
+  await clickButton(pick(0, "custom"));
+  await fill(block(0).querySelector("textarea")!, "手工确定\n");
+  await click("conflict-batch-theirs");
+  expect(pick(0, "custom").getAttribute("aria-checked")).toBe("true");
+  expect(block(0).querySelector("textarea")?.value).toBe("手工确定\n");
+  expect(pick(1, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(pick(2, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="conflict-batch-ours"]')?.disabled).toBe(true);
+  expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toContain("3");
+  expect(call).not.toHaveBeenCalled();
+  await clickButton(button("photo.bin"));
+  expect(container.querySelector('[data-testid="conflict-batch-theirs"]')).toBeNull();
+  expect(container.querySelector('[data-testid="whole-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await click("whole-pick-ours");
+  await clickButton(button(path));
+  expect(block(0).querySelector("textarea")?.value).toBe("手工确定\n");
+  expect(pick(1, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
+  call.mockResolvedValueOnce({ commit: "fixture-commit", pushed: false });
+  await click("conflict-apply");
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "conflicts.resolve",
+    {
+      sessionId: "batch-session",
+      resolutions: [
+        { path, blocks: [{ custom: "手工确定\n" }, "theirs", "theirs"] },
+        { path: "photo.bin", whole: "ours" },
+      ],
+    },
+    { write: true },
+  );
+});
+
+test("冲突块细读按展开单次计算，块内行号和词差清楚，不增加导出动作或改变选择", async () => {
+  data.set("conflicts.list", {
+    conflict: { id: "review-session", files: [{ path: "draft.md", kind: "blocks", blocks: 2 }] },
+  });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [
+      { kind: "conflict", index: 0, base: "color\n", ours: "color red\n", theirs: "color blue\n" },
+      { kind: "conflict", index: 1, base: "shape\n", ours: "shape round\n", theirs: "shape square\n" },
+    ],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panels = () => container.querySelectorAll<HTMLElement>('[data-testid="conflict-word-diff"]');
+  expect(panels()).toHaveLength(2);
+  expect(container.querySelector(".hu-review-diff")).toBeNull();
+  expect(observedReviewLines).not.toHaveBeenCalled();
+  await clickButton(panels()[0]!.querySelector("button")!);
+  const first = panels()[0]!;
+  expect(first.textContent).toContain("块内行号");
+  expect(first.querySelector('[aria-label="旧版本第 1 行"]')).not.toBeNull();
+  expect(first.querySelector('[aria-label="新版本第 1 行"]')).not.toBeNull();
+  expect(first.querySelector(".hu-review-word-removed")?.textContent).toBe("red");
+  expect(first.querySelector(".hu-review-word-added")?.textContent).toBe("blue");
+  expect(observedReviewLines).toHaveBeenCalledTimes(1);
+  expect(first.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector('[data-testid="block-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await clickButton(panels()[1]!.querySelector("button")!);
+  expect(first.querySelector(".hu-review-diff")).toBeNull();
+  expect(panels()[1]!.querySelector(".hu-review-word-added")?.textContent).toBe("square");
+  expect(observedReviewLines).toHaveBeenCalledTimes(2);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("冲突批选择认当前资料库、会话、文件和普通可写状态，切换清除旧草稿", async () => {
+  const list = (id: string) =>
+    data.set("conflicts.list", { conflict: { id, files: [{ path: "draft.md", kind: "blocks", blocks: 1 }] } });
+  const read = (path: string) =>
+    data.set("conflicts.read", {
+      path,
+      kind: "blocks",
+      segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }],
+    });
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  const batch = () => container.querySelector<HTMLButtonElement>('[data-testid="conflict-batch-ours"]');
+  list("session-a");
+  read("draft.md");
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  await click("conflict-batch-ours");
+  expect(batch()?.disabled).toBe(true);
+  list("session-b");
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  expect(container.querySelector('[data-testid="block-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await click("conflict-batch-ours");
+  connection.engine = newEngine("other-vault", 2);
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  data.set("vault.info", { readOnly: true });
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  data.set("vault.info", { readOnly: false });
+  read("other.md");
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  read("draft.md");
+  failedReads.add("conflicts.read");
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("冲突细读超出共享预算时保留原逐块选择，不新提供原文下载动作", async () => {
+  data.set("conflicts.list", { conflict: { id: "large", files: [unit] } });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [{ kind: "conflict", index: 0, base: "", ours: "甲".repeat(220_000), theirs: "乙".repeat(220_000) }],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panel = container.querySelector<HTMLElement>('[data-testid="conflict-word-diff"]')!;
+  await clickButton(panel.querySelector("button")!);
+  expect(panel.querySelector('[role="alert"]')).not.toBeNull();
+  expect(panel.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="block-pick-ours"]')?.disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
 test.each(["查询刷新", "远端切换", "写入冲突"])(
   "Git 清除认证因%s失效，只有重新确认才可提交最新修订",
   async (change) => {

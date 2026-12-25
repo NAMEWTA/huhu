@@ -23,6 +23,7 @@ import type { Loan, LoanHistory, LoanPayment } from "../src/shared/loans.js";
 import type { MergePreview, OffsetPreview } from "../src/shared/reconciliation.js";
 import type { Reference } from "../src/shared/references.js";
 import { ledgerEngine } from "./fixture.js";
+import { buildScopePreview } from "../../versioning/src/engine/sync-scope-preview.js";
 
 const cleanup: Array<() => void | Promise<void>> = [];
 afterEach(async () => {
@@ -398,6 +399,100 @@ test("L11 真笔记和贷款期次随合并迁移，恢复保留导入行身份�
     resource: { documentId: note.id, path: note.path },
   });
   expect(await target.call("notes.read", { path: note.path })).toMatchObject({ text: "# 凭据说明" });
+});
+
+test("真实账本owner的索引和正文投影可由版本预览读取，正文与凭证分别选择、原资料不改", async () => {
+  const engine = await open();
+  const book = await engine.call<Book>("ledger.books.create", {
+    name: "合成范围预览账本",
+    defaultCurrency: "CNY",
+    firstAccount: { name: "银行" },
+  });
+  const ref = { bookId: book.id };
+  const accounts = () => engine.call<AccountsView>("ledger.accounts.list", ref);
+  const first = await accounts();
+  const record = await engine.call<LedgerRecord>("ledger.records.create", {
+    ...ref,
+    expectedRevision: first.book.revision,
+    title: "合成普通支出",
+    intentKey: randomUUID(),
+    record: {
+      type: "expense",
+      accountId: first.accounts[0]!.id,
+      currency: "CNY",
+      amountMinor: "1200",
+      occurredAt: ledgerBusinessDayRange(first.businessDate, first.zone).from,
+      categoryId: null,
+      tagIds: [],
+      attachmentIds: [],
+      payee: null,
+      memo: null,
+    },
+  });
+  const file = await engine.call<Attachment>("ledger.attachments.upload", {
+    ...ref,
+    expectedRevision: (await accounts()).book.revision,
+    recordId: record.id,
+    recordRevision: record.revision,
+    fileName: "fixture.txt",
+    mediaType: "text/plain",
+    base64: Buffer.from("普通合成凭证").toString("base64"),
+  });
+  const files = engine.vault.files;
+  const index = ".huhu/ledger/books.json";
+  const state = bookPath(book.id);
+  const attachment = attachmentPath(book.id, file.id);
+  const before = [index, state, attachment].map((p) => Buffer.from(files.read(p)!.bytes));
+  const mcp = vi.fn(async () => null);
+  // Same DTO adapter as the production builtin-engine-registry: use the
+  // actual owner snapshot and every computed key, not a fabricated path list.
+  const ledger = (includeAttachments: boolean, signal: AbortSignal) =>
+    withLedgerSnapshot(files, () => {
+      signal.throwIfAborted();
+      const owner = ledgerScopeSelection(files, includeAttachments);
+      expect(owner.computedFiles.has(index)).toBe(true);
+      expect(owner.computedFiles.has(state)).toBe(true);
+      expect(indexSchema.parse(JSON.parse(owner.readSnapshotFile(index).toString("utf8"))).restores).toEqual({});
+      return {
+        revision: owner.revision,
+        paths: owner.paths,
+        attachmentPaths: owner.attachmentPaths,
+        projectedPaths: [...owner.computedFiles.keys()],
+      };
+    });
+  const preview = (includeLedgerRecords: boolean, includeLedgerAttachments: boolean, exclude?: string) =>
+    buildScopePreview(
+      { includeLedgerRecords, includeLedgerAttachments, includeMcpPortable: false },
+      "fixture-config",
+      null,
+      { remote: "local-owned-fixture", branch: "main", status: "matched" },
+      { push: [], skipped: [] },
+      (path) => (path === exclude ? "fixture-exact-exclude" : undefined),
+      { ledger, mcp },
+      new AbortController().signal,
+    );
+  const defaults = await preview(false, false);
+  expect(defaults.planned).toEqual([]);
+  expect(defaults.sourceRevisions.ledger).toBeNull();
+  const detached = await preview(true, false);
+  expect(detached.planned).toEqual([
+    expect.objectContaining({ path: index, category: "ledger-records", source: "projection" }),
+    expect.objectContaining({ path: state, category: "ledger-records", source: "projection" }),
+  ]);
+  expect(detached.skipped).toContainEqual({ path: attachment, reason: "账本附件未勾选" });
+  const onlyAttachment = await preview(false, true);
+  expect(onlyAttachment.planned).toEqual([
+    expect.objectContaining({ path: attachment, category: "ledger-attachments", source: "owner-snapshot" }),
+  ]);
+  const together = await preview(true, true);
+  expect(together.planned.map((row) => row.path).sort()).toEqual([index, state, attachment].sort());
+  expect(together.planned.find((row) => row.path === index)?.detail).toContain("不含本机恢复回执");
+  const excluded = await preview(true, true, attachment);
+  expect(excluded.planned.map((row) => row.path)).not.toContain(attachment);
+  expect(excluded.notices.join(" ")).toContain("现有排除规则命中本次账本凭证");
+  expect(JSON.stringify([detached, onlyAttachment, together, excluded])).not.toContain("普通合成凭证");
+  expect([index, state, attachment].map((p) => Buffer.from(files.read(p)!.bytes))).toEqual(before);
+  expect(mcp).not.toHaveBeenCalled();
 });
 
 test("显式Git账本投影剔除本机操作回执，真实收到的完整/脱附账本只恢复为新账本，不覆盖任何旧账本", async () => {

@@ -1,6 +1,9 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
+  .shell-storage-status-danger {
+    color: var(--danger-text);
+  }
   .shell-storage-ownership {
     display: flex;
     gap: 19px;
