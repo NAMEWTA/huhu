@@ -296,6 +296,7 @@ export function requireAttachment(bytes: Uint8Array | undefined, metadata: Store
 
 export function ledgerPackageSelection(files: VaultFiles, includeAttachments = true) {
   const expected = new Map<string, string>();
+  const knownAttachmentPaths = new Set<string>();
   const computedFiles = new Map<string, Uint8Array>();
   function ledgerEntry(relative: string) {
     const key = relative.toLowerCase();
@@ -322,10 +323,12 @@ export function ledgerPackageSelection(files: VaultFiles, includeAttachments = t
       const state = stateSchema.parse(JSON.parse(read(relative).toString("utf8")));
       if (state.book.id !== id) throw invalid("账本与索引身份不符");
       validateBookRelations(state);
-      if (includeAttachments) {
-        for (const attachment of state.attachments)
-          requireAttachment(read(attachmentPath(id, attachment.id)), attachment);
-      } else {
+      for (const attachment of state.attachments) {
+        const relative = attachmentPath(id, attachment.id);
+        knownAttachmentPaths.add(relative);
+        if (includeAttachments) requireAttachment(read(relative), attachment);
+      }
+      if (!includeAttachments) {
         const bytes = json({
           ...state,
           attachments: [],
@@ -337,6 +340,11 @@ export function ledgerPackageSelection(files: VaultFiles, includeAttachments = t
     }
   }
   return {
+    // The owner can describe its exact validated selection without exposing
+    // state or attachment bytes to a local range preview.
+    revision: digest(JSON.stringify([...expected].sort(([a], [b]) => a.localeCompare(b)))),
+    paths: [...expected.keys()].sort(),
+    attachmentPaths: [...knownAttachmentPaths].sort(),
     computedFiles,
     includeFile(relative: string) {
       return !ledgerEntry(relative) || expected.has(relative);

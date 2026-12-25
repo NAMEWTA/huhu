@@ -30,6 +30,8 @@ import { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
 import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
 import type { AutoSyncConfig } from "./auto-sync.js";
+import { buildScopePreview, readScopeDestination, type SyncScopeSources } from "./sync-scope-preview.js";
+import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
 import { loadSession } from "./conflicts/session.js";
 import { GitRunner, gitCancelled, type GitResult } from "./git.js";
@@ -264,6 +266,7 @@ export class VaultSync {
     private readonly planConfig?: () => AutoSyncConfig,
     private readonly knowledgeSync?: () => KnowledgeSyncPolicy,
     private readonly candidateValidation?: SyncTreeValidation,
+    private readonly scopeSources?: SyncScopeSources,
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
@@ -1034,6 +1037,41 @@ export class VaultSync {
       } catch (e) {
         return this.track(e);
       }
+    });
+  }
+
+  /** A local draft: no ready(), credentials, network, config, index or ref write. */
+  previewScope(selection: SyncScopeSelection, signal?: AbortSignal): Promise<SyncScopePreview> {
+    return this.exclusive(async () => {
+      const active = this.signal(signal);
+      active.throwIfAborted();
+      if (!existsSync(path.join(this.root, ".git"))) throw errors.invalidInput("此 Vault 不是 Git 仓库");
+      const stored = this.readConfig();
+      const revision = this.configRevision(stored);
+      const { config } = stored;
+      const destination = await readScopeDestination(this.git, config.remote, config.branch, active);
+      const head = await this.head();
+      const plan = await this.safeGit.withLock(() => this.planIncluded(head, config.exclude));
+      const result = await buildScopePreview(
+        selection,
+        revision,
+        head,
+        destination,
+        plan,
+        (file) => matchingExclude(file, config.exclude),
+        this.scopeSources,
+        active,
+      );
+      active.throwIfAborted();
+      if (
+        revision !== this.configRevision(this.readConfig()) ||
+        head !== (await this.head()) ||
+        JSON.stringify(destination) !==
+          JSON.stringify(await readScopeDestination(this.git, config.remote, config.branch, active))
+      )
+        throw errors.versionConflict("同步范围或目标已变化");
+      active.throwIfAborted();
+      return result;
     });
   }
 

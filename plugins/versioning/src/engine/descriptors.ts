@@ -17,6 +17,7 @@ import {
 } from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
 import { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
+import { SyncScopePreviewSchema, SyncScopeSelection } from "../shared/sync-scope.js";
 
 const Entry = z.object({
   id: z.string(),
@@ -298,6 +299,19 @@ export const versioningTools = {
       behind: z.number(),
       comparison: SyncComparison,
     }),
+  }),
+  syncScopePreview: descriptor({
+    ...common,
+    exposable: false,
+    desktopOnly: true,
+    name: "sync.scope.preview",
+    title: "核对本机显式同步范围",
+    description: "本地只读候选清单。不会保存范围、读取远端或发送数据。",
+    risk: "normal",
+    scope: "read",
+    timeoutMs: 120_000,
+    input: SyncScopeSelection,
+    output: SyncScopePreviewSchema,
   }),
   syncPreviewFile: descriptor({
     ...common,

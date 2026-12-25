@@ -41,6 +41,7 @@
       "sync.pushHead",
       "sync.pushHead.preview",
       "sync.run",
+      "sync.scope.preview",
       "sync.status",
       "sync.update"
     ],
