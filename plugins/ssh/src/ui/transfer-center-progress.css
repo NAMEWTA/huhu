@@ -1,0 +1,59 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .ssh-transfer-byte-meter {
+    position: relative;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Keep the genuine native progressbar accessible; the matrix is decorative. */
+  .ssh-transfer-byte-meter > .ssh-transfer-native-progress {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ssh-transfer-dot-matrix,
+  .ssh-transfer-matrix-check {
+    display: grid;
+    gap: 2px;
+    justify-self: end;
+    align-items: center;
+  }
+
+  .ssh-transfer-dot-matrix {
+    grid-template-columns: repeat(8, minmax(0, 5px));
+    max-inline-size: 100%;
+  }
+
+  .ssh-transfer-matrix-check {
+    grid-template-columns: repeat(7, 4px);
+  }
+
+  :is(.ssh-transfer-dot-matrix, .ssh-transfer-matrix-check) > span {
+    inline-size: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--line);
+  }
+
+  .ssh-transfer-dot-matrix > span[data-filled] {
+    background: var(--accent);
+  }
+
+  .ssh-transfer-byte-meter[data-state="paused"] .ssh-transfer-dot-matrix > span[data-filled] {
+    background: var(--muted);
+  }
+
+  .ssh-transfer-byte-meter:where([data-state="failed"], [data-state="cancelled"], [data-state="uncertain"]) .ssh-transfer-dot-matrix > span[data-filled] {
+    background: var(--danger);
+  }
+
+  .ssh-transfer-matrix-check > span[data-marked] {
+    background: var(--success);
+  }
+}
