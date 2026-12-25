@@ -88,21 +88,6 @@
   border-color: color-mix(in srgb, var(--danger) 25%, var(--line));
   background: var(--danger-bg);
 }
-@media (max-width: 1250px) {
-  .hu-health-hero > .hu-badge {
-    display: none;
-  }
-}
-@media (max-width: 1000px) {
-  .hu-health-check > .hu-btn {
-    margin-left: 46px;
-  }
-}
-@media (max-width: 520px) {
-  .hu-health-check > .hu-btn {
-    margin-left: 0;
-  }
-}
 
 .hu-copy-caption {
   display: grid;
