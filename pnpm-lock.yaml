@@ -1546,6 +1546,9 @@ importers:
       '@huhu/workbench':
         specifier: workspace:*
         version: link:../../packages/workbench
+      ignore:
+        specifier: 7.0.14
+        version: 7.0.14
       lucide-react:
         specifier: ^1.70.0
         version: 1.70.0(@types/react@19.3.0)(react@19.3.1)
