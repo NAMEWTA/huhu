@@ -5,7 +5,7 @@ import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { directoryInstance, filesystemIdentity } from "@huhu/vault";
 import { z } from "zod";
-import type { GitRunner } from "./git.js";
+import { gitSignal, type GitRunner } from "./git.js";
 
 /** Current ordinary workbench checkout, not an external tool permission receipt. */
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -47,7 +47,7 @@ function physicalDirectory(absolute: string) {
 
 export async function workbenchIndexLayout(root: string, git: GitRunner, signal?: AbortSignal) {
   const location = async (...args: string[]) =>
-    singleLine((await git.run(["rev-parse", "--path-format=absolute", ...args], { signal })).stdout);
+    singleLine((await git.run(["rev-parse", "--path-format=absolute", ...args], gitSignal(signal))).stdout);
   const worktree = physicalDirectory(root);
   const top = physicalDirectory(await location("--show-toplevel"));
   if (
@@ -59,7 +59,7 @@ export async function workbenchIndexLayout(root: string, git: GitRunner, signal?
   const common = physicalDirectory(await location("--git-common-dir"));
   // The index digest alone cannot bind a split-index's separate shared file.
   // Until its actual bytes and dependency are proved, no approval token.
-  const shared = (await git.run(["rev-parse", "--shared-index-path"], { signal })).stdout;
+  const shared = (await git.run(["rev-parse", "--shared-index-path"], gitSignal(signal))).stdout;
   if (shared !== "" && shared !== "\n" && !(process.platform === "win32" && shared === "\r\n")) throw changed();
   const index = await location("--git-path", "index");
   if (!path.isAbsolute(index)) throw changed();
@@ -76,7 +76,7 @@ export async function workbenchIndexLayout(root: string, git: GitRunner, signal?
 async function head(git: GitRunner, signal?: AbortSignal) {
   const symbolic = async (direct: boolean) => {
     const result = await git.run(["symbolic-ref", "--quiet", ...(direct ? ["--no-recurse"] : []), "HEAD"], {
-      signal,
+      ...gitSignal(signal),
       okCodes: [1],
     });
     return result.code === 1 ? null : singleLine(result.stdout);
@@ -85,12 +85,15 @@ async function head(git: GitRunner, signal?: AbortSignal) {
   const resolvedRef = await symbolic(false);
   // An indirect symbolic chain is not a proven ordinary branch target.
   if (resolvedRef !== symbolicRef || (symbolicRef !== null && !symbolicRef.startsWith("refs/heads/"))) throw changed();
-  const result = await git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { signal, okCodes: [1] });
+  const result = await git.run(["rev-parse", "--verify", "--quiet", "HEAD"], { ...gitSignal(signal), okCodes: [1] });
   const oid = result.code === 1 ? null : singleLine(result.stdout);
   if (oid !== null && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(oid)) throw changed();
   if (oid === null) {
     if (!symbolicRef) throw changed();
-    const existing = await git.run(["show-ref", "--verify", "--quiet", symbolicRef], { signal, okCodes: [1] });
+    const existing = await git.run(["show-ref", "--verify", "--quiet", symbolicRef], {
+      ...gitSignal(signal),
+      okCodes: [1],
+    });
     if (existing.code !== 1) throw changed();
   }
   return { head: oid, symbolicRef };
@@ -210,7 +213,7 @@ export async function captureWorkbenchBaseline(
   git: GitRunner,
   signal?: AbortSignal,
 ): Promise<WorkbenchRepositoryBaseline> {
-  const result = await readWorkbenchStable(root, git, async () => undefined, { signal });
+  const result = await readWorkbenchStable(root, git, async () => undefined, gitSignal(signal));
   if (!result.workbenchRepository) throw changed();
   return result.workbenchRepository;
 }

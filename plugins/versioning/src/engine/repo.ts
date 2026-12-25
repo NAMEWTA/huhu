@@ -22,7 +22,7 @@ import {
   protectedKindOf,
   resolveInVault,
 } from "@huhu/vault";
-import { GitRunner } from "./git.js";
+import { GitRunner, gitSignal } from "./git.js";
 import {
   captureWorkbenchBaseline,
   readWorkbenchStable,
@@ -150,7 +150,7 @@ export class VaultGit {
       this.root,
       this.git,
       () => this.status(false, signal),
-      { signal, listOnlyFallback: true },
+      { ...gitSignal(signal), listOnlyFallback: true },
     );
     return { ...value, workbenchRepository };
   }
@@ -159,8 +159,8 @@ export class VaultGit {
     const { value, workbenchRepository } = await readWorkbenchStable(
       this.root,
       this.git,
-      () => this.diff({ path, staged: true, stablePreview: true, signal }),
-      { signal, expected },
+      () => this.diff({ path, staged: true, stablePreview: true, ...gitSignal(signal) }),
+      { ...gitSignal(signal), expected },
     );
     if (!workbenchRepository) throw workbenchBaselineChanged();
     return { diff: value, workbenchRepository };
@@ -207,7 +207,7 @@ export class VaultGit {
           "--untracked-files=all",
           ...(tool ? ["--ignore-submodules=all"] : []),
         ],
-        { ...(tool ? toolReadOptions : {}), signal },
+        { ...(tool ? toolReadOptions : {}), ...gitSignal(signal) },
       )
     ).stdout;
     const parts = out.split("\0").filter(Boolean);
@@ -302,7 +302,7 @@ export class VaultGit {
         [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
         {
           ...(opts.tool ? toolReadOptions : {}),
-          signal: opts.signal,
+          ...gitSignal(opts.signal),
           env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
         },
       )

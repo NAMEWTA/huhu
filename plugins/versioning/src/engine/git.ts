@@ -14,6 +14,11 @@ export interface RunOpts {
   /** 这些非零退出码视为正常结果（如 merge-tree 有冲突时退出 1）。 */ okCodes?: number[];
 }
 
+/** Preserve exact optional-property semantics when forwarding an optional cancellation token. */
+export function gitSignal(signal: AbortSignal | undefined): Pick<RunOpts, "signal"> {
+  return signal === undefined ? {} : { signal };
+}
+
 export function gitCancelled(): HuhuError {
   return new HuhuError("INTERNAL", "Git 操作已取消", { retryable: false, details: { reason: "cancelled" } });
 }

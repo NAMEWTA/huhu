@@ -15,7 +15,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { HuhuError, errors } from "@huhu/contracts";
 import { filesystemIdentity, isVaultLocalPath, normalizeRelPath } from "@huhu/vault";
-import { GitRunner } from "./git.js";
+import { GitRunner, gitSignal } from "./git.js";
 import {
   observeWorkbenchRepository,
   sameWorkbenchBaseline,
@@ -83,7 +83,7 @@ async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSign
   const config = path.join(gitDir, "config");
   const configId = regularIdentity(config);
   if (!configId) throw supported();
-  const names = (await git.run(["config", "--includes", "--name-only", "--null", "--list"], { signal })).stdout
+  const names = (await git.run(["config", "--includes", "--name-only", "--null", "--list"], gitSignal(signal))).stdout
     .split("\0")
     .filter(Boolean)
     .map((name) => name.toLowerCase());
@@ -99,16 +99,19 @@ async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSign
   )
     throw supported();
   for (const key of ["core.splitIndex", "core.sparseCheckout", "index.sparse", "commit.gpgSign"]) {
-    const value = await git.run(["config", "--bool", "--get", key], { signal, okCodes: [1] });
+    const value = await git.run(["config", "--bool", "--get", key], { ...gitSignal(signal), okCodes: [1] });
     if (value.code === 0 && line(value.stdout) !== "false") throw supported();
   }
-  const reflog = await git.run(["config", "--bool", "--get", "core.logAllRefUpdates"], { signal, okCodes: [1] });
+  const reflog = await git.run(["config", "--bool", "--get", "core.logAllRefUpdates"], {
+    ...gitSignal(signal),
+    okCodes: [1],
+  });
   if (reflog.code === 0 && line(reflog.stdout) !== "true") throw supported();
   const hooks = path.join(gitDir, "hooks");
   const hookInfo = lstatSync(hooks, { throwIfNoEntry: false });
   if (hookInfo && (!hookInfo.isDirectory() || readdirSync(hooks).some((name) => !name.endsWith(".sample"))))
     throw supported();
-  if ((await git.run(["for-each-ref", "--format=%(refname)", "refs/replace"], { signal })).stdout.trim())
+  if ((await git.run(["for-each-ref", "--format=%(refname)", "refs/replace"], gitSignal(signal))).stdout.trim())
     throw supported();
   const digest = await workbenchIndexDigest(config, signal);
   if (!digest || regularIdentity(config) !== configId) throw supported();
@@ -117,7 +120,10 @@ async function ordinaryConfig(git: GitRunner, gitDir: string, signal?: AbortSign
 
 const commitSettings = "^(author\\.|committer\\.|user\\.|commit\\.|i18n\\.|core\\.comment(char|string)$)";
 async function effectiveCommitSettings(git: GitRunner, args: string[], signal?: AbortSignal) {
-  const result = await git.run([...args, "config", "--null", "--get-regexp", commitSettings], { signal, okCodes: [1] });
+  const result = await git.run([...args, "config", "--null", "--get-regexp", commitSettings], {
+    ...gitSignal(signal),
+    okCodes: [1],
+  });
   // Native -F commit uses the last value for each of these scalar settings.
   // Compare values in memory only; do not expose identities/config in receipts.
   const settings = new Map<string, string>();
@@ -134,7 +140,7 @@ async function verifiedPaths(git: GitRunner, expectedHead: string, signal?: Abor
     (
       await git.run(
         ["diff", "--cached", "--name-only", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", expectedHead, "--"],
-        { signal },
+        gitSignal(signal),
       )
     ).stdout,
   );
@@ -144,7 +150,7 @@ async function verifiedPaths(git: GitRunner, expectedHead: string, signal?: Abor
     staged.some((name) => isVaultLocalPath(name) || normalizeRelPath(name) !== name)
   )
     throw supported();
-  const entries = paths((await git.run(["ls-files", "-v", "--stage", "-z"], { signal })).stdout);
+  const entries = paths((await git.run(["ls-files", "-v", "--stage", "-z"], gitSignal(signal))).stdout);
   for (const entry of entries) {
     const tab = entry.indexOf("\t");
     const [tag, mode, oid, stage] = entry.slice(0, tab).split(" ");
@@ -163,7 +169,7 @@ async function verifiedPaths(git: GitRunner, expectedHead: string, signal?: Abor
   const raw = (
     await git.run(
       ["diff", "--cached", "--raw", "--no-renames", "--no-ext-diff", "--no-textconv", "-z", expectedHead, "--"],
-      { signal },
+      gitSignal(signal),
     )
   ).stdout
     .split("\0")
@@ -445,7 +451,7 @@ export async function commitWorkbenchIndex(
   const admitted = await ordinaryConfig(git, layout.gitdirPath, signal);
   const commitArgs = ["-c", "user.name=" + identity.name, "-c", "user.email=" + identity.email];
   const settings = await effectiveCommitSettings(git, commitArgs, signal);
-  const format = line((await git.run(["rev-parse", "--show-object-format"], { signal })).stdout);
+  const format = line((await git.run(["rev-parse", "--show-object-format"], gitSignal(signal))).stdout);
   if ((format !== "sha1" && format !== "sha256") || expected.head.length !== (format === "sha1" ? 40 : 64))
     throw supported();
   const lockPath = layout.indexPath + ".lock";
@@ -458,6 +464,7 @@ export async function commitWorkbenchIndex(
     directoryId: string | null = null;
   let keeper: { path: string; id: string; reason: string } | null = null;
   let sent = false;
+  let outcome: { done: true; value: string } | { done: false; error: unknown };
   try {
     lockId = filesystemIdentity(await lock.stat({ bigint: true }));
     if (!lockId || regularIdentity(lockPath) !== lockId) throw changed();
@@ -496,19 +503,19 @@ export async function commitWorkbenchIndex(
     });
     await privateGit.run(
       ["init", "-q", "--template=" + template, "--object-format=" + format, "--initial-branch=" + branch],
-      { signal },
+      gitSignal(signal),
     );
     const privateMetadata = path.join(privateDir, ".git");
     if (
       path.relative(
         privateMetadata,
-        line((await privateGit.run(["rev-parse", "--absolute-git-dir"], { signal })).stdout),
+        line((await privateGit.run(["rev-parse", "--absolute-git-dir"], gitSignal(signal))).stdout),
       ) !== ""
     )
       throw changed();
     const privateObjects = path.join(privateMetadata, "objects");
     if (!folderIdentity(privateObjects)) throw changed();
-    await privateGit.run(["update-ref", "HEAD", expected.head], { signal });
+    await privateGit.run(["update-ref", "HEAD", expected.head], gitSignal(signal));
     const candidateIndex = path.join(privateMetadata, "index");
     await copyFile(layout.indexPath, candidateIndex, constants.COPYFILE_EXCL);
     if ((await workbenchIndexDigest(candidateIndex, signal)) !== expected.index) throw changed();
@@ -528,24 +535,26 @@ export async function commitWorkbenchIndex(
       !equalPaths(await verifiedPaths(privateGit, expected.head, signal), approved)
     )
       throw changed();
-    const tree = line((await privateGit.run([...args, "write-tree"], { signal })).stdout);
+    const tree = line((await privateGit.run([...args, "write-tree"], gitSignal(signal))).stdout);
     if (!hex.test(tree)) throw changed();
-    await privateGit.run([...args, "commit", "--quiet", "-F", "-"], { input: message, signal });
-    const id = line((await privateGit.run(["rev-parse", "HEAD"], { signal })).stdout);
+    await privateGit.run([...args, "commit", "--quiet", "-F", "-"], { input: message, ...gitSignal(signal) });
+    const id = line((await privateGit.run(["rev-parse", "HEAD"], gitSignal(signal))).stdout);
     if (!hex.test(id) || id.length !== expected.head.length || id === expected.head) throw changed();
-    if (line((await privateGit.run(["rev-parse", "HEAD^{tree}"], { signal })).stdout) !== tree) throw changed();
+    if (line((await privateGit.run(["rev-parse", "HEAD^{tree}"], gitSignal(signal))).stdout) !== tree) throw changed();
     if (
-      line((await privateGit.run(["rev-list", "--parents", "-n", "1", id], { signal })).stdout) !==
+      line((await privateGit.run(["rev-list", "--parents", "-n", "1", id], gitSignal(signal))).stdout) !==
       id + " " + expected.head
     )
       throw changed();
-    const label = line((await privateGit.run(["reflog", "show", "-1", "--format=%gs", "HEAD"], { signal })).stdout);
+    const label = line(
+      (await privateGit.run(["reflog", "show", "-1", "--format=%gs", "HEAD"], gitSignal(signal))).stdout,
+    );
     if (!label) throw changed();
     const owned = candidateObjects(privateObjects, id.length);
     if (!owned.includes(id)) throw changed();
     const pack = await privateGit.runBuffer(["pack-objects", "--stdout", "--no-reuse-delta"], {
       input: owned.join("\n") + "\n",
-      signal,
+      ...gitSignal(signal),
     });
     if (!pack.length || pack.length > 64 * 1024 * 1024) throw supported();
 
@@ -580,7 +589,10 @@ export async function commitWorkbenchIndex(
         authorize();
         signal?.throwIfAborted();
         const reason = "huhu-approved-" + randomUUID();
-        const result = await git.run(["index-pack", "--stdin", "--keep=" + reason], { input: pack, signal });
+        const result = await git.run(["index-pack", "--stdin", "--keep=" + reason], {
+          input: pack,
+          ...gitSignal(signal),
+        });
         const match = /^(keep|pack)\t([a-f0-9]{40}|[a-f0-9]{64})$/u.exec(line(result.stdout));
         if (!match || match[2]!.length !== id.length) throw changed();
         if (match[1] === "keep") {
@@ -589,7 +601,7 @@ export async function commitWorkbenchIndex(
           if (!keepId || lstatSync(file).size > 128 || readFileSync(file, "utf8").trimEnd() !== reason) throw changed();
           keeper = { path: file, id: keepId, reason };
         }
-        await git.run(["cat-file", "-e", id + "^{commit}"], { signal });
+        await git.run(["cat-file", "-e", id + "^{commit}"], gitSignal(signal));
         await readback();
         stillHeld();
       },
@@ -598,51 +610,52 @@ export async function commitWorkbenchIndex(
         sent = true;
       },
     );
-    return id;
+    outcome = { done: true, value: id };
   } catch (error) {
-    if (sent) throw uncertain();
-    throw error;
-  } finally {
-    let cleanupFailed = false;
-    try {
-      await lock.close();
-    } catch {
-      cleanupFailed = true;
-    }
-    try {
-      if (lockId && regularIdentity(lockPath) === lockId) unlinkSync(lockPath);
-      else if (existsSync(lockPath)) cleanupFailed = true;
-    } catch {
-      cleanupFailed = true;
-    }
-    try {
-      const ownedKeeper = keeper as { path: string; id: string; reason: string } | null;
-      if (ownedKeeper) {
-        if (
-          regularIdentity(ownedKeeper.path) !== ownedKeeper.id ||
-          lstatSync(ownedKeeper.path).size > 128 ||
-          readFileSync(ownedKeeper.path, "utf8").trimEnd() !== ownedKeeper.reason
-        )
-          throw changed();
-        unlinkSync(ownedKeeper.path);
-      }
-    } catch {
-      cleanupFailed = true;
-    }
-    try {
-      if (directory) {
-        if (!directoryId) throw changed();
-        removeCandidate(directory, directoryId, branch, expected.head.length);
-      }
-    } catch {
-      cleanupFailed = true;
-    }
-    if (cleanupFailed)
-      throw sent
-        ? uncertain()
-        : new HuhuError("INTERNAL", "提交未发布，但临时 Git 材料未完全清理；请保留提交说明。", {
-            retryable: false,
-            details: { outcome: "not-accepted" },
-          });
+    outcome = { done: false, error: sent ? uncertain() : error };
   }
+  // Check every owned resource before returning the original commit receipt.
+  let cleanupFailed = false;
+  try {
+    await lock.close();
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    if (lockId && regularIdentity(lockPath) === lockId) unlinkSync(lockPath);
+    else if (existsSync(lockPath)) cleanupFailed = true;
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    const ownedKeeper = keeper as { path: string; id: string; reason: string } | null;
+    if (ownedKeeper) {
+      if (
+        regularIdentity(ownedKeeper.path) !== ownedKeeper.id ||
+        lstatSync(ownedKeeper.path).size > 128 ||
+        readFileSync(ownedKeeper.path, "utf8").trimEnd() !== ownedKeeper.reason
+      )
+        throw changed();
+      unlinkSync(ownedKeeper.path);
+    }
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    if (directory) {
+      if (!directoryId) throw changed();
+      removeCandidate(directory, directoryId, branch, expected.head.length);
+    }
+  } catch {
+    cleanupFailed = true;
+  }
+  if (cleanupFailed)
+    throw sent
+      ? uncertain()
+      : new HuhuError("INTERNAL", "提交未发布，但临时 Git 材料未完全清理；请保留提交说明。", {
+          retryable: false,
+          details: { outcome: "not-accepted" },
+        });
+  if (!outcome.done) throw outcome.error;
+  return outcome.value;
 }
