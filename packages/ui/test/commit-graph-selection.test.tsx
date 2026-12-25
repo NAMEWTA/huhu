@@ -92,6 +92,13 @@ const row = (id: string) => host.querySelector<HTMLButtonElement>(`[data-commit=
 const tab = (name: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent?.trim() === name)!;
 
+test("the public commit-graph-view resolves the two actual rendering components and no engine functions", async () => {
+  const view = await vi.importActual<Record<string, unknown>>("@huhu/ui/commit-graph-view");
+  expect(Object.keys(view).sort()).toEqual(["CommitGraph", "GitFileComparison"]);
+  expect(view.CommitGraph).toBe(CommitGraph);
+  expect(view.GitFileComparison).toBe(GitFileComparison);
+});
+
 test("首文件自动读取，改名切换使用比较记录的旧路径，迟到的成功结果不能覆盖当前文件", async () => {
   let release!: (data: GitHistoryResponse) => void;
   let first!: AbortSignal;

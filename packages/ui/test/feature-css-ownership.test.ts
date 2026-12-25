@@ -1,4 +1,5 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import postcss, { type AtRule, type Rule } from "postcss";
 import ts from "typescript";
@@ -38,6 +39,50 @@ function sourceFiles(root: string): string[] {
     return entry.isDirectory() ? sourceFiles(name) : /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [name] : [];
   });
 }
+
+test("the retired public Git-history subpath cannot resolve and the presentation subpath owns only the graph views", () => {
+  const resolve = createRequire(import.meta.url).resolve;
+  const retired = "@huhu/ui/git-history";
+  const view = "@huhu/ui/commit-graph-view";
+  let failure: unknown;
+  try {
+    resolve(retired);
+  } catch (error) {
+    failure = error;
+  }
+  expect(failure).toMatchObject({ code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+  const manifest = JSON.parse(readFileSync(path.join(workspace, "packages/ui/package.json"), "utf8")) as {
+    exports: Record<string, string>;
+  };
+  expect(Object.hasOwn(manifest.exports, "./git-history")).toBe(false);
+  expect(existsSync(path.join(ui, "git-history.ts"))).toBe(false);
+  expect(manifest.exports["./commit-graph-view"]).toBe("./src/commit-graph-view.ts");
+  const target = resolve(view);
+  expect(target).toBe(path.join(ui, "commit-graph-view.ts"));
+  const source = ts.createSourceFile(target, readFileSync(target, "utf8"), ts.ScriptTarget.Latest, true);
+  const reexports = source.statements.map((statement) => {
+    if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier ||
+      !ts.isStringLiteral(statement.moduleSpecifier)) throw new Error("Expected only presentation reexports");
+    return statement.moduleSpecifier.text;
+  });
+  expect(reexports).toEqual(["./components/CommitGraph.js", "./components/GitFileComparison.js"]);
+  const consumers: string[] = [];
+  for (const plugin of ["homecli", "versioning"]) {
+    for (const file of sourceFiles(path.join(workspace, "plugins", plugin, "src"))) {
+      for (const { source } of imports(file)) {
+        expect(source, file).not.toBe(retired);
+        if (source === view) consumers.push(path.relative(workspace, file).split(path.sep).join("/"));
+      }
+    }
+  }
+  expect(consumers.sort()).toEqual([
+    "plugins/homecli/src/ui/WorkbenchChanges.tsx",
+    "plugins/homecli/src/ui/WorkspaceGraphInspection.tsx",
+    "plugins/versioning/src/ui/VaultCommitGraph.tsx",
+    "plugins/versioning/src/ui/sync/SyncPage.tsx",
+    "plugins/versioning/src/ui/versioning-location.ts",
+  ]);
+});
 
 const owner = path.join(css, "components/terminal.css");
 test("the seven-layer terminal entry, not root styles, owns the xterm vendor and all terminal-only rules", () => {
