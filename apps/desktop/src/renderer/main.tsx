@@ -11,7 +11,7 @@ import {
 } from "@huhu/workbench";
 import type { EngineState } from "@huhu/workbench-app";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { exitSaveMessage, isExitSaveReceipt, type PrepareExit, type ReleaseExit } from "../exit-ipc.js";
 
@@ -22,7 +22,16 @@ const DesktopWorkbenchApp = deferredUi(
       import("@huhu/workbench-app/desktop-surface"),
       import("@huhu/workbench-app/workspace-skin").then((m) => m.installWorkspaceSkin()),
     ]);
-    return view.DesktopWorkbenchApp;
+    type Props = ComponentProps<typeof view.DesktopWorkbenchApp> & { vaultPath: string };
+    // The toaster subscribes on mount. Read the receipt only after the workspace and its skin are ready.
+    return function LoadedWorkbench({ vaultPath, ...props }: Props) {
+      return (
+        <>
+          <view.DesktopWorkbenchApp {...props} />
+          <ExitSaveFeedback vaultPath={vaultPath} />
+        </>
+      );
+    };
   },
   <div className="shell-workbench-loading" role="status">
     <span className="hu-skeleton" />
@@ -92,6 +101,7 @@ function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultCh
 
   return (
     <DesktopWorkbenchApp
+      vaultPath={vaultPath}
       endpoint={endpoint}
       state={state}
       onVaultChange={onVaultChange}
@@ -210,12 +220,7 @@ function DesktopRoot() {
     );
   }
   if (vault.path === null) return <LaunchPage state={vault} onOpened={setVault} />;
-  return (
-    <>
-      <DesktopApp key={vault.path} vaultPath={vault.path} onVaultChange={setVault} />
-      <ExitSaveFeedback vaultPath={vault.path} />
-    </>
-  );
+  return <DesktopApp key={vault.path} vaultPath={vault.path} onVaultChange={setVault} />;
 }
 
 const root = createRoot(document.getElementById("root")!);
