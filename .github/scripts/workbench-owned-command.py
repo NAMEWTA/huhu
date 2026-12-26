@@ -41,11 +41,10 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-FOUR_REF='refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226'
-FOUR_OLD='f8cbfc862ae3999f73f6cdd56b447bd045bf3d71'
-FOUR_OVERLAY='185b755abbe91a5628082e133a27f75c39449ff3'
-FOUR_NEW='be13b8cc6ceb030451e0afb9673348efe090ac66'
-FOUR_SCOPE='89e6169adffe09fbdd6d118de6c5b2a677a22133d19fb4309b568986ec39a11c'
+FOUR_REF='refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226'
+FOUR_OLD='b4b17fc3aefd38c0da78f2d3d0b3eef88e6e8216'
+FOUR_NEW='1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0'
+FOUR_SCOPE='0180a3e313d3a3dbd4cb915aee561b746aff0ad3984a549baa269d3dc2e66a8f'
 
 def command_allowed(argv, env, cwd):
     """Validate exactly the controller's one owned stage, before any child can start."""
@@ -79,12 +78,12 @@ def command_allowed(argv, env, cwd):
         ):
             return False
         stage = env["HUHU_QA_STAGE"]
-        old, overlay, b = FOUR_OLD, FOUR_OVERLAY, FOUR_NEW
+        old, b = FOUR_OLD, FOUR_NEW
         scope_path = qa / ".github/scripts/workbench-joint-scope.json"
         if scope_path.is_symlink() or scope_path.resolve()!=scope_path or not scope_path.is_file() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!=FOUR_SCOPE:
             return False
         scope=json.loads(scope_path.read_bytes())
-        if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("overlayOldSource")!=overlay or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
+        if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
             return False
         if any(env.get(k)!=str(scratch) for k in ("TMPDIR","TMP","TEMP")):
             return False
@@ -100,14 +99,15 @@ def command_allowed(argv, env, cwd):
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
             "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
             "switch-old": (b, old, product, ["git", "switch", "--detach", old]),
-            "switch-overlay": (old, overlay, product, ["git", "switch", "--detach", overlay]),
-            "switch-new": (overlay, b, product, ["git", "switch", "--detach", b]),
+            "switch-new": (old, b, product, ["git", "switch", "--detach", b]),
         }
         for q in scope["phaseOne"]:
             stages[q["name"]]=("","",qa,q["args"])
         for q in scope["qualityCommands"]:
-            stages[q["name"]]=(b,b,product,[str(qa/x) if x==q.get("qaAbsoluteArg") else x for x in q["args"]])
-        matches=[(c["sha"],c) for c in scope["cohorts"]+scope["oldCohorts"] if stage==c["side"]+"-"+c["key"]]
+            stages[q["name"]]=(b,b,product,q["args"])
+        matches=[(b,c) for c in scope["cohorts"] if stage=="new-"+c["key"]]
+        if stage=="old-"+scope["diagnosticCohort"]["key"]:
+            matches.append((old,scope["diagnosticCohort"]))
         if len(matches)>1:return False
         case_sha,cohort=matches[0] if matches else (None,None)
         if case_sha:
@@ -130,7 +130,7 @@ def command_allowed(argv, env, cwd):
                 return False
             stages[stage] = (case_sha, case_sha, product, [
                 "pnpm", "exec", "vitest", "run", cohort["file"],
-                *(["-t",cohort["selectedPattern"]] if cohort["mode"] in ("selected-three","selected-overlay") else []),
+                *(["-t",cohort["selectedPattern"]] if case_sha==old else []),
                 "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
                 "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
             ])
@@ -159,7 +159,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv=sys.argv[1:]

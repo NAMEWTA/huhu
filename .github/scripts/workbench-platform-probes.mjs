@@ -5,16 +5,15 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { bound, cohorts, summarizeUnit, qualityDiagnostics, verifyControlTapText, summarizeSelected } from "./workbench-scoped-ordinary-report.mjs";
+import { bound, cohorts, summarizeUnit, qualityDiagnostics, verifyControlTapText, summarizeDiagnostic } from "./workbench-scoped-ordinary-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226";
-const old = "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71";
-const overlayOld = "185b755abbe91a5628082e133a27f75c39449ff3";
-const b = "be13b8cc6ceb030451e0afb9673348efe090ac66";
-const origin = "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0";
-const scopeHash = "89e6169adffe09fbdd6d118de6c5b2a677a22133d19fb4309b568986ec39a11c";
-const approved = [".github/scripts/five-owner-guard-controls.py", ".github/scripts/workbench-admission.mjs", ".github/scripts/workbench-four-owners-controls.test.mjs", ".github/scripts/workbench-joint-scope.json", ".github/scripts/workbench-owned-command.py", ".github/scripts/workbench-platform-probes.mjs", ".github/scripts/workbench-pre-attach-format.py", ".github/scripts/workbench-scoped-ordinary-report.mjs", ".github/workflows/ci.yml"];
+const ref = "refs/heads/qa/workbench-delivery-homecli-vault-567-r2-20261226";
+const old = "b4b17fc3aefd38c0da78f2d3d0b3eef88e6e8216";
+const b = "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0";
+const origin = "b1fc440b09eb7c0413239cd607887f9af6c937c8";
+const scopeHash = "0180a3e313d3a3dbd4cb915aee561b746aff0ad3984a549baa269d3dc2e66a8f";
+const approved = [".github/scripts/five-owner-guard-controls.py", ".github/scripts/workbench-admission.mjs", ".github/scripts/workbench-four-owners-controls.test.mjs", ".github/scripts/workbench-joint-scope.json", ".github/scripts/workbench-owned-command.py", ".github/scripts/workbench-platform-probes.mjs", ".github/scripts/workbench-scoped-ordinary-report.mjs", ".github/workflows/ci.yml"];
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -33,7 +32,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "HomeCLI #574 (historical immutable proof), three new old negatives, two independent overlay witnesses (architecture red and behavior green), complete 90 plus 27 ordinary; no native/performance or release",
+  purpose: "homecli/vault #567 exact old single diagnostic + new 84/6 and scoped types; no native/performance or final acceptance",
   origin, old, b, scopeHash, productTree:bound.productTree, oldTree:bound.oldTree, partitions:bound.partitions, expectedCounts:bound.expectedCounts,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
@@ -86,42 +85,32 @@ function validate() {
   checkQa();
   parent(e.GITHUB_SHA, b);
   const scopeFile=path.join(qa,".github/scripts/workbench-joint-scope.json");
-  const [c,o]=bound.oldCohorts,newCases=bound.cohorts;
+  const d=bound.diagnosticCohort;
   if(fs.realpathSync.native(scopeFile)!==scopeFile||digest(fs.readFileSync(scopeFile))!==scopeHash||
     bound.status!=="BOUND-REVIEWED-STATIC"||bound.productSource!==b||bound.oldSource!==old||bound.origin!==origin||
-    bound.branch!==ref.slice("refs/heads/".length)||bound.oldCohorts.length!==2||bound.overlayOldSource!==overlayOld||newCases.length!==5||
-    JSON.stringify(newCases.map(x=>x.count))!==JSON.stringify([90,3,2,4,18])||c.side!=="old"||c.mode!=="selected-three"||c.sha!==old||
-    c.count!==87||c.cases.length!==87||c.titles.length!==87||c.expectedSelectedPass!==0||c.expectedSelectedFail!==3||c.unselected!==84||c.selectedTitleIds.length!==3||new Set(c.selectedTitleIds).size!==3||
-    c.cases.filter(x=>c.selectedTitleIds.includes(x.titleId)&&x.oldExpected==="failed"&&!x.expectedOldAssertion.historicalActualRedRun).length!==3||
-    c.selectedPattern!=="^(?:"+c.cases.filter(x=>c.selectedTitleIds.includes(x.titleId)).map(x=>x.title).join("|")+")$"||
-    c.cases.filter(x=>x.expectedOldAssertion?.historicalActualRedRun==="51830364824"&&!c.selectedTitleIds.includes(x.titleId)).length!==1||
-    o.side!=="old"||o.mode!=="selected-overlay"||o.sha!==overlayOld||o.count!==90||o.cases.length!==90||o.titles.length!==90||o.unselected!==88||o.expectedSelectedPass!==1||o.expectedSelectedFail!==1||o.selectedTitleIds.length!==2||new Set(o.selectedTitleIds).size!==2||
-    JSON.stringify(o.cases)!==JSON.stringify(newCases[0].cases)||o.file!==c.file||o.hash!==newCases[0].hash||o.blob!==newCases[0].blob||
-    JSON.stringify(o.selectedTitleIds)!==JSON.stringify(o.cases.slice(88).map(x=>x.titleId))||o.cases[88].oldExpected!=="failed"||o.cases[88].expectedOldAssertion?.kind!=="six-inline-presences-not-zero"||o.cases[88].expectedOldAssertion?.line!==4121||o.cases[89].oldExpected!=="passed"||
-    o.selectedPattern!=="^(?:"+o.cases.slice(88).map(x=>x.title).join("|")+")$"||
-    newCases.some(x=>x.side!=="new"||x.sha!==b||x.mode!=="full"||x.count!==x.cases.length||x.count!==x.titles.length||new Set(x.titles).size!==x.count)||
-    c.file!==newCases[0].file||JSON.stringify(c.cases)!==JSON.stringify(newCases[0].cases.slice(0,87))||
-    bound.history.length!==6||bound.history[0].sha!==old||bound.history[4].sha!==overlayOld||bound.history[5].sha!==b||bound.phaseOne.length!==4||
-    JSON.stringify(bound.phaseOne[3].args)!==JSON.stringify(["node","--test","--test-concurrency=1","--test-reporter=tap",".github/scripts/workbench-four-owners-controls.test.mjs"])||
-    bound.qualityCommands.length!==5||Object.keys(bound.changedFiles).length!==5||
+    bound.branch!==ref.slice("refs/heads/".length)||bound.cohorts.length!==2||
+    bound.cohorts.some(c=>c.mode!=="full"||c.count!==c.cases.length||c.count!==c.titles.length)||
+    new Set(bound.cohorts.map(c=>c.file)).size!==2||bound.cohorts.reduce((n,c)=>n+c.count,0)!==90||
+    bound.cohorts[0].key!=="homecli-3"||bound.cohorts[0].count!==84||bound.cohorts[1].key!=="vault-12"||bound.cohorts[1].count!==6||
+    d.mode!=="single-diagnostic"||d.count!==84||d.unselected!==83||d.count!==d.cases.length||d.count!==d.titles.length||
+    d.file!==bound.cohorts[0].file||d.selectedPattern!=="^"+d.selectedTitle+"$"||digest(d.selectedTitle)!==d.selectedTitleId||
+    d.cases.filter(x=>x.title===d.selectedTitle&&x.titleId===d.selectedTitleId).length!==1||
+    JSON.stringify(d.cases)!==JSON.stringify(bound.cohorts[0].cases)||
+    bound.phaseOne.length!==4||bound.qualityCommands.length!==5||
     bound.controlFile.file!==".github/scripts/workbench-four-owners-controls.test.mjs"||digest(fs.readFileSync(path.join(qa,bound.controlFile.file)))!==bound.controlFile.sha256)
-      throw fail("unverified exact HomeCLI connected/tool owner manifest");
-  const p=bound.historicalActualProof;
-  if(p.run!=="51830364824"||p.zipSHA256!=="e425634f407b6ce2fd03ac39e5598b6fe1fd6a09718300221e8e9828f1b4b589"||
-    p.actualHistoricalHomecli.total!==84||p.actualHistoricalHomecli.passed!==83||p.actualHistoricalHomecli.failed!==1||
-    p.marker.valid!==true||p.marker.markerRecords!==1||p.marker.summary.beforeSelection.total!==1||
-    p.marker.summary.beforeSelection.byCapability["homecli.runtime.prepare"]!==1||p.marker.summary.afterSelection.total!==0)
-      throw fail("separate frozen #574 proof manifest mismatch");
-  requirePaths(b,e.GITHUB_SHA,approved);requirePaths(origin,b,Object.keys(bound.changedFiles));
-  if(git(qa,"show","-s","--format=%T",origin)!==bound.originTree||git(qa,"show","-s","--format=%T",old)!==bound.oldTree||git(qa,"show","-s","--format=%T",overlayOld)!==bound.overlayOldTree||git(qa,"show","-s","--format=%T",b)!==bound.productTree)
-    throw fail("exact old and new trees differ");
-  let prior=origin;
-  for(const x of bound.history){if(x.parent!==prior||git(qa,"show","-s","--format=%T",x.sha)!==x.tree)throw fail("history tree or sequence differs");parent(x.sha,prior);requirePaths(prior,x.sha,x.paths);prior=x.sha;}
-  for(const [file,expected] of Object.entries(bound.fixedInputs))for(const sha of [origin,...bound.history.map(x=>x.sha)])if(git(qa,"rev-parse",sha+":"+file)!==expected.blob)throw fail("same-lock fixed input differs");
+    throw fail("unverified exact HomeCLI/Vault manifest");
+  requirePaths(b,e.GITHUB_SHA,approved);requirePaths(origin,b,Object.keys(bound.changedFiles));requirePaths(origin,old,[d.file]);
+  if(git(qa,"show","-s","--format=%T",origin)!==bound.originTree||git(qa,"show","-s","--format=%T",old)!==bound.oldTree||git(qa,"show","-s","--format=%T",b)!==bound.productTree||
+    bound.oldParents.length!==1||bound.oldParents[0]!==origin||bound.productParents.length!==2||
+    JSON.stringify(git(qa,"show","-s","--format=%P",old).split(" "))!==JSON.stringify(bound.oldParents)||
+    JSON.stringify(git(qa,"show","-s","--format=%P",b).split(" "))!==JSON.stringify(bound.productParents))throw fail("exact new or diagnostic tree/parents differ");
+  for(const p of bound.productParents){if(git(qa,"show","-s","--format=%P",p)!==origin)throw fail("base parents differ");git(qa,"merge-base","--is-ancestor",p,b);}
+  for(const [file,expected] of Object.entries(bound.fixedInputs))for(const sha of [origin,old,b])if(git(qa,"rev-parse",sha+":"+file)!==expected.blob)throw fail("same-lock fixed input differs");
   for(const [file,expected] of Object.entries(bound.changedFiles))if(git(qa,"rev-parse",b+":"+file)!==expected.blob)throw fail("combined source path differs");
-  for(const cohort of [c,o,...newCases])if(git(qa,"rev-parse",cohort.sha+":"+cohort.file)!==cohort.blob)throw fail("ordinary exact test source differs");
+  for(const c of bound.cohorts)if(git(qa,"rev-parse",b+":"+c.file)!==c.blob)throw fail("ordinary exact test source differs");
+  if(git(qa,"rev-parse",old+":"+d.file)!==d.blob||git(qa,"rev-parse",origin+":"+d.file)!==bound.oldChangedFiles[d.file].originalBlob||d.blob===bound.oldChangedFiles[d.file].originalBlob)throw fail("old diagnostic source differs");
   for(const [f,expected] of Object.entries(bound.qaFiles)){const p=path.join(qa,f);if(fs.realpathSync.native(p)!==p||digest(fs.readFileSync(p))!==expected)throw fail("QA-only static proof bytes differ");}
-  report.workflowOnlyPaths=approved;report.ancestry=[origin,...bound.history.map(x=>x.sha),e.GITHUB_SHA];
+  report.workflowOnlyPaths=approved;report.ancestry=[origin,old,b,e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
@@ -224,7 +213,6 @@ function readReceipt(file, exit) {
   return { outcome: value.outcome, rootExitCode: value.rootExitCode, exitCode: value.exitCode,
     reaped: value.reaped, drained: value.drained, survivors: survives };
 }
-function expandQuality(q){return q.args.map(x=>x===q.qaAbsoluteArg?path.join(qa,x):x);}
 function stages(){
  const items=[...bound.phaseOne.map(x=>({...x,before:null,after:null,phaseOne:true})),
    {name:"create-product",before:null,after:b,args:["git","worktree","add","--detach",product,b],seconds:120},
@@ -234,13 +222,11 @@ function stages(){
    {name:"vitest-version",before:b,after:b,args:["pnpm","exec","vitest","--version"],seconds:60}];
  const vendor=bound.qualityCommands.find(q=>q.name==="vendor-types");items.push({...vendor,before:b,after:b,quality:true});
  const move=(name,before,after)=>items.push({name,before,after,args:["git","switch","--detach",after],seconds:120});
- const test=(cohort)=>{const sha=cohort.sha,name=cohort.side+"-"+cohort.key;
-   items.push({name,before:sha,after:sha,cohort,expectedRed:cohort.mode!=="full",seconds:12*60,
-   args:["pnpm","exec","vitest","run",cohort.file,...(cohort.mode!=="full"?["-t",cohort.selectedPattern]:[]),"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});};
- move("switch-old",b,old);test(bound.oldCohorts[0]);
- move("switch-overlay",old,overlayOld);test(bound.oldCohorts[1]);
- move("switch-new",overlayOld,b);for(const c of bound.cohorts)test(c);
- for(const q of bound.qualityCommands.filter(x=>x.name!=="vendor-types"))items.push({...q,args:expandQuality(q),before:b,after:b,quality:true,...(q.name.startsWith("type-owner-")?{needs:["vendor-types"]}:{})});
+ const test=(label,sha,cohort,diagnostic=false)=>{const name=label+"-"+cohort.key;items.push({name,before:sha,after:sha,cohort,diagnostic,expectedRed:diagnostic,seconds:12*60,
+   args:["pnpm","exec","vitest","run",cohort.file,...(diagnostic?["-t",cohort.selectedPattern]:[]),"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});};
+ move("switch-old",b,old);test("old",old,bound.diagnosticCohort,true);
+ move("switch-new",old,b);for(const c of bound.cohorts)test("new",b,c);
+ for(const q of bound.qualityCommands.filter(x=>x.name!=="vendor-types"))items.push({...q,before:b,after:b,quality:true,...(q.name.startsWith("type-owner-")?{needs:["vendor-types"]}:{})});
  return items;
 }
 function configureStore(log) {
@@ -252,38 +238,6 @@ function configureStore(log) {
   e.HUHU_QA_PNPM_STORE_PATH = actual;
   report.dependencyStore = { owned: true, actualPathDigest: digest(actual) };
 }
-function collectFormatCandidate(record, exitCode) {
- const manifest=path.join(scratch,"exact-five-format-result.json");
- const exactFile=(f,max)=>{const st=fs.lstatSync(f);if(!st.isFile()||fs.realpathSync.native(f)!==f||st.size>max)throw fail("formatter receipt owner unverified");return fs.readFileSync(f);};
- try {
-   const r=JSON.parse(exactFile(manifest,15000));
-   if(r.protocol!==1||r.sha!==b||r.tool!=="oxfmt@0.78.0"||r.originalCheckExit!==exitCode||
-      r.sourceConfigSHA256!==bound.fixedInputs[".oxfmtrc.json"].sha256||![0,1].includes(exitCode))
-     throw fail("exact format result unverified");
-   if(exitCode===0){
-     if(r.actualFormattingCandidate!==false||r.entries.length!==0)throw fail("unexpected formatter candidate on green");
-     writePublic("locked-format-evidence.json",{...r,sourceOnly:true,qualificationNotInferred:true});record.actualLockedFormat=true;return;
-   }
-   if(r.actualFormattingCandidate!==true||r.idempotent!==true||![r.firstWriteExit,r.firstCheckExit,r.secondWriteExit,r.secondCheckExit].every(x=>x===0)||
-      r.entries.length!==5||JSON.stringify(r.entries.map(x=>x.path))!==JSON.stringify(Object.keys(bound.changedFiles).sort())||!r.entries.some(x=>x.changed===true))
-     throw fail("exact format derivative incomplete");
-   const owner=path.join(scratch,"exact-five-format-shadow");
-   if(fs.realpathSync.native(owner)!==owner||!fs.lstatSync(owner).isDirectory())throw fail("format shadow owner unverified");
-   const candidates=r.entries.map((x,i)=>{
-      const f=exactFile(path.join(owner,x.path),500000),original=exactFile(path.join(product,x.path),500000);
-      if(digest(original)!==bound.changedFiles[x.path].sha256||digest(original)!==x.sourceSHA256||digest(f)!==x.outputSHA256||f.length!==x.bytes||x.changed!==(x.outputSHA256!==x.sourceSHA256))
-        throw fail("format source/output byte custody differs");
-      return {file:"format-candidate-"+(i+1)+path.extname(x.path),bytes:f,entry:x};
-   });
-   for(const f of candidates)fs.writeFileSync(path.join(publicDir,f.file),f.bytes,{flag:"wx",mode:0o600});
-   writePublic("locked-format-evidence.json",{...r,entries:candidates.map(f=>({...f.entry,artifactName:f.file})),sourceOnly:true,qualificationNotInferred:true});
-   record.actualLockedFormat=true;record.formatDerivativeQualified=true;
- } catch {
-   record.actualLockedFormat=false;
-   record.status="failed";record.reason="actual format check or exact derivative custody unverified";
- }
-}
-
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
@@ -345,11 +299,10 @@ async function runStage(stage) {
       if (record.testSourceSha256 !== stage.cohort.hash)
         throw fail("exact test source bytes differ from the pinned witness");
     }
-    const exactQuality = stage.quality && bound.qualityCommands.some(q=>q.name===stage.name&&JSON.stringify(expandQuality(q))===JSON.stringify(stage.args));
-    const c=bound.oldCohorts.find(x=>stage.name==="old-"+x.key);
-    const selectedArgs=c?["pnpm","exec","vitest","run",c.file,"-t",c.selectedPattern,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,"old-"+c.key+".json")]:null;
-    const exactSelected=!!c&&stage.cohort?.mode===c.mode&&stage.before===c.sha&&stage.after===c.sha&&stage.name==="old-"+c.key&&JSON.stringify(stage.args)===JSON.stringify(selectedArgs);
-    if (!stage.args.every(safeToken) && !exactQuality && !exactSelected) throw fail("unexpected owned command token");
+    const diagnosticArgs = ["pnpm","exec","vitest","run",bound.diagnosticCohort.file,"-t",bound.diagnosticCohort.selectedPattern,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,stage.name+".json")];
+    const exactDiagnostic = stage.diagnostic && stage.name==="old-"+bound.diagnosticCohort.key && stage.before===old && stage.after===old && JSON.stringify(stage.args)===JSON.stringify(diagnosticArgs);
+    const exactQuality = stage.quality && bound.qualityCommands.some(q=>q.name===stage.name&&JSON.stringify(q.args)===JSON.stringify(stage.args));
+    if (!stage.args.every(safeToken) && !exactQuality && !exactDiagnostic) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = samplePlatformResources(preflight);
     sampleRecord(previous, "before");
@@ -440,7 +393,7 @@ async function runStage(stage) {
       // Continue independent cohorts only because the owned child drained,
       // resource observations passed, and the precise product remains clean.
       try {
-        record.tests = stage.cohort.mode!=="full"?summarizeSelected(stage,exit.code,log,product,stage.before):summarizeUnit(stage,exit.code,log,product,stage.before);
+        record.tests = stage.diagnostic ? summarizeDiagnostic(stage,exit.code,log,product,stage.before) : summarizeUnit(stage,exit.code,log,product,stage.before);
       } catch {
         record.tests = {verdict:"incomplete",reason:"exact owned structured reports missing or unreadable",file:stage.cohort.file};
       }
@@ -454,7 +407,6 @@ async function runStage(stage) {
         try{record.quality=qualityDiagnostics(stage.name,log,product,git(product,"ls-files","-z").split("\u0000").filter(Boolean),exit.code);}
         catch{record.quality={diagnostics:[],unavailable:true,exitCode:exit.code};}
         writePublic(stage.name+"-diagnostics.json",record.quality);
-        if(stage.name==="format") collectFormatCandidate(record,exit.code);
         return;
       }
       if (exit.code !== 0) throw fail("owned setup or git command failed");
@@ -517,10 +469,9 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every(stage=>stage.expectedRed?stage.status==="specified-old-red-confirmed":stage.status==="passed");
-    report.status=complete?"exact historical #574 proof, selected three old negatives, separate old architecture red and behavioral green, 117 new ordinary registrations, scoped quality; no native/performance or final acceptance":"incomplete";
+    report.status=complete?"old diagnostic qualified, new exact 84/6 and scoped quality verified; no native/performance or final acceptance":"incomplete";
     report.partitionReceipts=Object.fromEntries(Object.entries(bound.partitions).map(([name,p])=>[name,{registeredExpected:p.registered,stages:p.keys.map(key=>{const row=report.stages.find(r=>r.name==="new-"+key);return {key,status:row?.status??"not run",counts:row?.tests?.counts??null,exactInventory:row?.tests?.exactInventory??false,zeroUnhandled:row?.tests?.zeroUnhandled??false};})}]));
-    report.oldEvidence=bound.oldCohorts.map(c=>({key:c.key,source:c.sha,tests:report.stages.find(r=>r.name==="old-"+c.key)?.tests??null}));
-    report.historicalActualProof=bound.historicalActualProof;
+    report.oldDiagnostic=report.stages.find(r=>r.name==="old-homecli-diagnostic")?.tests??null;
     report.scopeBoundedNoNativeOrPerf=true;
     report.qualityReceipts=bound.qualityCommands.map(q=>({name:q.name,package:q.package??null,status:report.stages.find(r=>r.name===q.name)?.status??"not run"}));
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
