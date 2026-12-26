@@ -618,7 +618,7 @@ export function registerMessageCache(
   function refresh(input: Mailbox, signal: AbortSignal, expectedRevision?: string) {
     files.assertWritable();
     epoch.signal.throwIfAborted();
-    if (!accounts) throw errors.invalidInput("此 Vault 的本机邮箱凭据不可用");
+    if (!accounts) throw errors.invalidInput("当前资料库的邮箱凭据不可用");
     signal.throwIfAborted();
     if (expectedRevision !== undefined) requireMailboxRevision(input, expectedRevision);
     const key = cachePath(input);

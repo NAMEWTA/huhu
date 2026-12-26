@@ -346,7 +346,7 @@ function ModelForm({
         </>
       }
     >
-      {!model.available && <p role="status">当前宿主没有知识模型凭据存储。</p>}
+      {!model.available && <p role="status">当前资料库的知识模型凭据存储不可用。</p>}
       <form
         id={id}
         className="notes-knowledge-model-form"
@@ -413,6 +413,7 @@ function ModelForm({
             onChange={(event) => setKey(event.target.value)}
           />
         </Field>
+        <p>API 密钥保存在当前资料库中，普通 Git 同步可携带此密钥。</p>
         <label>
           <input type="checkbox" checked={clearKey} onChange={(event) => setClearKey(event.target.checked)} />{" "}
           清除现有密钥

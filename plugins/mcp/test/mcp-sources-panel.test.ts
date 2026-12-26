@@ -162,6 +162,8 @@ test.each(["complete", "cancel", "unmount"])("OAuth polling preserves a slow sta
   await clickButton(panel, "目标来源");
   await clickButton(panel, "登录 OAuth");
   const dialog = panel.querySelector("dialog")!;
+  expect(dialog.textContent).toContain("来源凭据保存在当前资料库中");
+  expect(dialog.textContent).toContain("完整副本和桌面备份包含这些凭据，普通 Git 同步不包含");
   dialog.querySelector<HTMLInputElement>('input[name="account"]')!.value = "测试账号";
   // Exercise the actual poll callback without replacing jsdom's frame clock.
   const intervals = vi.spyOn(globalThis, "setInterval");
@@ -284,7 +286,7 @@ test("shows scoped, redacted deletion effects and submits the previewed revision
   await waitFor(() => expect(dialog.textContent).toContain("将撤下 1 项开放路由"));
   expect(dialog.querySelector("ul")?.textContent).toContain("target__echo");
   expect(dialog.textContent).toContain("本机执行许可：无绑定");
-  expect(dialog.textContent).toContain("本机凭据：有绑定，将移除");
+  expect(dialog.textContent).toContain("资料库凭据：有绑定，将移除");
   expect(dialog.textContent).not.toMatch(/private-reference|local-account|Authorization/);
   expect(call).toHaveBeenCalledWith(
     "mcp.sources.deletePreview",
@@ -320,7 +322,7 @@ test.each(["empty", "error"])("renders %s deletion effects", async (state) => {
     );
   } else {
     await waitFor(() => expect(dialog.textContent).toContain("没有开放路由"));
-    expect(dialog.textContent).toContain("本机凭据：无绑定");
+    expect(dialog.textContent).toContain("资料库凭据：无绑定");
   }
 });
 

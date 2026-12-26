@@ -90,7 +90,7 @@ export function credentialFailure(error: unknown) {
   if (error instanceof HuhuError) return error;
   if (error instanceof CredentialError && error.code === "conflict") return errors.versionConflict("credential");
   if (error instanceof CredentialError && error.code === "cancelled") return errors.engineClosing();
-  return new HuhuError("PROVIDER_UNAUTHENTICATED", "无法使用本机 MCP 凭据。请检查凭据宿主或重新绑定。", {
+  return new HuhuError("PROVIDER_UNAUTHENTICATED", "无法使用当前资料库中的 MCP 来源凭据。请检查资料库或重新绑定。", {
     retryable: false,
   });
 }

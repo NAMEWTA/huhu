@@ -261,6 +261,7 @@ function SyncActions({
               {t.sync.settings}
             </Button>
             <small>预览会获取最新远端引用。打开图谱只查看本地已有记录。</small>
+            <small>{t.sync.credentialBoundary}</small>
           </div>
         ) : null}
 

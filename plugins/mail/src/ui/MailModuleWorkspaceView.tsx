@@ -347,7 +347,7 @@ export function MailModuleWorkspaceView({ model }: { model: MailModuleViewModel 
                       ? "此 Vault 为只读。"
                       : accounts.data?.available
                         ? "添加账户后，在这里查看已接入的邮箱。"
-                        : "此主机的本机邮箱凭据存储不可用。"
+                        : "当前资料库的邮箱凭据存储不可用。"
                 }
               />
             </div>

@@ -207,7 +207,7 @@ export function GitAuthPanel({ remote, readOnly }: { remote: string; readOnly: b
         }
       >
         <p>
-          将删除这台设备上为 <code>{clearing?.remote}</code> 保存的 Git 凭据。
+          将删除当前资料库中为 <code>{clearing?.remote}</code> 保存的 Git 凭据。已有备份仍保留这些凭据。
         </p>
       </Dialog>
     </form>

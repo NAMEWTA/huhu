@@ -449,7 +449,7 @@ export function MailAccountDialog({
       <Dialog
         {...(presentation ?? { open: true })}
         title="修复邮箱认证"
-        description={`只更新 ${repair.definition.settings.email} 的邮箱凭据。`}
+        description={`只更新当前资料库中 ${repair.definition.settings.email} 的邮箱凭据。`}
         onClose={close}
         wide
         error={error}
@@ -631,6 +631,7 @@ export function MailAccountDialog({
                   />
                   <div className="hu-mail-step-connection">
                     {credentialField}
+                    <p className="hu-mail-help">邮箱凭据将保存在当前资料库中。请限制备份和 Git 同步历史的访问权限。</p>
                     {form.auth !== "oauth2" && (
                       <Disclosure key={form.provider} label="收发服务器" defaultOpen={form.provider === "custom_imap"}>
                         <div className="hu-mail-step-server-settings">

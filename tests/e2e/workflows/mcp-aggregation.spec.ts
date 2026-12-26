@@ -1239,7 +1239,7 @@ test("桌面与获邀 Web 窄窗和大字号下显示来源、删除影响和诊
       await expect(dialog.getByRole("list", { name: "将撤下的公开条目" }).getByRole("listitem")).toHaveText(
         "工具 · remove_source__echo",
       );
-      await expect(dialog).toContainText("本机凭据：无绑定");
+      await expect(dialog).toContainText("资料库凭据：无绑定");
       await expect(dialog).not.toContainText(/keep_source__echo|HUHU_MCP_DELETE_TEST_AUTH|delete-preview-fixture/);
       await expect.poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
       await expect(confirm).toBeEnabled();
@@ -1335,7 +1335,6 @@ test("P4 独立 Web 工作台通过正式来源页面预览、导入并读取脱
 });
 
 test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
-  test.skip(process.env["HUHU_MCP_KEYRING_ACCEPTANCE"] !== "1", "需要可用的系统凭据宿主");
   const sandbox = mkdtempSync(path.join(tmpdir(), "huhu-mcp-oauth-ui-"));
   const vault = path.join(sandbox, "vault");
   let app: Awaited<ReturnType<typeof launch>> | undefined;
@@ -1363,6 +1362,8 @@ test("P4 桌面来源页面完成回环 OAuth 登录并注销", async () => {
     const detail = panel.getByTestId("mcp-source-detail");
     await detail.getByRole("button", { name: "登录 OAuth" }).click();
     const login = page.getByRole("dialog", { name: "OAuth 登录" });
+    await expect(login).toContainText("来源凭据保存在当前资料库中");
+    await expect(login).toContainText("完整副本和桌面备份包含这些凭据，普通 Git 同步不包含");
     await login.getByLabel("账号标签").fill("工作账号");
     await login.getByRole("button", { name: "开始登录" }).click();
     await expect(login.getByRole("link", { name: "打开授权页" })).toBeVisible();

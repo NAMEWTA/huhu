@@ -7,9 +7,9 @@ import type { MailAiSettings as Settings } from "../engine/ai-settings.js";
 const keyStates: Record<Settings["keyState"], string> = {
   unconfigured: "未配置",
   configured: "已配置",
-  "temporarily-unavailable": "本机凭据暂不可用",
+  "temporarily-unavailable": "资料库凭据暂不可用",
   "needs-reconfiguration": "此 Vault 需要重新配置 Key",
-  corrupt: "本机凭据无法读取",
+  corrupt: "资料库凭据无法读取",
 };
 type Draft = Pick<Settings, "revision" | "enabled" | "endpoint" | "model"> & {
   keyMode: "keep" | "replace" | "clear";
@@ -105,7 +105,7 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
         </p>
       )}
       {saved && !desktop && <p>请在 Engine 主机的桌面工作台编辑邮件 AI 设置。</p>}
-      {saved && desktop && !saved.available && <p>此主机的本机凭据存储不可用。</p>}
+      {saved && desktop && !saved.available && <p>当前资料库的凭据存储不可用。</p>}
       {form && canEdit && (
         <form
           className="hu-mail-form"
@@ -167,6 +167,7 @@ export function MailAiSettings({ readOnly, desktop }: { readOnly: boolean; deskt
               <option value="clear">清除</option>
             </Select>
           </label>
+          <p className="hu-mail-help">API Key 保存在当前资料库中，普通 Git 同步可携带此密钥。</p>
           {form.keyMode === "replace" && (
             <label>
               新 API Key

@@ -250,10 +250,10 @@ function failure(error: unknown): never {
       throw new HuhuError("VERSION_CONFLICT", "邮件 AI 设置已更新。请核对当前设置后再试。");
     if (error.code === "cancelled") throw errors.invalidInput(feedback.cancelled);
     if (unavailableKeyCodes.has(error.code)) {
-      throw errors.invalidInput("当前 Vault 的邮件 AI Key 不可用。请在此主机替换 Key，或清除后重新配置。");
+      throw errors.invalidInput("当前资料库的邮件 AI Key 不可用。请替换 Key，或清除后重新配置。");
     }
   }
-  throw new HuhuError("INTERNAL", "邮件 AI 设置存储不可用。请检查此 Vault 和本机凭据服务。");
+  throw new HuhuError("INTERNAL", "邮件 AI 设置存储不可用。请检查当前资料库的凭据存储。");
 }
 
 export async function registerMailAi(
@@ -323,7 +323,7 @@ export async function registerMailAi(
 
   async function editSettings(input: Edit, save: boolean, signal: AbortSignal) {
     const owner = store;
-    if (!owner) throw errors.invalidInput("此主机的邮件 AI 凭据存储不可用。");
+    if (!owner) throw errors.invalidInput("当前资料库的邮件 AI 凭据存储不可用。");
     const current = ensureRevision(input.expectedRevision);
     const endpoint = aiEndpoint(input.endpoint);
     if (!endpoint) throw errors.invalidInput("请输入不含凭据、查询或片段的 HTTPS 地址，或真实回环 HTTP 地址。");
@@ -370,7 +370,7 @@ export async function registerMailAi(
           // 读不到已存 Key 就无法确认新的便携字段不含它：只放行不改服务地址和模型名称的编辑（如停用、清除 Key）。
           if (current?.definition.endpoint !== next.endpoint || current?.definition.model !== next.model) {
             throw errors.invalidInput(
-              "暂时读不到已保存的 Key，无法核对新的服务地址或模型名称。请在系统钥匙串可用后再修改，或仅停用、清除 Key。",
+              "暂时读不到已保存的 Key，无法核对新的服务地址或模型名称。请在能读取凭据后再修改，也可以先停用或清除 Key。",
             );
           }
         });

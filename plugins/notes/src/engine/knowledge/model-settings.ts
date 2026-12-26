@@ -103,7 +103,7 @@ export function registerKnowledgeModel(
   api.defineCapability(bindCapability(read, project));
   api.defineCapability(
     bindCapability(configure, async (ctx, input) => {
-      if (!store) throw errors.invalidInput("当前宿主没有知识模型凭据存储");
+      if (!store) throw errors.invalidInput("当前资料库的知识模型凭据存储不可用");
       const { expectedRevision, key, ...raw } = input;
       const existing = current();
       if ((existing?.revision ?? null) !== expectedRevision) throw errors.versionConflict(existing?.revision ?? "");

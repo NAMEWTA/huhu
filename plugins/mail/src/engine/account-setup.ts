@@ -154,7 +154,7 @@ export function registerAccountSetup(
     }
     lifetime.throwIfAborted();
     api.vault.files.assertWritable();
-    if (!accounts) throw new HuhuError("INTERNAL", "此主机的本机邮箱凭据存储不可用。");
+    if (!accounts) throw new HuhuError("INTERNAL", "当前资料库的邮箱凭据存储不可用。");
     return { owner: accounts, browser };
   }
 
@@ -289,7 +289,7 @@ export function registerAccountSetup(
             },
             (error: unknown) => {
               delete setup.save;
-              setupError(error, "保存邮箱失败，请检查本机凭据存储后重试。");
+              setupError(error, "保存邮箱失败，请检查当前资料库的凭据存储后重试。");
             },
           );
           setup.save = { selection, result: receipt };

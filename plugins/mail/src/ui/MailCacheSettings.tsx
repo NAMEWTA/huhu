@@ -91,7 +91,7 @@ export function MailCacheSettings({ readOnly }: { readOnly: boolean }) {
           </>
         }
       >
-        <p>草稿、受管附件、已读覆盖、发件记录和本机认证将保留。同步目录可重新下载邮件。</p>
+        <p>草稿、受管附件、已读覆盖、发件记录和邮箱凭据将保留。同步目录可重新下载邮件。</p>
       </Dialog>
     </Disclosure>
   );
