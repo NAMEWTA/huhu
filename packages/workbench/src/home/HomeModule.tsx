@@ -168,11 +168,11 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
           <MetricsCard tasksOpen={taskCounts.values().next().value} title={instance.title} onNavigate={navigate} />
         );
       case "widget:kernel:focus":
-        return <FocusCard onNavigate={navigate} />;
+        return <FocusCard title={instance.title} onNavigate={navigate} />;
       case "widget:kernel:habits":
         return (
           <section className="hu-panel-frame">
-            <HabitsCard work={habits.forInstance(instance.instanceId)} />
+            <HabitsCard cardTitle={instance.title} work={habits.forInstance(instance.instanceId)} />
           </section>
         );
       case "widget:kernel:activity":
@@ -211,7 +211,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
     <div className="hu-module-layout shell-home-layout" data-testid="home-module">
       <div className="hu-view-content hu-home-content">
         <PageHead
-          title={editing ? tHome.customize.title : tHome.headline.overview}
+          title={editing ? tHome.customize.title : "首页工作室"}
           actions={
             !editing && (
               <Button
@@ -227,30 +227,27 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
               </Button>
             )
           }
-        />
-        <div className="shell-home-scroll hu-scroll">
+        >
+          {!editing && vault.data?.name && (
+            <span className="shell-studio-name" title={vault.data.name}>
+              {vault.data.name}
+            </span>
+          )}
           {welcome && !editing ? (
-            <section className="shell-home-welcome hu-card" aria-labelledby="home-welcome-title">
+            <section className="shell-home-welcome" aria-labelledby="home-welcome-title">
               <BrandMark className="shell-brand-mark shell-home-welcome-mark" />
-              <div className="hu-flex-fill" data-control-toolbar="">
-                <h2 id="home-welcome-title">欢迎使用 huhu</h2>
-                <p>
-                  继续整理{vault.data?.name ? `「${vault.data.name}」` : "当前资料库"}
-                  {hasWorkspace ? "，或打开一个工作空间。" : "。"}
-                </p>
-                {hasWorkspace ? (
-                  <div className="shell-home-welcome-action">
-                    <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
-                      打开 HomeCLI
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
+              <h2 id="home-welcome-title">欢迎使用 huhu</h2>
+              {hasWorkspace ? (
+                <Button icon={SquareTerminal} controlSize="compact" onClick={() => navigate("homecli")}>
+                  打开 HomeCLI
+                </Button>
+              ) : null}
               <IconButton
                 icon={X}
                 controlSize="micro"
                 label="关闭欢迎卡片"
                 onClick={() => {
+                  customize.current?.focus({ preventScroll: true });
                   setWelcome(false);
                   try {
                     localStorage.setItem(welcomeKey, "dismissed");
@@ -261,6 +258,8 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
               />
             </section>
           ) : null}
+        </PageHead>
+        <div className="shell-home-scroll hu-scroll">
           <Dashboard
             state={dashboard}
             definitions={definitions}
@@ -338,6 +337,7 @@ export function MetricsCard({
   };
   return (
     <div className="hu-dashboard-metrics" role="group" aria-label={title || kernelHomeWidgets.metrics.title}>
+      {title && <h2 title={title}>{title}</h2>}
       {metric("card-open", ListTodo, tHome.metrics.tasks, tasksOpen ?? data.tasksOpen, "tasks", "tasksOpen")}
       {metric("card-notes", NotebookPen, tHome.metrics.notes, data.notes, "notes", "notes")}
       {metric("card-plans", Workflow, tHome.metrics.plans, data.plansEnabled, "automations", "plansEnabled")}

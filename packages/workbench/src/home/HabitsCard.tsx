@@ -176,19 +176,31 @@ export function useHabitWork(registerProtection?: ModuleProps["registerProtectio
 }
 
 type HabitWork = ReturnType<typeof useHabitWork>;
-export function HabitsCard({ work }: { work: ReturnType<HabitWork["forInstance"]> }) {
+export function HabitsCard({
+  work,
+  cardTitle,
+}: {
+  work: ReturnType<HabitWork["forInstance"]>;
+  cardTitle?: string | undefined;
+}) {
   const habits = useCapability<HabitsView>("home.habits.get", {});
   if (!work) return <p>原习惯卡仍有未完成操作，请先处理。</p>;
   const { title, error, hidden, submitting, edit, add, toggle, remove } = work;
   if (!habits.data || habits.isError)
-    return <WidgetReadStatus title={tHome.habits.title} failed={habits.isError} retry={() => void habits.refetch()} />;
+    return (
+      <WidgetReadStatus
+        title={cardTitle || tHome.habits.title}
+        failed={habits.isError}
+        retry={() => void habits.refetch()}
+      />
+    );
   const list = habits.data.habits.filter(({ id }) => !hidden.has(id));
   return (
-    <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={tHome.habits.title}>
+    <div className="hu-dashboard-habits" data-testid="card-habits" aria-label={cardTitle || tHome.habits.title}>
       <div className="shell-card-head">
         <h2>
           <CircleCheck size={16} aria-hidden />
-          {tHome.focusCard.habits}
+          {cardTitle || tHome.focusCard.habits}
         </h2>
         <Badge tone="success">
           {list.filter((h) => h.done).length} / {list.length}
