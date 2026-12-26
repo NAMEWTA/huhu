@@ -627,3 +627,36 @@ test.runIf(process.platform === "linux" && Boolean(realHc))(
   },
   30_000,
 );
+
+test("同一借用机器列表逐次解析，不复用旧值，且只向工作台投影已知字段", async () => {
+  const wire = { id: "host-demo", name: "demo", host: "local", target: "demo", version: "1", state: "idle" };
+  let response: unknown = { machines: [{ ...wire, nextVersionField: "ignored" }], nextEnvelopeField: true };
+  const f = await prepare(true, ({ method }) => (method === "machine.list" ? { result: response } : undefined));
+  try {
+    const read = () => f.machines.list(false, undefined, false);
+    expect((await read()).machines).toEqual([
+      { ...wire, session: null, temporary: false, keepsRunningAfterLogout: null },
+    ]);
+    response = { machines: [{ ...wire, state: 7 }] };
+    await expect(read()).rejects.toMatchObject({
+      issues: expect.arrayContaining([expect.objectContaining({ path: ["machines", 0, "state"] })]),
+    });
+    response = {
+      machines: [{ ...wire, state: "ready", session: "session-current", temporary: true, os: "linux", arch: "arm64" }],
+    };
+    expect((await read()).machines).toEqual([
+      {
+        ...wire,
+        state: "ready",
+        session: "session-current",
+        temporary: true,
+        keepsRunningAfterLogout: null,
+        os: "linux",
+        arch: "arm64",
+      },
+    ]);
+    expect(f.fake.calls.filter(({ method }) => method === "machine.list")).toHaveLength(3);
+  } finally {
+    await f.close();
+  }
+});
