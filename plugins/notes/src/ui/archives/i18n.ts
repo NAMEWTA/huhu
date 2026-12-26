@@ -66,6 +66,7 @@ export const a = {
   conflict: "文件已被修改，已重新载入最新内容。",
   loading: "载入中…",
   loadFailed: "无法加载档案视图",
+  stylesFailed: "档案样式暂不可用",
   retry: "重试",
   notFound: "这个档案不存在。",
 } as const;

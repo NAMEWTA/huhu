@@ -62,6 +62,10 @@ test("archive retries only failed styles inserted by this import, once per attem
   swipe().dispatchEvent(new Event("error"));
   await expect(Promise.all([second, shared])).rejects.toThrow();
   expect(feature.ready()).toBe(false);
+  const withoutSheet = feature.load();
+  swipe().dispatchEvent(new Event("load"));
+  await expect(withoutSheet).rejects.toThrow();
+  expect(feature.ready()).toBe(false);
   const final = feature.load();
   expect(home()).toBe(recovered);
   done(swipe());
