@@ -1,6 +1,6 @@
 import { ContentButton, TitlebarSearchButton, TitlebarSearchField } from "@huhu/ui/controls";
 import { AnchoredPopover, useWorkbenchFeedback } from "@huhu/ui";
-import { Command, FileText, LayoutGrid, Search } from "lucide-react";
+import { Command, LayoutGrid, Search } from "lucide-react";
 import {
   Fragment,
   useCallback,
@@ -24,6 +24,8 @@ import { browserPlatform, displayKeys } from "../shortcuts.js";
 import { isQuickCommand, useQuickActions } from "../shell/QuickActions.js";
 import { focusOpenedModule } from "../shell/destination-focus.js";
 import { captureOpenRequestSource, requestKnowledgeSearch } from "../state/open-request.js";
+import { readRecents, rememberCommand } from "./palette-recents.js";
+import { searchItems } from "./palette-results.js";
 
 export type PaletteSearchHit = { path: string; kind: string; title: string; id?: string; archive?: boolean };
 
@@ -35,52 +37,6 @@ export interface CommandPaletteProps {
   /** 搜索结果被选中时的处理（例如在知识库里打开）。 */
   onOpenResult?(r: PaletteSearchHit, returnFocus: () => HTMLElement | null): void;
 }
-
-/** 搜索结果按来源分组（规格：最近、命令、笔记、任务、档案）。 */
-const RESULT_GROUPS: { kind: string; label: string }[] = [
-  { kind: "note", label: "笔记" },
-  { kind: "wiki", label: "Wiki" },
-  { kind: "memory", label: "记忆" },
-  { kind: "task", label: "任务" },
-  { kind: "archive", label: "档案" },
-];
-const groupOf = (kind: string): { label: string; rank: number } => {
-  const i = RESULT_GROUPS.findIndex((g) => g.kind === kind);
-  return i >= 0 ? { label: RESULT_GROUPS[i]!.label, rank: i } : { label: "文件", rank: RESULT_GROUPS.length };
-};
-
-const RECENTS_KEY = "huhu.palette.recents";
-function invalidRecentId(id: string) {
-  for (const ch of id) {
-    const code = ch.charCodeAt(0);
-    if (code < 0x20 || code === 0x7f || ch === "/" || ch === "\\") return true;
-  }
-  return false;
-}
-function normalizeRecents(value: unknown) {
-  if (!Array.isArray(value)) return [];
-  const valid = new Set<string>();
-  for (const id of value) {
-    if (typeof id !== "string" || invalidRecentId(id)) continue;
-    const parts = id.split(":");
-    if (
-      parts.length !== (parts[0] === "ext" ? 3 : 2) ||
-      !["mod", "cmd", "ext"].includes(parts[0]!) ||
-      parts.some((part) => !part.trim())
-    )
-      continue;
-    valid.add(id);
-    if (valid.size === 8) break;
-  }
-  return [...valid];
-}
-const readRecents = () => {
-  try {
-    return normalizeRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) ?? "[]"));
-  } catch {
-    return [];
-  }
-};
 
 const noSubscription = () => () => {};
 const closedRegistry = () => null;
@@ -288,20 +244,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
         )
         .then((r) => {
           if (!isLatest()) return;
-          const mapped = r.hits.map((h) => ({
-            rank: groupOf(h.archive ? "archive" : h.kind).rank,
-            item: {
-              id: `res:${h.path}`,
-              group: "result" as const,
-              groupLabel: groupOf(h.archive ? "archive" : h.kind).label,
-              title: h.title || h.path,
-              hint: h.path,
-              icon: <FileText />,
-              isCurrent: isLatest,
-              run: () => onOpenResult?.(h, returnFocus),
-            },
-          }));
-          setResults(mapped.sort((a, b) => a.rank - b.rank).map((m) => m.item)); // 稳定排序：同组内保持相关度顺序
+          setResults(searchItems(r.hits, isLatest, onOpenResult, returnFocus));
         })
         .catch(() => {
           if (isLatest()) setResults([]);
@@ -424,15 +367,7 @@ export function CommandPalette({ registry, ui, client, onOpenResult }: CommandPa
   }, [sel, listId]);
   const run = (it: PaletteItem) => {
     if (it.isCurrent?.() === false) return;
-    if (it.group !== "result" && normalizeRecents([it.id]).length) {
-      const next = normalizeRecents([it.id, ...recents]);
-      setRecents(next);
-      try {
-        localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-      } catch {
-        /* 隐私模式下不可用 */
-      }
-    }
+    if (it.group !== "result") rememberCommand(it.id, recents, setRecents);
     pendingAction.current = () => {
       if (it.group !== "result" && it.isCurrent?.() === false) return;
       it.run();
