@@ -4291,3 +4291,38 @@ test("空工作区的主操作与平台快捷键共用新建 Space 草稿，只�
   expect(dialog()).toBeNull();
   expect(capability("homecli.workspaces.local.save")).toHaveLength(0);
 });
+
+test("恢复历史可取消，提交前来源失权在确认框内提示并阻止启动", async () => {
+  const entry = {
+    historyId: "history-example",
+    revision: "r1",
+    nativeSessionId: "native-example",
+    provider: "claude",
+    title: "原始提问",
+    cwd: space.root,
+    updatedAt: "2026-01-01",
+    pinned: false,
+    canResume: true,
+    canFork: true,
+  };
+  const page = { entries: [entry], nextOffset: null, skipped: 0, limitedProviders: [] };
+  const tab = vi.fn(async () => {});
+  fake.data.set("homecli.history.local.list", page);
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => ({ tab })} />);
+  await click(button("查看记录 原始提问"));
+  await click(button("在原目录恢复"));
+  const confirm = () => outer.querySelector<HTMLDialogElement>('[data-testid="history-launch"][open]')!;
+  const cancel = () => [...confirm().querySelectorAll("button")].find((action) => action.textContent === "取消");
+  expect(cancel()).toBeDefined();
+  await click(cancel()!);
+  expect(confirm()).toBeNull();
+  expect(tab).not.toHaveBeenCalled();
+  await click(button("在原目录恢复"));
+  fake.data.set("homecli.history.local.list", { ...page, entries: [] });
+  const form = confirm().querySelector("form")!;
+  await act(async () => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(confirm()?.querySelector('[role="alert"]')?.textContent).toContain("来源文件缺失或已撤权");
+  expect(tab).not.toHaveBeenCalled();
+});
