@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from "@playwright/test";
+import { expect, test, type Locator, type Request } from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
 import type { GitHistoryRequest, GitHistoryResponse } from "../../../packages/contracts/src/git-history/read.js";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -163,19 +163,23 @@ async function verifyHistory(count: 1001 | 10000) {
     };
     let loaded = 0;
     let cursor: string | null = null;
+    const historyRequests: Request[] = [];
+    function isPage(request: Request) {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return false;
+      const call = request.postDataJSON();
+      return call.capability === "git.history" && call.input.request.kind === "history";
+    }
+    function record(request: Request) {
+      if (isPage(request)) historyRequests.push(request);
+    }
     const readPage = async (action: () => Promise<void>) => {
+      const receipt = historyRequests.length;
       const [response] = await Promise.all([
-        page.waitForResponse(
-          (response) => {
-            const request = response.request();
-            if (request.method() !== "POST" || !response.url().endsWith("/api/v1/call")) return false;
-            const call = request.postDataJSON();
-            return call.capability === "git.history" && call.input.request.kind === "history";
-          },
-          { timeout },
-        ),
+        page.waitForResponse((response) => isPage(response.request()), { timeout }),
         action(),
       ]);
+      expect(historyRequests.length).toBe(receipt + 1);
+      expect(historyRequests[receipt] === response.request()).toBe(true);
       expect(response.ok()).toBe(true);
       const input = response.request().postDataJSON().input.request as GitHistoryRequest;
       expect(input).toEqual({ kind: "history", ref: "*", limit: 100, ...(loaded ? { cursor } : {}) });
@@ -238,6 +242,7 @@ async function verifyHistory(count: 1001 | 10000) {
     await expect(total).toHaveText("100 个提交", { timeout });
     await expect(pane).toHaveAttribute("data-layout", "split");
     loaded = 0;
+    page.on("request", record);
     await readPage(() => graph.getByRole("button", { name: "刷新提交" }).click());
     expect(await center(100)).toBeGreaterThan(normal);
     await button(100).click();
@@ -260,7 +265,12 @@ async function verifyHistory(count: 1001 | 10000) {
         await page.keyboard.press("ArrowDown");
         await expect(button(101)).toBeFocused();
         await expect(button(100)).toHaveAttribute("aria-pressed", "true");
-      } else await center(loaded - 50);
+      } else {
+        await center(loaded - 100);
+        await check(loaded - 99);
+        await crossing(list, loaded - 100, topology);
+        await center(loaded - 50);
+      }
     }
 
     const merge = topology.findIndex((commit, index) => index > 200 && commit.length === 4) + 1;
@@ -348,6 +358,9 @@ async function verifyHistory(count: 1001 | 10000) {
     await expect(pane).toHaveAttribute("data-layout", "split");
     await expect(button(851)).toHaveAttribute("aria-pressed", "true");
     await expect(total).toHaveText(count + " 个提交");
+    page.off("request", record);
+    expect(historyRequests.length).toBe(Math.ceil(count / 100));
+    expect(historyRequests.every((request) => !request.failure())).toBe(true);
     expect(fingerprint()).toEqual(before);
     await win.dispose();
   } finally {
