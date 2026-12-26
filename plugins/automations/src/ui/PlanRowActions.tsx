@@ -26,7 +26,7 @@ export function PlanRowActions({
   permission: Page["permissions"][number] | undefined;
   openPlan(): void;
   openHistory(): void;
-  operate(request: OperationRequest): void;
+  operate(request: OperationRequest, anchor?: HTMLButtonElement): void;
 }) {
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -86,7 +86,7 @@ export function PlanRowActions({
           ...operations.map((operation) => ({
             id: operation,
             label: operationLabel[operation],
-            run: () => operate({ id: row.planId, revision: row.revision, operation }),
+            run: () => operate({ id: row.planId, revision: row.revision, operation }, anchor ?? undefined),
           })),
         ]}
       />
