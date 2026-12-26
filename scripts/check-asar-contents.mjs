@@ -73,7 +73,6 @@ export function verifyDesktopAsar(archive, projections) {
   const { extractFile, listPackage, statFile } = libraryRequire("@electron/asar");
   // ASAR indexes native paths. Keep manifest comparisons in portable slash form.
   const readEntry = (name) => extractFile(archive, path.normalize(name));
-  const statEntry = (name) => statFile(archive, path.normalize(name));
   const entries = listPackage(archive).map((name) => name.replaceAll("\\", "/").replace(/^\//, ""));
   const excluded = entries.filter(
     (name) =>
@@ -88,16 +87,22 @@ export function verifyDesktopAsar(archive, projections) {
   const build = JSON.parse(readEntry("out/build-info.json").toString("utf8"));
   if (app.name !== "@huhu/desktop" || build.version !== app.version || !build.commit)
     throw new Error("应用名、版本或提交标识无效");
+  const assets = [];
+  for (const name of entries) {
+    if (name !== asarRenderer.slice(0, -1) && !name.startsWith(asarRenderer)) continue;
+    // Verify physical ownership before reading even the manifest. ASAR otherwise
+    // resolves links and transparently reads entries from the unpacked directory.
+    const entry = statFile(archive, path.normalize(name), false);
+    if ("link" in entry || entry.unpacked) throw new Error(`Renderer asset must remain in ASAR: ${name}`);
+    if (!entry.files) assets.push(name.slice(asarRenderer.length));
+  }
+  if (!assets.includes(RENDERER_MANIFEST)) throw new Error("Missing ASAR renderer manifest");
   const d = parseRendererManifest(JSON.parse(readEntry(asarRenderer + RENDERER_MANIFEST).toString("utf8")), "desktop");
   const w = directoryManifest(path.join(path.dirname(archive), "web"), "web");
   assertShared(d, w);
-  const assets = entries
-    .filter((name) => name.startsWith(asarRenderer) && !statEntry(name).files)
-    .map((name) => name.slice(asarRenderer.length));
   equalFiles(assets, [RENDERER_MANIFEST, ...Object.keys(d.files).filter((name) => !d.files[name].shared)]);
   for (const [name, expected] of Object.entries(d.files)) {
     if (expected.shared) continue;
-    if (statEntry(asarRenderer + name).unpacked) throw new Error(`Renderer asset must remain in ASAR: ${name}`);
     checkBytes(name, readEntry(asarRenderer + name), expected);
   }
   verifyHtml(d, readEntry(asarRenderer + d.entry));

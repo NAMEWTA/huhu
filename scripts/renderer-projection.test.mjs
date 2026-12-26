@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
   chmodSync,
+  createReadStream,
+  statSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -339,13 +341,13 @@ test("a missing declared dependency leaves previously published output intact", 
   assert.ok(existsSync(path.join(f.web, "assets/worker.js")));
 });
 
-test("real ASAR and resources conform to projected byte ownership", async (t) => {
+async function asarFixture(t) {
   const f = fixture(t);
   projectRendererAssets(f.options);
   const desktopRequire = createRequire(new URL("../apps/desktop/package.json", import.meta.url));
   const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
   const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
-  const { createPackage } = libraryRequire("@electron/asar");
+  const asar = libraryRequire("@electron/asar");
   const app = path.join(f.root, "app");
   const resources = path.join(f.root, "resources");
   const archive = path.join(resources, "app.asar");
@@ -357,11 +359,54 @@ test("real ASAR and resources conform to projected byte ownership", async (t) =>
   f.write(app, "out/build-info.json", JSON.stringify({ version: "0.0.23", commit: "abc" }));
   for (const file of ["out/main/index.js", "out/main/engine.js", "out/main/serve.js", "out/preload/index.cjs"])
     f.write(app, file, "/* fixture */");
-  await createPackage(app, archive);
+  await asar.createPackage(app, archive);
+  return { f, app, resources, archive, asar };
+}
+
+test("ASAR renderer manifest cannot be unpacked even if the external bytes match", async (t) => {
+  const { app, resources, asar } = await asarFixture(t);
+  const unpacked = path.join(resources, "unpacked.asar");
+  await asar.createPackageWithOptions(app, unpacked, { unpack: RENDERER_MANIFEST });
+  assert.equal(asar.statFile(unpacked, path.join("out/renderer", RENDERER_MANIFEST)).unpacked, true);
+  assert.throws(() => verifyDesktopAsar(unpacked), /Renderer asset must remain in ASAR/);
+});
+
+test("ASAR renderer cannot borrow identical bytes from a link", async (t) => {
+  const { app, resources, archive, asar } = await asarFixture(t);
+  const linked = path.join(resources, "linked.asar");
+  const asset = path.join("out/renderer/assets/desktop.js");
+  const mirror = "mirror.js";
+  // Use real ASAR link metadata without requiring host OS symlink privileges.
+  const streams = asar.listPackage(archive).map((name) => {
+    const file = name.slice(1);
+    const src = path.join(app, file);
+    const stat = statSync(src);
+    if (file === asset) return { type: "link", path: file, stat, symlink: path.relative(path.dirname(file), mirror) };
+    return {
+      type: stat.isDirectory() ? "directory" : "file",
+      path: file,
+      stat,
+      streamGenerator: () => createReadStream(src),
+    };
+  });
+  const original = path.join(app, asset);
+  streams.push({
+    type: "file",
+    path: mirror,
+    stat: statSync(original),
+    streamGenerator: () => createReadStream(original),
+  });
+  await asar.createPackageFromStreams(linked, streams);
+  assert.deepEqual(asar.extractFile(linked, asset), readFileSync(original));
+  assert.throws(() => verifyDesktopAsar(linked), /Renderer asset must remain in ASAR/);
+});
+
+test("real ASAR and resources conform to projected byte ownership", async (t) => {
+  const { f, app, resources, archive, asar } = await asarFixture(t);
   assert.equal(verifyDesktopAsar(archive).version, "0.0.23");
   f.write(app, "out/renderer/assets/shared.js", "duplicated");
   const duplicate = path.join(resources, "duplicate.asar");
-  await createPackage(app, duplicate);
+  await asar.createPackage(app, duplicate);
   assert.throws(() => verifyDesktopAsar(duplicate), /shared\.js|重复/);
 });
 
