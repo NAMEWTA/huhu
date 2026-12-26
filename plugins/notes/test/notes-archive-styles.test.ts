@@ -5,7 +5,8 @@ import { latestNotesFeatureIntent, notesFeature } from "../src/ui/notes-feature-
 
 const original = new Set(document.head.children);
 afterEach(() => {
-  for (const child of [...document.head.children]) if (!original.has(child)) child.remove();
+  const added = [...document.head.children].filter((child) => !original.has(child));
+  for (const child of added) child.remove();
 });
 
 function append(href: string) {
@@ -26,12 +27,14 @@ test("archive retries only failed styles inserted by this import, once per attem
   const prior = append("/assets/other.css");
   const views = { ok: true };
   const ready = Promise.withResolvers<typeof views>();
-  const load = vi.fn(() => Promise.resolve(views)).mockImplementationOnce(() => {
-    append("/assets/home.css");
-    append("/assets/list.css");
-    append("/assets/swipe.css");
-    return ready.promise;
-  });
+  const load = vi
+    .fn(() => Promise.resolve(views))
+    .mockImplementationOnce(() => {
+      append("/assets/home.css");
+      append("/assets/list.css");
+      append("/assets/swipe.css");
+      return ready.promise;
+    });
   const feature = withArchiveStyles(notesFeature(load));
   const first = feature.load();
   const later = append("/assets/unrelated.css");
