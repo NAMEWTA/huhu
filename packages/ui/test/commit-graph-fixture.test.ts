@@ -2,14 +2,22 @@ import { mkdtempDisposableSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import { initGraphRepository, seedCommitGraph, seedLargeCommitGraph } from "./commit-graph-fixture.js";
+import {
+  graphHistoryReader,
+  initGraphRepository,
+  seedCommitGraph,
+  seedLargeCommitGraph,
+} from "./commit-graph-fixture.js";
 
 const execute = vi.hoisted(() =>
   vi.fn((_file: string, _args: string[], _options: { env?: NodeJS.ProcessEnv; windowsHide?: boolean }) => "revision\n"),
 );
-vi.mock("node:child_process", () => ({ execFileSync: execute, spawnSync: vi.fn() }));
+const read = vi.hoisted(() =>
+  vi.fn((..._args: Parameters<typeof execute>) => ({ status: 0, stdout: "history", stderr: "" })),
+);
+vi.mock("node:child_process", () => ({ execFileSync: execute, spawnSync: read }));
 
-test("图谱建库、分支合并、回读与大历史导入全部隔离父 Git 环境和钩子", () => {
+test("图谱建库、分支合并、回读与大历史导入全部隔离父 Git 环境和钩子", async () => {
   using directory = mkdtempDisposableSync(join(tmpdir(), "huhu-graph-env-"));
   const inherited = {
     Path: "fixture-path",
@@ -36,9 +44,15 @@ test("图谱建库、分支合并、回读与大历史导入全部隔离父 Git 
     seedCommitGraph(directory.path, git);
     git("show", "HEAD:main.md");
     seedLargeCommitGraph(directory.path, 8);
+    await expect(graphHistoryReader(directory.path)(["log", "-1"])).resolves.toMatchObject({
+      code: 0,
+      stdout: "history",
+    });
+    expect(read).toHaveBeenCalledOnce();
+    expect(read.mock.calls[0]![2].env?.GIT_NO_LAZY_FETCH).toBe("1");
     for (const command of ["init", "commit", "tag", "merge", "show", "fast-import"])
       expect(execute.mock.calls.some(([, args]) => args.includes(command))).toBe(true);
-    for (const [program, args, options] of execute.mock.calls) {
+    for (const [program, args, options] of [...execute.mock.calls, ...read.mock.calls]) {
       expect(program).toBe("git");
       expect(args[args.indexOf("-C") + 1]).toBe(directory.path);
       expect(args).toContain("core.symlinks=false");
@@ -50,7 +64,7 @@ test("图谱建库、分支合并、回读与大历史导入全部隔离父 Git 
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_COUNT: "0",
         GIT_ATTR_NOSYSTEM: "1",
-        GIT_ALLOW_PROTOCOL: "file",
+        GIT_ALLOW_PROTOCOL: args.includes("log") ? "" : "file",
         GIT_TERMINAL_PROMPT: "0",
       });
       for (const key of Object.keys(inherited))
