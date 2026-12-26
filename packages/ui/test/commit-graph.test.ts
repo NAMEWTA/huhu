@@ -1,4 +1,3 @@
-import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,27 +6,25 @@ import { describe, expect, test } from "vitest";
 import { buildPatchRows } from "../src/components/review-diff-model.js";
 import { commitSelection, graphPaths, graphRefs, graphRows, laneX } from "../src/components/commit-graph-model.js";
 import {
-  gitHistoryEnvironment,
   GitHistoryPager,
   gitHistoryProjectScope,
   historyCounts,
   readGitHistory,
   type GitHistoryRequest,
 } from "@huhu/contracts/git-history";
-import { initGraphRepository, seedCommitGraph, seedLargeCommitGraph } from "./commit-graph-fixture.js";
+import {
+  graphHistoryReader,
+  initGraphRepository,
+  runGraphGit,
+  seedCommitGraph,
+  seedLargeCommitGraph,
+} from "./commit-graph-fixture.js";
 
 const allow = (path: string) => !path.startsWith("restricted");
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "huhu-git-graph-"));
   const git = initGraphRepository(root);
-  const run = async (args: string[], input?: string) => {
-    const result = spawnSync("git", ["-C", root, ...args], {
-      encoding: "utf8",
-      ...(input !== undefined && { input }),
-      env: { ...process.env, ...gitHistoryEnvironment },
-    });
-    return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-  };
+  const run = graphHistoryReader(root);
   const pager = new GitHistoryPager();
   const read = (request: GitHistoryRequest) =>
     readGitHistory(run, request, allow, {
@@ -65,14 +62,8 @@ describe("真实 Git 提交图谱", () => {
       writeFileSync(file, "更新");
       repo.git("commit", "-qam", "更新");
       const head = repo.git("rev-parse", "HEAD");
-      execFileSync("git", ["clone", "--depth=1", "-q", pathToFileURL(repo.root).href, copy]);
-      const run = async (args: string[]) => {
-        const result = spawnSync("git", ["-C", copy, ...args], {
-          encoding: "utf8",
-          env: { ...process.env, ...gitHistoryEnvironment },
-        });
-        return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-      };
+      runGraphGit(copy, ["clone", "--template=", "--depth=1", "-q", pathToFileURL(repo.root).href, "."]);
+      const run = graphHistoryReader(copy);
       expect(await readGitHistory(run, { kind: "commit", id: head }, allow)).toMatchObject({
         commit: { id: head, parents: [parent] },
         changes: [],
