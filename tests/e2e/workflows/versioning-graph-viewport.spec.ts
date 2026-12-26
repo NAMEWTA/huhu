@@ -13,7 +13,6 @@ import {
 import { openRestartableOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
-const count = 1001;
 const timeout = 30_000;
 
 // Measure actual rows, including the selected and keyboard anchors outside the
@@ -84,8 +83,15 @@ async function crossing(list: Locator, position: number, topology: string[][]) {
   }
 }
 
-test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退", async () => {
-  test.setTimeout(240_000);
+test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退", () => verifyHistory(1001));
+
+test("B01 真实项目图 10000 条逐页原始拓扑、深页命中及窄屏回返", () => {
+  test.skip(process.env["HUHU_GRAPH_PERF"] !== "1", "按需遍历完整的万条图谱");
+  return verifyHistory(10000);
+});
+
+async function verifyHistory(count: 1001 | 10000) {
+  test.setTimeout(count === 1001 ? 240_000 : 600_000);
   const isolated = mkdtempSync(join(tmpdir(), "huhu-graph-viewport-"));
   let session: Awaited<ReturnType<typeof openRestartableOwnedApp>> | undefined;
   let topology!: string[][];
@@ -112,8 +118,9 @@ test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏�
         expect(topology).toHaveLength(count);
         expect(topology[0]![0]).toBe(git("rev-parse", "HEAD"));
         expect(topology.some((commit) => commit.length === 4)).toBe(true);
-        expect(topology[999]!.slice(1)).toEqual([topology[1000]![0]]);
-        expect(topology[1000]).toHaveLength(1);
+        expect(topology[999]!.slice(1)).toContain(topology[1000]![0]);
+        if (count === 1001) expect(topology[999]!.slice(1)).toEqual([topology[1000]![0]]);
+        expect(topology[count - 1]).toHaveLength(1);
       }),
     );
     const { app, page, vault } = session;
@@ -277,16 +284,34 @@ test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏�
     await center(1000);
     await button(1000).click();
     await selection(1000);
-    // Seeking the actual parent must append the single remaining commit.
+    // Follow the actual parent across page ten, then walk any remaining pages.
     await readPage(() => details.getByRole("button", { name: "跳转到父提交 " + id(1001) }).click());
-    expect(loaded).toBe(count);
     await selection(1001);
-    await expect(details.getByText("初始提交", { exact: true })).toBeVisible();
-    await expect(more).toHaveCount(0);
     await check(1001);
     await crossing(list, 1000, topology);
+    while (loaded < count) {
+      await list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      await expect(more).toBeInViewport();
+      const boundary = loaded;
+      await readPage(() => more.click());
+      await expect(button(1001)).toHaveAttribute("aria-pressed", "true");
+      await center(boundary);
+      await check(boundary + 1);
+      await crossing(list, boundary, topology);
+    }
+    expect(loaded).toBe(count);
+    await expect(more).toHaveCount(0);
+    if (count === 10000) {
+      await center(count);
+      await button(count).click();
+      await selection(count);
+    }
+    await expect(details.getByText("初始提交", { exact: true })).toBeVisible();
     await details.press("Escape");
-    await expect(button(1001)).toBeFocused();
+    await expect(button(count)).toBeFocused();
+    await check(count);
 
     await expect(row(850)).toHaveCount(0);
     const search = graph.getByLabel("查找提交、作者或哈希");
@@ -297,7 +322,7 @@ test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏�
     await check(850);
     await expect(row(850)).toHaveAttribute("data-matched", "true");
     await search.clear();
-    await expect(total).toHaveText("1001 个提交");
+    await expect(total).toHaveText(count + " 个提交");
     await expect(row(850)).toHaveAttribute("data-matched", "false");
     await expect(button(850)).toHaveAttribute("aria-pressed", "true");
 
@@ -322,7 +347,7 @@ test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏�
     await resize(1280, 860);
     await expect(pane).toHaveAttribute("data-layout", "split");
     await expect(button(851)).toHaveAttribute("aria-pressed", "true");
-    await expect(total).toHaveText("1001 个提交");
+    await expect(total).toHaveText(count + " 个提交");
     expect(fingerprint()).toEqual(before);
     await win.dispose();
   } finally {
@@ -338,4 +363,4 @@ test("B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏�
       }
     }
   }
-});
+}
