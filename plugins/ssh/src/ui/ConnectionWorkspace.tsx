@@ -208,20 +208,7 @@ export function ConnectionWorkspace({
     setView(resume.view);
   }, [resume, generation]);
 
-  // 保持附属文件会话及其目录、编辑草稿的 React 所有者不变。抽屉只接收面板的 DOM 容器。
   const dock = useRef<HTMLDivElement>(null);
-  const drawerSlot = useRef<HTMLDivElement>(null);
-  const surface = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const home = dock.current;
-    const slot = drawerSlot.current;
-    const node = surface.current;
-    if (!inDrawer || !home || !slot || !node) return;
-    slot.appendChild(node);
-    return () => {
-      home.appendChild(node);
-    };
-  }, [inDrawer]);
 
   useLayoutEffect(() => {
     const root = workspace.current;
@@ -716,25 +703,19 @@ export function ConnectionWorkspace({
             </section>
           ))}
         </div>
-        <div className="ssh-panel-dock" ref={dock}>
-          <div className="ssh-panel-surface" ref={surface}>
-            {panelContent}
-          </div>
-        </div>
-        {inDrawer && (
-          <SlideDrawer
-            open={active && panelOpen}
-            title="SSH 面板"
-            side="right"
-            variant="panel"
-            panelWidth={Math.min(preferredWidth, 340)}
-            returnFocusRef={panelButton}
-            onClose={() => showDrawer(false)}
-            keepMounted
-          >
-            <div className="ssh-panel-slot" ref={drawerSlot} />
-          </SlideDrawer>
-        )}
+        <div className="ssh-panel-dock" ref={dock} />
+        <SlideDrawer
+          open={active && panelOpen}
+          title="SSH 面板"
+          side="right"
+          variant="panel"
+          panelDock={inDrawer ? null : dock}
+          panelWidth={Math.min(preferredWidth, 340)}
+          returnFocusRef={panelButton}
+          onClose={() => showDrawer(false)}
+        >
+          {panelContent}
+        </SlideDrawer>
       </div>
       <Dialog
         open={active && !!ending}

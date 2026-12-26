@@ -9,6 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { DockedDrawerContent } from "./DockedDrawerContent.js";
 import { observeDrawerBounds } from "./drawer-bounds.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
@@ -40,6 +41,8 @@ export interface SlideDrawerProps {
   closeLabel?: string;
   /** Keep session-backed content mounted in the closed native dialog. */
   keepMounted?: boolean;
+  /** Panel only. A ref docks persistent content outside the dialog. Null returns it to the native drawer. */
+  panelDock?: RefObject<HTMLElement | null> | null;
 }
 
 interface DrawerHandle {
@@ -82,7 +85,7 @@ const tabStops = 'button, a[href], input:not([type="hidden"]), select, textarea,
  * motion is reduced, including when the preference flips mid-flight.
  */
 export function SlideDrawer({
-  open,
+  open: requested,
   onClose,
   onClosed,
   title,
@@ -99,7 +102,11 @@ export function SlideDrawer({
   testId,
   closeLabel = "关闭",
   keepMounted = false,
+  panelDock,
 }: SlideDrawerProps) {
+  const dock = variant === "panel" ? panelDock : undefined;
+  const docked = !!dock;
+  const open = requested && !docked;
   const { reduced } = useMotionPolicy();
   const paneActive = useCrossfadePaneActive();
   const parentActive = useContext(NativeDialogActive);
@@ -241,7 +248,7 @@ export function SlideDrawer({
       }
     };
     pendingFinish.current = finish;
-    if (!active) {
+    if (!active || docked) {
       finish();
       return;
     }
@@ -254,7 +261,7 @@ export function SlideDrawer({
     });
     if (exit) void exit.finished.then(finish, () => undefined);
     else finish();
-  }, [open, active]);
+  }, [open, active, docked]);
 
   // A preference change in flight must not leave the drawer half-way.
   useLayoutEffect(() => {
@@ -324,7 +331,7 @@ export function SlideDrawer({
     onEnd: settleDrag,
   });
 
-  if (!open && !present && !keepMounted) return null;
+  if (!open && !present && !keepMounted && dock === undefined) return null;
   return (
     <dialog
       ref={dialogRef}
@@ -389,7 +396,7 @@ export function SlideDrawer({
       onLostPointerCapture={swipe.onLostPointerCapture}
       onClickCapture={swipe.onClickCapture}
     >
-      <NativeDialogActive.Provider value={active && open && present}>
+      <NativeDialogActive.Provider value={active && (docked ? requested : open && present)}>
         <header className="hu-slide-drawer-head" data-control-toolbar={variant === "navigation" || undefined}>
           <div>
             <h2 id={titleId}>{title}</h2>
@@ -398,7 +405,7 @@ export function SlideDrawer({
           <IconButton icon={X} label={closeLabel} disabled={busy} onClick={() => handle.current.requestClose()} />
         </header>
         <div className="hu-slide-drawer-body" data-touch-targets={touchTargets || undefined}>
-          {children}
+          {dock === undefined ? children : <DockedDrawerContent dock={dock}>{children}</DockedDrawerContent>}
         </div>
         {footer ? <footer className="hu-slide-drawer-footer">{footer}</footer> : null}
         {side === "top" ? (

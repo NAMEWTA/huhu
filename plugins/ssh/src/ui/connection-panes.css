@@ -96,9 +96,7 @@
     }
   }
 
-  .ssh-panel-dock,
-  .ssh-panel-surface,
-  .ssh-panel-slot {
+  .ssh-panel-dock {
     display: contents;
   }
 
