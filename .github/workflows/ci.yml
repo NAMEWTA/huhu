@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  joint-ordinary-r11:
-    name: "Joint ordinary Linux r11; exact affected user-entry witnesses and current quality"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-joint-ordinary-r11-20261225'
+  a14-quality:
+    name: A14 exact product, three projections, four cold entries, three Home reveals and Notes first use
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-quality-r11-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: 300
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -24,25 +24,34 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Real resource admission before tool setup
-        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict --check <<'HUHU_A14_BOUND_SCRIPTS'
+          e93f798e4f556f3119529770974b9ec0a709ae6446d243c2cfc34d2881d19d6a  .github/scripts/workbench-a14-assets-summary.mjs
+          90718b1b42db20426837aae52af91c1ce3f661f0c4e2b5bd72c84ed201640763  .github/scripts/workbench-admission.mjs
+          eee493ad343d6c2774e8a6b800bae0fb47805226c5470cc1819a41746395000d  .github/scripts/workbench-owned-command.py
+          fb38b4f3dd3eeb1fea2b39a83f74a92b85ff01fd7a4e5eacbcc79842ccdf502c  .github/scripts/workbench-platform-probes.mjs
+          HUHU_A14_BOUND_SCRIPTS
+          node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial original ordinary scopes; no release
+      - name: Serial product quality, builds, actual entries and returns (not release or A24)
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: joint-ordinary-r11-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/j0-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a14-quality-r11-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h11-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r11-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r11-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +202,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r11-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r11-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
