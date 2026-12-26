@@ -72,15 +72,11 @@ export function resolveInVault(vaultRoot: string, rel: string): string {
   const root = realpathSync(vaultRoot);
   const abs = path.join(root, ...norm.split("/").filter(Boolean));
   let probe = abs;
-  for (;;) {
-    try {
-      lstatSync(probe);
-      break;
-    } catch {
-      const parent = path.dirname(probe);
-      if (parent === probe) throw errors.pathOutsideVault(rel);
-      probe = parent;
-    }
+  // 只有缺失才继续向上探测，权限和 I/O 错误必须中止本次解析。
+  while (!lstatSync(probe, { throwIfNoEntry: false })) {
+    const parent = path.dirname(probe);
+    if (parent === probe) throw errors.pathOutsideVault(rel);
+    probe = parent;
   }
   const real = realpathSync(probe);
   const rootWithSep = root.endsWith(path.sep) ? root : root + path.sep;
