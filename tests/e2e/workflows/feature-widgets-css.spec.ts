@@ -46,7 +46,13 @@ test("A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真
       ...homeMarkers,
       ...dashboardPluginStyles.flatMap(({ widgetMarker, pageMarker }) => [widgetMarker, pageMarker]),
     ],
-    [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"],
+    [
+      ".hu-date-box:has(:focus-visible)",
+      ".hu-date-popup[role=dialog]",
+      ".hu-view-content",
+      ".hu-module-layout",
+      ".hu-select",
+    ],
     info,
   );
   await verifyCalendarGraphBoundary(ownership, info);
@@ -115,6 +121,7 @@ const commonSkin = {
   ".hu-collapsible-row[data-collapse-finished]": ["workspace", "workbench-workspace-tabs"],
   ".hu-date-box:has(:focus-visible)": ["access", "workbench-control-surfaces"],
   ".hu-date-popup[role=dialog]": ["access", "workbench-overlays"],
+  ".hu-module-layout": ["workspace", "workbench-workspace-page-content"],
   ".hu-view-content": ["workspace", "workbench-workspace-settings"],
   ".hu-select": ["workspace", "workbench-workspace-inputs"],
 } as const;
