@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  joint-ordinary-r3:
-    name: "Joint ordinary Linux r3; targeted nine native failures and two new ordinary journeys"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-joint-ordinary-r3-20261225'
+  a20-sftp:
+    name: Scoped A20 original E2 SFTP, exact units and isolated native journey (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a20-sftp-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial original ordinary scopes; no release
+      - name: Serial exact A20 units, original A01 E2 SFTP and native loopback witness
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: joint-ordinary-r3-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-joint-ordinary-r3-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a20-sftp-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a20-sftp-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r3-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r3-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
