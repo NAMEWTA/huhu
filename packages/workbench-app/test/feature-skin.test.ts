@@ -184,6 +184,15 @@ test("首页未用行按钮、树行和开关时不请求；卡片和主模块�
   expect(mounted).toBe(true);
 });
 
+test.each(["mail", "automations"] as const)("%s 独立首开即加载时间选择器的吸附开关", async (module) => {
+  const doc = frame();
+  enableFeatureSkin(doc);
+  const first = prepareFeatureSkin(module, doc);
+  expect(ranks(doc)).toEqual([22, 27]);
+  for (const sheet of links(doc)) sheet.dispatchEvent(new Event("load"));
+  await first;
+});
+
 test("仅挂载首页也准备单列拖动和读屏提示，不依赖其他路由先访问", async () => {
   const doc = frame();
   enableFeatureSkin(doc);

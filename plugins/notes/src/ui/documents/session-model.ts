@@ -60,6 +60,7 @@ export function documentKindOf(path: string): DocumentKind {
 
 export interface SessionSnapshot {
   readonly loaded: boolean;
+  readonly browserAccess?: "pending" | "failed";
   readonly text: string;
   readonly state: SaveState;
   readonly baseVersion: string;

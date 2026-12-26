@@ -72,7 +72,9 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([20, 26, 31, 35, 40, 55, 60, 77, 80, 100]);
-  expect(features.map((x) => x.slot)).toEqual([22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101]);
+  expect(features.map((x) => x.slot)).toEqual([
+    22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101,
+  ]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],

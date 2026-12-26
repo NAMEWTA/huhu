@@ -143,7 +143,8 @@ export function useNoteWriteAccess(session: DocumentSession | null) {
   const boundary = withdrawal(engine);
   const blocked = useSyncExternalStore(boundary.subscribe, boundary.get);
   const access = bodyAccess(engine.vaultId, vault, grants);
-  const state = access === "ready" ? (blocked ?? access) : access;
+  const fileAccess = session?.getSnapshot().browserAccess;
+  const state = access === "ready" ? (blocked ?? fileAccess ?? access) : access;
   const paused = state !== "ready";
   useLayoutEffect(() => {
     if (paused) return session?.holdAutosave();
@@ -156,6 +157,7 @@ export function useNoteWriteAccess(session: DocumentSession | null) {
     ready: "",
   }[state];
   const retry = () => {
+    if (fileAccess === "failed") session?.revalidateBrowserAccess();
     if (vault.isError || vault.data?.id !== engine.vaultId || vault.data.readOnly !== false) void vault.refetch();
     if (grants.isError) void grants.refetch();
   };
