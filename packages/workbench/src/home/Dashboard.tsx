@@ -1,7 +1,6 @@
 import {
   DASHBOARD_COLUMNS,
   defaultDashboardBoard,
-  homeWidgetConfigSchema,
   homeWidgetType,
   type DashboardBoard,
   type HomeWidgetDefinition,
@@ -16,17 +15,9 @@ import {
   useRetainedValue,
 } from "@huhu/ui";
 import { ChevronDown, ChevronUp, Copy, Grip, Minus, Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
-import {
-  Component,
-  useLayoutEffect,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useLayoutEffect, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createRequestId } from "../engine-client/client.js";
+import { WidgetBoundary, WidgetContent, useDashboardWidgetConfig } from "./DashboardWidget.js";
 import { DashboardCatalog } from "./DashboardCatalog.js";
 import { DashboardGrid, DASHBOARD_NARROW_WIDTH } from "./DashboardGrid.js";
 import {
@@ -52,57 +43,6 @@ const arrowSteps = new Map<string, readonly [-1 | 0 | 1, -1 | 0 | 1]>([
   ["ArrowUp", [0, -1]],
   ["ArrowDown", [0, 1]],
 ] as const);
-
-function WidgetPlaceholder({ name, message, retry }: { name: string; message: string; retry?: () => void }) {
-  return (
-    <section className="hu-card">
-      <header className="hu-card-head">
-        <h2>{name}</h2>
-      </header>
-      <div className="hu-card-body">
-        <p role={retry ? "alert" : "status"}>{message}</p>
-      </div>
-      {retry ? (
-        <footer className="hu-card-foot">
-          <Button onClick={retry}>重新加载卡片</Button>
-        </footer>
-      ) : null}
-    </section>
-  );
-}
-
-class WidgetBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  override render() {
-    return this.state.failed ? (
-      <WidgetPlaceholder name={this.props.name} message="卡片显示失败" retry={() => this.setState({ failed: false })} />
-    ) : (
-      this.props.children
-    );
-  }
-}
-
-function WidgetContent({
-  instance,
-  name,
-  definition,
-  renderWidget,
-  unavailableReason,
-}: {
-  instance: Instance;
-  name: string;
-  definition: HomeWidgetDefinition | undefined;
-  renderWidget: DashboardProps["renderWidget"];
-  unavailableReason: DashboardProps["unavailableReason"];
-}) {
-  if (definition && !homeWidgetConfigSchema(definition).safeParse(instance.config).success) {
-    return <WidgetPlaceholder name={name} message="卡片配置待修复" />;
-  }
-  return renderWidget(instance) ?? <WidgetPlaceholder name={name} message={unavailableReason(instance.widgetType)} />;
-}
 
 interface DashboardProps {
   state: Controller;
@@ -192,6 +132,11 @@ export function Dashboard({
   const changeSettingsInstance = (patch: Partial<Instance>) => {
     if (settingsCanEdit && settingsCard) changeInstance(settingsCard.instanceId, patch);
   };
+  const updateConfig = useDashboardWidgetConfig(
+    active && settingsCanEdit && settingsCard && allowed(settingsCard.widgetType) ? settingsCard.instanceId : undefined,
+    state.draft?.base,
+    (config) => changeSettingsInstance({ config }),
+  );
   function resizeSettings(size: Pick<Placement, "w" | "h">) {
     if (!settingsCanEdit || !board || !settingsCard || !settingsPlacement || !settingsDefinition) return;
     const candidate = {
@@ -550,7 +495,7 @@ export function Dashboard({
             <fieldset className="hu-dashboard-card-settings-group">
               <legend>插件配置</legend>
               {allowed(settingsCard.widgetType) ? (
-                (configureWidget?.(settingsCard, (config) => changeSettingsInstance({ config }), !settingsCanEdit) ?? (
+                (configureWidget?.(settingsCard, updateConfig, !settingsCanEdit) ?? (
                   <p className="hu-hint-text">此卡片没有额外的插件设置。</p>
                 ))
               ) : (

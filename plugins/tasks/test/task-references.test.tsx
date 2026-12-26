@@ -8,6 +8,7 @@ import { browserSessionLifetime, type EngineEndpoint } from "../../../packages/w
 import { EngineProvider, useCapability, useQueryClient } from "../../../packages/workbench/src/engine-client/react.js";
 import { queryKey } from "../../../packages/workbench/src/engine-client/query.js";
 import type { ReferenceIndex } from "../../../packages/workbench/src/resources/useReferenceIndex.js";
+import { TaskRelatedReferences } from "../src/ui/TaskReferenceRows.js";
 import { TaskReferenceScope } from "../src/ui/TaskReferences.js";
 import { TaskMarkdownInput, TaskMarkdownView } from "../src/ui/compact.js";
 import { deferred } from "./ui-task-fixture.js";
@@ -107,6 +108,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("WebSocket", Socket);
   vi.stubGlobal("fetch", (_url: string, options: RequestInit) => {
+    if (String(_url).endsWith("/api/v1/capabilities?view=names")) return Promise.resolve(new Response("[]"));
     const { capability, input } = JSON.parse(String(options.body)) as { capability: string; input: unknown };
     // Intentionally allow late responses after abort to exercise Query cancellation.
     const response = deferred<Response>();
@@ -288,4 +290,41 @@ test("同库切换连接和会话均隔离旧快照，冻结和关闭期间不�
   await render(input("body"));
   await finish(5, "reopened.md");
   expect(search("")[0]?.path).toBe("reopened.md");
+});
+
+test("可写任务仍需知识库开放引用新建，撤权会中止核对并保留现有目标跳转", async () => {
+  const open = vi.fn();
+  const path = "项目/新笔记.md";
+  const existing = "项目/已有笔记.mdx";
+  const references = [path, existing].map((target) => ({
+    path: target,
+    exists: false,
+    kind: "file" as const,
+    from: "task",
+  }));
+  const button = (label: string) =>
+    [...element.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+  const grant = async (enabled: boolean) => {
+    act(() => {
+      qc.setQueriesData(
+        { queryKey: ["vault", "capabilities.discovered"] },
+        enabled ? [{ name: "notes.referenceCreate" }] : [],
+      );
+    });
+    await settle();
+  };
+  await render(<TaskRelatedReferences references={references} onOpen={open} canCreate />);
+  expect(button("核对新建笔记")).toBeUndefined();
+  await finish(0, existing);
+  expect(button(existing)).toBeTruthy();
+  expect(button("核对新建笔记")).toBeUndefined();
+  await grant(true);
+  act(() => button("核对新建笔记")!.click());
+  expect(requests[1]).toMatchObject({ capability: "notes.referenceCreate", input: { action: "prepare", path } });
+  await grant(false);
+  expect(requests[1]!.signal.aborted).toBe(true);
+  expect(button("核对新建笔记")).toBeUndefined();
+  act(() => button(existing)!.click());
+  expect(open).toHaveBeenCalledWith(existing, expect.any(Function));
+  expect(requests).toHaveLength(2);
 });

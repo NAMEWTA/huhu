@@ -668,3 +668,85 @@ test("保存中拒绝 Esc 后断线仍能逐层关闭并重新核对原提醒，
   expect(fixture.call).toHaveBeenCalledOnce();
   expect(fixture.intent).toHaveBeenCalledOnce();
 });
+
+test("列表撤权时不保留计划摘要或确认删除，恢复后必须重新选择", async () => {
+  fixture.capabilities.push({ name: "automations.plans.delete" });
+  const existing = planFor("held", "2099-02-02T01:30:00Z");
+  fixture.plans.set(existing.planId, existing);
+  await render();
+  await click(row(existing.planId).querySelector<HTMLButtonElement>('[aria-label="删除提醒"]')!);
+  expect(panel().textContent).toContain(existing.scheduleSummary);
+  fixture.capabilities = fixture.capabilities.filter(({ name }) => name !== "automations.plans.list");
+  await render();
+  expect(panel().textContent).not.toContain(existing.scheduleSummary);
+  expect(button("确认删除")).toBeUndefined();
+  fixture.capabilities.push({ name: "automations.plans.list" });
+  await render();
+  expect(button("确认删除")).toBeUndefined();
+  expect(row(existing.planId)).toBeTruthy();
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("单次提醒待核对期间失去创建能力，恢复后才可按原意图核对", async () => {
+  fixture.intent.mockReturnValueOnce("held");
+  fixture.call.mockRejectedValueOnce(new Error("响应中断")).mockResolvedValueOnce({
+    outcome: "completed",
+    plan: planFor("confirmed", "2026-12-18T01:30:00.000Z"),
+  });
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  fixture.capabilities = fixture.capabilities.filter(({ name }) => name !== "automations.plans.createUser");
+  await render();
+  expect(button("核对原提醒", panel()).disabled).toBe(true);
+  await click(button("核对原提醒", panel()));
+  expect(fixture.call).toHaveBeenCalledOnce();
+  fixture.capabilities.push({ name: "automations.plans.createUser" });
+  await render();
+  await click(button("核对原提醒", panel()));
+  expect(fixture.call.mock.calls[1]).toEqual(fixture.call.mock.calls[0]);
+  expect(fixture.intent).toHaveBeenCalledOnce();
+});
+
+test("暂停计划在途时重开详情不能提前核对，断线后撤去暂停权限也不重发", async () => {
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.call.mockReturnValueOnce(response.promise);
+  fixture.capabilities.push({ name: "automations.plans.pause" });
+  const existing = planFor("held", "2099-02-02T01:30:00Z");
+  fixture.plans.set(existing.planId, existing);
+  await render();
+  await click(row(existing.planId).querySelector<HTMLButtonElement>('[role="switch"]')!);
+  await render(true, "reduced", null);
+  await render();
+  expect(button("核对原请求")).toBeUndefined();
+  await act(async () => response.reject(new Error("暂停响应中断")));
+  expect(button("核对原请求").disabled).toBe(false);
+  fixture.capabilities = fixture.capabilities.filter(({ name }) => name !== "automations.plans.pause");
+  await render();
+  expect(button("核对原请求").disabled).toBe(true);
+  await click(button("核对原请求"));
+  expect(fixture.call).toHaveBeenCalledOnce();
+  fixture.capabilities.push({ name: "automations.plans.pause" });
+  fixture.call.mockResolvedValueOnce({ outcome: "completed", plan: existing });
+  await render();
+  await click(button("核对原请求"));
+  expect(fixture.call.mock.calls[1]).toEqual(fixture.call.mock.calls[0]);
+});
+
+test.each(["unmounted", "revoked"] as const)("提醒写入回执迟到后不再触发旧详情回读 %s", async (transition) => {
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.call.mockReturnValueOnce(response.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  if (transition === "unmounted") await render(true, "reduced", null);
+  else {
+    fixture.capabilities = [];
+    await render();
+  }
+  await act(async () => response.resolve({ outcome: "completed", plan: planFor("held", "2026-12-18T01:30:00.000Z") }));
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.refetch).not.toHaveBeenCalled();
+});

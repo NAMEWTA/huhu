@@ -1,7 +1,7 @@
 import { ContentButton } from "@huhu/ui/controls";
 import { Paperclip } from "lucide-react";
 import { NoteReferenceCreateResult, type TaskDto } from "@huhu/contracts";
-import { browserSessionLifetime, useEngine } from "@huhu/workbench";
+import { browserSessionLifetime, useEngine, useHasCapability } from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   explicitMarkdownSpelling,
@@ -137,7 +137,8 @@ export function TaskRelatedReferences({
   const generation = engine.connectionGeneration;
   const vaultId = engine.vaultId;
   const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
-  const active = canCreate && status === "ready" && !lifetime?.aborted;
+  const canPrepare = useHasCapability("notes.referenceCreate");
+  const active = canCreate && canPrepare && status === "ready" && !lifetime?.aborted;
   const current = useRef({ engine, generation, active });
   current.current = { engine, generation, active };
   const focusOwner = useRef<{ engine: typeof engine; generation: number; vaultId: string } | null>(null);
