@@ -57,6 +57,7 @@ export function usePluginCenterActions({
   const reviewOpen = reviewDraft !== undefined;
   const uninstallOpen = uninstallDraft !== undefined;
   const toast = useWorkbenchFeedback(engine.vaultId);
+  const authority = useRef(0);
   const latestChange = useRef<(input: Change) => Promise<void>>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean; command?: boolean }>();
   const [dialogError, setDialogError] = useState<string>();
@@ -89,6 +90,8 @@ export function usePluginCenterActions({
 
   async function change(input: Change) {
     if (writeBlocked || lock.current) return;
+    const epoch = authority.current;
+    const mayUndo = () => authority.current === epoch && !!latestChange.current;
     lock.current = true;
     setBusy(true);
     setDialogError(undefined);
@@ -121,19 +124,28 @@ export function usePluginCenterActions({
         }
         setFeedback({ text: result.runtimeState === "failed" ? "选择已保存，插件启动失败。" : "已更新插件选择。" });
         const previous = plugins.find(({ id }) => id === input.id);
-        if (input.enabled === false && previous?.desiredEnabled && !result.desiredEnabled) {
+        if (
+          input.enabled === false &&
+          previous?.desiredEnabled &&
+          !result.desiredEnabled &&
+          mayUndo() &&
+          matchesSelection(previous)(result) &&
+          latest?.some(matchesSelection(previous))
+        ) {
           const { id, title, version, selectionSource } = previous;
           toast(`已停用「${title}」`, "success", {
             action: {
               label: "撤销",
               onClick: () => {
+                if (!mayUndo()) return;
                 void list.refetch().then((fresh) => {
+                  if (!mayUndo()) return;
                   if (fresh.isError) {
                     toast("无法读取最新插件状态，请刷新后重试。", "error");
                     return;
                   }
-                  const plugin = fresh.data?.find((candidate) => candidate.id === id);
-                  if (!plugin || plugin.version !== version) {
+                  const plugin = fresh.data?.find(matchesSelection(previous));
+                  if (!plugin) {
                     toast("插件已变化，请核对后重新启用。", "error");
                     return;
                   }
@@ -198,7 +210,18 @@ export function usePluginCenterActions({
     }
   }
 
-  latestChange.current = change;
+  // A toast can outlive the mounted panel. Returning to a writable state
+  // must not rearm undo callbacks from before a permission or engine change.
+  useLayoutEffect(
+    () => () => {
+      authority.current++;
+      latestChange.current = null;
+    },
+    [engine, writeBlocked],
+  );
+  useLayoutEffect(() => {
+    latestChange.current = writeBlocked ? null : change;
+  });
 
   function start(plugin: PluginStatus, trigger: HTMLButtonElement, enabled?: boolean) {
     returnFocus.current = trigger;
