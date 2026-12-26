@@ -34,11 +34,21 @@ function catalog(parse, code) {
   )
     return null;
   try {
-    const dictionary = JSON.parse(init.arguments[0].value);
+    const text = init.arguments[0].value;
+    const dictionary = JSON.parse(text);
+    // Only reserialize canonical data. A numeric edge such as -0 must never change through stringify.
+    if (JSON.stringify(dictionary) !== text) return null;
     return dictionary && typeof dictionary === "object" && !Array.isArray(dictionary) ? dictionary : null;
   } catch {
     return null;
   }
+}
+
+// Keep ICU arrays, plurals, placeholders and untranslated values exactly as compiled.
+// Object.fromEntries also defines own data properties for IDs such as "__proto__".
+function messagesFromKeys(dictionary) {
+  const values = JSON.stringify(JSON.stringify(Object.values(dictionary)));
+  return `const values=JSON.parse(${values});export const messages=Object.fromEntries(keys.map((id,i)=>[id,values[i]]));`;
 }
 
 /**
@@ -50,22 +60,29 @@ export function editorCatalogKeyspace(editorRoot) {
   const localeRoot = resolve(editorRoot, "src/vendor/open-knowledge/app/src/locales");
   const en = normalize(resolve(localeRoot, "en/messages.po"));
   const zh = normalize(resolve(localeRoot, "zh-Hans/messages.po"));
+  const hostedZh = zh + "?lingui";
   return {
     name: "huhu-editor-catalog-keyspace",
     apply: "build",
     enforce: "post",
     transform: {
-      filter: { id: /[/\\](?:en|zh-Hans)[/\\]messages\.po$/ },
+      filter: { id: /[/\\](?:en|zh-Hans)[/\\]messages\.po(?:\?lingui)?$/ },
       async handler(source, id) {
         const file = normalize(id);
-        if (file !== en && file !== zh) return;
+        if (file !== en && file !== zh && file !== hostedZh) return;
         const dictionary = catalog((code) => this.parse(code), source);
         if (!dictionary) return;
         const keys = Object.keys(dictionary);
-        if (file === en) {
+        if (file === en || file === hostedZh) {
+          // Separate IDs from repeated text for compression, without pruning a single dynamic
+          // lookup or fetching an index. Leave unsupported IDs to Lingui instead of escaping them.
+          if (!keys.length || keys.some((key) => key.includes(" "))) return;
+          const ids = JSON.stringify(keys.join(" "));
+          const code = `const keys=${ids}.split(" ");${messagesFromKeys(dictionary)}`;
+          if (file === hostedZh) return { code, map: null };
           return {
-            // Lingui can merge run-time messages into its English object. Snapshot keys before handing it out.
-            code: `${source}\nexport const ${keysExport}=/*#__PURE__*/Object.freeze(/*#__PURE__*/Object.keys(messages));`,
+            // Lingui can merge run-time messages into English. The original key list stays immutable.
+            code: `${code}\nexport const ${keysExport}=/*#__PURE__*/Object.freeze(keys);`,
             map: null,
             meta: { [field]: keys },
           };
@@ -81,9 +98,8 @@ export function editorCatalogKeyspace(editorRoot) {
           keys.some((key, i) => key !== originalKeys[i])
         )
           return;
-        const values = JSON.stringify(JSON.stringify(Object.values(dictionary)));
         return {
-          code: `import {${keysExport} as keys} from "../en/messages.po";const values=JSON.parse(${values});export const messages=Object.fromEntries(keys.map((id,i)=>[id,values[i]]));`,
+          code: `import {${keysExport} as keys} from "../en/messages.po";${messagesFromKeys(dictionary)}`,
           map: null,
         };
       },

@@ -60,8 +60,9 @@ export async function compareHostedCatalogRuntime({
     /**
      * @param {string} name
      * @param {string} input
+     * @param {import("vite").Plugin[]} plugins
      */
-    async function one(name, input) {
+    async function one(name, input, plugins) {
       const outDir = join(temp, name);
       const result = await build({
         root,
@@ -70,7 +71,7 @@ export async function compareHostedCatalogRuntime({
         publicDir: false,
         logLevel: "silent",
         cacheDir: join(temp, "vite-cache-" + name),
-        plugins: [...compiler, ...keyspace],
+        plugins,
         resolve: aliases === undefined ? {} : { alias: aliases },
         build: {
           outDir,
@@ -144,6 +145,8 @@ export async function compareHostedCatalogRuntime({
       );
       return {
         initial: bytes(closure([entry])),
+        englishFiles: closure([entry, en]).size,
+        chineseFiles: closure([entry, zh]).size,
         selectedEnglish: bytes(closure([entry, en])),
         selectedChinese: bytes(closure([entry, zh])),
         startsEnglish: closure([entry]).has(en.fileName),
@@ -151,7 +154,12 @@ export async function compareHostedCatalogRuntime({
         scenarios,
       };
     }
-    return { legacy: await one("legacy", entries.legacy), hosted: await one("hosted", entries.hosted) };
+    const shipping = [...compiler, ...keyspace];
+    return {
+      legacy: await one("legacy", entries.legacy, shipping),
+      hosted: await one("hosted", entries.hosted, shipping),
+      official: await one("official", entries.hosted, compiler),
+    };
   } finally {
     rmSync(temp, { force: true, recursive: true });
   }
