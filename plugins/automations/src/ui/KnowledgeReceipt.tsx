@@ -5,8 +5,9 @@ import {
   type Occurrence,
 } from "@huhu/contracts";
 import { Button, controlMotion } from "@huhu/ui";
-import { useCapability, useHasCapability, useWorkbenchTimeZone } from "@huhu/workbench";
-import { useEffect, useRef } from "react";
+import { type useEngine, useWorkbenchTimeZone } from "@huhu/workbench";
+import { useCallback } from "react";
+import { useKnowledgeReceipt } from "./use-knowledge-receipt.js";
 import type { z } from "zod";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 
@@ -104,28 +105,27 @@ export function KnowledgeReceipt({
   occurrenceId: string;
   state: Occurrence["state"];
 }) {
-  const allowed = useHasCapability("knowledge.jobs.read");
-  const job = useCapability<Job>("knowledge.jobs.read", { jobId: occurrenceId, planId }, { enabled: allowed });
+  const read = useCallback(
+    async (engine: ReturnType<typeof useEngine>, signal: AbortSignal) => {
+      const job = await engine.call<Job>("knowledge.jobs.read", { jobId: occurrenceId, planId }, { signal });
+      return { state: job.state, receipt: consolidationResult(job, planId, occurrenceId, state) };
+    },
+    [planId, occurrenceId, state],
+  );
+  const job = useKnowledgeReceipt(read, (plan, id) => (!plan || plan === planId) && (!id || id === occurrenceId));
   const { zone } = useWorkbenchTimeZone();
-  // Automation events refresh the occurrence query. The job has its own cache key.
-  const previous = useRef({ occurrenceId, state });
-  useEffect(() => {
-    const changed = previous.current.occurrenceId === occurrenceId && previous.current.state !== state;
-    previous.current = { occurrenceId, state };
-    if (allowed && changed) void job.refetch();
-  }, [allowed, state, occurrenceId, job.refetch]);
-  if (!allowed) return <span>整理回执不可访问</span>;
+  if (!job.allowed) return <span>整理回执不可访问</span>;
   if (job.error)
     return (
       <span>
         整理回执读取失败{" "}
-        <Button variant="ghost" controlSize="compact" onClick={() => void job.refetch()}>
+        <Button variant="ghost" controlSize="compact" onClick={job.refetch}>
           重读整理回执
         </Button>
       </span>
     );
   if (job.isPending) return <span>正在读取整理回执…</span>;
-  const result = job.data && consolidationResult(job.data, planId, occurrenceId, state);
+  const result = job.data?.receipt;
   if (!result) return <span>无法核对本次整理回执</span>;
   const { work, committedAt } = result;
   return (
@@ -167,7 +167,7 @@ export function KnowledgeReceipt({
           <time dateTime={result.lastSuccessfulAt}>{formatVaultInstant(result.lastSuccessfulAt, zone)}</time>
         </p>
       )}
-      <Button variant="ghost" controlSize="compact" disabled={job.isFetching} onClick={() => void job.refetch()}>
+      <Button variant="ghost" controlSize="compact" onClick={job.refetch}>
         重读整理回执
       </Button>
     </section>
