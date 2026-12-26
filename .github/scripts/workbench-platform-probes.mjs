@@ -1,930 +1,561 @@
-// Explicitly authorized non-release QA refs. Never qualify final acceptance.
+// Scoped, disposable Linux QA; one original 10k dispatcher A/B diagnostic, no final acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
+import { summarize } from "./workbench-a12-e2-summary.mjs";
 
 const e = process.env;
-const a04Ref = "refs/heads/qa/workbench-delivery-a04-native-v2";
-const a04Native = e.GITHUB_REF === a04Ref;
-const a14Ref = "refs/heads/qa/workbench-delivery-a14-css-verify2-20261225";
-const a14Assets = e.GITHUB_REF === a14Ref;
-// Replace only this sentinel with the exact validated product source SHA before
-// making the one workflow-only candidate commit. A sentinel cannot pass admission.
-const a04Source = "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c";
-const source = a14Assets
-  ? "fc768a97b8115a5ec7a77fc828f012cf2797a347"
-  : a04Native
-    ? a04Source
-    : "619869305d915367dc2c1cf361bfcbd86b486d09";
-const a14ProductBase = "d7889f244c45f0e81d02344efd393dc1488a7103";
-const a14ProductTree = "fd731e953424a1c1aa3a08270b9c72a85667fb1d";
-const a14ProductPaths = [
-  "packages/ui/package.json",
-  "packages/ui/src/date-controls.ts",
-  "packages/ui/src/index.ts",
-  "packages/ui/src/month-calendar.ts",
-  "packages/ui/src/styles/calendar-surface-entry.css",
-  "packages/ui/src/styles/components/calendar-surface.css",
-  "packages/ui/src/styles/components/date-fields.css",
-  "packages/ui/src/styles/components/month-calendar.css",
-  "packages/ui/src/styles/components/tw.css",
-  "packages/ui/src/styles/components/view-etc.css",
-  "packages/ui/src/styles/date-controls-entry.css",
-  "packages/ui/src/styles/index.css",
-  "packages/ui/src/styles/month-calendar-entry.css",
-  "packages/ui/test/date-css-ownership.test.ts",
-  "packages/ui/test/date-fields.test.tsx",
-  "packages/workbench/package.json",
-  "packages/workbench/src/AutomationPlanFields.tsx",
-  "packages/workbench/src/automation-plan-fields.ts",
-  "packages/workbench/src/gateway/SshHostGrants.tsx",
-  "packages/workbench/src/index.ts",
-  "plugins/automations/src/ui/NewPlanDialog.tsx",
-  "plugins/automations/src/ui/PlanBatch.tsx",
-  "plugins/automations/src/ui/PlanDirectory.tsx",
-  "plugins/automations/src/ui/PlanScheduleControls.tsx",
-  "plugins/automations/src/ui/TaskReminderEditor.tsx",
-  "plugins/automations/test/motion-adoption.test.tsx",
-  "plugins/ledger/src/ui/AccountEditor.tsx",
-  "plugins/ledger/src/ui/Accounts.tsx",
-  "plugins/ledger/src/ui/Budgets.tsx",
-  "plugins/ledger/src/ui/FinancialNotes.tsx",
-  "plugins/ledger/src/ui/RecordEditor.tsx",
-  "plugins/ledger/src/ui/Records.tsx",
-  "plugins/ledger/src/ui/Recurring.tsx",
-  "plugins/ledger/src/ui/Reports.tsx",
-  "plugins/mail/src/ui/MailDraftPlans.tsx",
-  "plugins/mail/src/ui/MailSyncSettings.tsx",
-  "plugins/notes/src/ui/KnowledgeLifecycle.tsx",
-  "plugins/notes/src/ui/KnowledgeMemory.tsx",
-  "plugins/notes/src/ui/NoteExplorer.tsx",
-  "plugins/ssh/src/ui/Authorizations.tsx",
-  "plugins/ssh/src/ui/SshModule.tsx",
-  "plugins/tasks/src/ui/TaskEditor.tsx",
-  "plugins/tasks/src/ui/TaskFollowUp.tsx",
-  "plugins/tasks/src/ui/TaskReminderPlans.tsx",
-  "plugins/tasks/test/task-reminder-plans.test.tsx",
-  "plugins/tasks/test/tasks-module.test.tsx",
-  "tests/e2e/workflows/feature-widgets-css.spec.ts",
-  "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
-];
-const a14UnitFiles = [
-  "packages/ui/test/date-css-ownership.test.ts",
-  "packages/ui/test/date-fields.test.tsx",
-  "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
-  "packages/workbench-app/test/deferred-ui.test.tsx",
-  "packages/workbench-app/test/system-motion.test.tsx",
-  "packages/workbench/src/gateway/SshHostGrants.test.tsx",
-  "plugins/automations/test/motion-adoption.test.tsx",
-  "plugins/automations/test/plan-presentation.test.ts",
-  "plugins/ledger/test/motion-adoption.test.tsx",
-  "plugins/mail/test/motion-adoption.test.tsx",
-  "plugins/notes/test/knowledge-detail-pane.test.tsx",
-  "plugins/ssh/test/workbench-motion.test.tsx",
-  "plugins/tasks/test/task-reminder-plans.test.tsx",
-  "plugins/tasks/test/tasks-module.test.tsx",
-];
-const qaOrigin = "a928b25fec3c32bae2b28f41d817ac585f369864";
-const qaRef = a14Assets
-  ? a14Ref
-  : a04Native
-    ? a04Ref
-    : "refs/heads/qa/workbench-delivery-w12-platform-probes";
-const win = process.platform === "win32";
-const guardError = (message) => Object.assign(new Error(message), { admissionReason: message });
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
-let reportDir;
-let publicDir;
+const ref = "refs/heads/qa/workbench-delivery-a12-e2-pair-20261225";
+const old = "6c8c6769eb4af0e04d7ab95610971c58167aacf6";
+const a = "7b9f59ce3aa776e408bda7600a2ec6224415156a";
+const b = "de2478550586b0e8396e98651f52a128c255b4ad";
+const origin = "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96";
+const approved = [
+  ".github/workflows/ci.yml",
+  ".github/scripts/workbench-admission.mjs",
+  ".github/scripts/workbench-owned-command.py",
+  ".github/scripts/workbench-platform-probes.mjs",
+  ".github/scripts/workbench-a12-e2-summary.mjs",
+].sort();
+const handoff = "cfc7c7ba3ddb0343b71a38b2c654ff1874086507";
+const handoffRef = "refs/remotes/origin/handoff/workbench-delivery-2026-12-25";
+const driverPath = ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/e2";
+const driverNames = ["browser.mjs", "editor.mjs", "engine.mjs", "external.mjs", "observations.mjs",
+  "packages.mjs", "restricted.mjs", "run.mjs", "search.mjs", "sftp-entry.mjs", "worker.mjs"];
+const driverSha256 = "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac";
+const driverBudget = { kind: "explicit-per-run", ramStartGiB: 10, ramStopGiB: 3,
+  diskStartGiB: 40, diskStopGiB: 10, diskUsedMax: 0.85, inodeUsedMax: 0.9 };
+const qa = fs.realpathSync.native(process.cwd());
+const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const git = (cwd, ...args) => execFileSync("git", args, {
+  cwd, encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
+}).trim();
+const clean = (cwd) => !git(cwd, "status", "--porcelain", "--untracked-files=normal");
+const head = (cwd) => git(cwd, "rev-parse", "HEAD");
+const changes = (left, right) => git(qa, "diff", "--name-only", "--no-renames", left, right).split("\n").filter(Boolean).sort();
+function requirePaths(left, right, expected) {
+  if (JSON.stringify(changes(left, right)) !== JSON.stringify([...expected].sort()))
+    throw fail("pinned commit differs outside its exact allowed paths");
+}
+function parent(child, expected) {
+  if (git(qa, "show", "-s", "--format=%P", child) !== expected)
+    throw fail("pinned single-parent relation unverified");
+}
 const report = {
-  purpose: a14Assets
-    ? "targeted A14 date owners, quality and renderer projections, not final acceptance"
-    : a04Native
-      ? "targeted A04 Windows native probes, not final acceptance"
-      : "targeted native platform probes, not full verification",
-  source,
+  purpose: "one original same-runner 10k dispatcher A/B diagnostic; not final acceptance",
+  handoff, driverSha256,
+  origin, old, a, b,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
-  label: e.HUHU_ADMISSION_RUNNER_LABEL,
-  os: os.release(),
-  thresholds: {
-    startMemoryGiB: 10,
-    startVolumeGiB: 40,
-    stopMemoryGiB: 3,
-    consecutiveLow: 2,
-    stopVolumeGiB: 10,
-    maximumUsedPercent: 85,
-    maximumInodePercent: 90,
-    sampleIntervalMs: 4000,
-  },
+  thresholds: { startMemoryGiB: 10, startVolumeGiB: 40, stopMemoryGiB: 3, consecutiveLow: 2,
+    stopVolumeGiB: 10, maximumUsedPercent: 85, maximumInodePercent: 90, sampleIntervalMs: 4000 },
   stages: [],
 };
-const allowed = new Set(
-  a14Assets
-    ? [
-        ".github/workflows/ci.yml",
-        ".github/scripts/workbench-admission.mjs",
-        ".github/scripts/workbench-platform-probes.mjs",
-        ".github/scripts/workbench-owned-command.py",
-        ".github/scripts/workbench-a14-assets-summary.mjs",
-      ]
-    : a04Native
-      ? [
-          ".github/workflows/ci.yml",
-          ".github/scripts/workbench-platform-probes.mjs",
-          ".github/scripts/workbench-owned-command.ps1",
-        ]
-      : [
-          ".github/workflows/ci.yml",
-          ".github/scripts/workbench-admission.mjs",
-          ".github/scripts/workbench-platform-probes.mjs",
-          ".github/scripts/workbench-owned-command.ps1",
-          ".github/scripts/workbench-owned-command.py",
-        ],
-);
-const gitPaths = (...args) =>
-  execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...args], {
-    encoding: "utf8",
-    timeout: 15_000,
-  })
-    .split("\0")
-    .filter(Boolean);
-
-function verifyQaChain() {
-  if (a04Native || a14Assets) {
-    // No self-referential hash: the only candidate commit must have exactly the
-    // pinned product source as its sole parent and change only the approved paths.
-    // A later repair must use a separately pinned/authorized new candidate.
-    if (!/^[a-f0-9]{40}$/.test(source) || git("show", "-s", "--format=%P", "HEAD") !== source)
-      throw guardError("exact scoped candidate/source single-parent relation unverified");
-    const changes = gitPaths(source, "HEAD");
-    if (changes.length !== allowed.size || changes.some((name) => !allowed.has(name)))
-      throw guardError("scoped candidate diff is not the approved workflow/guard paths");
-    if (a14Assets) {
-      if (git("show", "-s", "--format=%P", source) !== a14ProductBase ||
-          git("show", "-s", "--format=%T", source) !== a14ProductTree)
-        throw guardError("exact CSS product parent or tree differs from the reviewed leaf");
-      const productPaths = gitPaths(a14ProductBase, source).sort();
-      if (productPaths.length !== a14ProductPaths.length ||
-          productPaths.some((name, index) => name !== a14ProductPaths[index]))
-        throw guardError("exact 48-path product diff differs from reviewed CSS slice");
-      report.productBase = a14ProductBase;
-      report.productTree = a14ProductTree;
-      report.productPaths = productPaths;
-    }
-    report.qaChain = [e.GITHUB_SHA];
-    report.qaOrigin = e.GITHUB_SHA;
-    report.firstParent = source;
-    report.workflowOnlyPaths = changes;
+let own, publicDir, product, scratch, storeBase, driver;
+let verifiedHierarchy, previousOomCounters;
+let hardStopped = false;
+let interrupted = false;
+let stopCurrent;
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {
+  hardStopped = true;
+  interrupted = true;
+  stopCurrent?.("runner interrupted");
+});
+function checkQa() {
+  if (head(qa) !== e.GITHUB_SHA || !clean(qa))
+    throw fail("QA checkout changed or contains non-ignored files");
+}
+function checkProduct(expected) {
+  checkQa();
+  const records = git(qa, "worktree", "list", "--porcelain").split(/\n\n/u);
+  if (!records.some((record) => record.split("\n")[0] === "worktree " + qa))
+    throw fail("QA worktree registration unverified");
+  if (!expected) {
+    if (records.length !== 1 || fs.existsSync(product))
+      throw fail("unexpected worktree count or product directory already exists");
     return;
   }
-  // First parent is a linear sequence of the original authorized QA commit and
-  // repairs; even a product change later reverted is outside this scope.
-  const firstParents = git("rev-list", "--first-parent", "HEAD").split("\n");
-  const boundary = firstParents.indexOf(source);
-  if (boundary < 1 || firstParents[boundary - 1] !== qaOrigin)
-    throw guardError("exact authorized QA origin/source ancestry unverified");
-  const chain = firstParents.slice(0, boundary);
-  for (const [index, commit] of chain.entries()) {
-    const parents = git("show", "-s", "--format=%P", commit);
-    const parent = firstParents[index + 1];
-    if (parents !== parent) throw guardError("QA history must be a single-parent chain");
-    const changes = gitPaths(parent, commit);
-    if (!changes.length || changes.some((name) => !allowed.has(name)))
-      throw guardError("QA history contains a non-approved path");
-  }
-  const cumulative = gitPaths(source, "HEAD");
-  if (cumulative.length !== allowed.size || cumulative.some((name) => !allowed.has(name)))
-    throw guardError("QA cumulative diff is not the five approved paths");
-  report.qaChain = [...chain].reverse();
+  if (records.length !== 2 ||
+      !records.some((record) => {
+        const lines = record.split("\n");
+        return lines[0] === "worktree " + product && lines[1] === "HEAD " + expected && lines.includes("detached");
+      }) ||
+      fs.realpathSync.native(product) !== product || head(product) !== expected || !clean(product))
+    throw fail("exact detached product worktree, SHA or clean tree unverified");
 }
-
 function validate() {
   if (
-    e.GITHUB_ACTIONS !== "true" ||
-    e.GITHUB_EVENT_NAME !== "push" ||
-    e.GITHUB_REF !== qaRef ||
-    (a04Native && !win) ||
-    (a14Assets && win) ||
-    e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" ||
-    e.RUNNER_ENVIRONMENT !== "github-hosted" ||
-    process.arch !== "x64" ||
-    e.RUNNER_ARCH !== "X64" ||
-    !(win
-      ? e.RUNNER_OS === "Windows" && e.HUHU_ADMISSION_RUNNER_LABEL === "windows-2022"
-      : process.platform === "linux" && e.RUNNER_OS === "Linux" && e.HUHU_ADMISSION_RUNNER_LABEL === "ubuntu-22.04") ||
-    !e.ImageOS ||
-    !e.ImageVersion ||
-    !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "") ||
-    fs.realpathSync.native(e.GITHUB_WORKSPACE) !== fs.realpathSync.native(process.cwd()) ||
-    git("rev-parse", "HEAD") !== e.GITHUB_SHA ||
-    !/^\d+$/.test(e.GITHUB_RUN_ID ?? "") ||
-    !/^\d+$/.test(e.GITHUB_RUN_ATTEMPT ?? "") ||
-    !path.isAbsolute(e.RUNNER_TEMP ?? "") ||
-    git("status", "--porcelain", "--untracked-files=no")
-  )
-    throw guardError("unverified exact QA context, checkout or product source");
-  verifyQaChain();
-  report.runner = { imageOS: e.ImageOS, imageVersion: e.ImageVersion, node: process.version };
+    e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
+    e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
+    process.platform !== "linux" || process.arch !== "x64" || e.RUNNER_OS !== "Linux" || e.RUNNER_ARCH !== "X64" ||
+    e.HUHU_ADMISSION_RUNNER_LABEL !== "ubuntu-22.04" || !e.ImageOS || !e.ImageVersion ||
+    !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "") || !/^\d+$/.test(e.GITHUB_RUN_ID ?? "") ||
+    !/^\d+$/.test(e.GITHUB_RUN_ATTEMPT ?? "") || !path.isAbsolute(e.RUNNER_TEMP ?? "") ||
+    fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
+  ) throw fail("exact hosted QA context unverified");
+  checkQa();
+  parent(e.GITHUB_SHA, b);
+  parent(b, a);
+  parent(a, old);
+  parent(old, origin);
+  requirePaths(b, e.GITHUB_SHA, approved);
+  requirePaths(origin, old, ["packages/kernel/test/search-restricted-stages.test.ts"]);
+  requirePaths(old, a, ["packages/kernel/test/search-restricted-stages.ts", "packages/kernel/test/search-restricted-perf.test.ts"]);
+  requirePaths(a, b, ["packages/vault/src/index/vault-index.ts", "packages/kernel/src/capabilities/vault.ts", "packages/vault/test/search-source-key.test.ts"]);
+  // Only the already-fetched, exact public handoff commit is eligible.
+  if (git(qa, "rev-parse", "--is-shallow-repository") !== "false" ||
+      git(qa, "cat-file", "-t", handoff) !== "commit" ||
+      git(qa, "cat-file", "-t", "f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5") !== "commit")
+    throw fail("fixed driver Git history unverified");
+  git(qa, "merge-base", "--is-ancestor", handoff, handoffRef);
+  const entries = git(qa, "ls-tree", handoff + ":" + driverPath).split("\n");
+  const expectedEntries = entries.map((row) => {
+    const match = /^100644 blob [a-f0-9]{40}\t([a-z0-9-]+\.mjs)$/.exec(row);
+    if (!match) throw fail("fixed driver tree contains an unexpected entry type");
+    return match[1];
+  });
+  if (JSON.stringify(expectedEntries) !== JSON.stringify(driverNames))
+    throw fail("fixed 11-file driver inventory differs");
+  report.workflowOnlyPaths = approved;
+  report.ancestry = [origin, old, a, b, e.GITHUB_SHA];
+  report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
+    node: process.version, sqlite: process.versions.sqlite };
 }
-function prepareReportDirectory(mode) {
-  const root = fs.realpathSync.native(e.RUNNER_TEMP);
-  const prefix = a14Assets ? "huhu-a14-css-verify2" : a04Native ? "huhu-a04-native" : "huhu-platform-probes";
-  const own = path.join(root, `${prefix}-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
-  const publicPath = path.join(own, "public");
+function initDirectory(mode) {
+  const base = fs.realpathSync.native(e.RUNNER_TEMP);
+  own = path.join(base, `huhu-a12-e2-pair-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  publicDir = path.join(own, "public");
+  product = path.join(own, "product");
+  scratch = path.join(own, "scratch");
+  driver = path.join(scratch, "e2");
+  storeBase = path.join(own, "pnpm-store");
   if (mode === "--preflight") {
-    // Exclusive per-run/attempt creation: never inherit stale evidence or follow a link.
     fs.mkdirSync(own, { mode: 0o700 });
-    fs.mkdirSync(publicPath, { mode: 0o700 });
+    fs.mkdirSync(publicDir, { mode: 0o700 });
   }
-  for (const dir of [own, publicPath]) {
-    if (!fs.lstatSync(dir).isDirectory() || fs.realpathSync.native(dir) !== dir)
-      throw guardError("owned probe output is not a canonical directory");
+  for (const directory of [own, publicDir]) {
+    if (!fs.lstatSync(directory).isDirectory() || fs.realpathSync.native(directory) !== directory)
+      throw fail("owned output directory is not canonical");
   }
   if (mode === "--run") {
     if (fs.readdirSync(own).some((entry) => entry !== "public"))
-      throw guardError("unexpected previous raw probe files in this run");
-    const prior = path.join(publicPath, "summary.json");
-    if (!fs.lstatSync(prior).isFile()) throw guardError("initial admission record missing");
-    const verified = JSON.parse(fs.readFileSync(prior, "utf8"));
-    if (
-      verified.source !== source ||
-      verified.candidate !== e.GITHUB_SHA ||
-      verified.run !== e.GITHUB_RUN_ID ||
-      verified.attempt !== e.GITHUB_RUN_ATTEMPT ||
-      verified.status !== "initial admission passed; not verification"
-    )
-      throw guardError("initial admission record belongs to another run");
+      throw fail("stale private data in owned run directory");
+    const prior = JSON.parse(fs.readFileSync(path.join(publicDir, "summary.json"), "utf8"));
+    if (prior.candidate !== e.GITHUB_SHA || prior.run !== e.GITHUB_RUN_ID || prior.attempt !== e.GITHUB_RUN_ATTEMPT ||
+        prior.status !== "initial admission passed; not verification")
+      throw fail("initial admission record unverified for this run");
+    const preflightSample = JSON.parse(fs.readFileSync(path.join(publicDir, "runner-periodic-probe.json"), "utf8"));
+    verifiedHierarchy = hierarchy(preflightSample.linuxHierarchy, preflightSample.oomCounters);
+    if (!initialFloor(preflightSample)) throw fail("saved initial periodic resource proof unqualified");
+    previousOomCounters = preflightSample.oomCounters;
+    fs.mkdirSync(scratch, { mode: 0o700 });
+    fs.mkdirSync(storeBase, { mode: 0o700 });
   }
-  reportDir = own;
-  publicDir = publicPath;
-  // Resolve the concrete private output and artifact directories on every admission/sample.
   e.HUHU_QA_REPORT_DIR = own;
-  e.HUHU_QA_PUBLIC_DIR = publicPath;
+  e.HUHU_QA_PUBLIC_DIR = publicDir;
+  e.HUHU_QA_PRODUCT_DIR = product;
+  e.HUHU_QA_SCRATCH_DIR = scratch;
+  e.HUHU_QA_E2_DRIVER_DIR = driver;
+  e.npm_config_store_dir = storeBase;
+  e.TMPDIR = scratch;
+  e.TMP = scratch;
+  e.TEMP = scratch;
+  checkProduct(null);
 }
-function persist() {
-  fs.writeFileSync(path.join(publicDir, "summary.json"), JSON.stringify(report, null, 2) + "\n");
+function checkDriver() {
+  const names = fs.readdirSync(driver).filter((name) => name.endsWith(".mjs")).sort();
+  if (fs.realpathSync.native(driver) !== driver || JSON.stringify(names) !== JSON.stringify(driverNames))
+    throw fail("fixed driver directory or inventory changed");
+  const hashes = Object.fromEntries(names.map((name) => {
+    const file = path.join(driver, name);
+    if (!fs.lstatSync(file).isFile() || fs.realpathSync.native(file) !== file)
+      throw fail("fixed driver file identity changed");
+    return [name, digest(fs.readFileSync(file))];
+  }));
+  if (digest(JSON.stringify(hashes)) !== driverSha256) throw fail("fixed driver SHA-256 mismatch");
+  return hashes;
 }
-function admission(label) {
-  const sample = platformResources();
-  fs.writeFileSync(path.join(publicDir, label + "-admission.json"), JSON.stringify(sample, null, 2) + "\n");
-  console.log(
-    label,
-    "admission",
-    JSON.stringify({
-      qualified: sample.qualified,
-      memory: sample.memory.availableGiB,
-      volumes: sample.volumes.observed.map((v) => ({ id: v.volumeId, qualified: v.qualified })),
-      unverifiedVolumes: sample.volumes.unverified,
-    }),
-  );
-  if (!sample.qualified) throw guardError("real initial resource floor not established");
-  return sample;
-}
-const mailNativeFile = "tests/e2e/workflows/mail.spec.ts";
-const mailNativeTitles = [
-  "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
-  "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
-];
-function a04Witnesses() {
-  const lines = fs.readFileSync(mailNativeFile, "utf8").split(/\r?\n/);
-  return mailNativeTitles.map((name) => {
-    const prefix = "test(" + JSON.stringify(name) + ",";
-    const matches = lines.flatMap((line, index) => (line.trimStart().startsWith(prefix) ? [index + 1] : []));
-    if (matches.length !== 1) throw guardError("A04 exact title-to-source-location mapping is not unique");
-    return { file: "workflows/mail.spec.ts", name, line: matches[0] };
-  });
-}
-function a04MailFiles() {
-  const files = execFileSync("git", ["ls-files", "-z", "plugins/mail"], {
-    encoding: "utf8",
-    timeout: 15_000,
-  })
-    .split("\0")
-    .filter((name) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name))
-    .sort();
-  if (
-    files.length !== 24 ||
-    !["ai-selection-engine", "ai-settings-engine", "tool-exposure"].every((name) =>
-      files.includes("plugins/mail/test/" + name + ".test.ts"),
-    )
-  )
-    throw guardError("A04 pinned Mail test source inventory differs from the 24 original files");
-  return files;
-}
-function makeStages() {
-  const stages = [];
-  function unit(name, file) {
-    stages.push({
-      name,
-      after: ["install"],
-      seconds: 20 * 60,
-      args: [
-        "exec",
-        "vitest",
-        "run",
-        file,
-        "--maxWorkers=1",
-        "--minWorkers=1",
-        "--reporter=default",
-        "--reporter=json",
-        "--outputFile.json=" + path.join(reportDir, name + ".json").replaceAll("\\", "/"),
-      ],
-      report: "vitest",
-    });
+function copyDriver() {
+  fs.mkdirSync(driver, { mode: 0o700 });
+  for (const name of driverNames) {
+    const bytes = execFileSync("git", ["show", handoff + ":" + driverPath + "/" + name],
+      { cwd: qa, timeout: 15_000, maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+    fs.writeFileSync(path.join(driver, name), bytes, { mode: 0o600, flag: "wx" });
   }
-  stages.push({ name: "install", seconds: 40 * 60, args: ["install", "--frozen-lockfile"] });
-  if (a14Assets) {
-    // Ordinary code failures are independent findings. Their evidence is kept;
-    // a failed install or any resource/supervisor stop still prevents later stages.
-    stages.push(
-      {
-        name: "quality-format-48",
-        after: ["install"],
-        seconds: 5 * 60,
-        args: ["exec", "oxfmt", "--check", ...a14ProductPaths],
-      },
-      { name: "quality-lint", after: ["install"], seconds: 25 * 60, args: ["lint"] },
-      { name: "quality-typecheck", after: ["install"], seconds: 40 * 60, args: ["typecheck"] },
-      {
-        name: "a14-targeted-vitest",
-        after: ["install"],
-        seconds: 60 * 60,
-        args: [
-          "exec", "vitest", "run", ...a14UnitFiles, "--maxWorkers=1", "--minWorkers=1",
-          "--reporter=default", "--reporter=json",
-          "--outputFile.json=" + path.join(reportDir, "a14-targeted-vitest.json").replaceAll("\\", "/"),
-        ],
-        report: "vitest",
-        expected: { files: a14UnitFiles, notSelectedByDesign: 0 },
-      },
-      { name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] },
-      { name: "web-build", after: ["build"], seconds: 30 * 60, args: ["--filter", "@huhu/web", "run", "build"] },
-      {
-        name: "renderer-structure",
-        after: ["web-build"],
-        seconds: 5 * 60,
-        args: ["exec", "node", ".github/scripts/workbench-a14-assets-summary.mjs"],
-      },
-      {
-        name: "feature-widgets-css",
-        after: ["renderer-structure"],
-        seconds: 5 * 60,
-        args: ["e2e", "tests/e2e/workflows/feature-widgets-css.spec.ts", "--workers=1", "--reporter=list,json"],
-        report: "playwright",
-        expected: {
-          file: "workflows/feature-widgets-css.spec.ts",
-          count: 2,
-          originalCount: 2,
-          notSelectedByDesign: 0,
-          witnesses: [
-            {
-              file: "workflows/feature-widgets-css.spec.ts",
-              line: 9,
-              name: "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
-            },
-            {
-              file: "workflows/feature-widgets-css.spec.ts",
-              line: 22,
-              name: "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
-            },
-          ],
-        },
-        env: {
-          HUHU_U0_DESKTOP_APP: path.resolve("apps/desktop"),
-          PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, "feature-widgets-css.json"),
-        },
-      },
-    );
-    return stages;
-  }
-  if (win) {
-    stages.push({ name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] });
-    stages.push({
-      name: "chromium",
-      after: ["install"],
-      seconds: 25 * 60,
-      args: ["exec", "playwright", "install", "chromium"],
-    });
-    if (a04Native) {
-      const witnesses = a04Witnesses();
-      const files = a04MailFiles();
-      function native(name, selectors, seconds, expected) {
-        stages.push({
-          name,
-          after: ["build", "chromium"],
-          seconds,
-          args: ["e2e", ...selectors, "--workers=1", "--reporter=list,json"],
-          report: "playwright",
-          expected,
-          env: { PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, name + ".json") },
-        });
-      }
-      // Native positional locations are safer than passing Chinese titles or
-      // regex metacharacters through the fixed Windows cmd-token guard. The
-      // original JSON must independently confirm both exact titles and lines.
-      native(
-        "a04-native-witnesses",
-        witnesses.map(({ line }) => mailNativeFile + ":" + line),
-        10 * 60,
-        {
-          file: "workflows/mail.spec.ts",
-          count: 2,
-          witnesses,
-          originalCount: 24,
-          notSelectedByDesign: 22,
-        },
-      );
-      native("a04-native-mail-full", [mailNativeFile], 75 * 60, {
-        file: "workflows/mail.spec.ts",
-        count: 24,
-        witnesses,
-        originalCount: 24,
-        notSelectedByDesign: 0,
-      });
-      stages.push({
-        name: "a04-mail-project-full",
-        after: ["install"],
-        seconds: 45 * 60,
-        args: [
-          "exec",
-          "vitest",
-          "run",
-          "--project",
-          "@huhu/plugin-mail",
-          "--maxWorkers=1",
-          "--minWorkers=1",
-          "--reporter=default",
-          "--reporter=json",
-          "--outputFile.json=" + path.join(reportDir, "a04-mail-project-full.json").replaceAll("\\", "/"),
-        ],
-        report: "vitest",
-        expected: { files, notSelectedByDesign: 0 },
-      });
-      native("a04-native-session-flush-full", ["tests/e2e/knowledge/session-flush.spec.ts"], 65 * 60, {
-        file: "knowledge/session-flush.spec.ts",
-        count: 35,
-        originalCount: 35,
-        notSelectedByDesign: 0,
-      });
-      return stages;
-    }
-    stages.push({
-      name: "mail-native-a04",
-      after: ["build", "chromium"],
-      seconds: 75 * 60,
-      args: ["e2e", "tests/e2e/workflows/mail.spec.ts", "--workers=1", "--reporter=list,json"],
-      report: "playwright",
-      env: { PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, "mail-native-a04.json") },
-    });
-    unit("windows-package", "packages/vault/test/package.test.ts");
-    unit("windows-operations", "packages/vault/test/operations.test.ts");
-    unit("windows-s1-pipe", "plugins/homecli/test/remote-task-dispatch.test.ts");
-  } else {
-    unit("linux-s1-af-unix", "plugins/homecli/test/remote-task-dispatch.test.ts");
-    unit("linux-server-ipv6", "packages/kernel/test/server.test.ts");
-    unit("linux-public-host-ipv6", "packages/kernel/test/public-host-config.test.ts");
-    unit("linux-knowledge-jobs", "plugins/notes/test/knowledge-jobs.engine.test.ts");
-  }
-  return stages;
+  report.driver = { source: handoff, files: checkDriver(), sha256: driverSha256 };
 }
-// Keep only source-owned JSON from the exact two product asset tests. Never
-// publish raw Playwright reports, fixture files, stderr, paths or attachments.
-function summarizeA14Assets(value, stage, result) {
-  const roots = {
-    desktop: "apps/desktop/out/renderer",
-    "dual-web": "apps/web/dist",
-    "standalone-web": "apps/web/out/standalone",
+const writePublic = (name, value) => fs.writeFileSync(path.join(publicDir, name), JSON.stringify(value, null, 2) + "\n");
+const persist = () => writePublic("summary.json", report);
+// Admission keeps exact canonical paths privately for periodic comparison. The
+// artifact includes role names, device/accounting counters, not absolute paths.
+function redactAdmission(sample) {
+  return {
+    ...sample,
+    volumes: {
+      ...sample.volumes,
+      observed: sample.volumes.observed.map((volume) => ({
+        ...volume,
+        paths: volume.paths.map(({ resolvedParent: _privatePath, ...row }) => row),
+      })),
+    },
   };
-  const oldPrivate = [
-    ".hu-data-table-root", ".hu-step-flow", ".hu-swipe-categories",
-    ".hu-swipe-row-scroller", ".hu-master-detail", ".hu-collapsible-header",
-  ];
-  const oldShared = [".hu-table", ".hu-sortable-list", ".hu-settings-row", ".hu-collapsible-row[data-collapse-finished]"];
-  const datePrivate = [
-    ".hu-date-control", ".hu-date-box", ".hu-date-time-layout", ".hu-time-arc", ".hu-schedule-summary",
-    ".hu-month-calendar th", ".hu-calendar-scroll",
-  ];
-  const dateShared = [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"];
-  const records = [];
-  const selected = new Set();
-  function readAttachment(attachment) {
-    if (attachment.contentType !== "application/json")
-      throw guardError("unexpected scoped evidence media type");
-    let bytes;
-    if (typeof attachment.body === "string") {
-      if (attachment.body.length > 90000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.body))
-        throw guardError("invalid scoped evidence body");
-      bytes = Buffer.from(attachment.body, "base64");
-    } else if (typeof attachment.path === "string") {
-      const base = fs.realpathSync.native(path.resolve("test-results"));
-      const file = path.resolve(attachment.path);
-      const real = fs.realpathSync.native(file);
-      const relative = path.relative(base, real);
-      if (real !== file || !relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative))
-        throw guardError("scoped evidence file is outside owned Playwright outputs");
-      if (!fs.statSync(real).isFile() || fs.statSync(real).size > 65536)
-        throw guardError("invalid scoped evidence file");
-      bytes = fs.readFileSync(real);
-    } else throw guardError("scoped evidence attachment has no body or owned file");
-    if (!bytes.length || bytes.length > 65536) throw guardError("invalid scoped evidence size");
-    return JSON.parse(bytes.toString("utf8"));
-  }
-  function verifiedFile(manifest, filename, extension) {
-    if (typeof filename !== "string" || !filename.startsWith("assets/") || !filename.endsWith(extension) ||
-      filename.split("/").some((part) => !/^[A-Za-z0-9_.-]+$/.test(part) || part === "." || part === "..") ||
-      !Object.hasOwn(manifest.files, filename) || typeof manifest.files[filename].required !== "boolean")
-      throw guardError("scoped evidence refers to an invalid emitted asset");
-    return manifest.files[filename].required;
-  }
-  function sanitize(attachment, host, graph, date) {
-    const manifest = JSON.parse(fs.readFileSync(path.join(roots[host], "renderer-assets.json"), "utf8"));
-    const original = readAttachment(attachment);
-    if (!graph) {
-      const privateNames = date ? datePrivate : oldPrivate;
-      const sharedNames = date ? dateShared : oldShared;
-      const names = [...privateNames, ...sharedNames];
-      if (!original || typeof original !== "object" || Array.isArray(original) ||
-        Object.keys(original).length !== names.length || names.some((name) => !Object.hasOwn(original, name)))
-        throw guardError("scoped CSS evidence marker set differs");
-      const markers = {};
-      for (const marker of names) {
-        const entries = Object.entries(original[marker]);
-        if (!entries.length) throw guardError("scoped CSS evidence marker has no owner");
-        const flags = {};
-        for (const [file, required] of entries) {
-          if (verifiedFile(manifest, file, ".css") !== required)
-            throw guardError("scoped CSS evidence required flag differs from emitted manifest");
-          flags[file] = required;
-        }
-        if (privateNames.includes(marker) ? entries.length !== 1 || entries[0][1] !== false
-          : !entries.some(([, required]) => required === true))
-          throw guardError("scoped CSS evidence ownership differs");
-        markers[marker] = flags;
-      }
-      return markers;
+}
+// The original driver cannot read the actual kernel cgroup root's absent
+// memory limits. Qualify only when independent outer sampling proves each
+// non-root controller and both OOM counters, with no disabled/hidden level.
+function hierarchy(detail, counters) {
+  if (detail?.namespace?.verified !== true ||
+      detail.cgroupScope !== "verified process membership through mounted hierarchy root" ||
+      !Array.isArray(detail.cgroups) || !detail.cgroups.length)
+    throw fail("complete outer cgroup hierarchy not established");
+  const rows = detail.cgroups;
+  const root = Math.max(...rows.map((row) => row.depth));
+  const proof = [];
+  if (!Number.isSafeInteger(root) || root < 0) throw fail("invalid outer cgroup depth");
+  for (let depth = 0; depth <= root; depth++) {
+    const group = rows.filter((row) => row.depth === depth);
+    if (depth === root) {
+      if (group.length !== 1 || group[0].version !== 2 || group[0].status !== "visible-root-no-limit-files" ||
+          !Array.isArray(group[0].absent) || !["memory.high", "memory.max"].every((name) => group[0].absent.includes(name)) ||
+          group[0].absent.some((name) => !["memory.high", "memory.max", "memory.current"].includes(name)))
+        throw fail("the only absent memory limits must be the actual fully visible root");
+      proof.push({ depth, status: group[0].status, absent: group[0].absent });
+
+      continue;
     }
-    const keys = ["explorer", "calendar", "fields", "clock", "formEntry", "dailyEntries",
-      "formCss", "monthCss", "geometryCss", "ordinaryNotesAlsoUsesDateForms"];
-    if (!date || !original || typeof original !== "object" || Array.isArray(original) ||
-      Object.keys(original).length !== keys.length || keys.some((key) => !Object.hasOwn(original, key)) ||
-      typeof original.ordinaryNotesAlsoUsesDateForms !== "boolean")
-      throw guardError("scoped emitted graph evidence fields differ");
-    // Ordinary Notes is the comparison origin, not itself a newly private owner.
-    // Its existence/type must be proven; only the product's private chunks
-    // carry the required:false contract.
-    verifiedFile(manifest, original.explorer, ".js");
-    for (const name of ["calendar", "fields", "clock", "formEntry"])
-      if (verifiedFile(manifest, original[name], ".js"))
-        throw guardError("scoped graph evidence shows eager module");
-    for (const [name, extension] of [["dailyEntries", ".js"], ["formCss", ".css"]]) {
-      if (!Array.isArray(original[name]) || !original[name].length ||
-        new Set(original[name]).size !== original[name].length)
-        throw guardError("scoped graph evidence array differs");
-      for (const file of original[name])
-        if (verifiedFile(manifest, file, extension)) throw guardError("scoped graph evidence shows eager asset");
+    if (group.length !== 2 || !["oom", "oom_kill"].every((key) => /^\d+$/.test(counters[depth + ":" + key] ?? "")))
+      throw fail("non-root cgroup memory or OOM evidence missing");
+    for (const name of ["memory.high", "memory.max"]) {
+      const row = group.find((entry) => entry.name === name);
+      if (!row || row.version !== 2 || !Number.isFinite(row.usedGiB) || row.usedGiB < 0 ||
+          !(row.limitGiB === null || (Number.isFinite(row.limitGiB) && row.limitGiB >= 0)))
+        throw fail("non-root cgroup limit value not proved");
+      proof.push({ depth, name, limitGiB: row.limitGiB });
     }
-    for (const name of ["monthCss", "geometryCss"])
-      if (verifiedFile(manifest, original[name], ".css")) throw guardError("scoped graph evidence shows eager CSS");
-    return Object.fromEntries(keys.map((name) => [name, original[name]]));
   }
-  function collect(suite) {
-    for (const spec of suite.specs ?? []) {
-      const kind = stage.expected.witnesses.findIndex((w) =>
-        spec.file.replaceAll("\\", "/") === w.file && spec.title === w.name && spec.line === w.line);
-      if (kind < 0) continue;
-      for (const test of spec.tests ?? []) {
-        for (const attempt of test.results ?? []) {
-          for (const attachment of attempt.attachments ?? []) {
-            if (typeof attachment.name !== "string") continue;
-            const m = /^(widget-css|calendar-graph)-(desktop|dual-web|standalone-web)$/.exec(attachment.name);
-            if (!m) continue;
-            const [, type, host] = m;
-            const graph = type === "calendar-graph";
-            const key = kind + ":" + attachment.name;
-            if (selected.has(key)) throw guardError("duplicate scoped asset evidence");
-            selected.add(key);
-            records.push({ test: spec.title, host, type, evidence: sanitize(attachment, host, graph, kind === 1) });
+  if (!/^\d+$/.test(counters.host ?? "")) throw fail("host OOM counter missing");
+  return { rootDepth: root, limits: proof };
+}
+// Reproduce the original driver's mount-selection rule, then verify that
+// exact view is the full root view already audited by the outer resource guard.
+// A different subtree mount cannot be normalized to a root-only exception.
+function proveDriverMount(expected) {
+  const read = (file) => fs.readFileSync(file, "utf8").trim();
+  const own = read("/proc/self/cgroup").split("\n").find((line) => line.startsWith("0::"))?.slice(3);
+  const unescape = (value) => value.replace(/\\(\d{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)));
+  if (!own || !own.startsWith("/") || own.split("/").includes(".."))
+    throw fail("original driver unified membership is unverified");
+  for (const line of read("/proc/self/mountinfo").split("\n")) {
+    const [info, tail] = line.split(" - ");
+    if (!tail?.startsWith("cgroup2 ")) continue;
+    const fields = info.split(" ");
+    const root = unescape(fields[3]), mount = unescape(fields[4]);
+    const relative = path.posix.relative(root, own);
+    if (relative === ".." || relative.startsWith("../")) continue;
+    if (root !== "/") throw fail("original driver would select a hidden subtree mount");
+    const base = fs.realpathSync.native(mount);
+    let current = path.join(base, relative);
+    if (!read(path.join(current, "cgroup.procs")).split(/\s+/u).includes(String(process.pid)))
+      throw fail("original driver view cannot prove actual process membership");
+    let depth = 0;
+    for (;;) {
+      const row = expected.limits.filter((item) => item.depth === depth);
+      if (current === base) {
+        if (depth !== expected.rootDepth || row.length !== 1 || !row[0].absent)
+          throw fail("original driver selected root does not match outer proof");
+        for (const name of row[0].absent) {
+          try {
+            fs.lstatSync(path.join(current, name));
+            throw fail("root memory file absence changed");
+          } catch (error) {
+            if (error?.code !== "ENOENT") throw error;
           }
         }
+        return;
       }
-    }
-    for (const child of suite.suites ?? []) collect(child);
-  }
-  for (const suite of value.suites ?? []) collect(suite);
-  const crossCheckedHosts = [];
-  const dateTitle = stage.expected.witnesses[1].name;
-  for (const host of Object.keys(roots)) {
-    const css = records.find((r) => r.host === host && r.test === dateTitle && r.type === "widget-css")?.evidence;
-    const graph = records.find((r) => r.host === host && r.test === dateTitle && r.type === "calendar-graph")?.evidence;
-    if (!css || !graph) continue; // A failed product test may only have partial receipts.
-    const formFiles = [...new Set(datePrivate.slice(0, 5).flatMap((name) => Object.keys(css[name])))].sort();
-    if (JSON.stringify(formFiles) !== JSON.stringify([...graph.formCss].sort()) ||
-      Object.keys(css[".hu-month-calendar th"])[0] !== graph.monthCss ||
-      Object.keys(css[".hu-calendar-scroll"])[0] !== graph.geometryCss)
-      throw guardError("scoped CSS and connected graph receipts disagree");
-    crossCheckedHosts.push(host);
-  }
-  const expected = 9; // 3 old CSS maps, 3 new CSS maps, 3 connected graph receipts.
-  const complete = records.length === expected && crossCheckedHosts.length === 3;
-  fs.writeFileSync(path.join(publicDir, "feature-widgets-css-proofs.json"),
-    JSON.stringify({ expected, complete, crossCheckedHosts, records }, null, 2) + "\n");
-  if (result.passed === 2 && result.failed === 0 && result.skipped === 0 && !complete)
-    throw guardError("successful A14 cases lack all nine scoped CSS/graph receipts");
-  return { expected, observed: records.length, complete, crossCheckedHosts };
-}
-
-function summarizeTests(stage) {
-  if (!stage.report) return undefined;
-  const value = JSON.parse(fs.readFileSync(path.join(reportDir, stage.name + ".json"), "utf8"));
-  const result =
-    stage.report === "vitest"
-      ? {
-          passed: value.numPassedTests,
-          failed: value.numFailedTests,
-          skipped: value.numPendingTests,
-          todo: value.numTodoTests ?? 0,
-          total: value.numTotalTests,
-        }
-      : {
-          passed: value.stats.expected,
-          failed: value.stats.unexpected + value.stats.flaky,
-          skipped: value.stats.skipped,
-          todo: 0,
-          total: value.stats.expected + value.stats.unexpected + value.stats.flaky + value.stats.skipped,
-        };
-  if (
-    Object.values(result).some((x) => !Number.isSafeInteger(x) || x < 0) ||
-    result.total !== result.passed + result.failed + result.skipped + result.todo
-  )
-    throw guardError("original per-test report incomplete");
-  // Publish names/status/duration only. Raw reporter payloads, traces, stderr,
-  // synthetic authentication data and fixture Vaults stay on this ephemeral runner.
-  const cases = [];
-  if (stage.report === "vitest") {
-    for (const file of value.testResults ?? [])
-      for (const item of file.assertionResults ?? [])
-        cases.push({
-          file: path.relative(process.cwd(), file.name),
-          name: item.fullName,
-          status: item.status,
-          duration: item.duration ?? null,
-        });
-  } else {
-    function collect(suite) {
-      for (const spec of suite.specs ?? [])
-        for (const test of spec.tests ?? [])
-          cases.push({
-            file: spec.file,
-            line: spec.line,
-            name: spec.title,
-            status: test.status,
-            outcomes: (test.results ?? []).map(({ status, duration }) => ({ status, duration })),
-          });
-      for (const child of suite.suites ?? []) collect(child);
-    }
-    for (const suite of value.suites ?? []) collect(suite);
-  }
-  if (cases.length !== result.total) throw guardError("per-test case count differs from original summary");
-  let coverage;
-  if (stage.expected) {
-    const expected = stage.expected;
-    const normalized = (name) => name.replaceAll("\\", "/");
-    if (expected.files) {
-      const files = [
-        ...new Set((value.testResults ?? []).map((file) => normalized(path.relative(process.cwd(), file.name)))),
-      ].sort();
-      coverage = {
-        expectedFiles: expected.files,
-        actualFiles: files,
-        actualCaseCount: result.total,
-        notSelectedByDesign: expected.notSelectedByDesign,
-        verified:
-          files.length === expected.files.length && files.every((name, index) => name === expected.files[index]),
-      };
-    } else {
-      const witnessesMatch = (expected.witnesses ?? []).every(
-        (witness) =>
-          cases.filter(
-            (item) =>
-              normalized(item.file) === witness.file && item.name === witness.name && item.line === witness.line,
-          ).length === 1,
-      );
-      coverage = {
-        expectedCount: expected.count,
-        originalCount: expected.originalCount,
-        actualCaseCount: result.total,
-        notSelectedByDesign: expected.notSelectedByDesign,
-        witnesses: expected.witnesses ?? [],
-        verified:
-          result.total === expected.count &&
-          cases.every((item) => normalized(item.file) === expected.file) &&
-          witnessesMatch,
-      };
+      if (depth >= expected.rootDepth || !/^\d+$/.test(read(path.join(current, "memory.current"))))
+        throw fail("original driver would lack a non-root current counter");
+      for (const name of ["memory.high", "memory.max"]) {
+        const raw = read(path.join(current, name));
+        const limit = raw === "max" ? null : /^\d+$/.test(raw) ? Number(BigInt(raw)) / 1024 ** 3 : undefined;
+        if (row.find((item) => item.name === name)?.limitGiB !== limit || limit === undefined)
+          throw fail("original driver non-root quota differs from outer proof");
+      }
+      const parent = path.dirname(current);
+      if (parent === current) throw fail("original driver hierarchy root unreachable");
+      current = parent;
+      depth++;
     }
   }
-  fs.writeFileSync(
-    path.join(publicDir, stage.name + "-cases.json"),
-    JSON.stringify({ result, cases, ...(coverage && { coverage }) }, null, 2) + "\n",
-  );
-  const proof = a14Assets && stage.name === "feature-widgets-css" ? summarizeA14Assets(value, stage, result) : undefined;
-  return { ...result, ...(coverage && { coverage }), ...(proof && { proof }) };
+  throw fail("original driver cgroup2 mount missing");
 }
-let hardStopped = false;
-let stopCurrent;
-let interrupted = false;
-for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () => {
-    interrupted = true;
-    hardStopped = true;
-    stopCurrent?.("runner interrupted");
-  });
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const nativeToken = (token) => /^[A-Za-z0-9_./:,@=+-]+$/.test(token);
-function pnpmQuery(...args) {
-  if (!args.every(nativeToken)) throw guardError("unexpected command token");
-  return execFileSync(win ? e.ComSpec : "pnpm", win ? ["/d", "/s", "/c", "pnpm " + args.join(" ")] : args, {
-    encoding: "utf8",
-    timeout: 15_000,
-    windowsHide: true,
-  }).trim();
+function verifiedSample(preflight) {
+  const sample = samplePlatformResources(preflight);
+  const observed = hierarchy(sample.linuxHierarchy, sample.oomCounters);
+  proveDriverMount(observed);
+  if (!verifiedHierarchy) verifiedHierarchy = observed;
+  if (JSON.stringify(observed) !== JSON.stringify(verifiedHierarchy))
+    throw fail("outer cgroup levels or limits changed");
+  if (previousOomCounters && !sameOom(previousOomCounters, sample.oomCounters))
+    throw fail("native OOM counter changed across stages or tool setup");
+  previousOomCounters = sample.oomCounters;
+  return sample;
 }
-function sameOomCounters(before, now) {
+function admission(name) {
+  const sample = platformResources();
+  writePublic(name + "-admission.json", redactAdmission(sample));
+  if (!sample.qualified) throw fail("actual initial resource floor not established");
+  return sample;
+}
+const initialFloor = (sample) => sample.availableGiB >= 10 && sample.diskQualified &&
+  sample.volumes.every((volume) => volume.freeGiB >= 40);
+const sameOom = (before, after) => {
   const keys = Object.keys(before);
-  return keys.length === Object.keys(now).length && keys.every((key) => now[key] === before[key]);
-}
+  return keys.length === Object.keys(after).length && keys.every((key) => before[key] === after[key]);
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const safeToken = (token) => /^[A-Za-z0-9_./:,@=+-]+$/.test(token);
 const linuxOutcomes = new Set([
-  "child-exit",
-  "stop-requested",
-  "cgroup-changed",
-  "live-descendant",
-  "drain-unconfirmed",
-  "interrupted-before-launch",
-  "setup-failed",
-  "supervision-error",
-  "late-descendant",
+  "child-exit", "stop-requested", "cgroup-changed", "live-descendant", "drain-unconfirmed",
+  "interrupted-before-launch", "setup-failed", "supervision-error", "late-descendant",
 ]);
-function linuxReceipt(file, exitResult) {
+function readReceipt(file, exit) {
   const value = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (
-    value.protocol !== 1 ||
-    !linuxOutcomes.has(value.outcome) ||
-    value.exitCode !== exitResult?.code ||
-    !Number.isSafeInteger(value.reaped) ||
-    value.reaped < 0 ||
-    (value.rootExitCode !== null && !Number.isSafeInteger(value.rootExitCode)) ||
-    typeof value.drained !== "boolean" ||
-    (value.outcome === "child-exit" &&
-      (!value.drained ||
-        value.rootExitCode === null ||
-        value.exitCode !== (value.rootExitCode < 0 ? 128 - value.rootExitCode : value.rootExitCode))) ||
-    (value.outcome !== "child-exit" && value.exitCode !== 124 && value.exitCode !== 125)
-  )
-    throw guardError("owned Linux supervision receipt unverifiable");
-  return {
-    outcome: value.outcome,
-    rootExitCode: value.rootExitCode,
-    exitCode: value.exitCode,
-    reaped: value.reaped,
-    drained: value.drained,
-  };
+  if (value.protocol !== 1 || !linuxOutcomes.has(value.outcome) || value.exitCode !== exit?.code ||
+      !Number.isSafeInteger(value.reaped) || value.reaped < 0 ||
+      typeof value.drained !== "boolean" ||
+      (value.rootExitCode !== null && !Number.isSafeInteger(value.rootExitCode)) ||
+      (value.outcome === "child-exit" &&
+        (!value.drained || value.rootExitCode === null ||
+          value.exitCode !== (value.rootExitCode < 0 ? 128 - value.rootExitCode : value.rootExitCode))) ||
+      (value.outcome !== "child-exit" && value.exitCode !== 124 && value.exitCode !== 125))
+    throw fail("owned Linux supervision and drain receipt unverified");
+  return { outcome: value.outcome, rootExitCode: value.rootExitCode, exitCode: value.exitCode,
+    reaped: value.reaped, drained: value.drained };
+}
+function stages() {
+  const items = [
+    { name: "create-product", before: null, after: b, args: ["git", "worktree", "add", "--detach", product, b],
+      seconds: 120 },
+    { name: "pnpm-version", before: b, after: b, args: ["pnpm", "--version"], seconds: 60 },
+    { name: "pnpm-store", before: b, after: b, args: ["pnpm", "store", "path", "--store-dir=" + storeBase], seconds: 60 },
+    { name: "frozen-install", before: b, after: b,
+      args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
+  ];
+  const move = (name, before, after) => items.push({
+    name, before, after, args: ["git", "switch", "--detach", after], seconds: 120,
+  });
+  const measure = (side, sha, label) => items.push({
+    name: label, side, label, before: sha, after: sha, seconds: 12 * 60,
+    args: ["node", path.join(driver, "run.mjs"), "--root", product, "--phase", "dispatcher",
+      "--label", label, "--power", "unknown", "--idle", "shared", "--timeout-sec", "600",
+      "--resource-budget", "10,3,40,10"],
+  });
+  move("switch-a", b, a);
+  measure("A", a, "a12a");
+  move("switch-b", a, b);
+  measure("B", b, "a12b");
+  return items;
+}
+function configureStore(log) {
+  const actual = fs.readFileSync(log, "utf8").trim();
+  const relative = path.relative(storeBase, actual);
+  if (!path.isAbsolute(actual) || /[\r\n]/.test(actual) || relative === ".." || relative.startsWith("../") ||
+      path.isAbsolute(relative) || fs.realpathSync.native(storeBase) !== storeBase)
+    throw fail("actual pnpm store not under owned store directory");
+  e.HUHU_QA_PNPM_STORE_PATH = actual;
+  report.dependencyStore = { owned: true, actualPathDigest: digest(actual) };
+}
+const tiers = [0, 1, 10, 50, 100];
+const groups = ["rare", "wide", "miss", "prefix", "multi", "boundary", "wide1", "wide200"];
+const sampleNames = new Set(["dispatcher.fixture", "control.revoked", "control.http.wide",
+  "control.http.rare", "control.notExposed"]);
+for (const pct of tiers) {
+  sampleNames.add("control.members." + pct);
+  sampleNames.add("dispatch." + pct + ".firstAfterPolicy.rare");
+  for (const kind of groups) {
+    sampleNames.add("dispatch." + pct + ".warmup." + kind);
+    sampleNames.add("dispatch." + pct + ".hot." + kind);
+  }
+}
+const statuses = new Set(["ok", "failed", "timeout", "skipped"]);
+const validNumber = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const reasonCategories = new Set(["not-reached", "deadline", "resource-floor", "operation-over-budget",
+  "audit-did-not-advance", "audit-physical-did-not-advance", "score-order-or-cutoff", "revoke-leak",
+  "outside-visible-corpus", "independent-score-rank-or-fields", "confirm-cleanup", "confirm-tree-exit",
+  "checkout-changed", "driver-changed", "interrupted", "unexpected-error"]);
+function allowedReason(reason) {
+  return reasonCategories.has(reason) ? reason : reason ? "other" : null;
+}
+function sideReport(stage) {
+  const prefix = new RegExp("^" + stage.label + "-[0-9TZ]+-[0-9a-f]{8}$");
+  const names = fs.readdirSync(driver).filter((name) => prefix.test(name));
+  if (names.length !== 1) throw fail("exact fresh driver report directory is not unique");
+  const directory = path.join(driver, names[0]);
+  const file = path.join(directory, "report.json");
+  if (!fs.lstatSync(directory).isDirectory() || fs.realpathSync.native(directory) !== directory ||
+      !fs.lstatSync(file).isFile() || fs.realpathSync.native(file) !== file || fs.statSync(file).size > 16 * 1024 * 1024)
+    throw fail("original report path or size unverified");
+  return fs.readFileSync(file, "utf8");
+}
+function partial(raw, stage) {
+  const value = JSON.parse(raw);
+  if (value.sha !== stage.before || value.id?.startsWith(stage.label + "-") !== true ||
+      value.schema !== 2 || value.experiment !== "A01-E2-calibrated" ||
+      JSON.stringify(value.phases) !== '["dispatcher"]' ||
+      !Array.isArray(value.stages) || value.stages.length !== 1 ||
+      !Array.isArray(value.stages[0].samples))
+    throw fail("original side report identity unverified");
+  const st = value.stages[0];
+  if (st.name !== "dispatcher") throw fail("unexpected original phase");
+  const rows = st.samples.map((sample) => ({
+    name: sampleNames.has(sample.name) ? sample.name : "unplanned",
+    status: statuses.has(sample.status) ? sample.status : "unverified",
+    reason: allowedReason(sample.reason),
+    ...(validNumber(sample.ms) && { ms: sample.ms }),
+    ...(validNumber(sample.wallMs) && { wallMs: sample.wallMs }),
+    ...(validNumber(sample.verifyMs) && { verifyMs: sample.verifyMs }),
+    ...(Number.isInteger(sample.meta?.n) && sample.meta.n >= 0 && sample.meta.n <= 5 && { ordinal: sample.meta.n }),
+  }));
+  const counts = Object.fromEntries([...statuses, "unverified"].map((status) =>
+    [status, rows.filter((row) => row.status === status).length]));
+  const hotByTier = tiers.map((pct) => {
+    const hot = rows.filter((row) => row.name.startsWith("dispatch." + pct + ".hot."));
+    const values = hot.filter((row) => row.status === "ok" && validNumber(row.ms)).map((row) => row.ms).sort((x,y) => x-y);
+    return { pct, attempts: hot.length, valid: values.length, p95Ms: values[Math.ceil(values.length * 0.95) - 1] ?? null };
+  });
+  return { value, sanitized: { side: stage.side, product: stage.before, planned: 255,
+    rawReportSha256: digest(raw), status: ["complete", "partial", "failed", "running"].includes(value.state) ? value.state : "unverified",
+    reason: allowedReason(value.stopped), cases: rows, counts, hotByTier } };
+}
+function qualifyDriver(value) {
+  const st = value.stages[0];
+  if (value.checkoutHash !== digest(product) || value.lockfile !== report.lockfile ||
+      digest(JSON.stringify(value.driver)) !== driverSha256 ||
+      JSON.stringify(value.resourceBudget) !== JSON.stringify(driverBudget) || value.timeoutSecondsPerWorker !== 600 ||
+      value.host?.platform !== "linux" || value.host.arch !== "x64" || value.host.release !== os.release() ||
+      value.host.node !== process.version || value.host.sqlite !== process.versions.sqlite ||
+      value.host.cpu !== os.cpus()[0]?.model || value.host.threads !== os.cpus().length ||
+      value.host.total !== os.totalmem() || value.host.powerReported !== "unknown" || value.host.idleReported !== "shared")
+    throw fail("inner original driver environment, source or budget differs");
+  const finite = verifiedHierarchy.limits.filter((row) => typeof row.name === "string" && row.limitGiB !== null)
+    .map(({ depth, name }) => depth + ":" + name).sort();
+  const inner = [value.host.start, st.start, st.end, value.end];
+  for (const [index, row] of inner.entries()) {
+    const limits = row?.limitSamples;
+    if (!row || row.memorySource !== "MemAvailable" || row.cgroupStatus !== "partially-visible" ||
+        !Array.isArray(limits) || JSON.stringify(limits.map(({ depth, name }) => depth + ":" + name).sort()) !== JSON.stringify(finite) ||
+        limits.some((lim) => !validNumber(lim.remaining)) ||
+        !validNumber(row.available) || row.available < (index < 2 ? 10 : 3) * 1024 ** 3 ||
+        !Array.isArray(row.volumes) || row.volumes.length === 0 ||
+        row.volumes.some((v) => !validNumber(v.free) || v.free < (index < 2 ? 40 : 10) * 1024 ** 3 ||
+          !validNumber(v.usedRatio) || v.usedRatio > 0.85 || !validNumber(v.inodeRatio) || v.inodeRatio > 0.9))
+      throw fail("inner resource/finite hierarchy evidence is not covered by the verified root-only exception");
+  }
+  if (!validNumber(st.minAvailable) || st.minAvailable < 3 * 1024 ** 3 ||
+      !validNumber(st.minVolumeFree) || st.minVolumeFree < 10 * 1024 ** 3)
+    throw fail("inner retained resource minimum crossed the floor");
+  return { innerCgroupStatus: "partially-visible", qualification: "full outer same-cgroup memory and OOM proof; only actual root has absent limit files",
+    hierarchy: verifiedHierarchy, minAvailableBytes: st.minAvailable, minVolumeFreeBytes: st.minVolumeFree };
+}
+function observeSide(stage, record, qualify) {
+  const raw = sideReport(stage);
+  const { value, sanitized } = partial(raw, stage);
+  const summaryName = stage.name + "-observations.json";
+  writePublic(summaryName, sanitized);
+  record.results = { observations: summaryName, counts: sanitized.counts, hotByTier: sanitized.hotByTier,
+    rawReportSha256: sanitized.rawReportSha256 };
+  if (!qualify) return false;
+  const resourceProof = qualifyDriver(value);
+  let summary;
+  try {
+    summary = summarize(raw, stage.side);
+  } catch {
+    // Invalid substantive result cannot qualify the pair, but a fully
+    // resource-qualified, drained, clean A may be followed by an independent B.
+    record.reason = "original side did not establish all strict 255-case invariants";
+    return false;
+  }
+  writePublic(stage.name + "-qualified.json", { ...summary, resourceProof });
+  record.result = { ...summary, resourceProof };
+  return true;
 }
 async function runStage(stage) {
   const record = {
-    name: stage.name,
-    status: "not run",
-    command: ["pnpm", ...stage.args],
-    at: new Date().toISOString(),
+    name: stage.name, before: stage.before, expectedAfter: stage.after,
+    side: stage.side ?? null, selection: stage.side ? "original dispatcher (255)" : null,
+    status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
   persist();
-  if (
-    hardStopped ||
-    interrupted ||
-    stage.after?.some((name) => report.stages.find((r) => r.name === name)?.status !== "passed")
-  ) {
-    record.reason = hardStopped ? "resource hard stop / interruption" : "failed prerequisite";
+  if (hardStopped || interrupted) {
+    record.reason = "hard stop or interruption";
     persist();
     return;
   }
-  let child;
-  let timer;
-  let killTimer;
-  let hardStopReason;
-  let exited = false;
-  let exitResult;
-  let low = 0;
-  let preflight;
-  let previous;
-  const log = path.join(reportDir, stage.name + ".log");
+  const log = path.join(own, stage.name + ".log");
+  const stopFile = path.join(own, stage.name + ".stop");
+  const supervisorFile = path.join(own, stage.name + "-supervisor.json");
   const samples = path.join(publicDir, stage.name + "-resources.jsonl");
-  const stopFile = path.join(reportDir, stage.name + ".stop");
-  const supervisorFile = path.join(reportDir, stage.name + "-supervisor.json");
-  const recordSample = (value, kind) =>
-    fs.appendFileSync(samples, JSON.stringify({ at: new Date().toISOString(), kind, ...value }) + "\n");
-  const terminateWindowsWrapper = () => {
-    try {
-      if (!child.kill("SIGKILL")) throw guardError("private wrapper termination unavailable");
-    } catch (error) {
-      record.cleanup = "private Windows Job wrapper did not confirm termination; hosted teardown required";
-      record.status = "failed";
-      record.reason = hardStopReason;
-      report.status = "incomplete: resource stop cleanup unconfirmed";
-      console.error("Windows wrapper stop unavailable", resourceReason(error));
-      try {
-        persist();
-      } catch {
-        console.error("resource stop evidence unavailable");
-      }
-      process.exit(1);
-    }
-  };
-  const kill = (reason) => {
-    if (hardStopReason) return;
-    hardStopReason = reason;
+  const sampleRecord = (value, kind) => fs.appendFileSync(samples, JSON.stringify({ kind, at: new Date().toISOString(), ...value }) + "\n");
+  let child, timer, killTimer, previous, preflight, exit, childError;
+  let exited = false, reason, low = 0;
+  const kill = (why) => {
+    if (reason) return;
+    reason = why;
     hardStopped = true;
-    // Stop is independent of the evidence filesystem: write the control
-    // request or use the wrapper's own native lifecycle, before logging anything.
     if (child?.pid && !exited) {
       try {
-        fs.writeFileSync(stopFile, reason, { flag: "wx" });
-      } catch (error) {
-        console.error("owned stop file unavailable", resourceReason(error));
-        // Windows retains the private Job handle until this wrapper terminates.
-        // Linux parent death signals its subreaper; never kill a numeric reused PID.
-        if (win) terminateWindowsWrapper();
-        else {
-          console.error("requesting Linux subreaper cleanup by parent death");
-          process.exit(1);
-        }
+        fs.writeFileSync(stopFile, why, { flag: "wx" });
+      } catch {
+        // Parent death is covered by the existing Linux subreaper protocol.
+        process.exit(1);
       }
       killTimer = setTimeout(() => {
         if (exited) return;
-        if (win) terminateWindowsWrapper();
-        else {
-          record.status = "failed";
-          record.reason = hardStopReason;
-          record.cleanup = "owned wrapper did not confirm drain; hosted job teardown required";
-          report.status = "incomplete: resource stop cleanup unconfirmed";
-          try {
-            persist();
-          } catch {
-            console.error("resource stop evidence unavailable");
-          }
-          process.exit(1);
-        }
+        record.status = "failed";
+        record.reason = why;
+        record.cleanup = "owned drain unconfirmed; hosted job teardown required";
+        report.status = "incomplete";
+        try { persist(); } finally { process.exit(1); }
       }, 7000);
     }
-    try {
-      recordSample({ reason }, "hard-stop");
-    } catch (error) {
-      console.error("resource stop evidence unavailable", resourceReason(error));
-    }
-    console.error(stage.name, reason);
+    sampleRecord({ reason: why }, "hard-stop");
   };
   try {
-    if (!stage.args.every(nativeToken)) throw guardError("unexpected stage argument");
+    checkProduct(stage.before);
+    if (stage.before && report.lockfile &&
+        digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
+      throw fail("frozen product lockfile changed between revisions");
+    if (stage.side) {
+      checkDriver();
+      if (fs.readdirSync(driver).some((name) => name.startsWith(stage.label + "-")))
+        throw fail("unexpected prior side report");
+    }
+    if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
-    previous = samplePlatformResources(preflight);
-    recordSample(previous, "before");
-    if (previous.availableGiB < 10 || !previous.diskQualified || previous.volumes.some((v) => v.freeGiB < 40))
-      throw guardError("immediate resource recheck below initial floor");
-    const fd = fs.openSync(log, "w");
-    let error;
+    previous = verifiedSample(preflight);
+    sampleRecord(previous, "before");
+    if (!initialFloor(previous)) throw fail("immediate resource floor not established");
+    const fd = fs.openSync(log, "wx");
     try {
-      const commandEnv = { ...e, ...stage.env };
-      const args = win
-        ? ["-NoProfile", "-NonInteractive", "-File", path.resolve(".github/scripts/workbench-owned-command.ps1")]
-        : [path.resolve(".github/scripts/workbench-owned-command.py"), ...stage.args];
-      if (win) commandEnv.HUHU_QA_FIXED_COMMAND = "pnpm " + stage.args.join(" ");
-      commandEnv.HUHU_QA_STOP_FILE = stopFile;
-      if (!win) {
-        commandEnv.HUHU_QA_SUPERVISOR_FILE = supervisorFile;
-        commandEnv.HUHU_QA_SUPERVISOR_PARENT_PID = String(process.pid);
-      }
-      child = spawn(win ? "pwsh" : "python3", args, {
-        env: commandEnv,
-        cwd: process.cwd(),
-        detached: !win,
-        windowsHide: true,
+      child = spawn("python3", [path.join(qa, ".github/scripts/workbench-owned-command.py"), ...stage.args], {
+        cwd: stage.before ? product : qa,
+        env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
+          HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
+        },
+        detached: true,
         stdio: ["ignore", fd, fd],
       });
-    } finally {
-      fs.closeSync(fd);
-    }
+    } finally { fs.closeSync(fd); }
     const done = new Promise((resolve) => {
-      child.once("error", (err) => {
-        error = err;
-        exited = true;
-        resolve();
-      });
-      child.once("exit", (code, signal) => {
-        exitResult = { code, signal };
-        exited = true;
-        resolve();
-      });
+      child.once("error", (error) => { childError = error; exited = true; resolve(); });
+      child.once("close", (code, signal) => { exit = { code, signal }; exited = true; resolve(); });
     });
     stopCurrent = kill;
     const started = performance.now();
@@ -932,93 +563,73 @@ async function runStage(stage) {
     record.status = "running";
     persist();
     const tick = () => {
-      if (exited || hardStopReason) return;
-      const at = performance.now();
+      if (exited || reason) return;
+      const now = performance.now();
       try {
-        if (at - started >= stage.seconds * 1000) return kill("original scoped stage deadline");
-        if (at - lastSample > 5000) return kill("resource sample scheduling gap exceeded 5 s");
-        lastSample = at;
-        const current = samplePlatformResources(preflight);
-        recordSample(current, "running");
-        if (performance.now() - at > 5000) return kill("resource sample missed hard-stop interval");
-        if (!current.diskQualified) return kill("actual relevant volume crossed hard limit");
-        if (!sameOomCounters(previous.oomCounters, current.oomCounters))
-          return kill("native OOM counter changed; stop owned process tree");
+        if (now - started >= stage.seconds * 1000) return kill("owned stage deadline");
+        if (now - lastSample > 5000) return kill("resource sample scheduling gap exceeded 5 s");
+        lastSample = now;
+        const current = verifiedSample(preflight);
+        sampleRecord(current, "running");
+        if (performance.now() - now > 5000) return kill("resource sample missed hard-stop interval");
+        if (!current.diskQualified) return kill("relevant volume crossed hard limit");
+        if (!sameOom(previous.oomCounters, current.oomCounters)) return kill("native OOM counter changed");
         previous = current;
         low = current.availableGiB < 3 ? low + 1 : 0;
         if (low >= 2) return kill("two consecutive effective memory samples below 3 GiB");
-        timer = setTimeout(tick, Math.max(0, 4000 - (performance.now() - at)));
-      } catch (error) {
-        kill("resource observation unavailable: " + resourceReason(error));
-      }
+        timer = setTimeout(tick, Math.max(0, 4000 - (performance.now() - now)));
+      } catch { kill("runtime resource observation unverified"); }
     };
     timer = setTimeout(tick, 4000);
     await done;
+    record.wallMs = performance.now() - started;
     clearTimeout(timer);
     clearTimeout(killTimer);
-    // The Linux wrapper reports success only after its own pidfd subreaper
-    // verifies all descendants drained. Never probe/kill a numeric PGID after exit.
-    // 124/125 are the wrappers' owned-tree stop/supervision results, and
-    // signal-shaped exits also cannot prove a normal completed stage. Do not
-    // start another independent slot even if later resource samples look good.
-    if (!win && !error) {
+    record.exit = exit ?? null;
+    if (!childError && !exit?.signal && Number.isInteger(exit?.code))
+      record.supervisor = readReceipt(supervisorFile, exit);
+    const final = verifiedSample(preflight);
+    sampleRecord(final, "after");
+    if (reason || !final.diskQualified || !sameOom(previous.oomCounters, final.oomCounters) ||
+        (low >= 1 && final.availableGiB < 3))
+      throw fail(reason ?? "final resource/OOM hard stop");
+    if (childError || exit?.signal || !Number.isInteger(exit?.code) || exit.code >= 124 ||
+        record.supervisor?.outcome !== "child-exit")
+      throw fail("owned stage abnormal exit or supervision loss");
+    // Even a true assertion failure requires the exact complete product
+    // checkout and a normal owned child exit. No stale reports can qualify.
+    checkProduct(stage.after);
+    record.observedAfter = stage.after;
+    if (stage.side) {
+      checkDriver();
       try {
-        record.supervisor = linuxReceipt(supervisorFile, exitResult);
-        console.log(stage.name, "owned Linux supervision", JSON.stringify(record.supervisor));
-        if (record.supervisor.outcome !== "child-exit") {
-          hardStopped = true;
-          hardStopReason ??= "Linux supervisor: " + record.supervisor.outcome;
+        const qualified = observeSide(stage, record, exit.code === 0);
+        record.status = qualified ? "passed" : "incomplete";
+        if (exit.code !== 0) {
+          record.reason = "original side returned nonzero";
+          const value = JSON.parse(sideReport(stage));
+          if (value.stopped || value.retainedScratch || value.supervisorError)
+            throw fail("original side resource, cleanup or supervision stop");
         }
-      } catch {
+      } catch (error) {
+        record.status = "incomplete";
+        record.reason = resourceReason(error);
         hardStopped = true;
-        hardStopReason ??= "owned Linux supervision receipt missing or invalid";
       }
-    }
-    if (
-      error ||
-      exitResult?.signal ||
-      exitResult?.code === 124 ||
-      exitResult?.code === 125 ||
-      (typeof exitResult?.code === "number" && exitResult.code >= 128)
-    ) {
-      hardStopped = true;
-      hardStopReason ??= "owned stage supervision stop or abnormal exit";
-    }
-    const final = samplePlatformResources(preflight);
-    recordSample(final, "after");
-    if (!final.diskQualified || !sameOomCounters(previous.oomCounters, final.oomCounters)) {
-      hardStopped = true;
-      hardStopReason ??= "final resource/OOM observation crossed hard stop";
-    }
-    record.exit = exitResult;
-    record.status = hardStopReason || error || exitResult?.code !== 0 ? "failed" : "passed";
-    if (hardStopReason || error) record.reason = hardStopReason ?? resourceReason(error);
-    if (stage.report) {
-      try {
-        record.tests = summarizeTests(stage);
-        if (
-          record.status === "passed" &&
-          (!record.tests.passed ||
-            record.tests.failed ||
-            record.tests.skipped ||
-            record.tests.todo ||
-            record.tests.coverage?.verified === false)
-        ) {
-          record.status = "incomplete";
-          record.reason =
-            record.tests.coverage?.verified === false
-              ? "original report does not establish the exact requested case/file selection"
-              : "original test report contains skipped, failed, todo or zero passed";
-        }
-      } catch {
-        if (record.status === "passed") record.status = "incomplete";
-        record.testReportReason = "original structured report absent, incomplete or unreadable";
+    } else {
+      if (exit.code !== 0) throw fail("owned setup or git command failed");
+      if (stage.name === "pnpm-version") {
+        if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
+        report.pnpm = "12.10.1";
       }
-    }
-    if (git("status", "--porcelain", "--untracked-files=no")) {
-      hardStopped = true;
-      record.status = "failed";
-      record.reason = "tracked product/workflow changed during stage; preserve evidence";
+      if (stage.name === "pnpm-store") configureStore(log);
+      if (stage.name === "frozen-install") {
+        if (!e.HUHU_QA_PNPM_STORE_PATH || !fs.existsSync(path.join(product, "node_modules/.modules.yaml")) ||
+            !fs.existsSync(path.join(product, "packages/vault/node_modules/tsx/dist/loader.mjs")))
+          throw fail("actual frozen dependency installation unverified");
+        report.lockfile = digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml")));
+      }
+      record.status = "passed";
     }
   } catch (error) {
     record.status = child ? "failed" : "blocked";
@@ -1029,71 +640,67 @@ async function runStage(stage) {
       const limit = Date.now() + 9000;
       while (!exited && Date.now() < limit) await sleep(100);
       if (!exited) {
-        record.cleanup = "owned wrapper did not confirm exit";
-        try {
-          persist();
-        } catch {
-          console.error("resource stop evidence unavailable");
-        }
-        process.exit(1);
+        record.cleanup = "owned subreaper did not confirm exit";
+        try { persist(); } finally { process.exit(1); }
       }
     }
   } finally {
     clearTimeout(timer);
     clearTimeout(killTimer);
     stopCurrent = undefined;
+    if (stage.side && exited && !record.results) {
+      try { observeSide(stage, record, false); } catch { /* No trusted side report is visible. */ }
+    }
     persist();
-    console.log(stage.name, record.status, record.reason ?? "", record.exit ?? "");
+    console.log(stage.name, record.status, record.reason ?? "");
   }
 }
-
 try {
   validate();
   const mode = process.argv[2];
-  if (mode !== "--preflight" && mode !== "--run") throw guardError("unknown platform probe mode");
-  prepareReportDirectory(mode);
-  if (process.argv[2] === "--preflight") {
+  if (mode !== "--preflight" && mode !== "--run") throw fail("unexpected QA entry");
+  initDirectory(mode);
+  if (mode === "--preflight") {
     const initial = admission("runner");
     const at = performance.now();
-    const sample = samplePlatformResources(initial);
-    fs.writeFileSync(path.join(publicDir, "runner-periodic-probe.json"), JSON.stringify(sample, null, 2) + "\n");
-    if (
-      performance.now() - at > 5000 ||
-      sample.availableGiB < 10 ||
-      !sample.diskQualified ||
-      sample.volumes.some((v) => v.freeGiB < 40)
-    )
-      throw guardError("periodic guard cannot establish initial floors in 5 s");
+    const sample = verifiedSample(initial);
+    writePublic("runner-periodic-probe.json", sample);
+    if (performance.now() - at > 5000 || !initialFloor(sample)) throw fail("periodic initial resource floor unverified");
     report.status = "initial admission passed; not verification";
-  } else if (process.argv[2] === "--run") {
-    if (process.versions.node.split(".")[0] !== "24" || pnpmQuery("--version") !== "12.10.1")
-      throw guardError("Node/pnpm version differs from locked project baseline");
-    if (win) {
-      const directory = path.join(e.RUNNER_TEMP, "huhu");
-      fs.mkdirSync(directory, { recursive: true });
-      e.TEMP = e.TMP = fs.realpathSync.native(directory);
-    }
-    const store = pnpmQuery("store", "path");
-    if (!path.isAbsolute(store) || /[\r\n]/.test(store)) throw guardError("pnpm actual store path unverified");
-    e.HUHU_QA_PNPM_STORE_PATH = store;
-    for (const stage of makeStages()) await runStage(stage);
-    report.status = report.stages.every((s) => s.status === "passed")
-      ? "scoped commands and original per-test reports passed; not final acceptance"
-      : "incomplete";
-    if (report.stages.some((s) => s.status !== "passed")) process.exitCode = 1;
-  } else throw guardError("unknown platform probe mode");
+  } else {
+    if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");
+    copyDriver();
+    for (const stage of stages()) await runStage(stage);
+    if (!hardStopped && !interrupted) checkProduct(b);
+    const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
+      report.stages.every((stage) => stage.status === "passed");
+    const left = report.stages.find((stage) => stage.side === "A")?.result;
+    const right = report.stages.find((stage) => stage.side === "B")?.result;
+    const equal = (x,y) => JSON.stringify(x) === JSON.stringify(y);
+    const comparable = !!(complete && left && right && left.product === a && right.product === b &&
+      left.inputDigest === right.inputDigest && left.driverSha256 === right.driverSha256 &&
+      left.checkoutHash === right.checkoutHash && left.lockfile === right.lockfile &&
+      equal(left.versions, right.versions) && equal(left.sourceBudget, right.sourceBudget) &&
+      equal(left.resourceProof.hierarchy, right.resourceProof.hierarchy));
+    report.pair = { comparable, pairedRuns: comparable ? 1 : 0, evidenceType: "single AB diagnostic; no long-term gain or acceptance",
+      targetP95Ms: 25, BWithinTarget: comparable ? right.ratioP95WithinTarget && right.allKindsWithinTarget : null,
+      ...(comparable && { inputDigest: left.inputDigest, hot: left.reports.map((row, i) => ({
+        pct: row.pct, A: row.hot.p95, B: right.reports[i].hot.p95,
+        perKind: row.perKind.map((kind, k) => ({ kind: kind.kind, A: kind.p95, B: right.reports[i].perKind[k].p95 })),
+      })) }) };
+    report.status = !comparable ? "incomplete or non-comparable pair" :
+      report.pair.BWithinTarget ? "qualified single pair; B hot target met in this pair only" :
+        "qualified single pair; performance target unmet";
+    report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
+    if (!comparable || !report.pair.BWithinTarget) process.exitCode = 1;
+  }
 } catch (error) {
   report.status = "blocked";
   report.reason = resourceReason(error);
-  process.exitCode = 1;
   console.error(report.reason);
+  process.exitCode = 1;
 } finally {
   if (publicDir) {
-    try {
-      persist();
-    } catch (error) {
-      console.error("probe summary unavailable", resourceReason(error));
-      process.exitCode = 1;
-    }
+    try { persist(); } catch { process.exitCode = 1; }
   }
 }

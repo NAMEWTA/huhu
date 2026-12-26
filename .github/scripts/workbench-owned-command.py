@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-css-verify2-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-e2-pair-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -54,6 +54,8 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
+    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
+        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -138,7 +140,41 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL)
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    revisions = {
+        "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+        "de2478550586b0e8396e98651f52a128c255b4ad",
+    }
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
+    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
+    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
+        finish("setup-failed", 125, True)
+    entry = driver / "run.mjs"
+    if entry.resolve(strict=True) != entry or not entry.is_file():
+        finish("setup-failed", 125, True)
+    e2_commands = [
+        ["node", str(entry), "--root", product, "--phase", "dispatcher",
+         "--label", label, "--power", "unknown", "--idle", "shared",
+         "--timeout-sec", "600", "--resource-budget", "10,3,40,10"]
+        for label in ("a12a", "a12b")
+    ]
+    safe = (
+        (argv == ["git", "worktree", "add", "--detach", product, "de2478550586b0e8396e98651f52a128c255b4ad"]
+         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
+            and Path.cwd() == Path(product))
+        or (Path.cwd() == Path(product) and (
+            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
+                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in e2_commands
+        ))
+    )
+    if not safe:
+        finish("setup-failed", 125, True)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
