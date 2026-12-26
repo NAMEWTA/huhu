@@ -1,14 +1,95 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "vitest";
-import {
-  assertNoUnverifiedCoreDirectory,
-  createOwnedRestartLifecycle,
-  hasOwnedTerminalExit,
-  waitForOwnedChildExit,
-} from "../../../tests/e2e/helpers/owned-restartable-fixture.js";
+import { expect, test, vi } from "vitest";
+import { openRestartableOwnedApp } from "../../../tests/e2e/helpers/launch.js";
+import * as fixture from "../../../tests/e2e/helpers/owned-restartable-fixture.js";
+const { assertNoUnverifiedCoreDirectory, createOwnedRestartLifecycle, hasOwnedTerminalExit, waitForOwnedChildExit } =
+  fixture;
+
+const launch = vi.hoisted(() => vi.fn());
+vi.mock("@playwright/test", () => ({ _electron: { launch } }));
+
+test.each(["停放重开", "首窗失败", "关闭报错"])(
+  "桌面夹具%s在 Playwright 注销应用后仍等待本轮原进程",
+  async (scenario) => {
+    const children: ReturnType<typeof spawn>[] = [];
+    const waited = vi.spyOn(fixture, "waitForOwnedChildExit");
+    const failure = new Error(scenario);
+    let root = "";
+    let inode: bigint | undefined;
+    launch.mockImplementation(async () => {
+      const child = spawn(process.execPath, ["-e", "process.stdin.resume()"], {
+        stdio: ["pipe", "ignore", "ignore"],
+        windowsHide: true,
+      });
+      children.push(child);
+      let disposed = false;
+      return {
+        process() {
+          if (disposed) throw new Error("关闭后 Playwright 已注销此应用");
+          return child;
+        },
+        async firstWindow() {
+          if (scenario === "首窗失败") throw failure;
+          return {};
+        },
+        windows: () => [],
+        evaluate: async () => [child.pid],
+        async close() {
+          disposed = true;
+          child.stdin?.end();
+          if (scenario === "关闭报错") throw failure;
+        },
+      };
+    });
+    try {
+      const opening = openRestartableOwnedApp({}, (vault) => {
+        expect(path.basename(vault)).toBe("vault");
+        root = path.dirname(vault);
+        expect(path.dirname(root)).toBe(realpathSync.native(tmpdir()));
+        inode = lstatSync(root, { bigint: true }).ino;
+      });
+      if (scenario === "首窗失败") await expect(opening).rejects.toBe(failure);
+      else {
+        const session = await opening;
+        if (scenario === "关闭报错") await expect(session.close()).rejects.toMatchObject({ errors: [failure] });
+        else {
+          await session.park();
+          expect(children[0]?.exitCode).toBe(0);
+          await session.reopen();
+          await session.close();
+        }
+      }
+      expect(children).toHaveLength(scenario === "停放重开" ? 2 : 1);
+      expect(waited).toHaveBeenCalledTimes(children.length);
+      for (const [index, child] of children.entries()) {
+        expect(waited.mock.calls[index]?.[0]).toBe(child);
+        expect(child.exitCode).toBe(0);
+      }
+      expect(existsSync(root)).toBe(scenario !== "停放重开");
+    } finally {
+      waited.mockRestore();
+      launch.mockReset();
+      for (const child of children) {
+        if (!child.stdin?.writableEnded) child.stdin?.end();
+        await waitForOwnedChildExit(child);
+      }
+      if (inode && lstatSync(root, { bigint: true, throwIfNoEntry: false })?.ino === inode)
+        rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
 
 test("两组同宿夹具的停止/重开只使用本组原句柄，最终仅回收本组", async () => {
   const alive = new Set(["a1", "b"]);
