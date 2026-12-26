@@ -14,7 +14,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 ) as {
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
-const { connection, data, failed, pending, call, refetch, invalidate } = vi.hoisted(() => {
+const { connection, data, failed, pending, call, refetch, invalidate, revalidate } = vi.hoisted(() => {
   const call = vi.fn(
     async (_name: string, _input: unknown, _options?: { write?: boolean; signal?: AbortSignal }) => ({}),
   );
@@ -33,6 +33,7 @@ const { connection, data, failed, pending, call, refetch, invalidate } = vi.hois
     pending: new Set<string>(),
     call,
     refetch: vi.fn(async () => undefined),
+    revalidate: vi.fn(async (_filters: { queryKey?: readonly unknown[]; exact?: boolean; type?: string }) => undefined),
     invalidate: vi.fn(
       async (_filters: { queryKey?: readonly unknown[]; exact?: boolean; refetchType?: string }) => undefined,
     ),
@@ -48,7 +49,7 @@ vi.mock("@huhu/workbench", () => ({
   requestOpenPath: vi.fn(),
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
-  useQueryClient: () => ({ invalidateQueries: invalidate, getQueryData: () => undefined }),
+  useQueryClient: () => ({ invalidateQueries: invalidate, refetchQueries: revalidate, getQueryData: () => undefined }),
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
     const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
     const key = connection.engine.vaultId + ":" + fixtureName;
@@ -123,6 +124,7 @@ beforeEach(() => {
   call.mockReset();
   refetch.mockClear();
   invalidate.mockClear();
+  revalidate.mockClear();
   onSection.mockClear();
   connection.engine = {
     vaultId: "first",
@@ -316,11 +318,11 @@ test("返回已保留的实际变更列表时只重新核对一次当前库的Gi
   await render();
   expect(el("commit-graph")).not.toBeNull();
   const exactStatusCalls = () =>
-    invalidate.mock.calls.filter(
+    revalidate.mock.calls.filter(
       ([filters]) =>
         JSON.stringify(filters.queryKey) === JSON.stringify(["git.status"]) &&
         filters.exact &&
-        filters.refetchType === "active",
+        filters.type === "active",
     ).length;
   expect(exactStatusCalls()).toBe(0);
   await click(btn("返回 Git 变更"));
@@ -331,5 +333,6 @@ test("返回已保留的实际变更列表时只重新核对一次当前库的Gi
   expect(exactStatusCalls()).toBe(1);
   await render();
   expect(exactStatusCalls()).toBe(2);
+  expect(invalidate.mock.calls.some(([filters]) => filters.queryKey?.[0] === "git.status")).toBe(false);
   expect(call.mock.calls.every(([name, , options]) => name === "git.history" && options?.write !== true)).toBe(true);
 });
