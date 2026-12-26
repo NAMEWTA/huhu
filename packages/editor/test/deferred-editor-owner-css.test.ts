@@ -68,7 +68,11 @@ test("actual host scope and font mapping for each moved rule family, with an unr
   }
   const mascot = read(blobCss);
   const scopedMascot = await postcss([okScopePlugin()]).process(mascot, { from: blobCss });
-  expect(scopedMascot.css).toContain("@keyframes ok-blob-blink");
+  const scopedInput = await postcss([okScopePlugin()]).process(read(inputCss), { from: inputCss });
+  for (const sheet of [scopedMascot, scopedInput]) {
+    expect(sheet.css).not.toMatch(/@(?:-webkit-)?keyframes|\b(?:animation|transition)(?:-[a-z-]+)?\s*:/u);
+  }
+  expect(scopedInput.css).toContain("outline: var(--focus-width) solid var(--focus)");
   expect(scopedMascot.css).toContain("prefers-reduced-motion: reduce");
   // Same basename elsewhere must not acquire vendor scope nor host font changes.
   const decoy = await postcss([okScopePlugin()]).process(mascot, {
