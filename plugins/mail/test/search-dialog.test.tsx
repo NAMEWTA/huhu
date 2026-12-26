@@ -440,3 +440,38 @@ test("邮件正文仅保留安全表格语义和文字方向，短引文直接�
   expect(quotes[1]?.closest("[hidden]")).not.toBeNull();
   expect(body.text).toContain("回复历史");
 });
+
+test("正文按视口实际溢出提供展开按钮，缩放回读且展开后仍能收起", async () => {
+  installReaderGeometry();
+  let measure: () => void = () => {};
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        measure = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  fixture.engine.call.mockResolvedValue(body("随视口排版的正文"));
+  await act(async () => root.render(<ReaderFixture active />));
+  const viewport = host.querySelector<HTMLElement>(".hu-mail-body-viewport")!;
+  const toggle = () => host.querySelector<HTMLButtonElement>(`button[aria-controls="${viewport.id}"]`);
+  let available = 480;
+  Object.defineProperties(viewport, {
+    clientHeight: { get: () => available },
+    scrollHeight: { value: 455 },
+  });
+  await act(() => measure());
+  expect(toggle()).toBeNull();
+  available = 320;
+  await act(() => measure());
+  expect(toggle()?.textContent).toBe("展开全文");
+  await act(() => toggle()!.click());
+  available = 480;
+  expect(toggle()?.textContent).toBe("收起正文");
+  await act(() => toggle()!.click());
+  expect(toggle()).toBeNull();
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+});
