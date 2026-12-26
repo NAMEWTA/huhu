@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { RichEditorPort } from "@huhu/editor/rich";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NoteDocument, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
 import { TextFileView } from "../src/ui/viewers/TextFileView.js";
@@ -21,9 +20,21 @@ vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
       if (!bridge) return;
       onPort({
         readOnly,
+        focus: vi.fn(),
+        getSelection: () => null,
+        getSourceSelection: () => null,
+        execute: () => false,
+        canExecute: () => false,
+        reveal: vi.fn(),
+        gotoLine: vi.fn(),
+        getOutline: () => [],
+        getDraft: () => bridge?.pending ?? value,
+        undo: vi.fn(),
+        redo: vi.fn(),
         canUndo: () => false,
         canRedo: () => false,
         isComposing: () => false,
+        onCompositionStarted: () => () => {},
         onCompositionSettled: () => () => {},
         flush: async () => {
           if (bridge?.pending) {
@@ -32,7 +43,7 @@ vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
             latest.current(text, () => false);
           }
         },
-      } as RichEditorPort);
+      });
       return () => onPort(null);
     }, [readOnly, onPort]);
     return (
@@ -338,10 +349,10 @@ test("撤权时同步收下富编辑桥内的末字，只保留撤权前原稿�
   ]);
 });
 
-test.each(["mdx", "markdown"])("%s 文本视图撤权时变只读，重试后按原版本恢复保存", async (ext) => {
+test.each(["mdx", "markdown", "txt", "json", "html"])("%s 文本视图撤权时变只读，重试后按原版本恢复保存", async (ext) => {
   props.path += "." + ext;
   autosave = ext === "markdown";
-  const show = () => <TextFileView path={props.path} language="text" />;
+  const show = () => <TextFileView path={props.path} language={ext === "json" ? "json" : "text"} />;
   const view = render(show());
   const editable = () => view.container.querySelector(".cm-content")?.getAttribute("contenteditable");
   await waitFor(() => expect(editable()).toBe("true"));

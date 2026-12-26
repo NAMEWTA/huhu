@@ -10,7 +10,7 @@ import {
 } from "../src/ui/documents/useDocumentSession.js";
 
 const vaultId = "synthetic-notes-stop";
-const path = "合成正文.md";
+let path: string;
 const session = () => documentSessions.get(vaultId, path)!;
 
 function Body() {
@@ -34,7 +34,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("同一连接明确停用知识库立即阻止旧授权写入，重启等待当前列表，其他插件刷新不挡保存", async () => {
+test.each([
+  ["md", "plugin.stateChanged"],
+  ["md", "resync"],
+  ["txt", "resync"],
+])("%s 的 %s 阻止旧授权写入，重启等待当前列表，其他插件刷新不挡保存", async (suffix, frame) => {
+  path = "合成正文." + suffix;
   let socket: WebSocket;
   vi.stubGlobal(
     "WebSocket",
@@ -47,6 +52,7 @@ test("同一连接明确停用知识库立即阻止旧授权写入，重启等�
   );
   const reads: ReturnType<typeof Promise.withResolvers<Response>>[] = [];
   const writes: unknown[] = [];
+  let metadataReads = 0;
   const ok = (data: unknown) => Response.json({ ok: true, data });
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     if (String(url).endsWith("/api/v1/capabilities?view=names")) {
@@ -55,7 +61,10 @@ test("同一连接明确停用知识库立即阻止旧授权写入，重启等�
       return read.promise;
     }
     const { capability, input } = JSON.parse(String(init.body)) as { capability: string; input: unknown };
-    if (capability === "vault.info") return ok({ id: vaultId, view: "metadata", readOnly: false });
+    if (capability === "vault.info") {
+      metadataReads++;
+      return ok({ id: vaultId, view: "metadata", readOnly: false });
+    }
     if (capability === "notes.read") return ok({ path, text: "原文", version: "v1" });
     if (capability === "notes.draft.get") return ok(null);
     if (capability === "notes.draft.save") return ok({ version: "d1" });
@@ -68,7 +77,12 @@ test("同一连接明确停用知识库立即阻止旧授权写入，重启等�
   let seq = 0;
   const change = async (id: string, state: string) => {
     await act(async () => {
-      const data = JSON.stringify({ seq: ++seq, type: "plugin.stateChanged", vaultId, payload: { id, state } });
+      // A filtered workbench rotates its authorization epoch instead of forwarding a Notes change.
+      const data = JSON.stringify(
+        id === "notes" && frame === "resync"
+          ? { seq: 0, type: "resync", epoch: "fixture-" + state }
+          : { seq: ++seq, type: "plugin.stateChanged", vaultId, payload: { id, state } },
+      );
       socket.onmessage?.(new MessageEvent("message", { data }));
     });
   };
@@ -90,6 +104,7 @@ test("同一连接明确停用知识库立即阻止旧授权写入，重启等�
   const detach = session().attachDrainer(() => pending.promise);
   const save = session().flush();
   await change("notes", "disabled");
+  if (frame === "resync") await waitFor(() => expect(metadataReads).toBeGreaterThan(1));
   await act(async () => {
     pending.resolve();
     expect(await save).toBe(false);
@@ -101,10 +116,11 @@ test("同一连接明确停用知识库立即阻止旧授权写入，重启等�
   expect(reads).toHaveLength(2);
   await change("notes", "active");
   await act(async () => {
-    reads[1]!.resolve(Response.json([]));
+    reads[1]!.resolve(Response.json([{ name: "notes.save" }]));
     expect(await session().flush()).toBe(false);
   });
   expect(writes).toEqual([]);
+  expect(screen.getByTestId("body").textContent).not.toBe("可编辑");
   expect(session().currentText()).toBe("待写原稿");
   await grant(2);
   await screen.findByText("可编辑");
