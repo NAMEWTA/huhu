@@ -48,3 +48,16 @@ test("原公共锁定与状态API共用唯一端点锁状态所有者，状态�
   expect(state).not.toContain("engine.call");
   expect(state).not.toContain('"safe.lock"');
 });
+
+test("保险箱业务布局不借用工作台外壳或通用行样式", () => {
+  for (const file of [
+    "EntryEditor.tsx",
+    "SafeAudit.tsx",
+    "SafeModule.tsx",
+    "SafeSettingsPage.tsx",
+    "PersonalWorkspace.tsx",
+  ]) {
+    expect(source(file)).not.toMatch(/className="[^"]*(?:\bshell-|\brow\b(?<!-row))/u);
+  }
+  expect(source("safe.css")).not.toContain(".shell-");
+});
