@@ -2,120 +2,17 @@
 import ctypes
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-PLAN_EXIT_OLD = "0d7b733c3dfa1a6b0a00dc76dab4e7265b17ecf8"
-PLAN_EXIT_PRODUCT = "fde01b815233bf517be79a45d6699637b2574464"
-PLAN_EXIT_FILE = "plugins/automations/test/motion-adoption.test.tsx"
-PLAN_EXIT_REF = "refs/heads/qa/workbench-delivery-a05-plan-exit-r2-20261225"
-
-
-def command_allowed(argv, env, cwd):
-    """Validate exactly the controller's one owned stage, before any child can start."""
-    try:
-        if (
-            (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
-             env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
-             env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
-            ("true", "push", PLAN_EXIT_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
-            or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
-            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
-            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
-        ):
-            return False
-        qa = Path(env["GITHUB_WORKSPACE"]).resolve()
-        parent = Path(env["RUNNER_TEMP"]).resolve()
-        owned = parent / ("huhu-a05-plan-exit-r2-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
-        product = owned / "product"
-        scratch = owned / "scratch"
-        public = owned / "public"
-        store_base = owned / "pnpm-store"
-        if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
-                   for p in (qa, owned, scratch, public, store_base)):
-            return False
-        if (
-            Path(env["HUHU_QA_REPORT_DIR"]) != owned
-            or Path(env["HUHU_QA_PRODUCT_DIR"]) != product
-            or Path(env["HUHU_QA_SCRATCH_DIR"]) != scratch
-            or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
-            or Path(env["npm_config_store_dir"]) != store_base
-        ):
-            return False
-        stage = env["HUHU_QA_STAGE"]
-        old, b = PLAN_EXIT_OLD, PLAN_EXIT_PRODUCT
-        store = "--store-dir=" + str(store_base)
-        stop = owned / (stage + ".stop")
-        supervisor = owned / (stage + "-supervisor.json")
-        case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
-        reporter_file = qa / ".github/scripts/workbench-plan-exit-report.mjs"
-        stages = {
-            "create-product": ("", b, qa, ["git", "worktree", "add", "--detach", str(product), b]),
-            "pnpm-version": (b, b, product, ["pnpm", "--version"]),
-            "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
-            "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
-            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
-            "switch-old": (b, old, product, ["git", "switch", "--detach", old]),
-            "switch-b": (old, b, product, ["git", "switch", "--detach", b]),
-        }
-        case_sha = {"old-plan-exit": old, "b-plan-exit": b}.get(stage)
-        if case_sha:
-            output = owned / (stage + ".json")
-            receipt = owned / (stage + "-vitest-receipt.json")
-            if (
-                env["HUHU_QA_CASE_STAGE"] != stage
-                or env["HUHU_QA_CASE_SHA"] != case_sha
-                or env["HUHU_QA_CASE_FILE"] != PLAN_EXIT_FILE
-                or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
-                or not reporter_file.is_file() or reporter_file.is_symlink()
-                or reporter_file.resolve() != reporter_file
-                or not (product / PLAN_EXIT_FILE).is_file()
-                or (product / PLAN_EXIT_FILE).resolve() != product / PLAN_EXIT_FILE
-                or any(p.exists() or p.is_symlink() for p in (output, receipt))
-                or len({output, receipt, supervisor, stop}) != 4
-            ):
-                return False
-            stages[stage] = (case_sha, case_sha, product, [
-                "pnpm", "exec", "vitest", "run", PLAN_EXIT_FILE,
-                "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
-                "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
-            ])
-        elif any(key in env for key in case_keys):
-            return False
-        if stage not in stages:
-            return False
-        before, after, expected_cwd, expected_argv = stages[stage]
-        if (
-            env["HUHU_QA_STAGE_BEFORE"] != before
-            or env["HUHU_QA_STAGE_AFTER"] != after
-            or Path(cwd) != expected_cwd
-            or argv != expected_argv
-            or (stage == "create-product" and (product.exists() or product.is_symlink()))
-            or (stage != "create-product" and
-                (not product.is_dir() or product.is_symlink() or product.resolve() != product))
-            or Path(env["HUHU_QA_STOP_FILE"]) != stop
-            or Path(env["HUHU_QA_SUPERVISOR_FILE"]) != supervisor
-            or any(p.exists() or p.is_symlink() for p in (stop, supervisor))
-        ):
-            return False
-        return True
-    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
-        return False
-
-
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a05-plan-exit-r2-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a15-disabled-palette-fix-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    argv = sys.argv[1:]
-    if not command_allowed(argv, os.environ, Path.cwd()):
-        print("exact owned stage rejected", file=sys.stderr, flush=True)
-        raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
     supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
@@ -246,7 +143,27 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    out = root / "palette-private.json"
+    driver = qa / ".github/scripts/workbench-a15-disabled-palette.mjs"
+    setup = {"pnpm-version":["pnpm","--version"],"pnpm-store":["pnpm","store","path",store],
+             "frozen-install":["pnpm","install","--frozen-lockfile",store],
+             "chromium":["pnpm","exec","playwright","install","chromium"]}
+    new = (Path.cwd() == qa and argv == ["git","worktree","add","--detach",product,"38fb1c345c992a14c21af01004625efceb208246"]
+           and supervisor_receipt == root / "create-product-supervisor.json")
+    configured = any(argv == args and supervisor_receipt == root / (name + "-supervisor.json") for name,args in setup.items())
+    matrix = (argv == ["node",str(driver),"--diagnose",str(out)] and supervisor_receipt == root / "real-palette-matrix-supervisor.json"
+              and not out.exists() and not out.is_symlink() and driver.is_file() and driver.resolve() == driver)
+    if not (new or (Path.cwd() == Path(product) and (configured or matrix))):
+        finish("setup-failed", 125, True)
+    child_env = os.environ.copy()
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
