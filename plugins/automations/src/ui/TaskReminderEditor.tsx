@@ -114,7 +114,7 @@ export function TaskReminderEditor({
   const engine = useEngine();
   const taskField = useId();
   const tasks = useCapability<{ id: string; title: string; status: string; readOnly: boolean }[]>("tasks.list");
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const settings = useWorkbenchTimeZone();
   const [taskId, setTaskId] = useState("");
   const schedule = useReminderSchedule(settings.zone);

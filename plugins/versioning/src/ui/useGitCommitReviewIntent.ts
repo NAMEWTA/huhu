@@ -86,7 +86,7 @@ export function useGitCommitReviewIntent(context: Context) {
       return;
     const cache = current.qc.getQueryCache();
     const key = queryKey(current.engine.vaultId, "git.status");
-    const vaultKey = queryKey(current.engine.vaultId, "vault.info");
+    const vaultKey = queryKey(current.engine.vaultId, "vault.info", { view: "metadata" });
     const syncKey = queryKey(current.engine.vaultId, "sync.status");
     const query = cache.find<GitStatus>({ queryKey: key, exact: true });
     const vault = cache.find({ queryKey: vaultKey, exact: true });

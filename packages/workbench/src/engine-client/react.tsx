@@ -385,6 +385,16 @@ function EngineSession({
   );
 }
 
+/** Workbench-only vault.info projection. Counts and version receipts require the full query. */
+export interface VaultMetadata {
+  view: "metadata";
+  id: string;
+  name: string;
+  readOnly: boolean;
+  indexing: boolean;
+  formatVersion: number;
+}
+
 export function useCapability<T>(capability: string, input: unknown = {}, options: { enabled?: boolean } = {}) {
   const client = useEngine();
   const active = useContext(ModuleReadsActive);

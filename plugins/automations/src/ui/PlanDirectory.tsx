@@ -109,7 +109,7 @@ export function PlanDirectory({
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
-  const vault = useCapability<{ readOnly: boolean; name: string }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean; name: string }>("vault.info", { view: "metadata" });
   const plugins = useCapability<PluginStatus[]>("plugins.list", {}, { enabled: active });
   function sourceTitle(plugin: string) {
     const name = planSourceName(plugin);

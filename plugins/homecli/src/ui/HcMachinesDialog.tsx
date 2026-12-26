@@ -59,7 +59,7 @@ export function HcMachinesDialog({
 }) {
   const engine = useEngine();
   const qc = useQueryClient();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const canChange = useHasCapability("homecli.machines.change");
   const restriction = !desktop
     ? "请在运行服务的桌面应用中管理机器。"

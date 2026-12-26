@@ -8,7 +8,7 @@ import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
 import type { ModuleProps } from "./contributions.js";
 import { usePlanSubmission } from "./usePlanSubmission.js";
-import { useCapability } from "./engine-client/react.js";
+import { type VaultMetadata, useCapability } from "./engine-client/react.js";
 import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
 import "./automation-plan-fields.css";
 
@@ -251,7 +251,7 @@ export function useAutomationPlanTargetName(plan: AutomationPlanDetail | null | 
     {},
     { enabled: target.kind === "homecli-observation" && target.id.startsWith("[") },
   );
-  const vault = useCapability<{ name: string }>("vault.info", {}, { enabled: target.kind === "vault" });
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" }, { enabled: target.kind === "vault" });
   const account = useCapability<{
     accounts: { accountId: string; definition: { settings: { label: string; email: string } } }[];
   }>("mail.accounts.list", {}, { enabled: target.kind === "mail-account" });

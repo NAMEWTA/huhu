@@ -76,7 +76,7 @@ export function OccurrenceDetail({
     { planId },
     { enabled: !!planId },
   );
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const granted = useHasCapability("automations.plans.recoverEffect");
   const reminderActions: readonly string[] = [
     DOMAIN_AUTOMATION_ACTIONS.reminder,

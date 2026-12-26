@@ -38,7 +38,7 @@ function TaskList({ initialFilter, onNavigate }: { initialFilter: Filter; onNavi
   // Share the exact cache entry reread by useTaskStatusChanges after a write or conflict.
   const tasks = useCapability<TaskDto[]>("tasks.list", { category: "all" });
   const settings = useCapability<Pick<Settings, "dateTime">>("settings.get");
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const capabilities = useDiscoveredCapabilities();
   const [filter, setFilter] = useState(initialFilter);
   const [mark, setMark] = useState<string | null>(null);

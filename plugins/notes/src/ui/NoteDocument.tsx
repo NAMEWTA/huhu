@@ -3,7 +3,7 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
-import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
+import { useWorkbenchTimeZone, createRequestId, host, type VaultMetadata, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
 import {
   Suspense,
@@ -86,7 +86,7 @@ export function NoteDocument(props: NoteDocumentProps) {
     };
   }>("settings.get", {});
   const ed = settings.data?.editor;
-  const vaultReadOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly === true;
+  const vaultReadOnly = useCapability<VaultMetadata>("vault.info", { view: "metadata" }).data?.readOnly === true;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
   const text: string | null = snap.loaded ? snap.text : null;

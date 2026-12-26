@@ -94,7 +94,7 @@ function TasksWorkbench({
   const { data, isLoading, error, refetch } = list;
   const reread = useCallback(() => void refetch(), [refetch]);
   useTaskDayRefresh(today, reread);
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", { view: "metadata" });
   const folderQuery = useCapability<TaskFolderTree>("tasks.folders.list");
   const tree = folderQuery.data;
   const folders = tree?.folders ?? EMPTY_FOLDERS;

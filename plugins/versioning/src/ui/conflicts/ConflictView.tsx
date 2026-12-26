@@ -20,7 +20,7 @@ export function ConflictView(props: { onBack: () => void }) {
 function ConflictSessionView({ onBack }: { onBack: () => void }) {
   const call = useCall();
   const activePane = useCrossfadePaneActive();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const status = useSyncStatus();
   const blocked = !status.ready || vault.isError || vault.data?.readOnly !== false;
   const fileProgressId = useId();

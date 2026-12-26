@@ -24,7 +24,7 @@ import {
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { ContributionRegistry, HomeWidgetContribution, ModuleProps } from "../contributions.js";
-import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
+import { type VaultMetadata, useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import { workbenchSourceName } from "../notifications/notice-source.js";
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
@@ -96,7 +96,7 @@ const HomeDashboard = memo(function HomeDashboard({ ui, registry, registerProtec
       return true;
     }
   });
-  const vault = useCapability<{ name: string }>("vault.info");
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" });
   const hasWorkspace = modules.some(({ id }) => id === "homecli");
   const plugins = useCapability<PluginStatus[]>("plugins.list");
   const previousPlugins = useRef(plugins.data);

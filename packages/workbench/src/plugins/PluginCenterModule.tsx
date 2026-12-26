@@ -3,7 +3,7 @@ import { Banner, Button, CrossfadeSwitch, EmptyState, PageHead, SlideDrawer, use
 import { House, List, PackageOpen, RefreshCw } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useModuleIcons, useSettingsPages, type ModuleProps } from "../contributions.js";
-import { useCapability, useEngine } from "../engine-client/react.js";
+import { type VaultMetadata, useCapability, useEngine } from "../engine-client/react.js";
 import { catalogReturn, pluginInspection } from "./capability-link.js";
 import { DiscoverPanel } from "./DiscoverPanel.js";
 import { PluginCenterDetail } from "./PluginCenterDetail.js";
@@ -28,7 +28,7 @@ export function PluginCenterModule(props: ModuleProps) {
   const preferences = useCapability<{ state: "ready" | "missing" | "unrecognized"; revision: number }>(
     "plugins.preferences.status",
   );
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" });
   if (
     [list.error, preferences.error, vault.error].some(
       (error) =>

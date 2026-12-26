@@ -46,6 +46,7 @@ vi.mock("@huhu/ui", async (importOriginal) => {
 
 let generation = 0;
 let subject: string;
+const metadataKey = (vaultId: string) => queryKey(vaultId, "vault.info", { view: "metadata" });
 function connect(draftScopeId = subject) {
   const endpoint: EngineEndpoint = {
     vaultId: "vault-a",
@@ -62,7 +63,7 @@ function connect(draftScopeId = subject) {
   queries.setQueryData(queryKey(endpoint.vaultId, "plugins.list"), [
     { id: "ledger", desiredEnabled: true, runtimeState: "active" },
   ]);
-  queries.setQueryData(queryKey(endpoint.vaultId, "vault.info"), { id: endpoint.vaultId, readOnly: false });
+  queries.setQueryData(metadataKey(endpoint.vaultId), { id: endpoint.vaultId, readOnly: false });
   return {
     vaultId: endpoint.vaultId,
     connectionGeneration,
@@ -640,6 +641,26 @@ test("原确认在途时连接替换，旧等待退出，新连接只能用原�
   expect(activeOwner.target()).toBeUndefined();
 });
 
+test("设置页完整统计查询回收不触发账本核权，独立元数据撤权仍立即取消", async () => {
+  await leaveRecords();
+  const full = queryKey(client.vaultId, "vault.info");
+  const metadata = metadataKey(client.vaultId);
+  client.call.mockClear();
+  await act(async () => {
+    client.queries.setQueryData(full, { id: client.vaultId, readOnly: false, counts: { files: 1, notes: 1 } });
+    client.queries.removeQueries({ queryKey: full, exact: true });
+  });
+  expect(client.call).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain("5 秒后删除");
+  await act(async () => {
+    client.queries.setQueryData(full, { id: client.vaultId, readOnly: false, counts: { files: 1, notes: 1 } });
+    client.queries.setQueryData(metadata, { id: client.vaultId, readOnly: true });
+  });
+  await advance(6000);
+  expect(activeOwner.target()).toBeUndefined();
+  expect(business()).toEqual([]);
+});
+
 // ws-workbench emits the same resync frame for either filtered source event.
 test.each(["knowledge.policyChanged", "notes plugin.stateChanged"])(
   "第 2 秒 %s 重同步，主动重验后仍在原第 5 秒提交一次",
@@ -647,7 +668,7 @@ test.each(["knowledge.policyChanged", "notes plugin.stateChanged"])(
     await leaveRecords();
     await advance(1999);
     await act(async () => {
-      const clearVault = () => client.queries.removeQueries({ queryKey: queryKey(client.vaultId, "vault.info") });
+      const clearVault = () => client.queries.removeQueries({ queryKey: metadataKey(client.vaultId), exact: true });
       if (source === "knowledge.policyChanged") clearVault();
       Socket.latest.sendEvent("resync", {});
       if (source !== "knowledge.policyChanged") clearVault();
@@ -834,7 +855,7 @@ test.each(["只读", "缺确认权限", "回执拒绝"])(
     const key = await loseConfirmation();
     const { queries, vaultId, catalog } = client;
     const plugins = queryKey(vaultId, "plugins.list");
-    const info = queryKey(vaultId, "vault.info");
+    const info = metadataKey(vaultId);
     const keys = [plugins, info, catalog];
     const values = keys.map((k) => queries.getQueryData(k));
     let release!: () => void;
@@ -910,7 +931,7 @@ test.each(["只读", "缺确认权限", "回执拒绝"])(
 
 test("重试到期时暂缺库信息，补回同值只用完原有次数", async () => {
   const key = await loseConfirmation();
-  const info = queryKey(client.vaultId, "vault.info");
+  const info = metadataKey(client.vaultId);
   const original = client.queries.getQueryData(info);
   await act(async () => client.queries.removeQueries({ queryKey: info }));
   await advance(3000);
@@ -991,7 +1012,7 @@ test.each(["预览变更", "确认删除"])("未决断连后不重挂流水页�
     client.queries.setQueryData(queryKey(client.vaultId, "plugins.list"), [
       { id: "ledger", desiredEnabled: true, runtimeState: "active" },
     ]);
-    client.queries.setQueryData(queryKey(client.vaultId, "vault.info"), { id: client.vaultId, readOnly: false });
+    client.queries.setQueryData(metadataKey(client.vaultId), { id: client.vaultId, readOnly: false });
     notifyLedgerConnection(client.endpoint, "connected");
   });
   await advance(1);

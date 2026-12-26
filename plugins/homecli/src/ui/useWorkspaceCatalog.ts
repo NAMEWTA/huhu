@@ -108,7 +108,7 @@ export function useWorkspaceCatalog(home: HomecliState) {
     if (remote?.id && remoteOnline) void targetView.refetch();
   }, [remote?.id, remoteOnline, machine?.name, hosts.data?.core?.id, targetView.refetch]);
   const toolSpace = remoteId ? (remote ?? null) : space;
-  const vault = useCapability<{ readOnly: boolean }>("vault.info", {});
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   useEffect(() => {
     if (requestedSession) {
       home.setRestoring(false);

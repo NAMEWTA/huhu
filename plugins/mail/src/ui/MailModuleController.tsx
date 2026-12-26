@@ -34,6 +34,8 @@ import { useMailLocation } from "./useMailLocation.js";
 import { useMailComposeActions } from "./useMailComposeActions.js";
 import { useMailViewModel } from "./useMailViewModel.js";
 
+const vaultView = { view: "metadata" } as const;
+
 function useMailModuleState() {
   const engine = useEngine();
   const query = useQueryClient();
@@ -43,7 +45,7 @@ function useMailModuleState() {
     cacheObservation.getSnapshot,
     cacheObservation.getSnapshot,
   );
-  const access = useCapability<{ readOnly: boolean }>("vault.info");
+  const access = useCapability<{ readOnly: boolean }>("vault.info", vaultView);
   const accounts = useCapability<{
     available: boolean;
     accounts: MailAccountRowData[];
@@ -259,7 +261,7 @@ export function useMailModuleController({
     async (request) => {
       const epoch = leaveEpoch.current;
       const permission = () =>
-        query.getQueryData<{ readOnly: boolean }>(queryKey(engine.vaultId, "vault.info"))?.readOnly;
+        query.getQueryData<{ readOnly: boolean }>(queryKey(engine.vaultId, "vault.info", vaultView))?.readOnly;
       const initialPermission = permission();
       if (request.signal.aborted || !(await drainPaneSaves()) || request.signal.aborted) return false;
       const guardedComposer = composerRef.current;
