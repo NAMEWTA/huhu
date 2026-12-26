@@ -4,6 +4,8 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -78,6 +80,127 @@ function fixture(t) {
   };
   return { ...options, root, write, options };
 }
+
+function previouslyPublished(t) {
+  const f = fixture(t);
+  for (const dir of [f.web, f.desktop, f.packedDesktop]) f.write(dir, "original", path.basename(dir));
+  return f;
+}
+
+function assertOriginal(dir, original = dir) {
+  assert.deepEqual(readdirSync(dir), ["original"]);
+  assert.equal(readFileSync(path.join(dir, "original"), "utf8"), path.basename(original));
+}
+
+// Inject Win32 status codes at the system-call boundary, retaining real filesystem moves elsewhere.
+function simulateWindows(f, fault) {
+  projectRendererAssets(f.options, {
+    platform: "win32",
+    rename(from, to) {
+      const code = fault(from, to);
+      if (code) return code;
+      renameSync(from, to);
+      return 0;
+    },
+  });
+}
+
+test("Windows temporarily locks both a live renderer and a staged publication", (t) => {
+  const f = previouslyPublished(t);
+  let backup = 0;
+  let publish = 0;
+  simulateWindows(f, (from, to) => {
+    if (from === f.web && ++backup === 1) return 32;
+    if (to === f.web && ++publish === 1) return 5;
+  });
+  assert.equal(backup, 2);
+  assert.equal(publish, 2);
+  assert.ok(loadRendererManifest(f.web, "web").files["assets/web.js"]);
+  assert.deepEqual(readdirSync(f.root).sort(), ["graph", "packed", "renderer", "web"]);
+});
+
+test("a permanent install error survives a temporarily locked Windows restore", (t) => {
+  const f = previouslyPublished(t);
+  let publish = 0;
+  let restore = 0;
+  assert.throws(
+    () =>
+      simulateWindows(f, (from, to) => {
+        if (to !== f.packedDesktop) return;
+        if (from.startsWith(to + ".stage-")) {
+          publish++;
+          return 87;
+        }
+        if (++restore === 1) return 5;
+      }),
+    { code: 87, dest: f.packedDesktop },
+  );
+  assert.equal(publish, 1);
+  assert.equal(restore, 2);
+  for (const dir of [f.web, f.desktop, f.packedDesktop]) assertOriginal(dir);
+  assert.deepEqual(readdirSync(f.root).sort(), ["graph", "packed", "renderer", "web"]);
+});
+
+test("a persistently locked Windows rollback retains both errors and the backup and restores earlier outputs", (t) => {
+  const f = previouslyPublished(t);
+  let backup;
+  let attempts = 0;
+  assert.throws(
+    () =>
+      simulateWindows(f, (from, to) => {
+        if (to !== f.packedDesktop) return;
+        if (from.startsWith(to + ".stage-")) return 87;
+        backup = from;
+        attempts++;
+        return 5;
+      }),
+    (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.equal(error.cause, error.errors[0]);
+      assert.deepEqual(
+        error.errors.map((e) => e.code),
+        [87, 5],
+      );
+      assert.equal(error.errors[1].path, backup);
+      assert.ok(error.message.includes(backup));
+      return true;
+    },
+  );
+  assert.ok(attempts > 1 && attempts <= 8);
+  assertOriginal(backup, f.packedDesktop);
+  assert.equal(existsSync(f.packedDesktop), false);
+  assertOriginal(f.web);
+  assertOriginal(f.desktop);
+  assert.ok(!readdirSync(f.root).some((file) => file.includes(".stage-")));
+});
+
+test("rollback leaves replacement directories alone, including an empty name claimed between retries", (t) => {
+  const f = previouslyPublished(t);
+  const backups = new Map();
+  let restore = 0;
+  assert.throws(
+    () =>
+      simulateWindows(f, (from, to) => {
+        if (to.startsWith(from + ".old-")) backups.set(from, to);
+        if (to !== f.packedDesktop) return;
+        if (from.startsWith(to + ".stage-")) {
+          renameSync(f.web, path.join(f.root, "displaced"));
+          f.write(f.web, "other", "new owner");
+          return 87;
+        }
+        if (++restore === 1) {
+          mkdirSync(to);
+          return 33;
+        }
+      }),
+    (error) => error instanceof AggregateError && error.cause.code === 87,
+  );
+  assert.equal(restore, 1);
+  assert.deepEqual(readdirSync(f.packedDesktop), []);
+  assert.equal(readFileSync(path.join(f.web, "other"), "utf8"), "new owner");
+  for (const dir of [f.web, f.packedDesktop]) assertOriginal(backups.get(dir), dir);
+  assertOriginal(f.desktop);
+});
 
 test("one emitted-graph fixture yields complete independent hosts, unique packaged bytes and no stale assets", (t) => {
   const f = fixture(t);
