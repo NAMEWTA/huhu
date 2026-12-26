@@ -6,6 +6,7 @@ import { ExposureStore, PluginManager } from "@huhu/kernel";
 import { Vault, VaultWatcher, VaultIndex } from "@huhu/vault";
 import { expect, test, vi, onTestFinished, afterEach } from "vitest";
 import { boot } from "../src/boot.js";
+import { runEngine } from "../src/run-engine.js";
 import * as skills from "../src/bundled-skills.js";
 
 afterEach(() => {
@@ -106,3 +107,38 @@ test("首建期间取消启动，关闭 SQLite 和监听器后可重开", async 
   });
   await released(root);
 });
+
+test("宿主在首建中结束 Engine，立即取消索引且不发布迟到的就绪状态", async () => {
+  const root = fixture();
+  for (let i = 0; i < 120; i++) writeFileSync(path.join(root, i + ".md"), "# 索引中止");
+  const host = new AbortController();
+  const ready = vi.fn();
+  const original = VaultIndex.prototype.build;
+  let cancelled = false;
+  vi.spyOn(VaultIndex.prototype, "build").mockImplementationOnce(function (this: VaultIndex, ...args) {
+    const building = original.apply(this, args);
+    host.abort();
+    cancelled = args[0]?.aborted === true;
+    return building;
+  });
+  await runEngine({ vaultPath: root, create: true, mode: "temporary", signal: host.signal, onReady: ready });
+  await released(root);
+  expect(ready).not.toHaveBeenCalled();
+  expect(cancelled).toBe(true);
+}, 30000);
+
+test("取消启动不能吞掉并发的真实索引错误", async () => {
+  const root = fixture();
+  const host = new AbortController();
+  const failure = new Error("index failed while stopping");
+  const ready = vi.fn();
+  vi.spyOn(VaultIndex.prototype, "build").mockImplementationOnce(async () => {
+    host.abort();
+    throw failure;
+  });
+  await expect(
+    runEngine({ vaultPath: root, create: true, mode: "temporary", signal: host.signal, onReady: ready }),
+  ).rejects.toBe(failure);
+  expect(ready).not.toHaveBeenCalled();
+  await released(root);
+}, 30000);
