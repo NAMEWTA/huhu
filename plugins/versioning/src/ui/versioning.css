@@ -145,29 +145,19 @@
     background: var(--danger-bg);
   }
   /* 由原型样式按“类名实际被哪个包使用”拆分而来；只使用 token（颜色见 themes.generated.css）。 */
-  .version-top {
+  .version-nav {
     display: flex;
+    flex-wrap: wrap;
+    min-inline-size: 0;
     align-items: center;
-    gap: 22px;
-    height: 56px;
-    flex-shrink: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 0 20px;
+    gap: var(--space-1);
   }
-  .version-title {
+  .version-contents {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: var(--fs-page);
-  }
-  .version-title strong {
-    font-weight: 600;
-  }
-  .version-top nav {
-    display: flex;
-    height: 100%;
-    align-items: center;
-    gap: 4px;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    min-inline-size: 0;
   }
   .version-sidebar {
     overflow-y: auto;
@@ -349,27 +339,12 @@
     min-height: 0;
   }
   @media (max-width: 1100px) {
-    .version-top {
-      gap: 10px;
-      padding: 0 14px;
-    }
     .version-sync-main,
     .version-sync-content {
       padding: 16px;
     }
   }
   @media (width < 820px) {
-    .version-top {
-      height: auto;
-      min-height: 65px;
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 9px 12px;
-    }
-    .version-top nav {
-      flex-wrap: wrap;
-      height: auto;
-    }
     .version-sync-main,
     .version-sync-content {
       padding: 12px;

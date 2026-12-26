@@ -3,6 +3,7 @@ import { StorageFileBrowser } from "./StorageFileBrowser.js";
 import { formatStorageSize, type ManagedFile } from "./storage-file-projection.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
+  useCrossfadePaneActive,
   SettingsGroup,
   SettingsRow,
   Badge,
@@ -14,7 +15,8 @@ import {
   Segmented,
 } from "@huhu/ui";
 import { CheckCircle2, Database, Download, Folder, PackageOpen, RefreshCw, ShieldCheck, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { takePackageTransferEntry } from "./transfer-navigation.js";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";
 import {
@@ -43,17 +45,6 @@ interface Exported {
 }
 type PackageRun = { operation: PackageTransferOperation; controller: AbortController };
 type StorageTab = "files" | "index" | "export" | "rules";
-const RULES: [string, string, string, string][] = [
-  ["文件", "笔记、档案、附件", "资料库内", "需保留"],
-  ["记录", "任务、收件项、自动化计划、运行结果、批注", "对应的资料库目录", "需保留"],
-  ["设置", "插件、访问权限、工作空间、远程主机", ".huhu/", "需保留"],
-  ["秘密", "保险箱条目值", ".huhu/safe/sealed/（密文）", "需保留，使用主密码解锁"],
-  ["恢复文件", "操作备份、草稿、运行和提醒记录", ".huhu/operations/ · drafts/ · automations/", "需保留"],
-  ["文件历史", "之前的文件版本", ".huhu/history/git/", "可在设置中清理"],
-  ["本机运行记录", "会话和运行日志", ".huhu/runtime/", "应用关闭后可删除，但会失去可恢复的会话"],
-  ["缓存", "缩略图、可重建数据", ".huhu/cache/", "是"],
-  ["界面状态", "打开的标签、面板宽度、选中项", ".huhu/ui/state.json", "是"],
-];
 interface Imported {
   vaultId: string;
   files: number;
@@ -83,6 +74,10 @@ export function StoragePage() {
   const files = useCapability<{ files: ManagedFile[]; truncated: boolean }>("vault.managedFiles", {});
   const c = t.settings.storage;
   const [tab, setTab] = useState<StorageTab>("files");
+  const active = useCrossfadePaneActive();
+  useLayoutEffect(() => {
+    if (active && takePackageTransferEntry(engine)) setTab("export");
+  }, [active, engine]);
   const [busy, setBusy] = useState<"reindex" | "export" | "import" | "clear" | null>(null);
   const reindexRun = useRef(0);
   const [cancelling, setCancelling] = useState(false);
@@ -482,11 +477,15 @@ export function StoragePage() {
                 ) : null}
                 {tab === "export" &&
                   (engine.endpoint.host.kind === "browser" ? (
-                    <BrowserPackages readOnly={info.data.readOnly} />
+                    <>
+                      <p className="hu-hint-text">{c.packageBoundary}</p>
+                      <BrowserPackages readOnly={info.data.readOnly} />
+                    </>
                   ) : (
                     <div className="hu-settings-stack">
                       <SettingsGroup title={c.exportTitle}>
                         <p>{c.exportNote}</p>
+                        <p className="hu-hint-text">{c.packageBoundary}</p>
                         <div className="shell-storage-export-grid">
                           <div>
                             <CheckCircle2 size={19} aria-hidden />
@@ -666,7 +665,7 @@ export function StoragePage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {RULES.map(([a, b, c2, d]) => (
+                        {c.rules.map(([a, b, c2, d]) => (
                           <tr key={a}>
                             <td>
                               <strong>{a}</strong>
