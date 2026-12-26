@@ -5,11 +5,14 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -525,6 +528,26 @@ describe("外部扩展（W16.2）", () => {
       expect(r.ok, id).toBe(false);
       expect(r.error?.code, id).toBe("INVALID_INPUT");
     }
+    const source = fixture("linked-assets", [], "export function activate() {}");
+    const valid = await call(e, "plugins.inspect", { source });
+    expect(valid.ok).toBe(true);
+    const external = tmp();
+    const asset = path.join(external, "sample.txt");
+    writeFileSync(asset, "合成内容");
+    const linked = path.join(source, "assets");
+    symlinkSync(external, linked, process.platform === "win32" ? "junction" : "dir");
+    try {
+      expect(lstatSync(linked).isSymbolicLink()).toBe(true);
+      expect(readFileSync(path.join(linked, "sample.txt"), "utf8")).toBe("合成内容");
+      const rejected = { ok: false, error: { code: "INVALID_INPUT" } };
+      expect(await call(e, "plugins.inspect", { source })).toMatchObject(rejected);
+      expect(await call(e, "plugins.install", { source, grants: [] })).toMatchObject(rejected);
+    } finally {
+      unlinkSync(linked);
+    }
+    expect(readFileSync(asset, "utf8")).toBe("合成内容");
+    expect(await call(e, "plugins.inspect", { source })).toEqual(valid);
+    expect(existsSync(path.join(vault, ".huhu/plugins/external.json"))).toBe(false);
     expect(existsSync(path.join(vault, ".huhu/plugins/external"))).toBe(false);
   });
 
