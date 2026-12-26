@@ -28,8 +28,17 @@ export function treeChange(event: Pick<HuhuEvent, "type" | "payload">): TreeChan
   return { type: "structure", paths: p.from ? [p.from, p.path] : [p.path] };
 }
 
-export function changedDirectories(paths: readonly string[]) {
-  if (!paths.length || paths.includes("")) return () => true;
-  const parents = new Set(paths.map((path) => path.slice(0, Math.max(0, path.lastIndexOf("/")))));
-  return (dir: string) => parents.has(dir) || paths.some((path) => dir === path || dir.startsWith(path + "/"));
+export function changedDirectories(paths: Iterable<string>) {
+  const changed = new Set(paths);
+  if (!changed.size || changed.has("")) return () => true;
+  const parents = new Set<string>();
+  for (const path of changed) parents.add(path.slice(0, Math.max(0, path.lastIndexOf("/"))));
+  return (dir: string) => {
+    if (parents.has(dir) || changed.has(dir)) return true;
+    // Only a changed ancestor invalidates its subtree, not a sibling with the same prefix.
+    for (let slash = dir.indexOf("/"); slash >= 0; slash = dir.indexOf("/", slash + 1)) {
+      if (changed.has(dir.slice(0, slash))) return true;
+    }
+    return false;
+  };
 }

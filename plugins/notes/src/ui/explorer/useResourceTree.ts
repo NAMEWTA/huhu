@@ -21,7 +21,8 @@ import {
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
-import { changedDirectories, treeChange } from "./tree-events.js";
+import { treeChange } from "./tree-events.js";
+import { useDirectoryRefresh } from "./useDirectoryRefresh.js";
 import { r } from "./i18n.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
@@ -118,7 +119,6 @@ export function useResourceTree(
     pathView.current = { visible: p.visibleFilePaths, version: prefs?.version, readFailed, showHidden };
   }
   const [managing, setManaging] = useState(false);
-  const [token, setToken] = useState(0);
   const [loaded, setLoaded] = useState(() => new Map<string, ListedDirState>());
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
@@ -168,11 +168,6 @@ export function useResourceTree(
   const cb = useRef(p);
   cb.current = p;
 
-  useEffect(() => {
-    setLoaded(new Map());
-    setToken((t) => t + 1);
-  }, [prefs?.version, showHidden]);
-
   const deps = useMemo(
     () =>
       createFilesDeps({
@@ -191,6 +186,8 @@ export function useResourceTree(
     [engine, generation, suspended],
   );
 
+  const { token, invalidate, ...controls } = useDirectoryRefresh(deps, prefs?.version, showHidden, setLoaded);
+
   useEngineEvents((event) => {
     const change = treeChange(event);
     if (!change) return;
@@ -206,13 +203,7 @@ export function useResourceTree(
       if (change.suspended !== undefined) setSuspended(change.suspended);
       return;
     }
-    const affected = changedDirectories(change.paths);
-    setLoaded((previous) => {
-      const next = new Map(previous);
-      for (const dir of next.keys()) if (affected(dir)) next.delete(dir);
-      return next;
-    });
-    deps.invalidateDirectories(affected);
+    invalidate(change.paths);
   });
 
   const native = host();
@@ -478,7 +469,7 @@ export function useResourceTree(
     deps,
     hiddenRef,
     showRef,
-    setToken,
+    ...controls,
     locale,
     showHidden,
     setShowHidden,
