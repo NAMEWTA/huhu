@@ -1,0 +1,207 @@
+{
+  "actualPureFunction": true,
+  "commands": {
+    "create-product": [
+      "git",
+      "worktree",
+      "add",
+      "--detach",
+      "/synthetic/run/product",
+      "061368e6183738c78df86cd93b538c768e399dfc"
+    ],
+    "fourth-new-74": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "plugins/versioning/test/auto-sync.test.ts",
+      "plugins/versioning/test/periodic-sync.engine.test.ts",
+      "plugins/versioning/test/remote-auth.engine.test.ts",
+      "plugins/versioning/test/safe-sync.test.ts",
+      "plugins/versioning/test/sync-ownership.test.ts",
+      "plugins/versioning/test/sync-scope-preview.test.ts",
+      "plugins/versioning/test/sync-scope-receive-session.test.ts",
+      "plugins/versioning/test/sync-scope-restore-journal.test.ts",
+      "plugins/versioning/test/sync-scope-send.test.ts",
+      "plugins/versioning/test/sync-scope-snapshot.test.ts",
+      "plugins/versioning/test/sync.test.ts",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--reporter=/synthetic/qa/.github/scripts/workbench-sync-owner-reporter.mjs",
+      "--outputFile.json=/synthetic/run/fourth-new-74.json"
+    ],
+    "fourth-new-format": [
+      "pnpm",
+      "exec",
+      "oxfmt",
+      "plugins/versioning/src/engine/sync-merge-candidate.ts",
+      "plugins/versioning/src/engine/sync.ts"
+    ],
+    "fourth-new-lint": [
+      "pnpm",
+      "exec",
+      "oxlint",
+      "-c",
+      "oxlint.json",
+      "plugins/versioning/src/engine/sync-contract.ts",
+      "plugins/versioning/src/engine/sync-merge-candidate.ts",
+      "plugins/versioning/src/engine/sync-push-head.ts",
+      "plugins/versioning/src/engine/sync-transport.ts",
+      "plugins/versioning/src/engine/sync.ts",
+      "plugins/versioning/test/sync.test.ts"
+    ],
+    "fourth-old-34": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "plugins/versioning/test/sync.test.ts",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--reporter=/synthetic/qa/.github/scripts/workbench-sync-owner-reporter.mjs",
+      "--outputFile.json=/synthetic/run/fourth-old-34.json"
+    ],
+    "fourth-old-format": [
+      "pnpm",
+      "exec",
+      "oxfmt",
+      "plugins/versioning/test/sync.test.ts"
+    ],
+    "frozen-install": [
+      "pnpm",
+      "install",
+      "--frozen-lockfile",
+      "--store-dir=/synthetic/run/pnpm-store"
+    ],
+    "pnpm-store": [
+      "pnpm",
+      "store",
+      "path",
+      "--store-dir=/synthetic/run/pnpm-store"
+    ],
+    "pnpm-version": [
+      "pnpm",
+      "--version"
+    ],
+    "pre-js-contract": [
+      "node",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-controls.mjs"
+    ],
+    "pre-node-version": [
+      "node",
+      "--version"
+    ],
+    "pre-python-contract": [
+      "python3",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-python-controls.py"
+    ],
+    "pre-syntax-workbench-sync-owner-admission": [
+      "node",
+      "--check",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-admission.mjs"
+    ],
+    "pre-syntax-workbench-sync-owner-contract": [
+      "node",
+      "--check",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-contract.mjs"
+    ],
+    "pre-syntax-workbench-sync-owner-controls": [
+      "node",
+      "--check",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-controls.mjs"
+    ],
+    "pre-syntax-workbench-sync-owner-reporter": [
+      "node",
+      "--check",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-reporter.mjs"
+    ],
+    "pre-syntax-workbench-sync-owner-run": [
+      "node",
+      "--check",
+      "/synthetic/qa/.github/scripts/workbench-sync-owner-run.mjs"
+    ],
+    "third-new-72": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "plugins/versioning/test/auto-sync.test.ts",
+      "plugins/versioning/test/periodic-sync.engine.test.ts",
+      "plugins/versioning/test/remote-auth.engine.test.ts",
+      "plugins/versioning/test/safe-sync.test.ts",
+      "plugins/versioning/test/sync-ownership.test.ts",
+      "plugins/versioning/test/sync-scope-preview.test.ts",
+      "plugins/versioning/test/sync-scope-receive-session.test.ts",
+      "plugins/versioning/test/sync-scope-restore-journal.test.ts",
+      "plugins/versioning/test/sync-scope-send.test.ts",
+      "plugins/versioning/test/sync-scope-snapshot.test.ts",
+      "plugins/versioning/test/sync.test.ts",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--reporter=/synthetic/qa/.github/scripts/workbench-sync-owner-reporter.mjs",
+      "--outputFile.json=/synthetic/run/third-new-72.json"
+    ],
+    "third-new-format": [
+      "pnpm",
+      "exec",
+      "oxfmt",
+      "plugins/versioning/src/engine/sync-contract.ts",
+      "plugins/versioning/src/engine/sync-push-head.ts",
+      "plugins/versioning/src/engine/sync-transport.ts",
+      "plugins/versioning/src/engine/sync.ts"
+    ],
+    "third-new-lint": [
+      "pnpm",
+      "exec",
+      "oxlint",
+      "-c",
+      "oxlint.json",
+      "plugins/versioning/src/engine/sync-contract.ts",
+      "plugins/versioning/src/engine/sync-push-head.ts",
+      "plugins/versioning/src/engine/sync-transport.ts",
+      "plugins/versioning/src/engine/sync.ts",
+      "plugins/versioning/test/sync.test.ts"
+    ],
+    "third-old-32": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "plugins/versioning/test/sync.test.ts",
+      "--maxWorkers=1",
+      "--minWorkers=1",
+      "--reporter=default",
+      "--reporter=json",
+      "--reporter=/synthetic/qa/.github/scripts/workbench-sync-owner-reporter.mjs",
+      "--outputFile.json=/synthetic/run/third-old-32.json"
+    ],
+    "third-old-format": [
+      "pnpm",
+      "exec",
+      "oxfmt",
+      "plugins/versioning/test/sync.test.ts"
+    ],
+    "vitest-version": [
+      "pnpm",
+      "exec",
+      "vitest",
+      "--version"
+    ]
+  },
+  "guardSHA256": "8d0b67b09cb30cad8ef22efdebb9617528f94b1ba873622131aaab7d46080a85",
+  "negative": 284,
+  "noHostedMimic": true,
+  "noProcessLaunch": true,
+  "policySHA256": "bf0f7f14478549e022bd3979f9bbc45fcc3b01764a2681e866c8213bb737deb3",
+  "positive": 23,
+  "preGateNegative": 28,
+  "preGatePositive": 1,
+  "phaseIdentityClosurePositive": 1,
+  "previousPhaseIdentityClosureRed": 1
+}

@@ -410,7 +410,7 @@ function resourcePaths() {
   if (e.HUHU_QA_PRODUCT_DIR) {
     actual.push(["probe-product-worktree", e.HUHU_QA_PRODUCT_DIR]);
     add("probe-product-dependencies", e.HUHU_QA_PRODUCT_DIR, "node_modules");
-    for (const directory of ["apps/cli/dist","apps/desktop/out","apps/web/dist","test-results"]) add("probe-product:"+directory,e.HUHU_QA_PRODUCT_DIR,directory);
+    for (const directory of ["apps/cli/dist","apps/desktop/out","apps/web/dist","apps/web/out/renderer-graph","test-results"]) add("probe-product:"+directory,e.HUHU_QA_PRODUCT_DIR,directory);
     if (process.platform === "linux") actual.push(["native-ipc-temp", "/tmp"]);
   }
   if (e.HUHU_QA_SCRATCH_DIR) actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
@@ -550,7 +550,7 @@ export function platformResources() {
 /** Periodic check: re-resolve every role and match its preflight device/parent.
  * Windows full Get-Volume -FilePath mapping is done at each stage admission.
  * Sample the actual mapped native volume IDs in a single call during the stage. */
-export function samplePlatformResources(preflight, completeQualityMemory = false) {
+export function samplePlatformResources(preflight) {
   const win = process.platform === "win32";
   const baseline = new Map();
   for (const volume of preflight.volumes.observed)
@@ -559,7 +559,6 @@ export function samplePlatformResources(preflight, completeQualityMemory = false
   let native = null;
   let available;
   let oomCounters;
-  let qualityMemory;
   if (win) {
     native = windows(
       "$o=Get-CimInstance Win32_OperatingSystem;" +
@@ -591,13 +590,6 @@ export function samplePlatformResources(preflight, completeQualityMemory = false
       throw admissionError("runtime Linux memory hierarchy unverified");
     available = current.available;
     oomCounters = current.oomCounters;
-    if (completeQualityMemory) qualityMemory = {
-      effectiveBytes: String(current.available),
-      hostAvailableGiB: current.detail.hostAvailableGiB,
-      namespaceVerified: current.detail.namespace?.verified === true,
-      scope: current.detail.cgroupScope,
-      cgroups: current.detail.cgroups,
-    };
   }
   const checked = [];
   for (const [role, input] of resourcePaths()) {
@@ -634,7 +626,6 @@ export function samplePlatformResources(preflight, completeQualityMemory = false
       role,
       volume: saved.volume.volumeId,
       freeGiB: gib(usage.free),
-      ...(completeQualityMemory ? { freeBytes: String(usage.free) } : {}),
       usedPercent: Math.max(percent(usage.used), nativeUsed ? percent(nativeUsed) : 0),
       inode: inodeNA ? "N/A (NTFS)" : usage.inode ? percent(usage.inode) : "unverified",
       qualified,
@@ -646,122 +637,9 @@ export function samplePlatformResources(preflight, completeQualityMemory = false
     oomCounters,
     volumes: checked,
     diskQualified: checked.every((x) => x.qualified),
-    ...(completeQualityMemory ? { qualityMemory } : {}),
   };
 }
 
-export function qualityResourceDecision(sample) {
-  const memory=sample?.qualityMemory;
-  const floor=6n*GiB;
-  const digits=(v)=>typeof v==="string"&&/^\d+$/.test(v);
-  if(!memory||memory.namespaceVerified!==true||memory.scope!=="verified process membership through mounted hierarchy root"||
-    !digits(memory.effectiveBytes)||!Number.isFinite(memory.hostAvailableGiB)||!Array.isArray(memory.cgroups)||memory.cgroups.length===0)
-    return "unverified-complete-memory-chain";
-  if(BigInt(memory.effectiveBytes)<floor||memory.hostAvailableGiB<6||
-     !Number.isFinite(sample.availableGiB)||sample.availableGiB<6)return "memory-below-6GiB";
-  for(const row of memory.cgroups){
-    if(row?.status==="visible-root-no-limit-files"||row?.status==="memory-controller-not-enabled-by-visible-parent")continue;
-    if(row?.version!==2||!Number.isSafeInteger(row.depth)||!["memory.high","memory.max"].includes(row.name)||
-      !(row.limitGiB===null||Number.isFinite(row.limitGiB))||!(row.remainingGiB===null||Number.isFinite(row.remainingGiB))||
-      !Number.isFinite(row.usedGiB)||(row.limitGiB===null)!==(row.remainingGiB===null))
-      return "unverified-complete-memory-chain";
-    if(row.remainingGiB!==null&&row.remainingGiB<6)return "memory-below-6GiB";
-  }
-  if(!Array.isArray(sample.volumes)||sample.volumes.length===0||sample.volumes.some(v=>!digits(v.freeBytes)||
-     !Number.isFinite(v.usedPercent)||!Number.isFinite(v.inode)))return "unverified-volume";
-  if(sample.volumes.some(v=>BigInt(v.freeBytes)<floor))return "volume-below-6GiB";
-  if(sample.volumes.some(v=>v.usedPercent>85||v.inode>90)||!sample.diskQualified)return "volume-or-inode-hard-limit";
-  return null;
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  throw new Error("joint ordinary resource module is import-only; use the exact owned controller");
 }
-
-function admissionMain() {
-  const e = process.env;
-  const report = {
-    purpose: "admission-only / not CI acceptance",
-    snapshotOnly: true,
-    at: new Date().toISOString(),
-    commit: e.GITHUB_SHA ?? null,
-    runner: {
-      label: e.HUHU_ADMISSION_RUNNER_LABEL ?? null,
-      environment: e.RUNNER_ENVIRONMENT ?? null,
-      os: os.platform(),
-      arch: os.arch(),
-      release: os.release(),
-      reportedOS: e.RUNNER_OS ?? null,
-      reportedArch: e.RUNNER_ARCH ?? null,
-      imageOS: e.ImageOS ?? null,
-      imageVersion: e.ImageVersion ?? null,
-      node: process.version,
-    },
-    thresholds: { memoryGiB: 20, eachVolumeFreeGiB: 40, maximumUsedPercent: 85, maximumInodePercent: 90 },
-    failures: [],
-  };
-  const expected = { "ubuntu-22.04": "linux", "macos-15": "darwin", "windows-2022": "win32" };
-  const runnerOS = { linux: "Linux", darwin: "macOS", win32: "Windows" };
-  if (
-    e.GITHUB_ACTIONS !== "true" ||
-    e.GITHUB_EVENT_NAME !== "push" ||
-    e.GITHUB_REF !== "refs/heads/qa/workbench-delivery-w12-admission" ||
-    e.RUNNER_ENVIRONMENT !== "github-hosted" ||
-    expected[e.HUHU_ADMISSION_RUNNER_LABEL] !== process.platform ||
-    runnerOS[process.platform] !== e.RUNNER_OS ||
-    e.RUNNER_ARCH?.toLowerCase() !== process.arch ||
-    !e.ImageOS ||
-    !e.ImageVersion ||
-    !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "")
-  )
-    report.failures.push("unverified hosted admission job/image/architecture");
-  if (!report.failures.length) {
-    try {
-      if (
-        fs.realpathSync.native(e.GITHUB_WORKSPACE) !== fs.realpathSync.native(process.cwd()) ||
-        command("git", ["rev-parse", "--verify", "HEAD"]) !== e.GITHUB_SHA
-      )
-        throw admissionError("unexpected admission checkout");
-    } catch (error) {
-      report.failures.push(reason(error));
-    }
-  }
-  if (!report.failures.length) {
-    try {
-      const observed = memory();
-      const qualified =
-        observed.total > 0n &&
-        observed.available !== null &&
-        observed.available <= observed.total &&
-        observed.available >= 20n * GiB;
-      report.memory = {
-        ...observed.detail,
-        totalGiB: gib(observed.total),
-        availableGiB: observed.available === null ? null : gib(observed.available),
-        qualified,
-      };
-      if (!qualified) report.failures.push("physical/cgroup memory floor not established");
-    } catch (error) {
-      report.memory = { qualified: false, status: "unverified", reason: reason(error) };
-      report.failures.push("physical memory or complete cgroup hierarchy cannot be verified");
-    }
-    // Even on a memory failure, measure disk independently for recovery evidence.
-    try {
-      report.volumes = volumes();
-      if (
-        report.volumes.unverified.length ||
-        !report.volumes.observed.length ||
-        report.volumes.observed.some((volume) => !volume.qualified)
-      )
-        report.failures.push("one or more relevant volume floors not established");
-    } catch (error) {
-      report.volumes = { qualified: false, status: "unverified", reason: reason(error) };
-      report.failures.push("one or more relevant write volumes cannot be verified");
-    }
-  } else {
-    report.memory = { qualified: false, status: "not run: admission context or checkout unverified" };
-    report.volumes = { qualified: false, status: "not run: admission context or checkout unverified" };
-  }
-  report.qualified = report.failures.length === 0;
-  console.log(JSON.stringify(report, null, 2));
-  // No later job runs heavy work. Future authorization/reserve calculations,
-  // resource rechecks and hard stops are independent of this snapshot.
-  process.exitCode = report.qualified ? 0 : 1;
-}
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) admissionMain();
