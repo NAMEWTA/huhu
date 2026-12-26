@@ -10,12 +10,12 @@
 
 | 实图 | 原始 PNG 的 SHA-256 |
 | --- | --- |
-| [07:15 上午，静止](13-time-arc/B2-07-15-web-morning-idle.png) | df44950a40f09373035c2df8e06aa9f7205c246dcc33092a3fa93acae366ebaf |
-| [13:30 下午，正在拖动](13-time-arc/B2-13-30-web-day-drag.png) | 3aaba9066b949ba1c586220d12b3ddfbb1af846786d4a1929930d53067b95714 |
-| [18:00 傍晚，关闭吸附点轴取值后恢复吸附](13-time-arc/B2-18-00-web-evening-idle.png) | ce7a43b7abb195e0a6226de8313c9ac697d71a26fd28ac197a17bb430e38de22 |
-| [19:00 夜间，弧上为月牙](13-time-arc/B2-19-00-web-night-idle.png) | 0a29e221357724ecf70b7226558b352b140ae667deee22a22ec6d9c76ee1ffbe |
-| [12:00 强制颜色与降动效，原生滑尺获得焦点](13-time-arc/B13-web-native-slider-forced-colors-reduced.png) | f600a00015b11f7d05a69ad53397fc66258b055152fbfed49825a955f29f6f3d |
-| [19:03 桌面保存后重新打开](13-time-arc/B13-desktop-19-03-reopen.png) | 39f5aaea232bebbab659710a168db30d95f50daa8ac198564cc085b6b7f4d143 |
+| [07:15 上午，静止](../source/13-time-arc/B2-07-15-web-morning-idle.png) | df44950a40f09373035c2df8e06aa9f7205c246dcc33092a3fa93acae366ebaf |
+| [13:30 下午，正在拖动](../source/13-time-arc/B2-13-30-web-day-drag.png) | 3aaba9066b949ba1c586220d12b3ddfbb1af846786d4a1929930d53067b95714 |
+| [18:00 傍晚，关闭吸附点轴取值后恢复吸附](../source/13-time-arc/B2-18-00-web-evening-idle.png) | ce7a43b7abb195e0a6226de8313c9ac697d71a26fd28ac197a17bb430e38de22 |
+| [19:00 夜间，弧上为月牙](../source/13-time-arc/B2-19-00-web-night-idle.png) | 0a29e221357724ecf70b7226558b352b140ae667deee22a22ec6d9c76ee1ffbe |
+| [12:00 强制颜色与降动效，原生滑尺获得焦点](../source/13-time-arc/B13-web-native-slider-forced-colors-reduced.png) | f600a00015b11f7d05a69ad53397fc66258b055152fbfed49825a955f29f6f3d |
+| [19:03 桌面保存后重新打开](../source/13-time-arc/B13-desktop-19-03-reopen.png) | 39f5aaea232bebbab659710a168db30d95f50daa8ac198564cc085b6b7f4d143 |
 
 ## 对象、范围与结论（历史冻结，不是最终交付）
 - 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
