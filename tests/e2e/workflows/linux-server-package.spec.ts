@@ -165,12 +165,16 @@ test("干净服务包首登与重启", async () => {
     expect(cli("--skill").status).toBe(0);
     for (const file of ["lib/huhu-agent-pty", "lib/protected-launch-helper.cjs", "licenses/agent-pty"])
       expect(existsSync(path.join(prefix, file))).toBe(false);
-    expect(cli("serve", "--vault", vault, "--listen", "127.0.0.1:0").status).toBe(1);
-    expect(cli("host", "init-credentials").status).toBe(0);
-    expect(statSync(path.join(state, "credential-root.key")).mode & 0o777).toBe(0o600);
-    expect(cli("host", "init-credentials").status).toBe(1);
+    const invalidState = path.join(vault, "runtime");
+    const invalid = cli("serve", "--vault", vault, "--listen", "127.0.0.1:0", "--state-dir", invalidState);
+    expect(invalid.status).toBe(1);
+    expect(invalid.stderr).toContain("Vault 外");
+    expect(existsSync(invalidState)).toBe(false);
+    expect(existsSync(path.join(vault, ".huhu"))).toBe(false);
+    expect(existsSync(state)).toBe(false);
 
     host = await start(executable, env, vault, ["--listen", "127.0.0.1:0"]);
+    expect(statSync(state).mode & 0o777).toBe(0o700);
     expect(Object.keys(host.ready).sort()).toEqual(["addresses", "pid", "type", "vaultId"]);
     expect(host.ready.pid).toBe(host.pid);
     expect(realpathSync(`/proc/${host.ready.pid}/exe`)).toBe(realpathSync(path.join(prefix, "bin/node")));
@@ -513,8 +517,7 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     ])
       mkdirSync(dir, { mode: 0o700 });
     expect(spawnSync("tar", ["-xzf", archive, "-C", scratch]).status).toBe(0);
-    expect(spawnSync(executable, ["host", "init-credentials"], { env, cwd: env.HOME, timeout: 20_000 }).status).toBe(0);
-    expect(statSync(path.join(env.HUHU_STATE_DIR, "credential-root.key")).mode & 0o777).toBe(0o600);
+    expect(existsSync(env.HUHU_STATE_DIR)).toBe(false);
     responses = await startCodexResponsesFixture({
       step: async () => {
         await release.promise;
@@ -523,6 +526,7 @@ test("旅程 3 发行服务同一 Web Key 派遣重启对账与公开 MCP 授权
     });
     writeFileSync(path.join(env.HUHU_CODEX_DISPATCH_HOME, "config.toml"), responses.config, { mode: 0o600 });
     host = await start(executable, env, vault, ["--listen", "127.0.0.1:0"]);
+    expect(statSync(env.HUHU_STATE_DIR).mode & 0o777).toBe(0o700);
     const { control } = packageControl(vault);
     const web = await control.create({ purpose: "web", name: "派遣浏览器" });
     const tool = await control.create({ purpose: "tool", name: "授权扫描" });

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
@@ -206,7 +206,6 @@ test("Compose 服务包启动、SIGTERM 与同 Vault 重启", async () => {
     compose(["build"], 0, 8 * 60_000);
     removable = false;
     try {
-      compose(["run", "--rm", "-T", "huhu", "host", "init-credentials"]);
       compose(["up", "-d", "--no-build"]);
       const id = compose(["ps", "--all", "-q", "huhu"]);
       const inspect = (field: string) => run("docker", ["inspect", "-f", field, id], env);
@@ -254,7 +253,7 @@ test("systemd 用户服务包启动、SIGTERM 与同 Vault 重启", async () => 
     mkdirSync(opt, { recursive: true });
     symlinkSync(prefix, path.join(opt, "huhu"));
     mkdirSync(vault, { mode: 0o700 });
-    run(bin, ["host", "init-credentials"], env);
+    expect(existsSync(state)).toBe(false);
     const readyLog = path.join(scratch, "ready.log");
     const source = readFileSync(path.join(prefix, "deploy/huhu.service"), "utf8");
     const config = source
@@ -275,6 +274,7 @@ test("systemd 用户服务包启动、SIGTERM 与同 Vault 重启", async () => 
       for (const count of [1, 2]) {
         ctl("start", unit);
         const ready = await readReady(() => (existsSync(readyLog) ? readFileSync(readyLog, "utf8") : ""), count);
+        expect(statSync(state).mode & 0o777).toBe(0o700);
         expect(Number(ctl("show", "-p", "MainPID", "--value", unit))).toBe(ready.pid);
         const base = ready.addresses[0]!;
         expect(new URL(base).hostname).toBe("127.0.0.1");

@@ -5,7 +5,6 @@ import {
   type PublicHostConfig,
   type PublicHostStatus,
 } from "@huhu/contracts";
-import { initializeServerCredentials } from "@huhu/engine/server-credentials";
 import { Command, Option } from "commander";
 import { connectHostControl } from "../connect.js";
 
@@ -73,7 +72,7 @@ export function registerHostCommands(
       .requiredOption("--vault <path>", "Vault 目录")
       .option("--listen <address>", "IPv4:端口 或 [IPv6]:端口")
       .option("--public-origin <origin>", "部署使用的公开根 Origin")
-      .option("--state-dir <dir>", "Vault 外的私有服务状态目录")
+      .option("--state-dir <dir>", "Vault 外的服务状态绝对路径，首次启动自动创建")
       .action(async (options: { vault: string; listen?: string; publicOrigin?: string; stateDir?: string }) => {
         try {
           const config = hostConfigFromOptions(null, options);
@@ -113,19 +112,6 @@ export function registerHostCommands(
   }
 
   const host = program.command("host").description("管理本机 Host");
-  host
-    .command("init-credentials")
-    .description("为无桌面服务创建私有模块凭据根文件")
-    .option("--state-dir <dir>", "位于 Vault 外的私有状态绝对路径")
-    .action((options: { stateDir?: string }) => {
-      try {
-        initializeServerCredentials(options.stateDir);
-        io.out("服务凭据根文件已创建，请将其与私有状态目录一起备份。");
-      } catch (error) {
-        io.err(error instanceof Error ? error.message : String(error));
-        fail(1);
-      }
-    });
   outputOptions(host.command("status").description("查看公开 Host 的实际监听状态")).action((options: HostOptions) =>
     execute(options, async (client) => hostResult(await client.status())),
   );

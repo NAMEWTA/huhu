@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -81,10 +81,11 @@ async function fixture(directory: string) {
     HUHU_STATE_DIR: path.join(directory, "state"),
     HUHU_WEB_ASSETS_DIR: path.join(project, "apps/web/dist"),
   };
-  expect((await runCli(env, ["host", "init-credentials"])).code).toBe(0);
+  expect(existsSync(env.HUHU_STATE_DIR)).toBe(false);
   const service = await startResident(vault, env);
   const local = async (...args: string[]) => json(await runCli(env, [...args, "--vault", vault, "--json"]));
   try {
+    expect(statSync(env.HUHU_STATE_DIR).mode & 0o777).toBe(0o700);
     const status = PublicHostStatusSchema.parse(await local("host", "status"));
     if (status.state !== "running") throw new Error("本机控制端没有看到已启动的公开监听");
     const origin = status.addresses[0]!.url;

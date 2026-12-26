@@ -63,7 +63,6 @@ test("发行包 Nginx HTTPS 根路径、WSS 和授权流式下载", async () => 
     mkdirSync(vault, { mode: 0o700 });
     mkdirSync(share, { mode: 0o700 });
     writeFileSync(path.join(vault, "proxy-sample.md"), randomBytes(256 * 1024).toString("hex"));
-    cli("host", "init-credentials");
     const { port } = await listenHttp(reserved, "127.0.0.1", 0);
     const origin = `https://127.0.0.1:${port}`;
     engine = spawn(bin, ["serve", "--vault", vault, "--listen", "127.0.0.1:0", "--public-origin", origin], {

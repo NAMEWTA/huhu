@@ -15,12 +15,13 @@ sha256sum -c server.sha256 &&
 huhu="$HOME/.local/opt/huhu/bin/huhu"
 vault="$HOME/HuhuVault"
 export HUHU_STATE_DIR="$HOME/.local/state/huhu"
-install -d -m 700 "$vault" "$HUHU_STATE_DIR"
-"$huhu" host init-credentials
+install -d -m 700 "$vault"
 "$huhu" serve --vault "$vault" --listen 127.0.0.1:8080
 ```
 
-首次初始化排他创建 32 字节根密钥。服务会在给定的空目录创建 Vault。`serve` 在前台持有写者锁，启动成功后打印 PID、Vault ID 和实际地址。保留该终端，在另一个同用户终端执行以下命令。网页访问密钥的明文及首登链接仅在创建时显示，打开链接即可登录。
+服务会在给定的空目录创建 Vault。模块凭据随打开的 Vault 保存，无需系统凭据服务。设备和运行状态保存在 Vault 外。`--state-dir` 优先于 `HUHU_STATE_DIR`，两者都未设置时使用 `$XDG_STATE_HOME/huhu` 或 `~/.local/state/huhu`。请使用绝对路径。服务首次启动会创建权限为 `0700` 的状态目录。已有目录须归服务用户所有，组和其他用户不能写入。
+
+`serve` 在前台持有写者锁，启动成功后打印 PID、Vault ID 和实际地址。保留该终端，在另一个同用户终端执行以下命令。网页访问密钥的明文及首登链接仅在创建时显示，打开链接即可登录。
 
 ```sh
 huhu="$HOME/.local/opt/huhu/bin/huhu"
@@ -51,7 +52,7 @@ unset HUHU_ACCESS_KEY
 
 ### systemd 用户服务
 
-上述前台命令已保存监听配置。在另一终端运行 `"$huhu" engine stop --vault "$vault"`，然后安装发行包中的 unit。缺根密钥、缺监听配置或第二个 writer 会让启动失败。要跨用户退出保持运行，可由系统管理员为服务用户启用 linger。
+上述前台命令已保存监听配置。在另一终端运行 `"$huhu" engine stop --vault "$vault"`，然后安装发行包中的 unit。缺监听配置或第二个 writer 会让启动失败。要跨用户退出保持运行，可由系统管理员为服务用户启用 linger。
 
 ```sh
 install -Dm644 "$HOME/.local/opt/huhu/deploy/huhu.service" "$HOME/.config/systemd/user/huhu.service"
@@ -61,11 +62,11 @@ systemctl --user status huhu.service
 journalctl --user -u huhu.service -n 40
 ```
 
-unit 使用 `~/HuhuVault` 和 `~/.local/state/huhu`。在自定义 unit 中保持安装目录、Vault、私有状态与初始化时一致。`systemctl --user stop huhu.service` 发送 SIGTERM，待进程退出后才更新程序或移动数据。
+unit 使用 `~/HuhuVault` 和 `~/.local/state/huhu`。在自定义 unit 中保持安装目录、Vault、状态目录与前台运行时一致。`systemctl --user stop huhu.service` 发送 SIGTERM，待进程退出后才更新程序或移动数据。
 
 ### Docker Compose
 
-在解压后的发行目录使用随附 Dockerfile，它直接携带该版本的二进制和 Web 资源。两个独立的宿主目录分别保存 Vault 与私有状态。下面的示例使用当前用户的 UID/GID。将二者置于镜像构建目录之外。Docker 内运行初始化的 **首次容器部署** 才执行 `host init-credentials`，已经有根密钥时沿用原件。
+在解压后的发行目录使用随附 Dockerfile，它直接携带该版本的二进制和 Web 资源。两个独立的宿主目录分别保存 Vault 与设备运行状态。下面的示例使用当前用户的 UID/GID。将二者置于镜像构建目录之外。容器启动前先创建这两个挂载目录，确保服务用户可以写入。
 
 ```sh
 cd "$HOME/.local/opt/huhu"
@@ -74,13 +75,12 @@ export HUHU_VAULT="$HOME/container-huhu/vault"
 export HUHU_STATE_DIR="$HOME/container-huhu/private"
 install -d -m 700 "$HUHU_VAULT" "$HUHU_STATE_DIR"
 docker compose -f deploy/compose.yaml build
-docker compose -f deploy/compose.yaml run --rm huhu host init-credentials
 docker compose -f deploy/compose.yaml up -d
 docker compose -f deploy/compose.yaml exec huhu /opt/huhu/bin/huhu host status --vault /vault
 docker compose -f deploy/compose.yaml exec huhu /opt/huhu/bin/huhu access create --vault /vault --purpose web --name browser
 ```
 
-默认将端口发布到宿主 `127.0.0.1:8080`。经代理时，用容器内的 `host configure --vault /vault --public-origin https://workbench.example.org` 指定外部地址。若直接发布到宿主 LAN IP，将 `HUHU_BIND_IP` 设为该 IP，同时把公开根地址设为 `http://<宿主LAN-IP>:8080`，以便匹配容器外的 Host。执行 `docker compose -f deploy/compose.yaml stop` 有序关闭。需要外部 secret 时，将已有根文件以只读方式挂入容器，通过 `HUHU_CREDENTIAL_KEY_FILE` 指向该文件，属主与服务 UID 相同、权限 0400 或 0600。 [Compose 服务配置](https://docs.docker.com/reference/compose-file/services/)
+默认将端口发布到宿主 `127.0.0.1:8080`。经代理时，用容器内的 `host configure --vault /vault --public-origin https://workbench.example.org` 指定外部地址。若直接发布到宿主 LAN IP，将 `HUHU_BIND_IP` 设为该 IP，同时把公开根地址设为 `http://<宿主LAN-IP>:8080`，以便匹配容器外的 Host。执行 `docker compose -f deploy/compose.yaml stop` 有序关闭。 [Compose 服务配置](https://docs.docker.com/reference/compose-file/services/)
 
 ### HTTPS、文件与邮箱授权
 
@@ -90,7 +90,7 @@ Google 或 Microsoft 的授权应用须精确登记 `https://workbench.example.o
 
 ### 备份、恢复与更新
 
-1. 通过 systemd、Compose 或前台 SIGTERM 停止 Engine，等同用户 `huhu engine status --vault "$vault"` 报告已停止。按宿主方式保存整个 Vault（含隐藏的 `.huhu`、访问 Key 哈希及绑定到本机的 Host 配置）、私有状态目录、根密钥和部署配置。单独备份另行挂载的根文件，并限制备份读取权限。停机文件备份能保存本机自动化数据库。工作台的 Vault 数据包和 Git 同步排除这份本机执行状态。
-2. 还原同一物理目录并保留属主、权限及私有状态，先重开一个有凭据的 Mail 或 SSH 条目。新物理目录拥有新的本机绑定，首次启动显式给出 `--listen` 和所需的 `--public-origin`，重新登录并核对模块凭据。绑定变化或根密钥遗失时，重新录入相应凭据。Safe 仍用原主密码解锁。
+1. 通过 systemd、Compose 或前台 SIGTERM 停止 Engine，等同用户 `huhu engine status --vault "$vault"` 报告已停止。按宿主方式保存整个 Vault（含隐藏的 `.huhu`、访问 Key 哈希及绑定到本机的 Host 配置）、状态目录和部署配置。完整 Vault 包含模块凭据密文及快照（`.huhu/module-credential-values/`）、密钥（`.huhu/module-credential-keys/`）和 SSH 凭据（`.huhu/ssh/credentials/`）。拿到完整副本的人可能使用其中的凭据。请限制同步范围和备份读取权限。停机文件备份能保存本机自动化数据库。工作台的 Vault 数据包和 Git 同步排除这份本机执行状态。
+2. 还原同一物理目录并保留属主、权限及私有状态，先重开一个有凭据的 Mail 或 SSH 条目。新物理目录拥有新的本机绑定，首次启动显式给出 `--listen` 和所需的 `--public-origin`，重新登录并核对模块凭据。完整复制 Vault 后，即使更换设备状态目录也可继续使用模块凭据。缺少对应密钥时须重新配置凭据。Safe 仍用原主密码解锁。
 3. 更新时，下载新版本和它自己的校验清单，核对 SHA-256、解压到新的版本目录。停机后更新 `~/.local/opt/huhu` 的符号链接，再启动同一 Vault、私有状态和 URL。容器部署在新发行目录重建镜像，并挂载相同两个宿主目录。
 4. 通过 `host status` 检查请求配置及实际地址，从该地址访问 `/healthz` 和 `/readyz`。`port-in-use` 表示端口被占用，`vault-mismatch` 需要重新确认绑定；`settings-unavailable` 应检查本机运行目录的属主和写权限。只读 Vault 或缺 Web 资源无法启动公开 Host。重启会结束旧浏览器会话，已保留的网页访问密钥可再次登录。

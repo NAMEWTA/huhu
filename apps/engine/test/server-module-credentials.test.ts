@@ -1,14 +1,19 @@
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
-import { createHash, randomUUID } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { cpSync, existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { CapabilityResultSchema } from "@huhu/contracts";
+import { ModuleCredentials } from "@huhu/kernel";
+import { Vault } from "@huhu/vault";
 import { assert, expect, test } from "vitest";
+import { z } from "zod";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { loopbackSmtp } from "../../../plugins/mail/test/fixtures/smtp.js";
 import type { ConnectionStatus } from "../../../plugins/ssh/src/shared/trust.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { boot, type RunningEngine } from "../src/boot.js";
+import { createModuleCredentialHost } from "../src/module-credential-host.js";
+import { ensureServerState } from "../src/server-state.js";
 import { serverCredentialFixture } from "./fixtures/server-credentials.js";
 
 type SafeStatus = { instanceId: string; generation: number; initialized: boolean; locked: boolean };
@@ -37,7 +42,7 @@ function fileDigest(file: string): string {
   }
 }
 
-function wrappedKeys(directory: string) {
+function vaultKeys(directory: string) {
   if (!existsSync(directory)) return [];
   return readdirSync(directory)
     .sort()
@@ -52,13 +57,13 @@ async function sshStatus(engine: RunningEngine, attemptId: string) {
 }
 
 test.skipIf(process.platform !== "linux")(
-  "Mail uses the supplied root and SSH uses its Vault passphrase after restart while Safe remains independent",
+  "Mail and SSH recover from the Vault with a fresh state directory while Safe remains independent",
   { timeout: 30_000 },
   async () => {
     const fixture = serverCredentialFixture();
     using _directory = fixture.directory;
-    const { state, vault: vaultPath, rootFile, protectedDirectory } = fixture;
-    const originalRoot = fileDigest(rootFile);
+    const { state, vault: vaultPath, keyDirectory } = fixture;
+    const newState = path.join(fixture.directory.path, "new-state");
     const mailPassword = randomUUID();
     const sshPassword = randomUUID();
     const safeMaster = randomUUID();
@@ -76,16 +81,14 @@ test.skipIf(process.platform !== "linux")(
     const stopFixtures: (() => Promise<void>)[] = [];
 
     async function start(create: boolean) {
-      const protection = fixture.provider();
       if (create) seedPluginPreferences(vaultPath, { safe: true, mail: true, ssh: true });
       live = await boot({
         vaultPath,
-        desktopUserData: state,
-        moduleCredentialProtection: protection,
+        moduleCredentialRoot: ensureServerState(vaultPath, create ? state : newState),
         create,
         taskDispatchExecutor: null,
       });
-      expect(live.moduleCredentialHost?.protection === protection).toBe(true);
+      expect(live.moduleCredentialHost).toBeDefined();
       return live;
     }
 
@@ -119,9 +122,8 @@ test.skipIf(process.platform !== "linux")(
           runtimeState: "active",
         });
       }
-      expect(statSync(rootFile).mode & 0o777).toBe(0o600);
       expect(statSync(state).mode & 0o777).toBe(0o700);
-      expect(wrappedKeys(protectedDirectory)).toEqual([]);
+      expect(vaultKeys(keyDirectory)).toEqual([]);
 
       await call(initial, "safe.setup", { password: safeMaster });
       const { instanceId, generation } = await call<SafeStatus>(initial, "safe.status");
@@ -133,7 +135,7 @@ test.skipIf(process.platform !== "linux")(
       });
       await call(initial, "safe.lock");
       expect(await call(initial, "safe.status")).toMatchObject({ initialized: true, locked: true });
-      expect(wrappedKeys(protectedDirectory)).toEqual([]);
+      expect(vaultKeys(keyDirectory)).toEqual([]);
 
       const setup = await call<{ setupId: string }>(initial, "mail.accounts.testConnection", {
         requestId: randomUUID(),
@@ -153,7 +155,7 @@ test.skipIf(process.platform !== "linux")(
         folders: ["INBOX"],
       });
       expect(imapAuthentications).toBeGreaterThan(0);
-      expect(wrappedKeys(protectedDirectory)).toHaveLength(1);
+      expect(vaultKeys(keyDirectory)).toHaveLength(1);
 
       const { hostId } = await call<{ hostId: string }>(initial, "ssh.hosts.configure", {
         name: "Loopback SSH",
@@ -184,10 +186,11 @@ test.skipIf(process.platform !== "linux")(
         .poll(() => sshStatus(initial, attemptId), { timeout: 5_000 })
         .toMatchObject({ state: "connected", hostId });
       expect(sshPasswordAttempts).toBeGreaterThan(0);
-      const keys = wrappedKeys(protectedDirectory);
+      const keys = vaultKeys(keyDirectory);
       expect(keys.map(({ mode }) => mode)).toEqual([0o600]);
-      expect(statSync(path.join(vaultPath, ".huhu/local/ssh/passphrase")).mode & 0o777).toBe(0o600);
-      expect(statSync(protectedDirectory).mode & 0o777).toBe(0o700);
+      const sshCredentials = path.join(vaultPath, ".huhu", "ssh", "credentials");
+      expect(readdirSync(sshCredentials).sort()).toEqual(["key.json", "unlock.json"]);
+      expect(statSync(keyDirectory).mode & 0o777).toBe(0o700);
 
       await initial.shutdown();
       live = undefined;
@@ -199,7 +202,9 @@ test.skipIf(process.platform !== "linux")(
       const beforeFetch = imap.fetchRequests.length;
       messages.push(message(43, "Arrived after shutdown"));
 
+      expect(existsSync(newState)).toBe(false);
       const restarted = await start(false);
+      expect(statSync(newState).mode & 0o777).toBe(0o700);
       expect(restarted.vault.id).toBe(vaultId);
       expect(restarted.moduleCredentialHost?.localVaultInstanceId).toBe(instance);
       expect(await call(restarted, "safe.status")).toMatchObject({ initialized: true, locked: true });
@@ -265,14 +270,97 @@ test.skipIf(process.platform !== "linux")(
         accountId: entry.accountIds[0],
       });
       expect(revealed.password === safeEntryPassword).toBe(true);
-      expect(wrappedKeys(protectedDirectory)).toEqual(keys);
-      expect(fileDigest(rootFile) === originalRoot).toBe(true);
+      expect(vaultKeys(keyDirectory)).toEqual(keys);
     } finally {
       try {
         await live?.shutdown();
       } finally {
         await Promise.all(stopFixtures.map((stop) => stop()));
       }
+    }
+  },
+);
+
+test.skipIf(process.platform !== "linux")(
+  "a full Vault copy preserves both credentials and revoking one leaves the other intact",
+  async () => {
+    const { directory, state, vault: vaultPath, keyDirectory } = serverCredentialFixture();
+    using _directory = directory;
+    const replica = path.join(directory.path, "replica");
+    const replicaState = path.join(directory.path, "replica-state");
+    const replicaKeys = path.join(replica, ".huhu", "module-credential-keys");
+    const target = { host: "fixture.invalid" };
+    const value = randomBytes(24).toString("base64url");
+    const otherValue = randomBytes(24).toString("base64url");
+    const openHost = (vault: Vault, location: string) => {
+      const host = createModuleCredentialHost(vault, ensureServerState(vault.root, location));
+      if (!host) throw new Error("Test module credential host was unavailable");
+      return host;
+    };
+    const makeOwner = (vault: Vault, host: ReturnType<typeof openHost>, pluginId: string) => {
+      return new ModuleCredentials({
+        ...host,
+        vault,
+        pluginId,
+        definition: z.strictObject({ host: z.string() }),
+        targets: ({ host }) => ({ password: host }),
+      });
+    };
+
+    let vault = await Vault.open(vaultPath, { create: true });
+    try {
+      const original = openHost(vault, state);
+      const first = makeOwner(vault, original, "test.first-module");
+      const saved = await first.save({
+        entityId: "endpoint",
+        expectedRevision: null,
+        definition: target,
+        actions: [{ purpose: "password", action: "replace", value }],
+      });
+      const originalEntries = readdirSync(keyDirectory);
+      expect(saved.authState.password).toBe("configured");
+      expect(originalEntries).toHaveLength(1);
+      const other = makeOwner(vault, original, "test.other-module");
+      await other.save({
+        entityId: "endpoint",
+        expectedRevision: null,
+        definition: target,
+        actions: [{ purpose: "password", action: "replace", value: otherValue }],
+      });
+      const otherEntry = readdirSync(keyDirectory).find((name) => !originalEntries.includes(name));
+      if (!otherEntry) throw new Error("Second module should have its own protected key");
+      const otherDigest = fileDigest(path.join(keyDirectory, otherEntry));
+
+      await vault.close();
+      cpSync(vaultPath, replica, { recursive: true });
+      vault = await Vault.open(replica);
+      const copied = openHost(vault, replicaState);
+      expect(copied.localVaultInstanceId).not.toBe(original.localVaultInstanceId);
+      const reopened = makeOwner(vault, copied, "test.first-module");
+      expect(await reopened.use("endpoint", ["password"], async (_, keys) => keys.get("password") === value)).toBe(
+        true,
+      );
+      const cleared = await reopened.save({
+        entityId: "endpoint",
+        expectedRevision: saved.revision,
+        definition: target,
+        actions: [{ purpose: "password", action: "clear" }],
+      });
+      expect(cleared.authState.password).toBe("unconfigured");
+      expect(readdirSync(replicaKeys)).toEqual([otherEntry]);
+      expect(readdirSync(keyDirectory)).toHaveLength(2);
+      expect(fileDigest(path.join(replicaKeys, otherEntry))).toBe(otherDigest);
+      const retained = makeOwner(vault, copied, "test.other-module");
+      const readOther = () =>
+        retained.use("endpoint", ["password"], async (_, keys) => keys.get("password") === otherValue);
+      expect(await readOther()).toBe(true);
+      unlinkSync(path.join(replicaKeys, otherEntry));
+      expect((await retained.list())[0]?.authState.password).toBe("needs-reconfiguration");
+      await expect(readOther()).rejects.toMatchObject({ code: "missing-key" });
+      expect(readdirSync(replicaKeys)).toEqual([]);
+      expect(fileDigest(path.join(keyDirectory, otherEntry))).toBe(otherDigest);
+    } finally {
+      await vault.close();
     }
   },
 );
