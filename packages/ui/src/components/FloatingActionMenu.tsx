@@ -12,6 +12,32 @@ interface FloatingActionMenuProps {
 
 const supportsPopover = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
 
+// Some hosts collapse a selection onto the newly focused control. Repair only
+// that collapse, never a selection changed by the editor's own blur handler.
+function focusControl(button: HTMLButtonElement | null | undefined, preventScroll = false) {
+  if (!button) return;
+  const selection = button.ownerDocument.getSelection();
+  const range =
+    selection &&
+    !selection.isCollapsed &&
+    selection.rangeCount === 1 &&
+    !button.closest(".hu-drop-actions")?.contains(selection.anchorNode)
+      ? selection.getRangeAt(0).cloneRange()
+      : null;
+  const reverse = range && selection?.anchorNode === range.endContainer && selection.anchorOffset === range.endOffset;
+  button.focus({ preventScroll });
+  if (
+    !range ||
+    range.collapsed ||
+    !range.commonAncestorContainer.isConnected ||
+    !selection?.isCollapsed ||
+    !button.contains(selection.anchorNode)
+  )
+    return;
+  if (reverse) selection.setBaseAndExtent(range.endContainer, range.endOffset, range.startContainer, range.startOffset);
+  else selection.setBaseAndExtent(range.startContainer, range.startOffset, range.endContainer, range.endOffset);
+}
+
 /** Keep the trigger and menu items stationary. Only the decorative layers travel. */
 export function FloatingActionMenu({
   items,
@@ -64,7 +90,7 @@ export function FloatingActionMenu({
     };
     panel.scrollTop = 0;
     position();
-    panel.querySelectorAll("button")[selection.current]?.focus();
+    focusControl(panel.querySelectorAll("button")[selection.current]);
     const dismiss = (event: Event) => {
       if (root.current?.contains(event.target as Node)) return;
       setOpen(false);
@@ -96,7 +122,7 @@ export function FloatingActionMenu({
 
   function close() {
     setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
+    focusControl(trigger.current, true);
   }
 
   return (
@@ -128,7 +154,7 @@ export function FloatingActionMenu({
           selection.current = last ? buttons.length - 1 : 0;
         else selection.current = (current + (last ? -1 : 1) + buttons.length) % buttons.length;
         if (!open) setOpen(true);
-        else buttons[selection.current]?.focus();
+        else focusControl(buttons[selection.current]);
       }}
     >
       <IconButton
@@ -160,8 +186,7 @@ export function FloatingActionMenu({
             variant="ghost"
             data-quick-action={id}
             onPointerMove={(event) => {
-              if (open && event.pointerType === "mouse" && !event.buttons)
-                event.currentTarget.focus({ preventScroll: true });
+              if (open && event.pointerType === "mouse" && !event.buttons) focusControl(event.currentTarget, true);
             }}
             onClick={() => {
               const button = trigger.current;
@@ -207,14 +232,12 @@ function flights(trigger: HTMLElement, panel: HTMLElement, entering: boolean) {
       item
         .querySelector(".hu-floating-action-shape")!
         .animate(keyframes(start), { duration: flight, delay, fill: entering ? "backwards" : "both", easing }),
-      item
-        .querySelector(".hu-floating-action-label")!
-        .animate(keyframes(labelStart), {
-          duration: flight * 0.35,
-          delay: delay + (entering ? flight * 0.65 : 0),
-          fill: entering ? "backwards" : "both",
-          easing,
-        }),
+      item.querySelector(".hu-floating-action-label")!.animate(keyframes(labelStart), {
+        duration: flight * 0.35,
+        delay: delay + (entering ? flight * 0.65 : 0),
+        fill: entering ? "backwards" : "both",
+        easing,
+      }),
     ];
   });
 }

@@ -64,6 +64,7 @@ test("快捷新建对称进出只用位移缩放及透明度，退出不接操�
     expect(group.hidden).toBe(false);
     expect(group.hasAttribute("inert")).toBe(true);
     expect(document.activeElement).toBe(trigger.current);
+    expect(selection.toString()).toBe("编辑选区");
     await act(() => action.click());
     expect(run).not.toHaveBeenCalled();
     for (const effect of [...enter, ...exit])
@@ -73,7 +74,10 @@ test("快捷新建对称进出只用位移缩放及透明度，退出不接操�
         );
       }
     expect(exit[0]?.frames.at(-1)?.transform).toBe(enter[0]?.frames[0]?.transform);
+    selection.setBaseAndExtent(editor.firstChild!, 3, editor.firstChild!, 1);
     await toggle();
+    expect(selection.anchorOffset).toBe(3);
+    expect(selection.focusOffset).toBe(1);
     expect(exit.every((effect) => effect.state === "cancelled")).toBe(true);
     expect(group.hasAttribute("inert")).toBe(false);
     await draw(true);
