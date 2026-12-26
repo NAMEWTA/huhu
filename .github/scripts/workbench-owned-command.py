@@ -10,32 +10,13 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-quality-r8-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-storage-native-r2-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    run = os.environ["GITHUB_RUN_ID"]
-    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
-    if not run.isdecimal() or not attempt.isdecimal() or os.environ.get("GITHUB_REPOSITORY","").lower() != "namewta/huhu":
-        raise SystemExit(125)
-    own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("huhu-a14-quality-r8-" + run + "-" + attempt)
-    product = own_dir / "product"
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
-    pin = "98bc36fafbd8b62e4455580cb49c134bbbed2232"
-    def git(where, *args):
-        return subprocess.check_output(["git", "-C", str(where), *args], text=True, timeout=15).strip()
-    if (Path.cwd().resolve(strict=True) != product or product.resolve(strict=True) != product or
-            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "7535dfdcc1f64ce8db0c9cb17ff88e7e8d494777" or
-            git(qa, "rev-parse", "HEAD") != os.environ["GITHUB_SHA"] or git(qa, "show", "-s", "--format=%P", "HEAD") != pin or
-            git(product, "rev-parse", "--path-format=absolute", "--git-common-dir") != str(qa / ".git")):
-        raise SystemExit(125)
-    for key in ("HUHU_QA_STOP_FILE","HUHU_QA_SUPERVISOR_FILE"):
-        if Path(os.environ[key]).parent != own_dir:
-            raise SystemExit(125)
-    command_env = os.environ.copy()
-    if sys.argv[1:] in (["build"], ["--filter", "@huhu/web", "run", "build"]):
-        command_env.pop("GITHUB_SHA", None)
+    if sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "Linux" or os.environ.get("RUNNER_ARCH") != "X64" or os.environ.get("HUHU_ADMISSION_RUNNER_LABEL") != "ubuntu-22.04" or os.environ.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu":
+        print("unexpected hosted storage OS/repository", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -50,12 +31,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        os.replace(temporary, receipt)
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
+        try:
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
+        finally:
+            temporary.unlink()
         raise SystemExit(code)
     stopping = False
 
@@ -159,7 +145,46 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL, env=command_env)
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path = qa / ".github/scripts/workbench-storage-scope.json"
+    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
+        finish("setup-failed", 125,True)
+    scope = json.loads(scope_path.read_text())
+    revision=scope.get("productSource")
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+        finish("setup-failed",125,True)
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    run_name = "huhu-a12-storage-native-r2-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed",125,True)
+    def unused(p):
+        return not p.exists() and not p.is_symlink()
+    command_stage=os.environ.get("HUHU_QA_COMMAND_STAGE")
+    wrapper=str(qa/".github/scripts/workbench-storage-report.mjs")
+    safe_test=False
+    for c in scope["cohorts"]:
+        stage="unit-"+c["key"];out=report_root/(stage+".json");receipt=report_root/(stage+"-vitest-receipt.json")
+        if command_stage==stage and argv==["node",wrapper,"--run",c["key"]] and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(x) for x in (out,receipt,supervisor_receipt)):
+            safe_test=True
+    create_product=(command_stage=="create-product" and Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
+    ordinary=[
+        ("pnpm-version",["pnpm","--version"]),
+        ("pnpm-store",["pnpm","store","path",store]),
+        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
+        ("vitest-version",["node",wrapper,"--version"]),
+    ]
+    safe_ordinary=any(command_stage==n and argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
+    safe=(os.environ.get("HUHU_QA_CASE_SHA")==revision and stop==report_root/(str(command_stage)+".stop") and unused(stop) and (create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test))))
+    if not safe:
+        finish("setup-failed", 125, True)
+    child_env = os.environ.copy()
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
