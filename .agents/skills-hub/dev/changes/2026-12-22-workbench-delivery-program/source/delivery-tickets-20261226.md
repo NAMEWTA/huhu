@@ -4,7 +4,7 @@
 
 | 票 | 原票勾选 | 本轮核对 |
 | --- | --- | --- |
-| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 2/4 | 在途。旧版 Windows 三档冷启有效 6/6，L3 首次隔离失败未开跑。L1 适用入口资产 5/5。待同机成对采样与热操作。 |
+| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 2/4 | 部分。81ed9dc1d Windows 三档冷启 6/6，L1 入口资产 5/5。热读、导入、编辑器、SFTP、检索和监听已记，长文保存与旧定位超时，20 次按键失败。待同口径成对复验。 |
 | [A02 桌面渲染器开启压缩与 Babel 编译精准过滤](../../2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md) | 4/4 | 已勾选，待按当前提交复核。 |
 | [A03 前置最小共享 UI 原语、清零过时 CSS 基线与迁出 git-history](../../2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md) | 3/3 | 已勾选，待按当前提交复核。 |
 | [A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查](../../2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md) | 4/4 | 已勾选，待按当前提交复核。 |
@@ -17,23 +17,23 @@
 | [A11 应用层内置插件统一登记契约、离线清单校验与 120 列格式基线](../../2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md) | 4/4 | 部分。内置清单 75/75，待全套合同和格式门禁。 |
 | [A12 受限检索可见语料 BM25 等价索引、读模型与安全边界缓存](../../2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md) | 0/4 | 部分。动态授权与检索 64/64，崩溃恢复及真实文件占用通过。L3 热查和监听不达标，同版矩阵待复验。 |
 | [A13 首连 WS 订阅先行去重、细粒度订阅与 4 槽安全保活 LRU](../../2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md) | 2/3 | 部分。四槽取消、Esc 和保存释放、两种双页退出已按原时限通过。待同版整组。 |
-| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 0/4 | 失败。d84f7b3a4 首页 CSS 179284，直达笔记 CSS 489802、JS gzip 1555126。bed9c957b 两种入口样式归属、两构建和 ASAR 15 项过。体积和安装包待核。 |
-| [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 0/3 | 部分。字形、八态与反例见前测。桌面失焦回焦过，Web 切页仍显示聚焦，待关闭自动焦点仿真复测。 |
+| [A14 单构建图双薄入口、10 插件全量按需分包与 ASAR/CSP 核验](../../2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md) | 0/4 | 失败。b5af551d7 首页 CSS 179597，直达笔记 CSS 477849、JS gzip 1541697。实际首屏超限，cf1aff59b 的 Web 档案 CSS 断网重试仍失败。 |
+| [A15 Design System v2 七级字阶、Q3-A 四主题材质色温与 Q3-Mono-A 等宽字体](../../2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md) | 0/3 | 部分。bf55d3a90 测试与 b5af551d7 产品两端双窗和原生双标签的 46 份状态通过，待同版终验。 |
 | [A16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复](../../2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md) | 0/3 | 部分。13 断点与外缘 16 组已过。bed9c957b 重复视图已清除，CSS 类及双构建通过。待同版终验。 |
 | [A17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室](../../2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md) | 0/4 | 部分。示例首次失败已复跑通过，实际导航、工作室、Web 连接通过。待最终候选及其他入口。 |
 | [A18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核](../../2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md) | 0/3 | 部分。窄宽标题栏、实际通知、打开取消、执行及刷新回读已过。命令与动效待整组。 |
 | [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 0/3 | 部分。真实分类任务、档案、提醒及关系图通过。首次关系图超时保留，长文和权限组合待核。 |
-| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 0/3 | 部分。真实按下取消、跨标签、窄屏和 SSH 网格通过。机器管理和 SSH 分隔条断言待复验，Linux 三项跳过。 |
+| [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 0/3 | 部分。两处维护更新入口 44px、真实触控相邻区通过。SSH 初始宽度与原断言不一致待复验。Linux 限定三项留到最终推送发行。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 0/3 | 部分。账本原键、插件撤销、邮件与保险箱清敏已作定向复验。待整合端到端、跨页与掉线。 |
-| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 0/3 | 部分。bed9c957b 快照单测 26/26，双库真实 Git 两种显式收发 2/2，待图谱纯推送与冲突组合。 |
+| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 0/3 | 部分。快照 26/26，双库真实显式收发 2/2，图谱纯推送和普通冲突取消通过。待跨机及同候选组合。 |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。最新整合行数超限 0，CSS 类检查通过。待全仓终验和最终 CI。 |
 | [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 未验。等待产品冻结、组合与全套验证、两次推送、发行和分支回收。 |
 | [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 0/3 | 部分。真实 1,001、10,000 与浅历史 3/3，390px 图至工作区实测通过。 |
 | [B02 从提交选文件和比较父版本](../../2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md) | 0/3 | 部分。390px 切换父提交并核对改名通过，待全场景。 |
 | [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 0/3 | 部分。390px 原暂存内容提交、工作区同路径保留修改和回读通过。 |
-| [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 0/3 | 部分。显式范围双库收发两项过。图谱纯推送与冲突取消的同程验证待隔离建库环境。 |
+| [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 0/3 | 部分。双库收发及 b5af551d7 图谱纯推送、禁止历史、范围预览、普通冲突取消通过。待同一候选复核。 |
 | [B05 在原编辑器比较当前文件](../../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 0/3 | 部分。桌面 Git 三模式及同任务正文与资源组合全部 4/4，通过比较后回原选区。 |
-| [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 0/3 | 部分。树原行与受管父子复制通过。组合 2 仍未找到随包 SKILL.md，待验证展开和回读。 |
+| [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 0/3 | 失败。两项实跑均在宿主成功列出后被树级技能路径规则隐藏。待窄化已授权的文件树例外并复测。 |
 | [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 0/3 | 部分。Web 暂显、恢复、逐行规则实测通过。组合 2 草稿与 MCP 会话在 120 秒超时。 |
 | [B08 标签按需上浮并精简工具栏](../../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 0/3 | 部分。纵向列表、按需标签与保留操作通过。待整合候选。 |
 | [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 0/3 | 部分。bed9c957b 五项复制和父子批量复制、移走一项拒绝整批都过，待同候选。 |

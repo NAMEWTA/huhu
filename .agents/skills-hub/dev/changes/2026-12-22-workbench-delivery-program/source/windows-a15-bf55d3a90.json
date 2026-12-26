@@ -1,0 +1,1032 @@
+{
+  "checkout": "bf55d3a90f44bf5dd6028c4e1e756e1b38674ce0",
+  "build": "b5af551d75da967cb8253f8e7f8530d785e1dafa",
+  "platform": "Windows 独立桌面与无头完整 Chromium，原生双标签。前一轮已完成两端构建，至本轮仅修改测试。",
+  "spec": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts",
+  "case": "A15 真实双宿主题材料",
+  "attachmentSha256": "1a582cd3dab5db1f411d6c865dc3e00c0ac7fe078ca8e55bdfc2bf02c648b0c5",
+  "observations": [
+    {
+      "theme": "claude",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(250, 249, 245)",
+      "border": "none",
+      "opaque": "rgb(250, 249, 245)",
+      "glass": "rgb(250, 249, 245)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "claude",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "claude",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(30, 28, 26)",
+      "border": "none",
+      "opaque": "rgb(30, 28, 26)",
+      "glass": "rgb(30, 28, 26)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "claude",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(246, 248, 252, 0.94)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(237, 242, 250)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(246, 248, 252)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(246, 248, 252, 0.94)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(22, 25, 33, 0.94)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(27, 34, 48)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(39, 44, 56)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(22, 25, 33)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(22, 25, 33, 0.94)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "notion",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(250, 249, 250)",
+      "border": "none",
+      "opaque": "rgb(250, 249, 250)",
+      "glass": "rgb(250, 249, 250)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "notion",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "notion",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(31, 30, 35)",
+      "border": "none",
+      "opaque": "rgb(31, 30, 35)",
+      "glass": "rgb(31, 30, 35)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "notion",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "none",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(11, 11, 11)",
+      "border": "none",
+      "opaque": "rgb(11, 11, 11)",
+      "glass": "rgb(11, 11, 11)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "claude",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(250, 249, 245)",
+      "border": "none",
+      "opaque": "rgb(250, 249, 245)",
+      "glass": "rgb(250, 249, 245)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "claude",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "claude",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(30, 28, 26)",
+      "border": "none",
+      "opaque": "rgb(30, 28, 26)",
+      "glass": "rgb(30, 28, 26)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "claude",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(246, 248, 252, 0.94)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(237, 242, 250)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(246, 248, 252)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(246, 248, 252, 0.94)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(237, 242, 250)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": true,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(246, 248, 252)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(237, 242, 250)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(246, 248, 252, 0.94)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(246, 248, 252, 0.94)",
+      "border": "none",
+      "opaque": "rgb(246, 248, 252)",
+      "glass": "rgba(246, 248, 252, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(22, 25, 33, 0.94)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(255, 255, 255)",
+          "opaque": "rgb(255, 255, 255)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgba(255, 255, 255, 0.94)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": false,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(27, 34, 48)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(39, 44, 56)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(22, 25, 33)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(22, 25, 33, 0.94)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "none",
+          "background": "rgb(27, 34, 48)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "none",
+          "background": "rgb(39, 44, 56)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": true,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(22, 25, 33)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "apple",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [
+        {
+          "selector": ".hu-app[data-rail=\"icons\"] > .rail[data-expanded] .shell-rail-track",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(27, 34, 48)"
+        },
+        {
+          "selector": "dialog[open][data-dialog-layout=\"command-palette\"]",
+          "backdrop": "saturate(1.8) blur(20px)",
+          "background": "rgba(22, 25, 33, 0.94)",
+          "opaque": "rgb(39, 44, 56)"
+        }
+      ],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "saturate(1.8) blur(20px)",
+      "background": "rgba(22, 25, 33, 0.94)",
+      "border": "none",
+      "opaque": "rgb(22, 25, 33)",
+      "glass": "rgba(22, 25, 33, 0.94)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "notion",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(250, 249, 250)",
+      "border": "none",
+      "opaque": "rgb(250, 249, 250)",
+      "glass": "rgb(250, 249, 250)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "notion",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "notion",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(31, 30, 35)",
+      "border": "none",
+      "opaque": "rgb(31, 30, 35)",
+      "glass": "rgb(31, 30, 35)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "notion",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "light",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "none",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "light",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "dark",
+      "expectedForced": false,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": false,
+      "backdrop": "none",
+      "background": "rgb(11, 11, 11)",
+      "border": "none",
+      "opaque": "rgb(11, 11, 11)",
+      "glass": "rgb(11, 11, 11)",
+      "canvas": "rgb(18, 18, 18)"
+    },
+    {
+      "theme": "vercel",
+      "mode": "dark",
+      "expectedForced": true,
+      "focused": true,
+      "overlays": [],
+      "reduced": false,
+      "supportsBlur": true,
+      "forced": true,
+      "backdrop": "none",
+      "background": "rgb(255, 255, 255)",
+      "border": "solid",
+      "opaque": "rgb(255, 255, 255)",
+      "glass": "rgb(255, 255, 255)",
+      "canvas": "rgb(255, 255, 255)"
+    }
+  ]
+}

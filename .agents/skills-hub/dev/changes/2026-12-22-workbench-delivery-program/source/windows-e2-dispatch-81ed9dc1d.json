@@ -1,0 +1,2275 @@
+{
+  "id": "win-dispatch25-20261226T084256886Z-1e760398",
+  "sha": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "driver": {
+    "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+    "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+    "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "lockfile": "57108dbe532c90ba87807d0845784cbbc108a3d6fa166c34c292c714c003ea8e",
+  "resourceBudget": {
+    "kind": "original",
+    "ramStartGiB": 20,
+    "ramStopGiB": 6,
+    "diskStartGiB": 41,
+    "diskStopGiB": 40,
+    "diskUsedMax": 0.85,
+    "inodeUsedMax": 0.9
+  },
+  "endSha": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "productClean": true,
+  "driverUnchanged": true,
+  "state": "complete",
+  "memory": "bytes, process.memoryUsage.rss and process.resourceUsage.maxRSS * 1024; per Node worker, excludes browser descendants and supervisor",
+  "phases": [
+    "dispatcher",
+    "watch"
+  ],
+  "timeoutSecondsPerWorker": 1800,
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node": "v24.21.0",
+    "sqlite": "3.53.4",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "threads": 20,
+    "powerReported": "unknown",
+    "idleReported": "shared"
+  },
+  "hashes": {
+    "events.ndjson": "1f17900c92d49a5433e669e7ec8e65ccc5c236c9483a941b00890c297abb33dc",
+    "report.json": "fc5ed22db39edc44110205ecc13d6c8202f1de293fa21bd86d95da5839b0cbcc"
+  },
+  "mode": "Windows，L3 合成资料，原探针正式模式。只用阶段最终判定。原始事件中的按键计时必须通过保存回读才能成为有效样本。插件与工作台耗时不可互换。原始报告含更细的事件和宿主诊断，仅登记摘要。",
+  "stages": [
+    {
+      "name": "dispatcher",
+      "done": true,
+      "minAvailable": 36525641728,
+      "minVolumeFree": 46034259968,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "planned": {
+        "dispatcher.fixture": 1,
+        "control.revoked": 1,
+        "control.http.wide": 1,
+        "control.http.rare": 1,
+        "control.notExposed": 1,
+        "control.members.0": 1,
+        "dispatch.0.firstAfterPolicy.rare": 1,
+        "dispatch.0.warmup.rare": 1,
+        "dispatch.0.hot.rare": 5,
+        "dispatch.0.warmup.wide": 1,
+        "dispatch.0.hot.wide": 5,
+        "dispatch.0.warmup.miss": 1,
+        "dispatch.0.hot.miss": 5,
+        "dispatch.0.warmup.prefix": 1,
+        "dispatch.0.hot.prefix": 5,
+        "dispatch.0.warmup.multi": 1,
+        "dispatch.0.hot.multi": 5,
+        "dispatch.0.warmup.boundary": 1,
+        "dispatch.0.hot.boundary": 5,
+        "dispatch.0.warmup.wide1": 1,
+        "dispatch.0.hot.wide1": 5,
+        "dispatch.0.warmup.wide200": 1,
+        "dispatch.0.hot.wide200": 5,
+        "control.members.1": 1,
+        "dispatch.1.firstAfterPolicy.rare": 1,
+        "dispatch.1.warmup.rare": 1,
+        "dispatch.1.hot.rare": 5,
+        "dispatch.1.warmup.wide": 1,
+        "dispatch.1.hot.wide": 5,
+        "dispatch.1.warmup.miss": 1,
+        "dispatch.1.hot.miss": 5,
+        "dispatch.1.warmup.prefix": 1,
+        "dispatch.1.hot.prefix": 5,
+        "dispatch.1.warmup.multi": 1,
+        "dispatch.1.hot.multi": 5,
+        "dispatch.1.warmup.boundary": 1,
+        "dispatch.1.hot.boundary": 5,
+        "dispatch.1.warmup.wide1": 1,
+        "dispatch.1.hot.wide1": 5,
+        "dispatch.1.warmup.wide200": 1,
+        "dispatch.1.hot.wide200": 5,
+        "control.members.10": 1,
+        "dispatch.10.firstAfterPolicy.rare": 1,
+        "dispatch.10.warmup.rare": 1,
+        "dispatch.10.hot.rare": 5,
+        "dispatch.10.warmup.wide": 1,
+        "dispatch.10.hot.wide": 5,
+        "dispatch.10.warmup.miss": 1,
+        "dispatch.10.hot.miss": 5,
+        "dispatch.10.warmup.prefix": 1,
+        "dispatch.10.hot.prefix": 5,
+        "dispatch.10.warmup.multi": 1,
+        "dispatch.10.hot.multi": 5,
+        "dispatch.10.warmup.boundary": 1,
+        "dispatch.10.hot.boundary": 5,
+        "dispatch.10.warmup.wide1": 1,
+        "dispatch.10.hot.wide1": 5,
+        "dispatch.10.warmup.wide200": 1,
+        "dispatch.10.hot.wide200": 5,
+        "control.members.50": 1,
+        "dispatch.50.firstAfterPolicy.rare": 1,
+        "dispatch.50.warmup.rare": 1,
+        "dispatch.50.hot.rare": 5,
+        "dispatch.50.warmup.wide": 1,
+        "dispatch.50.hot.wide": 5,
+        "dispatch.50.warmup.miss": 1,
+        "dispatch.50.hot.miss": 5,
+        "dispatch.50.warmup.prefix": 1,
+        "dispatch.50.hot.prefix": 5,
+        "dispatch.50.warmup.multi": 1,
+        "dispatch.50.hot.multi": 5,
+        "dispatch.50.warmup.boundary": 1,
+        "dispatch.50.hot.boundary": 5,
+        "dispatch.50.warmup.wide1": 1,
+        "dispatch.50.hot.wide1": 5,
+        "dispatch.50.warmup.wide200": 1,
+        "dispatch.50.hot.wide200": 5,
+        "control.members.100": 1,
+        "dispatch.100.firstAfterPolicy.rare": 1,
+        "dispatch.100.warmup.rare": 1,
+        "dispatch.100.hot.rare": 5,
+        "dispatch.100.warmup.wide": 1,
+        "dispatch.100.hot.wide": 5,
+        "dispatch.100.warmup.miss": 1,
+        "dispatch.100.hot.miss": 5,
+        "dispatch.100.warmup.prefix": 1,
+        "dispatch.100.hot.prefix": 5,
+        "dispatch.100.warmup.multi": 1,
+        "dispatch.100.hot.multi": 5,
+        "dispatch.100.warmup.boundary": 1,
+        "dispatch.100.hot.boundary": 5,
+        "dispatch.100.warmup.wide1": 1,
+        "dispatch.100.hot.wide1": 5,
+        "dispatch.100.warmup.wide200": 1,
+        "dispatch.100.hot.wide200": 5
+      },
+      "totals": {
+        "ok": 255,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "dispatcher.fixture": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 10476.4024,
+            "p50": 10476.4024,
+            "p95": 10476.4024,
+            "max": 10476.4024
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 209821696,
+          "okMs": [
+            10476.4024
+          ]
+        },
+        "dispatch.0.firstAfterPolicy.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 33.20440000000053,
+            "p50": 33.20440000000053,
+            "p95": 33.20440000000053,
+            "max": 33.20440000000053
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 216449024,
+          "okMs": [
+            33.20440000000053
+          ]
+        },
+        "dispatch.0.warmup.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 41.227200000001176,
+            "p50": 41.227200000001176,
+            "p95": 41.227200000001176,
+            "max": 41.227200000001176
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 216449024,
+          "okMs": [
+            41.227200000001176
+          ]
+        },
+        "dispatch.0.hot.rare": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 30.06370000000061,
+            "p50": 31.39140000000043,
+            "p95": 51.880699999999706,
+            "max": 51.880699999999706
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 216449024,
+          "okMs": [
+            33.19210000000021,
+            31.39140000000043,
+            30.26209999999992,
+            30.06370000000061,
+            51.880699999999706
+          ]
+        },
+        "dispatch.0.warmup.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 30.401800000001458,
+            "p50": 30.401800000001458,
+            "p95": 30.401800000001458,
+            "max": 30.401800000001458
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 217468928,
+          "okMs": [
+            30.401800000001458
+          ]
+        },
+        "dispatch.0.hot.wide": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 28.00590000000011,
+            "p50": 34.186799999999494,
+            "p95": 48.48290000000088,
+            "max": 48.48290000000088
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 221585408,
+          "okMs": [
+            28.00590000000011,
+            48.48290000000088,
+            31.269800000000032,
+            34.186799999999494,
+            34.9380000000001
+          ]
+        },
+        "dispatch.0.warmup.miss": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 32.559299999998984,
+            "p50": 32.559299999998984,
+            "p95": 32.559299999998984,
+            "max": 32.559299999998984
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 222232576,
+          "okMs": [
+            32.559299999998984
+          ]
+        },
+        "dispatch.0.hot.miss": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 30.179799999999886,
+            "p50": 34.30439999999908,
+            "p95": 44.64900000000125,
+            "max": 44.64900000000125
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 226181120,
+          "okMs": [
+            31.9320000000007,
+            44.64900000000125,
+            30.179799999999886,
+            34.30439999999908,
+            36.362600000000384
+          ]
+        },
+        "dispatch.0.warmup.prefix": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 32.97360000000117,
+            "p50": 32.97360000000117,
+            "p95": 32.97360000000117,
+            "max": 32.97360000000117
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 226955264,
+          "okMs": [
+            32.97360000000117
+          ]
+        },
+        "dispatch.0.hot.prefix": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 33.8757999999998,
+            "p50": 36.81160000000091,
+            "p95": 63.9955000000009,
+            "max": 63.9955000000009
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            33.8757999999998,
+            63.9955000000009,
+            36.81160000000091,
+            35.10519999999997,
+            44.36869999999908
+          ]
+        },
+        "dispatch.0.warmup.multi": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 28.47900000000118,
+            "p50": 28.47900000000118,
+            "p95": 28.47900000000118,
+            "max": 28.47900000000118
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            28.47900000000118
+          ]
+        },
+        "dispatch.0.hot.multi": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 32.07810000000063,
+            "p50": 35.536700000000565,
+            "p95": 50.47810000000027,
+            "max": 50.47810000000027
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            32.07810000000063,
+            50.47810000000027,
+            33.64720000000125,
+            48.58700000000135,
+            35.536700000000565
+          ]
+        },
+        "dispatch.0.warmup.boundary": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 52.835799999998926,
+            "p50": 52.835799999998926,
+            "p95": 52.835799999998926,
+            "max": 52.835799999998926
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            52.835799999998926
+          ]
+        },
+        "dispatch.0.hot.boundary": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 29.2536999999993,
+            "p50": 42.37329999999929,
+            "p95": 136.92929999999978,
+            "max": 136.92929999999978
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            41.01119999999901,
+            136.92929999999978,
+            42.37329999999929,
+            56.069799999999304,
+            29.2536999999993
+          ]
+        },
+        "dispatch.0.warmup.wide1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 30.819899999998597,
+            "p50": 30.819899999998597,
+            "p95": 30.819899999998597,
+            "max": 30.819899999998597
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            30.819899999998597
+          ]
+        },
+        "dispatch.0.hot.wide1": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 30.795400000000882,
+            "p50": 50.266200000000026,
+            "p95": 54.70850000000064,
+            "max": 54.70850000000064
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            51.993899999999485,
+            54.70850000000064,
+            31.51050000000032,
+            30.795400000000882,
+            50.266200000000026
+          ]
+        },
+        "dispatch.0.warmup.wide200": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 41.17569999999978,
+            "p50": 41.17569999999978,
+            "p95": 41.17569999999978,
+            "max": 41.17569999999978
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 234020864,
+          "okMs": [
+            41.17569999999978
+          ]
+        },
+        "dispatch.0.hot.wide200": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 47.47789999999986,
+            "p50": 68.21060000000034,
+            "p95": 79.9921000000013,
+            "max": 79.9921000000013
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 249212928,
+          "okMs": [
+            68.21060000000034,
+            47.47789999999986,
+            69.83480000000054,
+            66.57799999999952,
+            79.9921000000013
+          ]
+        },
+        "control.members.0": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 13.484700000000885,
+            "p50": 13.484700000000885,
+            "p95": 13.484700000000885,
+            "max": 13.484700000000885
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 262500352,
+          "okMs": [
+            13.484700000000885
+          ]
+        },
+        "dispatch.1.firstAfterPolicy.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 104.04650000000038,
+            "p50": 104.04650000000038,
+            "p95": 104.04650000000038,
+            "max": 104.04650000000038
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 264024064,
+          "okMs": [
+            104.04650000000038
+          ]
+        },
+        "dispatch.1.warmup.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 68.0612000000001,
+            "p50": 68.0612000000001,
+            "p95": 68.0612000000001,
+            "max": 68.0612000000001
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 282562560,
+          "okMs": [
+            68.0612000000001
+          ]
+        },
+        "dispatch.1.hot.rare": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 49.0679999999993,
+            "p50": 65.4377999999997,
+            "p95": 203.2289000000019,
+            "max": 203.2289000000019
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 299765760,
+          "okMs": [
+            65.4377999999997,
+            49.0679999999993,
+            203.2289000000019,
+            81.99620000000141,
+            50.9275000000016
+          ]
+        },
+        "dispatch.1.warmup.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 67.53329999999914,
+            "p50": 67.53329999999914,
+            "p95": 67.53329999999914,
+            "max": 67.53329999999914
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 300486656,
+          "okMs": [
+            67.53329999999914
+          ]
+        },
+        "dispatch.1.hot.wide": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 47.96990000000005,
+            "p50": 61.35369999999966,
+            "p95": 104.60910000000149,
+            "max": 104.60910000000149
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 304156672,
+          "okMs": [
+            61.72699999999895,
+            104.60910000000149,
+            47.96990000000005,
+            61.35369999999966,
+            58.476300000002084
+          ]
+        },
+        "dispatch.1.warmup.miss": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 68.25590000000011,
+            "p50": 68.25590000000011,
+            "p95": 68.25590000000011,
+            "max": 68.25590000000011
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 304156672,
+          "okMs": [
+            68.25590000000011
+          ]
+        },
+        "dispatch.1.hot.miss": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 47.04939999999988,
+            "p50": 50.9375,
+            "p95": 60.82419999999911,
+            "max": 60.82419999999911
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 308744192,
+          "okMs": [
+            48.250700000000506,
+            60.82419999999911,
+            58.85719999999856,
+            47.04939999999988,
+            50.9375
+          ]
+        },
+        "dispatch.1.warmup.prefix": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 50.49360000000161,
+            "p50": 50.49360000000161,
+            "p95": 50.49360000000161,
+            "max": 50.49360000000161
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 309383168,
+          "okMs": [
+            50.49360000000161
+          ]
+        },
+        "dispatch.1.hot.prefix": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 51.41969999999856,
+            "p50": 81.35889999999927,
+            "p95": 148.77059999999983,
+            "max": 148.77059999999983
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 311934976,
+          "okMs": [
+            52.67269999999917,
+            81.35889999999927,
+            148.77059999999983,
+            98.61200000000099,
+            51.41969999999856
+          ]
+        },
+        "dispatch.1.warmup.multi": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 54.58499999999913,
+            "p50": 54.58499999999913,
+            "p95": 54.58499999999913,
+            "max": 54.58499999999913
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 312852480,
+          "okMs": [
+            54.58499999999913
+          ]
+        },
+        "dispatch.1.hot.multi": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 47.3150999999998,
+            "p50": 61.171000000002095,
+            "p95": 121.80010000000038,
+            "max": 121.80010000000038
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 316776448,
+          "okMs": [
+            51.83889999999883,
+            61.89459999999963,
+            121.80010000000038,
+            47.3150999999998,
+            61.171000000002095
+          ]
+        },
+        "dispatch.1.warmup.boundary": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 56.90680000000066,
+            "p50": 56.90680000000066,
+            "p95": 56.90680000000066,
+            "max": 56.90680000000066
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 317710336,
+          "okMs": [
+            56.90680000000066
+          ]
+        },
+        "dispatch.1.hot.boundary": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 45.78819999999905,
+            "p50": 50.82840000000215,
+            "p95": 70.15200000000186,
+            "max": 70.15200000000186
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 321470464,
+          "okMs": [
+            58.24339999999938,
+            50.82840000000215,
+            45.78819999999905,
+            70.15200000000186,
+            50.014100000000326
+          ]
+        },
+        "dispatch.1.warmup.wide1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 52.08729999999923,
+            "p50": 52.08729999999923,
+            "p95": 52.08729999999923,
+            "max": 52.08729999999923
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 322256896,
+          "okMs": [
+            52.08729999999923
+          ]
+        },
+        "dispatch.1.hot.wide1": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 53.23239999999714,
+            "p50": 61.74430000000211,
+            "p95": 100.53210000000036,
+            "max": 100.53210000000036
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 325869568,
+          "okMs": [
+            61.74430000000211,
+            82.89420000000246,
+            100.53210000000036,
+            57.60369999999966,
+            53.23239999999714
+          ]
+        },
+        "dispatch.1.warmup.wide200": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 106.87930000000051,
+            "p50": 106.87930000000051,
+            "p95": 106.87930000000051,
+            "max": 106.87930000000051
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 326582272,
+          "okMs": [
+            106.87930000000051
+          ]
+        },
+        "dispatch.1.hot.wide200": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 103.02990000000136,
+            "p50": 125.35290000000168,
+            "p95": 158.1902000000009,
+            "max": 158.1902000000009
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 331120640,
+          "okMs": [
+            122.47350000000006,
+            158.1902000000009,
+            103.02990000000136,
+            146.879399999998,
+            125.35290000000168
+          ]
+        },
+        "control.members.1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 29.644100000001345,
+            "p50": 29.644100000001345,
+            "p95": 29.644100000001345,
+            "max": 29.644100000001345
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 331137024,
+          "okMs": [
+            29.644100000001345
+          ]
+        },
+        "dispatch.10.firstAfterPolicy.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 348.02419999999984,
+            "p50": 348.02419999999984,
+            "p95": 348.02419999999984,
+            "max": 348.02419999999984
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 332853248,
+          "okMs": [
+            348.02419999999984
+          ]
+        },
+        "dispatch.10.warmup.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 208.14310000000114,
+            "p50": 208.14310000000114,
+            "p95": 208.14310000000114,
+            "max": 208.14310000000114
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 333377536,
+          "okMs": [
+            208.14310000000114
+          ]
+        },
+        "dispatch.10.hot.rare": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 192.82779999999912,
+            "p50": 207.65759999999864,
+            "p95": 208.36269999999786,
+            "max": 208.36269999999786
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 339513344,
+          "okMs": [
+            208.36269999999786,
+            192.82779999999912,
+            207.65759999999864,
+            195.06240000000253,
+            208.1337999999996
+          ]
+        },
+        "dispatch.10.warmup.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 221.96290000000226,
+            "p50": 221.96290000000226,
+            "p95": 221.96290000000226,
+            "max": 221.96290000000226
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 339513344,
+          "okMs": [
+            221.96290000000226
+          ]
+        },
+        "dispatch.10.hot.wide": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 231.8228999999992,
+            "p50": 232.84119999999893,
+            "p95": 413.57940000000235,
+            "max": 413.57940000000235
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 340971520,
+          "okMs": [
+            237.79109999999855,
+            232.84119999999893,
+            231.8228999999992,
+            231.86039999999775,
+            413.57940000000235
+          ]
+        },
+        "dispatch.10.warmup.miss": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 259.5757999999987,
+            "p50": 259.5757999999987,
+            "p95": 259.5757999999987,
+            "max": 259.5757999999987
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 341925888,
+          "okMs": [
+            259.5757999999987
+          ]
+        },
+        "dispatch.10.hot.miss": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 208.37839999999778,
+            "p50": 253.20669999999882,
+            "p95": 343.8083000000006,
+            "max": 343.8083000000006
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 345546752,
+          "okMs": [
+            253.20669999999882,
+            208.37839999999778,
+            210.7918000000027,
+            343.8083000000006,
+            261.2654999999977
+          ]
+        },
+        "dispatch.10.warmup.prefix": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 282.2253000000019,
+            "p50": 282.2253000000019,
+            "p95": 282.2253000000019,
+            "max": 282.2253000000019
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 346304512,
+          "okMs": [
+            282.2253000000019
+          ]
+        },
+        "dispatch.10.hot.prefix": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 211.59230000000025,
+            "p50": 343.5773999999983,
+            "p95": 2972.0889000000025,
+            "max": 2972.0889000000025
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 350052352,
+          "okMs": [
+            343.5773999999983,
+            2972.0889000000025,
+            450.66669999999795,
+            211.59230000000025,
+            236.26020000000062
+          ]
+        },
+        "dispatch.10.warmup.multi": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 231.33950000000186,
+            "p50": 231.33950000000186,
+            "p95": 231.33950000000186,
+            "max": 231.33950000000186
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 350773248,
+          "okMs": [
+            231.33950000000186
+          ]
+        },
+        "dispatch.10.hot.multi": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 190.03300000000309,
+            "p50": 202.2577999999994,
+            "p95": 217.66719999999987,
+            "max": 217.66719999999987
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 354480128,
+          "okMs": [
+            202.2577999999994,
+            217.66719999999987,
+            198.78880000000208,
+            190.03300000000309,
+            205.57730000000083
+          ]
+        },
+        "dispatch.10.warmup.boundary": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 231.53919999999925,
+            "p50": 231.53919999999925,
+            "p95": 231.53919999999925,
+            "max": 231.53919999999925
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 355233792,
+          "okMs": [
+            231.53919999999925
+          ]
+        },
+        "dispatch.10.hot.boundary": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 187.48099999999977,
+            "p50": 206.37289999999848,
+            "p95": 275.42229999999836,
+            "max": 275.42229999999836
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 359178240,
+          "okMs": [
+            187.48099999999977,
+            230.1847999999991,
+            206.37289999999848,
+            275.42229999999836,
+            189.98500000000058
+          ]
+        },
+        "dispatch.10.warmup.wide1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 250.51699999999983,
+            "p50": 250.51699999999983,
+            "p95": 250.51699999999983,
+            "max": 250.51699999999983
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 359989248,
+          "okMs": [
+            250.51699999999983
+          ]
+        },
+        "dispatch.10.hot.wide1": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 200.77700000000186,
+            "p50": 210.08250000000044,
+            "p95": 214.5044999999991,
+            "max": 214.5044999999991
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 363659264,
+          "okMs": [
+            214.5044999999991,
+            200.91489999999976,
+            210.08250000000044,
+            211.63250000000698,
+            200.77700000000186
+          ]
+        },
+        "dispatch.10.warmup.wide200": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 284.5179999999964,
+            "p50": 284.5179999999964,
+            "p95": 284.5179999999964,
+            "max": 284.5179999999964
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 364384256,
+          "okMs": [
+            284.5179999999964
+          ]
+        },
+        "dispatch.10.hot.wide200": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 267.88960000000225,
+            "p50": 279.37280000000464,
+            "p95": 313.6420999999973,
+            "max": 313.6420999999973
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 368734208,
+          "okMs": [
+            279.37280000000464,
+            267.88960000000225,
+            283.9951000000001,
+            313.6420999999973,
+            271.1883000000016
+          ]
+        },
+        "control.members.10": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 157.05599999999686,
+            "p50": 157.05599999999686,
+            "p95": 157.05599999999686,
+            "max": 157.05599999999686
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 369811456,
+          "okMs": [
+            157.05599999999686
+          ]
+        },
+        "dispatch.50.firstAfterPolicy.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1046.5650000000023,
+            "p50": 1046.5650000000023,
+            "p95": 1046.5650000000023,
+            "max": 1046.5650000000023
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 383377408,
+          "okMs": [
+            1046.5650000000023
+          ]
+        },
+        "dispatch.50.warmup.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1278.1666999999943,
+            "p50": 1278.1666999999943,
+            "p95": 1278.1666999999943,
+            "max": 1278.1666999999943
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 383377408,
+          "okMs": [
+            1278.1666999999943
+          ]
+        },
+        "dispatch.50.hot.rare": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1037.1955000000016,
+            "p50": 1061.3869999999952,
+            "p95": 1237.7753999999986,
+            "max": 1237.7753999999986
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 383377408,
+          "okMs": [
+            1064.2970999999961,
+            1037.1955000000016,
+            1044.0855999999985,
+            1237.7753999999986,
+            1061.3869999999952
+          ]
+        },
+        "dispatch.50.warmup.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1116.8980999999985,
+            "p50": 1116.8980999999985,
+            "p95": 1116.8980999999985,
+            "max": 1116.8980999999985
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 383377408,
+          "okMs": [
+            1116.8980999999985
+          ]
+        },
+        "dispatch.50.hot.wide": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 922.1114000000016,
+            "p50": 1052.0999999999985,
+            "p95": 1089.0985999999975,
+            "max": 1089.0985999999975
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 384991232,
+          "okMs": [
+            922.1114000000016,
+            979.3088000000062,
+            1052.0999999999985,
+            1074.2256000000052,
+            1089.0985999999975
+          ]
+        },
+        "dispatch.50.warmup.miss": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1325.4838999999993,
+            "p50": 1325.4838999999993,
+            "p95": 1325.4838999999993,
+            "max": 1325.4838999999993
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 385916928,
+          "okMs": [
+            1325.4838999999993
+          ]
+        },
+        "dispatch.50.hot.miss": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1057.0899000000063,
+            "p50": 1065.6941000000006,
+            "p95": 1857.6478999999963,
+            "max": 1857.6478999999963
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 390242304,
+          "okMs": [
+            1857.6478999999963,
+            1065.6941000000006,
+            1057.2765999999974,
+            1057.0899000000063,
+            1438.8185000000012
+          ]
+        },
+        "dispatch.50.warmup.prefix": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1183.4977,
+            "p50": 1183.4977,
+            "p95": 1183.4977,
+            "max": 1183.4977
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 391213056,
+          "okMs": [
+            1183.4977
+          ]
+        },
+        "dispatch.50.hot.prefix": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1016.6514000000025,
+            "p50": 1094.4595999999947,
+            "p95": 1435.5776999999944,
+            "max": 1435.5776999999944
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 395657216,
+          "okMs": [
+            1145.5491000000038,
+            1023.6321000000025,
+            1016.6514000000025,
+            1094.4595999999947,
+            1435.5776999999944
+          ]
+        },
+        "dispatch.50.warmup.multi": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 13181.888199999994,
+            "p50": 13181.888199999994,
+            "p95": 13181.888199999994,
+            "max": 13181.888199999994
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 396349440,
+          "okMs": [
+            13181.888199999994
+          ]
+        },
+        "dispatch.50.hot.multi": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1018.4219000000012,
+            "p50": 1054.2727000000014,
+            "p95": 2038.6057999999903,
+            "max": 2038.6057999999903
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 401227776,
+          "okMs": [
+            1538.6322999999975,
+            2038.6057999999903,
+            1054.2727000000014,
+            1018.4219000000012,
+            1033.8452000000107
+          ]
+        },
+        "dispatch.50.warmup.boundary": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1079.225499999986,
+            "p50": 1079.225499999986,
+            "p95": 1079.225499999986,
+            "max": 1079.225499999986
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 402075648,
+          "okMs": [
+            1079.225499999986
+          ]
+        },
+        "dispatch.50.hot.boundary": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 934.450800000006,
+            "p50": 1000.30799999999,
+            "p95": 1092.5846999999922,
+            "max": 1092.5846999999922
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 406253568,
+          "okMs": [
+            1092.5846999999922,
+            934.450800000006,
+            1006.8009999999922,
+            982.3818000000028,
+            1000.30799999999
+          ]
+        },
+        "dispatch.50.warmup.wide1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1194.4415000000008,
+            "p50": 1194.4415000000008,
+            "p95": 1194.4415000000008,
+            "max": 1194.4415000000008
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 407150592,
+          "okMs": [
+            1194.4415000000008
+          ]
+        },
+        "dispatch.50.hot.wide1": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 947.1107000000047,
+            "p50": 1134.556500000006,
+            "p95": 1174.0078999999969,
+            "max": 1174.0078999999969
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 411598848,
+          "okMs": [
+            1171.4781999999977,
+            1023.2124999999942,
+            1174.0078999999969,
+            1134.556500000006,
+            947.1107000000047
+          ]
+        },
+        "dispatch.50.warmup.wide200": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1146.3003999999928,
+            "p50": 1146.3003999999928,
+            "p95": 1146.3003999999928,
+            "max": 1146.3003999999928
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 412598272,
+          "okMs": [
+            1146.3003999999928
+          ]
+        },
+        "dispatch.50.hot.wide200": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1003.4484000000084,
+            "p50": 1169.7869999999966,
+            "p95": 1267.3935999999958,
+            "max": 1267.3935999999958
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 418033664,
+          "okMs": [
+            1081.7571999999927,
+            1267.3935999999958,
+            1211.6701999999932,
+            1169.7869999999966,
+            1003.4484000000084
+          ]
+        },
+        "control.members.50": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 849.3637000000017,
+            "p50": 849.3637000000017,
+            "p95": 849.3637000000017,
+            "max": 849.3637000000017
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 418033664,
+          "okMs": [
+            849.3637000000017
+          ]
+        },
+        "dispatch.100.firstAfterPolicy.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2051.266699999993,
+            "p50": 2051.266699999993,
+            "p95": 2051.266699999993,
+            "max": 2051.266699999993
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 432758784,
+          "okMs": [
+            2051.266699999993
+          ]
+        },
+        "dispatch.100.warmup.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2988.5534999999945,
+            "p50": 2988.5534999999945,
+            "p95": 2988.5534999999945,
+            "max": 2988.5534999999945
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 432758784,
+          "okMs": [
+            2988.5534999999945
+          ]
+        },
+        "dispatch.100.hot.rare": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 2021.5839000000124,
+            "p50": 2075.8292000000074,
+            "p95": 3119.4709000000003,
+            "max": 3119.4709000000003
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 432758784,
+          "okMs": [
+            2021.5839000000124,
+            2140.0841999999975,
+            2043.7983999999997,
+            2075.8292000000074,
+            3119.4709000000003
+          ]
+        },
+        "dispatch.100.warmup.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2366.1954000000114,
+            "p50": 2366.1954000000114,
+            "p95": 2366.1954000000114,
+            "max": 2366.1954000000114
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 432758784,
+          "okMs": [
+            2366.1954000000114
+          ]
+        },
+        "dispatch.100.hot.wide": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1787.0707999999868,
+            "p50": 2116.948399999994,
+            "p95": 2155.8436000000074,
+            "max": 2155.8436000000074
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 432758784,
+          "okMs": [
+            2144.4331000000093,
+            2085.4746000000014,
+            2155.8436000000074,
+            1787.0707999999868,
+            2116.948399999994
+          ]
+        },
+        "dispatch.100.warmup.miss": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1895.4735999999975,
+            "p50": 1895.4735999999975,
+            "p95": 1895.4735999999975,
+            "max": 1895.4735999999975
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 433283072,
+          "okMs": [
+            1895.4735999999975
+          ]
+        },
+        "dispatch.100.hot.miss": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1797.9642999999924,
+            "p50": 2165.7699999999895,
+            "p95": 2438.0471000000252,
+            "max": 2438.0471000000252
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 437735424,
+          "okMs": [
+            2363.7283999999927,
+            2165.7699999999895,
+            2438.0471000000252,
+            2054.486899999989,
+            1797.9642999999924
+          ]
+        },
+        "dispatch.100.warmup.prefix": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2024.6469000000216,
+            "p50": 2024.6469000000216,
+            "p95": 2024.6469000000216,
+            "max": 2024.6469000000216
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 438562816,
+          "okMs": [
+            2024.6469000000216
+          ]
+        },
+        "dispatch.100.hot.prefix": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1980.1536999999953,
+            "p50": 2009.7170000000042,
+            "p95": 2019.6633000000147,
+            "max": 2019.6633000000147
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 443379712,
+          "okMs": [
+            2018.0274999999965,
+            2005.5121999999974,
+            1980.1536999999953,
+            2019.6633000000147,
+            2009.7170000000042
+          ]
+        },
+        "dispatch.100.warmup.multi": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2249.6558000000077,
+            "p50": 2249.6558000000077,
+            "p95": 2249.6558000000077,
+            "max": 2249.6558000000077
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 444260352,
+          "okMs": [
+            2249.6558000000077
+          ]
+        },
+        "dispatch.100.hot.multi": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1914.740300000005,
+            "p50": 2016.5303999999887,
+            "p95": 2230.4174000000057,
+            "max": 2230.4174000000057
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 449159168,
+          "okMs": [
+            1942.39479999998,
+            2016.5303999999887,
+            2112.5261000000173,
+            2230.4174000000057,
+            1914.740300000005
+          ]
+        },
+        "dispatch.100.warmup.boundary": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2133.6601000000082,
+            "p50": 2133.6601000000082,
+            "p95": 2133.6601000000082,
+            "max": 2133.6601000000082
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 450031616,
+          "okMs": [
+            2133.6601000000082
+          ]
+        },
+        "dispatch.100.hot.boundary": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1822.6077000000223,
+            "p50": 1936.2891999999993,
+            "p95": 2114.827799999999,
+            "max": 2114.827799999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 454729728,
+          "okMs": [
+            1822.6077000000223,
+            2059.123099999997,
+            1930.7621000000217,
+            2114.827799999999,
+            1936.2891999999993
+          ]
+        },
+        "dispatch.100.warmup.wide1": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1993.7056000000157,
+            "p50": 1993.7056000000157,
+            "p95": 1993.7056000000157,
+            "max": 1993.7056000000157
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 455589888,
+          "okMs": [
+            1993.7056000000157
+          ]
+        },
+        "dispatch.100.hot.wide1": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1764.7744999999995,
+            "p50": 1969.6442000000097,
+            "p95": 2097.093599999993,
+            "max": 2097.093599999993
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 460300288,
+          "okMs": [
+            1764.7744999999995,
+            1990.2472000000125,
+            1969.6442000000097,
+            2097.093599999993,
+            1816.9002999999793
+          ]
+        },
+        "dispatch.100.warmup.wide200": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2172.256300000008,
+            "p50": 2172.256300000008,
+            "p95": 2172.256300000008,
+            "max": 2172.256300000008
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 461135872,
+          "okMs": [
+            2172.256300000008
+          ]
+        },
+        "dispatch.100.hot.wide200": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1829.3435999999929,
+            "p50": 2080.1475999999966,
+            "p95": 2216.0078000000212,
+            "max": 2216.0078000000212
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 466485248,
+          "okMs": [
+            1907.9909000000043,
+            2080.1475999999966,
+            1829.3435999999929,
+            2156.4467000000004,
+            2216.0078000000212
+          ]
+        },
+        "control.members.100": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2116.0335000000196,
+            "p50": 2116.0335000000196,
+            "p95": 2116.0335000000196,
+            "max": 2116.0335000000196
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 467243008,
+          "okMs": [
+            2116.0335000000196
+          ]
+        },
+        "control.revoked": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 41.443900000012945,
+            "p50": 41.443900000012945,
+            "p95": 41.443900000012945,
+            "max": 41.443900000012945
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 468316160,
+          "okMs": [
+            41.443900000012945
+          ]
+        },
+        "control.http.wide": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 946.639599999995,
+            "p50": 946.639599999995,
+            "p95": 946.639599999995,
+            "max": 946.639599999995
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 476999680,
+          "okMs": [
+            946.639599999995
+          ]
+        },
+        "control.http.rare": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 953.3212000000058,
+            "p50": 953.3212000000058,
+            "p95": 953.3212000000058,
+            "max": 953.3212000000058
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 476999680,
+          "okMs": [
+            953.3212000000058
+          ]
+        },
+        "control.notExposed": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2.448000000003958,
+            "p50": 2.448000000003958,
+            "p95": 2.448000000003958,
+            "max": 2.448000000003958
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 476999680,
+          "okMs": [
+            2.448000000003958
+          ]
+        }
+      }
+    },
+    {
+      "name": "watch",
+      "done": true,
+      "minAvailable": 36958941184,
+      "minVolumeFree": 46035636224,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "planned": {
+        "watch.untilAllEvents": 1,
+        "watch.searchable": 1,
+        "setup.seed": 1,
+        "setup.boot": 1,
+        "setup.waitIndex": 1,
+        "preflight.notes.list": 1,
+        "preflight.tasks.list": 1,
+        "preflight.notes.read": 2,
+        "preflight.tasks.read": 2
+      },
+      "totals": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "setup.seed": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 9285.5815,
+            "p50": 9285.5815,
+            "p95": 9285.5815,
+            "max": 9285.5815
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            9285.5815
+          ]
+        },
+        "setup.boot": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 4683.018600000001,
+            "p50": 4683.018600000001,
+            "p95": 4683.018600000001,
+            "max": 4683.018600000001
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            4683.018600000001
+          ]
+        },
+        "setup.waitIndex": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1974.8485,
+            "p50": 1974.8485,
+            "p95": 1974.8485,
+            "max": 1974.8485
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            1974.8485
+          ]
+        },
+        "preflight.notes.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 69.28830000000016,
+            "p50": 69.28830000000016,
+            "p95": 69.28830000000016,
+            "max": 69.28830000000016
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            69.28830000000016
+          ]
+        },
+        "preflight.tasks.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 914.7969999999987,
+            "p50": 914.7969999999987,
+            "p95": 914.7969999999987,
+            "max": 914.7969999999987
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            914.7969999999987
+          ]
+        },
+        "preflight.notes.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 12.052999999999884,
+            "p50": 12.052999999999884,
+            "p95": 14.629300000000512,
+            "max": 14.629300000000512
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            12.052999999999884,
+            14.629300000000512
+          ]
+        },
+        "preflight.tasks.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 858.5724000000009,
+            "p50": 858.5724000000009,
+            "p95": 1084.7786000000015,
+            "max": 1084.7786000000015
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            858.5724000000009,
+            1084.7786000000015
+          ]
+        },
+        "watch.untilAllEvents": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 3684.9676,
+            "p50": 3684.9676,
+            "p95": 3684.9676,
+            "max": 3684.9676
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            3684.9676
+          ]
+        },
+        "watch.searchable": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 4689.560000000001,
+            "p50": 4689.560000000001,
+            "p95": 4689.560000000001,
+            "max": 4689.560000000001
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 619716608,
+          "okMs": [
+            4689.560000000001
+          ]
+        }
+      }
+    }
+  ],
+  "watch": {
+    "samples": 32,
+    "worst": {
+      "atMs": 4650.6134999999995,
+      "intervalMs": 1903.969000000001,
+      "lagMs": 1883.969000000001
+    },
+    "intervals": [
+      30.56880000000092,
+      31.076900000000023,
+      31.360199999999168,
+      30.58889999999883,
+      31.837999999999738,
+      30.14480000000185,
+      31.394099999997707,
+      30.592100000001665,
+      31.478800000000774,
+      31.68249999999898,
+      30.738400000002002,
+      32.03669999999693,
+      30.72370000000228,
+      34.35819999999876,
+      30.223000000001775,
+      27.789099999998143,
+      193.53210000000036,
+      22.53689999999915,
+      31.638200000001234,
+      32.33150000000023,
+      1674.879499999999,
+      54.11490000000049,
+      26.104800000000978,
+      30.891599999999016,
+      30.525900000000547,
+      30.359300000000076,
+      31.271300000000338,
+      31.14219999999841,
+      30.275799999999435,
+      30.44629999999961,
+      1903.969000000001,
+      28.655099999999948
+    ]
+  }
+}
