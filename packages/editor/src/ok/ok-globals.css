@@ -1,7 +1,7 @@
 /* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
 @import "tailwindcss/theme.css" layer(vendor.ok-theme);
-@import "tailwindcss/utilities.css" layer(vendor.ok-utilities);
+@import "tailwindcss/utilities.css" layer(vendor.ok-utilities) source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "react-medium-image-zoom/dist/styles.css" layer(vendor.ok-rules);
@@ -20,51 +20,20 @@
   visibility: hidden !important;
 }
 
-/*
- * Explicit source root for Tailwind v4 content scanning.
- *
- * packages/app's own `bun run dev` runs with CWD=packages/app, and Tailwind
- * v4 auto-detects sources via a package.json walk from there — that default
- * works for the web distribution. The `@source` below is load-bearing for
- * the desktop case only:
- *
- * When packages/desktop's `electron-vite dev` serves this CSS with
- * `root: packages/app` (electron-vite resolves its own config from the desktop
- * package and does not use the app's vite.config.ts), Vite runs with
- * CWD=packages/desktop so Tailwind's auto-detection scans packages/desktop/**
- * — which has no .tsx
- * files, so zero utility classes get emitted. The @source directive below
- * anchors the scan to packages/app/src/** (relative to this CSS file) and is
- * inert for packages/app's own dev because the same paths are already
- * auto-covered. (Pre-US-004 a second Tailwind-source directive pointed at
- * the fumadocs dist tree; removed alongside the per-component CSS-variable
- * token bridge in D-MF2 / FR-14.)
- */
 @source "../vendor/open-knowledge/app/src/**/*.{tsx,ts,jsx,js}";
-@source "../vendor/open-knowledge/core/src/**/*.{tsx,ts}";
-
-/*
- * Streamdown (ACP thread markdown) ships its utility classes inside its
- * prebuilt dist chunks, which no auto-detected source root covers — without
- * these lines its blocks render unstyled. Globs (not index.js) because the
- * class strings live in the hashed chunk files, not the entry. The paths are
- * pnpm-isolated (the packages/app/node_modules symlinks), NOT root-hoisted:
- * a root-relative ../../../node_modules glob matches nothing under pnpm and
- * silently drops every streamdown-only utility — e.g. the -mt-10 that
- * overlays the copy button on the code-block header, and the
- * text-[var(--sdm-c,…)] token colors that syntax highlighting paints with.
- */
-
-/*
- * The HTML entries are the only place the `antialiased` body class is used,
- * and they sit outside the src glob above. Under packages/app's own
- * `bun run dev` / `vite build` they're covered by the Vite HTML entries, but
- * electron-vite dev (CWD=packages/desktop; the app's vite.config.ts is not
- * used) relies solely on these @source
- * directives — without these lines `.antialiased` is never emitted there and
- * desktop-dev text renders heavier than production. Keep in sync with the
- * classes in index.html / uninstall.html.
- */
+@source "../vendor/open-knowledge/core/src/**/*.{ts,tsx}";
+@source "../vendor/open-knowledge/server-bridge/**/*.ts";
+@source "../{host,rich,source,reading,math}/**/*.{ts,tsx,mjs}";
+@source "../../harness/{main,tree}.tsx";
+@source not "../**/*.{test,test-helper,type-tests,d}.{ts,tsx,js,jsx}";
+@source not "../**/{test-utils,__tests__,fixtures}/**/*";
+@source not "../vendor/open-knowledge/app/src/components/{DocPanel,GraphPanel,GraphLegend,GraphView,LinksPanel,OutlinePanel,PanelScopeHeader}.tsx";
+@source not "../vendor/open-knowledge/app/src/components/{ActivityModeContent,ActivityPanelBurstRow,ActivityPanelFileRow,ProblemsPanel,TimelinePanel}.tsx";
+@source not "../vendor/open-knowledge/app/src/components/{OkFileTree,PropertyPanel,ReadonlyPropertyPanel}.tsx";
+@source not "../vendor/open-knowledge/app/src/components/ui/{input-group,pane-card,toggle-group,toggle}.tsx";
+@source not "../vendor/open-knowledge/app/src/components/handoff/{OpenInAgentContextSubmenu,TerminalLaunchContext}.tsx";
+@source not "../vendor/open-knowledge/app/src/comments/{CommentsTab,CommentProjectPanel}.tsx";
+@source not "../vendor/open-knowledge/app/src/editor/find-replace/{FindReplaceBar,FindReplaceController}.tsx";
 
 @custom-variant dark (&:is([data-mode="dark"] *, .dark *));
 
