@@ -8,7 +8,7 @@ import type {
   PreparedCreationProjection,
   TreeEntry,
 } from "./index-projection.js";
-import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
+import type { SearchIndex } from "./search.js";
 
 // An individual synchronous observation still cannot guarantee a host's I/O
 // latency. Only small ordinary text files qualify for cooperative staging.
@@ -54,17 +54,9 @@ export class IndexWatchPreparation {
       // Keep private candidate text/terms bounded, including ordinary large
       // bursts. A larger batch retains the original synchronous behavior.
       if (bytes > 16 * 1024 * 1024) return;
-      const notes = new Map<string, NoteMeta>();
-      const observation: { row?: { doc: SearchDoc; source: Extract<SearchSource, { kind: "text" }> } } = {};
-      const capture: Pick<SearchIndex, "upsert" | "withdraw"> = {
-        upsert: (doc, source) => {
-          if (source?.kind === "text") observation.row = { doc, source };
-        },
-        withdraw: () => undefined,
-      };
-      if (!this.reader.indexFile(relative, notes, capture, stat, suppressed()) || !observation.row) return;
-      const row = observation.row;
-      const note = notes.get(relative);
+      const row = this.reader.observe(relative, stat, suppressed());
+      if (!row || row.source.kind !== "text") return;
+      const note = row.note;
       // Format only the immutable requested spelling in this bounded turn.
       // Resolve both physical paths anew during final confirmation.
       const doc = owner.prepareDocument(row.doc, row.source);

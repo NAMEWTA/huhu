@@ -6,6 +6,7 @@ import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
 import { IndexSourceReader, type NoteMeta, type SearchAccess } from "./index-file-source.js";
 import { IndexProjection, type Changes, type ProjectionMutationPort, type TreeEntry } from "./index-projection.js";
+import { InitialIndexReaders } from "./initial-index-readers.js";
 import { IndexWatchPreparation } from "./index-watch-preparation.js";
 import type { WatchPreparationRenewal } from "../watch/preparation-fence.js";
 import {
@@ -38,6 +39,7 @@ export class VaultIndex {
   private search: SearchIndex;
   private _indexing = false;
   private cancelRequested = false;
+  private initialReaders: InitialIndexReaders | undefined;
   private closed = false;
   private building: Promise<boolean> | undefined;
   private watchPreparation: Promise<void> | undefined;
@@ -116,6 +118,7 @@ export class VaultIndex {
   }
 
   invalidateVisibility(withdrawn?: ReadonlySet<string> | null): boolean {
+    if (withdrawn !== undefined) this.initialReaders?.cancel();
     return this.publication.invalidateVisibility(withdrawn);
   }
 
@@ -124,7 +127,7 @@ export class VaultIndex {
   }
 
   /** 先同步给出路径树，再后台（分批让出事件循环）建立内容索引。 */
-  async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>): Promise<boolean> {
+  async build(signal?: AbortSignal, snapshot?: ReturnType<typeof takeSnapshot>, initialReader?: URL): Promise<boolean> {
     if (this.closed || this._indexing || signal?.aborted) return false;
     const binding = this.binding;
     const revision = binding?.revision ?? 0;
@@ -140,7 +143,11 @@ export class VaultIndex {
     this.projection.tree = this.projection.treeFrom(snap);
     this.projection.sortedPaths = undefined;
     this.projection.revision++;
-    const building = (this.building = this.rebuildContent([...snap.keys()], signal));
+    const building = (this.building = this.rebuildContent(
+      [...snap.keys()],
+      signal,
+      snapshot ? initialReader : undefined,
+    ));
     try {
       if (!(await building) || this.closed) return false;
       if (binding && (!binding.current() || binding.revision !== revision)) return false;
@@ -202,6 +209,7 @@ export class VaultIndex {
 
   cancel(): void {
     this.cancelRequested = true;
+    this.initialReaders?.cancel();
     this.watchEpoch++;
   }
 
@@ -221,7 +229,7 @@ export class VaultIndex {
     }
   }
 
-  private async rebuildContent(paths: string[], signal?: AbortSignal): Promise<boolean> {
+  private async rebuildContent(paths: string[], signal?: AbortSignal, initialReader?: URL): Promise<boolean> {
     const nextSearch = new SearchIndex(undefined, this.corpus);
     const first = !this.built;
     const ready = this.publication.reconcileCleanup();
@@ -236,12 +244,36 @@ export class VaultIndex {
     const nextNotes = new Map<string, NoteMeta>();
     const nextFailures = new Set<string>();
     try {
-      if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
-      let i = 0;
-      for (const p of paths) {
-        if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
-        if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
+      const local = (p: string) => {
         if (!this.source.indexFile(p, nextNotes, nextSearch, undefined, suppressed)) nextFailures.add(p);
+      };
+      if (
+        initialReader &&
+        first &&
+        !this.binding &&
+        started &&
+        requested?.size === 0 &&
+        !this.publication.withdrawn.size
+      ) {
+        // Before the first publication there are no queryable rows. Restrict
+        // this to a writable shared startup snapshot without any exclusions.
+        const readers = (this.initialReaders = new InitialIndexReaders());
+        const complete = await readers.run(initialReader, this.root, paths, signal, local, (row) => {
+          if (row.kind === "ready") {
+            if (row.note) nextNotes.set(row.path, row.note);
+            nextSearch.upsert(row.doc, row.source);
+          } else if (row.kind === "failed") nextFailures.add(row.path);
+          else local(row.path);
+        });
+        if (!complete || requested !== this.publication.requested) return false;
+      } else {
+        if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
+        let i = 0;
+        for (const p of paths) {
+          if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
+          if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
+          local(p);
+        }
       }
       if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
       if (ready && requested && requested === this.publication.requested) {
@@ -264,6 +296,7 @@ export class VaultIndex {
       return true;
     } finally {
       this._indexing = false;
+      this.initialReaders = undefined;
       const published = this.search === nextSearch;
       const persisted =
         started &&

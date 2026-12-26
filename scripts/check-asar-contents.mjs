@@ -16,7 +16,13 @@ import {
 import { listRendererFiles } from "./renderer-projection.mjs";
 import { serverArchiveInventory } from "./server-archive-inventory.mjs";
 
-const requiredDesktop = ["out/main/index.js", "out/main/engine.js", "out/main/serve.js", "out/preload/index.cjs"];
+const requiredDesktop = [
+  "out/main/index.js",
+  "out/main/engine.js",
+  "out/main/serve.js",
+  "out/main/index-reader.js",
+  "out/preload/index.cjs",
+];
 const requiredServer = [
   "bin/node",
   "bin/huhu",

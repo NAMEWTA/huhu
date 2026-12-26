@@ -28,7 +28,7 @@ export async function startVaultRuntime(
   vault: Vault,
   registry: CapabilityRegistry,
   taskMcp: TaskMcpCredentials,
-  opts: { signal?: AbortSignal; moveToSystemTrash?: SystemTrashPort },
+  opts: { signal?: AbortSignal; moveToSystemTrash?: SystemTrashPort; initialIndexReader?: URL },
   defer: (fn: () => void | Promise<void>) => void,
   onStop: (fn: () => void) => void,
 ) {
@@ -170,7 +170,10 @@ export async function startVaultRuntime(
   });
   onStop(() => watcher.stopPreparing());
   defer(() => watcher.close({ flush: true }));
-  await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);
+  await watcher.start(
+    (snapshot) => index.build(opts.signal, snapshot, snapshot.size >= 8192 ? opts.initialIndexReader : undefined),
+    opts.signal,
+  );
   opts.signal?.throwIfAborted();
   const dispatcherRef: { current?: Dispatcher } = {};
   const {
