@@ -16,7 +16,15 @@ import {
 } from "@huhu/ui";
 import { ARCHIVE_ROOT, isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { host, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
+import {
+  host,
+  onOpenRequest,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  useQueryClient,
+  type ModuleProps,
+} from "@huhu/workbench";
 import { FileText, Folder, Plus } from "lucide-react";
 import {
   lazy,
@@ -45,7 +53,8 @@ import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import {
   chooseNoteSection,
-  useNotesOpenRequests,
+  isPolicyScopedNoteRead,
+  useNotesRequestHandler,
   renderNotesExplorer,
   useNotesExplorerFilters,
   useNotesExplorerLists,
@@ -158,22 +167,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setMemoryRef(undefined);
       documentSessions.revalidateBrowserAccess(vaultId);
       void qc.resetQueries({
-        predicate: ({ queryKey: [id, name] }) =>
-          id === vaultId &&
-          typeof name === "string" &&
-          ([
-            "history.timeline",
-            "git.history",
-            "knowledge.search",
-            "knowledge.read",
-            "knowledge.context.get",
-            "knowledge.describe",
-            "knowledge.sources.list",
-            "knowledge.sessions.search",
-            "memory.timeline",
-          ].includes(name) ||
-            name.startsWith("wiki.") ||
-            name.startsWith("memory.skills.")),
+        predicate: ({ queryKey: [id, name] }) => id === vaultId && isPolicyScopedNoteRead(name),
       });
     }
     if (
@@ -545,7 +539,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   };
 
-  useNotesOpenRequests(
+  const take = useNotesRequestHandler(
     engine,
     active && paneActive && knowledgeView === "files" ? selected : null,
     (path, folder) => openRequestedPath(path, folder, every.data),
@@ -560,6 +554,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setBrowse(narrow);
     },
   );
+
+  useEffect(() => {
+    take();
+    return onOpenRequest(take);
+  }, [take]);
 
   const availableViews = secondaryViews.availableViews();
   const secondaryStatus = secondaryViews.renderStatus(onNavigate);
