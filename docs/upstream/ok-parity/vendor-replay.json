@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "8757958ca63d6b64b8101dd013581224f442018a07d680732c93d0103e15249c",
+      "sha256": "61665f3f71922820f27669c3e0008251413d3a4d82f279c7c38a0bc9ca17dfb1",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -732,9 +732,9 @@
       "target": "app/src/components/OkBlob.tsx",
       "upstream": "packages/app/src/components/OkBlob.tsx",
       "blob": "e394bb9c2681d186ebc61616b82b782a9cdc3833",
-      "sha256": "0243af6a4a86b839f049c49e433ab62989913d504f82e444f0cee42ab309f967",
+      "sha256": "6eac2f116df3eb6b8bda5196d71015a9f4ae22bb31ae03035199c7641346787b",
       "method": "patch",
-      "description": "PATCHES.md:858 - `app/src/components/OkBlob.tsx`：仅在真实品牌组件入口导入原样式；现有连接配置动态入口为其唯一生产上游。"
+      "description": "PATCHES.md:858 - `app/src/components/OkBlob.tsx`：连接配置按需加载。通过共享动效策略控制眨眼、睡眠、点击及庆祝，装饰序列只播放一轮，降动效时移除动画，保留点击反馈。"
     },
     {
       "target": "app/src/components/OkFileTree.tsx",
@@ -1690,9 +1690,9 @@
       "target": "app/src/components/ok-blob.css",
       "upstream": null,
       "blob": null,
-      "sha256": "71054491f1118a346bc600badbbcaa5d0db6bf9f2adc0c1080db21d9ece03457",
+      "sha256": "1fc643b28ffc0c9b810f968c3fd3077af17ad44bfaaef4f34b49e34eeb9195cb",
       "method": "local",
-      "description": "PATCHES.md:857 - `app/src/components/ok-blob.css`：原 mascot 选择器、全部动画和 reduced-motion 回退原序迁移。"
+      "description": "PATCHES.md:857 - `app/src/components/ok-blob.css`：保留品牌图形布局，移除自定义关键帧。"
     },
     {
       "target": "app/src/components/page-header-media.test.ts",
@@ -3092,7 +3092,7 @@
       "target": "app/src/editor/components/CodeMirrorPropInput.tsx",
       "upstream": "packages/app/src/editor/components/CodeMirrorPropInput.tsx",
       "blob": "78520079d5a68957ffba9e12db21f1b33e5029c1",
-      "sha256": "308d2e63d0e9856e2ce35934a341dc102d6fff2edac2d921e6712c7e7e3f4767",
+      "sha256": "b7a3a758f21d92cc5d347c6390c400e260a31b3a6572e2db3aa19f2aeeb0a0d6",
       "method": "patch",
       "description": "PATCHES.md:757 - `app/src/editor/components/CodeMirrorPropInput.tsx`"
     },
@@ -3437,9 +3437,9 @@
       "target": "app/src/editor/components/code-input-overlays.css",
       "upstream": null,
       "blob": null,
-      "sha256": "70e17d54b17e4942536c499c0066de7107e1b42bfb6e5b382cf1f91cbe3ef9cf",
+      "sha256": "1909d4b7507b0af746c79d80d12c3c8088962f5972431abdd2d80d05eb220a05",
       "method": "local",
-      "description": "PATCHES.md:859 - `app/src/editor/components/code-input-overlays.css`：保留原 CodeMirror 属性输入/编辑源码对话框完整规则，不迁走通用编辑器、源模式或正文样式。"
+      "description": "PATCHES.md:859 - `app/src/editor/components/code-input-overlays.css`：属性输入框复用焦点令牌，保留源码对话框、编辑器、源模式与正文各自的样式边界。"
     },
     {
       "target": "app/src/editor/components/componentMap.tsx",
