@@ -4,7 +4,7 @@ import type { ReadOnlyRoot } from "../identity.js";
 import type { VaultFiles } from "../write.js";
 import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
-import { IndexSourceReader, searchFileKey, type NoteMeta, type SearchAccess } from "./index-file-source.js";
+import { IndexSourceReader, type NoteMeta, type SearchAccess } from "./index-file-source.js";
 import { IndexProjection, type Changes, type ProjectionMutationPort, type TreeEntry } from "./index-projection.js";
 import { IndexWatchPreparation } from "./index-watch-preparation.js";
 import type { WatchPreparationRenewal } from "../watch/preparation-fence.js";
@@ -16,7 +16,7 @@ import {
 } from "./index-read-recovery.js";
 import { cleanupError, IndexPublication } from "./index-publication.js";
 
-export { searchFileKey };
+export { isLocalSearchRoot, sameSearchFileKey, searchFileKey } from "./index-file-source.js";
 export type { SearchAccess, TreeEntry };
 
 export interface BuildProgress {

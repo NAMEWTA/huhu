@@ -13,6 +13,8 @@ type SearchObservation = {
 export type SearchCheck = {
   relative: string;
   syntaxMemo?: SearchPathSyntaxMemo | undefined;
+  normalized?: string;
+  initial?: string;
   access?: SearchAccess;
   observation?: SearchObservation;
   dynamic: boolean;
