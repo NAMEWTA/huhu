@@ -16,6 +16,7 @@ export interface VaultState {
   readOnly: boolean;
   /** 本次运行中的最近列表。桌面启动记录单独保存最后一次选择。 */
   recent: RecentVault[];
+  demo: { current: boolean; next: string; last: string | null } | null;
   /** 启动时无法恢复或打开指定资料库的原因。 */
   error?: string;
 }
@@ -48,7 +49,7 @@ export function copyDemoVault(demoRoot: string, target: string): OpenFailure | n
   if (bad) return bad;
   if (!existsSync(demoRoot)) return fail("NOT_FOUND", "这个安装包里没有示例 Vault");
   mkdirSync(target, { recursive: true });
-  cpSync(demoRoot, target, { recursive: true });
+  cpSync(demoRoot, target, { recursive: true, force: false, errorOnExist: true });
   return null;
 }
 

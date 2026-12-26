@@ -1,16 +1,20 @@
 import { ActionMenu, useWorkbenchFeedback } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
-import { Check, ChevronDown, Folder, FolderOpen, LogOut } from "lucide-react";
+import { Check, ChevronDown, Folder, FolderOpen, LogOut, Save } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { host, type VaultHostState } from "../settings/host.js";
+
+import type { VaultDestination } from "./save-demo.js";
 
 /** The title bar opens the current vault's recent entries and host actions. */
 export function VaultMenu({
   vaultName,
+  demoPath,
   onSwitch,
 }: {
   vaultName: string;
-  onSwitch(target?: { path: string; name: string }): void;
+  demoPath?: string | null;
+  onSwitch(target?: VaultDestination): void;
 }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<VaultHostState | null>(null);
@@ -34,14 +38,22 @@ export function VaultMenu({
     return () => {
       current = false;
     };
-  }, [desktop, open]);
+  }, [desktop, open, vaultName]);
 
-  async function pickOther() {
+  const demo = state ? (state.demo?.current ? state.path : null) : demoPath;
+  const resolveNextFocus = () =>
+    trigger.current?.ownerDocument.querySelector<HTMLElement>("dialog[open] :focus") ?? trigger.current;
+  async function pickOther(demoSource?: string) {
     if (!desktop?.pickOpenPath || picking.current) return;
     picking.current = true;
     try {
       const path = await desktop.pickOpenPath("directory");
-      if (path) onSwitch({ path, name: path.split(/[\\/]/).filter(Boolean).at(-1) ?? path });
+      if (path)
+        onSwitch({
+          path,
+          ...(demoSource ? { demoSource } : {}),
+          name: path.split(/[\\/]/).filter(Boolean).at(-1) ?? path,
+        });
     } catch (cause) {
       feedback(cause instanceof Error ? cause.message : "无法选择目录", "error");
     } finally {
@@ -51,7 +63,7 @@ export function VaultMenu({
 
   function changeOpen(next: boolean) {
     if (next && (open || picking.current)) return;
-    if (next) setState(null);
+    setState(null);
     setOpen(next);
   }
 
@@ -64,7 +76,7 @@ export function VaultMenu({
         data-vault-switch-trigger=""
         data-testid="vault-name"
         aria-label="切换资料库"
-        title={vaultName}
+        title={demo ? "示例模式 · " + demo : vaultName}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -76,7 +88,7 @@ export function VaultMenu({
         }}
       >
         <Folder size={14} aria-hidden />
-        <span>{vaultName}</span>
+        <span>{demo ? "示例模式 · " + vaultName : vaultName}</span>
         <ChevronDown size={14} aria-hidden />
       </Button>
       <ActionMenu
@@ -88,6 +100,27 @@ export function VaultMenu({
         id={menuId}
         data-testid="vault-menu"
         items={[
+          ...(demo
+            ? [
+                {
+                  id: "show-demo",
+                  label: "显示受管路径",
+                  description: demo,
+                  icon: Folder,
+                  testId: "vault-demo-reveal",
+                  run: () => void desktop?.revealVault(),
+                },
+                {
+                  id: "save-demo",
+                  label: "另存为正式资料库…",
+                  icon: Save,
+                  disabled: state?.readOnly === true,
+                  testId: "vault-demo-save",
+                  resolveNextFocus,
+                  run: () => void pickOther(demo),
+                },
+              ]
+            : []),
           {
             id: "recent",
             label: "最近打开的资料库",
@@ -97,6 +130,7 @@ export function VaultMenu({
               label: name,
               description: path,
               testId: "vault-recent-item",
+              resolveNextFocus,
               icon: path === state?.path ? Check : Folder,
               disabled: path === state?.path,
               run: () => onSwitch({ path, name }),
@@ -109,11 +143,19 @@ export function VaultMenu({
                   label: "打开其他资料库…",
                   icon: FolderOpen,
                   testId: "vault-open-other",
+                  resolveNextFocus,
                   run: () => void pickOther(),
                 },
               ]
             : []),
-          { id: "close", label: "关闭资料库", icon: LogOut, testId: "vault-close", run: () => onSwitch() },
+          {
+            id: "close",
+            label: "关闭资料库",
+            icon: LogOut,
+            testId: "vault-close",
+            resolveNextFocus,
+            run: () => onSwitch(),
+          },
         ]}
       />
     </>

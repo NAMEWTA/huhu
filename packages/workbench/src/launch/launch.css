@@ -93,6 +93,35 @@
   .shell-vault-launch-error .row {
     flex-wrap: wrap;
   }
+  .shell-demo-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .shell-launch-highlights {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3);
+  }
+  .shell-launch-highlights li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--panel);
+  }
+  .shell-launch-highlights svg {
+    flex: none;
+    color: var(--accent);
+  }
+  .shell-demo-location {
+    overflow-wrap: anywhere;
+  }
   @media (max-width: 660px) {
     .shell-vault-launch-card {
       grid-template-columns: minmax(0, 1fr);

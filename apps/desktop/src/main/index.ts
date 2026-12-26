@@ -20,16 +20,7 @@ import {
   protocol,
   shell,
 } from "electron";
-import {
-  existsSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import iconPath from "../../../../assets/brand/huhu-icon-512.png?asset";
@@ -50,17 +41,10 @@ import {
   type PreviewController,
 } from "./preview-session.js";
 import { SshExternalDrafts } from "./ssh-external-editor.js";
+import { ManagedDemos, vaultIdentity } from "./managed-demos.js";
 import { saveStartupVault, startupVault } from "./startup-vault.js";
-import {
-  checkEmptyTarget,
-  checkOpenable,
-  copyDemoVault,
-  importPackageTo,
-  remember,
-  type OpenResult,
-  type RecentVault,
-  type VaultState,
-} from "./vault-session.js";
+import { remember, type OpenResult, type RecentVault, type VaultState } from "./vault-session.js";
+import { registerVaultActions } from "./vault-actions.js";
 import { installWindowChrome, nativeTitleOptions } from "./window-chrome.js";
 import {
   APP_ORIGIN,
@@ -75,33 +59,6 @@ import {
 applyChromium152InputDeferral(app.commandLine, process.versions.chrome);
 
 let supervisor: EngineSupervisor | null = null;
-
-async function prepareVaultTarget(
-  target: string,
-  prepare: (destination: string) => Promise<OpenResult>,
-): Promise<OpenResult> {
-  let created: string | undefined;
-  try {
-    if (path.isAbsolute(target) && existsSync(target) && statSync(target).isDirectory() && readdirSync(target).length) {
-      created = mkdtempSync(path.join(target, "资料库-"));
-    }
-    const destination = created ?? target;
-    const issue = checkEmptyTarget(destination);
-    const result = issue ?? (await prepare(destination));
-    if (result.ok) created = undefined;
-    return result;
-  } catch (cause) {
-    return { ok: false, code: "INVALID_INPUT", message: cause instanceof Error ? cause.message : String(cause) };
-  } finally {
-    if (created) {
-      try {
-        rmdirSync(created);
-      } catch {
-        /* Keep a directory that already contains data. */
-      }
-    }
-  }
-}
 
 /** 构建时写入的 build-info.json（提交、构建时间）；开发态没有就为空。 */
 function readBuildInfo(): { commit?: string; builtAt?: string } {
@@ -466,24 +423,29 @@ if (!gotLock) {
     });
     let startupError: string | null = null;
     const profile = app.getPath("userData");
+    const managedDemos = new ManagedDemos(profile);
     const explicitVault = process.env["HUHU_VAULT"];
     let recent: RecentVault[] = [];
     /** 打开（或切换到）一个 Vault：先有序关闭旧 Engine；失败时回到未打开状态，错误原样交给启动页显示。 */
     // 打开 / 切换串行执行：并发的两次调用不会各自启动 Engine 而留下孤儿进程
     let chain: Promise<unknown> = Promise.resolve();
+    function enqueue(operation: () => Promise<OpenResult>) {
+      const run = chain.then(operation);
+      chain = run.catch(() => undefined);
+      return run;
+    }
     const openVault = (
       target: string,
       flags: { create: boolean; readOnly: boolean },
       rememberChoice = true,
     ): Promise<OpenResult> => {
-      const run = chain.then(() => openVaultNow(target, flags, rememberChoice));
-      chain = run.catch(() => undefined);
-      return run;
+      return enqueue(() => openVaultNow(target, flags, rememberChoice));
     };
     const openVaultNow = async (
       target: string,
       flags: { create: boolean; readOnly: boolean },
       rememberChoice: boolean,
+      expectedId?: string,
     ): Promise<OpenResult> => {
       preview?.revokeAll(); // 旧 Vault 的预览授权立即失效
       if (supervisor) await supervisor.stop();
@@ -491,18 +453,21 @@ if (!gotLock) {
       sshDrafts.clear();
       current = null;
       chrome.setVaultTitle();
+      const replaced = { ok: false, code: "VERSION_CONFLICT", message: "资料库身份已变化，请重新选择。" } as const;
+      if (expectedId && vaultIdentity(target) !== expectedId) return replaced;
       const next = new EngineSupervisor(target, flags, broadcast);
       supervisor = next;
       next.start();
       const r = await next.whenStarted();
-      if (!r.ok) {
+      if (!r.ok || (expectedId && (next.activeVaultId !== expectedId || vaultIdentity(target) !== expectedId))) {
         await next.stop().catch(() => undefined);
         if (supervisor === next) supervisor = null;
-        return r;
+        return r.ok ? replaced : r;
       }
       current = { path: target, readOnly: flags.readOnly };
       chrome.setVaultTitle(path.basename(target));
       startupError = null;
+      if (next.activeVaultId && !flags.readOnly) await managedDemos.remember(target, next.activeVaultId);
       if (rememberChoice && !explicitVault && next.activeVaultId) {
         await saveStartupVault(profile, { path: target, vaultId: next.activeVaultId, readOnly: flags.readOnly });
       }
@@ -522,10 +487,6 @@ if (!gotLock) {
       .catch(() => {
         startupError = "无法打开资料库，请重新选择。";
       });
-    const demoRoot = (): string =>
-      app.isPackaged
-        ? path.join(process.resourcesPath, "demo-vault")
-        : path.join(app.getAppPath(), "resources", "demo-vault");
     ipcMain.handle("huhu:openExternal", async (event, value: unknown) => {
       const frame = event.senderFrame;
       assertTrusted(frame?.url);
@@ -555,6 +516,14 @@ if (!gotLock) {
         return { ok: false, reason: missing ? "disabled" : "unavailable" };
       }
     });
+    const describeDemos = registerVaultActions({
+      managedDemos,
+      session: () => current,
+      activeId: () => supervisor?.activeVaultId,
+      openVault,
+      openVaultNow,
+      enqueue,
+    });
     ipcMain.handle("huhu:vault:state", async (event): Promise<VaultState> => {
       assertTrusted(event.senderFrame?.url);
       await startup; // 首次选择界面与工作台只能显示其一。
@@ -562,6 +531,7 @@ if (!gotLock) {
         path: current?.path ?? null,
         readOnly: current?.readOnly ?? false,
         recent,
+        demo: describeDemos(current?.path ?? null),
         ...(startupError ? { error: startupError } : {}),
       };
     });
@@ -578,36 +548,6 @@ if (!gotLock) {
     ipcMain.handle("huhu:vault:ack-exit-save", (event, expectedPath: unknown, id: unknown) => {
       const root = exitFeedbackRoot(event, expectedPath);
       if (root && typeof id === "string") acknowledgeExitSaveFeedback(root, id);
-    });
-    // kind: open 打开已有文件夹（目录必须存在；非 Vault 的文件夹会被初始化为 Vault）；new 新建空白（必须空目录）
-    ipcMain.handle("huhu:vault:open", async (event, target: unknown, opts: unknown): Promise<OpenResult> => {
-      assertTrusted(event.senderFrame?.url);
-      const o = (opts ?? {}) as { kind?: string; readOnly?: boolean };
-      if (typeof target !== "string") return { ok: false, code: "INVALID_INPUT", message: "请选择一个目录" };
-      if (o.kind === "new")
-        return prepareVaultTarget(target, (destination) => openVault(destination, { create: true, readOnly: false }));
-      const bad = checkOpenable(target);
-      if (bad) return bad;
-      return openVault(target, { create: !o.readOnly, readOnly: o.readOnly === true });
-    });
-    ipcMain.handle("huhu:vault:demo", async (event, target: unknown): Promise<OpenResult> => {
-      assertTrusted(event.senderFrame?.url);
-      if (typeof target !== "string") return { ok: false, code: "INVALID_INPUT", message: "请选择一个空目录" };
-      return prepareVaultTarget(
-        target,
-        async (destination) =>
-          copyDemoVault(demoRoot(), destination) ?? openVault(destination, { create: true, readOnly: false }),
-      );
-    });
-    ipcMain.handle("huhu:vault:import", async (event, zip: unknown, target: unknown): Promise<OpenResult> => {
-      assertTrusted(event.senderFrame?.url);
-      if (typeof zip !== "string" || typeof target !== "string")
-        return { ok: false, code: "INVALID_INPUT", message: "请选择数据包和一个空目录" };
-      return prepareVaultTarget(
-        target,
-        async (destination) =>
-          importPackageTo(zip, destination) ?? openVault(destination, { create: false, readOnly: false }),
-      );
     });
     ipcMain.handle("huhu:vault:close", async (event) => {
       assertTrusted(event.senderFrame?.url);

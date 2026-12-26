@@ -109,6 +109,12 @@ const huhuHost = {
     state: (): Promise<unknown> => ipcRenderer.invoke("huhu:vault:state"),
     open: (target: string, opts?: { kind?: "open" | "new"; readOnly?: boolean }): Promise<unknown> =>
       ipcRenderer.invoke("huhu:vault:open", target, opts),
+    managedDemo: (expected: string, create: boolean): Promise<unknown> =>
+      ipcRenderer.invoke("huhu:vault:managed-demo", expected, create),
+    reserveDemo: (source: string, target: string): Promise<string> =>
+      ipcRenderer.invoke("huhu:vault:reserve-demo", source, target),
+    finishDemo: (archive: string, copyId?: string): Promise<unknown> =>
+      ipcRenderer.invoke("huhu:vault:finish-demo", archive, copyId),
     openDemo: (target: string): Promise<unknown> => ipcRenderer.invoke("huhu:vault:demo", target),
     importPackage: (zip: string, target: string): Promise<unknown> =>
       ipcRenderer.invoke("huhu:vault:import", zip, target),

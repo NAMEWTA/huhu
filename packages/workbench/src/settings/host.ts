@@ -75,6 +75,7 @@ export interface VaultHostState {
   path: string | null;
   readOnly: boolean;
   recent: { path: string; name: string; at: string }[];
+  demo?: { current: boolean; next: string; last: string | null } | null;
   error?: string;
 }
 export type VaultOpenResult = { ok: true } | { ok: false; code: string; message: string };
@@ -82,6 +83,9 @@ export type VaultOpenResult = { ok: true } | { ok: false; code: string; message:
 export interface VaultHostApi {
   state(): Promise<VaultHostState>;
   open(target: string, opts?: { kind?: "open" | "new"; readOnly?: boolean }): Promise<VaultOpenResult>;
+  managedDemo(expected: string, create: boolean): Promise<VaultOpenResult>;
+  reserveDemo(source: string, target: string): Promise<string>;
+  finishDemo(archive: string, copyId?: string): Promise<VaultOpenResult>;
   openDemo(target: string): Promise<VaultOpenResult>;
   importPackage(zip: string, target: string): Promise<VaultOpenResult>;
   close(): Promise<void>;

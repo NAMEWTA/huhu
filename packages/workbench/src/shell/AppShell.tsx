@@ -60,11 +60,17 @@ import { ModuleSidebar, SectionNavigation, type NavSection } from "./ModuleSideb
 import { HomeQuickActions } from "../home/HomeQuickActions.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 import { focusOpenedModule } from "./destination-focus.js";
+import type { VaultDestination } from "./save-demo.js";
 import { VaultMenu } from "./VaultMenu.js";
 import { VaultSwitchContext, VaultSwitchDialog } from "./VaultSwitchDialog.js";
 import type { UiState } from "../state/ui-store.js";
 import { currentVaultExitScope } from "../state/flushers.js";
-import { checkExitParticipants, localExitRequest, type ExitApproval } from "../state/exit-participants.js";
+import {
+  checkExitParticipants,
+  localExitRequest,
+  registerExitParticipant,
+  type ExitApproval,
+} from "../state/exit-participants.js";
 
 export const BrowserLogoutContext = createContext<(() => void) | undefined>(undefined);
 
@@ -172,6 +178,8 @@ export function AppShell({
   const liveSwitchOwner = useRef<{ owner: typeof switchOwner; scopeCurrent: () => boolean } | null>(null);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [switchApproval, setSwitchApproval] = useState<ExitApproval | null>(null);
+  const vaultWriting = useRef(false);
+  useEffect(() => registerExitParticipant(() => !vaultWriting.current), []);
   const switchChecking = useRef<{ controller: AbortController; approval: ExitApproval | null } | null>(null);
   const narrow = useNarrowNavigation();
   const railVisible = !s.focusMode && !narrow;
@@ -192,7 +200,7 @@ export function AppShell({
     next?.(narrow);
   }, [narrow]);
   useRegionCycle();
-  const [switchTarget, setSwitchTarget] = useState<{ path: string; name: string } | undefined>(undefined);
+  const [switchTarget, setSwitchTarget] = useState<VaultDestination | undefined>(undefined);
   useLayoutEffect(() => {
     // Capture the real scope after the ancestor insertion effect. A picker
     // may still be pending before any switchChecking entry has been created.
@@ -211,16 +219,17 @@ export function AppShell({
     const registration = liveSwitchOwner.current;
     return registration?.owner === switchOwner && registration.scopeCurrent();
   }, [switchOwner]);
-  const [vaultAccess, setVaultAccess] = useState<"unknown" | "writable" | "readonly">("unknown");
+  const [selectedVault, setSelectedVault] = useState<VaultHostState | null>(null);
+  const vaultAccess = selectedVault?.path ? (selectedVault.readOnly ? "readonly" : "writable") : "unknown";
   const vaultWritable = vaultAccess === "writable";
   useEffect(() => {
     let mounted = true;
-    setVaultAccess("unknown");
+    setSelectedVault(null);
     void host()
       ?.vault.state()
       .then(
         (state) => {
-          if (mounted && state.path !== null) setVaultAccess(state.readOnly ? "readonly" : "writable");
+          if (mounted && state.path !== null) setSelectedVault(state);
         },
         () => undefined,
       );
@@ -233,7 +242,7 @@ export function AppShell({
     void host()?.appMenu?.update(engineState === "ready", notesActive, vaultWritable);
   }, [engineState, notesActive, vaultWritable]);
   const requestVaultSwitch = useCallback(
-    (target?: { path: string; name: string }) => {
+    (target?: VaultDestination) => {
       if (!switchOwnerCurrent() || !onVaultChange || switchOpen || switchChecking.current) return;
       const attempt: { controller: AbortController; approval: ExitApproval | null } = {
         controller: new AbortController(),
@@ -552,7 +561,11 @@ export function AppShell({
                 center={engineState === "ready" ? notifications : null}
                 vault={
                   onVaultChange ? (
-                    <VaultMenu vaultName={vaultName} onSwitch={requestVaultSwitch} />
+                    <VaultMenu
+                      vaultName={vaultName}
+                      demoPath={selectedVault?.demo?.current ? selectedVault.path : null}
+                      onSwitch={requestVaultSwitch}
+                    />
                   ) : (
                     <div className="shell-vault-title" data-testid="vault-name" title={vaultName}>
                       <Folder size={13} aria-hidden />
@@ -624,6 +637,7 @@ export function AppShell({
                 <VaultSwitchDialog
                   open={switchOpen}
                   approval={switchApproval}
+                  writingRef={vaultWriting}
                   {...(switchTarget ? { target: switchTarget } : {})}
                   onClose={() => closeVaultSwitch(switchApproval)}
                   onVaultChange={(vault) => {

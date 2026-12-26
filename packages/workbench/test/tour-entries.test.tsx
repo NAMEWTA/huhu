@@ -60,7 +60,43 @@ const q = (testId: string) => document.querySelector<HTMLElement>(`[data-testid=
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
 const tour = () => document.querySelector<HTMLDialogElement>('[data-testid="workbench-tour"]');
 
-const state: VaultHostState = { path: null, readOnly: false, recent: [], error: null } as unknown as VaultHostState;
+test("A17 启动页一键复制无需选目录，已有示例需确认后才能继续", async () => {
+  const demo = { current: false, last: null, next: "/profile/demos/HUHU 示例资料库" };
+  const managedDemo = vi.fn().mockResolvedValue({ ok: true });
+  const opened = vi.fn();
+  const latest = { ...state, demo, path: demo.next };
+  const current = vi.fn().mockResolvedValue(latest);
+  vi.stubGlobal("huhuHost", { pickOpenPath: picks, vault: { managedDemo, state: current } });
+  const launch = async (last: string | null) =>
+    act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <LaunchPage state={{ ...state, demo: { ...demo, last } }} onOpened={opened} />
+        </MotionProvider>,
+      ),
+    );
+  await launch(null);
+  expect(document.querySelectorAll(".shell-launch-highlights li")).toHaveLength(3);
+  expect(q("vault-demo-path").textContent).toContain(demo.next);
+  await click(q("vault-demo"));
+  expect(managedDemo).toHaveBeenCalledWith(demo.next, true);
+  expect(picks).not.toHaveBeenCalled();
+  expect(opened).toHaveBeenCalledWith(latest);
+  await launch(demo.next);
+  await click(q("vault-demo"));
+  expect(managedDemo).toHaveBeenCalledTimes(1);
+  await click(q("vault-demo-resume"));
+  expect(managedDemo).toHaveBeenLastCalledWith(demo.next, false);
+  expect(picks).not.toHaveBeenCalled();
+});
+
+const state: VaultHostState = {
+  path: null,
+  readOnly: false,
+  recent: [],
+  demo: { next: "/profile/demos/HUHU 示例资料库", last: null, current: false },
+  error: null,
+} as unknown as VaultHostState;
 
 test("启动页：工作台导览与打开/示例/新建/导入入口并存；关闭或跳过后焦点回到导览按钮，其余入口仍可用", async () => {
   (globalThis as { huhuHost?: unknown }).huhuHost = {
@@ -84,7 +120,8 @@ test("启动页：工作台导览与打开/示例/新建/导入入口并存；�
   );
   for (const id of ["vault-open", "vault-demo", "vault-new", "vault-import", "vault-tour"])
     expect((q(id) as HTMLButtonElement).disabled).toBe(false);
-  expect(q("window-titlebar").contains(q("vault-demo"))).toBe(true);
+  expect(q("window-titlebar").contains(q("vault-preview"))).toBe(true);
+  expect(q("vault-launch").querySelector("main")?.contains(q("vault-demo"))).toBe(true);
   expect(tour()).toBeNull();
 
   const trigger = q("vault-tour");

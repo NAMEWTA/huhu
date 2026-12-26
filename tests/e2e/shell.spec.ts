@@ -126,7 +126,8 @@ test("启动页：重启自动恢复最后一次选择和只读状态，主动�
   };
   try {
     let page = await launchAgain();
-    await expect(page.getByTestId("window-titlebar").getByTestId("vault-demo")).toBeVisible();
+    await expect(page.getByTestId("window-titlebar").getByTestId("vault-preview")).toBeVisible();
+    await expect(page.getByTestId("vault-launch").getByTestId("vault-demo")).toBeVisible();
     await stubPick(app!, vault);
     await page.getByTestId("vault-open").click();
     await expect(page.getByTestId("vault-name")).toContainText("湖畔", { timeout: 30_000 });
@@ -205,7 +206,8 @@ test("启动页：在非空目录中新建资料库，直接返回并打开空�
     await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("vault-recent").filter({ hasText: "空白" })).toBeVisible();
     await stubPick(app, demo);
-    await page.getByTestId("vault-demo").click();
+    await page.getByTestId("vault-demo-more").click();
+    await page.getByTestId("vault-demo-folder").click();
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 30_000 });
     expect(existsSync(path.join(demo, "欢迎使用 HUHU.md"))).toBe(true);
     await page.getByRole("button", { name: "知识库" }).first().click();

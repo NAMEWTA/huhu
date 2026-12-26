@@ -19,7 +19,7 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 | Linux x64 | [Debian 软件包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-linux-x64.deb) 或 [AppImage](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-linux-x64.AppImage)，AppImage 需要执行权限 | 在下载目录运行 `sha256sum HUHU-0.0.23-linux-x64.*` |
 | Linux amd64 服务器 | [服务端压缩包](https://github.com/NAMEWTA/huhu/releases/download/v0.0.23/HUHU-0.0.23-server-linux-amd64.tar.gz)，含 Node、Engine、Web 和 CLI | 按[部署指南](docs/linux-server.md)校验和解包 |
 
-1. 打开 HUHU，选择 **打开资料库文件夹** 或 **新建空白资料库**。下次启动会直接回到[上次选择的资料库](docs/workbench.md#从上次的资料库继续)。要先试用，可点右上角 **工作台导览** 旁的 **打开示例资料库**。
+1. 打开 HUHU，选择 **打开资料库文件夹** 或 **新建空白资料库**。下次启动会直接回到[上次选择的资料库](docs/workbench.md#从上次的资料库继续)。要先试用，点 **一键体验示例资料库**。示例会保存在启动页显示的路径，日后可[另存为正式资料库](docs/workbench.md#从上次的资料库继续)。
 2. 进入 **知识库**，点击 **新建笔记**。在日期后输入名称，选择空白或模板，核对保存路径。创建后直接在编辑器写正文。详情见[档案与文件树](docs/workbench.md#编辑属性和档案)。
 3. 在笔记属性中填写 `tags`。点文件树底部的标签筛选，再点一次清除。**标签列表** 可切换到平铺结果。
 4. 打开 **插件中心 → 已安装**。点击插件名查看详情，点击右侧开关启停。每个资料库独立保存选择。新库默认启用任务、知识库、自动化和 MCP 管理。可用手柄[调整插件顺序](docs/workbench.md#排列和启停插件)，左侧导航同步更新。对外提供 MCP 服务还需单独配置。

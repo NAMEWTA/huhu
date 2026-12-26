@@ -5,12 +5,14 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useCapability, useEngine, useOptionalEngine } from "../engine-client/react.js";
 import { host, type VaultHostState } from "../settings/host.js";
 import { collectDirtyDocs, settleDirtyDocs } from "../state/flushers.js";
+import { pendingDemoTarget, saveDemoAs, type VaultDestination } from "./save-demo.js";
 import type { ExitApproval } from "../state/exit-participants.js";
 
 interface VaultSwitchProps {
   open: boolean;
   approval: ExitApproval | null;
-  target?: { path: string; name: string };
+  writingRef?: { current: boolean };
+  target?: VaultDestination;
   onClose(): void;
   onVaultChange(vault: VaultHostState): void;
 }
@@ -40,6 +42,7 @@ function ConnectedVaultSwitch(props: VaultSwitchProps) {
 function VaultSwitch({
   open,
   approval,
+  writingRef,
   onClose,
   onVaultChange,
   target,
@@ -49,8 +52,12 @@ function VaultSwitch({
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<{ path: string | undefined; labels: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const writing = useRef(false);
+  const localWriting = useRef(false);
+  const writing = writingRef ?? localWriting;
   const attempted = useRef(false);
+  const engine = useOptionalEngine();
+  const demoSource = target?.demoSource;
+  const rechecking = !!demoSource && pendingDemoTarget(engine) === target?.path;
   const path = target?.path;
   useEffect(() => {
     let active = true;
@@ -107,7 +114,12 @@ function VaultSwitch({
           setError("离场许可已失效，请取消并重新发起切换。当前编辑仍保留。");
           return;
         }
-        const result = path ? await vault.open(path) : null;
+        const result =
+          path && demoSource
+            ? await saveDemoAs(engine, vault, approval, demoSource, path)
+            : path
+              ? await vault.open(path)
+              : null;
         if (!path) await vault.close();
         const next = await vault.state();
         if (result && !result.ok) {
@@ -121,7 +133,7 @@ function VaultSwitch({
         setBusy(false);
       }
     },
-    [approval, onVaultChange, path],
+    [approval, onVaultChange, path, demoSource, engine, writing],
   );
 
   const labels = check?.path === path ? check?.labels : undefined;
@@ -129,22 +141,24 @@ function VaultSwitch({
   const backup = policy && "required" in policy ? policy : null;
   const policyError = policy && "error" in policy ? policy.error : null;
   useEffect(() => {
-    if (!open || attempted.current || !labels || dirty || backup?.required !== false) return;
+    if (!open || demoSource || attempted.current || !labels || dirty || backup?.required !== false) return;
     attempted.current = true;
     void go("save", true);
-  }, [open, labels, dirty, backup?.required, go]);
+  }, [open, demoSource, labels, dirty, backup?.required, go]);
 
   const canSwitch = Boolean(labels && backup && (!backup.required || confirmed));
   return (
     <Dialog
-      open={open && Boolean(dirty || backup?.required || error || policyError)}
-      title={target ? `切换到 ${target.name}` : "切换资料库"}
+      open={open && Boolean(demoSource || dirty || backup?.required || error || policyError)}
+      title={demoSource ? "另存为正式资料库" : target ? `切换到 ${target.name}` : "切换资料库"}
       description={
-        dirty
-          ? "以下文档有未保存的修改，选择如何处理后再切换。"
-          : target
-            ? "关闭当前资料库并打开所选文件夹。"
-            : "关闭当前资料库并回到启动页。"
+        demoSource
+          ? "将已保存的资料和附件复制到空文件夹，保留原示例副本。请在操作完成前保持窗口打开。"
+          : dirty
+            ? "以下文档有未保存的修改，选择如何处理后再切换。"
+            : target
+              ? "关闭当前资料库并打开所选文件夹。"
+              : "关闭当前资料库并回到启动页。"
       }
       busy={busy}
       onClose={onClose}
@@ -157,9 +171,15 @@ function VaultSwitch({
           </Button>
           {dirty ? (
             <>
-              <Button disabled={!canSwitch || busy} data-testid="svault-switch-draft" onClick={() => void go("draft")}>
-                保留草稿并切换
-              </Button>
+              {!demoSource && (
+                <Button
+                  disabled={!canSwitch || busy}
+                  data-testid="svault-switch-draft"
+                  onClick={() => void go("draft")}
+                >
+                  保留草稿并切换
+                </Button>
+              )}
               <Button
                 variant="primary"
                 loading={busy}
@@ -167,7 +187,7 @@ function VaultSwitch({
                 data-testid="svault-switch-save"
                 onClick={() => void go("save")}
               >
-                全部保存并切换
+                {demoSource ? "全部保存并另存" : "全部保存并切换"}
               </Button>
             </>
           ) : (
@@ -178,12 +198,13 @@ function VaultSwitch({
               data-testid="svault-switch-confirm"
               onClick={() => void go("save")}
             >
-              {target ? "切换" : "关闭并切换"}
+              {rechecking ? "核对原请求" : demoSource ? "另存并打开" : target ? "切换" : "关闭并切换"}
             </Button>
           )}
         </>
       }
     >
+      {demoSource && <p className="shell-demo-location">{path}</p>}
       {dirty ? (
         <ul data-testid="svault-dirty-list">
           {labels?.map((label) => (
