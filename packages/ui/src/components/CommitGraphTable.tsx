@@ -130,9 +130,10 @@ function useGraphWindow(
   useLayoutEffect(() => {
     if (windowed) virtual.measure();
   }, [virtual, size.row, windowed]);
-  const selectedIndex = useMemo(() => rows.findIndex((row) => row.commit.id === selected), [rows, selected]);
-  const focusedIndex = useMemo(() => rows.findIndex((row) => row.commit.id === focused), [rows, focused]);
-  if (!windowed) return { indexes: rows.map((_, i) => i), height: size.row, setFocused };
+  const positions = useMemo(() => new Map(rows.map(({ commit }, index) => [commit.id, index])), [rows]);
+  const selectedIndex = selected === undefined ? -1 : (positions.get(selected) ?? -1);
+  const focusedIndex = focused === undefined ? -1 : (positions.get(focused) ?? -1);
+  if (!windowed) return { indexes: rows.map((_, i) => i), setFocused };
 
   // First/last are the tab stops adjacent to the worktree and pagination.
   // A hidden master pane may have no viewport while a parent is being
@@ -142,7 +143,7 @@ function useGraphWindow(
     if (anchor < 0) continue;
     for (let i = Math.max(anchor - 1, 0); i <= Math.min(anchor + 1, rows.length - 1); i++) indexes.add(i);
   }
-  return { indexes: [...indexes].sort((a, b) => a - b), height: size.row, setFocused };
+  return { indexes: [...indexes].sort((a, b) => a - b), setFocused };
 }
 
 export function CommitGraphTable({
@@ -157,7 +158,7 @@ export function CommitGraphTable({
 }: TableProps) {
   const heading = useId();
   const table = useRef<HTMLTableElement>(null);
-  const { indexes, height, setFocused } = useGraphWindow(table, rows, selected, !!worktree);
+  const { indexes, setFocused } = useGraphWindow(table, rows, selected, !!worktree);
   const leading = worktree ? 2 : 1;
   const gesture = useRef<{ pointer: number; x: number; width: number } | null>(null);
   const [compact, setCompact] = useState(false);
@@ -245,7 +246,7 @@ export function CommitGraphTable({
             <tr
               key={id}
               aria-rowindex={index + leading + 1}
-              style={gap ? { marginBlockStart: gap * height } : undefined}
+              style={gap ? { marginBlockStart: `calc(${gap} * var(--graph-row-size))` } : undefined}
               data-commit={id}
               data-selected={id === selected}
               data-matched={matches.has(id)}

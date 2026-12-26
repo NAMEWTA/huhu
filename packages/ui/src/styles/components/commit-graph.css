@@ -145,6 +145,7 @@
 }
 .hu-graph-table {
   --ref-width: 9em;
+  --graph-row-size: max(56px, var(--font-size) * 3.5);
   --lane-size: max(var(--graph-width), var(--graph-lanes));
   min-inline-size: calc(var(--lane-size) + 176px);
   font-size: var(--fs-meta);
@@ -175,7 +176,7 @@
   min-block-size: var(--graph-heading);
 }
 .hu-graph-table tbody tr {
-  block-size: max(56px, var(--font-size) * 3.5);
+  block-size: var(--graph-row-size);
   border-radius: var(--radius-control);
 }
 .hu-graph-table :is(th, td) {

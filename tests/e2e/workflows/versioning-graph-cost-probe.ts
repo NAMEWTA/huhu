@@ -1,6 +1,6 @@
 import { expect, type ElectronApplication, type Locator, type Page, type Request } from "@playwright/test";
 import type { CapabilityResult } from "@huhu/contracts";
-import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
+import type { GitHistoryRequest, GitHistoryResponse } from "../../../packages/contracts/src/git-history/read.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -70,6 +70,15 @@ async function timeHit(trigger: Locator, selector: string, text?: string) {
       let raf = 0;
       let prior = performance.now();
       const gaps: number[] = [];
+      let peakMountedRows = 0;
+      const sampleRows = () => {
+        const body = document.querySelector<HTMLTableSectionElement>(
+          '[data-testid="git-page"] [data-testid="commit-graph"] .hu-graph-table tbody',
+        );
+        if (!body) return;
+        const worktree = body.rows[0]?.hasAttribute("data-commit") ? 0 : 1;
+        peakMountedRows = Math.max(peakMountedRows, body.rows.length - worktree);
+      };
       const cleanup = () => {
         button.removeEventListener("pointerdown", start, true);
         cancelAnimationFrame(raf);
@@ -80,10 +89,15 @@ async function timeHit(trigger: Locator, selector: string, text?: string) {
           const now = performance.now();
           if (input !== undefined) {
             gaps.push(now - prior);
+            sampleRows();
             if (hit()) {
               const timing = { input, ready: performance.now() };
               raf = requestAnimationFrame(() => {
-                raf = requestAnimationFrame(() => resolve(timing));
+                sampleRows();
+                raf = requestAnimationFrame(() => {
+                  sampleRows();
+                  resolve(timing);
+                });
               });
               return;
             }
@@ -116,6 +130,11 @@ async function timeHit(trigger: Locator, selector: string, text?: string) {
             const list = graph.querySelector(".hu-graph-list")!;
             const box = list.getBoundingClientRect();
             const rows = Array.from(list.querySelectorAll("tr[data-commit]"));
+            const rowHeight = rows[0]?.getBoundingClientRect().height;
+            if (!rowHeight || !list.clientHeight) throw new Error("未取得图谱的行高和滚动视口");
+            // One partial row, three buffered on either edge, first/last pairs
+            // and neighbours for the selected and focused commits.
+            const rowBudget = Math.ceil(list.clientHeight / rowHeight) + 1 + 6 + 4 + 6;
             const inViewport = rows.filter((row) => {
               const rect = row.getBoundingClientRect();
               return rect.top < box.bottom && rect.bottom > box.top;
@@ -128,6 +147,10 @@ async function timeHit(trigger: Locator, selector: string, text?: string) {
               maxLongFrameBlockingMs: supported.includes("long-animation-frame") ? Math.max(0, ...frames) : null,
               maxLongTaskMs: supported.includes("longtask") ? Math.max(0, ...tasks) : null,
               mountedRows: rows.length,
+              peakMountedRows: Math.max(peakMountedRows, rows.length),
+              rowHeight,
+              viewportHeight: list.clientHeight,
+              rowBudget,
               intersectingRows: inViewport,
               graphElements: graph.querySelectorAll("*").length,
               scrollTop: list.scrollTop,

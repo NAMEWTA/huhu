@@ -9,7 +9,7 @@ import {
   runGraphGit,
   seedLargeCommitGraph,
 } from "../../../packages/ui/test/commit-graph-fixture.js";
-import { openRestartableOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { openRestartableOwnedApp, root as desktopRoot, withPluginChoices } from "../helpers/launch.js";
 import { percentile } from "../helpers/ux-motion-trace.js";
 import {
   graphMemory,
@@ -181,7 +181,7 @@ for (const count of [1001, 10_000]) {
     let completed = 0;
     let stage = "launch";
     let machine: unknown;
-    const fullPages = () => samples.filter((s) => s.operation === "nextPage" && s.timing?.mountedRows === 200).length;
+    const overBudget = () => samples.filter((s) => s.timing && s.timing.peakMountedRows > s.timing.rowBudget).length;
     const save = () => {
       writeFileSync(
         report,
@@ -195,12 +195,14 @@ for (const count of [1001, 10_000]) {
             warmRuns,
             samples,
             memory,
-            allRowsMounted: fullPages(),
+            overBudget: overBudget(),
             gitCallsByRound,
             boundaries: {
               entry: "版本历史可信按下至 HEAD 行可命中",
               file: "文件可信按下至首行差异文字可命中",
               nextPage: "真实续页请求发起至第 101 行可命中",
+              frames: "帧间隔自按下前一帧至命中，长任务及长帧与按下到命中区间相交，均含续页请求发出前的工作",
+              rows: "从按下到命中后两帧逐帧记录挂载提交行峰值，另列末次采样的视口与相交行",
               reads: "每项采样窗口内的 Git 能力调用。整轮额外含对照与范围复位。字节数仅计目标响应的解码正文",
               memory: "每轮后每进程工作集及进程生命期峰值，KiB。缺失为 null",
             },
@@ -228,8 +230,12 @@ for (const count of [1001, 10_000]) {
       const { app, page, vault } = session;
       await page.setViewportSize(viewport);
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 60_000 });
+      expect(resolve(await app.evaluate(({ app }) => app.getAppPath()))).toBe(resolve(desktopRoot));
+      const build = join(desktopRoot, "out/build-info.json");
+      const buildBytes = readFileSync(build);
       machine = {
         platform: process.platform,
+        desktopBuild: JSON.parse(buildBytes.toString("utf8")),
         arch: process.arch,
         gitHead: runGraphGit(resolve(import.meta.dirname, "../../.."), ["rev-parse", "HEAD"]),
         electron: await app.evaluate(() => process.versions.electron),
@@ -255,7 +261,8 @@ for (const count of [1001, 10_000]) {
       expect(after).toEqual(before);
       for (const summary of summarize(samples)) expect(summary.success).toBe(warmRuns);
       stage = "DOM";
-      expect(fullPages(), "翻到第 101 条后整批 200 行仍全部挂载").toBe(0);
+      expect(readFileSync(build).equals(buildBytes)).toBe(true);
+      expect(overBudget(), "图谱挂载行数超出视口、预渲染与键盘定位所需范围").toBe(0);
       stage = "complete";
     } finally {
       try {
