@@ -262,7 +262,7 @@ export class ContributionRegistry {
     return plugin === "kernel" || (this.enabled !== "pending" && this.enabled.has(plugin));
   }
 
-  private changed(): void {
+  protected changed(): void {
     this.snapshotCache = null;
     for (const l of this.listeners) l();
   }

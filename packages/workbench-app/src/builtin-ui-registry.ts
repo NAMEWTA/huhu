@@ -130,12 +130,14 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
     if (!this.entries.has(id)) return [];
     ++this.intentFence;
     if (state === "active") {
-      this.intentBlocks.delete(id);
+      this.releaseIntentBlocks([id]);
       return [];
     }
+    const wasVisible = this.canDeliverIntent(id);
     this.intentBlocks.add(id);
     const affected = [...this.affectedIntents(id)];
     for (const target of affected) this.discardIntent(target);
+    if (wasVisible) this.changed();
     return affected;
   }
 
@@ -146,7 +148,17 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
   /** Only an independently initiated, still-current authoritative read can release event blocks. */
   confirmFreshIntentList(fence: number, active: ReadonlySet<string>) {
     if (this.intentFence !== fence) return;
-    for (const id of active) this.intentBlocks.delete(id);
+    this.releaseIntentBlocks(active);
+  }
+
+  // An independent confirmation can restore delivery without changing the
+  // plugin list. Wake the shell once, without restarting any connections.
+  private releaseIntentBlocks(active: Iterable<string>) {
+    let restored = false;
+    for (const id of active) {
+      if (this.intentBlocks.delete(id) && this.canDeliverIntent(id)) restored = true;
+    }
+    if (restored) this.changed();
   }
 
   private discardIntent(id: string) {
