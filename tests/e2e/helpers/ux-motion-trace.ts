@@ -287,13 +287,13 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
   )
     return missingPair;
   const tracks = animations.filter((event) => sameThread(event, input) && event.ts >= open.ts && event.ts < next);
-  const span = (node: string, property: string, closing = false) => {
+  const span = (node: string | null, property: string, closing = false) => {
     const starts = tracks.filter(
       (e) =>
         e.ph === "b" &&
         (closing ? e.ts >= dispatch : e.ts < dispatch) &&
-        e.args?.data?.nodeName === node &&
-        e.args.data.displayName === property,
+        (node === null || e.args?.data?.nodeName === node) &&
+        e.args?.data?.displayName === property,
     );
     const begin = starts[0];
     const id = begin?.id2?.local;
@@ -303,37 +303,47 @@ function paletteMotion(input: Event, marks: Map<string, Event>, animations: Even
     if (end?.ph !== "e" || end.ts <= begin.ts) return null;
     return { id, nodeId: begin.args.data.nodeId, startUs: begin.ts, endUs: end.ts, state: begin.args.endData?.state };
   };
-  const surface = "DIV class='hu-anchored-surface hu-search-surface'";
-  const expansion = span("DIV class='hu-palette-search'", "hu-titlebar-search-expand");
-  const fade = span(surface, "opacity");
-  const scale = span(surface, "scale");
-  const exit = span("DIV class='hu-titlebar-search-panel'", "opacity", true);
-  const spatial = tracks.some(
-    (e) =>
-      e.ph === "b" &&
-      (e.args?.data?.displayName === "hu-titlebar-search-expand" ||
-        (e.args?.data?.nodeName === surface && e.args.data.displayName === "scale")),
-  );
+  // Blink records a named Web Animation's id as displayName. The modal
+  // animates opacity and translation in one effect; ::backdrop is separate.
+  const surface = "DIALOG class='hu-modal'";
+  const expansion = span(surface, "palette-move-enter");
+  const fade = span(surface, "palette-fade-enter");
+  const enter = expansion ?? fade;
+  const motion = expansion ? "move" : "fade";
+  const backdrop = span(null, "palette-" + motion + "-enter-backdrop");
+  const exit = span(surface, "palette-" + motion + "-exit", true);
+  const backdropExit = span(null, "palette-" + motion + "-exit-backdrop", true);
+  const spatial = tracks.some((e) => e.ph === "b" && e.args?.data?.displayName?.startsWith("palette-move-"));
   const reversed = expansion && expansion.startUs < escape.ts && dispatch < expansion.endUs;
   const completed = (animation: typeof expansion) =>
     animation?.state === "finished" && animation.endUs <= openEnd.ts && openEnd.ts < escape.ts;
   let observed = "incomplete";
   if (reversed) observed = "reverse";
-  else if (completed(fade) && !spatial) observed = "reduced";
-  else if (completed(expansion) && completed(fade) && completed(scale)) observed = "normal";
-  const openThrough = Math.max(expansion?.endUs ?? 0, fade?.endUs ?? 0, scale?.endUs ?? 0);
+  else if (completed(fade) && !spatial && completed(backdrop)) observed = "reduced";
+  else if (completed(expansion) && !fade && completed(backdrop)) observed = "normal";
+  const openThrough = Math.max(enter?.endUs ?? 0, backdrop?.endUs ?? 0);
+  const closeThrough = Math.max(exit?.endUs ?? 0, backdropExit?.endUs ?? 0);
   return {
     requested,
     observed,
     valid:
-      observed === requested && openEnd.ts >= openThrough && exit?.state === "finished" && exit.endUs <= closeEnd.ts,
-    endUs: phase === "open" ? Math.max(openThrough, reversed ? closeEnd.ts : 0) : (exit?.endUs ?? 0),
+      observed === requested &&
+      !!enter &&
+      !!backdrop &&
+      !(expansion && fade) &&
+      openEnd.ts >= openThrough &&
+      exit?.state === "finished" &&
+      exit.nodeId === enter.nodeId &&
+      backdropExit?.state === "finished" &&
+      closeThrough <= closeEnd.ts,
+    endUs: phase === "open" ? Math.max(openThrough, reversed ? closeEnd.ts : 0) : closeThrough,
     escapeUs: escape.ts,
     escapeFromOpenMs: (escape.ts - open.ts) / 1_000,
     escapeDispatchUs: dispatch,
     expansion,
     fade,
-    scale,
+    backdrop,
+    backdropExit,
     exit,
   };
 }

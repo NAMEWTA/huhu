@@ -303,8 +303,8 @@ export async function samplePalette(page: Page, evidence: UxMotionEvidence, mode
   const trigger = page.getByTestId("search-toggle");
   const selector = '[data-testid="command-palette"]';
   const field = `${selector} > .hu-palette-search`;
-  const surface = '.hu-anchored-surface[data-surface="search"]';
-  const layer = `.hu-anchored-popover:has(> ${surface})`;
+  const layer = 'dialog[data-dialog-layout="command-palette"]';
+  const surface = layer + " > .hu-modal-body";
   const animations = [selector, field, layer, surface].join(", ");
   const closed = { selector: `${selector}, ${layer}`, absent: true };
   const palette = page.getByTestId("command-palette");
@@ -312,51 +312,87 @@ export async function samplePalette(page: Page, evidence: UxMotionEvidence, mode
   const label = `palette${suffix}`;
   const reduced = mode === "reduced";
   await expect(page.locator("html")).toHaveAttribute("data-motion", reduced ? "reduced" : "full");
-  await evidence.measure(page, `command-${label}`, async (record) => {
-    const escape = (act: () => Promise<void>) =>
-      record(
-        sampleMotion(
-          page,
-          {
-            label: `${label}-escape`,
-            inputType: "keyboard",
-            feedback: { selector: `${selector}[data-closing]`, opacityBelow: 1 },
-            settled: closed,
-            animations,
-          },
-          act,
-        ),
-      );
-    const open = { label: `${label}-open`, feedback: { selector: field }, animations };
-    const input = palette.getByRole("combobox");
-    if (mode === "reverse") {
-      // The outer probe spans both inputs and the entire exit. The trace must
-      // place the trusted Escape dispatch inside this field's expansion.
-      const point = await motionPoint(trigger);
-      await record(
-        sampleMotion(page, { ...open, settled: closed }, async () => {
-          const start = performance.now();
-          await deliverMotionPointer(page, point, "mouse");
-          await expect(input).toBeFocused();
-          await escape(async () => {
-            await delay(Math.max(0, 100 - (performance.now() - start)));
-            await page.keyboard.press("Escape");
-          });
-        }),
-      );
-    } else {
-      await record(clickMotion(page, trigger, { ...open, settled: { selector: `${surface} [role="listbox"]` } }));
-      await expect(input).toBeFocused();
-      if (reduced) {
-        await expect(page.locator(field)).toHaveCSS("animation-name", "none");
-        await expect(page.locator(surface)).toHaveCSS("transition-duration", "0.08s, 0.08s");
+  // Read the actual effects at commit. Finished enter effects are no
+  // longer returned by getAnimations() after the settled-frame probe.
+  const capture = await page.evaluateHandle((selector) => {
+    const effects = new Map<string, { duration: number; spatial: boolean }>();
+    const observer = new MutationObserver(() => {
+      const dialog = document.querySelector(selector);
+      if (!dialog) return;
+      for (const animation of dialog.getAnimations({ subtree: true })) {
+        const effect = animation.effect;
+        if (!(effect instanceof KeyframeEffect) || !animation.id.startsWith("palette-")) continue;
+        effects.set(animation.id, {
+          duration: Number(effect.getTiming().duration),
+          spatial: effect.getKeyframes().some((frame) => "transform" in frame || "scale" in frame),
+        });
       }
-      await escape(() => page.keyboard.press("Escape"));
+    });
+    observer.observe(document.querySelector(".shell-search")!, {
+      attributes: true,
+      attributeFilter: ["open", "data-closing"],
+      childList: true,
+      subtree: true,
+    });
+    return { observer, effects };
+  }, layer);
+  try {
+    await evidence.measure(page, `command-${label}`, async (record) => {
+      const escape = (act: () => Promise<void>) =>
+        record(
+          sampleMotion(
+            page,
+            {
+              label: `${label}-escape`,
+              inputType: "keyboard",
+              feedback: { selector: `${layer}[data-closing]`, opacityBelow: 1 },
+              settled: closed,
+              animations,
+            },
+            act,
+          ),
+        );
+      const open = { label: `${label}-open`, feedback: { selector: field }, animations };
+      const input = palette.getByRole("combobox");
+      if (mode === "reverse") {
+        // The outer probe spans both inputs and the entire exit. The trace must
+        // place the trusted Escape dispatch inside the modal’s entry animation.
+        const point = await motionPoint(trigger);
+        await record(
+          sampleMotion(page, { ...open, settled: closed }, async () => {
+            const start = performance.now();
+            await deliverMotionPointer(page, point, "mouse");
+            await expect(input).toBeFocused();
+            await escape(async () => {
+              await delay(Math.max(0, 100 - (performance.now() - start)));
+              await page.keyboard.press("Escape");
+            });
+          }),
+        );
+      } else {
+        await record(clickMotion(page, trigger, { ...open, settled: { selector: `${surface} [role="listbox"]` } }));
+        await expect(input).toBeFocused();
+        if (reduced) {
+          await expect(page.locator(field)).toHaveCSS("animation-name", "none");
+          await expect(page.locator(layer)).toHaveCSS("transform", "none");
+        }
+        await escape(() => page.keyboard.press("Escape"));
+      }
+      await expect(palette).toHaveCount(0);
+      await expect(page.locator(surface)).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    });
+    const effects = await capture.evaluate(({ effects }) => Object.fromEntries(effects));
+    for (const phase of ["enter", "exit"]) {
+      const id = "palette-" + (reduced ? "fade" : "move") + "-" + phase;
+      const duration = reduced ? 80 : phase === "enter" ? 180 : 140;
+      expect(effects[id]).toEqual({ duration, spatial: !reduced });
+      expect(effects[id + "-backdrop"]).toEqual({ duration, spatial: false });
     }
-    await expect(palette).toHaveCount(0);
-    await expect(page.locator(surface)).toHaveCount(0);
-    await expect(trigger).toBeFocused();
-  });
+  } finally {
+    await capture.evaluate(({ observer }) => observer.disconnect());
+    await capture.dispose();
+  }
 }
 
 export async function sampleDrawerInterruption(page: Page, evidence: UxMotionEvidence, pointer: MotionPointer) {

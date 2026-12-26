@@ -1,7 +1,7 @@
 import { archiveSegments, todayInZone, type DocTab, type VaultIndexSnapshot } from "@huhu/contracts";
 import type { useWorkbenchFeedback } from "@huhu/ui";
-import { useHasCapability, useCapability, type useEngine } from "@huhu/workbench";
-import { useEffect, useMemo, useState, type Dispatch } from "react";
+import { takeOpenRequest, rememberNoteVisit, useHasCapability, useCapability, type useEngine } from "@huhu/workbench";
+import { useEffect, useCallback, useLayoutEffect, useRef, useMemo, useState, type Dispatch } from "react";
 import { dailyNoteDate } from "../shared/daily.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { NoteExplorer, type ExplorerProps, type NoteRef, type Section } from "./NoteExplorer.js";
@@ -158,8 +158,7 @@ export function renderNotesExplorer(
   commands: ExplorerCommands,
   context: ExplorerContext,
 ) {
-  const { section, setSection, tag, setTag, query, setQuery, archiveQuery, setArchiveQuery, setTextQuery, canSearch } =
-    filters;
+  const { section, tag, setTag, query, setQuery, archiveQuery, setArchiveQuery, setTextQuery, canSearch } = filters;
   const { every, tags, calendarDate, calendarToday, dailyDates } = lists;
   const { notes, indexEntries, searching, fullText } = search;
   const {
@@ -193,16 +192,7 @@ export function renderNotesExplorer(
   return (
     <NoteExplorer
       section={section}
-      onSection={(s) => {
-        setSection(s);
-        setTag(null);
-        clearTreeRequest();
-        setQuery("");
-        setTextQuery("");
-        setArchiveQuery("");
-        // 点“文件”分类只切显示上下文，不关闭任何标签（E02）
-        dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
-      }}
+      onSection={(s) => chooseNoteSection(filters, dispatch, clearTreeRequest, s)}
       notes={notes}
       indexEntries={indexEntries.error ? undefined : indexEntries.data?.entries}
       allCount={(every.data ?? []).length}
@@ -307,5 +297,70 @@ export function renderNotesExplorer(
       calendarWeekStart={calendarWeekStart}
       calendarAvailableDates={dailyDates}
     />
+  );
+}
+
+export function chooseNoteSection(
+  filters: ExplorerFilters,
+  dispatch: Dispatch<ShellAction>,
+  clearTreeRequest: () => void,
+  section: Section,
+  tag: string | null = null,
+) {
+  filters.setSection(section);
+  filters.setTag(tag);
+  clearTreeRequest();
+  filters.setQuery("");
+  filters.setTextQuery("");
+  filters.setArchiveQuery("");
+  // Changing the sidebar filter never closes or replaces an open tab.
+  dispatch({ type: "sidebar", action: { type: "choose", context: "files" } });
+}
+
+export function useNotesRequestHandler(
+  engine: ReturnType<typeof useEngine>,
+  documentPath: string | null,
+  openPath: (path: string, folder: boolean) => void,
+  search: (query: string) => void,
+  filterTag: (tag: string) => void,
+) {
+  useEffect(() => {
+    if (documentPath) rememberNoteVisit(engine, documentPath);
+  }, [engine, documentPath]);
+  // Keep one subscription per engine, but always deliver to the latest
+  // committed selection, list and responsive layout.
+  const current = useRef({ engine, openPath, search, filterTag });
+  useLayoutEffect(() => {
+    current.current = { engine, openPath, search, filterTag };
+  });
+  return useCallback(() => {
+    const target = current.current;
+    if (target.engine !== engine) return;
+    const request = takeOpenRequest();
+    if (!request) return;
+    if (request.kind === "path") return target.openPath(request.path, request.folder);
+    if (request.vaultId !== engine.vaultId) return;
+    if (request.kind === "knowledge-tag") target.filterTag(request.tag);
+    else target.search(request.query);
+  }, [engine]);
+}
+
+/** Invalidate private projections alongside pending search and tag intents. */
+export function isPolicyScopedNoteRead(name: unknown) {
+  return (
+    typeof name === "string" &&
+    ([
+      "history.timeline",
+      "git.history",
+      "knowledge.search",
+      "knowledge.read",
+      "knowledge.context.get",
+      "knowledge.describe",
+      "knowledge.sources.list",
+      "knowledge.sessions.search",
+      "memory.timeline",
+    ].includes(name) ||
+      name.startsWith("wiki.") ||
+      name.startsWith("memory.skills."))
   );
 }

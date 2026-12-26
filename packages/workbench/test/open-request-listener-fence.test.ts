@@ -7,6 +7,9 @@ import {
   onOpenMailDeliveryRequest,
   onOpenRequest,
   onOpenTaskRequest,
+  recentlyVisitedNotes,
+  rememberNoteVisit,
+  requestKnowledgeTag,
   requestOpenAgentSession,
   requestOpenMailDelivery,
   requestOpenPath,
@@ -111,5 +114,33 @@ test("target-only disabled/active delivery retains same-source receiver for new 
   } finally {
     r.stop();
     stop();
+  }
+});
+
+test("命令面板只保留本次登录的最近笔记，标签请求换库或撤权后不能交付", () => {
+  const a = owner(),
+    b = owner();
+  const release = bindOpenRequestSource(a, () => true);
+  try {
+    for (const path of ["one.md", "two.md", "one.md"]) rememberNoteVisit(a, path);
+    expect(recentlyVisitedNotes(a)).toEqual(["one.md", "two.md"]);
+    expect(recentlyVisitedNotes(b)).toEqual([]);
+    requestKnowledgeTag("vault", "可见");
+    expect(takeOpenRequest()).toEqual({ kind: "knowledge-tag", vaultId: "vault", tag: "可见" });
+    requestKnowledgeTag("vault", "待交付");
+    discardPendingOpenRequests(a, "notes");
+    expect(recentlyVisitedNotes(a)).toEqual([]);
+    expect(takeOpenRequest()).toBeNull();
+    rememberNoteVisit(a, "private.md");
+    requestKnowledgeTag("vault", "甲");
+    const stop = bindOpenRequestSource(b, () => true);
+    try {
+      expect(recentlyVisitedNotes(b)).toEqual([]);
+      expect(takeOpenRequest()).toBeNull();
+    } finally {
+      stop();
+    }
+  } finally {
+    release();
   }
 });

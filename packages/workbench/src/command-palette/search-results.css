@@ -2,6 +2,7 @@
 
 @layer shell {
   .shell-command-results {
+    min-block-size: 0;
     max-block-size: min(48dvh, 480px);
     overflow: auto;
     overscroll-behavior: contain;
@@ -15,6 +16,7 @@
   }
   .shell-command-name {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     min-inline-size: 0;
     gap: var(--space-2);
@@ -29,7 +31,7 @@
     font-weight: 500;
   }
   .shell-command-name > small {
-    flex: 1 1 25%;
+    flex: 1 1 16ch;
     color: var(--muted);
     font-size: var(--fs-meta);
   }
@@ -49,5 +51,31 @@
     border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: var(--fs-meta);
+  }
+
+  .shell-command-results [aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  .shell-command-results mark {
+    color: inherit;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .shell-command-progress {
+    flex: none;
+    block-size: 2px;
+  }
+  .shell-command-progress > span {
+    display: block;
+    block-size: 100%;
+    background: var(--accent);
+  }
+  @media (forced-colors: active) {
+    .shell-command-progress > span {
+      border-bottom: 2px solid Highlight;
+    }
+    .shell-command-results mark {
+      text-decoration: underline;
+    }
   }
 }

@@ -126,9 +126,10 @@ describe("UX12 Chromium 动效预算", () => {
     });
   });
 
-  it("区分正常展开和 Escape 打断，要求反向按键在子节点动画内分发", () => {
-    const surface = "DIV class='hu-anchored-surface hu-search-surface'";
+  it("区分正常展开和 Escape 打断，要求反向按键在模态层入场动画内分发", () => {
+    const surface = "DIALOG class='hu-modal'";
     function palette(prefix: string, settled: number, escape: number, reduced = false) {
+      const motion = reduced ? "fade" : "move";
       const mark = `mo11:${prefix}-open:1`;
       const close = `mo11:${prefix}-escape:2`;
       const events = [
@@ -136,22 +137,37 @@ describe("UX12 Chromium 动效预算", () => {
         event(`${mark}:settled`, settled),
         event(`${close}:input`, escape, { args: { data: { callTime: escape + 500 } } }),
         event(`${close}:settled`, escape + 170_000),
-        ...animation("fade", surface, "opacity", 14_000, reduced ? 94_000 : Math.min(200_000, escape + 900)),
+        ...animation(
+          "backdrop",
+          "::backdrop",
+          "palette-" + motion + "-enter-backdrop",
+          14_000,
+          reduced ? 94_000 : Math.min(200_000, escape + 900),
+        ),
         ...animation(
           "exit",
-          "DIV class='shell-search-panel'",
-          "opacity",
+          surface,
+          "palette-" + motion + "-exit",
           escape + 800,
           escape + (reduced ? 80_800 : 150_000),
+        ),
+        ...animation(
+          "backdrop-exit",
+          "::backdrop",
+          "palette-" + motion + "-exit-backdrop",
+          escape + 800,
+          escape + (reduced ? 80_800 : 150_000),
+        ),
+        ...animation(
+          reduced ? "fade" : "expand",
+          surface,
+          "palette-" + motion + "-enter",
+          13_000,
+          reduced ? 93_000 : 195_000,
         ),
         work("Layout", 52_000, 3_000),
         work("RunTask", 60_000, 60_000),
       ];
-      if (!reduced)
-        events.push(
-          ...animation("expand", "DIV class='hu-palette-search'", "shell-search-expand", 13_000, 195_000),
-          ...animation("scale", surface, "scale", 14_000, Math.min(200_000, escape + 900)),
-        );
       const read = (entries = events) => uxMotionWindows(trace(entries))({ mark, inputType: "mouse", feedbackMs: 15 });
       return { events, read };
     }
@@ -171,6 +187,17 @@ describe("UX12 Chromium 动效预算", () => {
     });
     const normal = palette("palette", 211_000, 240_000);
     expect(normal.read().palette).toMatchObject({ observed: "normal", valid: true });
+    for (const id of ["backdrop", "backdrop-exit"])
+      expect(normal.read(normal.events.filter((e) => e.id2?.local !== id)).palette?.valid).toBe(false);
+    expect(
+      normal.read(
+        normal.events.map((e) =>
+          e.id2?.local === "exit" && e.ph === "b"
+            ? { ...e, args: { ...e.args, data: { ...e.args?.data, nodeId: 58 } } }
+            : e,
+        ),
+      ).palette?.valid,
+    ).toBe(false);
     expect(normal.read(normal.events.filter((e) => e.id2?.local !== "exit")).palette?.valid).toBe(false);
     expect(
       normal.read(

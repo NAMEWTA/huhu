@@ -128,6 +128,20 @@ test("real plugin events fence delayed mail and HomeCLI page intents before plug
     }
   }
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom lacks the native title-bar dialog lifecycle.
+  const prototype = HTMLDialogElement.prototype;
+  const { showModal, close } = prototype;
+  Object.assign(prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.open = true;
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+    },
+  });
+  onTestFinished(() => {
+    Object.assign(prototype, { showModal, close });
+  });
   vi.stubGlobal("WebSocket", Socket);
   vi.stubGlobal("matchMedia", (query: string) =>
     Object.assign(new EventTarget(), { matches: query === "(prefers-reduced-motion: reduce)" }),
@@ -216,6 +230,7 @@ test("real plugin events fence delayed mail and HomeCLI page intents before plug
       container.querySelector<HTMLButtonElement>('[data-testid="search-toggle"]')!.click();
       await advance();
     });
+    expect(container.querySelector<HTMLDialogElement>('dialog[data-testid="palette-dialog"]')?.open).toBe(true);
     const command = [
       ...container.querySelectorAll<HTMLElement>('[data-testid="palette-item"][data-group="command"]'),
     ].find((element) => element.querySelector("strong")?.textContent === title);
