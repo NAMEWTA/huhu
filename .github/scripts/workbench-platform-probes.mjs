@@ -6,11 +6,12 @@ import {execFileSync,spawn} from "node:child_process";
 import {createHash} from "node:crypto";
 import {platformResources,reason as resourceReason,samplePlatformResources} from "./workbench-admission.mjs";
 import {tapFacts,rootTrace} from "./workbench-a23-type-qualification.mjs";
+import {qualityDiagnostics} from "./workbench-a23-quality-diagnostics.mjs";
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225";
+const ref="refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225";
 const bound=JSON.parse(fs.readFileSync(new URL("./workbench-joint-scope.json",import.meta.url),"utf8"));
 const b=bound.productSource,tree=bound.productTree,productParents=bound.productParents;
-const expectedScopeHash="662218d8c8b3362d64102eea7fdd135040085aa3b7de03d078b8a8f663989c98";
+const expectedScopeHash="db81bdfb9557baaa59cc5a288578be6f15236f799e06d342af7ba65395530303";
 const approved=[...bound.workflowOnlyPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -69,10 +70,10 @@ function checkProduct(expected) {
 function validate() {
   if(bound.status!=="BOUND-REVIEWED"||bound.qualityInventoryReviewed!==true||bound.qualificationOnly!==true||
      digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-joint-scope.json")))!==expectedScopeHash||
-     b!=="c63e6204d6f1df169d263eb97dc3bd438d88f520"||tree!=="21a2134c8b32c07b93fa76251f1bd9cf53df5a61")throw fail("frozen A23 source/manifest binding differs");
+     b!=="c33471e01bdcbe307ce84d62d1ce1b27adc70122"||tree!=="2649068a3a4ae89bde1f60d69d74b245bffbf39f")throw fail("frozen A23 source/manifest binding differs");
   if(Object.keys(bound.ordinary).length!==28||Object.keys(bound.supplemental).length!==21||Object.keys(bound.projectConfigs).length!==49||
      Object.keys(bound.ordinaryCallers).length!==26||Object.keys(bound.ordinary).some(p=>Object.hasOwn(bound.supplemental,p))||
-     bound.expected.firstParty!==3469||bound.expected.upstream!==545||Object.values(bound.tests).flat().length!==15)throw fail("frozen A23 scope cardinality differs");
+     bound.expected.firstParty!==3481||bound.expected.upstream!==545||bound.fourDomains.combinedAncestry!==true||bound.fourDomains.priorityPaths.length!==16||bound.fourDomains.priorityPaths.some(f=>bound.formatCandidates[f]?.fourDomainPriority!==true)||Object.values(bound.tests).flat().length!==15)throw fail("frozen A23 scope cardinality differs");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
@@ -84,6 +85,13 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
+  for(const [f,expected] of [
+    [".github/scripts/workbench-a23-format-pair-diagnose.mjs",bound.historicalFormat.driverSHA256],
+    [".github/scripts/workbench-a23-quality-diagnostics.mjs",bound.qualityDiagnosticsSHA256]
+  ]){
+    const p=path.join(qa,f);
+    if(fs.realpathSync.native(p)!==p||!fs.lstatSync(p).isFile()||digest(fs.readFileSync(p))!==expected)throw fail("fixed QA helper identity differs");
+  }
   parent(e.GITHUB_SHA,b);
   requirePaths(b,e.GITHUB_SHA,approved);
   if(git(qa,"show","-s","--format=%T",b)!==tree||JSON.stringify(git(qa,"show","-s","--format=%P",b).split(" "))!==JSON.stringify(productParents))throw fail("exact integrated source tree and recorded parents differ");
@@ -216,10 +224,13 @@ function stages() {
   control("old-declaration",180,["instrument-controls"],"old-declaration-proof");
   add("new-controls",b,b,["node","--test","--test-concurrency=1","--test-reporter=tap",...Object.keys(bound.tests)],300,["old-declaration"]);
   control("membership",300,["new-controls"],"membership-proof");
-  control("format-proof",180,["membership"],"format-proof-private");
   add("typecheck",b,b,["pnpm","typecheck"],30*60,["old-declaration","new-controls","membership"]);
   control("failure-location",240,["membership"],"failure-location-proof");
   add("format",b,b,["pnpm","format:check"],10*60,["membership"]);
+  add("lint",b,b,["pnpm","lint"],15*60,["membership"]);
+  control("format-pair-prepare",180,["membership"],"format-pair-prepare-proof");
+  add("format-proof",b,b,["node",path.join(qa,".github/scripts/workbench-a23-format-pair-diagnose.mjs"),path.join(own,"format-pair","input"),product,path.join(own,"format-pair","after")],240,["format-pair-prepare"],{historicalPair:true});
+  control("changed-format-proposal",720,["membership"],"changed-format-proposal-proof");
   if(JSON.stringify(list.map(s=>s.name))!==JSON.stringify(bound.stages))throw fail("unexpected stage list");
   return list;
 }
@@ -234,6 +245,78 @@ function supportInputs() {
   }
   return out;
 }
+
+function fixedPrivate(root,file,hash,bytes){
+  if(typeof file!=="string"||path.isAbsolute(file)||file.split("/").includes("..")||!/^[A-Za-z0-9_@./-]+$/.test(file))throw fail("unsafe bounded source path");
+  const p=path.join(root,file);
+  if(!fs.existsSync(p)||fs.realpathSync.native(p)!==p||!fs.lstatSync(p).isFile())throw fail("missing bounded physical source");
+  const raw=fs.readFileSync(p);
+  if(raw.length>16*1024*1024||raw.length!==bytes||digest(raw)!==hash)throw fail("bounded source digest differs");
+  return raw;
+}
+function exportBytes(folder,file,raw){
+  const p=path.join(publicDir,folder,file);
+  if(!/^[A-Za-z0-9_@./-]+$/.test(file)||path.isAbsolute(file)||file.split("/").includes(".."))throw fail("unbound public source path");
+  fs.mkdirSync(path.dirname(p),{recursive:true,mode:0o700});
+  if(fs.realpathSync.native(path.dirname(p))!==path.dirname(p))throw fail("unsafe public source location");
+  fs.writeFileSync(p,raw,{flag:"wx",mode:0o600});
+}
+function historicalFormatReceipt(code){
+  const pair=path.join(own,"format-pair"), input=path.join(pair,"input"), after=path.join(pair,"after");
+  const file=path.join(after,"format-pair-proof.json");
+  if(!fs.existsSync(file))return {qualified:false,receiptMissing:true,diagnosticOnly:true};
+  if(fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile()||fs.statSync(file).size>256*1024)throw fail("unsafe historical format receipt");
+  const value=JSON.parse(fs.readFileSync(file,"utf8"));
+  if(value.product!==bound.historicalFormat.source||value.qa!==bound.historicalFormat.binding.qa||!Array.isArray(value.files)||value.files.length>2||
+    new Set(value.files.map(x=>x.file)).size!==value.files.length||value.files.some(x=>!bound.formatFiles.includes(x.file)))throw fail("historical pair identity differs");
+  const rows=[];
+  for(const row of value.files){
+    const prior=bound.historicalFormat.files[row.file],before=fixedPrivate(input,row.file,prior.sha256,prior.bytes);
+    // Source after byte length isn't in the original driver; its digest
+    // remains independently verified and its actual length is recorded.
+    const afterFile=path.join(after,row.file);
+    if(fs.realpathSync.native(afterFile)!==afterFile||!fs.lstatSync(afterFile).isFile()||fs.statSync(afterFile).size>256*1024)throw fail("unsafe formatted historical source");
+    const formatted=fs.readFileSync(afterFile);
+    if(row.beforeSHA256!==prior.sha256||digest(formatted)!==row.afterSHA256)throw fail("historical source identity differs");
+    const base=path.basename(row.file);
+    const e1=fixedPrivate(after,"emit/"+base+".before.js",row.emitBeforeSHA256,row.emitBeforeBytes);
+    const e2=fixedPrivate(after,"emit/"+base+".after.js",row.emitAfterSHA256,row.emitAfterBytes);
+    if(e1.equals(e2)!==row.emitEqual)throw fail("historical emit equality differs");
+    exportBytes("historical-format/before",row.file,before);
+    exportBytes("historical-format/after",row.file,formatted);
+    exportBytes("historical-format/emit",base+".before.js",e1);
+    exportBytes("historical-format/emit",base+".after.js",e2);
+    rows.push({...row,beforeBytes:before.length,afterBytes:formatted.length});
+  }
+  const qualified=code===0&&value.qualified===true&&value.untouchedInput===true&&value.officialBaselineExact===true&&rows.length===2&&rows.every(r=>r.emitEqual&&r.astBeforeSHA256===r.astAfterSHA256&&r.diagnosticsBefore.length===0&&r.diagnosticsAfter.length===0);
+  const result={...value,files:rows,qualified,diagnosticOnly:true,originalGateNotReplaced:true};
+  writePublic("format-proof-proof.json",result);return result;
+}
+function changedProposalReceipt(value){
+  if(!Array.isArray(value.files)||value.files.length>Object.keys(bound.formatCandidates).length||value.source!==b||value.productUnchanged!==true||
+    new Set(value.files.map(x=>x.file)).size!==value.files.length)throw fail("changed format proposal identity differs");
+  let exported=0;
+  const priority=[];
+  for(const row of value.files){
+    const prior=bound.formatCandidates[row.file];
+    if(!prior||row.beforeSHA256!==prior.sha256||row.beforeBytes!==prior.bytes||row.kind!==prior.kind)throw fail("format source outside exact candidate");
+    const q=path.join(own,"changed-format-proposal");
+    const a=fixedPrivate(path.join(q,"input"),row.file,row.beforeSHA256,row.beforeBytes);
+    const z=fixedPrivate(path.join(q,"after"),row.file,row.afterSHA256,row.afterBytes);
+    if((!a.equals(z))!==row.changed)throw fail("format difference mismatch");
+    if(prior.fourDomainPriority===true){
+      if(bound.fourDomains.currentInputs[row.file]?.current.sha256!==prior.sha256||
+        ![0,1].includes(row.beforeCheckExit)||!Number.isSafeInteger(row.afterCheckExit)||row.afterCheckExit<0)throw fail("four-owner per-file phase unverified");
+      priority.push({file:row.file,beforeCheckExit:row.beforeCheckExit,afterCheckExit:row.afterCheckExit,beforeSHA256:row.beforeSHA256,afterSHA256:row.afterSHA256,changed:row.changed,
+        sameBytesAs557:bound.fourDomains.currentInputs[row.file].sameBytesAs557});
+    }
+    if(row.changed){exportBytes("changed-format/before",row.file,a);exportBytes("changed-format/after",row.file,z);exported++;}
+  }
+  const pathComplete=JSON.stringify(priority.map(x=>x.file).sort())===JSON.stringify([...bound.fourDomains.priorityPaths].sort());
+  writePublic("four-owner-format-proposal.json",{priorSource:bound.fourDomains.priorNewSource,currentSource:b,priority,exactInventory:pathComplete,priorActualNotCurrent:true,diagnosticOnly:true,applied:false});
+  return {exported,priorityFiles:priority.length,complete:value.files.length===Object.keys(bound.formatCandidates).length&&pathComplete&&priority.every(x=>x.afterCheckExit===0),diagnosticOnly:true,applied:false};
+}
+
 function copyProof(stage,success) {
   const p=path.join(own,stage.proof+".json");
   if(!fs.existsSync(p))return null;
@@ -241,21 +324,11 @@ function copyProof(stage,success) {
   const value=JSON.parse(fs.readFileSync(p,"utf8"));
   // Helper receipts contain fixed-path/coordinate/hashes only; no private raw log, token or stderr.
   writePublic(stage.name+"-proof.json",value);
-  if(success && stage.name==="format-proof") {
-    const patch=path.join(own,"format-candidate.patch");
-    if(fs.realpathSync.native(patch)!==patch||!fs.lstatSync(patch).isFile())throw fail("format candidate output not physical");
-    const bytes=fs.readFileSync(patch);
-    if(bytes.length>40*1024||value.patch?.bytes!==bytes.length||value.patch?.sha256!==digest(bytes)||value.restored!==true)throw fail("format candidate patch identity unverified");
-    const paths=bytes.toString("utf8").split("\n").flatMap(l=>/^diff --git a\/([A-Za-z0-9_./-]+) b\/\1$/.exec(l)?.[1]??[]);
-    if(JSON.stringify(paths.sort())!==JSON.stringify([...bound.formatFiles].sort()))throw fail("format candidate patch outside exact two tracked files");
-    // This is the only source-derived output: the two fixed repository files' actual formatter diff,
-    // retained within the same authorized private repo/run artifact, never raw product logs.
-    fs.writeFileSync(path.join(publicDir,"exact-two-file-format-candidate.patch"),bytes,{flag:"wx",mode:0o600});
-  }
+  const proposal=stage.name==="changed-format-proposal"?changedProposalReceipt(value):null;
   return {receiptSHA256:digest(fs.readFileSync(p)),bytes:fs.statSync(p).size,
     ...(stage.name==="membership"&&{firstParty:value.membership?.firstPartyDirect,upstreamSeparate:value.membership?.upstreamExpected,distinctProjects:value.membership?.distinct,supplemental:value.membership?.supplemental,semanticCompilerRun:false}),
     ...(stage.name==="old-declaration"&&{realOldTestExit:value.trial?.code,oldMissing:value.membership?.missing,restored:value.preconditionRestored}),
-    ...(stage.name==="format-proof"&&{restored:value.restored,oldCheck:value.before?.status,newCheck:value.after?.status}),
+    ...(proposal&&{proposal}),
     ...(stage.name==="instrument-controls"&&{checks:value.rows?.length,passed:value.passed}),
     ...(stage.name==="failure-location"&&{originalRootStillFailed:value.originalRootStillFailed,independent:value.independent?.status})};
 }
@@ -351,6 +424,11 @@ async function runStage(stage) {
     if(childError||exit?.signal||!Number.isInteger(exit?.code)||exit.code>=124||record.supervisor?.outcome!=="child-exit")throw fail("owned stage abnormal exit or supervision loss");
     checkProduct(stage.after);record.observedAfter=stage.after;
     if(stage.proof)record.proof=copyProof(stage,exit.code===0);
+    if(stage.name==="format-proof"){
+      record.historicalFormat=historicalFormatReceipt(exit.code);
+      if(exit.code===0&&!record.historicalFormat.qualified){record.status="incomplete";record.reason="historical exact emit proof not qualified";return;}
+    }
+    if(stage.name==="changed-format-proposal"&&exit.code===0&&!record.proof?.proposal?.complete){record.status="incomplete";record.reason="changed source coverage not complete";return;}
     if(stage.name==="new-controls"){
       const raw=fs.readFileSync(log,"utf8"),expected=Object.values(bound.tests).flat();
       record.tests=tapFacts(raw,expected,true);writePublic("new-controls-cases.json",record.tests);
@@ -364,6 +442,11 @@ async function runStage(stage) {
     }
     if(stage.name==="format"){
       record.quality=formatObserved(log,exit.code);writePublic("format-original-diagnostics.json",record.quality);
+    }
+    if(stage.name==="lint"){
+      try{record.quality=qualityDiagnostics("lint",log,product,git(product,"ls-files","-z").split("\0").filter(Boolean),exit.code);}
+      catch{record.quality={unavailable:true,commandExitCode:exit.code,diagnosticOnly:true};}
+      writePublic("lint-original-diagnostics.json",record.quality);
     }
     if(exit.code!==0){
       if(["create-product","pnpm-version","pnpm-store","frozen-install"].includes(stage.name))throw fail("owned setup command failed");
@@ -402,13 +485,13 @@ try{
     if(performance.now()-at>5000||!initialFloor(sample))throw fail("periodic initial resource floor unverified");
     report.status="initial admission passed; not verification";
   }else{
-    if(process.versions.node.split(".")[0]!==bound.versions.nodeMajor)throw fail("pinned Node major unverified");
+    if(process.versions.node!==bound.versions.nodeExact)throw fail("exact historical/current Node version unverified");
     for(const stage of stages())await runStage(stage);
     if(!hardStopped&&!interrupted)checkProduct(b);
     const root=report.stages.find(s=>s.name==="typecheck"), fmt=report.stages.find(s=>s.name==="format");
     const complete=!hardStopped&&!interrupted&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed"||s.name==="failure-location"&&s.status==="not applicable");
     report.qualification={originalRootTypecheck:root?.status??"not run",originalRootExitCode:root?.originalRootExitCode??null,
-      actual49Qualified:root?.status==="passed"&&root.semanticTrace?.qualified===true,originalFormat:fmt?.status??"not run",independentDiagnosticsNeverReplaceRoot:true,wholeProductOrRelease:false};
+      actual49Qualified:root?.status==="passed"&&root.semanticTrace?.qualified===true,originalFormat:fmt?.status??"not run",originalLint:report.stages.find(s=>s.name==="lint")?.status??"not run",historicalFormatGate:report.stages.find(s=>s.name==="format-proof")?.status??"not run",formatProposalOnly:report.stages.find(s=>s.name==="changed-format-proposal")?.status??"not run",independentDiagnosticsNeverReplaceRoot:true,wholeProductOrRelease:false};
     report.status=complete?"exact A23 qualification plus original root passed; not A24 or whole-ticket acceptance":"incomplete";
     report.ownedWorktreeDisposition="ephemeral hosted runner teardown, no other worktree touched";
     if(!complete)process.exitCode=1;

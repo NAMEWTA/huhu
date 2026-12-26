@@ -31,7 +31,7 @@ function checked(root,p,record) {
 }
 function physical(root) {
   assert(process.platform==="linux" && process.arch==="x64");
-  assert(process.env.GITHUB_ACTIONS==="true" && process.env.GITHUB_EVENT_NAME==="push" && process.env.GITHUB_REF==="refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225" && process.env.RUNNER_ENVIRONMENT==="github-hosted");
+  assert(process.env.GITHUB_ACTIONS==="true" && process.env.GITHUB_EVENT_NAME==="push" && process.env.GITHUB_REF==="refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225" && process.env.RUNNER_ENVIRONMENT==="github-hosted");
   assert.equal(fs.realpathSync.native(root),root); assert.equal(process.cwd(),root);
   assert.equal(git(root,"rev-parse","HEAD").toString().trim(),scope.productSource);
   assert.equal(git(root,"show","-s","--format=%T","HEAD").toString().trim(),scope.productTree);
@@ -93,11 +93,16 @@ async function oldDeclaration(root,dir,ts) {
   const a=JSON.parse(old),b=JSON.parse(current);
   assert.deepEqual(b.files,["src/host/editor-find-shortcut.d.ts"]); delete b.files; assert.deepEqual(a,b);
   const checker=await import(pathToFileURL(path.join(root,"scripts/check-type-project-coverage.mjs")).href);
-  const testFile="scripts/check-type-project-coverage.test.mjs";
+  const testFile="scripts/check-type-project-coverage.test.mjs", actualTest=plain(root,testFile), currentTest=checked(root,testFile,scope.support[testFile]);
+  const oldTest=git(root,"show",scope.old.source+":"+testFile);
+  assert.equal(sha(oldTest),scope.old.oldTest.sha256);assert.equal(oldTest.length,scope.old.oldTest.bytes);
+  assert.equal(git(root,"rev-parse",scope.old.source+":"+testFile).toString().trim(),scope.old.oldTest.blob);
   const paths=["packages/editor/src/host/editor-find-shortcut.d.ts","packages/editor/src/host/editor-find-shortcut.ts"];
   let receipt={phase:"old real precondition",source:scope.old.source,config:p,preconditionRestored:false};
   try {
     fs.writeFileSync(file,old);
+    fs.writeFileSync(actualTest,oldTest);
+    assert.equal(sha(fs.readFileSync(actualTest)),scope.old.oldTest.sha256);
     assert.equal(sha(fs.readFileSync(file)),scope.old.oldConfig.sha256);
     const actual=checker.verifyTypeProject(root,{config:p,sources:paths});
     receipt={...receipt,membership:actual,oldConfigSHA256:sha(old),testFileSHA256:scope.old.oldTest.sha256};
@@ -110,7 +115,9 @@ async function oldDeclaration(root,dir,ts) {
     assert.equal(trial.code,1); assert(facts.qualified&&exactMissing,"real old declaration test did not fail as required");
   } finally {
     fs.writeFileSync(file,current);
-    receipt.preconditionRestored=sha(fs.readFileSync(file))===scope.projectConfigs[p].sha256&&status(root);
+    fs.writeFileSync(actualTest,currentTest);
+    receipt.currentTestRestored=sha(fs.readFileSync(actualTest))===scope.support[testFile].sha256;
+    receipt.preconditionRestored=sha(fs.readFileSync(file))===scope.projectConfigs[p].sha256&&receipt.currentTestRestored&&status(root);
     writeReceipt(dir,"old-declaration-proof",receipt);
     assert(receipt.preconditionRestored,"old source not restored exactly");
   }
@@ -146,67 +153,12 @@ async function membership(root,dir,ts,typescript) {
     resultPassed:output.passed,semanticCompilerRun:false};
   writeReceipt(dir,"membership-proof",qualification);
   assert(output.passed && own.applicable && own.passed, "actual source coverage not qualified");
-  assert.equal(own.expected,3469); assert.equal(own.included,3469);
-  assert.deepEqual(own.missing,[]); assert.deepEqual(own.invalid,[]); assert.equal(own.upstreamTests.expected,545);
-  assert.equal(output.projects.length,32); assert.equal(own.projects.length,29); assert.equal(projects.length,49);
+  assert.equal(own.expected,scope.expected.firstParty); assert.equal(own.included,scope.expected.firstParty);
+  assert.deepEqual(own.missing,[]); assert.deepEqual(own.invalid,[]); assert.equal(own.upstreamTests.expected,scope.expected.upstream);
+  assert.equal(output.projects.length,scope.expected.historicalProjectRows); assert.equal(own.projects.length,scope.expected.workspaceProjectRows); assert.equal(projects.length,49);
   assert.equal(qualification.membership.ordinary,28); assert.equal(order.length,21);
   assert(projects.every(p=>p.configErrors.length===0&&!p.compilerOptions.noCheck));
 }
-function normalizedAst(ts,text,name) {
-  const tree=ts.createSourceFile(name,text,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
-  assert.equal(tree.parseDiagnostics.length,0);
-  function visit(n) {
-    const out=[n.kind];
-    if(ts.isIdentifier(n)||ts.isPrivateIdentifier(n)||ts.isStringLiteralLike(n)||ts.isNumericLiteral(n)||ts.isBigIntLiteral(n)||ts.isRegularExpressionLiteral(n)||[ts.SyntaxKind.NoSubstitutionTemplateLiteral,ts.SyntaxKind.TemplateHead,ts.SyntaxKind.TemplateMiddle,ts.SyntaxKind.TemplateTail].includes(n.kind))out.push(n.text);
-    // TS's JS AST abstracts formatting punctuation, but not operators or statement boundaries.
-    ts.forEachChild(n,child=>{out.push(visit(child));});
-    return out;
-  }
-  return sha(JSON.stringify(visit(tree)));
-}
-function formatProof(root,dir,ts) {
-  const files=scope.formatFiles, before=new Map(files.map(p=>[p,checked(root,p,scope.support[p])]));
-  const record={qualification:"format-only candidate on exact two files; root format remains an independent gate",files:[],restored:false};
-  const checkArgs=["exec","oxfmt","--check",...files];
-  let patch=null;
-  try {
-    const version=run(root,"pnpm",["exec","oxfmt","--version"]);
-    assert.equal(version.code,0); assert(new RegExp("(?:^|\\s)"+scope.versions.oxfmt.replaceAll(".","\\.")+"(?:\\s|$)").test(version.out));
-    const first=run(root,"pnpm",checkArgs);
-    const listed=first.out.split(/\r?\n/).flatMap(l=>files.filter(p=>l.trim().startsWith(p+" ")));
-    record.before={status:first.code,observedFiles:listed,stdoutSHA256:first.stdoutSHA256,stderrSHA256:first.stderrSHA256,formatterVersion:scope.versions.oxfmt};
-    assert.equal(first.code,1); assert.deepEqual(sorted(listed),sorted(files));
-    const fixed=run(root,"pnpm",["exec","oxfmt",...files]); assert.equal(fixed.code,0);
-    const changed=git(root,"diff","--name-only","--no-renames","HEAD").toString().trim().split("\n");
-    assert.deepEqual(sorted(changed),sorted(files));
-    for(const p of files) {
-      const a=before.get(p).toString(), b=fs.readFileSync(plain(root,p),"utf8");
-      const emit=x=>ts.transpileModule(x,{fileName:p,reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ESNext,module:ts.ModuleKind.ESNext,removeComments:false}});
-      const e1=emit(a),e2=emit(b);
-      const astA=normalizedAst(ts,a,p),astB=normalizedAst(ts,b,p);
-      const emitEqual=e1.outputText===e2.outputText;
-      const row={file:p,beforeSHA256:sha(a),afterSHA256:sha(b),beforeBytes:Buffer.byteLength(a),afterBytes:Buffer.byteLength(b),
-        astBeforeSHA256:astA,astAfterSHA256:astB,emitBeforeSHA256:sha(e1.outputText),emitAfterSHA256:sha(e2.outputText),emitEqual};
-      record.files.push(row);
-      assert.equal(astA,astB); assert.deepEqual(e1.diagnostics??[],[]); assert.deepEqual(e2.diagnostics??[],[]); assert(emitEqual,"format must retain exact TS JavaScript emit including comments");
-    }
-    git(root,"diff","--check","HEAD","--",...files);
-    const after=run(root,"pnpm",checkArgs);
-    record.after={status:after.code,stdoutSHA256:after.stdoutSHA256,stderrSHA256:after.stderrSHA256};
-    assert.equal(after.code,0);
-    patch=git(root,"diff","--binary","--full-index","--no-ext-diff","HEAD","--",...files);
-    assert(patch.length>0&&patch.length<40*1024);
-    record.patch={bytes:patch.length,sha256:sha(patch)};
-  } finally {
-    for(const [p,bytes] of before)fs.writeFileSync(plain(root,p),bytes);
-    record.restored=files.every(p=>sha(fs.readFileSync(plain(root,p)))===scope.support[p].sha256)&&status(root);
-    writeReceipt(dir,"format-proof-private",record);
-    assert(record.restored,"unconfirmed two-file source restoration");
-  }
-  assert(patch); fs.writeFileSync(path.join(dir,"format-candidate.patch"),patch,{flag:"wx",mode:0o600});
-}
-
-
 function readBoundLog(dir,name) {
   const p=path.join(dir,name);
   assert(fs.realpathSync.native(p)===p&&fs.lstatSync(p).isFile());
@@ -381,7 +333,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   if(mode==="instrument-controls")instrumentControls(dir);
   else if(mode==="old-declaration")await oldDeclaration(root,dir,ts);
   else if(mode==="membership")await membership(root,dir,ts,typescript);
-  else if(mode==="format-proof")formatProof(root,dir,ts);
+  else if(mode==="format-pair-prepare")historicalPairPrepare(root,dir);
+  else if(mode==="changed-format-proposal")changedFormatProposal(root,dir);
   else if(mode==="failure-location")await failureLocation(root,dir,ts);
   else throw Error("unexpected qualification stage");
 }
@@ -445,4 +398,103 @@ export function typeDiagnosticLocation(text,product,tracked,packages,serialWorks
   if(suffix.length!==1)return unresolved(suffix.length?"unresolved-ambiguous-path":"unresolved-relative-path");
   if(suffix[0]!==value&&!value.includes("/"))return unresolved("unresolved-insufficient-suffix");
   return resolved(suffix[0],suffix[0]===value?"root-tracked-path":"unique-tracked-suffix");
+}
+
+// Independent copies only. Do not mutate the actual product tree or imply the
+// formatted bytes were the source of the original semantic compile.
+function historicalPairPrepare(root,dir){
+  assert.equal(scope.historicalFormat.source,"c63e6204d6f1df169d263eb97dc3bd438d88f520");
+  const pair=path.join(dir,"format-pair");
+  assert(!fs.existsSync(pair));fs.mkdirSync(pair,{mode:0o700});
+  const input=path.join(pair,"input");fs.mkdirSync(input,{mode:0o700});
+  assert.equal(git(root,"show","-s","--format=%T",scope.historicalFormat.source).toString().trim(),scope.historicalFormat.binding.tree);
+  for(const [file,record] of Object.entries(scope.historicalFormat.files)){
+    const bytes=git(root,"show",scope.historicalFormat.source+":"+file);
+    assert.equal(bytes.length,record.bytes);assert.equal(sha(bytes),record.sha256);
+    assert.equal(git(root,"rev-parse",scope.historicalFormat.source+":"+file).toString().trim(),record.blob);
+    const dest=path.join(input,file);fs.mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});
+    assert.equal(fs.realpathSync.native(path.dirname(dest)),path.dirname(dest));
+    fs.writeFileSync(dest,bytes,{flag:"wx",mode:0o600});
+  }
+  const binding=Buffer.from(scope.historicalFormat.originalBindingBytesBase64,"base64");
+  assert.equal(sha(binding),scope.historicalFormat.originalBindingSHA256);
+  assert.deepEqual(JSON.parse(binding),scope.historicalFormat.binding);
+  fs.writeFileSync(path.join(pair,"input-binding.json"),binding,{flag:"wx",mode:0o600});
+  writeReceipt(dir,"format-pair-prepare-proof",{historicalSource:scope.historicalFormat.source,files:scope.historicalFormat.files,originalBindingSHA256:scope.historicalFormat.originalBindingSHA256,preparedBindingSHA256:sha(binding),inputIsHistoricalNotCurrent:true,unchangedProduct:status(root)});
+}
+function changedFormatProposal(root,dir){
+  const q=path.join(dir,"changed-format-proposal"), input=path.join(q,"input"), after=path.join(q,"after");
+  assert(!fs.existsSync(q));fs.mkdirSync(q,{mode:0o700});fs.mkdirSync(input,{mode:0o700});fs.mkdirSync(after,{mode:0o700});
+  const files=Object.keys(scope.formatCandidates);assert(files.length>0&&files.length<=256);
+  const bytes=Object.values(scope.formatCandidates).reduce((n,r)=>n+r.bytes,0);
+  assert(bytes<=16*1024*1024);
+  const config=".oxfmtrc.json", cfg=checked(root,config,scope.support[config]);
+  // The actual formatter sees the current candidate's full tracked config in its
+  // own scratch projection. The config itself is separately checked by root format.
+  for(const base of [input,after])fs.writeFileSync(path.join(base,config),cfg,{flag:"wx",mode:0o600});
+  for(const [file,record] of Object.entries(scope.formatCandidates)){
+    assert(file!==config&&/^[A-Za-z0-9_@./-]+$/.test(file)&&!file.split("/").includes("..")&&!path.isAbsolute(file));
+    const b=checked(root,file,record);
+    for(const base of [input,after]){
+      const dest=path.join(base,file);fs.mkdirSync(path.dirname(dest),{recursive:true,mode:0o700});
+      assert.equal(fs.realpathSync.native(path.dirname(dest)),path.dirname(dest));
+      fs.writeFileSync(dest,b,{flag:"wx",mode:0o600});
+    }
+  }
+  const require=createRequire(path.join(root,"package.json")),formatterPackage=require.resolve("oxfmt/package.json");
+  assert.equal(JSON.parse(fs.readFileSync(formatterPackage,"utf8")).version,scope.versions.oxfmt);
+  const executable=path.join(path.dirname(formatterPackage),"bin","oxfmt");
+  const record={scope:"changed tracked source formatter proposals; not applied, compiled or accepted",source:scope.productSource,
+    originalChangedSourceCount:scope.formatCandidateChangedCount,historicalExtraCount:scope.formatCandidateHistoricalCount,
+    pinnedFormatter:scope.versions.oxfmt,configSha256:sha(cfg),steps:[],files:[],diagnosticOnly:true,productUnchanged:false};
+  function call(args,cwd=after,phase="batch"){
+    assert(args.every(arg=>arg==="--check"||files.includes(arg)));
+    assert(cwd===after||cwd===input&&args[0]==="--check");
+    const child=spawnSync(process.execPath,[executable,...args],{cwd,shell:false,encoding:"utf8",timeout:180000,maxBuffer:4*1024*1024});
+    const out=child.stdout??"",err=child.stderr??"";
+    const findings=out.split(/\r?\n/).flatMap(l=>files.filter(p=>l.trim().startsWith(p+" ")));
+    const row={phase,file:args.length===2&&files.includes(args[1])?args[1]:null,status:child.status,signal:child.signal,stdoutSha256:sha(out),stderrSha256:sha(err),reportedPaths:[...new Set(findings)].sort()};
+    record.steps.push(row);
+    assert(!child.error&&child.signal===null&&Number.isSafeInteger(child.status));
+    return row;
+  }
+  function firstDifference(a,b){
+    if(a.equals(b))return null;
+    let at=0;while(at<Math.min(a.length,b.length)&&a[at]===b[at])at++;
+    const prefix=a.subarray(0,at);
+    return {byte:at,line:[...prefix].filter(x=>x===10).length+1,byteColumn:at-prefix.lastIndexOf(10)};
+  }
+  try{
+    const initial=call(["--check",...files],input,"all-before");
+    assert([0,1].includes(initial.status));
+    const priority=scope.fourDomains.priorityPaths,prior=new Map(),next=new Map();
+    assert(priority.length===16&&priority.every(f=>scope.formatCandidates[f]?.fourDomainPriority===true));
+    for(const file of priority){const row=call(["--check",file],input,"four-before");assert([0,1].includes(row.status));prior.set(file,row);}
+    assert.equal(call(files,after,"all-write-private-copy").status,0);
+    const post=call(["--check",...files],after,"all-after");
+    for(const file of priority){const row=call(["--check",file],after,"four-after");next.set(file,row);}
+
+    for(const [file,bound] of Object.entries(scope.formatCandidates)){
+      const a=fs.readFileSync(plain(input,file)),b=fs.readFileSync(plain(after,file));
+      assert.equal(sha(a),bound.sha256);assert.equal(a.length,bound.bytes);
+      record.files.push({file,kind:bound.kind,beforeSHA256:sha(a),afterSHA256:sha(b),beforeBytes:a.length,afterBytes:b.length,
+        changed:!a.equals(b),firstDifference:firstDifference(a,b),compileOrSemanticQualification:false,
+        ...(bound.fourDomainPriority===true?{fourDomainPriority:true,beforeCheckExit:prior.get(file).status,afterCheckExit:next.get(file).status}:{}),
+      });
+    }
+    record.copyFormatterPassed=post.status===0&&priority.every(f=>next.get(f).status===0);
+    assert.equal(sha(fs.readFileSync(plain(after,config))),sha(cfg));
+    assert(record.files.length===files.length&&record.copyFormatterPassed);
+  }catch(error){
+    record.failureKind=error instanceof Error?error.name:"unknown";process.exitCode=1;
+  }finally{
+    // Even failed proposal evidence remains non-authoritative and every
+    // product source is independently re-read at its tracked identity.
+    record.productUnchanged=files.every(file=>{
+      const r=scope.formatCandidates[file];
+      try{return sha(checked(root,file,r))===r.sha256&&sha(fs.readFileSync(plain(input,file)))===r.sha256;}catch{return false;}
+    })&&status(root);
+    writeReceipt(dir,"changed-format-proposal-proof",record);
+    if(!record.productUnchanged)process.exitCode=1;
+  }
 }

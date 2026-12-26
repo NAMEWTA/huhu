@@ -42,7 +42,7 @@ def survivor_census(found, read_metadata):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -199,7 +199,7 @@ def main():
     scope_path = qa / ".github/scripts/workbench-joint-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "662218d8c8b3362d64102eea7fdd135040085aa3b7de03d078b8a8f663989c98":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "db81bdfb9557baaa59cc5a288578be6f15236f799e06d342af7ba65395530303":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
@@ -242,8 +242,10 @@ def main():
             "new-controls":["node","--test","--test-concurrency=1","--test-reporter=tap","scripts/check-type-project-coverage.test.mjs","scripts/typecheck-supplemental.test.mjs"],
             "typecheck":["pnpm","typecheck"],
             "format":["pnpm","format:check"],
+            "lint":["pnpm","lint"],
+            "format-proof":["node",str(qa/".github/scripts/workbench-a23-format-pair-diagnose.mjs"),str(report_root/"format-pair/input"),product,str(report_root/"format-pair/after")],
         }
-        for name in ("instrument-controls","old-declaration","membership","format-proof","failure-location"):
+        for name in ("instrument-controls","old-declaration","membership","format-pair-prepare","failure-location","changed-format-proposal"):
             commands[name]=["node",helper,name,product,str(report_root)]
         safe=create_product or any(argv==cmd and supervisor_receipt==report_root/(name+"-supervisor.json") for name,cmd in commands.items())
         if not safe or not unused(supervisor_receipt) or supervisor_receipt.parent!=report_root or not supervisor_receipt.name.endswith("-supervisor.json"):
