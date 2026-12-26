@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { DashboardView } from "@huhu/contracts";
 import {
   existsSync,
   mkdirSync,
@@ -683,6 +684,62 @@ test("应用菜单保存当前文档，关窗先处理看板草稿再结算文�
         .getByRole("button", { name: "取消编辑", exact: true })
         .click({ timeout: 500 })
         .catch(() => undefined);
+    }
+    await close();
+  }
+});
+
+test("B15 关窗确认期间另一端保存整板，保留草稿和未结算笔记，采用最新后再关闭", async () => {
+  const { app, page, vault, close } = await openApp();
+  const filename = path.join(vault, name);
+  const read = async () => (await call<DashboardView>(page, "home.dashboard.get", {})).board;
+  const requestClose = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  const dialog = page.getByRole("dialog", { name: "关闭窗口前处理看板草稿" });
+  try {
+    writeFileSync(filename, original);
+    await engineReady(page);
+    await openNote(page);
+    await inputWithPendingBridge(page);
+    await page.getByRole("button", { name: "huhu workbench 首页" }).click();
+    const base = await read();
+    await page.getByTestId("home-customize").click();
+    const hidden = page.locator('[data-instance-id="default-focus"]').getByRole("checkbox", { name: "隐藏" });
+    await hidden.check();
+    await requestClose();
+    await expect(dialog).toBeVisible();
+    const concurrent = await call<DashboardView>(page, "home.dashboard.update", {
+      baseRevision: base.revision,
+      layout: base.layout,
+      instances: base.instances.map((row) =>
+        row.instanceId === "default-focus" ? { ...row, title: "另一端专注" } : row,
+      ),
+    });
+    expect(concurrent.board.revision).not.toEqual(base.revision);
+    await dialog.getByTestId("home-dashboard-save-leave").click();
+    await expect(dialog).toHaveCount(0);
+    const board = page.getByTestId("home-dashboard");
+    await expect(board.getByText(/其他会话已保存新版本/)).toBeVisible();
+    await expect(hidden).toBeChecked();
+    expect(await read()).toEqual(concurrent.board);
+    expect(readFileSync(filename, "utf8")).not.toContain(last);
+    await board.getByRole("button", { name: "对照最新版本" }).click();
+    const comparison = page.getByRole("dialog", { name: "对照最新布局" });
+    await comparison.getByRole("button", { name: "采用最新布局", exact: true }).click();
+    await expect(board.getByTestId("card-focus").getByRole("heading")).toHaveText("另一端专注");
+    expect(await read()).toEqual(concurrent.board);
+    const closed = page.waitForEvent("close");
+    await requestClose();
+    await closed;
+    expect(readFileSync(filename, "utf8")).toBe(written);
+    const stored = JSON.parse(readFileSync(path.join(vault, ".huhu/home/widgets.json"), "utf8"));
+    expect(stored.instances).toContainEqual(
+      expect.objectContaining({ instanceId: "default-focus", title: "另一端专注" }),
+    );
+  } finally {
+    if (!page.isClosed()) {
+      if (await dialog.isVisible()) await dialog.getByRole("button", { name: "继续编辑" }).click();
+      const cancel = page.getByRole("button", { name: "取消编辑", exact: true });
+      if (await cancel.isVisible()) await cancel.click();
     }
     await close();
   }
