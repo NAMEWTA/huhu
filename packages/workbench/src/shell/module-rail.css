@@ -4,23 +4,61 @@
   .rail {
     --rail-inset: calc((var(--rail-w) - var(--rail-hit)) / 2);
     min-inline-size: 0;
-    overflow: hidden;
-    grid-area: 1 / 1 / -1 / 2;
+    overflow: clip;
+    grid-area: 2 / 1 / -1 / 2;
     position: relative;
-    z-index: calc(var(--z-palette) + 1);
+    z-index: var(--z-sidebar);
+    min-block-size: 0;
+    color: var(--muted);
+    -webkit-app-region: no-drag;
+  }
+  .shell-rail-track {
     display: flex;
     flex-direction: column;
     align-items: center;
+    block-size: 100%;
     min-block-size: 0;
     padding: 4px 0 8px;
     gap: 6px;
-    color: var(--muted);
     background: var(--rail-base);
     box-shadow: inset -1px 0 var(--line);
-    -webkit-app-region: no-drag;
   }
-  .hu-app:has(> [data-platform="darwin"]:not([data-window-fullscreen="true"])) .rail {
-    padding-block-start: 44px;
+  .hu-app > .rail[data-expanded] {
+    inline-size: 192px;
+  }
+  /* The track has a constant width. Only an explicit pin changes the grid column. */
+  .hu-app > .rail .shell-rail-track {
+    inline-size: 192px;
+    transform: translateX(0);
+  }
+  .hu-app > .rail:not([data-expanded]) .shell-rail-track {
+    transform: translateX(calc(var(--rail-w) - 100%));
+    align-items: flex-end;
+  }
+  .hu-app > .rail:not([data-expanded]) .shell-rail-track > * {
+    inline-size: var(--rail-w);
+  }
+  .hu-app[data-rail="icons"] > .rail[data-expanded] {
+    box-shadow: var(--shadow-popover);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .hu-app[data-rail="icons"] > .rail[data-expanded] .shell-rail-track {
+      transition: transform var(--motion-move) var(--ease-out);
+    }
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    @media (forced-colors: none) {
+      :root[data-theme="apple"] .hu-app[data-rail="icons"] > .rail[data-expanded] .shell-rail-track {
+        background: var(--chrome-glass);
+        backdrop-filter: var(--chrome-backdrop);
+      }
+    }
+  }
+  @media (forced-colors: active) {
+    .shell-rail-track {
+      background: Canvas;
+      border-inline-end: 1px solid CanvasText;
+    }
   }
   .hu-rail-scroll,
   .hu-rail-bottom {
@@ -40,7 +78,7 @@
   .hu-rail-bottom {
     margin-block-start: auto;
   }
-  .rail :is([data-shell-rail-item], [data-brand-menu]) {
+  .rail [data-shell-rail-item] {
     position: relative;
     display: grid;
     place-items: center;
@@ -75,9 +113,6 @@
     block-size: auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--rail-hit) 0fr;
-  }
-  .rail:not([data-expanded]) [data-brand-menu] {
-    inline-size: var(--rail-hit);
   }
   .rail:not([data-expanded]) [aria-current="page"] {
     grid-template-rows: var(--rail-hit) 1fr;
@@ -115,10 +150,12 @@
   .rail[data-overlay] {
     --rail-inset: var(--space-1);
     --rail-hit: max(40px, var(--control-h));
-    background: transparent;
-    box-shadow: none;
     z-index: auto;
     overflow: visible;
+  }
+  .rail[data-overlay] .shell-rail-track {
+    background: transparent;
+    box-shadow: none;
   }
   .rail[data-overlay] :is(.hu-rail-scroll, .hu-rail-bottom) {
     overflow: visible;

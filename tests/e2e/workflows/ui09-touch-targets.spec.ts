@@ -582,8 +582,8 @@ for (const [host, width] of [
               })),
             )
             .toEqual({ width, coarse: true, touch: true });
-          await test.step("底栏的触控范围完整留在视口内", async () => {
-            const footer = page.locator(narrow ? ".hu-breadcrumb-bar" : "footer.shell-status-bar");
+          await test.step("顶栏和底栏的触控范围完整留在视口内", async () => {
+            const footer = page.locator(narrow ? ".shell-window-titlebar" : "footer.shell-status-bar");
             if (narrow) {
               await expect(footer.getByTestId("theme-toggle")).toBeVisible();
               await expect(footer.getByTestId("bell")).toBeVisible();

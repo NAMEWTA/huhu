@@ -1,11 +1,12 @@
 import { ContentButton } from "@huhu/ui/controls";
 import type { PluginStatus, Settings } from "@huhu/contracts";
 import { ThemeSwitch, appearanceController, useResolvedMode, useWorkbenchFeedback, type Appearance } from "@huhu/ui";
-import { Command, Keyboard } from "lucide-react";
-import { useMemo } from "react";
+import { Command, Keyboard, Activity, Cable, Blocks } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
+import { StatusCommandsContext, useStatusCommands, type StatusCommand } from "./status-commands.js";
 
 export function ThemeToggle() {
   const engine = useEngine();
@@ -47,32 +48,127 @@ export function ThemeToggle() {
   return <ThemeSwitch dark={dark} data-testid="theme-toggle" onChange={(next) => void toggle(next)} />;
 }
 
-/** 底部状态栏（原型 status-bar）：Vault 状态 / 插件数 / MCP 开关 / 命令面板 / 快捷键。 */
-export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
+/** Keep the footer, drawer and command palette on the same live plugin snapshot. */
+export function ShellStatusScope({ ui, children }: { ui: StoreApi<UiState>; children: ReactNode }) {
   const plugins = useCapability<PluginStatus[]>("plugins.list", {});
   const gw = useCapability<{ mcp: { enabled: boolean } }>("gateway.get", {});
-  const open = (id: string) => ui.getState().openModule(id);
-  const mcpAvailable = plugins.data?.some((plugin) => plugin.id === "mcp" && plugin.runtimeState === "active");
-  const active = (plugins.data ?? []).filter((p) => p.runtimeState === "active").length;
+  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const available =
+    !plugins.isError && plugins.data?.some((plugin) => plugin.id === "mcp" && plugin.runtimeState === "active");
+  const count = plugins.isError ? undefined : plugins.data?.filter((p) => p.runtimeState === "active").length;
+  const enabled = gw.isError ? undefined : gw.data?.mcp.enabled;
+  const readOnly = vault.data?.readOnly;
+  const commands = useMemo<StatusCommand[]>(
+    () => [
+      {
+        id: "engine-status",
+        readOnly: !!readOnly,
+        title: readOnly ? "引擎就绪 · 资料库只读" : "引擎就绪",
+        run: () => void ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "all") }),
+      },
+      {
+        id: "plugin-status",
+        title: count === undefined ? "插件状态" : `${count} 个插件`,
+        run: () => void ui.getState().openModule("plugins"),
+      },
+      {
+        id: "mcp-status",
+        quiet: available === true && enabled === false,
+        title: `MCP ${enabled === undefined ? "状态未知" : enabled ? "已开启" : "已关闭"} · ${available ? "MCP 管理" : count === undefined ? "插件中心" : "管理插件未运行，前往插件中心"}`,
+        run: () => void ui.getState().openModule(available ? "mcp" : "plugins"),
+      },
+      { id: "shortcuts", title: "快捷键", run: () => openSettings(ui, "shortcuts") },
+    ],
+    [ui, readOnly, count, enabled, available],
+  );
+  return <StatusCommandsContext.Provider value={commands}>{children}</StatusCommandsContext.Provider>;
+}
+
+const icons = { "engine-status": Activity, "plugin-status": Blocks, "mcp-status": Cable, shortcuts: Keyboard };
+export function DrawerStatus({ select }: { select: (run: () => void) => void }) {
+  const commands = useStatusCommands();
+  return commands.map(({ id, title, run }) => {
+    const Icon = icons[id];
+    return (
+      <ContentButton
+        key={id}
+        variant="navigation"
+        data-shell-rail-item=""
+        title={title}
+        aria-label={title}
+        onClick={() => select(run)}
+      >
+        <span className="shell-nav-icon" aria-hidden>
+          <Icon />
+        </span>
+        <span className="shell-nav-label">{title}</span>
+      </ContentButton>
+    );
+  });
+}
+
+export function ShellStatusBar({ ui }: { ui: StoreApi<UiState> }) {
+  const commands = useStatusCommands();
+  const plugins = commands.find((command) => command.id === "plugin-status");
+  const mcp = commands.find((command) => command.id === "mcp-status");
+  const shortcuts = commands.find((command) => command.id === "shortcuts");
+  if (!plugins || !mcp || !shortcuts) return null;
+
   return (
     <>
       <div className="row">
-        <ContentButton onClick={() => open("plugins")}>{plugins.data ? `${active} 个插件` : "插件状态"}</ContentButton>
+        <ContentButton onClick={plugins.run}>{plugins.title}</ContentButton>
         <ContentButton
-          title={mcpAvailable ? "MCP 管理" : "在插件中心查看 MCP 管理"}
-          onClick={() => open(mcpAvailable ? "mcp" : "plugins")}
+          aria-label={mcp.title}
+          title={mcp.title}
+          data-mcp-notice={!mcp.quiet || undefined}
+          onClick={mcp.run}
         >
-          MCP {gw.data ? (gw.data.mcp.enabled ? "已开启" : "已关闭") : "状态未知"}
+          <Cable size={14} aria-hidden />
+          {!mcp.quiet && mcp.title}
         </ContentButton>
       </div>
       <div className="row">
         <ContentButton onClick={() => ui.getState().setPaletteOpen(true)}>
           <Command size={11} aria-hidden /> 命令面板
         </ContentButton>
-        <ContentButton aria-label="快捷键" onClick={() => openSettings(ui, "shortcuts")}>
+        <ContentButton aria-label={shortcuts.title} title={shortcuts.title} onClick={shortcuts.run}>
           <Keyboard size={13} aria-hidden />
         </ContentButton>
       </div>
     </>
   );
 }
+
+export function ShellFooter({
+  engineState,
+  readOnly,
+  children,
+}: {
+  engineState: keyof typeof ENGINE_TEXT;
+  readOnly: boolean;
+  children: ReactNode;
+}) {
+  const ready = engineState === "ready";
+  const commands = useStatusCommands();
+  const locked = ready && (readOnly || commands.some((command) => command.readOnly));
+  return (
+    <footer className="shell-status-bar" data-attention={!ready || locked || undefined}>
+      <span className="shell-connection" title={ENGINE_TEXT[engineState]} data-ready={ready || undefined}>
+        <span className="shell-status-dot" aria-hidden />
+        <span role="status" data-testid="engine-state" className={ready ? "shell-visually-hidden" : undefined}>
+          {ENGINE_TEXT[engineState]}
+        </span>
+      </span>
+      {locked && <span role="status">资料库只读，无法保存更改</span>}
+      {ready ? children : null}
+    </footer>
+  );
+}
+
+const ENGINE_TEXT = {
+  ready: "引擎就绪",
+  starting: "引擎启动中",
+  stopped: "引擎已停止",
+  crashed: "引擎已停止",
+} as const;

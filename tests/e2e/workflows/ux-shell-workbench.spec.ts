@@ -14,7 +14,8 @@ async function checkViewport(page: Page) {
     ".shell-web-access-card",
     ".shell-window-titlebar-content",
     ".shell-status-bar",
-    ".hu-breadcrumb-bar",
+    ".shell-title-docs",
+    ".shell-title-tools",
     '[data-testid="notification-panel"]',
   ]) {
     const element = page.locator(selector);

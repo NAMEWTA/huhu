@@ -140,17 +140,6 @@
   .brand > button:hover {
     color: var(--accent);
   }
-  .shell-brand-suffix {
-    font-size: var(--fs-meta);
-    font-weight: 500;
-    color: var(--muted);
-    letter-spacing: 0;
-  }
-  @container window-title (inline-size < 660px) {
-    .brand > button:has(.shell-brand-suffix) {
-      display: none;
-    }
-  }
   .shell-brand-mark {
     inline-size: 20px;
     block-size: 20px;
@@ -175,7 +164,94 @@
     transform: translateX(-100%);
     filter: drop-shadow(var(--mark-size, 20px) 0 currentColor);
   }
-  .hu-app[data-rail] .brand .shell-brand-mark {
+  .shell-window-titlebar[data-workbench] {
+    --shell-title-height-min: max(40px, var(--touch-min, 0px) + 4px);
+  }
+  [data-workbench] .shell-window-titlebar-content {
+    min-block-size: max(var(--shell-title-height), var(--shell-title-height-min));
+    --control-icon-h: max(32px, var(--touch-min, 0px));
+    --control-icon-size: 18px;
+  }
+  [data-workbench] [data-brand-menu] {
+    min-inline-size: var(--control-icon-h);
+    min-block-size: var(--control-icon-h);
+    justify-content: center;
+  }
+  [data-workbench] [data-brand-menu] > span:last-child:not(.shell-brand-mark) {
     display: none;
+  }
+  .shell-title-docs,
+  .shell-title-tools,
+  .shell-title-tabs {
+    display: flex;
+    gap: var(--shell-title-gap);
+    align-items: center;
+    min-inline-size: 0;
+    -webkit-app-region: no-drag;
+  }
+  .shell-title-tabs {
+    flex: 1 1 auto;
+  }
+  .shell-title-docs {
+    flex: 1 1 auto;
+  }
+  [data-workbench] .shell-window-titlebar-start > .shell-window-titlebar-controls {
+    flex: 0 1 auto;
+  }
+  /* Keep the native caption hit rectangles clear. The same controls wrap
+     together in reading order when the sides of the island run out of space. */
+  @media (max-width: 1040px) {
+    [data-workbench] .shell-window-titlebar-content {
+      --shell-left-drag: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      --shell-title-gap: 3px;
+      row-gap: 0;
+      align-content: center;
+    }
+    [data-workbench] .shell-window-titlebar-start,
+    [data-workbench] .shell-window-titlebar-controls {
+      display: contents;
+    }
+    [data-workbench] .brand {
+      min-block-size: max(var(--shell-title-height), var(--shell-title-height-min));
+      -webkit-app-region: no-drag;
+    }
+    [data-workbench] [data-centered] .brand {
+      flex: 0 0
+        calc(
+          50vw - var(--shell-bar-left) - var(--shell-title-inset) - 2 * var(--shell-title-gap) -
+            var(--shell-island-width) / 2 - var(--shell-left-drag)
+        );
+    }
+    [data-workbench] .shell-window-titlebar-start > .shell-window-titlebar-drag {
+      min-inline-size: var(--shell-left-drag);
+      flex: 0 0 var(--shell-left-drag);
+    }
+    .shell-title-docs {
+      order: 1;
+      flex: 1 0 50%;
+      min-block-size: var(--shell-title-height-min);
+    }
+    .shell-title-tools {
+      order: 2;
+      flex: none;
+    }
+  }
+  @media (max-width: 320px) {
+    [data-workbench]:not([data-platform]) .shell-window-titlebar-content {
+      --shell-left-drag: 6px;
+    }
+    [data-workbench]:not([data-platform]) .shell-window-titlebar-content > .shell-window-titlebar-drag {
+      min-inline-size: 6px;
+    }
+  }
+  @media (max-width: 560px) {
+    [data-workbench] .shell-window-titlebar-content {
+      --shell-title-gap: 2px;
+    }
+    [data-workbench] .brand {
+      gap: 2px;
+    }
   }
 }

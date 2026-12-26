@@ -33,11 +33,12 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
     const settings = page.getByTestId("section-nav-drawer");
     const sidebar = page.locator('[data-region="sidebar"]');
     const search = page.getByTestId("search-toggle");
-    const breadcrumb = page.locator(".hu-breadcrumb-bar");
+    const title = page.locator(".shell-window-titlebar-content");
     for (const width of [300, 320, 390, 819, 820]) {
       await page.setViewportSize({ width, height: 700 });
       await expect(rail).toHaveCount(0);
-      await expect(breadcrumb).toHaveCSS("padding-left", width <= 560 ? "6px" : "12px");
+      await expect(title).toHaveCSS("padding-left", width < 530 ? "6px" : "10px");
+      await expect(title.getByTestId("bell")).toBeVisible();
       await nav.click();
       await expect(workbench.locator('[aria-current="page"]')).toBeFocused();
       const dialog = await workbench.evaluate((element) => ({
@@ -96,7 +97,8 @@ test("T3 工作台及设置左抽屉 819／820／821、归焦与减少动态", a
     await expect(settings).toHaveCount(0);
     await expect(section).toBeFocused();
     await expect(rail).toHaveCSS("width", "45px");
-    await expect(breadcrumb.locator(".hu-breadcrumb")).toBeHidden();
+    await expect(page.locator(".hu-breadcrumb-bar")).toHaveCount(0);
+    await expect(title.getByTestId("workbench-tabs")).toBeVisible();
     await expect(sidebar.getByTestId("settings-nav-shortcuts")).toHaveAttribute("aria-current", "page");
     await section.click();
     await expect(sidebar).toHaveCount(0);

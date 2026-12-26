@@ -9,7 +9,7 @@
     min-block-size: 28px;
     border-radius: 6px;
     padding: 4px 8px;
-    max-width: 34vw;
+    max-width: min(12vw, 168px);
     white-space: nowrap;
     font-size: var(--fs-label);
     color: var(--muted);
@@ -19,8 +19,29 @@
     font-size: var(--fs-list);
     font-weight: 600;
     min-inline-size: 0;
-    max-width: 34vw;
+    max-width: min(12vw, 168px);
     white-space: nowrap;
+  }
+  .shell-title-docs > :is([data-vault-switch-trigger], .shell-vault-title) {
+    flex: 0 1 auto;
+    min-inline-size: max(50px, var(--control-min));
+    border-radius: 999px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  @media (max-width: 960px) {
+    .shell-title-docs > :is([data-vault-switch-trigger], .shell-vault-title) {
+      max-width: min(22vw, 152px);
+    }
+  }
+  @media (max-width: 560px) {
+    .shell-title-docs > :is([data-vault-switch-trigger], .shell-vault-title) {
+      flex: 1 1 0;
+      min-inline-size: var(--control-icon-h);
+    }
+    [data-vault-switch-trigger] svg:last-child {
+      display: none;
+    }
   }
   :is([data-vault-switch-trigger], .shell-vault-title) svg {
     flex: none;

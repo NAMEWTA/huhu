@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { host } from "../settings/host.js";
 import { BrandMark } from "./BrandMark.js";
 
-/** Both brand targets invoke the host menu. Browsers only offer actions available in this workbench. */
-export function AppMenuButton({ rail = false, items = [] }: { rail?: boolean; items?: readonly MenuAction[] }) {
+/** Keep native editing commands bound to the editor selection. */
+export function AppMenuButton({ items = [] }: { items?: readonly MenuAction[] }) {
   const menu = host()?.appMenu;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -20,13 +20,7 @@ export function AppMenuButton({ rail = false, items = [] }: { rail?: boolean; it
   const brand = (
     <>
       <BrandMark className="shell-brand-mark" />
-      {rail ? (
-        <span className="shell-nav-label" aria-hidden>
-          应用菜单
-        </span>
-      ) : (
-        <span>huhu</span>
-      )}
+      <span>huhu</span>
     </>
   );
   if (!menu?.button && !items.length) return brand;
@@ -34,11 +28,11 @@ export function AppMenuButton({ rail = false, items = [] }: { rail?: boolean; it
     <>
       <ContentButton
         ref={trigger}
-        data-brand-menu={rail ? "rail" : "title"}
+        data-brand-menu="title"
         aria-label="Huhu 应用菜单"
         aria-haspopup="menu"
         aria-expanded={menu?.button ? undefined : open}
-        data-testid={rail ? "rail-app-menu" : menu?.button ? "app-menu-button" : "workbench-menu"}
+        data-testid={menu?.button ? "app-menu-button" : "workbench-menu"}
         onClick={(event) => {
           if (!menu?.button) {
             setOpen(!open);

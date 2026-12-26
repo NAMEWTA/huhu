@@ -55,59 +55,62 @@
     text-overflow: ellipsis;
   }
   .shell-module-area {
-    display: grid;
+    display: flex;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto minmax(0, 1fr);
     min-inline-size: 0;
     min-block-size: 0;
   }
   .shell-module-row {
     position: relative;
-    grid-area: 3 / 1 / 4 / -1;
     display: flex;
+    flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
   }
-  .shell-module-area > .hu-tabstrip {
-    --hu-tab-height: max(30px, var(--control-h));
-    grid-area: 1 / 1 / 2 / -1;
+  .shell-module-row > [data-testid="section-nav-button"] {
+    align-self: flex-start;
+    margin-block-start: var(--space-1);
+  }
+  .shell-title-tabs > .hu-tabstrip {
+    --hu-tab-height: max(30px, var(--control-h), var(--touch-min, 0px) + 2px);
+    flex: 1;
+    border: 0;
     min-block-size: 40px;
     align-items: center;
     gap: 5px;
-    padding: 3px 10px 4px;
-    background: var(--chrome);
+    padding: 1px;
+    background: transparent;
   }
-  .shell-module-area > .hu-tabstrip .hu-tabstrip-list {
+  .shell-title-tabs > .hu-tabstrip .hu-tabstrip-list {
     flex: 0 1 auto;
     gap: 4px;
     padding: 1px;
   }
-  .shell-module-area > .hu-tabstrip[data-layout="multi"] .hu-tabstrip-list {
+  .shell-title-tabs > .hu-tabstrip[data-layout="multi"] .hu-tabstrip-list {
     overflow: auto;
     max-block-size: 124px;
   }
-  .shell-module-area > .hu-tabstrip .hu-tabstrip-item {
-    min-width: 0;
+  .shell-title-tabs > .hu-tabstrip .hu-tabstrip-item {
+    min-width: min(100%, calc(2 * var(--control-min) + 10px));
     border: 1px solid transparent;
     border-radius: 9px;
   }
-  .shell-module-area > .hu-tabstrip .hu-tabstrip-item:not([data-selected]):is(:hover, :focus-within) {
+  .shell-title-tabs > .hu-tabstrip .hu-tabstrip-item:not([data-selected]):is(:hover, :focus-within) {
     background: var(--pressed);
   }
-  .shell-module-area > .hu-tabstrip .hu-tabstrip-item[data-selected] {
+  .shell-title-tabs > .hu-tabstrip .hu-tabstrip-item[data-selected] {
     background: var(--panel);
     color: var(--text);
     border-color: var(--line);
     box-shadow: 0 1px 2px color-mix(in srgb, var(--shadow-ink) 2%, transparent);
   }
-  .shell-module-area > .hu-tabstrip [role="tab"] {
+  .shell-title-tabs > .hu-tabstrip [role="tab"] {
     gap: 6px;
     padding-inline-start: 9px;
     font-weight: 500;
   }
-  .shell-module-area > .hu-tabstrip .hu-tabstrip-tools {
-    flex: 1 0 auto;
+  .shell-title-tabs > .hu-tabstrip .hu-tabstrip-tools {
+    flex: none;
     gap: 5px;
     padding-inline: 0;
   }

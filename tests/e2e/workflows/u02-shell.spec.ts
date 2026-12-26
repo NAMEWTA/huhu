@@ -26,13 +26,14 @@ async function withWorkbench(run: (page: Page, owner: Page) => Promise<void>) {
   }
 }
 
-test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单与提示归焦", async () => {
+test("U02 功能栏与合并顶栏占满视口、单行页签与状态区分配空间，菜单与提示归焦", async () => {
   await withWorkbench(async (page) => {
     const rail = page.locator('[data-region="rail"]');
     const home = rail.locator('[data-module-id="home"]');
     await expect(home).toHaveAttribute("aria-current", "page");
     await expect(rail).toHaveCSS("width", "45px");
-    await expect(rail).toHaveCSS("height", "900px");
+    await expect(rail).toHaveCSS("height", "860px");
+    await expect(page.getByTestId("window-titlebar")).toHaveCSS("height", "40px");
     await expect(home).toHaveCSS("border-radius", "8px");
     await expect(home.locator("svg")).toHaveCSS("width", "15px");
     const label = home.locator(".shell-nav-label");
@@ -49,7 +50,7 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
         bottom: innerHeight - box(".hu-rail-bottom").bottom,
       };
     });
-    expect(geometry.y).toBe(40);
+    expect(geometry.y).toBe(46);
     expect(geometry.bottom).toBe(8);
     expect(geometry.size[0]).toBe(41);
     expect(geometry.size[1]).toBeGreaterThan(28);
@@ -66,22 +67,26 @@ test("U02 全高功能栏、单行页签与状态区按 P7 分配空间，菜单
     await expect(tabs).toHaveCSS("height", "40px");
     await expect(tabs.locator(".hu-tabstrip-item[data-selected]")).toHaveCSS("height", "30px");
     await expect(page.locator(".shell-status-bar")).toHaveCSS("height", "28px");
-    await expect(page.locator(".shell-module-row")).toHaveCSS("height", "792px");
-    const status = page.locator(".hu-breadcrumb-bar");
+    await expect(page.locator(".shell-module-row")).toHaveCSS("height", "832px");
+    const status = page.getByTestId("window-titlebar");
+    await expect(page.locator(".hu-breadcrumb-bar")).toHaveCount(0);
     await expect(status.locator(".hu-breadcrumb")).toBeHidden();
     await expect(page.getByTestId("window-titlebar").getByTestId("bell")).toBeVisible();
     const last = await tabs.locator(".hu-tabstrip-tools").boundingBox();
-    const controls = await status.boundingBox();
+    const controls = await status.locator(".shell-title-tools").boundingBox();
     expect(controls!.width).toBeGreaterThanOrEqual(80);
     expect(last!.x + last!.width).toBeLessThanOrEqual(controls!.x);
 
-    const brand = rail.getByTestId("rail-app-menu");
+    const brand = status.getByTestId("workbench-menu");
+    await expect(page.getByRole("button", { name: "Huhu 应用菜单" })).toHaveCount(1);
     await brand.focus();
     await brand.press("Enter");
     await expect(page.getByRole("menuitem", { name: "搜索与命令" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(brand).toBeFocused();
     await page.keyboard.press("Tab");
+    await expect(status.getByRole("button", { name: "huhu workbench 首页" })).toBeFocused();
+    await page.keyboard.press("F6");
     await expect(home).toBeFocused();
     await expect(page.getByRole("tooltip")).toHaveText("工作台");
     await page.keyboard.press("Escape");
@@ -169,7 +174,7 @@ test("U02 Web 双向跨越导航断点，首页和状态控件保留，窄屏页
   });
 });
 
-test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通知和调用记录对齐", async () => {
+test("U02 工作台侧栏悬浮展开，文档与知识工具共用一行，通知和调用记录对齐", async () => {
   await withWorkbench(async (page) => {
     const trigger = page.getByTestId("workbench-nav-button");
     const rail = page.getByRole("navigation", { name: "功能图标栏" });
@@ -178,10 +183,13 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
     const center = () =>
       page.getByTestId("bell").evaluate((node) => node.getBoundingClientRect().left + node.clientWidth / 2);
     const middle = await center();
+    const content = page.locator(".shell-module-row");
+    const original = await content.boundingBox();
     await trigger.press("Enter");
     await expect(rail).toHaveCSS("width", "192px");
     await expect(page.getByTestId("workbench-drawer")).toHaveCount(0);
     await expect(home).toHaveAttribute("data-original", "");
+    expect(await content.boundingBox()).toEqual(original);
     expect(Math.abs((await center()) - middle)).toBeLessThanOrEqual(1);
     await page.getByTestId("rail-module-notes").click();
     await expect(page.getByTestId("document-tabs")).toBeVisible();
@@ -192,12 +200,12 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
       Math.abs((await page.getByTestId("document-tabs").boundingBox())!.y - (await notes.boundingBox())!.y),
     ).toBeLessThan(4);
     await tools.getByRole("tab", { name: /Wiki/ }).click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(notes).toHaveAttribute("data-knowledge-view", "wiki");
     await tools.getByRole("tab", { name: /记忆/ }).click();
     await expect(notes).toHaveAttribute("data-knowledge-view", "memory");
     await notes.getByRole("button", { name: "返回文档" }).click();
     await expect(notes).toHaveAttribute("data-knowledge-view", "files");
-    await trigger.click();
     await expect(rail).toHaveCSS("width", "45px");
     await page.getByTestId("rail-module-health").click();
     await page.getByTestId("health-nav-notifications").click();
@@ -236,7 +244,7 @@ test("U02 工作台侧栏原位展开，文档与知识工具共用一行，通�
   });
 });
 
-test("U02 明暗按钮原位重组像素，跟随系统、键盘操作与减少动效均保持一致", async () => {
+test("U02 明暗按钮原位变换日月，跟随系统、键盘操作与减少动效均保持一致", async () => {
   await withWorkbench(async (page, owner) => {
     const button = page.getByRole("button", { name: "切换明暗主题", exact: true });
     const icon = button.locator("svg");
@@ -247,6 +255,8 @@ test("U02 明暗按钮原位重组像素，跟随系统、键盘操作与减少�
     await expect(button).toHaveCSS("height", "32px");
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
     await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(icon).toHaveAttribute("stroke-width", "1.5");
+    await expect(icon).toHaveAttribute("fill", "none");
     const path = icon.locator("path");
     const shape = () => path.getAttribute("d");
     await expect(button).toHaveAttribute("data-theme-toggle", "animated");

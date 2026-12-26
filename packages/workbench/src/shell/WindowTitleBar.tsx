@@ -1,5 +1,5 @@
-import type { MenuAction } from "@huhu/ui";
-import { ContentButton } from "@huhu/ui/controls";
+import { IconButton, type MenuAction } from "@huhu/ui";
+import { House } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
@@ -7,6 +7,7 @@ import { AppMenuButton } from "./AppMenuButton.js";
 export function WindowTitleBar({
   onHome,
   navigation,
+  tabs,
   vault,
   center,
   actions,
@@ -14,6 +15,7 @@ export function WindowTitleBar({
 }: {
   onHome?: () => void;
   navigation?: ReactNode;
+  tabs?: ReactNode;
   vault?: ReactNode;
   center?: ReactNode;
   actions?: ReactNode;
@@ -46,6 +48,7 @@ export function WindowTitleBar({
       className="shell-window-titlebar"
       data-testid="window-titlebar"
       data-platform={chrome?.platform}
+      data-workbench={tabs ? "" : undefined}
       data-window-focused={state?.focused}
       data-window-maximized={state?.maximized}
       data-window-fullscreen={state?.fullScreen}
@@ -62,16 +65,19 @@ export function WindowTitleBar({
       <div className="shell-window-titlebar-content" data-control-toolbar data-centered={center ? "" : undefined}>
         <div className="shell-window-titlebar-start">
           <div className="shell-window-titlebar-controls">
-            {navigation}
             <div className="brand">
+              {navigation}
               <AppMenuButton items={menuItems ?? []} />
-              {onHome && (
-                <ContentButton onClick={onHome} aria-label="huhu workbench 首页">
-                  <span className="shell-brand-suffix">workbench</span>
-                </ContentButton>
-              )}
             </div>
-            {vault}
+            {tabs ? (
+              <div className="shell-title-docs">
+                {onHome && <IconButton icon={House} label="huhu workbench 首页" title="返回工作台" onClick={onHome} />}
+                {vault}
+                {tabs}
+              </div>
+            ) : (
+              vault
+            )}
           </div>
           <div className="shell-window-titlebar-drag" aria-hidden="true" />
         </div>
