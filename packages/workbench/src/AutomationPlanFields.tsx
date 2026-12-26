@@ -1,12 +1,5 @@
 import { TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
-import type {
-  HcObservationOption,
-  PluginStatus,
-  PlanDetailSchema,
-  PlanSchedule,
-  PlanFieldView,
-  PlanMutationResultSchema,
-} from "@huhu/contracts";
+import type { HcObservationOption, PluginStatus, PlanDetailSchema, PlanSchedule, PlanFieldView } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, Disclosure, Button, Dialog, Select } from "@huhu/ui";
 import { CalendarDateField, ClockField, ScheduledInstantField } from "@huhu/ui/date-controls";
@@ -14,81 +7,13 @@ import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react"
 import { z } from "zod";
 import { useDraftDismissal } from "./useDraftDismissal.js";
 import type { ModuleProps } from "./contributions.js";
-import { CapabilityError } from "./engine-client/client.js";
-import { useCapability, useEngine, useQueryClient } from "./engine-client/react.js";
+import { usePlanSubmission } from "./usePlanSubmission.js";
+import { useCapability } from "./engine-client/react.js";
 import { useWorkbenchTimeZone } from "./settings/WorkbenchTimeZone.js";
-import { createPlanIntentId } from "./state/automation-navigation.js";
 import "./automation-plan-fields.css";
 
 export type AutomationPlanDetail = z.infer<typeof PlanDetailSchema>;
-type Result = z.infer<typeof PlanMutationResultSchema>;
-type Request = { capability: string; input: Record<string, unknown> & { intentId: string } };
-type Engine = ReturnType<typeof useEngine>;
-const pending = new WeakMap<Engine, Map<string, Request>>();
-
-export function usePlanSubmission(scope: string) {
-  const engine = useEngine();
-  const cache = useQueryClient();
-  const requests = pending.get(engine) ?? new Map<string, Request>();
-  pending.set(engine, requests);
-  const lock = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const original = requests.get(scope);
-  async function submit(capability: string, input: Record<string, unknown>) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setMessage("");
-    const request = requests.get(scope) ?? { capability, input: { ...input, intentId: createPlanIntentId() } };
-    requests.set(scope, request);
-    try {
-      const result = await engine.call<Result>(request.capability, request.input, {
-        write: true,
-        idempotencyKey: request.input.intentId,
-      });
-      requests.delete(scope);
-      if (result.outcome === "not-accepted") {
-        const error = result.error;
-        setMessage(
-          error.kind === "field-validation"
-            ? error.fields.map((field) => field.message).join("；")
-            : mutationErrors[error.kind],
-        );
-      }
-      if (result.outcome !== "not-accepted" || result.error.kind === "revision-conflict") {
-        await cache.invalidateQueries({
-          predicate: ({ queryKey }) =>
-            queryKey[0] === engine.vaultId &&
-            (String(queryKey[1]).startsWith("automations.plans.") || queryKey[1] === "mail.sync.settings"),
-        });
-      }
-      return result;
-    } catch (error) {
-      if (
-        error instanceof CapabilityError &&
-        (error.details?.["outcome"] === "not-accepted" ||
-          ["INVALID_INPUT", "PERMISSION_DENIED", "READ_ONLY_VAULT", "CAPABILITY_NOT_EXPOSED"].includes(error.code))
-      ) {
-        requests.delete(scope);
-        setMessage(error.message);
-      } else setMessage((error instanceof Error ? error.message : "无法确认结果") + "。可核对原请求。");
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
-  return { submit, busy, message, original };
-}
-const mutationErrors = {
-  "revision-conflict": "计划修订已变化，请重新读取并比较后再保存。",
-  "intent-conflict": "请求与原意图不同。",
-  forbidden: "当前身份没有操作权限。",
-  "read-only": "当前资料库只读。",
-  invalid: "请检查输入。",
-  "not-found": "原计划已不存在。",
-  unavailable: "计划来源暂不可用。",
-};
+export { usePlanSubmission } from "./usePlanSubmission.js";
 
 const triggerKeys = {
   once: ["at"],
