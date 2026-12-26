@@ -1,0 +1,10 @@
+[
+  [
+    "import fs from 'node:fs';",
+    "import fs from 'node:fs';\nimport { armStagedIndex } from './staged-index-probe.mjs';"
+  ],
+  [
+    "    if (phase==='watch') await watch(engine,dir);",
+    "    if (phase==='watch') {\n      // This independently instrumented driver keeps the original default\n      // configuration. Read actual state before timing; never select a plugin.\n      const listing=await api('plugins.list',{}),row=listing.find(p=>p.id==='versioning');\n      const prefs=await api('plugins.preferences.status',{});\n      requireThat(row&&prefs&&row.defaultEnabled===false&&row.selectionSource==='default'&&\n        row.desiredEnabled===false&&row.runtimeState==='inactive','ordinary-default-versioning-not-confirmed');\n      detail('watch.stagedIndexConfiguration',{defaultEnabled:row.defaultEnabled,selectionSource:row.selectionSource,\n        desiredEnabled:row.desiredEnabled,runtimeState:row.runtimeState,preferenceState:prefs.state,preferenceRevision:prefs.revision,noOptIn:true});\n      const observation=await armStagedIndex(engine,dir,burstFile,load);\n      let watchFailed=false;\n      try { await watch(engine,dir); } catch(error) { watchFailed=true; throw error; }\n      finally {\n        try { observation.stop(detail); }\n        catch(error) { detail('watch.stagedIndexObserverFailed',{observed:true}); if(!watchFailed)throw error; }\n      }\n    }"
+  ]
+]
