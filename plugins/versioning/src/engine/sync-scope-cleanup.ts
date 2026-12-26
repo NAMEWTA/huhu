@@ -31,7 +31,7 @@ function identify(absolute: string, directory: boolean) {
   const stat = lstatSync(absolute, { bigint: true });
   const id = filesystemIdentity(stat);
   if (!id || (directory ? !stat.isDirectory() : !stat.isFile() || stat.nlink !== 1n)) throw changed();
-  return id;
+  return `${id}:${stat.birthtimeNs}`;
 }
 
 function assertCurrent(entry: Entry) {
@@ -44,50 +44,37 @@ export function createScopeDirectory() {
   const original: Entry = { absolute: root, relative: "", directory: true, identity: identify(root, true) };
 
   async function cleanup() {
-    let retries = 0;
-    async function attempt<T>(action: () => T): Promise<T> {
-      for (;;) {
-        try {
-          return action();
-        } catch (error) {
-          if (retries >= 3 || !transient.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
-          await delay(100 * ++retries);
-        }
+    // An incomplete inventory is not safe to retry. Entries under an already
+    // observed name might have been replaced while we waited. Only unlink and
+    // rmdir can retry, using the exact identities observed in this single pass.
+    const pending = [original];
+    for (const parent of pending) {
+      if (!parent.directory) continue;
+      assertCurrent(parent);
+      for (const name of readdirSync(parent.absolute)) {
+        const relative = parent.relative ? parent.relative + "/" + name : name;
+        const directory = folders.has(relative) || /^objects\/[a-f0-9]{2}$/u.test(relative);
+        if (!directory && !ownedFile(relative)) throw changed();
+        const absolute = path.join(parent.absolute, name);
+        pending.push({ absolute, relative, directory, identity: identify(absolute, directory), parent });
       }
     }
 
-    // Take one inventory before deletion. A later ENOTEMPTY must never cause
-    // newly arrived files to be adopted as our own on the next attempt.
-    const pending = [original];
-    let cursor = 0;
-    await attempt(() => {
-      while (cursor < pending.length) {
-        const parent = pending[cursor]!;
-        if (parent.directory) {
-          assertCurrent(parent);
-          const children = readdirSync(parent.absolute).map((name) => {
-            const relative = parent.relative ? parent.relative + "/" + name : name;
-            const directory = folders.has(relative) || /^objects\/[a-f0-9]{2}$/u.test(relative);
-            if (!directory && !ownedFile(relative)) throw changed();
-            const absolute = path.join(parent.absolute, name);
-            return { absolute, relative, directory, identity: identify(absolute, directory), parent };
-          });
-          for (const child of children) pending.push(child);
-        }
-        cursor++;
-      }
-    });
-    await attempt(() => {
-      while (pending.length) {
-        const entry = pending.at(-1)!;
-        assertCurrent(entry);
+    let retries = 0;
+    while (pending.length) {
+      const entry = pending.at(-1)!;
+      assertCurrent(entry);
+      try {
         // Use native leaf unlink for read-only Git objects. Never chmod a
         // path or recurse through a replacement during a Windows sharing error.
         if (entry.directory) rmdirSync(entry.absolute);
         else unlinkSync(entry.absolute);
         pending.pop();
+      } catch (error) {
+        if (retries >= 3 || !transient.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+        await delay(100 * ++retries);
       }
-    });
+    }
     return retries > 0;
   }
 

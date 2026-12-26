@@ -203,7 +203,6 @@ export async function withPrivateScopeRepository<T>(
   signal.throwIfAborted();
   const { root, cleanup } = createScopeDirectory();
   let result: T;
-  let delayed: boolean;
   try {
     const emptyConfig = path.join(root, "empty-config");
     writeFileSync(emptyConfig, "", { flag: "wx", mode: 0o600 });
@@ -219,9 +218,13 @@ export async function withPrivateScopeRepository<T>(
     });
     await git.run(["init", "--quiet", "--bare", "--template="], { signal });
     result = await operation(git);
-  } finally {
-    delayed = await cleanup();
+  } catch (error) {
+    // Keep the original cancellation, authorization or write outcome. A foreign
+    // entry can block cleanup but cannot change that outcome or allow a retry.
+    await cleanup().catch(() => undefined);
+    throw error;
   }
+  const delayed = await cleanup();
   signal.throwIfAborted();
   if (delayed && afterDelay) {
     await afterDelay();
