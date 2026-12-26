@@ -1,17 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   renameSync,
   rmdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,18 +31,17 @@ import {
   type PluginStatus,
 } from "@huhu/contracts";
 import { HUHU_DIR, resolveInVault } from "@huhu/vault";
-import { unzipSync } from "fflate";
 import type { HuhuApi } from "../context.js";
 import type { PluginAdmission, PluginEntry, PluginManager } from "../plugin-manager.js";
-import { BUILTIN_ONLY_PERMISSIONS, PERMISSION_TABLE } from "../permissions.js";
+import { PERMISSION_TABLE } from "../permissions.js";
 import { bindCapability, type CapabilityContext, type CapabilityRegistry } from "../capabilities/define.js";
 import type { Dispatcher } from "../dispatcher.js";
 import type { PluginPreferences } from "../plugin-preferences.js";
 import { externalCommandDescriptors, type ExternalCommandDescriptor } from "./command-descriptors.js";
-import { PLUGIN_HOST_SCRIPT } from "./host-script.js";
+import { PLUGIN_HOST_SCRIPT, hostEnv } from "./host-script.js";
+import { type ExternalInfo, reject, packageDigest, inspectPackage, discoverExamples } from "./external-package.js";
+export { type ExternalInfo } from "./external-package.js";
 
-const MAX_FILES = 300;
-const MAX_BYTES = 8 * 1024 * 1024;
 const READY_TIMEOUT_MS = 15_000;
 const RUN_TIMEOUT_MS = 60_000;
 
@@ -52,16 +49,7 @@ interface Record_ {
   version: string;
   grants?: string[];
 }
-export interface ExternalInfo {
-  manifest: PluginManifest;
-  main: string;
-  contentDigest: string;
-  publisher?: string;
-  tags: string[];
-  /** 来源目录（folder）或解压后的临时目录（zip）；安装后不再使用。 */
-  dir: string;
-  cleanup?: () => void;
-}
+
 export interface PermissionInfo {
   name: string;
   capabilities: readonly string[];
@@ -87,42 +75,6 @@ export interface ExternalDeps {
   /** 只读 Vault 不能修改或运行外部扩展。 */
   readOnly: boolean;
   assertWritable(): void;
-}
-
-/** 宿主进程只拿到运行 Node 所需的最小环境：不把 Engine 进程里的 API 密钥等环境变量带给扩展。 */
-function hostEnv(): NodeJS.ProcessEnv {
-  const keep = [
-    "PATH",
-    "HOME",
-    "USERPROFILE",
-    "TMPDIR",
-    "TEMP",
-    "TMP",
-    "SystemRoot",
-    "LANG",
-    "LC_ALL",
-    "APPDATA",
-    "LOCALAPPDATA",
-  ];
-  const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: "1" };
-  for (const k of keep) if (process.env[k] !== undefined) env[k] = process.env[k];
-  return env;
-}
-
-const reject = (msg: string): never => {
-  throw errors.invalidInput(`扩展无效：${msg}`);
-};
-
-function walk(dir: string, out: string[] = []): string[] {
-  if (!lstatSync(dir).isDirectory()) reject("包路径不是普通目录");
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = path.join(dir, e.name);
-    if (e.isSymbolicLink()) reject(`不允许符号链接：${e.name}`);
-    if (e.isDirectory()) walk(p, out);
-    else if (e.isFile()) out.push(p);
-    else reject(`不支持的文件：${e.name}`);
-  }
-  return out;
 }
 
 type Failure = Extract<CapabilityResult<unknown>, { ok: false }>;
@@ -292,7 +244,7 @@ export class ExternalPlugins {
     const record = Object.hasOwn(records, id) ? records[id] : undefined;
     if (!record) return;
     try {
-      return this.packageDigest(this.pkgDir(id, record.version), record.version);
+      return packageDigest(this.pkgDir(id, record.version), record.version);
     } catch {
       return;
     }
@@ -325,11 +277,7 @@ export class ExternalPlugins {
     });
   }
   /** 信任绑定版本 + 包内容哈希：同版本的文件被替换后不再自动运行。 */
-  private packageDigest(dir: string, version: string): string {
-    const h = createHash("sha256");
-    for (const f of walk(dir).sort()) h.update(path.relative(dir, f)).update("\0").update(readFileSync(f)).update("\0");
-    return `${version}:${h.digest("hex")}`;
-  }
+
   permissionInfo(manifest: PluginManifest): PermissionInfo[] {
     return manifest.permissions.map((name) => ({ name, capabilities: PERMISSION_TABLE[name] ?? [] }));
   }
@@ -358,7 +306,7 @@ export class ExternalPlugins {
 
   declare(manifest: PluginManifest, pendingInstall: boolean): void {
     const { id, version } = manifest;
-    const digest = this.installed.get(id)?.digest ?? this.packageDigest(this.pkgDir(id, version), version);
+    const digest = this.installed.get(id)?.digest ?? packageDigest(this.pkgDir(id, version), version);
     const commands = externalCommandDescriptors(manifest, digest);
     this.d.registry.declareDescriptors(
       manifest.id,
@@ -371,141 +319,11 @@ export class ExternalPlugins {
 
   /** 读取并校验清单；zip 先安全解压到临时目录。 */
   inspect(source: string): ExternalInfo {
-    if (!path.isAbsolute(source) || !existsSync(source)) throw errors.invalidInput("来源不存在");
-    let dir = source;
-    let cleanup: (() => void) | undefined;
-    if (statSync(source).isFile()) {
-      if (!/\.zip$/i.test(source)) reject("请选择文件夹或 .zip");
-      const tmp = mkdtempSync(path.join(tmpdir(), "huhu-ext-"));
-      cleanup = () => rmSync(tmp, { recursive: true, force: true });
-      try {
-        this.unzipTo(source, tmp);
-      } catch (e) {
-        cleanup();
-        throw e;
-      }
-      const entries = readdirSync(tmp);
-      dir =
-        entries.length === 1 &&
-        statSync(path.join(tmp, entries[0] as string)).isDirectory() &&
-        !existsSync(path.join(tmp, "huhu-plugin.json"))
-          ? path.join(tmp, entries[0] as string)
-          : tmp;
-    }
-    try {
-      const files = walk(dir);
-      if (files.length > MAX_FILES) reject(`文件过多（最多 ${MAX_FILES} 个）`);
-      if (files.reduce((n, f) => n + statSync(f).size, 0) > MAX_BYTES) reject("体积过大（最多 8 MB）");
-      const manifestFile = path.join(dir, "huhu-plugin.json");
-      if (!existsSync(manifestFile)) reject("缺少 huhu-plugin.json");
-      let raw: Record<string, unknown>;
-      try {
-        raw = JSON.parse(readFileSync(manifestFile, "utf8")) as Record<string, unknown>;
-      } catch {
-        return reject("huhu-plugin.json 不是合法 JSON");
-      }
-      const parsed = PluginManifestSchema.safeParse(raw);
-      if (!parsed.success)
-        return reject(parsed.error.issues.map((i) => `${i.path.join(".")}：${i.message}`).join("；"));
-      const manifest = parsed.data;
-      if (manifest.origin !== "external") reject("origin 必须是 external");
-      externalCommandDescriptors(manifest, manifest.version);
-      if (this.builtinIds.has(manifest.id) || (this.d.plugins.has(manifest.id) && !this.has(manifest.id)))
-        reject(`id 与内置插件冲突：${manifest.id}`);
-      const bad = manifest.permissions.filter(
-        (p) => !Object.hasOwn(PERMISSION_TABLE, p) || BUILTIN_ONLY_PERMISSIONS.has(p),
-      );
-      if (bad.length > 0) reject(`未知权限：${bad.join("、")}`);
-      if (new Set(manifest.permissions).size !== manifest.permissions.length) reject("权限声明重复");
-      const main = typeof raw["main"] === "string" ? (raw["main"] as string) : "main.mjs";
-      const abs = path.resolve(dir, main);
-      if (path.isAbsolute(main) || !abs.startsWith(path.resolve(dir) + path.sep) || !/\.(mjs|js)$/.test(main))
-        reject("main 必须是包内的 .mjs / .js 文件");
-      if (!existsSync(abs) || lstatSync(abs).isSymbolicLink()) reject(`main 文件不存在：${main}`);
-      return {
-        manifest,
-        main,
-        contentDigest: this.packageDigest(dir, manifest.version),
-        ...(typeof raw["publisher"] === "string" ? { publisher: raw["publisher"] as string } : {}),
-        tags: Array.isArray(raw["tags"])
-          ? (raw["tags"] as unknown[]).filter((t): t is string => typeof t === "string")
-          : [],
-        dir,
-        ...(cleanup ? { cleanup } : {}),
-      };
-    } catch (e) {
-      cleanup?.();
-      throw e;
-    }
+    return inspectPackage(source, (id) => this.builtinIds.has(id) || (this.d.plugins.has(id) && !this.has(id)));
   }
-
-  private unzipTo(zip: string, target: string): void {
-    if (statSync(zip).size > MAX_BYTES) reject("zip 体积过大（最多 8 MB）");
-    let entries: Record<string, Uint8Array>;
-    try {
-      // 在解压之前按声明的原始大小累计：文件数 / 总体积超限就不解压（防压缩炸弹）
-      let files = 0;
-      let declared = 0;
-      entries = unzipSync(readFileSync(zip), {
-        filter: (f) => {
-          files += 1;
-          declared += f.originalSize;
-          if (files > MAX_FILES) reject(`文件过多（最多 ${MAX_FILES} 个）`);
-          if (f.originalSize > MAX_BYTES || declared > MAX_BYTES) reject("体积过大（最多 8 MB）");
-          return true;
-        },
-      });
-    } catch (e) {
-      if (e instanceof Error && e.name === "HuhuError") throw e;
-      return reject("不是有效的 zip 文件");
-    }
-    let total = 0;
-    const names = Object.keys(entries);
-    if (names.length > MAX_FILES) reject(`文件过多（最多 ${MAX_FILES} 个）`);
-    for (const name of names) {
-      const norm = path.posix.normalize(name.replace(/\\/g, "/"));
-      if (norm.startsWith("../") || norm === ".." || path.posix.isAbsolute(norm) || /^[A-Za-z]:/.test(norm))
-        reject(`不安全的路径：${name}`);
-      if (name.endsWith("/")) continue;
-      const bytes = entries[name] as Uint8Array;
-      total += bytes.byteLength;
-      if (total > MAX_BYTES) reject("体积过大（最多 8 MB）");
-      const out = path.join(target, norm);
-      mkdirSync(path.dirname(out), { recursive: true });
-      writeFileSync(out, bytes);
-    }
-  }
-
   /** 随应用提供的示例扩展（发现页）。 */
-  examples(): {
-    id: string;
-    manifest: PluginManifest;
-    publisher: string;
-    tags: string[];
-    installed: boolean;
-    source: string;
-  }[] {
-    const root = this.d.examplesDir;
-    if (!root || !existsSync(root)) return [];
-    const out = [];
-    for (const name of readdirSync(root).sort()) {
-      const dir = path.join(root, name);
-      try {
-        if (!statSync(dir).isDirectory()) continue;
-        const info = this.inspect(dir);
-        out.push({
-          id: info.manifest.id,
-          manifest: info.manifest,
-          publisher: info.publisher ?? "HUHU 示例",
-          tags: info.tags,
-          installed: this.d.plugins.status(info.manifest.id) !== undefined,
-          source: dir,
-        });
-      } catch {
-        // 损坏的示例不显示
-      }
-    }
-    return out;
+  examples() {
+    return discoverExamples(this.d.examplesDir, (source) => this.inspect(source), this.d.plugins);
   }
 
   /** 登记已安装的扩展；由 Engine 在私有监听就绪后协调启动。 */
@@ -539,7 +357,7 @@ export class ExternalPlugins {
       try {
         const info = this.inspect(this.pkgDir(id, version));
         if (info.manifest.id !== id || info.manifest.version !== version) reject("安装记录与清单的 id 或版本不一致");
-        this.register(info, this.packageDigest(info.dir, version));
+        this.register(info, packageDigest(info.dir, version));
       } catch (error) {
         this.reportInvalid(id, version, error);
       }
@@ -1006,10 +824,7 @@ export class ExternalPlugins {
     let child: ChildProcess;
     try {
       cpSync(dir, snapshot, { recursive: true, dereference: false });
-      if (
-        this.packageDigest(snapshot, selected.info.manifest.version) !== trusted ||
-        this.contentDigest(id) !== trusted
-      )
+      if (packageDigest(snapshot, selected.info.manifest.version) !== trusted || this.contentDigest(id) !== trusted)
         throw errors.permissionDenied("外部扩展内容已变化");
       mkdirSync(data, { recursive: true });
       child = spawn(nodeBin, ["--input-type=module", "-e", PLUGIN_HOST_SCRIPT, "--", snapshot, main, data], {

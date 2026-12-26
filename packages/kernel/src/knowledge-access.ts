@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { types } from "node:util";
 import {
   archiveSegments,
   decodeKnowledgeRef,
@@ -7,277 +6,50 @@ import {
   KNOWLEDGE_ROOTS,
   isKnowledgeWikiPath,
   errors,
-  KnowledgePurpose,
   KnowledgeRef,
   type KnowledgeScope,
-  type McpSessionIdentity,
 } from "@huhu/contracts";
 import { normalizeRelPath, searchFileKey, type SearchAccess } from "@huhu/vault";
-import { z } from "zod";
 import { describeSearchPath, knowledgePathKey as KEY, type SearchPathSyntaxMemo } from "./search-path-syntax.js";
 import { createKnowledgePathAliases } from "./knowledge-path-aliases.js";
-
-type ObserveBytes = (relative: string, sha256: string) => void;
-type SearchObservation = {
-  digest?: string;
-  mismatch: boolean;
-  observe: ObserveBytes;
-};
-type SearchCheck = {
-  relative: string;
-  syntaxMemo?: SearchPathSyntaxMemo | undefined;
-  access?: SearchAccess;
-  observation?: SearchObservation;
-  dynamic: boolean;
-};
-
-// Record the same current document observations only when the existing
-// dynamic callback is supplied this parameter. One callback and its
-// accumulator belong to exactly one searchIdentity invocation.
-function bytesObserver(check: SearchCheck): ObserveBytes {
-  if (check.observation) return check.observation.observe;
-  const { relative } = check;
-  const observation: SearchObservation = {
-    mismatch: false,
-    observe: (path, value) => {
-      if (path !== relative) return;
-      if (observation.digest !== undefined && observation.digest !== value) observation.mismatch = true;
-      observation.digest = value;
-    },
-  };
-  check.observation = observation;
-  return observation.observe;
-}
-type Purpose = (typeof KnowledgePurpose.options)[number];
-export type KnowledgePathRule = {
-  path: string;
-  id?: string;
-  scope: KnowledgeScope;
-  purposes: readonly Purpose[];
-  state: "admitted" | "pending" | "withdrawn";
-  /** Bind generic file reads to a specific accepted set of bytes. */
-  current?: (observe?: ObserveBytes) => boolean;
-  /** The local owner may edit this exact file independently of its accepted knowledge revision. */
-  ownerEditable?: boolean;
-  /** An unpublished local edit may acknowledge only its exact on-disk version. */
-  confirmsDraft?: (version: string) => boolean;
-  externalRestricted?: () => boolean;
-  /** Recheck the actual reader and purpose against the dependencies of this revision. */
-  permits?: (purpose: Purpose, scopeAllowed: (scope: KnowledgeScope) => boolean, owner: boolean) => boolean;
-  revision?: string;
-  forgettable?: () => boolean;
-};
-
-export interface KnowledgeAccessState {
-  active: boolean;
-  available: boolean;
-  revision?: number;
-  policyEpoch?: number;
-  deletionEpoch?: number;
-  roots: readonly string[];
-  sourceDirectories?: readonly (string | null)[];
-  paths: readonly KnowledgePathRule[];
-  allowUnregistered?: (path: string, linked: (path: string) => boolean, observe?: ObserveBytes) => boolean;
-  scopedSources?: readonly { id: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
-  grants: readonly { subject: string; scope: KnowledgeScope; purposes: readonly Purpose[] }[];
-}
-// Membership means the authoritative producer supplied a fresh immutable
-// logical-rule snapshot, never that any reader or file was authorized.
-const publishedSearchPolicies = new WeakSet<KnowledgeAccessState>();
-
-/** Provider-only contract: publish newly parsed, owned logical policy facts.
- * Dynamic byte/purpose callbacks stay intact. Clone and freeze the exact facts
- * used by logical denial; all future calls still load a new state and grants.
- * Providers not using this contract retain the original dynamic path checks. */
-export function publishKnowledgeSearchRules(state: KnowledgeAccessState): KnowledgeAccessState {
-  const scope = (value: KnowledgeScope) => Object.freeze({ ...value });
-  const paths = state.paths.map((rule) =>
-    Object.freeze({ ...rule, scope: scope(rule.scope), purposes: Object.freeze([...rule.purposes]) }),
-  );
-  const grants = state.grants.map((grant) =>
-    Object.freeze({ ...grant, scope: scope(grant.scope), purposes: Object.freeze([...grant.purposes]) }),
-  );
-  const snapshot = Object.freeze({ ...state, paths: Object.freeze(paths), grants: Object.freeze(grants) });
-  publishedSearchPolicies.add(snapshot);
-  return snapshot;
-}
-
-export type KnowledgeActor = { caller: string; subject: string; session?: McpSessionIdentity | undefined };
-export type KnowledgeBinding = {
-  paths: string[];
-  ids: string[];
-  purpose: Purpose;
-  subtree: boolean;
-  whole: boolean;
-  noteEdit?: true | undefined;
-  managedDelete?: true | undefined;
-  managedHistory?: true | undefined;
-  governedSync?: true | undefined;
-  stamp?: string | undefined;
-};
-export const KnowledgeBindingSchema = z.strictObject({
-  paths: z.array(z.string()),
-  ids: z.array(z.string()),
-  purpose: KnowledgePurpose,
-  subtree: z.boolean(),
-  whole: z.boolean(),
-  noteEdit: z.literal(true).optional(),
-  managedDelete: z.literal(true).optional(),
-  managedHistory: z.literal(true).optional(),
-  governedSync: z.literal(true).optional(),
-  stamp: z.string().optional(),
-});
+import {
+  type Purpose,
+  type KnowledgeActor,
+  type KnowledgeBinding,
+  PATH_KEYS,
+  ID_KEYS,
+  VISIBLE_IDS,
+  object,
+  noteSaveVersion,
+  knowledgeSurface,
+} from "./knowledge-binding.js";
+export {
+  type KnowledgeActor,
+  type KnowledgeBinding,
+  KnowledgeBindingSchema,
+  noteSaveVersion,
+  knowledgeSurface,
+  bindKnowledgeResources,
+} from "./knowledge-binding.js";
+import {
+  type SearchCheck,
+  bytesObserver,
+  type KnowledgePathRule,
+  type KnowledgeAccessState,
+  isPublishedSearchPolicy,
+  matchingScope,
+  plainSearchPolicy,
+  describePaths,
+} from "./knowledge-search-policy.js";
+export {
+  type KnowledgePathRule,
+  type KnowledgeAccessState,
+  publishKnowledgeSearchRules,
+} from "./knowledge-search-policy.js";
 
 const DEFAULT_ROOTS = Object.values(KNOWLEDGE_ROOTS);
-const PATH_KEYS = [
-  "path",
-  "dir",
-  "folder",
-  "targetDir",
-  "notePath",
-  "documentPath",
-  "templatePath",
-  "from",
-  "to",
-  "rel",
-  "sourcePath",
-  "originalPath",
-];
-const ID_KEYS = ["id", "noteId", "documentId", "sourceId", "pageId"];
-const VISIBLE_IDS = /^(?:note|src|mem|wiki|evd|clm)-[a-z0-9]+$/;
-const DOCUMENT_SURFACES =
-  /^(?:vault|notes|comments|folders|archives|history|git|sync|conflicts|knowledge|memory|wiki)\./;
-const POLICY = /^knowledge\.policy\./;
 const AT_OR_UNDER = (entry: string, base: string) => entry === base || entry.startsWith(base + "/");
 const denied = () => errors.notFound("资料不存在或不可访问");
-const object = (value: unknown): Record<string, unknown> | undefined =>
-  value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
-
-// Compare the current own enumerable fields in both directions; do not cache
-// an access decision or assume today's five scope fields are exhaustive.
-function scopeFieldsMatch(left: KnowledgeScope, right: KnowledgeScope): boolean {
-  for (const key in left) {
-    if (Object.hasOwn(left, key)) {
-      const field = key as keyof KnowledgeScope;
-      if (left[field] !== right[field]) return false;
-    }
-  }
-  return true;
-}
-
-function matchingScope(scope: KnowledgeScope, grant: KnowledgeScope): boolean {
-  return scopeFieldsMatch(scope, grant) && scopeFieldsMatch(grant, scope);
-}
-
-/**
- * Conservative proof that the original scope snapshot contains only ordinary
- * static data. Inspect descriptors, never invoke an accessor to qualify a
- * shortcut. Shared data leaves are fine; exotic shapes, dynamic callbacks
- * and cyclic structure take the original per-path route.
- */
-function plainSearchPolicy(value: unknown, active = new WeakSet<object>(), done = new WeakSet<object>()): boolean {
-  if (value === null || value === undefined || ["string", "number", "boolean"].includes(typeof value)) return true;
-  if (typeof value !== "object" || types.isProxy(value)) return false;
-  if (active.has(value)) return false;
-  if (done.has(value)) return true;
-  const prototype = Object.getPrototypeOf(value);
-  const array = Array.isArray(value);
-  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) return false;
-  active.add(value);
-  for (const key of Reflect.ownKeys(value)) {
-    if (typeof key !== "string" || (array && key !== "length" && !/^(?:0|[1-9][0-9]*)$/.test(key))) return false;
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !("value" in descriptor) || !plainSearchPolicy(descriptor.value, active, done)) return false;
-  }
-  active.delete(value);
-  done.add(value);
-  return true;
-}
-
-export function noteSaveVersion(data: unknown): string | undefined {
-  if (!data || typeof data !== "object" || Object.keys(data).length !== 1 || !("version" in data)) return;
-  return typeof data.version === "string" ? data.version : undefined;
-}
-
-export function knowledgeSurface(capability: string): boolean {
-  return (
-    (DOCUMENT_SURFACES.test(capability) && !POLICY.test(capability)) ||
-    capability === "home.notes.recent" ||
-    capability === "home.summary"
-  );
-}
-
-export function bindKnowledgeResources(
-  capability: string,
-  input: unknown,
-  write = false,
-): KnowledgeBinding | undefined {
-  if (!knowledgeSurface(capability)) return;
-  const data = object(input) ?? {};
-  const paths = PATH_KEYS.flatMap((key) =>
-    !(capability === "vault.importPackage" && key === "targetDir") &&
-    typeof data[key] === "string" &&
-    data[key] &&
-    !(key === "dir" && data[key] === ".")
-      ? [data[key] as string]
-      : [],
-  );
-  if (Array.isArray(data.paths))
-    paths.push(...data.paths.filter((value): value is string => typeof value === "string" && !!value));
-  const sourceWrite = capability === "knowledge.sources.configure" || capability === "knowledge.sources.ingest";
-  const ids = (sourceWrite ? ID_KEYS.filter((key) => key !== "sourceId") : ID_KEYS).flatMap((key) => {
-    const id = data[key];
-    return typeof id === "string" && VISIBLE_IDS.test(id) ? [id] : [];
-  });
-  const history = capability.startsWith("history.");
-  const governedSync = /^(?:sync|conflicts)\./.test(capability);
-  const whole =
-    capability.startsWith("git.") ||
-    governedSync ||
-    /^(?:comments\.(?:update|delete|relocate)|archives\.(?:export|import|create)|notes\.(?:rename|move)$)/.test(
-      capability,
-    );
-  const ref = KnowledgeRef.safeParse(data.ref).data;
-  const supplement =
-    capability === "knowledge.search" || capability === "knowledge.read" ? object(data.supplement) : undefined;
-  const kind = ref ? decodeKnowledgeRef(ref).kind : object(data.ref)?.kind;
-  const evidenceRead =
-    capability === "knowledge.sessions.read" ||
-    (capability === "knowledge.read" && (kind === "evidence" || (supplement && kind === "source")));
-  const contextPurpose = KnowledgePurpose.safeParse(
-    capability === "knowledge.context.get" ? data.purpose : supplement?.purpose,
-  ).data;
-  const purpose =
-    capability === "vault.exportPackage" ? "export" : history || evidenceRead ? "evidence" : contextPurpose || "recall";
-  return {
-    paths,
-    ids,
-    purpose,
-    subtree: (write && !capability.startsWith("notes.draft.")) || history,
-    whole,
-    ...(governedSync && { governedSync: true as const }),
-    ...(capability === "notes.save" && { noteEdit: true as const }),
-    ...(capability === "notes.delete" && { managedDelete: true as const }),
-    ...(/^history\.(timeline|read|checkpoint)$/.test(capability) && { managedHistory: true as const }),
-  };
-}
-
-// 只保存路径与顺序。索引中没有主体、授权结论或绑定旧快照的函数。
-function describePaths(state: KnowledgeAccessState) {
-  const roots = state.roots.map(KEY);
-  const sourceDirectories = state.sourceDirectories?.map((dir) => (dir === null ? null : KEY(dir))) ?? [];
-  const rules = state.paths.map((rule, order) => ({ key: KEY(rule.path), order }));
-  const exact = new Map<string, typeof rules>();
-  const registered = new Set<string>();
-  for (const entry of rules) {
-    registered.add(state.paths[entry.order]!.path);
-    const bucket = exact.get(entry.key);
-    if (bucket) bucket.push(entry);
-    else exact.set(entry.key, [entry]);
-  }
-  return { roots, sourceDirectories, rules, exact, registered };
-}
-
 /** Kernel consumes authority through this port even when the producing plugin is disabled. */
 export class KnowledgeAccessGate {
   constructor(
@@ -385,7 +157,7 @@ export class KnowledgeAccessGate {
         staticSearchPolicy ??=
           Number.isSafeInteger(state.revision) &&
           plainSearchPolicy(selected) &&
-          ((publishedSearchPolicies.has(state) && Object.isFrozen(selected)) || plainSearchPolicy(state));
+          ((isPublishedSearchPolicy(state) && Object.isFrozen(selected)) || plainSearchPolicy(state));
         if (!staticSearchPolicy || normalizeRelPath(relative) !== relative) return false;
         // Any matching ancestor that is logically denied denies all its
         // canonical immediate children, even if a more specific rule admits

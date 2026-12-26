@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   HuhuError,
   errors,
@@ -21,17 +21,16 @@ import { versionOf } from "@huhu/vault";
 import type { CapabilityContext, CapabilityDefinition, CapabilityRegistry } from "./capabilities/define.js";
 import { activeSshManagementGrant, toolResourceIds, toolSelection } from "./exposure.js";
 import type { GatewayAudit } from "./gateway-audit.js";
-import { canonicalJson, IdempotencyStore } from "./idempotency.js";
+import { IdempotencyStore } from "./idempotency.js";
 import {
   bindKnowledgeResources,
   knowledgeSurface,
   noteSaveVersion,
   type KnowledgeAccessGate,
-  type KnowledgeActor,
-  type KnowledgeBinding,
 } from "./knowledge-access.js";
 import type { OperationReceipts } from "./operation-receipts.js";
 import { permissionsAllow } from "./permissions.js";
+import { intentDigest, completedDesktopNoteDeletion, dispatchFailure, DispatchResults } from "./dispatch-results.js";
 
 export interface DispatcherDeps {
   registry: CapabilityRegistry;
@@ -89,26 +88,6 @@ type AutomationCommand = Readonly<AutomationCommandSpec> & { readonly def: Capab
 type AutomationInvocation = { command: AutomationCommand; assertAdmissible?: () => void };
 type AutomationRetry = "first-claim" | "resume-paused" | "blocked";
 
-const intentDigest = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
-
-function completedDesktopNoteDeletion(
-  actor: KnowledgeActor,
-  capability: string,
-  binding: KnowledgeBinding | undefined,
-  data: unknown,
-): boolean {
-  if (
-    capability !== "notes.delete" ||
-    actor.caller !== "desktop" ||
-    actor.subject !== "desktop" ||
-    !binding?.managedDelete
-  )
-    return false;
-  const path = binding.paths[0];
-  const receipt = data as { status?: string; path?: string } | null | undefined;
-  return path !== undefined && receipt?.status === "removed" && receipt.path === path;
-}
-
 /** 所有能力调用的唯一入口（interfaces.md §1 的 8 步）。 */
 export class Dispatcher {
   private closing = false;
@@ -116,10 +95,12 @@ export class Dispatcher {
   private readonly inflight = new Map<string, Promise<CapabilityResult<unknown>>>();
   private readonly inflightHash = new Map<string, string>();
   private readonly contexts = new WeakMap<CapabilityContext, ActiveContext>();
-  private readonly activeOperation = new Map<string, Promise<CapabilityResult<unknown>>>();
+  private readonly results: DispatchResults;
   private readonly automationCommands = new WeakSet<AutomationCommand>();
 
-  constructor(private readonly d: DispatcherDeps) {}
+  constructor(private readonly d: DispatcherDeps) {
+    this.results = new DispatchResults(d);
+  }
 
   /** 进入关闭流程：此后的写/执行类调用返回 ENGINE_CLOSING。 */
   beginClose(): void {
@@ -167,7 +148,7 @@ export class Dispatcher {
     principal: string | McpSessionPrincipal = caller,
   ): Promise<CapabilityResult<unknown>> {
     if (typeof principal !== "string" && (principal.signal.aborted || principal.identity.caller !== caller))
-      return this.fail(errors.permissionDenied("MCP 会话已关闭"));
+      return dispatchFailure(errors.permissionDenied("MCP 会话已关闭"));
     const session = typeof principal === "string" ? undefined : principal.identity;
     const subject = typeof principal === "string" ? principal : mcpSessionSubject(principal.identity);
     const lifetime = typeof principal === "string" ? signal : AbortSignal.any([signal, principal.signal]);
@@ -189,12 +170,12 @@ export class Dispatcher {
     req: CapabilityRequest,
     signal: AbortSignal,
   ): Promise<CapabilityResult<unknown>> {
-    if (signal.aborted) return this.cancelled();
+    if (signal.aborted) return this.results.cancelled();
     const { caller } = invocation;
     const started = (this.d.now ?? Date.now)();
     const raw = await this.run(invocation, req, signal);
     const def = this.d.registry.get(req.capability);
-    const projected = this.projectKnowledge(
+    const projected = this.results.projectKnowledge(
       invocation,
       req.capability,
       bindKnowledgeResources(req.capability, req.input, def?.scope !== "read"),
@@ -217,10 +198,6 @@ export class Dispatcher {
     return result;
   }
 
-  private fail(e: HuhuError): CapabilityResult<never> {
-    return { ok: false, error: e.toJSON() };
-  }
-
   filterKnowledgeEvent(caller: Caller, event: HuhuEvent, subject: string = caller): HuhuEvent | null {
     if (
       isAutomationPlanEvent(event.type, event.payload) &&
@@ -236,41 +213,6 @@ export class Dispatcher {
     return event;
   }
 
-  private projectKnowledge(
-    actor: KnowledgeActor & Pick<Invocation, "verifySearch">,
-    capability: string,
-    binding: KnowledgeBinding | undefined,
-    result: CapabilityResult<unknown>,
-    executing = false,
-  ): CapabilityResult<unknown> {
-    const knowledge = this.d.knowledgeAccess;
-    if (!knowledge || !knowledgeSurface(capability)) return result;
-    const guard = knowledge.guard(actor, executing);
-    try {
-      if (result.ok && capability === "vault.search" && actor.verifySearch && !actor.verifySearch(guard))
-        return this.fail(errors.notFound("资料不存在或不可访问"));
-      if (!guard.active) return result;
-      if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
-      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing) };
-      guard.assert(binding);
-      const authorizedRevision =
-        capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";
-      return result.error.code === "NOT_FOUND" && !authorizedRevision
-        ? this.fail(errors.notFound("资料不存在或不可访问"))
-        : result;
-    } catch (error) {
-      return this.fail(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
-    }
-  }
-
-  private cancelled(operationId?: string): CapabilityResult<never> {
-    return this.fail(
-      new HuhuError("INVALID_INPUT", "调用在执行前已取消", {
-        details: { outcome: "not-accepted", ...(operationId && { operationId }) },
-      }),
-    );
-  }
-
   private operationOwner(caller: Caller, subject: string): string {
     return JSON.stringify([this.d.operations?.vaultInstance, ...stablePrincipal(caller, subject)]);
   }
@@ -281,28 +223,28 @@ export class Dispatcher {
     lookup: CapabilityOperationLookup,
   ): CapabilityResult<unknown> {
     if (typeof principal !== "string" && (principal.signal.aborted || principal.identity.caller !== caller))
-      return this.fail(errors.permissionDenied("MCP 会话已关闭"));
+      return dispatchFailure(errors.permissionDenied("MCP 会话已关闭"));
     const subject = typeof principal === "string" ? principal : mcpSessionSubject(principal.identity);
     const entry = this.d.operations?.ledger.lookup(this.operationOwner(caller, subject), lookup);
     const def = entry && this.d.registry.get(entry.capability);
-    if (!entry || !def || !this.d.isPluginEnabled(def.plugin)) return this.fail(errors.notFound("调用操作"));
+    if (!entry || !def || !this.d.isPluginEnabled(def.plugin)) return dispatchFailure(errors.notFound("调用操作"));
     const denied = this.authorize(caller, def) ?? this.commandDependencies(caller, def);
-    if (denied) return this.fail(denied);
+    if (denied) return dispatchFailure(denied);
     const actor = { caller, subject, ...(typeof principal !== "string" && { session: principal.identity }) };
     const knowledge = this.d.knowledgeAccess?.guard(actor);
     if (knowledge?.active && knowledgeSurface(entry.capability)) {
-      if (!entry.knowledge) return this.fail(errors.notFound("资料不存在或不可访问"));
+      if (!entry.knowledge) return dispatchFailure(errors.notFound("资料不存在或不可访问"));
       try {
         knowledge.assert(entry.knowledge);
       } catch (error) {
-        return this.fail(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
+        return dispatchFailure(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
       }
     }
     const { operationId, capability } = entry;
     const stored = entry.phase === "accepted" ? undefined : entry.result;
-    const output = stored?.ok ? this.projectOutput(def, stored, operationId) : stored;
-    const result = output && this.projectKnowledge(actor, capability, entry.knowledge, output);
-    const state = this.activeOperation.has(operationId)
+    const output = stored?.ok ? this.results.projectOutput(def, stored, operationId) : stored;
+    const result = output && this.results.projectKnowledge(actor, capability, entry.knowledge, output);
+    const state = this.results.isActive(operationId)
       ? "accepted"
       : entry.phase === "accepted"
         ? "unknown"
@@ -312,133 +254,16 @@ export class Dispatcher {
     return { ok: true, opId: operationId, data: { operationId, capability, state, ...(result && { result }) } };
   }
 
-  private projectOutput(
-    def: CapabilityDefinition,
-    result: Extract<CapabilityResult<unknown>, { ok: true }>,
-    operationId?: string,
-  ): CapabilityResult<unknown> {
-    try {
-      const parsed = def.output.safeParse(result.data);
-      if (parsed.success) return { ...result, data: parsed.data };
-    } catch {
-      // A throwing custom schema is handled the same way as a rejected output.
-    }
-    const correlationId = randomUUID();
-    const verification = "invalid-output";
-    this.d.log?.("error", `能力 ${def.name} 的输出不符合公开契约`, {
-      correlationId,
-      ...(operationId && { operationId }),
-    });
-    if (def.scope !== "read") return this.uncertain(operationId, { correlationId, verification });
-    return this.fail(new HuhuError("INTERNAL", "调用输出不符合公开契约", { details: { correlationId, verification } }));
-  }
-
-  private uncertain(operationId?: string, extra?: Record<string, unknown>) {
-    return this.fail(
-      new HuhuError("INTERNAL", "调用结果待核实", {
-        retryable: false,
-        details: { ...extra, ...(operationId && { operationId }), outcome: "unknown" },
-      }),
-    );
-  }
-
-  private replayRecovered(
-    def: CapabilityDefinition,
-    actor: KnowledgeActor,
-    owner: string,
-    intentKey: string,
-    input: unknown,
-  ): CapabilityResult<unknown> {
-    const entry = this.d.operations?.ledger.lookup(owner, { capability: def.name, intentKey });
-    if (!entry) return this.uncertain();
-    if (entry.input !== intentDigest(input)) return this.fail(errors.idempotencyMismatch());
-    if (entry.phase === "accepted" || entry.phase === "paused") return this.uncertain(entry.operationId);
-    const result = entry.result.ok ? this.projectOutput(def, entry.result, entry.operationId) : entry.result;
-    return this.projectKnowledge(actor, def.name, entry.knowledge, result);
-  }
-
-  private async durable(
-    def: CapabilityDefinition,
-    claim: { owner: string; capability: string; key: string; input: unknown; knowledge?: KnowledgeBinding },
-    signal: AbortSignal,
-    execute: (operationId: string) => Promise<CapabilityResult<unknown>>,
-    mode: "ordinary" | "command" | "step" = "ordinary",
-  ): Promise<CapabilityResult<unknown>> {
-    const ledger = this.d.operations?.ledger;
-    if (this.d.readOnly) return this.fail(errors.readOnlyVault());
-    if (!ledger) return this.fail(errors.invalidInput("此能力需要可写的持久操作记录"));
-    if (signal.aborted) return this.cancelled();
-    try {
-      const { entry, mismatch, fresh } = ledger.claim(
-        claim.owner,
-        claim.capability,
-        claim.key,
-        claim.input,
-        undefined,
-        claim.knowledge,
-      );
-      const { operationId } = entry;
-      if (mismatch) return this.fail(errors.idempotencyMismatch());
-      if (!fresh && entry.knowledge?.stamp !== claim.knowledge?.stamp)
-        return this.fail(errors.notFound("资料不存在或不可访问"));
-      const processing = this.activeOperation.get(operationId);
-      if (processing) return processing;
-      if (entry.phase === "accepted" && !fresh) return this.uncertain(operationId);
-      if (entry.phase !== "accepted" && (entry.phase !== "paused" || mode === "ordinary")) {
-        return entry.result.ok ? this.projectOutput(def, entry.result, operationId) : entry.result;
-      }
-      const admitted = entry.phase === "accepted" ? entry : ledger.resume(entry);
-      const task = Promise.resolve().then(async () => {
-        if (signal.aborted) return ledger.complete(admitted, "failed", this.cancelled(operationId)).result;
-        const executed = await execute(operationId);
-        if (!executed.ok) {
-          const failure = { ...executed.error, details: { ...executed.error.details, operationId } };
-          if (executed.error.details?.["verification"] === "invalid-output") {
-            return ledger.complete(admitted, "invalid-output", this.uncertain(operationId, failure.details)).result;
-          }
-          const outcome = executed.error.details?.["outcome"];
-          const known =
-            outcome !== "unknown" &&
-            failure.code !== "INTERNAL" &&
-            (mode !== "step" || failure.code !== "WRITE_PARTIAL" || outcome === "not-accepted");
-          const pause =
-            known &&
-            mode !== "ordinary" &&
-            (executed.error.details?.["extensionStep"] === "not-admitted" || outcome === "not-accepted");
-
-          return ledger.complete(
-            admitted,
-            pause ? "paused" : known ? "failed" : "unknown",
-            known ? { ok: false, error: failure } : this.uncertain(operationId, failure.details),
-          ).result;
-        }
-        return ledger.complete(admitted, "completed", { ...executed, opId: operationId }).result;
-      });
-      this.activeOperation.set(operationId, task);
-      try {
-        return await task;
-      } finally {
-        this.activeOperation.delete(operationId);
-      }
-    } catch (error) {
-      return this.fail(
-        error instanceof HuhuError
-          ? error
-          : new HuhuError("INTERNAL", "无法核实持久操作", { retryable: false, details: { outcome: "unknown" } }),
-      );
-    }
-  }
-
   /** Forward an already authenticated proxy request through the specific command's Dispatcher entry. */
   forwardCommand(context: CapabilityContext, capability: string, input: unknown): Promise<CapabilityResult<unknown>> {
     const prior = this.contexts.get(context);
     if (!prior || prior.def.commandInvocation !== "forward")
-      return Promise.resolve(this.fail(errors.permissionDenied(capability)));
-    if (context.signal.aborted) return Promise.resolve(this.cancelled());
+      return Promise.resolve(dispatchFailure(errors.permissionDenied(capability)));
+    if (context.signal.aborted) return Promise.resolve(this.results.cancelled());
     const command =
       this.d.registry.get(capability)?.commandInvocation ??
       this.d.registry.getDescriptor(capability)?.commandInvocation;
-    if (typeof command !== "object") return Promise.resolve(this.fail(errors.capabilityNotFound(capability)));
+    if (typeof command !== "object") return Promise.resolve(dispatchFailure(errors.capabilityNotFound(capability)));
     return this.dispatch({ ...prior, forwarder: prior.def }, { ...prior.request, capability, input }, context.signal);
   }
 
@@ -471,10 +296,10 @@ export class Dispatcher {
   ): Promise<CapabilityResult<unknown>> {
     const authority: AutomationInvocation = { command, ...(assertAdmissible && { assertAdmissible }) };
     const denied = this.automationAuthorization(authority, command.def);
-    if (denied) return Promise.resolve(this.fail(denied));
+    if (denied) return Promise.resolve(dispatchFailure(denied));
     const ref = (input as { operationRef?: unknown } | undefined)?.operationRef;
     if (command.def.scope === "write" && (typeof ref !== "string" || ref.length === 0))
-      return Promise.resolve(this.fail(errors.invalidInput("动作写命令需要原发生引用")));
+      return Promise.resolve(dispatchFailure(errors.invalidInput("动作写命令需要原发生引用")));
     const intentKey = command.def.scope === "write" ? this.automationKey(ref as string) : undefined;
     return this.dispatch(
       { ...this.automationActor(command), automation: authority },
@@ -562,7 +387,7 @@ export class Dispatcher {
       this.assertCurrent(invocation, def);
       return result;
     } catch (error) {
-      return this.fail(error instanceof HuhuError ? error : errors.permissionDenied(def.name));
+      return dispatchFailure(error instanceof HuhuError ? error : errors.permissionDenied(def.name));
     }
   }
 
@@ -629,7 +454,7 @@ export class Dispatcher {
   ): Promise<CapabilityResult<unknown>> {
     const prior = this.contexts.get(context);
     const reject = (error: HuhuError) =>
-      this.fail(
+      dispatchFailure(
         new HuhuError(error.code, error.message, {
           retryable: error.retryable,
           details: { ...error.details, extensionStep: "not-admitted" },
@@ -637,7 +462,7 @@ export class Dispatcher {
       );
     if (!prior || this.closing) return reject(errors.permissionDenied(name));
     signal = AbortSignal.any([context.signal, signal]);
-    if (signal.aborted) return this.cancelled();
+    if (signal.aborted) return this.results.cancelled();
     const { caller, def, automation, ...parent } = prior;
     if (typeof def.commandInvocation !== "object" || !def.commandInvocation.dependencies.includes(name))
       return reject(errors.permissionDenied(name));
@@ -648,7 +473,7 @@ export class Dispatcher {
         : this.commandAuthorization(prior, def)) || this.targetDenial(caller, def, target, name);
     if (denied || !target) return reject(denied ?? errors.permissionDenied(name));
     const parsed = target.input.safeParse(input);
-    if (!parsed.success) return this.fail(errors.invalidInput("子调用输入不符合要求", parsed.error.issues));
+    if (!parsed.success) return dispatchFailure(errors.invalidInput("子调用输入不符合要求", parsed.error.issues));
     const { parentOperationId } = context;
     const req = { capability: name, requestId: randomUUID(), input: parsed.data };
     // A desktop command has the user's authorization to run, but its child has only
@@ -662,12 +487,12 @@ export class Dispatcher {
     };
     const knowledge = bindKnowledgeResources(target.name, parsed.data, target.scope !== "read");
     const deliver = (result: CapabilityResult<unknown>) =>
-      this.deliverRead(delegated, target, this.projectKnowledge(delegated, target.name, knowledge, result));
+      this.deliverRead(delegated, target, this.results.projectKnowledge(delegated, target.name, knowledge, result));
     if (target.scope === "read" && step === undefined)
       return deliver(await this.execute(target, delegated, req, parsed.data, signal, parentOperationId));
     const slot = CapabilityIntentKeySchema.safeParse(step);
     if (!parentOperationId || !slot.success)
-      return this.fail(errors.invalidInput("持久步骤需要写入命令的父意图和稳定的步骤标识"));
+      return dispatchFailure(errors.invalidInput("持久步骤需要写入命令的父意图和稳定的步骤标识"));
     const key = intentDigest([parentOperationId, slot.data]);
     const owner = JSON.stringify(["extension-step", this.d.operations?.vaultInstance, parentOperationId]);
     // 步骤名仍由原账本校验输入。只读排名的本次授权证明不能从回执或并发调用继承。
@@ -676,7 +501,7 @@ export class Dispatcher {
       executedHere = true;
       return this.execute(target, delegated, { ...req, idempotencyKey: key }, parsed.data, signal, parentOperationId);
     };
-    const result = await this.durable(
+    const result = await this.results.durable(
       target,
       { owner, capability: def.name, key, input: [target.name, parsed.data], ...(knowledge && { knowledge }) },
       signal,
@@ -695,11 +520,11 @@ export class Dispatcher {
   ): Promise<CapabilityResult<unknown>> {
     const { caller, subject, forwarder, automation } = invocation;
     const plugin = this.d.registry.knownPlugin(req.capability);
-    if (!plugin) return this.fail(errors.capabilityNotFound(req.capability));
+    if (!plugin) return dispatchFailure(errors.capabilityNotFound(req.capability));
     const alreadyActive = this.d.isPluginEnabled(plugin);
     const declaration =
       !alreadyActive && this.d.isAwaitingActivation?.(plugin) && this.d.registry.getDescriptor(req.capability);
-    if (!alreadyActive && !declaration) return this.fail(errors.pluginDisabled(plugin));
+    if (!alreadyActive && !declaration) return dispatchFailure(errors.pluginDisabled(plugin));
     const contract = declaration || this.d.registry.get(req.capability);
     if (!contract) return this.handlerMissing(req.capability, plugin);
 
@@ -707,13 +532,13 @@ export class Dispatcher {
       (forwarder && this.currentAuthorization(caller, forwarder)) ||
       (automation ? this.automationAuthorization(automation, contract) : this.authorize(caller, contract)) ||
       this.commandDependencies(caller, contract, automation);
-    if (denied) return this.fail(denied);
+    if (denied) return dispatchFailure(denied);
 
-    if (this.closing && contract.scope !== "read") return this.fail(errors.engineClosing());
+    if (this.closing && contract.scope !== "read") return dispatchFailure(errors.engineClosing());
 
     const parsed = contract.input.safeParse(req.input);
-    if (signal.aborted) return this.cancelled();
-    if (!parsed.success) return this.fail(errors.invalidInput("输入不符合要求", parsed.error.issues));
+    if (signal.aborted) return this.results.cancelled();
+    if (!parsed.success) return dispatchFailure(errors.invalidInput("输入不符合要求", parsed.error.issues));
     const resources = bindKnowledgeResources(contract.name, parsed.data, contract.scope !== "read");
     const guard = this.d.knowledgeAccess?.guard(invocation);
     const knowledge =
@@ -723,7 +548,7 @@ export class Dispatcher {
     try {
       guard?.assert(knowledge);
     } catch (error) {
-      return this.fail(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
+      return dispatchFailure(error instanceof HuhuError ? error : errors.notFound("资料不存在或不可访问"));
     }
     if (
       contract.externalIntentRequired &&
@@ -731,21 +556,22 @@ export class Dispatcher {
       !isWorkbenchCaller(caller) &&
       !caller.startsWith("plugin:")
     ) {
-      return this.fail(
+      return dispatchFailure(
         errors.invalidInput(
           '此能力的外部调用必须提供稳定意图键：CLI 使用 --intent-key，MCP 使用 _meta["huhu.dev/intent-key"]',
         ),
       );
     }
     if (declaration) {
-      if (this.d.readOnly && contract.scope !== "read") return this.fail(errors.readOnlyVault());
-      if (invocation.recovered && (contract.scope !== "read" || req.intentKey !== undefined)) return this.uncertain();
+      if (this.d.readOnly && contract.scope !== "read") return dispatchFailure(errors.readOnlyVault());
+      if (invocation.recovered && (contract.scope !== "read" || req.intentKey !== undefined))
+        return this.results.uncertain();
       if (req.intentKey !== undefined && contract.commandInvocation !== "forward" && contract.idempotency !== "durable")
-        return this.fail(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
+        return dispatchFailure(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
       if (NEEDS_IDEMPOTENCY.has(contract.scope) && req.idempotencyKey === undefined && req.intentKey === undefined)
-        return this.fail(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
+        return dispatchFailure(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
       // 激活由多个调用共享。只结束本次等待，未受理的调用不能在激活完成后继续写入。
-      if (signal.aborted) return this.cancelled();
+      if (signal.aborted) return this.results.cancelled();
       let cancel!: () => void;
       const cancelled = new Promise<undefined>((resolve) => {
         cancel = () => resolve(undefined);
@@ -757,21 +583,21 @@ export class Dispatcher {
       } finally {
         signal.removeEventListener("abort", cancel);
       }
-      if (signal.aborted) return this.cancelled();
-      if (runtime !== "active") return this.fail(errors.pluginDisabled(plugin));
+      if (signal.aborted) return this.results.cancelled();
+      if (runtime !== "active") return dispatchFailure(errors.pluginDisabled(plugin));
     }
     const def = this.d.registry.get(req.capability);
-    if (!this.d.isPluginEnabled(plugin)) return this.fail(errors.pluginDisabled(plugin));
+    if (!this.d.isPluginEnabled(plugin)) return dispatchFailure(errors.pluginDisabled(plugin));
     if (!def) return this.handlerMissing(req.capability, plugin);
     if (declaration) {
       if (this.d.registry.getDescriptor(req.capability) !== declaration)
-        return this.fail(errors.capabilityNotFound(req.capability));
+        return dispatchFailure(errors.capabilityNotFound(req.capability));
       const currentDenial =
         (forwarder && this.currentAuthorization(caller, forwarder)) ||
         this.currentAuthorization(caller, def) ||
         this.commandDependencies(caller, def);
-      if (currentDenial) return this.fail(currentDenial);
-      if (this.closing && def.scope !== "read") return this.fail(errors.engineClosing());
+      if (currentDenial) return dispatchFailure(currentDenial);
+      if (this.closing && def.scope !== "read") return dispatchFailure(errors.engineClosing());
     }
     if (def.scope === "read") invocation.readDefinition = def;
     else delete invocation.readDefinition;
@@ -781,8 +607,8 @@ export class Dispatcher {
       def.commandInvocation !== "forward" &&
       (def.scope !== "read" || req.intentKey !== undefined)
     ) {
-      if (def.idempotency !== "durable" || req.intentKey === undefined) return this.uncertain();
-      return this.replayRecovered(
+      if (def.idempotency !== "durable" || req.intentKey === undefined) return this.results.uncertain();
+      return this.results.replayRecovered(
         def,
         invocation,
         this.operationOwner(caller, subject),
@@ -792,9 +618,9 @@ export class Dispatcher {
     }
     if (def.commandInvocation !== "forward" && (req.intentKey !== undefined || (command && def.scope === "write"))) {
       if (def.idempotency !== "durable")
-        return this.fail(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
+        return dispatchFailure(errors.invalidInput("此能力未启用通用持久意图，请使用业务入口的操作标识"));
       const key = req.intentKey ?? (req.idempotencyKey && intentDigest(["invocation", req.idempotencyKey]));
-      if (!key) return this.fail(errors.invalidInput("写入命令需要意图键"));
+      if (!key) return dispatchFailure(errors.invalidInput("写入命令需要意图键"));
       const claim = {
         owner: this.operationOwner(caller, subject),
         capability: def.name,
@@ -802,7 +628,7 @@ export class Dispatcher {
         input: command ? [command.revision, parsed.data] : parsed.data,
         ...(knowledge && { knowledge }),
       };
-      return this.durable(
+      return this.results.durable(
         def,
         claim,
         signal,
@@ -813,7 +639,7 @@ export class Dispatcher {
 
     if (!NEEDS_IDEMPOTENCY.has(def.scope)) return this.execute(def, invocation, req, parsed.data, signal);
     if (req.idempotencyKey === undefined)
-      return this.fail(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
+      return dispatchFailure(errors.invalidInput("写入与执行类能力必须提供 idempotencyKey"));
     const key = req.idempotencyKey;
 
     if (def.idempotency === "handler" || def.resourceGuarded)
@@ -828,15 +654,15 @@ export class Dispatcher {
     if (running) {
       const sameInput = IdempotencyStore.hashInput(req.input) === this.inflightHash.get(flightKey);
       const again = await running;
-      return sameInput ? again : this.fail(errors.idempotencyMismatch());
+      return sameInput ? again : dispatchFailure(errors.idempotencyMismatch());
     }
     const hit = this.d.idempotency.lookup(owner, def.name, key, req.input);
     if (hit.hit) {
-      if (hit.mismatch) return this.fail(errors.idempotencyMismatch());
-      return hit.result.ok ? this.projectOutput(def, hit.result) : hit.result;
+      if (hit.mismatch) return dispatchFailure(errors.idempotencyMismatch());
+      return hit.result.ok ? this.results.projectOutput(def, hit.result) : hit.result;
     }
     if (owner !== caller && this.d.idempotency.lookup(caller, def.name, key, req.input).hit) {
-      return this.fail(
+      return dispatchFailure(
         new HuhuError("INTERNAL", "旧调用结果缺少可核实的持有者", {
           retryable: false,
           details: { outcome: "unknown" },
@@ -844,14 +670,14 @@ export class Dispatcher {
       );
     }
 
-    if (signal.aborted) return this.cancelled();
+    if (signal.aborted) return this.results.cancelled();
     const store = this.d.idempotency;
     let acceptance: CapabilityResult<never>;
     try {
       acceptance = store.accept(owner, def.name, key, req.input);
     } catch (error) {
       this.d.log?.("error", "幂等受理记录写入失败", { error: String(error) });
-      return this.fail(
+      return dispatchFailure(
         new HuhuError("INTERNAL", "无法保存调用受理记录", { retryable: false, details: { outcome: "not-accepted" } }),
       );
     }
@@ -878,7 +704,7 @@ export class Dispatcher {
   }
 
   private handlerMissing(name: string, plugin: string) {
-    return this.fail(
+    return dispatchFailure(
       new HuhuError("CAPABILITY_NOT_FOUND", `能力处理函数尚未注册：${name}`, {
         details: { reason: "handler-missing", plugin },
       }),
@@ -912,7 +738,7 @@ export class Dispatcher {
     outer: AbortSignal,
     parentOperationId?: string,
   ): Promise<CapabilityResult<unknown>> {
-    if (outer.aborted) return this.cancelled(parentOperationId);
+    if (outer.aborted) return this.results.cancelled(parentOperationId);
     const { caller, subject, session, delegatedBy } = invocation;
     const timeoutMs = def.timeoutMs ?? this.d.defaultTimeoutMs ?? 60_000;
     const ac = new AbortController();
@@ -978,12 +804,12 @@ export class Dispatcher {
     };
     this.contexts.set(context, { ...invocation, def, request: req });
     try {
-      if (outer.aborted) return this.cancelled(parentOperationId);
+      if (outer.aborted) return this.results.cancelled(parentOperationId);
       try {
         context.assertCapabilityCurrent?.();
       } catch (error) {
         if (!(error instanceof HuhuError)) throw error;
-        return this.fail(
+        return dispatchFailure(
           new HuhuError(error.code, error.message, {
             retryable: error.retryable,
             details: { ...error.details, outcome: "not-accepted" },
@@ -1016,18 +842,18 @@ export class Dispatcher {
             typeof text !== "string" ||
             noteSaveVersion(data) !== versionOf(Buffer.from(text))
           )
-            return this.fail(errors.notFound("资料不存在或不可访问"));
+            return dispatchFailure(errors.notFound("资料不存在或不可访问"));
         }
       }
-      return this.projectKnowledge(
+      return this.results.projectKnowledge(
         invocation,
         def.name,
         binding,
-        this.projectOutput(def, { ok: true, data }, parentOperationId),
+        this.results.projectOutput(def, { ok: true, data }, parentOperationId),
         true,
       );
     } catch (e) {
-      if (!interrupted && e instanceof HuhuError) return this.fail(e);
+      if (!interrupted && e instanceof HuhuError) return dispatchFailure(e);
       const correlationId = randomUUID();
       this.d.log?.("error", `能力 ${def.name} 失败`, {
         correlationId,
@@ -1035,14 +861,14 @@ export class Dispatcher {
       });
       // 写入/执行类超时或取消后 handler 可能仍在完成副作用：结果未知，不可重试，也不自动重放
       if (interrupted && def.scope !== "read") {
-        return this.fail(
+        return dispatchFailure(
           new HuhuError("INTERNAL", "调用被中断，结果未知", {
             retryable: false,
             details: { correlationId, outcome: "unknown" },
           }),
         );
       }
-      return this.fail(errors.internal(correlationId));
+      return dispatchFailure(errors.internal(correlationId));
     } finally {
       this.contexts.delete(context);
       if (timer) clearTimeout(timer);

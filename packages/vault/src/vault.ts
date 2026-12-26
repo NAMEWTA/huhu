@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { createHash, randomUUID } from "node:crypto";
 import {
   accessSync,
@@ -26,6 +24,7 @@ import { ReadOnlyRoot } from "./identity.js";
 import { ReceiptLog } from "./receipts.js";
 import { publishDirectory, stagedDirectory } from "./package/publish-directory.js";
 import { VaultFiles } from "./write.js";
+import { processStart, ownerState } from "./writer-process.js";
 
 export const VaultJsonSchema = z.object({
   kind: z.literal("huhu-vault"),
@@ -92,61 +91,6 @@ export function machineId(): string {
 /** 持锁进程的 pid 记录：获取锁之后立即写入，释放时删除。 */
 function ownerFile(root: string): string {
   return path.join(root, HUHU_DIR, "writer.pid");
-}
-
-// Match the OS process incarnation, not just the recycled numeric PID. A
-// failed probe is inconclusive and never authorizes stealing a live lease.
-function windowsProcessStart() {
-  const koffi = createRequire(import.meta.url)("koffi") as typeof import("koffi");
-  const kernel = koffi.load("kernel32.dll");
-  const open = kernel.func("void * __stdcall OpenProcess(uint32_t, int, uint32_t)");
-  const times = kernel.func("int __stdcall GetProcessTimes(void *, void *, void *, void *, void *)");
-  const close = kernel.func("int __stdcall CloseHandle(void *)");
-  return (pid: number) => {
-    const handle = open(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, 0, pid);
-    if (!handle) throw new Error("无法查询写者进程");
-    try {
-      const created = Buffer.alloc(8);
-      if (!times(handle, created, Buffer.alloc(8), Buffer.alloc(8), Buffer.alloc(8)))
-        throw new Error("无法查询写者启动时间");
-      return created.readBigUInt64LE().toString();
-    } finally {
-      close(handle);
-    }
-  };
-}
-let queryWindowsStart: ReturnType<typeof windowsProcessStart> | undefined;
-
-function processStart(pid: number) {
-  if (process.platform === "win32") return (queryWindowsStart ??= windowsProcessStart())(pid);
-  if (process.platform === "linux") {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    const ticks = stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19];
-    if (!ticks) throw new Error("无法查询写者启动时间");
-    return readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() + ":" + ticks;
-  }
-  const started = execFileSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], {
-    encoding: "utf8",
-    env: { LC_ALL: "C", TZ: "UTC" },
-    timeout: 2000,
-  }).trim();
-  if (!started) throw new Error("无法查询写者启动时间");
-  return started;
-}
-
-function ownerState(marker: string): "alive" | "dead" | "unknown" {
-  try {
-    const { pid, start } = JSON.parse(readFileSync(marker, "utf8")) as { pid: number; start: string };
-    if (!Number.isSafeInteger(pid) || pid <= 0 || !start || typeof start !== "string") return "unknown";
-    try {
-      process.kill(pid, 0);
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "ESRCH" ? "dead" : "unknown";
-    }
-    return processStart(pid) === start ? "alive" : "dead";
-  } catch {
-    return "unknown";
-  }
 }
 
 /** 锁最近仍被刷新（持有者刚刚存活过）。 */

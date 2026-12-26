@@ -20,8 +20,10 @@ const directory = fs.mkdtempSync(path.join(base, pair + "-"));
 console.log("[P03]", directory);
 const inputs = [
   "src/watch/watcher.ts",
+  "src/watch/change-batch.ts",
   "src/watch/snapshot.ts",
   "src/write.ts",
+  "src/write-stage.ts",
   "src/receipts.ts",
   "src/index/vault-index.ts",
   "test/watch-receipts-perf.test.ts",

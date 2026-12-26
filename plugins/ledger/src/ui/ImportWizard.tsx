@@ -1,5 +1,4 @@
 import { type DialogPresentation, Dialog, Field, Select, useRetainedValue } from "@huhu/ui";
-import { DataTable } from "@huhu/ui/data-table";
 import { StepFlow } from "@huhu/ui/step-flow";
 import { Button } from "@huhu/ui/controls";
 import {
@@ -21,23 +20,15 @@ import {
 import { recordKinds } from "./RecordEditor.js";
 import type { z } from "zod";
 import { fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
+import { ImportReview, type Row, canSelect } from "./ImportReview.js";
 
-type Row = ImportPreview["rows"][number];
 const names: Record<BillSource, string> = {
   csv: "通用 CSV",
   alipay: "支付宝 CSV",
   jd: "京东 CSV",
   wechat: "微信 XLSX",
 };
-const statuses: Record<Row["state"], string> = {
-  ready: "可导入",
-  duplicate: "疑似重复",
-  pending: "待处理",
-  invalid: "无效",
-  skipped: "跳过",
-  imported: "已导入",
-};
-const canSelect = (row: Row) => row.state === "ready" || row.state === "duplicate";
+
 const typeLabels = {
   date: "日期",
   amount: "金额",
@@ -482,71 +473,6 @@ export function ImportWizard({
     );
   }
 
-  function renderReview(preview: ImportPreview) {
-    return (
-      <form id={stepForm("review")} className="hu-stack" onSubmit={submit}>
-        <h3 data-step-focus tabIndex={-1}>
-          核对账单
-        </h3>
-        <p role="status">
-          {preview.counts.ready} 可导入 · {preview.counts.duplicate} 疑似重复 · {preview.counts.pending} 待处理 ·{" "}
-          {preview.counts.invalid} 无效 · {preview.counts.skipped} 跳过 · {preview.counts.imported} 已导入
-        </p>
-        {preview.proposedAccounts.length > 0 && <p>待映射账户 · {preview.proposedAccounts.join("、")}</p>}
-        <DataTable
-          label="账单预览"
-          rows={preview.rows}
-          rowKey={(row) => row.rowId}
-          columns={[
-            {
-              id: "select",
-              header: "选择",
-              width: 65,
-              cell: (row) => (
-                <input
-                  type="checkbox"
-                  aria-label={`导入第 ${row.line} 行`}
-                  checked={selected.includes(row.rowId)}
-                  disabled={!canSelect(row)}
-                  onChange={(event) =>
-                    setSelected(
-                      event.currentTarget.checked
-                        ? [...selected, row.rowId]
-                        : selected.filter((id) => id !== row.rowId),
-                    )
-                  }
-                />
-              ),
-            },
-            { id: "title", header: "来源行", cell: (row) => `${row.line} · ${row.title}` },
-            {
-              id: "when",
-              header: "来源日期 / 账本业务日",
-              cell: (row) => row.sourceDate + " / " + (row.businessDate ?? "—"),
-            },
-            { id: "amount", header: "原始金额", width: 105, cell: (row) => row.amount },
-            {
-              id: "state",
-              header: "状态",
-              cell: (row) => statuses[row.state] + (row.diagnostic ? " · " + row.diagnostic : ""),
-            },
-            {
-              id: "actions",
-              header: "操作",
-              width: 100,
-              cell: (row) =>
-                row.state !== "imported" && (
-                  <Button aria-label={`处理第 ${row.line} 行`} onClick={() => openFix(row)}>
-                    处理
-                  </Button>
-                ),
-            },
-          ]}
-        />
-      </form>
-    );
-  }
-
   return (
     <Dialog
       {...(presentation ?? { open: true })}
@@ -597,7 +523,14 @@ export function ImportWizard({
             renderSource()
           ) : step.id === "review" ? (
             shownPreview ? (
-              renderReview(shownPreview)
+              <ImportReview
+                preview={shownPreview}
+                formId={stepForm("review")}
+                submit={submit}
+                selected={selected}
+                setSelected={setSelected}
+                openFix={openFix}
+              />
             ) : null
           ) : step.id === "fix" ? (
             shownFix ? (

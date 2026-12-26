@@ -1,9 +1,7 @@
-import { createHash } from "node:crypto";
 import {
   createReadStream,
   existsSync,
   lstatSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   realpathSync,
@@ -13,7 +11,6 @@ import {
 import path from "node:path";
 import { errors, isKnowledgeWikiPath, isWorkbenchCaller, PackageProgressSnapshotSchema } from "@huhu/contracts";
 import {
-  directoryInstance,
   exportPackage,
   importPackage,
   PackageKnowledgeRestore,
@@ -27,57 +24,21 @@ import type { CapabilityContext, CapabilityRegistry } from "./define.js";
 import type { AuthorizedDownload, AuthorizedUpload } from "../server/transfer-handles.js";
 import type { WebSessionPrincipal } from "../server/web-sessions.js";
 import { durableExternal, registerKernelCapability } from "./system.js";
-import { PackageProgressRegistry, type PackageProgressHandle, type PackageProgressOwner } from "./package-progress.js";
-
-const within = (root: string, p: string): boolean => {
-  const rel = path.relative(root, p);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-};
-
-/** 路径所在位置的真实路径（目标尚不存在时取最近的已存在祖先），用于判断是否落在 Vault 内。 */
-function realish(p: string): string {
-  let cur = path.resolve(p);
-  const rest: string[] = [];
-  while (!lexists(cur)) {
-    // lstat：悬空符号链接也算存在，不能当作“不存在”继续往上找
-    rest.unshift(path.basename(cur));
-    const up = path.dirname(cur);
-    if (up === cur) break;
-    cur = up;
-  }
-  try {
-    return path.join(realpathSync(cur), ...rest);
-  } catch {
-    throw errors.invalidInput("路径里含有无法解析的符号链接");
-  }
-}
-
-function lexists(p: string): boolean {
-  try {
-    lstatSync(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function sha256File(file: string, signal: AbortSignal, onBytes?: (bytes: number) => void): Promise<string> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const h = createHash("sha256");
-    let processed = 0;
-    createReadStream(file, { signal })
-      .on("data", (d) => {
-        h.update(d);
-        if (onBytes) {
-          processed += d.length;
-          onBytes(processed);
-        }
-      })
-      .on("error", reject)
-      .on("end", () => resolve(h.digest("hex")));
-  });
-}
+import { createPackageProgress, type PackageProgressHandle } from "./package-progress.js";
+import {
+  within,
+  realish,
+  lexists,
+  sha256File,
+  packageId,
+  sha256,
+  leaf,
+  zipLeaf,
+  maxUploadBytes,
+  browserPackage,
+  packageDirectory,
+  savedArchive,
+} from "./package-paths.js";
 
 type ExportSelection = Pick<
   NonNullable<Parameters<typeof exportPackage>[2]>,
@@ -97,37 +58,6 @@ type PackageOptions = {
     issue(transfer: AuthorizedDownload | AuthorizedUpload): string;
   };
 };
-const packageId = z.uuidv4();
-const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
-const leaf = z
-  .string()
-  .trim()
-  .min(1)
-  .max(180)
-  .refine(
-    (name) =>
-      !/[/\\:\p{Cc}]/u.test(name) && name !== "." && name !== ".." && !name.startsWith(".") && !name.endsWith("."),
-    "请输入单个文件或目录名称",
-  );
-const zipLeaf = leaf.refine((name) => name.toLowerCase().endsWith(".zip"), "请选择 ZIP 数据包");
-const maxUploadBytes = 1024 * 1024 * 1024;
-const browserPackage = { plugin: "kernel", exposable: false, defaultExposed: false, risk: "high" } as const;
-
-function privateChild(parent: string, name: string, create: boolean): string {
-  const child = path.join(parent, name);
-  if (create) {
-    try {
-      mkdirSync(child, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    }
-  }
-  const entry = lstatSync(child, { throwIfNoEntry: false });
-  const uid = process.getuid?.();
-  if (!entry?.isDirectory() || (uid !== undefined && (entry.uid !== uid || (entry.mode & 0o077) !== 0)))
-    throw errors.invalidInput("数据包目录不存在或不可信");
-  return child;
-}
 
 export function registerPackageCapabilities(
   registry: CapabilityRegistry,
@@ -136,66 +66,7 @@ export function registerPackageCapabilities(
 ): () => void {
   const publicTool = { plugin: "kernel", exposable: true, defaultExposed: false, desktopOnly: true } as const;
   const exporting = new Set<string>();
-  const progress = new PackageProgressRegistry();
-
-  // Idempotency keys are already carried by authenticated workbench calls.
-  // No new field or progress choice is added to the external CLI/MCP schemas.
-  function progressOwner(c: CapabilityContext, session?: WebSessionPrincipal): PackageProgressOwner | undefined {
-    if (!isWorkbenchCaller(c.caller) || !c.subject || c.delegatedBy) return;
-    if (c.caller === "desktop") return { caller: c.caller, subject: c.subject, sessionId: null };
-    const principal = session ?? webSession(c);
-    if (
-      principal.caller !== c.caller ||
-      principal.subject !== c.subject ||
-      principal.signal.aborted ||
-      principal.expiresAt <= Date.now()
-    )
-      return;
-    return { caller: c.caller, subject: c.subject, sessionId: principal.sessionId };
-  }
-
-  function beginProgress(
-    c: CapabilityContext,
-    kind: "export" | "import",
-    signal: AbortSignal,
-    session?: WebSessionPrincipal,
-  ) {
-    const operationId = packageId.safeParse(c.idempotencyKey);
-    if (!operationId.success) return;
-    // Presentation is optional; preserve the pre-existing write policy and
-    // error/receipt path if its observer cannot be attached.
-    try {
-      const owner = progressOwner(c, session);
-      if (!owner) return;
-      return progress.start(
-        owner,
-        operationId.data,
-        kind,
-        signal,
-        session
-          ? () => {
-              session.signal.throwIfAborted();
-              if (session.expiresAt <= Date.now()) throw errors.permissionDenied("当前 Web 会话");
-            }
-          : c.assertCapabilityCurrent,
-      );
-    } catch {
-      return;
-    }
-  }
-  function packageDirectory(caller: string, subject: string | undefined, create: boolean): string {
-    const root = realpathSync(vault.root);
-    const parent = path.dirname(root);
-    if (parent === root) throw errors.invalidInput("当前 Vault 没有可用的相邻数据包目录");
-    const binding = createHash("sha256")
-      .update(JSON.stringify([root, vault.id, directoryInstance(root)]))
-      .digest("hex")
-      .slice(0, 24);
-    const owner = createHash("sha256")
-      .update(JSON.stringify([caller, subject]))
-      .digest("hex");
-    return privateChild(privateChild(parent, `.huhu-packages-${binding}`, create), owner, create);
-  }
+  const { progress, progressOwner, beginProgress } = createPackageProgress(webSession);
 
   async function exportTo(
     c: CapabilityContext,
@@ -321,12 +192,6 @@ export function registerPackageCapabilities(
     return principal;
   }
 
-  function savedArchive(file: string) {
-    const st = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-    if (!st?.isFile() || st.nlink !== 1n) throw errors.notFound("服务器数据包");
-    return { size: Number(st.size), version: [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join(":") };
-  }
-
   const activeDownloads = new Set<string>();
 
   const offs = [
@@ -371,7 +236,7 @@ export function registerPackageCapabilities(
         const backup = !external && i.purpose === "backup";
         let dest: string;
         if (external && i.packageId && !i.dest)
-          dest = path.join(packageDirectory(c.caller, c.subject, true), `${i.packageId}.zip`);
+          dest = path.join(packageDirectory(vault, c.caller, c.subject, true), `${i.packageId}.zip`);
         else if (!external && i.dest && !i.packageId) dest = i.dest;
         else throw errors.invalidInput("工作台应提供目标路径，外部入口应提供数据包 ID");
         if (!path.isAbsolute(dest) || dest.includes("\0")) throw errors.invalidInput("导出路径必须是绝对路径");
@@ -408,7 +273,7 @@ export function registerPackageCapabilities(
           zipPath = i.zipPath;
           targetDir = i.targetDir;
         } else if (external && i.packageId && i.restoreId && i.expectedSha256 && !i.zipPath && !i.targetDir) {
-          const directory = packageDirectory(c.caller, c.subject, false);
+          const directory = packageDirectory(vault, c.caller, c.subject, false);
           zipPath = path.join(directory, `${i.packageId}.zip`);
           targetDir = path.join(directory, `restored-${i.restoreId}`);
           const archive = lstatSync(zipPath, { throwIfNoEntry: false });
@@ -443,7 +308,7 @@ export function registerPackageCapabilities(
         output: z.array(z.object({ filename: zipLeaf, size: z.number(), version: z.string() })),
         handler(c) {
           const { subject } = webSession(c);
-          const directory = packageDirectory("web", subject, true);
+          const directory = packageDirectory(vault, "web", subject, true);
           return readdirSync(directory, { withFileTypes: true })
             .filter((entry) => entry.isFile() && zipLeaf.safeParse(entry.name).success)
             .flatMap(({ name: filename }) => {
@@ -465,7 +330,7 @@ export function registerPackageCapabilities(
           const { subject } = webSession(c);
           return exportTo(
             c,
-            path.join(packageDirectory("web", subject, true), filename),
+            path.join(packageDirectory(vault, "web", subject, true), filename),
             includeAttachments,
             false,
             true,
@@ -488,7 +353,7 @@ export function registerPackageCapabilities(
               throw errors.permissionDenied("导出期间知识授权发生变化");
           };
           const folder = mkdtempSync(
-            path.join(path.dirname(packageDirectory("web", session.subject, true)), ".download-"),
+            path.join(path.dirname(packageDirectory(vault, "web", session.subject, true)), ".download-"),
           );
           const archive = path.join(folder, filename);
           activeDownloads.add(session.sessionId);
@@ -548,7 +413,7 @@ export function registerPackageCapabilities(
         output: restoreReport,
         handler(c, { filename, version, restoreName }) {
           const { subject } = webSession(c);
-          const directory = packageDirectory("web", subject, false);
+          const directory = packageDirectory(vault, "web", subject, false);
           const archive = path.join(directory, filename);
           const saved = savedArchive(archive);
           if (saved.version !== version) throw errors.versionConflict(saved.version);
@@ -565,7 +430,7 @@ export function registerPackageCapabilities(
         output: z.strictObject({ handle: packageId }),
         handler(c, { bytes, restoreName }) {
           const session = webSession(c);
-          const directory = packageDirectory("web", session.subject, true);
+          const directory = packageDirectory(vault, "web", session.subject, true);
           const target = path.join(directory, restoreName);
           if (lexists(target)) throw errors.invalidInput("服务器恢复目标已存在");
           return {

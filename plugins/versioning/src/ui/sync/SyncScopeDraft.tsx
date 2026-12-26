@@ -9,12 +9,7 @@ import {
 } from "../../shared/sync-scope.js";
 import { ScopeSendConfirmation, ScopeSendReceipt } from "../../shared/sync-scope-confirmation.js";
 import { SyncScopeReceive } from "./SyncScopeReceive.js";
-
-const options = [
-  ["includeLedgerRecords", "账本正文"],
-  ["includeLedgerAttachments", "账本附件原件"],
-  ["includeMcpPortable", "MCP 可移植声明（仅命名空间和传输类型）"],
-] as const satisfies readonly (readonly [keyof SyncScopeSelection, string])[];
+import { SyncScopeOptions, syncScopeOptions } from "./SyncScopeOptions.js";
 
 export function SyncScopeDraft({
   revision,
@@ -117,7 +112,7 @@ export function SyncScopeDraft({
       if (
         !checked.success ||
         (revision && checked.data.revision !== revision) ||
-        options.some(([key]) => checked.data.selection[key] !== draft[key])
+        syncScopeOptions.some(([key]) => checked.data.selection[key] !== draft[key])
       ) {
         setError("同步范围或配置已经变化，请重新预览。");
       } else setPreview(checked.data);
@@ -170,7 +165,7 @@ export function SyncScopeDraft({
         checked.data.remote !== draft.destination.remote ||
         checked.data.ordinaryBranch !== draft.destination.branch ||
         JSON.stringify(checked.data.sourceRevisions) !== JSON.stringify(draft.sourceRevisions) ||
-        options.some(([key]) => checked.data.selection[key] !== draft.selection[key]) ||
+        syncScopeOptions.some(([key]) => checked.data.selection[key] !== draft.selection[key]) ||
         JSON.stringify(checked.data.planned) !==
           JSON.stringify(draft.planned.filter(({ category }) => category !== "default"))
       ) {
@@ -219,7 +214,7 @@ export function SyncScopeDraft({
         checked.data.ref !== approved.ref ||
         checked.data.previous !== approved.previous ||
         checked.data.files !== approved.planned.length ||
-        options.some(([key]) => checked.data.selection[key] !== approved.selection[key])
+        syncScopeOptions.some(([key]) => checked.data.selection[key] !== approved.selection[key])
       )
         throw new Error("invalid original receipt");
       setReceipt(checked.data);
@@ -322,20 +317,7 @@ export function SyncScopeDraft({
         收取已明确发送的资料
       </Button>
 
-      <fieldset>
-        <legend>候选扩展范围（默认均不纳入）</legend>
-        {options.map(([key, label]) => (
-          <label key={key}>
-            <input
-              type="checkbox"
-              disabled={sending}
-              checked={selection[key]}
-              onChange={(event) => change(key, event.target.checked)}
-            />
-            {label}
-          </label>
-        ))}
-      </fieldset>
+      <SyncScopeOptions selection={selection} sending={sending} change={change} />
       <div className="hu-row">
         <Button
           loading={pending}
