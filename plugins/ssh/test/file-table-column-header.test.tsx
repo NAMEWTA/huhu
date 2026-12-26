@@ -4,6 +4,7 @@ import { URL as FileURL } from "node:url";
 import { act, useMemo, useState, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import type { FileEntry } from "../src/shared/files.js";
+import { deviceDefaults } from "../src/ui/device-preferences.js";
 import { FileTable } from "../src/ui/FileTable.js";
 import { fileTableWindow } from "../src/ui/file-table-window.js";
 
@@ -122,6 +123,48 @@ function fixture() {
     },
   };
 }
+
+test("虚拟窗口与列头共享一次列选择，偏好变化同步更新行、列头和时间格式化", async () => {
+  const f = fixture();
+  const reads = vi.spyOn(deviceDefaults.hiddenFileColumns, "includes");
+  const dates = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+  const row = () => f.host.querySelector<HTMLTableRowElement>('[data-testid="files-row"]')!;
+  const setColumns = (hiddenFileColumns: string[]) =>
+    act(() => {
+      const newValue = JSON.stringify({ hiddenFileColumns });
+      localStorage.setItem(preferencesKey, newValue);
+      window.dispatchEvent(new StorageEvent("storage", { key: preferencesKey, newValue }));
+    });
+  try {
+    await f.mount();
+    f.assertWindow();
+    expect(row().cells).toHaveLength(6);
+    expect(reads.mock.calls.map(([key]) => key).sort()).toEqual(["mode", "mtime", "size"]);
+    await f.scroll(3200);
+    f.assertWindow();
+    expect(reads).toHaveBeenCalledTimes(3);
+    const current = row();
+    const time = current.querySelector('[data-file-column="mtime"]')!.textContent;
+    expect(time).toBeTruthy();
+    dates.mockClear();
+    await setColumns(["size", "mtime", "mode"]);
+    f.assertWindow();
+    expect(row()).toBe(current);
+    expect(f.header().querySelectorAll("th")).toHaveLength(3);
+    expect(row().cells).toHaveLength(3);
+    expect(row().querySelector('[data-file-column="mtime"]')).toBeNull();
+    expect(dates).not.toHaveBeenCalled();
+    await setColumns([]);
+    expect(f.header().querySelectorAll("th")).toHaveLength(6);
+    expect(row().cells).toHaveLength(6);
+    expect(row().querySelector('[data-file-column="mtime"]')?.textContent).toBe(time);
+    expect(dates).toHaveBeenCalled();
+  } finally {
+    dates.mockRestore();
+    reads.mockRestore();
+    await f.close();
+  }
+});
 
 test("首个真实几何全窗口及后续滚动不重渲染未变化的四个原生列宽控件", async () => {
   const f = fixture();
