@@ -20,7 +20,7 @@ const inspect = "vault.agents.inspectPreview";
 const text = "vault.agents.readText";
 beforeEach(() => {
   fixture.engine.call.mockReset().mockImplementation(async (name: string) => {
-    if (name === inspect) return { kind: "text", path };
+    if (name === inspect) return { kind: "text", path, name: "手册.md", origin: "bundled" };
     if (name === text) return { path, origin: "bundled", readOnly: true, text: "只读技能", version: "v1" };
     throw Error("未知读取");
   });
@@ -37,7 +37,7 @@ test.each([
   const signal = fixture.engine.call.mock.calls[0]![2].signal as AbortSignal;
   await act(async () => {
     fixture.emit(event);
-    gate.resolve({ kind: "text", path });
+    gate.resolve({ kind: "text", path, name: "手册.md", origin: "bundled" });
     await gate.promise;
   });
   expect(signal.aborted).toBe(true);

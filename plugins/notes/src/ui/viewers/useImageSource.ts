@@ -41,6 +41,8 @@ export function useImageSource(
   const [state, setState] = useState<ImageRead | null>(null);
   const [broken, setBroken] = useState<Blob>();
   useLayoutEffect(() => {
+    setState(null);
+    setBroken(undefined);
     if (!enabled || boundary.aborted || (isCurrent && !isCurrent())) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, boundary]);
