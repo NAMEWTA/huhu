@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
 
 const e = process.env;
-const a04Ref = "refs/heads/qa/workbench-delivery-a04-native";
+const a04Ref = "refs/heads/qa/workbench-delivery-a04-native-v2";
 const a04Native = e.GITHUB_REF === a04Ref;
 // Replace only this sentinel with the exact validated product source SHA before
 // making the one workflow-only candidate commit. A sentinel cannot pass admission.
@@ -43,7 +43,11 @@ const report = {
 };
 const allowed = new Set(
   a04Native
-    ? [".github/workflows/ci.yml", ".github/scripts/workbench-platform-probes.mjs"]
+    ? [
+        ".github/workflows/ci.yml",
+        ".github/scripts/workbench-platform-probes.mjs",
+        ".github/scripts/workbench-owned-command.ps1",
+      ]
     : [
         ".github/workflows/ci.yml",
         ".github/scripts/workbench-admission.mjs",
@@ -63,13 +67,13 @@ const gitPaths = (...args) =>
 function verifyQaChain() {
   if (a04Native) {
     // No self-referential hash: the only candidate commit must have exactly the
-    // pinned product source as its sole parent and change both approved paths.
+    // pinned product source as its sole parent and change the three approved paths.
     // A later repair must use a separately pinned/authorized new candidate.
     if (!/^[a-f0-9]{40}$/.test(source) || git("show", "-s", "--format=%P", "HEAD") !== source)
       throw guardError("exact A04 candidate/source single-parent relation unverified");
     const changes = gitPaths(source, "HEAD");
     if (changes.length !== allowed.size || changes.some((name) => !allowed.has(name)))
-      throw guardError("A04 candidate diff is not the two approved workflow paths");
+      throw guardError("A04 candidate diff is not the three approved workflow/guard paths");
     report.qaChain = [e.GITHUB_SHA];
     report.qaOrigin = e.GITHUB_SHA;
     report.firstParent = source;
