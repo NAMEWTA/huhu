@@ -9,17 +9,7 @@ import {
   useReferenceIndex,
   type ReferenceIndex,
 } from "@huhu/workbench";
-import {
-  createContext,
-  memo,
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const snapshot = "vault.indexSnapshot";
 // Run details can also be shown outside Tasks. Only the workbench retains a read.
@@ -36,34 +26,23 @@ export function TaskReferenceScope({ active, children }: { active: boolean; chil
   const engine = useEngine();
   const qc = useQueryClient();
   const lifetime = browserSessionLifetime(engine.endpoint)?.signal;
-  const [connection, setConnection] = useState(engine);
   const [epoch, setEpoch] = useState(0);
   const [closed, setClosed] = useState<number>();
   const generation = engine.connectionGeneration;
-  const available = active && connection === engine && closed !== generation && !lifetime?.aborted;
+  const available = active && closed !== generation && !lifetime?.aborted;
 
-  // EngineProvider reuses its QueryClient across endpoints of the same vault.
-  // Drop the old observers before resetting that exact query and admitting readers.
-  useEffect(() => {
-    if (connection === engine) return;
-    if (connection.vaultId === engine.vaultId)
-      void qc.resetQueries({ queryKey: queryKey(engine.vaultId, snapshot), exact: true });
-    setConnection(engine);
-  }, [connection, engine, qc]);
-
+  // EngineSession owns the connection generation and resets observed snapshots
+  // before publishing policy changes. A second reset here would schedule a
+  // trailing fetch and discard the result of the first authorized read.
   useEngineEvents((event) => {
     if (event.type === "engine.closing") setClosed(generation);
-    if (event.type === "knowledge.policyChanged") {
-      void qc.resetQueries({ queryKey: queryKey(engine.vaultId, snapshot), exact: true });
-    }
   });
 
   useLayoutEffect(() => {
     if (!available) return;
     const stop = () => setClosed(generation);
     lifetime?.addEventListener("abort", stop);
-    // Browser resync removes the Query. Existing observers otherwise keep their
-    // detached result and never subscribe to the replacement under the same key.
+    // Explicit eviction can still detach observers from a replacement of the same key.
     const { queryHash } = qc.defaultQueryOptions({ queryKey: queryKey(engine.vaultId, snapshot) });
     const unsubscribe = qc.getQueryCache().subscribe((event) => {
       if (event.type === "removed" && event.query.queryHash === queryHash) setEpoch((value) => value + 1);
@@ -90,7 +69,7 @@ const Subscribe = memo(function Subscribe({ publish }: { publish(value: Referenc
   // Invalidate the stable search in the event itself. Query notifications for
   // the scope's reset are batched and may arrive after a selection attempt.
   useEngineEvents((event) => {
-    if (scoped && event.type === "knowledge.policyChanged") publish(null);
+    if (scoped && (event.type === "knowledge.policyChanged" || event.type === "engine.closing")) publish(null);
   });
   useLayoutEffect(() => {
     publish({ pages, search, status, retry });
