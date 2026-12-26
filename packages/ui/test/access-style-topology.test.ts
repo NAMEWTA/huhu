@@ -58,8 +58,8 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
-  expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
-  expect(features.map((x) => x.slot)).toEqual([33, 34, 41, 61, 81, 82, 101]);
+  expect(work.map((x) => x.slot)).toEqual([20, 31, 35, 40, 55, 60, 80, 100]);
+  expect(features.map((x) => x.slot)).toEqual([33, 34, 38, 41, 56, 61, 77, 78, 79, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -187,7 +187,7 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
   }
 });
 
-test("????????????????????????????????", () => {
+test("首页卡片、笔记标签、排序、系统检索与远程预览各自拥有首次挂载样式", () => {
   const slotsFor = (source: string, selector: string) =>
     loaded(source).flatMap((slot) => {
       const owns = importList(slot.file).some((entry) => {
@@ -202,7 +202,7 @@ test("????????????????????????????????", () => {
   for (const [selector, slot] of [
     [".hu-capabilities-toolbar", 38],
     [".data-backup-actions", 38],
-    [".hu-system-pane-search", 38],
+    [".hu-system-pane-search .hu-search-box", 38],
     ['[data-dialog-layout="detail-drawer"]', 56],
     [".hu-sortable-list", 77],
     [".hu-drop-actions", 78],
@@ -217,7 +217,7 @@ test("????????????????????????????????", () => {
   }
   for (const selector of [
     ".hu-settings-row",
-    ".hu-tabstrip",
+    ".hu-tabstrip-semantics",
     ".hu-segmented-underline",
     ".hu-form-surface",
     '[data-dialog-layout="confirmation"]',
@@ -225,4 +225,37 @@ test("????????????????????????????????", () => {
   ]) {
     expect(slotsFor(w, selector), selector).toHaveLength(1);
   }
+});
+
+test("共享标签栏和分段导航保留强制色、触控及工作区尾规的层内顺序", () => {
+  const dir = owners.ui + "components/";
+  const original = importList(owners.ui + "index.css");
+  const first = original.indexOf(dir + "tabs.css layer(components)");
+  expect(first).toBeGreaterThan(0);
+  expect(original.slice(first, first + 3)).toEqual([
+    dir + "tabs.css layer(components)",
+    dir + "segmented.css",
+    dir + "tab-inputs.css",
+  ]);
+  for (const file of ["tabs.css", "segmented.css", "tab-inputs.css"]) {
+    const body = read(dir + file);
+    expect(body.trimEnd().split("\n").length, file).toBeLessThan(400);
+    if (file !== "tabs.css") {
+      expect(body.split("\n")[0]).toBe("@layer theme, tokens, base, vendor, components, shell, modules;");
+      expect(postcss.parse(body).nodes.find((n) => n.type === "atrule" && n.nodes)).toMatchObject({
+        name: "layer",
+        params: "components",
+      });
+    }
+  }
+  const tail = read(dir + "tab-inputs.css");
+  const media: string[] = [];
+  postcss.parse(tail).walkAtRules("media", (at) => {
+    media.push(at.params);
+  });
+  expect(media).toEqual(["(forced-colors: active)", "(pointer: coarse)", "(pointer: coarse)"]);
+  expect(tail).toContain("border-color: Highlight");
+  expect(tail).toContain("border-block-end: 2px solid Highlight");
+  expect(tail).toContain("min-block-size: var(--control-hit-size)");
+  expect(tail.indexOf('[data-appearance="workspace"]')).toBeGreaterThan(tail.indexOf("min-block-size:"));
 });

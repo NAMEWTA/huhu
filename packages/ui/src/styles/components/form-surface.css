@@ -1,0 +1,26 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-form-surface {
+    display: grid;
+    gap: var(--space-2);
+    overflow: auto;
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-popover);
+    background: var(--elevated);
+    color: var(--text);
+    box-shadow: var(--shadow-popover);
+  }
+  .hu-form-surface[data-surface="filter"] {
+    inline-size: 16rem;
+    padding: var(--space-2);
+  }
+  .hu-form-surface[data-surface="panel"] {
+    inline-size: 18rem;
+  }
+  .hu-form-surface[data-surface="list"] {
+    inline-size: 22rem;
+    gap: var(--space-3);
+  }
+}

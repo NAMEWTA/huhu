@@ -30,6 +30,7 @@ async function visibleHome(page: Page, seeded = false) {
   await expect(surface).toHaveCSS("display", "flex");
   await expect(surface).toHaveCSS("overflow-x", "hidden");
   await expect(surface.locator(".hu-page-head")).toHaveCSS("display", "flex");
+  await expect(home.locator(".hu-metric-cell").first()).toHaveCSS("display", "grid");
   await expect(home.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
   await expect(home.locator(".hu-dashboard-grid")).toBeVisible();
   const timer = home.getByTestId("focus-time");
@@ -111,7 +112,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const transition = await entryReceipt(page, "desktop", "vault-to-home", info, desktopNetwork, "transition");
       expect(transition.assets.some((a) => a.dashboard)).toBe(true);
-      assertSkinTransfer(await observeAccessSkin(page, "desktop", "workspace", true), transition);
+      assertSkinTransfer(await observeAccessSkin(page, "desktop", "home", true), transition);
     });
     await call(page, "tasks.create", { title: taskTitle, type: "human" });
     await app!.close();
@@ -124,7 +125,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const restored = await entryReceipt(page, "desktop", "restored-home", info, desktopNetwork);
       expect(restored.assets.some((a) => a.dashboard)).toBe(true);
-      const skin = await observeAccessSkin(page, "desktop", "workspace", false);
+      const skin = await observeAccessSkin(page, "desktop", "home", false);
       assertSkinTransfer(skin, restored);
     });
     const { origin, link } = await createWebAccess(page, await startLocalHost(page), "入口样式探针");
@@ -155,7 +156,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
       await visibleHome(login, true);
       const transition = await entryReceipt(login, "web", "login-to-home", info, loginNetwork, "transition");
       expect(transition.assets.some((a) => a.dashboard)).toBe(true);
-      assertSkinTransfer(await observeAccessSkin(login, "web", "workspace", true), transition);
+      assertSkinTransfer(await observeAccessSkin(login, "web", "home", true), transition);
     });
     await login.close();
     const direct = await browser.newPage();
@@ -179,7 +180,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
         notes.assets.some((a) => a.editorScope),
         "real Notes editor must keep its vendor CSS",
       ).toBe(true);
-      const skin = await observeAccessSkin(direct, "web", "workspace", false);
+      const skin = await observeAccessSkin(direct, "web", "notes", false);
       assertSkinTransfer(skin, notes);
     });
     await direct.getByTestId("rail-module-home").click();
@@ -187,7 +188,7 @@ test("A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与
     await measure(async () => {
       const switched = await entryReceipt(direct, "web", "notes-to-home", info, directNetwork);
       expect(switched.assets.some((a) => a.dashboard)).toBe(true);
-      const skin = await observeAccessSkin(direct, "web", "workspace", true);
+      const skin = await observeAccessSkin(direct, "web", "notes-to-home", true);
       assertSkinTransfer(skin, switched);
     });
     if (failed.length) throw failed[0];

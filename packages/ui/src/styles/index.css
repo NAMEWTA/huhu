@@ -57,9 +57,13 @@
 @import "./components/combobox-popup.css";
 @import "./components/overlays.css" layer(components);
 @import "./components/workspace-overlays.css" layer(components);
+@import "./components/form-surface.css";
+@import "./components/detail-drawer.css";
 @import "./components/dialog-layouts.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
+@import "./components/segmented.css";
+@import "./components/tab-inputs.css";
 @import "./components/collapsible-row.css" layer(components);
 @import "./components/notification-drawer.css" layer(components);
 @import "./components/feedback.css" layer(components);

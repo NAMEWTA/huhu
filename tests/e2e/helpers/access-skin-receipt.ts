@@ -2,11 +2,17 @@ import { expect, type Page } from "@playwright/test";
 type Saved = { node: HTMLLinkElement; href: string };
 type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
 const base = [10, 30, 32, 50, 70, 90, 110],
-  full = [10, 20, 30, 31, 32, 40, 50, 60, 70, 80, 90, 100, 110];
+  workspace = [10, 20, 30, 31, 32, 35, 40, 50, 55, 60, 70, 80, 90, 100, 110];
+const routes = {
+  gate: base,
+  home: [...workspace, 77, 78],
+  notes: [...workspace, 77, 79],
+  "notes-to-home": [...workspace, 77, 78, 79],
+};
 export async function observeAccessSkin(
   page: Page,
   host: "desktop" | "web",
-  mode: "gate" | "workspace",
+  mode: keyof typeof routes,
   follow = false,
 ) {
   const seen = await page.evaluate((follow) => {
@@ -155,7 +161,7 @@ export async function observeAccessSkin(
   expect(seen.adjustableSeparatorOwners).toEqual(mode === "gate" ? [] : [31]);
   expect(seen.resizeHandleOwners).toEqual(mode === "gate" ? [] : [31]);
   expect(seen.completionFocusOwners).toEqual([30]);
-  expect(seen.order).toEqual(mode === "gate" ? base : full);
+  expect(seen.order).toEqual([...routes[mode]].sort((a, b) => a - b));
   expect(new Set(seen.files).size).toBe(seen.files.length);
   expect(seen.staticCount).toBe(1);
   expect(seen.appearanceBefore).toBe(true);

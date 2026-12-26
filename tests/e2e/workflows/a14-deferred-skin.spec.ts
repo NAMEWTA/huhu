@@ -15,13 +15,14 @@ function hold() {
 
 test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试和样式到达先于挂载", async () => {
   test.setTimeout(120_000);
-  const desktop = await openApp({}, withPluginChoices({ tasks: true }));
+  const desktop = await openApp({}, withPluginChoices({ tasks: true, notes: true }));
   try {
     await engineReady(desktop.page);
     const { link } = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "按需样式");
     const browser = await chromium.launch();
     const notification = hold(),
-      tasks = hold();
+      tasks = hold(),
+      notes = hold();
     try {
       const web = await browser.newPage({
         hasTouch: true,
@@ -31,9 +32,12 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await connectWebWorkbench(web, link);
       await expect(web.getByTestId("home-dashboard")).toBeVisible({ timeout: 30_000 });
       const slot = (rank: number) => web.locator('link[data-huhu-style-slot="' + rank + '"]');
-      for (const rank of [33, 34, 41, 61, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
+      await expect(slot(77)).toHaveCount(1);
+      await expect(slot(78)).toHaveCount(1);
+      for (const rank of [33, 34, 38, 41, 56, 61, 79, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
       let panels = 0,
-        selections = 0;
+        selections = 0,
+        noteTabs = 0;
       await web.route(/\.css(?:\?.*)?$/, async (route) => {
         const rank = await web.evaluate(
           (url) =>
@@ -50,6 +54,10 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
         if (rank === "34") {
           selections++;
           await tasks.ready;
+        }
+        if (rank === "79") {
+          noteTabs++;
+          await notes.ready;
         }
         await route.continue();
       });
@@ -90,8 +98,27 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
           true,
         );
       }
-      for (const rank of [33, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [33, 38, 56, 79, 101]) await expect(slot(rank)).toHaveCount(0);
+
+      await web.getByTestId("rail-module-notes").tap();
+      await expect.poll(() => noteTabs).toBe(1);
+      await expect(web.getByTestId("notes-module")).toHaveCount(0);
+      notes.release();
+      const tablist = web.getByRole("tablist", { name: "文件分类" });
+      await expect(tablist).toBeVisible();
+      await expect(tablist).toHaveCSS("display", "grid");
+      const tabs = tablist.getByRole("tab");
+      await tabs.first().press("ArrowRight");
+      await expect(tabs.nth(1)).toBeFocused();
+      for (const rank of [77, 78, 79]) {
+        await expect(slot(rank)).toHaveCount(1);
+        expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
+          true,
+        );
+      }
+      for (const rank of [38, 56, 101]) await expect(slot(rank)).toHaveCount(0);
     } finally {
+      notes.release();
       notification.release();
       tasks.release();
       await browser.close();

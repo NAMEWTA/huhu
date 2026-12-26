@@ -3,11 +3,3 @@
 @import "../components/workspace-interactions.css" layer(components);
 @import "../components/settings.css" layer(components);
 @import "../components/view-frame.css";
-@import "../components/capabilities-filter.css";
-@import "../components/backup-actions.css";
-@import "../components/capabilities-filter-breakpoints.css";
-@import "../components/system-pane-search.css";
-@import "../components/module-layout.css";
-@import "../components/native-select.css";
-@import "../components/hint-text.css";
-@import "../components/theme-switch.css" layer(components);
