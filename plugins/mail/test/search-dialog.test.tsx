@@ -419,3 +419,24 @@ test("用户已打开原文时停车取消其在途本地读取，恢复只续�
     "mail.messages.loadSource",
   ]);
 });
+
+test("邮件正文仅保留安全表格语义和文字方向，短引文直接可读", async () => {
+  const body = prepareMailHtml(
+    '<table dir="RTL" background="https://invalid.test/tracker"><tr><th colspan="2" onclick="bad()">月份</th></tr><tr><td rowspan="3" dir="auto" style="color:red">一月</td><td colspan="0" rowspan="2.5" dir="ltr bad">细节</td></tr><tr><td colspan="999999" rowspan="-1">补充</td></tr></table><blockquote>行胜于言。</blockquote><blockquote type="cite">回复历史</blockquote>',
+    (_, children) => children,
+  );
+  await act(() => root.render(<MotionProvider preference="reduced">{body.content}</MotionProvider>));
+  expect(host.querySelector("table")?.dir).toBe("rtl");
+  expect(host.querySelector("th")?.colSpan).toBe(2);
+  const [first, ...rest] = host.querySelectorAll("td");
+  expect(first?.rowSpan).toBe(3);
+  expect(first?.dir).toBe("auto");
+  for (const item of rest) expect(item.attributes).toHaveLength(0);
+  expect(host.querySelector("table")?.querySelector("[onclick],[style],img,iframe")).toBeNull();
+  expect(host.querySelector("[background]")).toBeNull();
+  const quotes = host.querySelectorAll("blockquote");
+  expect(quotes[0]?.closest("[hidden]")).toBeNull();
+  expect(quotes[0]?.textContent).toBe("行胜于言。");
+  expect(quotes[1]?.closest("[hidden]")).not.toBeNull();
+  expect(body.text).toContain("回复历史");
+});
