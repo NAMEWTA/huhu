@@ -7,6 +7,7 @@ import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
 import { SyncPage } from "./sync/SyncPage.js";
+import { useSyncStatus } from "./sync/useSyncStatus.js";
 import { FileHistory } from "./FileHistory.js";
 import { GitPage } from "./GitPage.js";
 import type { GitStatus, Tab, VersionLocation } from "./versioning-location.js";
@@ -144,9 +145,9 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
       createPackageTransferEntry(engine, () => visit.current === source),
     );
   };
-  const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
-  const state = syncStatus.data?.name ?? "idle";
-  const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
+  const syncStatus = useSyncStatus();
+  const state = syncStatus.current?.name;
+  const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && syncStatus.writable;
   return (
     <div className="hu-module-layout version-module" data-testid="versioning-module">
       <PageLayout
@@ -166,7 +167,7 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
                   onClick={() => selectTab(k)}
                 >
                   {t.nav[k]}
-                  {k === "sync" && state !== "idle" && state !== "not-configured" ? (
+                  {k === "sync" && state && state !== "idle" && state !== "not-configured" ? (
                     <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>
                       {t.sync.state[state] ?? state}
                     </Badge>
@@ -183,6 +184,7 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
         }
       >
         <div className="version-contents">
+          {tab !== "sync" && syncStatus.notice}
           {vault.isError ? (
             <p role="alert" className="version-error">
               无法确认资料库写入权限

@@ -121,8 +121,17 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
       selection.current.active = false;
     };
   });
-  const canSave =
-    writable && !!file && !!name.trim() && current.isSuccess && !!current.data.version && !pending && !notes.isError;
+  const currentReady =
+    notes.isSuccess &&
+    !notes.isError &&
+    !notes.isFetching &&
+    !notes.isPaused &&
+    current.isSuccess &&
+    !current.isError &&
+    !current.isFetching &&
+    !current.isPaused &&
+    !!current.data.version;
+  const canSave = active && writable && !!file && !!name.trim() && currentReady && !pending;
   async function save() {
     if (!canSave || !file || !current.data) return;
     const before = selection.current;
@@ -145,18 +154,18 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
   const canRestore =
     active &&
     writable &&
-    !current.isFetching &&
+    currentReady &&
+    !timeline.isFetching &&
     !content.isFetching &&
+    !content.isPaused &&
+    !comparison.isFetching &&
+    !comparison.isPaused &&
     !!chosen &&
-    !notes.isError &&
     !timeline.isError &&
     !!exactStats &&
     !!currentReview &&
     !("error" in currentReview.result) &&
-    current.isSuccess &&
-    !current.isError &&
-    !!current.data.version &&
-    content.data?.text !== current.data.text;
+    content.data?.text !== current.data?.text;
   const changed =
     confirmation &&
     (confirmation.file !== file ||
