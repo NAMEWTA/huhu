@@ -12,7 +12,7 @@ concurrency:
 jobs:
   a04-source-qualification:
     name: A04 exact source format supply + 211 ordinary / Linux
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a04-source-qualification-20261226'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a04-source-qualification-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -42,7 +42,7 @@ jobs:
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a04-source-qualification-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a04-source-qualification-r2-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a04-source-qualification-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a04-source-qualification-r2-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

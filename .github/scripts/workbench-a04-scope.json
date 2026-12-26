@@ -1,7 +1,7 @@
 {
   "status": "BOUND-REVIEWED",
   "qualityInventoryReviewed": true,
-  "branch": "qa/workbench-delivery-a04-source-qualification-20261226",
+  "branch": "qa/workbench-delivery-a04-source-qualification-r2-20261226",
   "referenceProduct": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
   "productSource": "417217ea36957391298168091a2be37808740374",
   "productTree": "c7eb858f86a5fdc3a5a3d5d48ce8fd2a9169ac24",
@@ -740,6 +740,8 @@
       "args": [
         "node",
         "--test",
+        "--test-concurrency=1",
+        "--test-reporter=tap",
         ".github/scripts/workbench-a04-source-controls.test.mjs"
       ],
       "seconds": 60

@@ -10,9 +10,9 @@ import sys
 import time
 from pathlib import Path
 
-REF='refs/heads/qa/workbench-delivery-a04-source-qualification-20261226'
+REF='refs/heads/qa/workbench-delivery-a04-source-qualification-r2-20261226'
 PRODUCT='417217ea36957391298168091a2be37808740374'
-SCOPE='fecfb67587860e09bc50eaafedcbe81b79a42dbf7ade9c8526cdcfc91b353824'
+SCOPE='29056bb9745002ad63f3915f6a04325429c3bbe1dc0456c4ee37d4e2f9cdc2bc'
 def command_allowed(argv,env,cwd):
     try:
         if (env["GITHUB_ACTIONS"],env["GITHUB_EVENT_NAME"],env["GITHUB_REF"],env["RUNNER_ENVIRONMENT"],env["RUNNER_OS"],env["RUNNER_ARCH"],env["HUHU_ADMISSION_RUNNER_LABEL"])!=("true","push",REF,"github-hosted","Linux","X64","ubuntu-22.04") or env["GITHUB_REPOSITORY"].lower()!="namewta/huhu" or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ID"]) or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ATTEMPT"]):return False

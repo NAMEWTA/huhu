@@ -22,8 +22,8 @@ const e = process.env,
   win = process.platform === "win32",
   platform = win ? "win32" : "linux";
 const label = win ? "windows-2022" : "ubuntu-22.04";
-const ref = "refs/heads/qa/workbench-delivery-a04-source-qualification-20261226";
-const scopeHash = "fecfb67587860e09bc50eaafedcbe81b79a42dbf7ade9c8526cdcfc91b353824";
+const ref = "refs/heads/qa/workbench-delivery-a04-source-qualification-r2-20261226";
+const scopeHash = "29056bb9745002ad63f3915f6a04325429c3bbe1dc0456c4ee37d4e2f9cdc2bc";
 const b = bound.productSource,
   tree = bound.productTree,
   sourceTips = bound.sourceTips,
@@ -426,6 +426,27 @@ function qualityReceipt(stage,log,code){
     ...(stage.name.startsWith("types-")?{explicitNodeHeapFatal:/^FATAL ERROR: (?:Reached heap limit|Ineffective mark-compacts near heap limit) Allocation failed - JavaScript heap out of memory\s*$/m.test(raw.toString("utf8"))}:{}),
     ...(stage.name==="format-proposals"?{proposalIndexPresent:fs.existsSync(path.join(publicDir,"format-proposals/index.json")),formatGateIndependent:true}:{})};
 }
+function controlOutputObservation(raw,names) {
+  const text=raw.toString("utf8"),lines=text.split(/\r?\n/);
+  const result={bytes:raw.length,sha256:digest(raw),actualNode:process.version,totalLines:lines.length,
+    tapVersions:0,knownHeaders:0,unknownHeaders:0,okRows:0,notOkRows:0,plans:0,summaryRows:0,
+    nestedRows:0,indentedOther:0,nonTapReporterMarkers:0,unknownTopLevel:0,durationRows:0};
+  for(const line of lines){
+    if(line==="")continue;
+    if(line==="TAP version 13")result.tapVersions++;
+    else if(/^# Subtest: /.test(line)){if(names.includes(line.slice(11)))result.knownHeaders++;else result.unknownHeaders++;}
+    else if(/^ok [1-9]\d* - /.test(line))result.okRows++;
+    else if(/^not ok [1-9]\d* - /.test(line))result.notOkRows++;
+    else if(/^1\.\.[1-9]\d*$/.test(line))result.plans++;
+    else if(/^# (?:tests|suites|pass|fail|cancelled|skipped|todo) (?:0|[1-9]\d*)$/.test(line))result.summaryRows++;
+    else if(/^# duration_ms /.test(line))result.durationRows++;
+    else if(/^[ \t]+(?:# Subtest:|(?:not )?ok \d+ - |\d+\.\.\d+)/.test(line))result.nestedRows++;
+    else if(/^[ \t]/.test(line))result.indentedOther++;
+    else if(/^[ℹ✔✖﹣]/u.test(line))result.nonTapReporterMarkers++;
+    else result.unknownTopLevel++;
+  }
+  return result;
+}
 function readFormatSupply(exit) {
   const dir=path.join(publicDir,"format-proposals"),index=path.join(dir,"index.json");
   if(fs.realpathSync.native(dir)!==dir||!fs.lstatSync(dir).isDirectory()||fs.realpathSync.native(index)!==index||!fs.lstatSync(index).isFile()||fs.statSync(index).size>128*1024)
@@ -669,8 +690,13 @@ async function runStage(stage) {
     if(stage.phaseOne){
       if(exit.code!==0)throw fail("mandatory A04 source control failed");
       if(stage.name==="controls"){
-        const proof=verifyControlTapText(fs.readFileSync(log,"utf8"),bound.controlTitles,exit.code);
-        record.controlEvidence=proof;writePublic("phase-one-source-controls.json",proof);
+        const stat=fs.lstatSync(log);
+        if(!stat.isFile()||fs.realpathSync.native(log)!==log||stat.size>256*1024)throw fail("bounded actual A04 control log unavailable");
+        const actual=fs.readFileSync(log);
+        const proof=verifyControlTapText(actual.toString("utf8"),bound.controlTitles,exit.code);
+        record.controlEvidence=proof;
+        writePublic("phase-one-source-controls.json",{...proof,observation:controlOutputObservation(actual,bound.controlTitles)});
+
         if(!proof.ok)throw fail("exact actual A04 TAP controls inventory differs");
       }
       record.status="passed";return;
