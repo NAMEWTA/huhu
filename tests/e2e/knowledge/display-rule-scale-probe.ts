@@ -81,16 +81,26 @@ export async function watchTreePaint(page: Page, expected: string[]) {
         raf = requestAnimationFrame(frame);
       };
       const result = Promise.withResolvers<NonNullable<ReturnType<typeof snapshot>>>();
+      let firstHit: ReturnType<typeof snapshot>;
+      let consecutive = 0;
       function frame() {
         const now = performance.now();
         gaps.push(now - previous);
         previous = now;
         const observed = snapshot();
-        if (observed) {
-          raf = requestAnimationFrame(() => {
-            raf = requestAnimationFrame(() => result.resolve(observed));
-          });
-        } else raf = requestAnimationFrame(frame);
+        // A transient correct projection followed by a rollback is not ready.
+        // Keep the first hit time only when both subsequent frames confirm it.
+        if (!observed) {
+          firstHit = undefined;
+          consecutive = 0;
+        } else {
+          firstHit ??= observed;
+          if (++consecutive === 3) {
+            result.resolve({ ...firstHit, peakRows });
+            return;
+          }
+        }
+        raf = requestAnimationFrame(frame);
       }
       button.addEventListener("pointerdown", pressed, true);
       button.addEventListener("click", clicked, true);
@@ -146,6 +156,7 @@ type RuleReceipt = { kind: "displayRules"; version: string; displayIgnore: strin
 export type CallTiming = {
   capability: string;
   directoryPage: boolean;
+  rootPage: boolean;
   firstPage: boolean;
   startEpochMs: number;
   responseStartMs: number;
@@ -161,12 +172,17 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
   const seen = new Map<Request, CallTiming>();
   function start(request: Request) {
     if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
-    const { capability } = request.postDataJSON() as { capability: string };
+    const { capability, input: raw } = request.postDataJSON() as {
+      capability: string;
+      input?: { purpose?: string; dir?: string; cursor?: string };
+    };
+    const rootPage = capability === "vault.list" && raw?.purpose === "workbench-files" && raw.dir === "";
     const input = listInput(request);
     const entry = {
       capability,
       directoryPage: !!input,
-      firstPage: !!input && !input.cursor,
+      rootPage,
+      firstPage: rootPage ? !raw?.cursor : !!input && !input.cursor,
       startEpochMs: request.timing().startTime,
       responseStartMs: -1,
       responseEndMs: -1,
@@ -203,6 +219,10 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
         timing.status = response.status();
         const body = await response.body();
         timing.bodyBytes = body.length;
+        if (timing.rootPage) {
+          expect(response.ok()).toBe(true);
+          expect((JSON.parse(body.toString("utf8")) as CapabilityResult<unknown>).ok).toBe(true);
+        }
         if (timing.capability !== "notes.hidden.set") continue;
         expect(response.ok()).toBe(true);
         expect(request.postDataJSON().input).toEqual({
@@ -218,6 +238,10 @@ export function watchCalls(page: Page, calls: CallTiming[]) {
       }
       expect(calls.filter((c) => c.capability === "notes.hidden.set")).toHaveLength(1);
       expect(writes).toHaveLength(1);
+      // The fixture root fits on one page, and is invalidated by projection changes.
+      const roots = calls.filter((c) => c.rootPage);
+      expect(roots).toHaveLength(1);
+      expect(roots[0]).toMatchObject({ firstPage: true, outcome: "finished" });
       const measured = calls.filter((c) => c.directoryPage || c.capability === "notes.hidden.set");
       expect(measured).toHaveLength(6);
       expect(measured[0]?.capability).toBe("notes.hidden.set");
