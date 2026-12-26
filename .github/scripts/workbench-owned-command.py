@@ -2,138 +2,17 @@
 import ctypes
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-B13_PRODUCT = "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee"
-B13_UNIT_FILES = {'unit-date-fields': 'packages/ui/test/date-fields.test.tsx', 'unit-time-arc': 'packages/ui/test/time-arc.test.tsx'}
-B13_BROWSER_SPECS = {'browser-web-clock': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:322', 'browser-native-dst': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:679'}
-B13_REF = "refs/heads/qa/workbench-delivery-b13-native-r2-20261225"
-
-
-def command_allowed(argv, env, cwd):
-    """Validate exactly the controller's one owned stage, before any child can start."""
-    try:
-        if (
-            (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
-             env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
-             env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
-            ("true", "push", B13_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
-            or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
-            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
-            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
-        ):
-            return False
-        qa = Path(env["GITHUB_WORKSPACE"]).resolve()
-        parent = Path(env["RUNNER_TEMP"]).resolve()
-        owned = parent / ("huhu-b13-native-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
-        product = owned / "product"
-        scratch = owned / "scratch"
-        public = owned / "public"
-        store_base = owned / "pnpm-store"
-        if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
-                   for p in (qa, owned, scratch, public, store_base)):
-            return False
-        if (
-            Path(env["HUHU_QA_REPORT_DIR"]) != owned
-            or Path(env["HUHU_QA_PRODUCT_DIR"]) != product
-            or Path(env["HUHU_QA_SCRATCH_DIR"]) != scratch
-            or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
-            or Path(env["npm_config_store_dir"]) != store_base
-        ):
-            return False
-        stage = env["HUHU_QA_STAGE"]
-        b = B13_PRODUCT
-        store = "--store-dir=" + str(store_base)
-        stop = owned / (stage + ".stop")
-        supervisor = owned / (stage + "-supervisor.json")
-        case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
-        reporter_file = qa / ".github/scripts/workbench-b13-report.mjs"
-        stages = {
-            "create-product": ("", b, qa, ["git", "worktree", "add", "--detach", str(product), b]),
-            "pnpm-version": (b, b, product, ["pnpm", "--version"]),
-            "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
-            "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
-            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
-            "product-build": (b, b, product, ["pnpm", "build"]),
-            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
-        }
-        unit_file = B13_UNIT_FILES.get(stage)
-        browser_spec = B13_BROWSER_SPECS.get(stage)
-        browsers = owned / "browsers"
-        if Path(env["PLAYWRIGHT_BROWSERS_PATH"]) != browsers or browsers.is_symlink() or browsers.resolve() != browsers:
-            return False
-        if unit_file:
-            output = owned / (stage + ".json")
-            receipt = owned / (stage + "-vitest-receipt.json")
-            if (
-                env["HUHU_QA_CASE_STAGE"] != stage
-                or env["HUHU_QA_CASE_SHA"] != b
-                or env["HUHU_QA_CASE_FILE"] != unit_file
-                or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
-                or not reporter_file.is_file() or reporter_file.is_symlink()
-                or reporter_file.resolve() != reporter_file
-                or not (product / unit_file).is_file()
-                or (product / unit_file).resolve() != product / unit_file
-                or any(p.exists() or p.is_symlink() for p in (output, receipt))
-                or len({output, receipt, supervisor, stop}) != 4
-            ):
-                return False
-            stages[stage] = (b, b, product, [
-                "pnpm", "exec", "vitest", "run", unit_file,
-                "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
-                "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
-            ])
-        elif any(key in env for key in case_keys):
-            return False
-        if browser_spec:
-            output=owned / (stage + ".json")
-            test_path=product / browser_spec.rsplit(":",1)[0]
-            if (
-                Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]) != output
-                or output.exists() or output.is_symlink()
-                or not test_path.is_file() or test_path.resolve()!=test_path
-                or len({output,stop,supervisor})!=3
-            ):
-                return False
-            stages[stage]=(b,b,product,["dbus-run-session","--","xvfb-run","-a","pnpm","e2e",
-                                      browser_spec,"--workers=1","--reporter=list,json"])
-        elif "PLAYWRIGHT_JSON_OUTPUT_FILE" in env:
-            return False
-        if stage not in stages:
-            return False
-        before, after, expected_cwd, expected_argv = stages[stage]
-        if (
-            env["HUHU_QA_STAGE_BEFORE"] != before
-            or env["HUHU_QA_STAGE_AFTER"] != after
-            or Path(cwd) != expected_cwd
-            or argv != expected_argv
-            or (stage == "create-product" and (product.exists() or product.is_symlink()))
-            or (stage != "create-product" and
-                (not product.is_dir() or product.is_symlink() or product.resolve() != product))
-            or Path(env["HUHU_QA_STOP_FILE"]) != stop
-            or Path(env["HUHU_QA_SUPERVISOR_FILE"]) != supervisor
-            or any(p.exists() or p.is_symlink() for p in (stop, supervisor))
-        ):
-            return False
-        return True
-    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
-        return False
-
-
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-b13-native-r2-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a15-font-new-native-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    argv = sys.argv[1:]
-    if not command_allowed(argv, os.environ, Path.cwd()):
-        print("exact owned stage rejected", file=sys.stderr, flush=True)
-        raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
     supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
@@ -264,6 +143,75 @@ def main():
             time.sleep(.10)
         return False
 
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    revisions = {"5a0b0553174256b9e4ad5cc14651055f167f0091"}
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    expected_files = {
+        "packages/ui/test/theme.test.ts", "packages/workbench/test/appearance-density.test.tsx", "plugins/homecli/test/terminal-font.test.ts",
+    }
+    safe_test = False
+    reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
+                                   ".github/scripts/workbench-a15-report.mjs")
+    if (
+        len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
+        and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
+        and argv[10].startswith("--outputFile.json=")
+    ):
+        output = Path(argv[10].split("=", 1)[1])
+        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
+        report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
+        stage = os.environ["HUHU_QA_CASE_STAGE"]
+        safe_test = (
+            output == report_dir / (stage + ".json")
+            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
+            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
+            and len({output, vitest_receipt, supervisor_receipt}) == 3
+            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
+            and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
+            and os.environ["HUHU_QA_CASE_SHA"] in revisions
+            and not output.exists() and not output.is_symlink()
+            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
+        )
+    specs = {
+        "mono-glyph": "tests/e2e/workflows/a15-mono-glyphs.spec.ts:208",
+        "mono-ssh": "tests/e2e/workflows/a15-mono-glyphs.spec.ts:292",
+        "controls": "tests/e2e/workflows/a15-theme-controls.spec.ts:7",
+        "host-layout": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:153",
+        "host-materials": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:382",
+    }
+    safe_browser = False
+    for key, spec in specs.items():
+        form = (["dbus-run-session", "--", "xvfb-run", "-a"] if key != "controls" else []) + ["pnpm","e2e",spec,"--workers=1","--reporter=list,json"]
+        root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+        stages = ["browser-" + key]
+        for stage in stages:
+            output = root / (stage + ".json")
+            if argv == form and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE") == str(output) and not output.exists() and not output.is_symlink() and supervisor_receipt == root / (stage + "-supervisor.json"):
+                safe_browser = True
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    palette_out = report_root / "palette-private.json"
+    palette_driver = qa / ".github/scripts/workbench-a15-disabled-palette.mjs"
+    safe_palette = (argv == ["node",str(palette_driver),"--diagnose",str(palette_out)] and
+                    supervisor_receipt == report_root / "real-palette-matrix-supervisor.json" and
+                    not palette_out.exists() and not palette_out.is_symlink() and palette_driver.resolve() == palette_driver and palette_driver.is_file())
+    run_name = "huhu-a15-mono-new-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed", 125, True)
+    create_product = (Path.cwd()==qa and argv == ["git","worktree","add","--detach",product,"5a0b0553174256b9e4ad5cc14651055f167f0091"]
+                      and supervisor_receipt==report_root/"create-product-supervisor.json" and not Path(product).exists())
+    safe = (create_product
+        or (Path.cwd() == Path(product) and (
+            argv in (["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","exec","vitest","--version"],["pnpm","gen:themes"],["pnpm","build"],["pnpm","exec","playwright","install","chromium"])
+            or safe_test or safe_browser or safe_palette
+        ))
+    )
+    if not safe:
+        finish("setup-failed", 125, True)
     child_env = os.environ.copy()
     if argv == ["pnpm", "build"]:
         # Source-owned build-info normally prefers the workflow SHA. Let it independently
