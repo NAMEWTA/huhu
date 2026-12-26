@@ -477,3 +477,46 @@ test("右侧面板切换只淡化工具区域，终端保留原输入 DOM 和选
   expect(terminal.value).toBe("输入保留");
   expect([terminal.selectionStart, terminal.selectionEnd]).toEqual([1, 3]);
 });
+
+test("停靠后同一 SSH 面板离开模态层，保持原文件控件、焦点和终端，缩窄后可再次打开", async () => {
+  let measure: (() => void) | undefined;
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly callback: () => void) {}
+      observe(node: Element) {
+        if (node.classList.contains("ssh-connection-workspace")) measure = this.callback;
+      }
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  const { drawer, toggle } = await openNarrowDrawer();
+  const terminal = container.querySelector("[data-testid=terminal-test-input]");
+  const panel = drawer.querySelector<HTMLElement>("aside[aria-label='SSH 面板']")!;
+  const files = panel.querySelector<HTMLElement>("[data-testid=attached-files]")!;
+  files.tabIndex = 0;
+  files.focus();
+  expect(document.activeElement).toBe(files);
+  async function resize(width: number) {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    expect(measure).toBeDefined();
+    await act(async () => {
+      measure!();
+    });
+  }
+  await resize(1500);
+  expect(panel.closest("dialog, [inert], [hidden], [aria-hidden=true]")).toBeNull();
+  expect(container.querySelector(".ssh-panel-dock aside")).toBe(panel);
+  expect(document.activeElement).toBe(files);
+  expect(container.querySelector("dialog[open]")).toBeNull();
+  await resize(390);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  const modal = container.querySelector<HTMLDialogElement>("dialog[data-variant=panel][open]")!;
+  expect(modal.querySelector("[data-testid=attached-files]")).toBe(files);
+  expect(container.querySelector("[data-testid=terminal-test-input]")).toBe(terminal);
+  await act(async () => void modal.dispatchEvent(new Event("cancel", { cancelable: true })));
+  expect(document.activeElement).toBe(toggle);
+  expect(call).not.toHaveBeenCalled();
+});
