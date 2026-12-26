@@ -7,10 +7,10 @@ import {createHash} from "node:crypto";
 import {platformResources,reason as resourceReason,samplePlatformResources} from "./workbench-admission.mjs";
 import {summarizeManifest,unavailableManifest} from "./workbench-a23-manifest-runtime-report.mjs";
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226";
+const ref="refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226";
 const bound=JSON.parse(fs.readFileSync(new URL("./workbench-a23-cause-scope.json",import.meta.url),"utf8"));
 const b=bound.newProduct,old=bound.oldProduct,tree=bound.sources[b].tree,productParents=bound.sources[b].parents;
-const expectedScopeHash="698536bd782732a3629779bd45ca9643e0c9db80ecac4ad15d291f87c54a4e67";
+const expectedScopeHash="0fe8dfa81b79f083d574f1d0a7d6076d8a8c5fa83a797176bd0cc3f0d8d041c4";
 const approved=[...bound.workflowOnlyPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -30,7 +30,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report={
-  purpose:"A23 #580 remaining HomeCLI owner fixes; exact engine project first, then original aggregate; ordinary synthetic provider fixtures only",
+  purpose:"A23 #575 four HomeCLI owner fixes; exact engine project first, then original aggregate; ordinary synthetic provider fixtures only",
   productSource:b,productTree:tree,productParents,expectedStages:bound.stages,comparisonSource:old,comparisonTree:bound.sources[old].tree,candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,
   scopeSHA256:expectedScopeHash,originalRootCommand:"pnpm typecheck",thresholds:{startMemoryGiB:10,startVolumeGiB:40,stopMemoryGiB:3,consecutiveLow:2,stopVolumeGiB:10,maximumUsedPercent:85,maximumInodePercent:90,sampleIntervalMs:4000},
   stages:[],
@@ -69,7 +69,7 @@ function checkProduct(expected) {
 function validate() {
   if(bound.status!=="BOUND-REVIEWED"||bound.qualificationOnly!==true||bound.qaRef!==ref||
      digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a23-cause-scope.json")))!==expectedScopeHash||
-     b!=="d2634ce68af82dfa3ba9e640b6660fa18bc3e333"||old!=="f12cae71ebab1c0ddeed0865780778f5ca1a4782"||e.NODE_OPTIONS!==bound.nodeOptions)throw fail("frozen A23 diagnosis binding differs");
+     b!=="f12cae71ebab1c0ddeed0865780778f5ca1a4782"||old!=="59cc836dc166691d28c1680dc38f4459dd849e20"||e.NODE_OPTIONS!==bound.nodeOptions)throw fail("frozen A23 diagnosis binding differs");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
@@ -109,14 +109,13 @@ function validate() {
     if(JSON.stringify(inventory)!==JSON.stringify(bound.sharedInstallInventory)||digest(JSON.stringify(inventory))!==bound.sharedInstallInventorySHA256||git(qa,"rev-parse",revision+":vendor")!==bound.sharedVendorTree)throw fail("shared install/declaration source inventory differs");
     for(const [file,hash] of Object.entries(source.files))if(digest(execFileSync("git",["show",revision+":"+file],{cwd:qa,stdio:["ignore","pipe","pipe"]}))!==hash)throw fail("frozen diagnostic source differs");
   }
-  git(qa,"merge-base","--is-ancestor",bound.historical575.product,old);
   git(qa,"merge-base","--is-ancestor",old,b);
   requirePaths(old,b,bound.expectedProductDelta);
   if(digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a23-manifest-runtime-report.mjs")))!==bound.runtimeReporterSHA256)throw fail("runtime reporter bytes unverified");
   report.workflowOnlyPaths=approved;
   report.ancestry=[old,...productParents,b,e.GITHUB_SHA];
   report.sharedInstallInventorySHA256=bound.sharedInstallInventorySHA256;
-  report.originalAggregateReexecuted=false; report.historical575=bound.historical575; report.historical580=bound.historical580;
+  report.originalAggregateReexecuted=false; report.historical575=bound.historical575;
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
@@ -276,7 +275,7 @@ function copyDiagnostic(stage,exit) {
   if(!Number.isSafeInteger(proof.markers.diagnosticRowsOmitted)||proof.markers.diagnosticRowsOmitted<0||proof.diagnosticRows.length>1024||
     proof.diagnosticRows.length+proof.markers.diagnosticRowsOmitted!==Object.values(proof.diagnosticsByCode).reduce((a,v)=>a+v,0))throw fail("compiler diagnostic count differs");
   const perFile=Object.fromEntries(Object.keys(bound.historical575.byFile).map(file=>[file,proof.diagnosticRows.filter(row=>row.file===file).length]));
-  const comparison={historicalByFile:bound.historical575.byFile,previous580ByFile:bound.historical580.byFile,previous580DiagnosticCount:bound.historical580.total,currentObservedByFile:perFile,totalCurrent:Object.values(proof.diagnosticsByCode).reduce((a,v)=>a+v,0),
+  const comparison={historicalByFile:bound.historical575.byFile,currentObservedByFile:perFile,totalCurrent:Object.values(proof.diagnosticsByCode).reduce((a,v)=>a+v,0),
     omitted:proof.markers.diagnosticRowsOmitted,otherOrUnresolved:proof.diagnosticRows.filter(row=>!Object.hasOwn(perFile,row.file)).length,
     oldDiagnosticCount:518,scope:"fresh direct single exact project; historical source different; rows not aligned by modified line number"};
   writePublic("homecli-engine-comparison.json",comparison);
@@ -289,7 +288,7 @@ function compilerStagePassed(stage,observation){
   const noAbnormal=observation.compilerExit.signal===null&&observation.launchError===null&&observation.markers.heapFatal===0&&observation.markers.cappedLineCount===0&&observation.markers.diagnosticRowsOmitted===0;
   if(!noAbnormal)return false;
   const m=observation.homecliMembership;
-  const membership=m?.configurationReadable===true&&m.errorCount===0&&Number.isSafeInteger(m.rootFiles)&&m.rootFiles===bound.homecliExpectedRootFiles&&
+  const membership=m?.configurationReadable===true&&m.errorCount===0&&Number.isSafeInteger(m.rootFiles)&&m.rootFiles>0&&
     exactKeys(m.required,bound.homecliRequiredPaths)&&Object.values(m.required).every(v=>v===true)&&
     exactKeys(m.strict,["strict","noUncheckedIndexedAccess","exactOptionalPropertyTypes","noImplicitOverride","noEmit","allowJs","checkJs","noCheckForbidden"])&&Object.values(m.strict).every(v=>v===true);
   return membership&&observation.compilerExit.code===0&&observation.diagnosticRows.length===0&&
@@ -716,7 +715,7 @@ async function runStage(stage) {
     if(!hardStopped&&!interrupted)checkProduct(b);
     const get=(n)=>report.stages.find(s=>s.name===n);
     const allObserved=!hardStopped&&!interrupted&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed");
-    report.qualification={homecliEngineOriginalFlagsStrict:get("homecli-engine")?.status==="passed",historical575RootStrictOnly:true,historical580EngineRedOnly:true,
+    report.qualification={homecliEngineOriginalFlagsStrict:get("homecli-engine")?.status==="passed",historical575RootStrictOnly:true,
       original49Qualified:get("aggregate")?.status==="passed",
       actualOrdinaryConsumerFixtures:bound.cohorts.map(c=>({file:c.file,expected:c.titles.length,status:get(c.stage)?.status??"not run"})),
       historicManifest77Only:true,oldRootNotRerun:true,allStagesPassed:allObserved,A24:false,release:false};

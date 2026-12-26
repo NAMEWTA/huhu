@@ -11,8 +11,8 @@ concurrency:
 
 jobs:
   a23-manifest-contract:
-    name: "A23 exact #580 HomeCLI engine correction and unchanged full typecheck"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
+    name: "A23 exact #575 HomeCLI engine correction and unchanged full typecheck"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -27,11 +27,11 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum -c <<'QA_SHA256'
-          6cbe7c409e75d8f104af96c87d7fade69cfec74b5b6a0270110db2576db7205d  .github/scripts/workbench-owned-command.py
+          81709f9987e57b2ef9f17b39874c8e8b725be5e14bca57a43294f7f8630fa2de  .github/scripts/workbench-owned-command.py
           e3e2c7c6686a51da441bfbf8749844804369e98631cf7efa4e90b2c2f4592d03  .github/scripts/workbench-admission.mjs
-          2d33e29163d22a1a420b8518abbc74c214ee57839674a4aa93ebc1e83d6aa2ae  .github/scripts/workbench-a23-cause-controller.mjs
+          5bd680f3ccb825d7711d843138421fdb19c15ae74583a119bc3c86c0b2f7a194  .github/scripts/workbench-a23-cause-controller.mjs
           b9de59fc044898fc3dfe902e7d65b1ea8301ef31ab06e5c47311fa0c33c92504  .github/scripts/workbench-a23-cause-graph.mjs
-          698536bd782732a3629779bd45ca9643e0c9db80ecac4ad15d291f87c54a4e67  .github/scripts/workbench-a23-cause-scope.json
+          0fe8dfa81b79f083d574f1d0a7d6076d8a8c5fa83a797176bd0cc3f0d8d041c4  .github/scripts/workbench-a23-cause-scope.json
           8d605afb52c5738292308eb082f4c5ca9ab36137a1efe83ea6649d0a27995705  .github/scripts/workbench-a23-manifest-runtime-report.mjs
           9ddee503db89b9bf0fcf1f40e401f7a8b7b6a313b65ad1b5259156fa9208fa3d  .github/scripts/workbench-a23-aggregate-parser-controls.mjs
           faefe52f6961c748e72dc31944badd0c4b65155546b28675bf43e7ddeb284fbe  .github/scripts/workbench-a23-suite-inventory-controls.mjs
@@ -57,13 +57,13 @@ jobs:
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a23-homecli-d263-aggregate-r2-${{ github.sha }}-ubuntu-22.04
+          name: a23-homecli-engine-aggregate-${{ github.sha }}-ubuntu-22.04
           path: ${{ runner.temp }}/ac23-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -214,7 +214,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

@@ -61,7 +61,7 @@ def command_spec(stage, scope, product, qa, report_root, store):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-homecli-d263-aggregate-r2-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -218,7 +218,7 @@ def main():
     scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "698536bd782732a3629779bd45ca9643e0c9db80ecac4ad15d291f87c54a4e67":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "0fe8dfa81b79f083d574f1d0a7d6076d8a8c5fa83a797176bd0cc3f0d8d041c4":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
