@@ -1,20 +1,25 @@
 // 子进程只接受父测试传来的合成 Vault；在真实边界停住，等待外部终止。
 import { assertSyntheticCrashRoot, holdCrashBoundary } from "../../../../tests/fixtures/owned-crash.ts";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Vault, VaultIndex } from "../../src/index.ts";
 
-const [root, phase] = process.argv.slice(2);
-if (!root || (phase !== "before" && phase !== "after")) throw new Error("invalid synthetic crash fixture arguments");
+const [root, mode, phase] = process.argv.slice(2);
+if (!root || (mode !== "initial" && mode !== "update") || (phase !== "before" && phase !== "after"))
+  throw new Error("invalid synthetic crash fixture arguments");
 assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const index = new VaultIndex(vault.root, vault.files);
-if (!(await index.build()) || index.searchIncomplete || index.searchCacheFailure)
-  throw new Error("original corpus was not ready");
-// Ordinary edits are durable before the derived-cache transaction is interrupted.
-writeFileSync(path.join(root, "a.md"), "editedcrash ordinary text\n", { flush: true });
-writeFileSync(path.join(root, "c.md"), "addedcrash ordinary text\n", { flush: true });
+if (mode === "update") {
+  if (!(await index.build()) || index.searchIncomplete || index.searchCacheFailure)
+    throw new Error("original corpus was not ready");
+  // Ordinary edits are durable before the derived-cache transaction is interrupted.
+  writeFileSync(path.join(root, "a.md"), "editedcrash ordinary text\n", { flush: true });
+  writeFileSync(path.join(root, "c.md"), "addedcrash ordinary text\n", { flush: true });
+} else if (existsSync(path.join(root, ".huhu/cache/search.sqlite"))) {
+  throw new Error("first build must begin without a corpus");
+}
 const original = DatabaseSync.prototype.exec;
 /**
  * @this {DatabaseSync}
@@ -26,34 +31,35 @@ DatabaseSync.prototype.exec = function (sql) {
     this.isTransaction &&
     this.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name='corpus'").get()
   ) {
-    const find = this.prepare("SELECT terms FROM corpus WHERE path=?");
-    const aTerms = find.get("a.md")?.terms;
-    const cTerms = find.get("c.md")?.terms;
-    if (typeof aTerms !== "string" || typeof cTerms !== "string")
-      throw new Error("did not reach actual corpus transaction containing both ordinary paths");
-    /** @type {unknown} */
-    const a = JSON.parse(aTerms);
-    /** @type {unknown} */
-    const c = JSON.parse(cTerms);
-    if (
-      !Array.isArray(a) ||
-      !Array.isArray(c) ||
-      typeof a[1] !== "string" ||
-      typeof c[1] !== "string" ||
-      !a[1].includes("editedcrash") ||
-      !c[1].includes("addedcrash")
-    )
-      throw new Error("did not reach actual corpus transaction containing both ordinary paths");
+    const rows = this.prepare("SELECT path, terms FROM corpus ORDER BY path").all();
+    const markers = new Map([
+      ["a.md", "editedcrash"],
+      ["b.md", "keepcrash"],
+      ["c.md", "addedcrash"],
+    ]);
+    if (rows.length !== markers.size) throw new Error("unexpected corpus size at selected commit");
+    for (const row of rows) {
+      const marker = typeof row.path === "string" && markers.get(row.path);
+      if (!marker || typeof row.terms !== "string") throw new Error("missing corpus row at selected commit");
+      /** @type {unknown} */
+      const terms = JSON.parse(row.terms);
+      if (!Array.isArray(terms) || typeof terms[1] !== "string" || !terms[1].includes(marker))
+        throw new Error("selected transaction did not contain the expected source text");
+    }
     if (phase === "after") {
       original.call(this, sql);
       if (this.isTransaction) throw new Error("actual corpus commit did not settle");
     }
-    holdCrashBoundary(root, `corpus-${phase}-actual-rows`);
+    holdCrashBoundary(root, `corpus-${mode}-${phase}-actual-rows`);
   }
   return original.call(this, sql);
 };
-index.applyChanges([
-  { path: "a.md", change: "modified" },
-  { path: "c.md", change: "created" },
-]);
+if (mode === "initial") {
+  await index.build();
+} else {
+  index.applyChanges([
+    { path: "a.md", change: "modified" },
+    { path: "c.md", change: "created" },
+  ]);
+}
 throw new Error("the actual commit interruption did not execute");
