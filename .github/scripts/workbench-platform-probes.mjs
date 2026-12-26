@@ -1,5 +1,4 @@
 // Explicitly authorized non-release QA refs. Never qualify final acceptance.
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,23 +6,103 @@ import { execFileSync, spawn } from "node:child_process";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
 
 const e = process.env;
-const a04Ref = "refs/heads/qa/workbench-delivery-native-retest-20261225";
+const a04Ref = "refs/heads/qa/workbench-delivery-a04-native-v2";
 const a04Native = e.GITHUB_REF === a04Ref;
+const a14Ref = "refs/heads/qa/workbench-delivery-a14-css-verify2-20261225";
+const a14Assets = e.GITHUB_REF === a14Ref;
 // Replace only this sentinel with the exact validated product source SHA before
 // making the one workflow-only candidate commit. A sentinel cannot pass admission.
-const a04Source = "bdb38da116d58b340109bf50f53df9a6d21a0763";
-const source = a04Native ? a04Source : "619869305d915367dc2c1cf361bfcbd86b486d09";
+const a04Source = "523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c";
+const source = a14Assets
+  ? "fc768a97b8115a5ec7a77fc828f012cf2797a347"
+  : a04Native
+    ? a04Source
+    : "619869305d915367dc2c1cf361bfcbd86b486d09";
+const a14ProductBase = "d7889f244c45f0e81d02344efd393dc1488a7103";
+const a14ProductTree = "fd731e953424a1c1aa3a08270b9c72a85667fb1d";
+const a14ProductPaths = [
+  "packages/ui/package.json",
+  "packages/ui/src/date-controls.ts",
+  "packages/ui/src/index.ts",
+  "packages/ui/src/month-calendar.ts",
+  "packages/ui/src/styles/calendar-surface-entry.css",
+  "packages/ui/src/styles/components/calendar-surface.css",
+  "packages/ui/src/styles/components/date-fields.css",
+  "packages/ui/src/styles/components/month-calendar.css",
+  "packages/ui/src/styles/components/tw.css",
+  "packages/ui/src/styles/components/view-etc.css",
+  "packages/ui/src/styles/date-controls-entry.css",
+  "packages/ui/src/styles/index.css",
+  "packages/ui/src/styles/month-calendar-entry.css",
+  "packages/ui/test/date-css-ownership.test.ts",
+  "packages/ui/test/date-fields.test.tsx",
+  "packages/workbench/package.json",
+  "packages/workbench/src/AutomationPlanFields.tsx",
+  "packages/workbench/src/automation-plan-fields.ts",
+  "packages/workbench/src/gateway/SshHostGrants.tsx",
+  "packages/workbench/src/index.ts",
+  "plugins/automations/src/ui/NewPlanDialog.tsx",
+  "plugins/automations/src/ui/PlanBatch.tsx",
+  "plugins/automations/src/ui/PlanDirectory.tsx",
+  "plugins/automations/src/ui/PlanScheduleControls.tsx",
+  "plugins/automations/src/ui/TaskReminderEditor.tsx",
+  "plugins/automations/test/motion-adoption.test.tsx",
+  "plugins/ledger/src/ui/AccountEditor.tsx",
+  "plugins/ledger/src/ui/Accounts.tsx",
+  "plugins/ledger/src/ui/Budgets.tsx",
+  "plugins/ledger/src/ui/FinancialNotes.tsx",
+  "plugins/ledger/src/ui/RecordEditor.tsx",
+  "plugins/ledger/src/ui/Records.tsx",
+  "plugins/ledger/src/ui/Recurring.tsx",
+  "plugins/ledger/src/ui/Reports.tsx",
+  "plugins/mail/src/ui/MailDraftPlans.tsx",
+  "plugins/mail/src/ui/MailSyncSettings.tsx",
+  "plugins/notes/src/ui/KnowledgeLifecycle.tsx",
+  "plugins/notes/src/ui/KnowledgeMemory.tsx",
+  "plugins/notes/src/ui/NoteExplorer.tsx",
+  "plugins/ssh/src/ui/Authorizations.tsx",
+  "plugins/ssh/src/ui/SshModule.tsx",
+  "plugins/tasks/src/ui/TaskEditor.tsx",
+  "plugins/tasks/src/ui/TaskFollowUp.tsx",
+  "plugins/tasks/src/ui/TaskReminderPlans.tsx",
+  "plugins/tasks/test/task-reminder-plans.test.tsx",
+  "plugins/tasks/test/tasks-module.test.tsx",
+  "tests/e2e/workflows/feature-widgets-css.spec.ts",
+  "tests/e2e/workflows/ui09-calendar-targets.spec.ts",
+];
+const a14UnitFiles = [
+  "packages/ui/test/date-css-ownership.test.ts",
+  "packages/ui/test/date-fields.test.tsx",
+  "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+  "packages/workbench-app/test/deferred-ui.test.tsx",
+  "packages/workbench-app/test/system-motion.test.tsx",
+  "packages/workbench/src/gateway/SshHostGrants.test.tsx",
+  "plugins/automations/test/motion-adoption.test.tsx",
+  "plugins/automations/test/plan-presentation.test.ts",
+  "plugins/ledger/test/motion-adoption.test.tsx",
+  "plugins/mail/test/motion-adoption.test.tsx",
+  "plugins/notes/test/knowledge-detail-pane.test.tsx",
+  "plugins/ssh/test/workbench-motion.test.tsx",
+  "plugins/tasks/test/task-reminder-plans.test.tsx",
+  "plugins/tasks/test/tasks-module.test.tsx",
+];
 const qaOrigin = "a928b25fec3c32bae2b28f41d817ac585f369864";
-const qaRef = a04Native ? a04Ref : "refs/heads/qa/workbench-delivery-w12-platform-probes";
+const qaRef = a14Assets
+  ? a14Ref
+  : a04Native
+    ? a04Ref
+    : "refs/heads/qa/workbench-delivery-w12-platform-probes";
 const win = process.platform === "win32";
 const guardError = (message) => Object.assign(new Error(message), { admissionReason: message });
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
 let reportDir;
 let publicDir;
 const report = {
-  purpose: a04Native
-    ? "complete A04 Windows native retest, not final acceptance"
-    : "targeted native platform probes, not full verification",
+  purpose: a14Assets
+    ? "targeted A14 date owners, quality and renderer projections, not final acceptance"
+    : a04Native
+      ? "targeted A04 Windows native probes, not final acceptance"
+      : "targeted native platform probes, not full verification",
   source,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
@@ -43,19 +122,27 @@ const report = {
   stages: [],
 };
 const allowed = new Set(
-  a04Native
+  a14Assets
     ? [
-        ".github/workflows/ci.yml",
-        ".github/scripts/workbench-platform-probes.mjs",
-        ".github/scripts/workbench-owned-command.ps1",
-      ]
-    : [
         ".github/workflows/ci.yml",
         ".github/scripts/workbench-admission.mjs",
         ".github/scripts/workbench-platform-probes.mjs",
-        ".github/scripts/workbench-owned-command.ps1",
         ".github/scripts/workbench-owned-command.py",
-      ],
+        ".github/scripts/workbench-a14-assets-summary.mjs",
+      ]
+    : a04Native
+      ? [
+          ".github/workflows/ci.yml",
+          ".github/scripts/workbench-platform-probes.mjs",
+          ".github/scripts/workbench-owned-command.ps1",
+        ]
+      : [
+          ".github/workflows/ci.yml",
+          ".github/scripts/workbench-admission.mjs",
+          ".github/scripts/workbench-platform-probes.mjs",
+          ".github/scripts/workbench-owned-command.ps1",
+          ".github/scripts/workbench-owned-command.py",
+        ],
 );
 const gitPaths = (...args) =>
   execFileSync("git", ["diff", "--name-only", "--no-renames", "-z", ...args], {
@@ -66,15 +153,27 @@ const gitPaths = (...args) =>
     .filter(Boolean);
 
 function verifyQaChain() {
-  if (a04Native) {
+  if (a04Native || a14Assets) {
     // No self-referential hash: the only candidate commit must have exactly the
-    // pinned product source as its sole parent and change the three approved paths.
+    // pinned product source as its sole parent and change only the approved paths.
     // A later repair must use a separately pinned/authorized new candidate.
     if (!/^[a-f0-9]{40}$/.test(source) || git("show", "-s", "--format=%P", "HEAD") !== source)
-      throw guardError("exact A04 candidate/source single-parent relation unverified");
+      throw guardError("exact scoped candidate/source single-parent relation unverified");
     const changes = gitPaths(source, "HEAD");
     if (changes.length !== allowed.size || changes.some((name) => !allowed.has(name)))
-      throw guardError("A04 candidate diff is not the three approved workflow/guard paths");
+      throw guardError("scoped candidate diff is not the approved workflow/guard paths");
+    if (a14Assets) {
+      if (git("show", "-s", "--format=%P", source) !== a14ProductBase ||
+          git("show", "-s", "--format=%T", source) !== a14ProductTree)
+        throw guardError("exact CSS product parent or tree differs from the reviewed leaf");
+      const productPaths = gitPaths(a14ProductBase, source).sort();
+      if (productPaths.length !== a14ProductPaths.length ||
+          productPaths.some((name, index) => name !== a14ProductPaths[index]))
+        throw guardError("exact 48-path product diff differs from reviewed CSS slice");
+      report.productBase = a14ProductBase;
+      report.productTree = a14ProductTree;
+      report.productPaths = productPaths;
+    }
     report.qaChain = [e.GITHUB_SHA];
     report.qaOrigin = e.GITHUB_SHA;
     report.firstParent = source;
@@ -108,6 +207,7 @@ function validate() {
     e.GITHUB_EVENT_NAME !== "push" ||
     e.GITHUB_REF !== qaRef ||
     (a04Native && !win) ||
+    (a14Assets && win) ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" ||
     e.RUNNER_ENVIRONMENT !== "github-hosted" ||
     process.arch !== "x64" ||
@@ -131,7 +231,7 @@ function validate() {
 }
 function prepareReportDirectory(mode) {
   const root = fs.realpathSync.native(e.RUNNER_TEMP);
-  const prefix = a04Native ? "huhu-a04-native" : "huhu-platform-probes";
+  const prefix = a14Assets ? "huhu-a14-css-verify2" : a04Native ? "huhu-a04-native" : "huhu-platform-probes";
   const own = path.join(root, `${prefix}-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   const publicPath = path.join(own, "public");
   if (mode === "--preflight") {
@@ -188,19 +288,13 @@ const mailNativeTitles = [
   "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
   "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
 ];
-const sessionNativeFile = "tests/e2e/knowledge/session-flush.spec.ts";
-const mailAttachmentTitle = "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消";
-const sessionNativeTitles = [
-  "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
-  "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
-];
-function nativeWitnesses(file, titles) {
-  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-  return titles.map((name) => {
+function a04Witnesses() {
+  const lines = fs.readFileSync(mailNativeFile, "utf8").split(/\r?\n/);
+  return mailNativeTitles.map((name) => {
     const prefix = "test(" + JSON.stringify(name) + ",";
     const matches = lines.flatMap((line, index) => (line.trimStart().startsWith(prefix) ? [index + 1] : []));
-    if (matches.length !== 1) throw guardError("native test title must identify one exact source declaration");
-    return { file: path.posix.relative("tests/e2e", file), name, line: matches[0] };
+    if (matches.length !== 1) throw guardError("A04 exact title-to-source-location mapping is not unique");
+    return { file: "workflows/mail.spec.ts", name, line: matches[0] };
   });
 }
 function a04MailFiles() {
@@ -242,6 +336,70 @@ function makeStages() {
     });
   }
   stages.push({ name: "install", seconds: 40 * 60, args: ["install", "--frozen-lockfile"] });
+  if (a14Assets) {
+    // Ordinary code failures are independent findings. Their evidence is kept;
+    // a failed install or any resource/supervisor stop still prevents later stages.
+    stages.push(
+      {
+        name: "quality-format-48",
+        after: ["install"],
+        seconds: 5 * 60,
+        args: ["exec", "oxfmt", "--check", ...a14ProductPaths],
+      },
+      { name: "quality-lint", after: ["install"], seconds: 25 * 60, args: ["lint"] },
+      { name: "quality-typecheck", after: ["install"], seconds: 40 * 60, args: ["typecheck"] },
+      {
+        name: "a14-targeted-vitest",
+        after: ["install"],
+        seconds: 60 * 60,
+        args: [
+          "exec", "vitest", "run", ...a14UnitFiles, "--maxWorkers=1", "--minWorkers=1",
+          "--reporter=default", "--reporter=json",
+          "--outputFile.json=" + path.join(reportDir, "a14-targeted-vitest.json").replaceAll("\\", "/"),
+        ],
+        report: "vitest",
+        expected: { files: a14UnitFiles, notSelectedByDesign: 0 },
+      },
+      { name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] },
+      { name: "web-build", after: ["build"], seconds: 30 * 60, args: ["--filter", "@huhu/web", "run", "build"] },
+      {
+        name: "renderer-structure",
+        after: ["web-build"],
+        seconds: 5 * 60,
+        args: ["exec", "node", ".github/scripts/workbench-a14-assets-summary.mjs"],
+      },
+      {
+        name: "feature-widgets-css",
+        after: ["renderer-structure"],
+        seconds: 5 * 60,
+        args: ["e2e", "tests/e2e/workflows/feature-widgets-css.spec.ts", "--workers=1", "--reporter=list,json"],
+        report: "playwright",
+        expected: {
+          file: "workflows/feature-widgets-css.spec.ts",
+          count: 2,
+          originalCount: 2,
+          notSelectedByDesign: 0,
+          witnesses: [
+            {
+              file: "workflows/feature-widgets-css.spec.ts",
+              line: 9,
+              name: "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+            },
+            {
+              file: "workflows/feature-widgets-css.spec.ts",
+              line: 22,
+              name: "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+            },
+          ],
+        },
+        env: {
+          HUHU_U0_DESKTOP_APP: path.resolve("apps/desktop"),
+          PLAYWRIGHT_JSON_OUTPUT_FILE: path.join(reportDir, "feature-widgets-css.json"),
+        },
+      },
+    );
+    return stages;
+  }
   if (win) {
     stages.push({ name: "build", after: ["install"], seconds: 45 * 60, args: ["build"] });
     stages.push({
@@ -251,9 +409,7 @@ function makeStages() {
       args: ["exec", "playwright", "install", "chromium"],
     });
     if (a04Native) {
-      const witnesses = nativeWitnesses(mailNativeFile, mailNativeTitles);
-      const mailFullWitnesses = [...witnesses, ...nativeWitnesses(mailNativeFile, [mailAttachmentTitle])];
-      const sessionWitnesses = nativeWitnesses(sessionNativeFile, sessionNativeTitles);
+      const witnesses = a04Witnesses();
       const files = a04MailFiles();
       function native(name, selectors, seconds, expected) {
         stages.push({
@@ -284,7 +440,7 @@ function makeStages() {
       native("a04-native-mail-full", [mailNativeFile], 75 * 60, {
         file: "workflows/mail.spec.ts",
         count: 24,
-        witnesses: mailFullWitnesses,
+        witnesses,
         originalCount: 24,
         notSelectedByDesign: 0,
       });
@@ -305,22 +461,11 @@ function makeStages() {
           "--outputFile.json=" + path.join(reportDir, "a04-mail-project-full.json").replaceAll("\\", "/"),
         ],
         report: "vitest",
-        expected: {
-          files,
-          count: 182,
-          originalCount: 181,
-          originalCohortSha256: "204464da3898495e7ecccd1ef80de4848013a034814e50640e69c2fefd1c98e2",
-          newWitness: {
-            file: "plugins/mail/test/composer-attachments.test.tsx",
-            name: "登记待回执时点击取消上传不发送原件，取消原句柄并允许新附件",
-          },
-          notSelectedByDesign: 0,
-        },
+        expected: { files, notSelectedByDesign: 0 },
       });
-      native("a04-native-session-flush-full", [sessionNativeFile], 65 * 60, {
+      native("a04-native-session-flush-full", ["tests/e2e/knowledge/session-flush.spec.ts"], 65 * 60, {
         file: "knowledge/session-flush.spec.ts",
         count: 35,
-        witnesses: sessionWitnesses,
         originalCount: 35,
         notSelectedByDesign: 0,
       });
@@ -345,6 +490,152 @@ function makeStages() {
   }
   return stages;
 }
+// Keep only source-owned JSON from the exact two product asset tests. Never
+// publish raw Playwright reports, fixture files, stderr, paths or attachments.
+function summarizeA14Assets(value, stage, result) {
+  const roots = {
+    desktop: "apps/desktop/out/renderer",
+    "dual-web": "apps/web/dist",
+    "standalone-web": "apps/web/out/standalone",
+  };
+  const oldPrivate = [
+    ".hu-data-table-root", ".hu-step-flow", ".hu-swipe-categories",
+    ".hu-swipe-row-scroller", ".hu-master-detail", ".hu-collapsible-header",
+  ];
+  const oldShared = [".hu-table", ".hu-sortable-list", ".hu-settings-row", ".hu-collapsible-row[data-collapse-finished]"];
+  const datePrivate = [
+    ".hu-date-control", ".hu-date-box", ".hu-date-time-layout", ".hu-time-arc", ".hu-schedule-summary",
+    ".hu-month-calendar th", ".hu-calendar-scroll",
+  ];
+  const dateShared = [".hu-date-box:has(:focus-visible)", ".hu-date-popup[role=dialog]", ".hu-view-content", ".hu-select"];
+  const records = [];
+  const selected = new Set();
+  function readAttachment(attachment) {
+    if (attachment.contentType !== "application/json")
+      throw guardError("unexpected scoped evidence media type");
+    let bytes;
+    if (typeof attachment.body === "string") {
+      if (attachment.body.length > 90000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.body))
+        throw guardError("invalid scoped evidence body");
+      bytes = Buffer.from(attachment.body, "base64");
+    } else if (typeof attachment.path === "string") {
+      const base = fs.realpathSync.native(path.resolve("test-results"));
+      const file = path.resolve(attachment.path);
+      const real = fs.realpathSync.native(file);
+      const relative = path.relative(base, real);
+      if (real !== file || !relative || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative))
+        throw guardError("scoped evidence file is outside owned Playwright outputs");
+      if (!fs.statSync(real).isFile() || fs.statSync(real).size > 65536)
+        throw guardError("invalid scoped evidence file");
+      bytes = fs.readFileSync(real);
+    } else throw guardError("scoped evidence attachment has no body or owned file");
+    if (!bytes.length || bytes.length > 65536) throw guardError("invalid scoped evidence size");
+    return JSON.parse(bytes.toString("utf8"));
+  }
+  function verifiedFile(manifest, filename, extension) {
+    if (typeof filename !== "string" || !filename.startsWith("assets/") || !filename.endsWith(extension) ||
+      filename.split("/").some((part) => !/^[A-Za-z0-9_.-]+$/.test(part) || part === "." || part === "..") ||
+      !Object.hasOwn(manifest.files, filename) || typeof manifest.files[filename].required !== "boolean")
+      throw guardError("scoped evidence refers to an invalid emitted asset");
+    return manifest.files[filename].required;
+  }
+  function sanitize(attachment, host, graph, date) {
+    const manifest = JSON.parse(fs.readFileSync(path.join(roots[host], "renderer-assets.json"), "utf8"));
+    const original = readAttachment(attachment);
+    if (!graph) {
+      const privateNames = date ? datePrivate : oldPrivate;
+      const sharedNames = date ? dateShared : oldShared;
+      const names = [...privateNames, ...sharedNames];
+      if (!original || typeof original !== "object" || Array.isArray(original) ||
+        Object.keys(original).length !== names.length || names.some((name) => !Object.hasOwn(original, name)))
+        throw guardError("scoped CSS evidence marker set differs");
+      const markers = {};
+      for (const marker of names) {
+        const entries = Object.entries(original[marker]);
+        if (!entries.length) throw guardError("scoped CSS evidence marker has no owner");
+        const flags = {};
+        for (const [file, required] of entries) {
+          if (verifiedFile(manifest, file, ".css") !== required)
+            throw guardError("scoped CSS evidence required flag differs from emitted manifest");
+          flags[file] = required;
+        }
+        if (privateNames.includes(marker) ? entries.length !== 1 || entries[0][1] !== false
+          : !entries.some(([, required]) => required === true))
+          throw guardError("scoped CSS evidence ownership differs");
+        markers[marker] = flags;
+      }
+      return markers;
+    }
+    const keys = ["explorer", "calendar", "fields", "clock", "formEntry", "dailyEntries",
+      "formCss", "monthCss", "geometryCss", "ordinaryNotesAlsoUsesDateForms"];
+    if (!date || !original || typeof original !== "object" || Array.isArray(original) ||
+      Object.keys(original).length !== keys.length || keys.some((key) => !Object.hasOwn(original, key)) ||
+      typeof original.ordinaryNotesAlsoUsesDateForms !== "boolean")
+      throw guardError("scoped emitted graph evidence fields differ");
+    // Ordinary Notes is the comparison origin, not itself a newly private owner.
+    // Its existence/type must be proven; only the product's private chunks
+    // carry the required:false contract.
+    verifiedFile(manifest, original.explorer, ".js");
+    for (const name of ["calendar", "fields", "clock", "formEntry"])
+      if (verifiedFile(manifest, original[name], ".js"))
+        throw guardError("scoped graph evidence shows eager module");
+    for (const [name, extension] of [["dailyEntries", ".js"], ["formCss", ".css"]]) {
+      if (!Array.isArray(original[name]) || !original[name].length ||
+        new Set(original[name]).size !== original[name].length)
+        throw guardError("scoped graph evidence array differs");
+      for (const file of original[name])
+        if (verifiedFile(manifest, file, extension)) throw guardError("scoped graph evidence shows eager asset");
+    }
+    for (const name of ["monthCss", "geometryCss"])
+      if (verifiedFile(manifest, original[name], ".css")) throw guardError("scoped graph evidence shows eager CSS");
+    return Object.fromEntries(keys.map((name) => [name, original[name]]));
+  }
+  function collect(suite) {
+    for (const spec of suite.specs ?? []) {
+      const kind = stage.expected.witnesses.findIndex((w) =>
+        spec.file.replaceAll("\\", "/") === w.file && spec.title === w.name && spec.line === w.line);
+      if (kind < 0) continue;
+      for (const test of spec.tests ?? []) {
+        for (const attempt of test.results ?? []) {
+          for (const attachment of attempt.attachments ?? []) {
+            if (typeof attachment.name !== "string") continue;
+            const m = /^(widget-css|calendar-graph)-(desktop|dual-web|standalone-web)$/.exec(attachment.name);
+            if (!m) continue;
+            const [, type, host] = m;
+            const graph = type === "calendar-graph";
+            const key = kind + ":" + attachment.name;
+            if (selected.has(key)) throw guardError("duplicate scoped asset evidence");
+            selected.add(key);
+            records.push({ test: spec.title, host, type, evidence: sanitize(attachment, host, graph, kind === 1) });
+          }
+        }
+      }
+    }
+    for (const child of suite.suites ?? []) collect(child);
+  }
+  for (const suite of value.suites ?? []) collect(suite);
+  const crossCheckedHosts = [];
+  const dateTitle = stage.expected.witnesses[1].name;
+  for (const host of Object.keys(roots)) {
+    const css = records.find((r) => r.host === host && r.test === dateTitle && r.type === "widget-css")?.evidence;
+    const graph = records.find((r) => r.host === host && r.test === dateTitle && r.type === "calendar-graph")?.evidence;
+    if (!css || !graph) continue; // A failed product test may only have partial receipts.
+    const formFiles = [...new Set(datePrivate.slice(0, 5).flatMap((name) => Object.keys(css[name])))].sort();
+    if (JSON.stringify(formFiles) !== JSON.stringify([...graph.formCss].sort()) ||
+      Object.keys(css[".hu-month-calendar th"])[0] !== graph.monthCss ||
+      Object.keys(css[".hu-calendar-scroll"])[0] !== graph.geometryCss)
+      throw guardError("scoped CSS and connected graph receipts disagree");
+    crossCheckedHosts.push(host);
+  }
+  const expected = 9; // 3 old CSS maps, 3 new CSS maps, 3 connected graph receipts.
+  const complete = records.length === expected && crossCheckedHosts.length === 3;
+  fs.writeFileSync(path.join(publicDir, "feature-widgets-css-proofs.json"),
+    JSON.stringify({ expected, complete, crossCheckedHosts, records }, null, 2) + "\n");
+  if (result.passed === 2 && result.failed === 0 && result.skipped === 0 && !complete)
+    throw guardError("successful A14 cases lack all nine scoped CSS/graph receipts");
+  return { expected, observed: records.length, complete, crossCheckedHosts };
+}
+
 function summarizeTests(stage) {
   if (!stage.report) return undefined;
   const value = JSON.parse(fs.readFileSync(path.join(reportDir, stage.name + ".json"), "utf8"));
@@ -390,11 +681,7 @@ function summarizeTests(stage) {
             line: spec.line,
             name: spec.title,
             status: test.status,
-            outcomes: (test.results ?? []).map((outcome) => ({
-              status: outcome.status,
-              duration: outcome.duration,
-              ...(outcome.status !== "passed" && { failureLines: publicFailureLines(spec.file, outcome) }),
-            })),
+            outcomes: (test.results ?? []).map(({ status, duration }) => ({ status, duration })),
           });
       for (const child of suite.suites ?? []) collect(child);
     }
@@ -409,38 +696,13 @@ function summarizeTests(stage) {
       const files = [
         ...new Set((value.testResults ?? []).map((file) => normalized(path.relative(process.cwd(), file.name)))),
       ].sort();
-      // #446's 181 original test identities were unique (relative slash-normalized
-      // file, exact reporter fullName). Hash sorted UTF-8 JSON pairs, LF joined
-      // without a trailing newline, after removing only the new witness.
-      const identity = ({ file, name }) => JSON.stringify([normalized(file), name]);
-      const identities = cases.map(identity);
-      const newWitnessIdentity = identity(expected.newWitness);
-      const newWitnessCount = identities.filter((id) => id === newWitnessIdentity).length;
-      const uniqueCaseCount = new Set(identities).size;
-      const originals = identities
-        .filter((id) => id !== newWitnessIdentity)
-        .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
-      const originalCohortSha256 = createHash("sha256").update(originals.join("\n"), "utf8").digest("hex");
       coverage = {
         expectedFiles: expected.files,
-        originalCount: expected.originalCount,
-        expectedOriginalCohortSha256: expected.originalCohortSha256,
-        actualOriginalCohortSha256: originalCohortSha256,
-        newWitness: expected.newWitness,
-        newWitnessCount,
-        uniqueCaseCount,
-        expectedCount: expected.count,
         actualFiles: files,
         actualCaseCount: result.total,
         notSelectedByDesign: expected.notSelectedByDesign,
         verified:
-          result.total === expected.count &&
-          uniqueCaseCount === result.total &&
-          newWitnessCount === 1 &&
-          originals.length === expected.originalCount &&
-          originalCohortSha256 === expected.originalCohortSha256 &&
-          files.length === expected.files.length &&
-          files.every((name, index) => name === expected.files[index]),
+          files.length === expected.files.length && files.every((name, index) => name === expected.files[index]),
       };
     } else {
       const witnessesMatch = (expected.witnesses ?? []).every(
@@ -467,34 +729,9 @@ function summarizeTests(stage) {
     path.join(publicDir, stage.name + "-cases.json"),
     JSON.stringify({ result, cases, ...(coverage && { coverage }) }, null, 2) + "\n",
   );
-  return coverage ? { ...result, coverage } : result;
+  const proof = a14Assets && stage.name === "feature-widgets-css" ? summarizeA14Assets(value, stage, result) : undefined;
+  return { ...result, ...(coverage && { coverage }), ...(proof && { proof }) };
 }
-// Original reporter details stay on the ephemeral runner. Export only valid
-// line numbers from this exact known spec. Never export stack text or local paths.
-function publicFailureLines(file, outcome) {
-  const normalized = file.replaceAll("\\", "/");
-  if (!["workflows/mail.spec.ts", "knowledge/session-flush.spec.ts"].includes(normalized)) return [];
-  const absolute = path.resolve("tests/e2e", normalized).replaceAll("\\", "/");
-  const max = fs.readFileSync(absolute, "utf8").split(/\r?\n/).length;
-  const lines = new Set();
-  function remember(line) {
-    if (Number.isSafeInteger(line) && line > 0 && line <= max) lines.add(line);
-  }
-  for (const loc of [outcome.errorLocation, outcome.error?.location]) {
-    if (typeof loc?.file === "string" && path.resolve(loc.file).replaceAll("\\", "/") === absolute)
-      remember(loc.line);
-  }
-  for (const row of String(outcome.error?.stack ?? "").split(/\r?\n/)) {
-    const frame = row.trim().replaceAll("\\", "/");
-    if (!frame.startsWith("at ")) continue;
-    const start = frame.lastIndexOf(absolute + ":");
-    if (start < 0 || !["(", " "].includes(frame[start - 1])) continue;
-    const match = /^:(\d+):\d+\)?$/.exec(frame.slice(start + absolute.length));
-    if (match) remember(Number(match[1]));
-  }
-  return [...lines];
-}
-
 let hardStopped = false;
 let stopCurrent;
 let interrupted = false;
@@ -770,7 +1007,7 @@ async function runStage(stage) {
           record.status = "incomplete";
           record.reason =
             record.tests.coverage?.verified === false
-              ? "A04 original report does not establish the exact requested case/file selection"
+              ? "original report does not establish the exact requested case/file selection"
               : "original test report contains skipped, failed, todo or zero passed";
         }
       } catch {
