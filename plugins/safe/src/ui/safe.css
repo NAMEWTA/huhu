@@ -50,7 +50,30 @@
     border-radius: 14px;
     margin-block-end: var(--space-4);
   }
-  .safe-content .shell-card-head h2,
+  .safe-lock-icon svg path,
+  .safe-lock-action svg path {
+    transform-box: fill-box;
+    transform-origin: left bottom;
+  }
+  .safe-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .safe-settings-note {
+    margin-block-start: 18px;
+  }
+  .hu-settings-section .safe-inline {
+    flex-wrap: wrap;
+    margin-block-start: 4px;
+  }
+  .safe-audit-head {
+    padding: 16px 20px;
+  }
+  .safe-panel-head h2 {
+    font-weight: 600;
+  }
+  .safe-panel-head h2,
   .safe-auth h2 {
     font-size: var(--fs-heading);
   }
@@ -107,7 +130,7 @@
   .safe-grid[data-view="detail"] > .hu-master-detail > .hu-master-detail-detail > .hu-master-detail-back {
     display: none;
   }
-  .safe-grid .shell-card-head,
+  .safe-grid .safe-panel-head,
   .safe-account-head,
   .safe-panel-actions,
   .safe-identity {
@@ -116,11 +139,11 @@
     flex-wrap: wrap;
     gap: 6px;
   }
-  .safe-grid .shell-card-head,
+  .safe-grid .safe-panel-head,
   .safe-account-head {
     justify-content: space-between;
   }
-  .safe-grid .shell-card-head {
+  .safe-grid .safe-panel-head {
     padding: 10px 14px;
     flex-wrap: nowrap;
   }
@@ -140,7 +163,7 @@
   .safe-entries {
     padding-inline: 7px;
   }
-  .safe-entries .shell-card-head {
+  .safe-entries .safe-panel-head {
     padding-inline: 7px;
   }
   .safe-entries .hu-system-pane-search {
@@ -173,7 +196,7 @@
     padding: 0 clamp(12px, 2cqw, 28px) 18px;
     background: var(--bg);
   }
-  .safe-detail .shell-card-head {
+  .safe-detail .safe-panel-head {
     align-items: flex-start;
     padding: 22px 0;
   }

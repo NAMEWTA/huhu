@@ -51,7 +51,7 @@ function SafeSettingsSession({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   if (st.corrupt || !st.initialized || locked)
     return (
       <div data-testid="safe-settings">
-        <div className="hu-callout shell-system-note">
+        <div className="hu-callout safe-settings-note">
           <Info size={17} aria-hidden />
           <p>
             {st.corrupt
@@ -196,7 +196,7 @@ function LockSettings({
               onChange={(e) => setConfirm(e.target.value)}
             />
           </Field>
-          <div className="row">
+          <div className="safe-inline">
             <Button type="submit" variant="primary" disabled={!valid} loading={saving}>
               修改主密码
             </Button>
@@ -212,7 +212,7 @@ function LockSettings({
           </p>
         ) : null}
       </SettingsGroup>
-      <div className="hu-callout shell-system-note">
+      <div className="hu-callout safe-settings-note">
         <Info size={17} aria-hidden />
         <p>访问记录只记录动作、凭据引用与主体，不记录秘密内容。</p>
       </div>

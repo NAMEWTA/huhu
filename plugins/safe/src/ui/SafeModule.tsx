@@ -7,6 +7,7 @@ import { Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { PersonalWorkspace } from "./PersonalWorkspace.js";
 import { t } from "./i18n.js";
+import { useSafeLockMotion } from "./useSafeLockMotion.js";
 import { SafeAudit } from "./SafeAudit.js";
 
 /** 保险箱条目、账号和访问记录。锁定策略与主密码在设置页。 */
@@ -32,6 +33,12 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     lockSession,
   } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);
+  const content = useSafeLockMotion(
+    active && section !== "audit",
+    !lock && !awaitingStatus && !status.error && status.data?.initialized && !status.data.corrupt
+      ? status.data
+      : undefined,
+  );
   const leaveSession = unlocked && status.data?.lockOnLeave ? status.data : null;
 
   // Only an active pane can arm leave. A skipped request must not re-arm its own exit layer.
@@ -99,7 +106,13 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
         </Button>
       )}
       {unlocked && session && (
-        <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockSession(session)}>
+        <Button
+          className="safe-lock-action"
+          icon={Lock}
+          aria-label={t.lock}
+          title={t.lock}
+          onClick={() => void lockSession(session)}
+        >
           <span className="safe-action-label">{t.lock}</span>
         </Button>
       )}
@@ -107,7 +120,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
   );
   return (
     <div className="hu-module-layout" data-testid="safe-module">
-      <div className="hu-view-content safe-content">
+      <div ref={content} className="hu-view-content safe-content">
         {!personal && <PageHead title="保险箱" actions={actions} />}
         <div className={personal ? "safe-workspace" : "hu-scroll hu-page-gutter"}>
           {(lock?.phase === "read" || (awaitingStatus && !lock)) && (
@@ -248,7 +261,7 @@ function Setup({
             onChange={(event) => setPw2(event.target.value)}
           />
         </Field>
-        <label className="row">
+        <label className="safe-inline">
           <input
             type="checkbox"
             aria-label={t.understood}
