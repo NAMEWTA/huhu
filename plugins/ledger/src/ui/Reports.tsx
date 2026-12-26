@@ -8,7 +8,7 @@ import { useContext, useImperativeHandle, useRef, useState, type Ref } from "rea
 import type { Book } from "../shared/books.js";
 import type { RecordFilters, RecordsPage } from "../shared/entries.js";
 import { calendarMonth, HolidayData, ReportQuery, type ReportView } from "../shared/reports.js";
-import { PeriodReview } from "./FinancialNotes.js";
+import { PeriodReview } from "./PeriodReview.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
 import { LedgerMoneySummary, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { ReportTable } from "./LedgerChart.js";

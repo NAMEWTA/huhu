@@ -12,49 +12,10 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
 import { maxAttachmentBytes, type AccountsView, type AttachmentRead, type RecordView } from "../shared/entries.js";
 import { bookVersion, downloadFile, fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
+import { AmountField, type AmountName } from "./AmountField.js";
 
 export const recordKinds = { expense: "支出", income: "收入", transfer: "转账" };
 type RecordKind = keyof typeof recordKinds;
-
-type AmountName = "amount" | "toAmount";
-
-function AmountField({
-  name,
-  currency,
-  value,
-  invalid,
-  clear,
-}: {
-  name: AmountName;
-  currency: string | undefined;
-  value: string;
-  invalid: boolean;
-  clear(): void;
-}) {
-  const id = useId();
-  const incoming = name === "toAmount";
-  return (
-    <div className="hu-field">
-      <label className="hu-field-label" htmlFor={id}>
-        {incoming ? "转入实际金额" : "金额"}
-      </label>
-      <div className="ledger-amount-input">
-        <input
-          id={id}
-          name={name}
-          required={!incoming}
-          inputMode="decimal"
-          defaultValue={value}
-          placeholder={currency ? ledgerMinorToDecimal("0", currency) : "先选转入账户"}
-          aria-describedby={currency ? id + "-currency" : undefined}
-          aria-invalid={invalid}
-          onChange={clear}
-        />
-        {currency && <span id={id + "-currency"}>{currency}</span>}
-      </div>
-    </div>
-  );
-}
 
 export function RecordEditor({
   book,
