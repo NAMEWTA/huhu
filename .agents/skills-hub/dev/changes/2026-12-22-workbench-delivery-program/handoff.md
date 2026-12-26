@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 Windows 性能与交互复验
+
+当前整合提交 `c258c0248`。先读[39 票核对表](source/delivery-tickets-20261226.md)、[首败与复验](source/delivery-20261226.md)和[双亲台账](source/delivery-branches-20261226.tsv)。本轮只在本机 Windows 串行测试，界面使用独立桌面。未推测试分支，未触发 Actions。A12 热搜已观察到超限，A14 要在新构建复验，A19/A20 在独立分支处理。主线、知识、发行与两端清理均须等待正式验收。
+
 ## 2026-12-26 Windows 复验和启动阶段
 
 整合线 `integrate/workbench-completion-20261226` 已到 `2c155c2ea` 及后续门禁修复。原 99 个分支及 6 个新增分支已合入此线。每个头、实际双亲和主线包含情况见[分支明细](source/delivery-branches-20261226.tsv)。[本机首败与复验](source/delivery-20261226.md)按实物记录，仍在做类型、A12、A14、A16、A19 与宿主验证。普通开发检查只用本机 Windows，Linux 和 macOS 在最终正式发行时核对。未推主线、未升级、未发布、未清退。
