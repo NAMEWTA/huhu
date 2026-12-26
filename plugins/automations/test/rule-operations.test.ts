@@ -121,7 +121,9 @@ test.each(externalEntries)("%s 无专用凭据启动，也不能自行批准固�
     if (entry === "HTTP MCP") await expect(external.call(capability, {})).rejects.toMatchObject({ code: -32602 });
     else expect(await external.call(capability, {})).toMatchObject({ ok: false });
   }
-  const approval = "automations.terminal.approval.approve";
-  expect(available).not.toContain(approval);
-  expect(await external.call(approval, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  for (const operation of ["review", "approve", "reject", "revoke"]) {
+    const approval = "automations.terminal.approval." + operation;
+    expect(available).not.toContain(approval);
+    expect(await external.call(approval, {})).toMatchObject({ ok: false, error: { code: "CAPABILITY_NOT_EXPOSED" } });
+  }
 });

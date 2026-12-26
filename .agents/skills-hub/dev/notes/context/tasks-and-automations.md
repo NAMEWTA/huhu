@@ -42,7 +42,7 @@ Agent 未指定目标时默认新建会话。编辑器与执行卡通过[目标�
 ## 自动化与等待人工
 
 - 调度器按已注册动作处理任务扫描、提醒、终端命令与各域的内置计划。预览和提交使用同一计划定义；每次触发生成发生记录，其中的通知、派遣等效果分别结算。来源页和中心按同一个计划 ID 和修订读写。核对某项效果时使用原发生 ID 与效果 ID。[计划契约](../../../../../packages/contracts/src/automation-plan.ts) · [任务来源](../../../../../plugins/tasks/src/engine/automation-plans.ts)
-- 固定终端命令的桌面批准绑定计划修订、命令和目标工作区。Engine 用发生的 `operationRef` 生成稳定的启动请求标识，重启后据此查原 HC 会话。修改命令或工作区后需重新批准。[终端计划与对账](../../../../../plugins/automations/src/engine/terminal-plan.ts) · [批准存储](../../../../../plugins/automations/src/engine/terminal-approvals.ts)
+- 固定终端命令的本机批准和拒绝绑定计划修订、命令和目标工作区。仅桌面用户可核对，批准、拒绝和撤销还要复核原决策编号。拒绝后保持受阻，不向 CLI、MCP 或 Web 开放审批。Engine 用发生的 `operationRef` 生成稳定的启动请求标识，重启后据此查原 HC 会话。修改命令或工作区后需重新批准。[终端计划与对账](../../../../../plugins/automations/src/engine/terminal-plan.ts) · [批准存储](../../../../../plugins/automations/src/engine/terminal-approvals.ts)
 - `WaitingWatcher` 继续用 Core 事件与快照同步会话等待状态，`waitingTasks` 控制相应提示。原生任务问题的等待和回答以已绑定执行回执为准，状态提示与实际送达各有证据。 [等待监视](../../../../../plugins/homecli/src/engine/waiting.ts) · [任务问答](../../../../../plugins/tasks/src/engine/native-replies.ts)
 
 ## 统一计划
