@@ -4,6 +4,8 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CommitGraph, type LoadGitHistory } from "../src/components/CommitGraph.js";
+import { CommitGraphTable } from "../src/components/CommitGraphTable.js";
+import { graphRows } from "../src/components/commit-graph-model.js";
 import { GitFileComparison } from "../src/components/GitFileComparison.js";
 import type { GitHistoryRequest, GitHistoryResponse, HistoryCommit } from "@huhu/contracts/git-history";
 
@@ -264,6 +266,66 @@ test("选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳�
   expect(row(head.id).getAttribute("aria-pressed")).toBe("true");
   await click(tab("文件内容"));
   expect(host.querySelector("pre")?.textContent).toBe(head.id + "/two.md");
+});
+
+test("万条提交按视口挂载，保留离屏选中、焦点和跨窗口方向键的相邻节点", async () => {
+  const id = (n: number) => n.toString(16).padStart(40, "0");
+  const commits = Array.from({ length: 10_000 }, (_, i) => ({
+    ...head,
+    id: id(i),
+    subject: "记录 " + i,
+    parents: i === 9999 ? [] : [id(i + 1)],
+  }));
+  const rows = graphRows(commits, [], id(0));
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(280);
+  const select = vi.fn();
+  const render = (end: number, selected: string) =>
+    act(async () => {
+      root.render(
+        <div className="hu-graph-list">
+          <CommitGraphTable
+            rows={rows.slice(0, end)}
+            worktree={{ staged: 1, unstaged: 0, onOpen: vi.fn() }}
+            refsByCommit={new Map()}
+            matches={new Set([id(8050)])}
+            selected={selected}
+            select={select}
+            columnWidth={undefined}
+            onWidthChange={vi.fn()}
+          />
+        </div>,
+      );
+    });
+  const mounted = () => host.querySelectorAll("tr[data-commit]").length;
+  await render(100, id(0));
+  expect(mounted()).toBeLessThan(24);
+  expect(row(id(55))).toBeNull();
+  const list = host.querySelector<HTMLElement>(".hu-graph-list")!;
+  const scroll = (index: number) =>
+    act(async () => {
+      list.scrollTop = 56 * index;
+      list.dispatchEvent(new Event("scroll"));
+    });
+  await scroll(96);
+  await act(async () => row(id(99)).focus());
+  await render(10_000, id(8050));
+  expect(host.querySelector("table")?.getAttribute("aria-rowcount")).toBe("10002");
+  expect(row(id(8050)).closest("tr")?.getAttribute("data-matched")).toBe("true");
+  expect(row(id(8050)).getAttribute("aria-pressed")).toBe("true");
+  expect(row(id(8050)).closest("tr")?.getAttribute("aria-rowindex")).toBe("8053");
+  await scroll(8050);
+  expect(document.activeElement).toBe(row(id(99)));
+  expect(row(id(8052))).not.toBeNull();
+  expect(mounted()).toBeLessThan(24);
+  for (const [key, index] of [["ArrowDown", 100], ["ArrowDown", 101], ["ArrowUp", 100]] as const) {
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    });
+    expect(document.activeElement).toBe(row(id(index)));
+  }
+  expect(select).not.toHaveBeenCalled();
+  await click(row(id(100)));
+  expect(select).toHaveBeenCalledExactlyOnceWith(id(100));
 });
 
 test("跳到下一页父提交后返回图谱，焦点落在新加载的父节点", async () => {
