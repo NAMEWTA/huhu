@@ -1,6 +1,36 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer modules {
+  .notes-archive-icons {
+    min-inline-size: 0;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  .notes-archive-icons legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+  }
+  .notes-archive-icons > div {
+    display: flex;
+    gap: var(--space-1);
+    flex-wrap: wrap;
+  }
+  .notes-archive-icons [aria-pressed="true"] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    box-shadow: inset 0 0 0 1px currentColor;
+  }
+  .notes-archive-invalid {
+    color: var(--danger-text);
+  }
+  .notes-archive-body {
+    min-height: 160px;
+    max-height: 360px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
   .notes-archive-view {
     display: flex;
     flex-direction: column;
@@ -115,10 +145,6 @@
     min-inline-size: 0;
     max-inline-size: 100%;
   }
-  .notes-archive-crumb-bar button {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
   .notes-archive-shelf nav button,
   .notes-archive-entry .hu-flex-fill {
     min-inline-size: 0;
@@ -223,18 +249,6 @@
   }
   .notes-archive-card small {
     color: var(--muted);
-  }
-  .notes-archive-crumb-bar {
-    display: flex;
-    flex: none;
-    flex-wrap: wrap;
-    overflow-y: auto;
-    max-block-size: 25%;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 16px;
-    color: var(--muted);
-    border-bottom: 1px solid var(--line);
   }
   .notes-archive-fields {
     display: grid;

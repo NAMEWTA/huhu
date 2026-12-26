@@ -5,3 +5,4 @@ import { notesFeature } from "./notes-feature-intent.js";
 export const wikiViewAssets = notesFeature(() => import("./KnowledgeWiki.js"));
 export const memoryViewAssets = notesFeature(() => import("./KnowledgeMemory.js"));
 export const inspectorViewAssets = notesFeature(() => import("./NoteInspector.js"));
+export const archiveViewAssets = notesFeature(() => import("./NotesArchivePane.js"));

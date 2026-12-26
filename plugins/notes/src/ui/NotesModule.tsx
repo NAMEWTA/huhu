@@ -14,7 +14,7 @@ import {
   CrossfadeSwitch,
   useRetainedValue,
 } from "@huhu/ui";
-import { ARCHIVE_ROOT, isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
+import { isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import {
   host,
@@ -45,7 +45,7 @@ import { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 import { notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
-import { archiveRecordTab, loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
+import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
 import { documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
@@ -72,9 +72,7 @@ import { hasProtectedSegment } from "../shared/attachments.js";
 import { dailyNotePath } from "../shared/daily.js";
 import { useNotesAssetPresentation } from "./useNotesAssetPresentation.js";
 import { useNotesTabNavigation } from "./useNotesTabNavigation.js";
-import { ArchivesHome } from "./archives/ArchivesHome.js";
-import { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
-import { renderNotesArchiveRecord } from "./NotesArchivePane.js";
+import { NotesArchiveGate } from "./NotesArchiveGate.js";
 
 const FileViewer = lazy(() => import("./viewers/FileViewer.js").then(({ FileViewer }) => ({ default: FileViewer })));
 const AgentsTextViewer = lazy(() =>
@@ -670,29 +668,25 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                   role={tab ? "tabpanel" : undefined}
                   aria-labelledby={tab ? stripTabId(documentTabId, tabKey(tab)) : undefined}
                 >
-                  {archiveTab ? (
-                    archiveTab.kind === "archives-home" ? (
-                      <ArchivesHome onOpenType={navigation.openArchiveType} />
-                    ) : (
-                      <ArchiveBrowser
-                        key={`archive-browser:${archiveTab.type}`}
-                        navigation={archiveNavigation}
-                        typePath={`${ARCHIVE_ROOT}/${archiveTab.type}/`}
-                        activePath={
-                          archiveTab.kind === "archive-record"
-                            ? `${ARCHIVE_ROOT}/${archiveTab.type}/${archiveTab.name}/`
-                            : null
-                        }
-                        onOpenArchive={openArchive}
-                        onOpenHome={navigation.openArchivesHome}
-                        onArchiveRemoved={(removed) => {
-                          const gone = archiveRecordTab(vaultRef.current, removed);
-                          if (gone) dispatch({ type: "close", key: tabKey(gone) });
-                        }}
-                        onBack={() => navigation.openArchiveType(`${ARCHIVE_ROOT}/${archiveTab.type}/`)}
-                        record={renderNotesArchiveRecord(archiveTab, navigation, archiveNavigation, setDialog)}
-                      />
-                    )
+                  {archiveTab && archiveTab.vaultId !== vaultId ? null : archiveTab ? (
+                    <NotesArchiveGate
+                      scope={
+                        active && paneActive && knowledgeView === "files"
+                          ? `${engine.connectionGeneration}:${tabKey(archiveTab)}`
+                          : null
+                      }
+                    >
+                      {({ ArchivesHome, ArchiveBrowser, archiveBrowserProps }) =>
+                        archiveTab.kind === "archives-home" ? (
+                          <ArchivesHome onOpenType={navigation.openArchiveType} />
+                        ) : (
+                          <ArchiveBrowser
+                            key={`archive-browser:${archiveTab.type}`}
+                            {...archiveBrowserProps(archiveTab, navigation, archiveNavigation, setDialog)}
+                          />
+                        )
+                      }
+                    </NotesArchiveGate>
                   ) : tab?.kind === "file" && tab.view === "agents" ? (
                     <Suspense fallback={<p role="status">{t.loading}</p>}>
                       <AgentsTextViewer key={`${vaultId}\u0000${tab.path}`} path={tab.path} />

@@ -6,7 +6,6 @@
 @import "./notes-workspace-responsive.css";
 @import "./notes-explorer-and-lists.css";
 @import "./notes-document-density.css";
-@import "./notes-archive-records.css";
 @import "./notes-toolbar-and-tree.css";
 
 @layer vendor {
