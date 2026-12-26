@@ -15,6 +15,7 @@ const descriptors = (file: string) =>
 function cssOnlyGraph(): Plugin {
   const entry = path.join(root, "packages/workbench-app/src/access-skin.tsx");
   const workspace = path.join(root, "packages/workbench-app/src/workspace-skin.ts");
+  const features = path.join(root, "packages/workbench-app/src/feature-skin.ts");
   const hosts = ["apps/web/src/main.tsx", "apps/desktop/src/renderer/main.tsx"].map((f) => norm(path.join(root, f)));
   return {
     name: "test-real-host-css-ownership",
@@ -23,8 +24,9 @@ function cssOnlyGraph(): Plugin {
       const current = norm(id);
       const common = hosts.includes(current);
       if (!common && current !== norm(workspace)) return;
-      const source = common ? entry : workspace,
-        items = descriptors(source);
+      // Include real lazy feature slots in the fixture's dynamic workspace entry.
+      // Their emitted CSS must stay out of the access page preloads.
+      const items = common ? descriptors(entry) : [...descriptors(workspace), ...descriptors(features)];
       if (!items.length) throw new Error("Missing real watched style descriptors");
       const code = items.map((x) => "import " + x.symbol + " from " + JSON.stringify(x.spec) + ";").join("\n");
       if (!common) return code + "\nexport const styles=[" + items.map((x) => x.symbol).join(",") + "];";
@@ -142,7 +144,20 @@ test("Vite puts the real compiled appearance before named style slots in both pr
       expect(preloads).toContain(
         owner("button.hu-control-completion:focus-visible", "outline", "var(--focus-width) solid var(--focus)"),
       );
-      expect(new Set(preloads).size).toBe(7);
+      const access = descriptors(path.join(root, "packages/workbench-app/src/access-skin.tsx"));
+      const expected = access.map(({ spec }) => {
+        const name = path.posix.basename(spec, "?url");
+        const assets = built.output.filter(
+          (item) =>
+            item.type === "asset" &&
+            item.originalFileNames.some((source) => path.posix.basename(norm(source)) === name),
+        );
+        expect(assets, name).toHaveLength(1);
+        return "/" + assets[0]!.fileName;
+      });
+      expect(expected).toHaveLength(9);
+      expect(new Set(preloads).size).toBe(expected.length);
+      expect(preloads).toEqual(expected);
       expect(html).toContain('<base href="/"');
       const urls = a.fileName.includes("desktop")
         ? ["huhu-app://workbench/desktop.html", "huhu-app://workbench/notes/again"]
