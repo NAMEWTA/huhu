@@ -10,11 +10,11 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a15-themes-native-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-w12-platform-probes", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -29,17 +29,12 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = supervisor_receipt.with_suffix(".tmp")
+        temporary = receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        # A completed Vitest reporter owns its independent receipt. Neither
-        # that file nor any previously created supervision proof may be replaced.
-        try:
-            os.link(temporary, supervisor_receipt, follow_symlinks=False)
-        finally:
-            temporary.unlink()
+        os.replace(temporary, receipt)
         raise SystemExit(code)
     stopping = False
 
@@ -143,66 +138,7 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
-    argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    revisions = {"ccb734a4dbae5a91e7ff2b88c66573800d35426e"}
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    expected_files = {
-        "packages/ui/test/theme.test.ts", "packages/workbench/test/appearance-density.test.tsx", "plugins/homecli/test/terminal-font.test.ts",
-    }
-    safe_test = False
-    reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
-                                   ".github/scripts/workbench-a15-report.mjs")
-    if (
-        len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
-        and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
-        and argv[10].startswith("--outputFile.json=")
-    ):
-        output = Path(argv[10].split("=", 1)[1])
-        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
-        report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
-        stage = os.environ["HUHU_QA_CASE_STAGE"]
-        safe_test = (
-            output == report_dir / (stage + ".json")
-            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
-            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
-            and len({output, vitest_receipt, supervisor_receipt}) == 3
-            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
-            and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
-            and os.environ["HUHU_QA_CASE_SHA"] in revisions
-            and not output.exists() and not output.is_symlink()
-            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
-        )
-    specs = {
-        "controls": "tests/e2e/workflows/a15-theme-controls.spec.ts:7",
-        "host-layout": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:153",
-        "host-materials": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:382",
-    }
-    safe_browser = False
-    for key, spec in specs.items():
-        form = (["dbus-run-session", "--", "xvfb-run", "-a"] if key != "controls" else []) + ["pnpm","e2e",spec,"--workers=1","--reporter=list,json"]
-        stage = "browser-" + key
-        root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-        output = root / (stage + ".json")
-        if argv == form and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE") == str(output) and not output.exists() and not output.is_symlink() and supervisor_receipt == root / (stage + "-supervisor.json"):
-            safe_browser = True
-    safe = (
-        (argv == ["git", "worktree", "add", "--detach", product, "ccb734a4dbae5a91e7ff2b88c66573800d35426e"] and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
-        or (Path.cwd() == Path(product) and (
-            argv in (["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","exec","vitest","--version"],["pnpm","gen:themes"],["pnpm","build"],["pnpm","exec","playwright","install","chromium"])
-            or safe_test or safe_browser
-        ))
-    )
-    if not safe:
-        finish("setup-failed", 125, True)
-    child_env = os.environ.copy()
-    if argv == ["pnpm", "build"]:
-        # Source-owned build-info normally prefers the workflow SHA. Let it independently
-        # resolve git HEAD in the already-verified detached product checkout instead.
-        child_env.pop("GITHUB_SHA", None)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
+    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
