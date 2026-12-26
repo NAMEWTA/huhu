@@ -1,5 +1,6 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import hashlib
 import json
 import os
 import signal
@@ -39,54 +40,13 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-def expected_commands(qa, own_dir):
-    assets = str(qa / ".github" / "scripts" / "workbench-a14-assets-summary.mjs")
-    templates = {'install': ['install', '--frozen-lockfile'], 'source-qualification': ['exec', 'node', '@qa-assets', '--source-qualification'], 'owner-projection-qualification': ['exec', 'node', '@qa-assets', '--owner-projection-qualification'], 'r28-property-demand-owner': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-app', 'src/vendor/open-knowledge/app/src/components/hosted-property-row-demand.dom.test.tsx', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r28-property-demand-owner.json'], 'r27-r28-legacy-property-navigation': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-app', 'src/vendor/open-knowledge/app/src/components/PropertyPanel.test.tsx', 'src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/FrontmatterRow.enum.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/AddPropertyRow.add-property-focus.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/PropertyWidgets.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/PropertyWidgets.test.ts', 'src/vendor/open-knowledge/app/src/components/PropertyDisclosure.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/properties-collapsed-store.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/properties-collapsed-store.test.ts', 'src/vendor/open-knowledge/app/src/comments/property-anchor-click.dom.test.tsx', 'src/vendor/open-knowledge/app/src/editor/SourceEditor.dom.test.tsx', 'src/vendor/open-knowledge/app/src/editor/source-editor-navigation.test.ts', 'src/vendor/open-knowledge/app/src/components/OutlinePanel.query-semantics.test.ts', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r27-r28-legacy-property-navigation.json'], 'r28-property-anchor-node': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-node', 'src/vendor/open-knowledge/app/src/comments/property-anchor-click.test.ts', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r28-property-anchor-node.json'], 'r29-owner-qualification': ['exec', 'node', '@qa-assets', '--r29-owner-qualification'], 'build': ['build'], 'web-build': ['--filter', '@huhu/web', 'run', 'build'], 'renderer-structure': ['exec', 'node', '@qa-assets', '--renderer'], 'source-asset-inventory': ['exec', 'node', '@qa-assets', '--source-inventory']}
-    return {name: [assets if arg == "@qa-assets" else
-                    "--outputFile.json=" + str(own_dir / arg.removeprefix("@output:")) if arg.startswith("@output:")
-                    else arg for arg in args] for name, args in templates.items()}
-
-def command_allowed(argv, qa, own_dir):
-    return any(argv == args for args in expected_commands(qa, own_dir).values())
-
-
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-r29-precommit-stock-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-49-projects-r1-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    run = os.environ["GITHUB_RUN_ID"]
-    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
-    if not run.isdecimal() or not attempt.isdecimal() or os.environ.get("GITHUB_REPOSITORY","").lower() != "namewta/huhu":
-        raise SystemExit(125)
-    own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h13-" + run + "-" + attempt)
-    product = own_dir / "product"
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
-    pin = "e37f61b75c3beecea0842cf9778c891a48e62af1"
-    def git(where, *args):
-        return subprocess.check_output(["git", "-C", str(where), *args], text=True, timeout=15).strip()
-    if (Path.cwd().resolve(strict=True) != product or product.resolve(strict=True) != product or
-            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "b0cb7e9452288d6cf5bfcc83037c04743538d306" or
-            git(qa, "rev-parse", "HEAD") != os.environ["GITHUB_SHA"] or git(qa, "show", "-s", "--format=%P", "HEAD") != pin or
-            git(product, "rev-parse", "--path-format=absolute", "--git-common-dir") != str(qa / ".git")):
-        raise SystemExit(125)
-    for key in ("HUHU_QA_STOP_FILE","HUHU_QA_SUPERVISOR_FILE"):
-        if Path(os.environ[key]).parent != own_dir:
-            raise SystemExit(125)
-    scratch = own_dir / "s"
-    scratch_stat = scratch.lstat()
-    if (scratch.resolve(strict=True) != scratch or not scratch.is_dir() or scratch.is_symlink() or
-        scratch_stat.st_uid != os.geteuid() or (scratch_stat.st_mode & 0o777) != 0o700 or
-        len(os.fsencode(scratch / "b000000" / "r")) + 45 > 103 or
-        any(os.environ.get(k) != str(scratch) for k in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
-        raise SystemExit(125)
-    if not command_allowed(sys.argv[1:], qa, own_dir):
-        raise SystemExit(125)
-    command_env = os.environ.copy()
-    if sys.argv[1:] in (["build"], ["--filter", "@huhu/web", "run", "build"]):
-        command_env.pop("GITHUB_SHA", None)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -103,13 +63,15 @@ def main():
             "drained": drained,
             "survivors": survivors,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, receipt, follow_symlinks=False)
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -229,7 +191,67 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL, env=command_env)
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path = qa / ".github/scripts/workbench-joint-scope.json"
+    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
+        finish("setup-failed", 125,True)
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "662218d8c8b3362d64102eea7fdd135040085aa3b7de03d078b8a8f663989c98":
+        finish("setup-failed", 125, True)
+    scope = json.loads(scope_path.read_text())
+    revision=scope.get("productSource")
+    if "ELECTRON_RENDERER_URL" in os.environ:
+        finish("setup-failed",125,True)
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+        finish("setup-failed",125,True)
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    run_name = "j0-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed",125,True)
+    scratch = exact_root / "s"
+    if (scratch.resolve() != scratch or scratch.is_symlink() or not scratch.is_dir() or
+        any(os.environ.get(name) != str(scratch) for name in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
+        finish("setup-failed",125,True)
+    def unused(p):
+        return not p.exists() and not p.is_symlink()
+    try:
+        if stop != report_root / (supervisor_receipt.name.removesuffix("-supervisor.json") + ".stop") or not unused(stop):
+            finish("setup-failed", 125, True)
+        def git(cwd, *args):
+            return subprocess.check_output(["git", *args], cwd=cwd, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15).decode().strip()
+        qa_head=git(qa,"rev-parse","HEAD")
+        if qa_head != os.environ.get("GITHUB_SHA") or git(qa,"show","-s","--format=%P",qa_head)!=revision or git(qa,"show","-s","--format=%T",revision)!=scope["productTree"] or git(qa,"status","--porcelain","--untracked-files=normal"):
+            finish("setup-failed",125,True)
+        records=git(qa,"worktree","list","--porcelain").split("\n\n")
+        create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and len(records)==1)
+        if not create_product:
+            if Path.cwd()!=Path(product) or Path(product).resolve()!=Path(product) or len(records)!=2 or git(product,"rev-parse","HEAD")!=revision or git(product,"show","-s","--format=%T","HEAD")!=scope["productTree"] or git(product,"status","--porcelain","--untracked-files=normal") or git(product,"rev-parse","--path-format=absolute","--git-common-dir")!=git(qa,"rev-parse","--path-format=absolute","--git-common-dir"):
+                finish("setup-failed",125,True)
+            if not any(record.split("\n")[:2]==["worktree "+product,"HEAD "+revision] and "detached" in record.split("\n") for record in records):
+                finish("setup-failed",125,True)
+        helper = str(qa / ".github/scripts/workbench-a23-type-qualification.mjs")
+        commands={
+            "pnpm-version":["pnpm","--version"],
+            "pnpm-store":["pnpm","store","path",store],
+            "frozen-install":["pnpm","install","--frozen-lockfile",store],
+            "new-controls":["node","--test","--test-concurrency=1","--test-reporter=tap","scripts/check-type-project-coverage.test.mjs","scripts/typecheck-supplemental.test.mjs"],
+            "typecheck":["pnpm","typecheck"],
+            "format":["pnpm","format:check"],
+        }
+        for name in ("instrument-controls","old-declaration","membership","format-proof","failure-location"):
+            commands[name]=["node",helper,name,product,str(report_root)]
+        safe=create_product or any(argv==cmd and supervisor_receipt==report_root/(name+"-supervisor.json") for name,cmd in commands.items())
+        if not safe or not unused(supervisor_receipt) or supervisor_receipt.parent!=report_root or not supervisor_receipt.name.endswith("-supervisor.json"):
+            finish("setup-failed",125,True)
+    except (OSError, subprocess.SubprocessError, KeyError, ValueError):
+        finish("setup-failed",125,True)
+    child_env = os.environ.copy()
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
