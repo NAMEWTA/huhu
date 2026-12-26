@@ -1,0 +1,620 @@
+{
+  "host": "linux",
+  "artifact": 17846845627,
+  "zipSha256": "7cde6c8987f8cc8b3fe36a5ec6d1a93769363a724b5678513c15375c747766f9",
+  "zipBytes": 158907,
+  "zipEntries": 48,
+  "crcVerified": true,
+  "run": 51778541950,
+  "attempt": 1,
+  "qa": "472a3de60241d8f8984be09d19feb063b0395a3b",
+  "product": "d2587ffca29931eb4422023fdd251f592713502c",
+  "tree": "e6bdd75511c1e9887f2ec1903b68c82109e516de",
+  "aggregate": {
+    "registered": 668,
+    "passed": 644,
+    "skipped": 21,
+    "failed": 3,
+    "todo": 0
+  },
+  "plannedGroups": 9,
+  "observedGroups": 9,
+  "notRunStages": [],
+  "groupsWithoutCaseEvidence": [],
+  "runnerAdmissionQualified": true,
+  "officialOverall": "incomplete",
+  "groupReceipts": [
+    {
+      "stage": "unit-linux-full",
+      "status": "passed",
+      "counts": {
+        "registered": 386,
+        "passed": 386,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "apps/engine/test/plugin-manifests.test.mjs": {
+          "registered": 75,
+          "passed": 75,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/contracts/test/line-diff.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/ui/test/review-diff-model.test.ts": {
+          "registered": 4,
+          "passed": 4,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/backup-engine.test.ts": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/financial-notes.test.tsx": {
+          "registered": 11,
+          "passed": 11,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/import-engine.test.ts": {
+          "registered": 4,
+          "passed": 4,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/motion-adoption.test.tsx": {
+          "registered": 25,
+          "passed": 25,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/references-engine.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/auto-sync.test.ts": {
+          "registered": 4,
+          "passed": 4,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/conflicts.test.ts": {
+          "registered": 16,
+          "passed": 16,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/diff3.test.ts": {
+          "registered": 13,
+          "passed": 13,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/domain-exposure.engine.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/git-history-pagination.engine.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/history-page.test.ts": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/history-pages-ui.test.tsx": {
+          "registered": 5,
+          "passed": 5,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/history.test.ts": {
+          "registered": 15,
+          "passed": 15,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/knowledge-history-probe.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/pending-history.engine.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/periodic-sync.engine.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/remote-auth.engine.test.ts": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/repo.test.ts": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/safe-sync.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-ownership.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-journal.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-preview-ui.test.tsx": {
+          "registered": 10,
+          "passed": 10,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-preview.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-receive-session.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-restore-journal.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-send.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-snapshot.test.ts": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync.test.ts": {
+          "registered": 28,
+          "passed": 28,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/versioning-entry.test.tsx": {
+          "registered": 8,
+          "passed": 8,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/workbench-baseline.test.ts": {
+          "registered": 18,
+          "passed": 18,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/workbench-discard.test.ts": {
+          "registered": 9,
+          "passed": 9,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/workbench-motion.test.tsx": {
+          "registered": 66,
+          "passed": 66,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "d570201b492a87789938ba46ad9ba99bf12f9c67430abef18e6295de73c91ae0",
+      "officialReportSha256": "fe8707d5c67d92b1a400b82f15b15cf96606de76b7f8dfd4a768e90c3265f3dc",
+      "failures": []
+    },
+    {
+      "stage": "unit-linux-mcp-owner",
+      "status": "passed",
+      "counts": {
+        "registered": 55,
+        "passed": 47,
+        "skipped": 8,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "plugins/mcp/test/mcp-sources.test.ts": {
+          "registered": 55,
+          "passed": 47,
+          "skipped": 8,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "38c983273b88cfb59323eb335e2040ef6e6ce0b004711c84da1da5e6aeead73f",
+      "officialReportSha256": "c4587e889ef9969ec0330f3d8fe318196f10b7dd6af752b508173d616fc900a1",
+      "failures": []
+    },
+    {
+      "stage": "unit-cli-local",
+      "status": "passed",
+      "counts": {
+        "registered": 2,
+        "passed": 1,
+        "skipped": 1,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "apps/cli/test/mcp-aggregate.test.ts": {
+          "registered": 2,
+          "passed": 1,
+          "skipped": 1,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "5bc676414e546fb0b77c44ee4a2a83caf05459b6045ddf1d4bb078d1ebdc3168",
+      "officialReportSha256": "b44978b3356b2141f4fab7b06219c1b99f104910b0d0d2305b8ceb0015a17557",
+      "failures": []
+    },
+    {
+      "stage": "unit-linux-package-owner",
+      "status": "passed",
+      "counts": {
+        "registered": 82,
+        "passed": 70,
+        "skipped": 12,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "packages/kernel/test/browser-package.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/package-digest.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/package-progress.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/transfer-handles.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/transfer-http.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/vault/test/package-progress.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/vault/test/package.test.ts": {
+          "registered": 58,
+          "passed": 46,
+          "skipped": 12,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/browser-packages.test.tsx": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/package-transfer-progress.test.tsx": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/storage-package-progress.test.tsx": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "217d65b593468e863b87c59e8dafae52c47d3ccaf7495d10578d4e8e759f099d",
+      "officialReportSha256": "af3ff50590b00dc4a276bad1614449630e69bc750f4538241245e39b517fbda3",
+      "failures": []
+    },
+    {
+      "stage": "unit-navigation-owner",
+      "status": "passed",
+      "counts": {
+        "registered": 86,
+        "passed": 86,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "packages/workbench-app/test/system-motion.test.tsx": {
+          "registered": 23,
+          "passed": 23,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/automations/test/motion-adoption.test.tsx": {
+          "registered": 27,
+          "passed": 27,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/ssh-host-grants-readback.test.tsx": {
+          "registered": 11,
+          "passed": 11,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/web-location.test.ts": {
+          "registered": 25,
+          "passed": 25,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "89617d31f5178e9f39ab3a0d3dcdd401d295350f3eb49356a60471ed87035afd",
+      "officialReportSha256": "541c0d0f4c4fe7aa34a9e98f346e7d6c8d391e68705fb15a87e2bbe4cd6f9d81",
+      "failures": []
+    },
+    {
+      "stage": "browser-desktop-scope",
+      "status": "passed",
+      "counts": {
+        "registered": 2,
+        "passed": 2,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/versioning-explicit-scope.spec.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "5508b9aa4b9d1f174ebfe24d1088806a1194ba475d9a999f684211a5329ca50c",
+      "officialReportSha256": "347a6fc2c8e4ba1f039694d787c558133ca77544e665599f60c2fe2f90089137",
+      "failures": []
+    },
+    {
+      "stage": "browser-desktop-versioning",
+      "status": "incomplete",
+      "counts": {
+        "registered": 7,
+        "passed": 6,
+        "skipped": 0,
+        "failed": 1,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/versioning-ux11.spec.ts": {
+          "registered": 7,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "0f51c87fe3aa63a7e81cb9dd9f6cc2d7ccc238dab9c34b860cc9a744ee97bec6",
+      "officialReportSha256": "d01a444c230c3797a660abf7c8740639faa5d86abd361e9d79ade949903109d1",
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+          "titleId": "1c25a75fd2a59e9aeca2b66886cdca5996b4311d51faea59ed17a53f2328372a",
+          "line": 627,
+          "declaredLine": 498,
+          "kind": "timeout",
+          "diagnostic": null,
+          "beforeAction": null
+        }
+      ]
+    },
+    {
+      "stage": "browser-desktop-ledger",
+      "status": "incomplete",
+      "counts": {
+        "registered": 35,
+        "passed": 34,
+        "skipped": 0,
+        "failed": 1,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/ledger.spec.ts": {
+          "registered": 28,
+          "passed": 27,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        },
+        "tests/e2e/workflows/ledger-ux10.spec.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "35a7d3abbc1d7762e1b8b8f3c9b32f6ecd000e5b85037d87b98e4da0910bfff9",
+      "officialReportSha256": "0f0a13e04737bfd93a14cbde63d4f62580043ff8f4b5dca7beaf4d8fa8a83109",
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/ledger.spec.ts",
+          "titleId": "5ed61af71b7ca6f64513e88354705a7db348dd09433994cc21ed1fb76be30fc4",
+          "line": 1825,
+          "declaredLine": 1658,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "ledger-notes-disable",
+            "desktopState": "inactive-off",
+            "webState": "inactive-off",
+            "ownerRow": "notes-disabled",
+            "ui": "unavailable-dialog"
+          },
+          "beforeAction": null
+        }
+      ]
+    },
+    {
+      "stage": "browser-desktop-mcp",
+      "status": "incomplete",
+      "counts": {
+        "registered": 13,
+        "passed": 12,
+        "skipped": 0,
+        "failed": 1,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/mcp-aggregation.spec.ts": {
+          "registered": 13,
+          "passed": 12,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "caseMultisetSha256": "729f1468a34f520b583bdcfe012286cc54909143400d6b51c8be9b372a4e1c61",
+      "officialReportSha256": "68e1c1f8a85f9834b7fe113273ef6559530d8b88215a7a1cee126782aaa72097",
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "titleId": "46f73a436b55921f8ce83645dd96fa27a12c0e5d764aff95ccd11bbb4b8e3816",
+          "line": 533,
+          "declaredLine": 372,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "mcp-tool-toggle",
+            "ui": "unavailable",
+            "checked": "unknown",
+            "revision": "expected",
+            "choice": "yes",
+            "knowledgePresent": "yes",
+            "sshPresent": "yes"
+          },
+          "beforeAction": null
+        }
+      ]
+    }
+  ],
+  "nativeStageCount": 18,
+  "sourceNormalizedSha256": "e568303bf474199b8363b901467027423c1c9d8d46aa428df7055c5e37ccffc2",
+  "boundary": "One Linux host on one exact candidate. No skipped result qualifies as a pass. The current first failure in the original Git case is at line 627; earlier observation actions did not fail. Unknown UI accessibility is not a failed underlying write."
+}

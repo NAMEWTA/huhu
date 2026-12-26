@@ -1,0 +1,533 @@
+{
+  "run": 51833975844,
+  "head": "1f550d4208ed804cf462062b943a5a1feb2458c1",
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51833975844",
+  "status": "failure",
+  "artifact": {
+    "id": 17866643064,
+    "bytes": 55894,
+    "entries": 41,
+    "sha256": "22cf00297b73707c1afefa27532c50c6828fe5e409be31c77623ba4973d2f5ac"
+  },
+  "source": "f12cae71ebab1c0ddeed0865780778f5ca1a4782",
+  "tree": "52007eaab76ed064af7db822e367f201c9490efd",
+  "comparison": {
+    "historicalByFile": {
+      "plugins/homecli/src/engine/agy-dispatch-helper.cjs": 119,
+      "plugins/homecli/src/engine/claude-dispatch-helper.cjs": 117,
+      "plugins/homecli/src/engine/codex-dispatch-helper.cjs": 135,
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs": 147
+    },
+    "currentObservedByFile": {
+      "plugins/homecli/src/engine/agy-dispatch-helper.cjs": 2,
+      "plugins/homecli/src/engine/claude-dispatch-helper.cjs": 2,
+      "plugins/homecli/src/engine/codex-dispatch-helper.cjs": 0,
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs": 22
+    },
+    "totalCurrent": 26,
+    "omitted": 0,
+    "otherOrUnresolved": 0,
+    "oldDiagnosticCount": 518,
+    "scope": "fresh direct single exact project; historical source different; rows not aligned by modified line number"
+  },
+  "direct": {
+    "project": "plugins/homecli/tsconfig.engine.json",
+    "exactOriginalFlags": true,
+    "homecliMembership": {
+      "configurationReadable": true,
+      "errorCount": 0,
+      "rootFiles": 77,
+      "required": {
+        "plugins/homecli/src/engine/agy-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/claude-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/codex-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/pi-dispatch-helper.cjs": true,
+        "plugins/homecli/src/engine/dispatch-helper-protocol.d.cts": true,
+        "plugins/homecli/src/engine/agy-helper-state.d.cts": true,
+        "plugins/homecli/src/engine/claude-dispatch-helper-types.d.cts": true,
+        "plugins/homecli/src/engine/pi-dispatch-types.d.cts": true,
+        "plugins/homecli/src/engine/codex-dispatch-types.d.cts": true,
+        "plugins/homecli/src/engine/codex-history-types.d.cts": true
+      },
+      "strict": {
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "noImplicitOverride": true,
+        "noEmit": true,
+        "allowJs": true,
+        "checkJs": true,
+        "noCheckForbidden": true
+      }
+    },
+    "additionalFlags": [],
+    "node": "24.24.0",
+    "compiler": "5.9.3",
+    "nodeOptions": "--max-old-space-size=4096",
+    "compilerFiles": {
+      "tsc.js": "2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983",
+      "_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419",
+      "typescript.js": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675"
+    },
+    "elapsedMs": 8319.084689,
+    "exit": {
+      "code": 2,
+      "signal": null
+    },
+    "cause": "nonzero-with-compiler-diagnostics",
+    "markers": {
+      "heapFatal": 0,
+      "workerOutOfMemory": 0,
+      "signalTextAbort": 0,
+      "signalTextKill": 0,
+      "killedText": 0,
+      "externalGraphFiles": 0,
+      "graphGeneratedOrDependencyFiles": 0,
+      "graphUnexpectedLines": 0,
+      "cappedLineCount": 0,
+      "diagnosticRowsOmitted": 0
+    },
+    "diagnosticsByCode": {
+      "TS2345": 7,
+      "TS7005": 17,
+      "TS7034": 2
+    },
+    "diagnosticRows": [
+      {
+        "file": "plugins/homecli/src/engine/agy-dispatch-helper.cjs",
+        "line": 433,
+        "column": 30,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/agy-dispatch-helper.cjs",
+        "line": 446,
+        "column": 18,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/claude-dispatch-helper.cjs",
+        "line": 604,
+        "column": 75,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/claude-dispatch-helper.cjs",
+        "line": 617,
+        "column": 18,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 114,
+        "column": 19,
+        "code": "TS7034",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 120,
+        "column": 16,
+        "code": "TS7034",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 219,
+        "column": 18,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 358,
+        "column": 10,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 388,
+        "column": 71,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 412,
+        "column": 29,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 423,
+        "column": 44,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 437,
+        "column": 18,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 439,
+        "column": 32,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 441,
+        "column": 53,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 445,
+        "column": 18,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 449,
+        "column": 26,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 477,
+        "column": 12,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 507,
+        "column": 67,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 519,
+        "column": 43,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 585,
+        "column": 59,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 598,
+        "column": 61,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 623,
+        "column": 20,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 678,
+        "column": 30,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 692,
+        "column": 18,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 721,
+        "column": 36,
+        "code": "TS7005",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/src/engine/pi-dispatch-helper.cjs",
+        "line": 743,
+        "column": 35,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      }
+    ]
+  },
+  "ordinary": {
+    "provider-agy": {
+      "file": "plugins/homecli/test/agy-dispatch.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 17,
+        "todo": 0,
+        "total": 18
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 17,
+        "selectedPassed": 1,
+        "outsideObserved": 17,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 18,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "484bb1154d2017e8fb98524cb1786c77eeb930bea3da3021589ecdc445bdb660"
+    },
+    "provider-pi": {
+      "file": "plugins/homecli/test/pi-dispatch.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 18,
+        "todo": 0,
+        "total": 19
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 18,
+        "selectedPassed": 1,
+        "outsideObserved": 18,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 19,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "3d347191770c94fde3ba06a36e3948bd3157cd2e5c0e99b432cb6f01b4f94988"
+    },
+    "provider-claude": {
+      "file": "plugins/homecli/test/claude-dispatch.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 14,
+        "todo": 0,
+        "total": 15
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 14,
+        "selectedPassed": 1,
+        "outsideObserved": 14,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 15,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "a0396b6b9042680f7159187c89dcf38997278b2a10933b070d31d33a7b7e0192"
+    },
+    "provider-codex": {
+      "file": "plugins/homecli/test/execution-receipts.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 1,
+        "todo": 0,
+        "total": 2
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 1,
+        "selectedPassed": 1,
+        "outsideObserved": 1,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 2,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "6d3a1edf42308d7dbe24bbc3bd9fba3bbfc6cccb577ebb49c8e0e8cde579f9b3"
+    },
+    "editor-lint-runtime": {
+      "file": "apps/desktop/test/editor-lint-runtime.test.ts",
+      "counts": {
+        "passed": 8,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 8
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 8,
+        "expectedOutside": 0,
+        "selectedPassed": 8,
+        "outsideObserved": 0,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 8,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "64d5239b7fa3026182554ddb6fa8608405fc9e4d906eaecb0e667c8db48775e0"
+    },
+    "notice-owners": {
+      "file": "apps/desktop/test/notice-presentation-owners.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 0,
+        "selectedPassed": 1,
+        "outsideObserved": 0,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 1,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "5e8331025ecf181f23f922860d566e866358853998c709f8ad534a4a8529987b"
+    },
+    "source-view-owners": {
+      "file": "packages/editor/test/source-view-ownership.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "actualExitCode": 0,
+      "selection": {
+        "expectedSelected": 1,
+        "expectedOutside": 0,
+        "selectedPassed": 1,
+        "outsideObserved": 0,
+        "outsideMeaning": "not selected; not a passed test or host qualification"
+      },
+      "suiteCounts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "pending": 0
+      },
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedCount": 1,
+      "exactSuiteInventory": true,
+      "receiptSHA256": "d39c23620ac35e2c0526815c228937fae9213bf126b18084e07e012b39b5cf20"
+    }
+  },
+  "ordinarySelected": {
+    "syntheticProviderFixture": 3,
+    "codexHistoryReadOnly": 1,
+    "unselectedByName": 50,
+    "fullConsumerFilesPassed": 10
+  },
+  "stock": {
+    "executed": false,
+    "reason": "direct engine project did not return zero"
+  },
+  "subsequentUntested": {
+    "product": "d2634ce68af82dfa3ba9e640b6660fa18bc3e333",
+    "orderedParents": [
+      "744fb125de1a26df3572f8a566867a20782a466b",
+      "65b68173a37c6d237b16e9f0c87037e7469bab55"
+    ],
+    "deltaFromWitness": [
+      "plugins/homecli/src/engine/dispatch-helper-protocol.d.cts",
+      "plugins/homecli/src/engine/pi-dispatch-helper.cjs"
+    ]
+  },
+  "notA24": true
+}

@@ -1,0 +1,292 @@
+{
+  "run": 51818745468,
+  "attempt": 1,
+  "job": 160200484540,
+  "officialURL": "https://github.com/NAMEWTA/huhu/actions/runs/51818745468",
+  "officialArtifact": {
+    "id": 17861796045,
+    "sha256": "91a742cdf3b5deee7ee1bc5bcdf150b20d86d94d9039596b02710443ba2ccda5",
+    "bytes": 119718,
+    "allCRCChecked": 20
+  },
+  "ci": "failure",
+  "source": "a3a6700fa9853df2d3dddf3126a87966e8d8d1f8",
+  "sourceTree": "64d715a55d357b884b044c4df7f014cad1e0203f",
+  "qa": "15fd528f211e14e1504429f9d6b4768eec6559cc",
+  "originalCase": {
+    "file": "workflows/tasks-motion-combo.spec.ts",
+    "title": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+    "line": 1119,
+    "source": "39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db",
+    "actualExit": 1,
+    "state": "timedOut",
+    "actualFailure": {
+      "kind": "timeout",
+      "sourceLine": null
+    }
+  },
+  "stageStates": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "metadata-controls",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-native-dst",
+      "status": "incomplete",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 11,
+        "drained": true
+      }
+    }
+  ],
+  "ordinaryMetadataControlsOnly": {
+    "cases": 6,
+    "passed": 6,
+    "skipped": 0,
+    "noBrowser": true,
+    "notProductAcceptance": true
+  },
+  "originalSteps": {
+    "available": true,
+    "observed": [
+      {
+        "title": "B13-native-01-open-app",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-02-engine-ready",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-03-workbench-zone",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-04-open-automations",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-05-plan-directory",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-06-open-create",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-07-action",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-08-input-text",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-09-trigger",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-10-frequency",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-11-start-on",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-12-fill-time",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-13-open-clock",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-14-clock-value",
+        "completed": true,
+        "error": false
+      },
+      {
+        "title": "B13-native-42-close-app",
+        "completed": false,
+        "error": false
+      }
+    ],
+    "firstError": null,
+    "firstUnseen": "B13-native-15-keyboard-end"
+  },
+  "extraStep": {
+    "available": true,
+    "observed": [
+      {
+        "title": "B13-layout-native-shortcut-targets",
+        "completed": true,
+        "error": true
+      }
+    ],
+    "firstError": "B13-layout-native-shortcut-targets",
+    "firstUnseen": null
+  },
+  "syntheticUIOnly": {
+    "runtime": {
+      "electron": "44.9.1",
+      "chromium": "152.0.7977.167"
+    },
+    "afterPhysicalAssertions": true,
+    "priorSampleLeading": [
+      false,
+      false,
+      false
+    ],
+    "separateRendererSample": true,
+    "viewport": [
+      1280,
+      800
+    ],
+    "dpr": 1,
+    "buttonSizes": [
+      [
+        94.8316650390625,
+        44.718994140625
+      ],
+      [
+        94.83160400390625,
+        44.718994140625
+      ],
+      [
+        94.84716796875,
+        44.718994140625
+      ]
+    ],
+    "captionPxAndLeading": [
+      [
+        11,
+        16.94
+      ],
+      [
+        11,
+        16.94
+      ],
+      [
+        11,
+        16.94
+      ]
+    ],
+    "targetPxAndLeading": [
+      [
+        13,
+        20.02
+      ],
+      [
+        13,
+        20.02
+      ],
+      [
+        13,
+        20.02
+      ]
+    ]
+  },
+  "wholeWitnessReportPhysicalBeforeLeading": false,
+  "expectedExactOldFailureProven": false,
+  "newJob": "skipped after incomplete old witness",
+  "noRawScreenshotsOrDOM": true,
+  "resource": {
+    "completeOneSecondRecords": 213,
+    "ordinaryRecords": 54,
+    "maxCompleteGapMs": 1005,
+    "minimumFreeEffectiveGiB": 13.30356216430664,
+    "minimumVolumeGiB": 82.42026901245117,
+    "unchangedOom": true
+  },
+  "notA24NotProductPass": true
+}

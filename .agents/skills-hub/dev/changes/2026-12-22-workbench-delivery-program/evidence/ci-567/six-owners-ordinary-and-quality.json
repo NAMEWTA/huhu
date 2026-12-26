@@ -1,0 +1,1405 @@
+{
+  "schema": 1,
+  "purpose": "Historical scoped Linux source and ordinary evidence. Neither A24, native, full quality, a green workflow nor release.",
+  "official": {
+    "run": 51825717318,
+    "runNumber": 567,
+    "job": 160222739242,
+    "qa": "8a2d737759cb0d98c8e7aa4d7c983c26d6daf0a7",
+    "product": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+    "productTree": "63c501374e788015464753014173ee8a0ff72963",
+    "old": "0a57a4c58a8bb117644a2627048a5ad5709ff24d",
+    "oldTree": "ce3ec4d1f05a605e9c49f9292a9c7a253a06ddae",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51825717318",
+    "conclusion": "failure",
+    "archiveId": 17864528504,
+    "archiveSHA256": "a07528fe67b67cba08cfa4c872ecdb6b61cf014d21c5030e9e9b101f5f1a7a4b",
+    "archiveBytes": 267195,
+    "crcEntries": 181
+  },
+  "stageCounts": {
+    "passed": 55,
+    "specified-old-red-confirmed": 1,
+    "incomplete": 4,
+    "not run": 10,
+    "failed": 3
+  },
+  "stages": [
+    {
+      "name": "check-reporter",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "check-controller",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "check-special",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "guard-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "switch-old",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "old-css-duplicate",
+      "status": "specified-old-red-confirmed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "old-scale-body",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "old-mail-css-projection",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "switch-new",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-mail-motion",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-task-dispatch",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-tasks-module",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-keepalive-business",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-homecli-1",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-homecli-2",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-homecli-3",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-homecli-4",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-homecli-5",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-1",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-2",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-3",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-4",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-5",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-6",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-7",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 4,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-8",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-9",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 5,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-10",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-11",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 5,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-12",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-13",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-14",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-15",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-16",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-17",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-18",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-19",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 4,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-20",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 11,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-21",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 10,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-22",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 11,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-23",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-vault-new-owner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-scale",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-css-layers",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-mail-source",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "css-comparator-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "new-mail-css-projection",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "mail-emitted-cascade",
+      "status": "not run"
+    },
+    {
+      "name": "type-owner-1",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-2",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-3",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-4",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-5",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-6",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-7",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "type-owner-8",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "root-perf-typecheck",
+      "status": "failed",
+      "exit": {
+        "code": 134,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 134,
+        "exitCode": 134,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      }
+    },
+    {
+      "name": "format",
+      "status": "not run"
+    },
+    {
+      "name": "lint",
+      "status": "not run"
+    },
+    {
+      "name": "mail-stylelint",
+      "status": "not run"
+    },
+    {
+      "name": "check-css-layers",
+      "status": "not run"
+    },
+    {
+      "name": "check-css-duplicates",
+      "status": "not run"
+    },
+    {
+      "name": "check-css-ownership",
+      "status": "not run"
+    },
+    {
+      "name": "check-css-classes",
+      "status": "not run"
+    },
+    {
+      "name": "check-ui-colors",
+      "status": "not run"
+    },
+    {
+      "name": "check-ui-authors",
+      "status": "not run"
+    }
+  ],
+  "ownerOrdinary": {
+    "mail": {
+      "files": 1,
+      "total": 7,
+      "passed": 7,
+      "failed": 0,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 7
+    },
+    "tasks": {
+      "files": 2,
+      "total": 145,
+      "passed": 145,
+      "failed": 0,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 145
+    },
+    "shared": {
+      "files": 1,
+      "total": 68,
+      "passed": 68,
+      "failed": 0,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 68
+    },
+    "homecli": {
+      "files": 5,
+      "total": 111,
+      "passed": 107,
+      "failed": 4,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 27
+    },
+    "vault": {
+      "files": 24,
+      "total": 159,
+      "passed": 157,
+      "failed": 2,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 153
+    },
+    "scale": {
+      "files": 1,
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skippedOrOther": 0,
+      "allCasesInFullyQualifiedFiles": 8
+    }
+  },
+  "totals": {
+    "files": 34,
+    "total": 498,
+    "passed": 492,
+    "failed": 6,
+    "skippedOrOther": 0,
+    "allCasesInFullyQualifiedFiles": 408
+  },
+  "fileFailures": {
+    "new-homecli-3": {
+      "path": "plugins/homecli/test/workbench-motion.test.tsx",
+      "cases": [
+        {
+          "titleId": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "id": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "assertion",
+            "sourceLine": 1527,
+            "expectedAssertion": false
+          }
+        },
+        {
+          "titleId": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "id": "f6afd31effec803c6f0f19c902c8cca2f24f70b0c696335a7253c9f2553b066a",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "other",
+            "sourceLine": null,
+            "expectedAssertion": false
+          }
+        },
+        {
+          "titleId": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "id": "d335944354983cb0a5b736bd004da0a15a8724dd5c75ede9fd9c35c5331af62e",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "other",
+            "sourceLine": null,
+            "expectedAssertion": false
+          }
+        },
+        {
+          "titleId": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "id": "8e6877d04d4d2eeed5120fb998eba7282cbb5c1151d7070ea0fbe001568725c7",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "other",
+            "sourceLine": null,
+            "expectedAssertion": false
+          }
+        }
+      ],
+      "exactInventory": true,
+      "zeroUnhandledEvidence": false,
+      "counts": {
+        "total": 84,
+        "passed": 80,
+        "failed": 4,
+        "skippedOrOther": 0
+      }
+    },
+    "new-vault-12": {
+      "path": "packages/vault/test/watch-staged-creation.test.ts",
+      "cases": [
+        {
+          "titleId": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+          "id": "941a07556f2296ab2eddb6bfc153da7843c2129075317ebde8c8085d6d9d7f6a",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "other",
+            "sourceLine": 258,
+            "expectedAssertion": false
+          }
+        },
+        {
+          "titleId": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+          "id": "0c62c1fbdc158540ee85a281b21e8841b27ce861576f5da86bcd7dff9ba46d1d",
+          "status": "failed",
+          "sameTitle": true,
+          "failure": {
+            "kind": "other",
+            "sourceLine": 258,
+            "expectedAssertion": false
+          }
+        }
+      ],
+      "exactInventory": true,
+      "zeroUnhandledEvidence": false,
+      "counts": {
+        "total": 6,
+        "passed": 4,
+        "failed": 2,
+        "skippedOrOther": 0
+      }
+    },
+    "old-mail-css-projection": {
+      "path": "temp/owner-css-proof/test/mail-css-projection.test.ts",
+      "cases": [],
+      "exactInventory": false,
+      "zeroUnhandledEvidence": false,
+      "counts": {
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    "new-mail-css-projection": {
+      "path": "temp/owner-css-proof/test/mail-css-projection.test.ts",
+      "cases": [],
+      "exactInventory": false,
+      "zeroUnhandledEvidence": false,
+      "counts": {
+        "total": 0,
+        "passed": 0,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    }
+  },
+  "observedScopedDiagnostics": [
+    {
+      "exitCode": 1,
+      "package": "@huhu/workbench-app",
+      "diagnostics": [
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2372,
+          "column": 8,
+          "code": "TS2552",
+          "package": "@huhu/workbench-app"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2373,
+          "column": 12,
+          "code": "TS7031",
+          "package": "@huhu/workbench-app"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2373,
+          "column": 16,
+          "code": "TS7031",
+          "package": "@huhu/workbench-app"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 3537,
+          "column": 46,
+          "code": "TS7006",
+          "package": "@huhu/workbench-app"
+        }
+      ],
+      "truncated": false
+    },
+    {
+      "exitCode": 1,
+      "package": "@huhu/plugin-homecli",
+      "diagnostics": [
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2372,
+          "column": 8,
+          "code": "TS2552",
+          "package": "@huhu/plugin-homecli"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2373,
+          "column": 12,
+          "code": "TS7031",
+          "package": "@huhu/plugin-homecli"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 2373,
+          "column": 16,
+          "code": "TS7031",
+          "package": "@huhu/plugin-homecli"
+        },
+        {
+          "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+          "line": 3537,
+          "column": 46,
+          "code": "TS7006",
+          "package": "@huhu/plugin-homecli"
+        }
+      ],
+      "truncated": false
+    }
+  ],
+  "unchangedSourceCssSummary": {
+    "astEqual": true,
+    "rawOriginalReconstructed": true,
+    "canonicalSha256": "9688314ce85523f98abc0a1f5a42dad8e8adfecc957617d9496a8a3b7ed03673",
+    "sourceSha256": "bbeaea7b7ec1eac2eb4333747b45f099b95b243952932d6aa4c7a42a790bc5c1",
+    "sheets": 5,
+    "negativeControls": 8
+  },
+  "fourteenSyntheticNotProduct": {
+    "ok": true,
+    "count": 14,
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "synthetic QA reporter controls; never product evidence"
+  },
+  "vaultNamedWitnesses": [
+    {
+      "line": 254,
+      "titleId": "4603c40a826b1878b970c696d963e8029a205f74716021345b262c86972a800d",
+      "passed": true
+    },
+    {
+      "line": 331,
+      "titleId": "be03a0ba8b00cf8ff3247906a0180fd14bf8de881a9e3fb6ef0c2970d264fbf1",
+      "passed": true
+    },
+    {
+      "line": 525,
+      "titleId": "6f98ecb60908750cdc3e342f90da24808008602c2c18f434fc53b3f8c7d9dd54",
+      "passed": true
+    },
+    {
+      "line": 534,
+      "titleId": "8742f10709a7e90a6259807f3efdc6cd5202cb50d6cf6b38a1881c66042d790b",
+      "passed": true
+    },
+    {
+      "line": 662,
+      "titleId": "3c2a279b11d6a53601bed020d788c467b20bd8b2722591abebd74000ca2b0322",
+      "passed": true
+    }
+  ],
+  "postRunFindings": [
+    {
+      "file": "plugins/homecli/test/workbench-motion.test.tsx",
+      "registeredSourceLines": [
+        1502,
+        1824,
+        1856,
+        1856
+      ],
+      "reportedAssertionLine": 1527,
+      "caveat": "Exact unexpected write capability was not identified by this archive. Last three reported other, no source line."
+    },
+    {
+      "file": "packages/vault/test/watch-staged-creation.test.ts",
+      "registeredSourceLines": [
+        276,
+        324
+      ],
+      "sharedReportedLine": 258,
+      "sourceFix": "3c4e9649a02ae75156b80cc9df5bdc74b100c8a5",
+      "caveat": "Test now observes actual projection.tree, not a legacy private field. Correction is not a rerun."
+    },
+    {
+      "file": "plugins/homecli/src/ui/HomecliModule.tsx",
+      "sourceFix": "f6327370958d909ca433df94284395a29d1916ea",
+      "caveat": "Uses the real same-scope session selector in delete preview. Neither four diagnostics nor three failed dialog cases are accepted without rerun."
+    }
+  ],
+  "rootPerfExit": {
+    "outcome": "child-exit",
+    "rootExitCode": 134,
+    "exitCode": 134,
+    "reaped": 1,
+    "drained": true,
+    "survivors": null
+  },
+  "other": "Root wrapper exited 134 and drained; this run did not capture direct inner heap proof. The old/new CSS temporary fixture was never registered in the real workspace; downstream emitted cascade and all nine subsequent quality gates are not pass."
+}

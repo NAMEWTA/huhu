@@ -1,0 +1,100 @@
+{
+  "status": "Source qualification only; official run #536 separate, not proof of a runtime pass",
+  "qa": "a91c98ece1ebe33d0c31e72475692f47bb7e28cd",
+  "product": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+  "productTree": "81b0ef41955a2c7d5dbd54e7217fc41e2da55902",
+  "actualRun": "https://github.com/NAMEWTA/huhu/actions/runs/51776670205",
+  "frozenBindingSha256": "31e09228083f2d93077eee93d91112d780ca7dc721edaca537a13f9cae3ab9ee",
+  "actualControlsArchiveSha256": "ee3dd97e0992daa6ebf66ce1098ba8e5baa20e3e56e5f0131865e92f9dfebaad",
+  "members": {
+    "control-receipt.json": "409b573733b80741175cbb0c04a7afa97fb92e0cd5ea38c3db003626400197fe",
+    "proof/actual-js-stages.json": "5c9243153b18bed0d9676ce5b84107688d7395d80123b09051b991ef57cba392",
+    "proof/controller-controls.json": "aa45da79bbe837f1cf7a6ec2f408c11b02b96035e9c727fe925546629d532108",
+    "proof/guard-proof.json": "a13206f3a8aa61f5ab04c8ff933064b1972bc6499eafc93ba32c67c90aa76ba8",
+    "proof/workflow-preflight-proof.json": "71df9a4e3ccd3f522ed0de3ba3fc73e0dec0fc17e867226d321063ae5b2081b4",
+    "sha256-manifest.json": "d49624f9878252b2a395aaa97b94bf9ded5decb183c00b5dc6cbfce56dbcd4ab"
+  },
+  "pureStages": [
+    {
+      "label": "node-version",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-controller",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-unit-reporter",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-native-probe",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-native-qualifier",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-staged-probe",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-staged-qualifier",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "check-materializer",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "workflow-exact",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "workflow-wrong",
+      "actualExit": 1,
+      "expectedExit": 1
+    },
+    {
+      "label": "actual-js-stages",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "actual-controller-controls",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "actual-git-materializer",
+      "actualExit": 0,
+      "expectedExit": 0
+    },
+    {
+      "label": "actual-python-guard",
+      "actualExit": 0,
+      "expectedExit": 0
+    }
+  ],
+  "counts": {
+    "officialStageAllowlistActual": 24,
+    "negativeCasesRejected": 1187,
+    "newQualifiedFunctionalInventory": 63,
+    "separateOriginalDriverCases": 11,
+    "originalBurstCount": 2000,
+    "heartbeatIntervalMs": 20,
+    "rawGapMaxExclusiveMs": 50,
+    "afterIntervalLagMaxExclusiveMs": 50
+  },
+  "limitations": "The older 20-stage and 55-case metadata are historical, not R6 counts. No host timing, ticket completion, or release conclusion follows from these controls."
+}

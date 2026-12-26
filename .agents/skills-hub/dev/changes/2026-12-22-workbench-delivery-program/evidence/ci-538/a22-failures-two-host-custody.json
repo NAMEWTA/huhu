@@ -1,0 +1,239 @@
+{
+  "source": "d2587ffca29931eb4422023fdd251f592713502c",
+  "tree": "e6bdd75511c1e9887f2ec1903b68c82109e516de",
+  "qa": "472a3de60241d8f8984be09d19feb063b0395a3b",
+  "linux": {
+    "artifact": 17846845627,
+    "normalizedSha256": "e568303bf474199b8363b901467027423c1c9d8d46aa428df7055c5e37ccffc2",
+    "zipSha256": "7cde6c8987f8cc8b3fe36a5ec6d1a93769363a724b5678513c15375c747766f9",
+    "aggregate": {
+      "registered": 668,
+      "passed": 644,
+      "skipped": 21,
+      "failed": 3,
+      "todo": 0
+    }
+  },
+  "windows": {
+    "artifact": 17846973190,
+    "normalizedSha256": "90560415a6e8465c80bd5170c71a561d893f8a17b6f72b336f361986a7b0f30b",
+    "zipSha256": "708be446523d5e45c09468fd88af49a295d315c398f02ba85213dba3d32cf1a3",
+    "aggregate": {
+      "registered": 494,
+      "passed": 483,
+      "skipped": 2,
+      "failed": 9,
+      "todo": 0
+    }
+  },
+  "sharedFailedTitleCount": 3,
+  "windowsOnlyFailedTitleCount": 6,
+  "linuxOnlyFailedTitleCount": 0,
+  "allExactFailedRegistrations": [
+    {
+      "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+      "titleId": "1c25a75fd2a59e9aeca2b66886cdca5996b4311d51faea59ed17a53f2328372a",
+      "title": "B03 部分暂存和提交基线漂移：保留说明、拒绝旧集合并仅提交重新确认的内容",
+      "sourceRegistrationLine": 498,
+      "hosts": {
+        "linux": {
+          "stage": "browser-desktop-versioning",
+          "sourceLine": 627,
+          "kind": "timeout",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        },
+        "win32": {
+          "stage": "browser-desktop-versioning",
+          "sourceLine": 579,
+          "kind": "assertion",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    },
+    {
+      "file": "tests/e2e/workflows/ledger.spec.ts",
+      "titleId": "5ed61af71b7ca6f64513e88354705a7db348dd09433994cc21ed1fb76be30fc4",
+      "title": "L10 财务笔记可关联、打开和修复，Notes 停用时仍可记账和预览复盘",
+      "sourceRegistrationLine": 1658,
+      "hosts": {
+        "linux": {
+          "stage": "browser-desktop-ledger",
+          "sourceLine": 1825,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "ledger-notes-disable",
+            "desktopState": "inactive-off",
+            "webState": "inactive-off",
+            "ownerRow": "notes-disabled",
+            "ui": "unavailable-dialog"
+          },
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        },
+        "win32": {
+          "stage": "browser-desktop-ledger",
+          "sourceLine": 1825,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "ledger-notes-disable",
+            "desktopState": "inactive-off",
+            "webState": "inactive-off",
+            "ownerRow": "notes-disabled",
+            "ui": "unavailable-dialog"
+          },
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    },
+    {
+      "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+      "titleId": "46f73a436b55921f8ce83645dd96fa27a12c0e5d764aff95ccd11bbb4b8e3816",
+      "title": "U08 网关工具写入与独立 SSH 授权保留知识资源组",
+      "sourceRegistrationLine": 372,
+      "hosts": {
+        "linux": {
+          "stage": "browser-desktop-mcp",
+          "sourceLine": 533,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "mcp-tool-toggle",
+            "ui": "unavailable",
+            "checked": "unknown",
+            "revision": "expected",
+            "choice": "yes",
+            "knowledgePresent": "yes",
+            "sshPresent": "yes"
+          },
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        },
+        "win32": {
+          "stage": "browser-desktop-mcp",
+          "sourceLine": 533,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "mcp-tool-toggle",
+            "ui": "unavailable",
+            "checked": "unknown",
+            "revision": "expected",
+            "choice": "yes",
+            "knowledgePresent": "yes",
+            "sshPresent": "yes"
+          },
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    },
+    {
+      "file": "plugins/versioning/test/sync-scope-receive-session.test.ts",
+      "titleId": "287e289a65faaec1c5ca497dd3088aa706982f2d3faeb84679d3d8bbd017d2a9",
+      "title": "显式远端接收只返回清单与MCP声明；只有选择已收到正文的账本才调用Ledger owner生成原生包，拒绝旧owner、过期快照与取消",
+      "sourceRegistrationLine": 192,
+      "hosts": {
+        "win32": {
+          "stage": "unit-windows-focus",
+          "sourceLine": 192,
+          "kind": "other",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": true
+        }
+      }
+    },
+    {
+      "file": "plugins/versioning/test/sync-scope-snapshot.test.ts",
+      "titleId": "368c630a933123f1dc725c5c26c347a768edae2a44759135eb32b75b11622de1",
+      "title": "正常双设备先后确认同一旧快照，实际目标ref租约保留先被接受的快进；未知结果不自动二写",
+      "sourceRegistrationLine": 192,
+      "hosts": {
+        "win32": {
+          "stage": "unit-windows-focus",
+          "sourceLine": 192,
+          "kind": "other",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": true
+        }
+      }
+    },
+    {
+      "file": "plugins/versioning/test/sync-scope-snapshot.test.ts",
+      "titleId": "0684e7cc96001720997e46108c4ab44d4763965e79fd89ac17a4756aa27547f1",
+      "title": "显式读取只浅取独立资料ref，核完整快照后仅返回此时选择的owner资料；普通工作区和默认ref不变",
+      "sourceRegistrationLine": 282,
+      "hosts": {
+        "win32": {
+          "stage": "unit-windows-focus",
+          "sourceLine": 282,
+          "kind": "other",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": true
+        }
+      }
+    },
+    {
+      "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+      "titleId": "ee0006eb4a24e83588ad68d58616d9b0a6111c73e2c1b7c056a192f31ce614f6",
+      "title": "A22 K02 原生Desktop双Vault串行：显式脱附财务资料真实Git收发、UI取消到新账本恢复，普通Git及旧账本均保全",
+      "sourceRegistrationLine": 226,
+      "hosts": {
+        "win32": {
+          "stage": "browser-desktop-scope",
+          "sourceLine": 316,
+          "kind": "assertion",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    },
+    {
+      "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+      "titleId": "42def84a7cc389c654d2fb7dd9609ed8c532e3ee1eb3116d4d1e5f2016d63b13",
+      "title": "A22 K02 原生Desktop独立附件不自动关联，再明确正文和附件同意后新设备恢复真实凭证原件及关联",
+      "sourceRegistrationLine": 437,
+      "hosts": {
+        "win32": {
+          "stage": "browser-desktop-scope",
+          "sourceLine": 511,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "scope-native-send",
+            "ui": "unknown",
+            "receiptPhase": "unknown",
+            "binding": "matches",
+            "expected": "initial",
+            "tip": "candidate",
+            "code": "NONE"
+          },
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    },
+    {
+      "file": "tests/e2e/workflows/versioning-ux11.spec.ts",
+      "titleId": "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3",
+      "title": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+      "sourceRegistrationLine": 116,
+      "hosts": {
+        "win32": {
+          "stage": "browser-desktop-versioning",
+          "sourceLine": 194,
+          "kind": "assertion",
+          "diagnostic": null,
+          "beforeAction": null,
+          "failureLineIsDeclaration": false
+        }
+      }
+    }
+  ],
+  "causeInterpretation": "Only fixed source registrations and official normalized failure categories. Declaration-only lines do not locate root cause. Identical title/owner diagnostic does not establish product root cause."
+}

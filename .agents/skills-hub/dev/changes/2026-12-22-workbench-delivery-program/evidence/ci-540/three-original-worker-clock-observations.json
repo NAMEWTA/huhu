@@ -1,0 +1,707 @@
+{
+  "run": 51783867597,
+  "qa": "3a763c54c8203f751f757b908e39e0a1d2592b4b",
+  "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "actualOfficialEntries": 32,
+  "actualStages": [
+    {
+      "name": "materialize-clock-driver",
+      "status": "passed",
+      "wallMs": 230.531428,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "wallMs": 833.4447769999999,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "wallMs": 230.87271499999997,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "wallMs": 231.131981,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "wallMs": 9185.787387,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "instrument-renderer",
+      "status": "passed",
+      "wallMs": 232.6376939999991,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": "instrument"
+    },
+    {
+      "name": "instrument-worker",
+      "status": "passed",
+      "wallMs": 231.82379500000025,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": "instrument"
+    },
+    {
+      "name": "instrument-clock",
+      "status": "passed",
+      "wallMs": 231.55804999999964,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": "instrument"
+    },
+    {
+      "name": "instrument-custody",
+      "status": "passed",
+      "wallMs": 232.3048289999988,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "selection": "instrument"
+    },
+    {
+      "name": "legacy-build",
+      "status": "passed",
+      "wallMs": 29297.578720999998,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 7,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "wallMs": 6904.118414000004,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "selection": null
+    },
+    {
+      "name": "original-clock-web-notes",
+      "status": "incomplete",
+      "wallMs": 10612.600479,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true
+      },
+      "selection": "web-notes"
+    }
+  ],
+  "stageCount": 12,
+  "passedStages": 11,
+  "incompleteStages": 1,
+  "allExitedNaturallyAndDrained": true,
+  "reapedByAllStages": 12,
+  "instrumentationOnly": {
+    "renderer": {
+      "count": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "worker": {
+      "count": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0
+    },
+    "clock": {
+      "count": 3,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    },
+    "custody": {
+      "count": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "resource": {
+    "startThresholds": {
+      "startMemoryGiB": 10,
+      "startVolumeGiB": 40,
+      "stopMemoryGiB": 3,
+      "consecutiveLow": 2,
+      "stopVolumeGiB": 10,
+      "maximumUsedPercent": 85,
+      "maximumInodePercent": 90,
+      "sampleIntervalMs": 4000
+    },
+    "runnerQualified": true,
+    "runnerInitialAvailableGiB": 14.297061920166016,
+    "webSampleAdmissionQualified": true,
+    "stages": [
+      {
+        "stage": "chromium",
+        "samples": 3,
+        "minimumAvailableGiB": 14.046916961669922,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "create-product",
+        "samples": 2,
+        "minimumAvailableGiB": 13.648075103759766,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "frozen-install",
+        "samples": 4,
+        "minimumAvailableGiB": 13.566635131835938,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "instrument-clock",
+        "samples": 2,
+        "minimumAvailableGiB": 14.010395050048828,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "instrument-custody",
+        "samples": 2,
+        "minimumAvailableGiB": 14.02346420288086,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "instrument-renderer",
+        "samples": 2,
+        "minimumAvailableGiB": 14.019569396972656,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "instrument-worker",
+        "samples": 2,
+        "minimumAvailableGiB": 14.01348876953125,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "legacy-build",
+        "samples": 9,
+        "minimumAvailableGiB": 11.438426971435547,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "materialize-clock-driver",
+        "samples": 2,
+        "minimumAvailableGiB": 13.584724426269531,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "original-clock-web-notes",
+        "samples": 4,
+        "minimumAvailableGiB": 13.680030822753906,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "pnpm-store",
+        "samples": 2,
+        "minimumAvailableGiB": 13.810688018798828,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      },
+      {
+        "stage": "pnpm-version",
+        "samples": 2,
+        "minimumAvailableGiB": 13.806724548339844,
+        "allDiskQualified": true,
+        "allRecordedAfter": true
+      }
+    ]
+  },
+  "comparisonScope": "one exploratory measurement on the exact original product; native clock witness cannot replace the original worker receipt or qualify any missing metric",
+  "frozenDriverRuntimeMatches": true,
+  "priorSameMachineComparison": false,
+  "historicalIndependentHostObservations": [
+    {
+      "runNumber": 503,
+      "zipSha256": "b9f7a90fda647fef229d42d99389d0597320bd7e51c2d507fecbe502c7d12beb",
+      "run": "51734939964",
+      "qa": "25c19988fbd833493c854f217ca9fced95c759f7",
+      "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "sameBuild": true,
+      "stable": true,
+      "originalSampleObserved": 1,
+      "qualified": false,
+      "status": "failed",
+      "reason": "incomplete-loaded-assets",
+      "cleanup": true,
+      "healthChecked": false,
+      "metric": null,
+      "coverage": {
+        "complete": false,
+        "weak": 0,
+        "unscoped": 1,
+        "unmatched": 1,
+        "workers": 0,
+        "offDocumentObservations": 1,
+        "actualDocument": true,
+        "originalSaveAttempts": 1,
+        "originalReply": true,
+        "diskAndApiEqual": true
+      },
+      "worker": {
+        "workerEvents": 1,
+        "entries": 1,
+        "workerTimingEntries": 0,
+        "retainedResponseCount": 1,
+        "firstResponse": {
+          "started": true,
+          "finished": true,
+          "finishedBeforeWindowSeal": true,
+          "duplicate": null,
+          "fromSW": false,
+          "failed": null,
+          "successor": false,
+          "redirected": false
+        },
+        "childCount": 1,
+        "childMatchesRequest": true,
+        "observedChildEndMs": null,
+        "originalStartMs": 2362.885,
+        "sealedTraceEndMs": 5679.168,
+        "childLoad": true,
+        "sourceObserved": true,
+        "childBodyMatches": null,
+        "body": null
+      },
+      "actualClock": {
+        "bodyStatus": "matched",
+        "bodyBytes": 179,
+        "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+        "resourceTimingAtSeal": {
+          "start": 2385,
+          "responseStart": 2385,
+          "responseEnd": 2366.7000000000116,
+          "duration": -18.29999999998836,
+          "transfer": 479,
+          "decoded": 179,
+          "encoded": 179,
+          "rtStatus": 200
+        },
+        "resourceTimingObserver": {
+          "available": true,
+          "overflow": false,
+          "matchedEntries": 1,
+          "entry": {
+            "start": 2385,
+            "responseStart": 2385,
+            "responseEnd": 2366.7000000000116,
+            "duration": -18.29999999998836,
+            "transfer": 479,
+            "decoded": 179,
+            "encoded": 179,
+            "rtStatus": 200
+          }
+        },
+        "requestStartNavMs": 2362.885,
+        "windowEndMs": 5679.168,
+        "childEndNavMs": null,
+        "pageEndNavMs": null,
+        "positiveOriginalRequestAtFinish": 2386.652044921875,
+        "positiveOriginalRequestAfterWindow": 2386.652044921875,
+        "sameOriginalIdentityAndBody": true,
+        "knownClocksAgree": true,
+        "nativeFinishWitnessBounded": false
+      },
+      "trace": {
+        "recordedOriginalTraceEvents": 278,
+        "exactIdEvents": 0,
+        "sendCount": 0,
+        "responseCount": 0,
+        "finishCount": 0,
+        "traceDataLoss": false,
+        "overflow": false,
+        "reportedEndBounded": false
+      },
+      "nativeDiagnostic": null
+    },
+    {
+      "runNumber": 531,
+      "zipSha256": "ea0c9bace549764e4901f6c2026d823b303718968bc91462041d166dffb853c1",
+      "run": "51766579974",
+      "qa": "e4b235e08a5258d25c5cb544d7f14b18d8faf6e8",
+      "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "sameBuild": true,
+      "stable": true,
+      "originalSampleObserved": 1,
+      "qualified": false,
+      "status": "failed",
+      "reason": "incomplete-loaded-assets",
+      "cleanup": true,
+      "healthChecked": false,
+      "metric": null,
+      "coverage": {
+        "complete": false,
+        "weak": 0,
+        "unscoped": 1,
+        "unmatched": 1,
+        "workers": 0,
+        "offDocumentObservations": 1,
+        "actualDocument": true,
+        "originalSaveAttempts": 1,
+        "originalReply": true,
+        "diskAndApiEqual": true
+      },
+      "worker": {
+        "workerEvents": 1,
+        "entries": 1,
+        "workerTimingEntries": 0,
+        "retainedResponseCount": 1,
+        "firstResponse": {
+          "started": true,
+          "finished": true,
+          "finishedBeforeWindowSeal": true,
+          "duplicate": null,
+          "fromSW": false,
+          "failed": null,
+          "successor": false,
+          "redirected": false
+        },
+        "childCount": 1,
+        "childMatchesRequest": true,
+        "observedChildEndMs": null,
+        "originalStartMs": 2359.044,
+        "sealedTraceEndMs": 5704.214,
+        "childLoad": true,
+        "sourceObserved": true,
+        "childBodyMatches": null,
+        "body": null
+      },
+      "actualClock": {
+        "bodyStatus": "matched",
+        "bodyBytes": 179,
+        "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+        "resourceTimingAtSeal": {
+          "start": 2380.0999999999767,
+          "responseStart": 2380.0999999999767,
+          "responseEnd": 2364.4000000000233,
+          "duration": -15.699999999953434,
+          "transfer": 479,
+          "decoded": 179,
+          "encoded": 179,
+          "rtStatus": 200
+        },
+        "resourceTimingObserver": {
+          "available": true,
+          "overflow": false,
+          "matchedEntries": 1,
+          "entry": {
+            "start": 2380.0999999999767,
+            "responseStart": 2380.0999999999767,
+            "responseEnd": 2364.4000000000233,
+            "duration": -15.699999999953434,
+            "transfer": 479,
+            "decoded": 179,
+            "encoded": 179,
+            "rtStatus": 200
+          }
+        },
+        "requestStartNavMs": 2359.044,
+        "windowEndMs": 5704.214,
+        "childEndNavMs": null,
+        "pageEndNavMs": null,
+        "positiveOriginalRequestAtFinish": 2380.85725,
+        "positiveOriginalRequestAfterWindow": 2380.85725,
+        "sameOriginalIdentityAndBody": true,
+        "knownClocksAgree": true,
+        "nativeFinishWitnessBounded": false
+      },
+      "trace": {
+        "recordedOriginalTraceEvents": 278,
+        "exactIdEvents": 0,
+        "sendCount": 0,
+        "responseCount": 0,
+        "finishCount": 0,
+        "traceDataLoss": false,
+        "overflow": false,
+        "reportedEndBounded": false
+      },
+      "nativeDiagnostic": {
+        "schema": 1,
+        "pinnedProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+        "diagnosticOnly": true,
+        "reason": "incomplete-or-unsafe-protocol",
+        "nativeChildFinishExact": false,
+        "retainedBodyExact": false,
+        "canConsiderOriginalGate": false,
+        "parsedWithoutError": true,
+        "lateFinish": false,
+        "finishBeforeSeal": 1,
+        "afterSealBodyRequested": 1,
+        "matchedReplyCount": 1,
+        "pending": 0
+      }
+    },
+    {
+      "runNumber": 540,
+      "zipSha256": "9def56bf371aef0d459dc87cb0a87e9d01b6483f8221fb2a37d8de1ae9b4c017",
+      "run": "51783867597",
+      "qa": "3a763c54c8203f751f757b908e39e0a1d2592b4b",
+      "source": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "sameBuild": true,
+      "stable": true,
+      "originalSampleObserved": 1,
+      "qualified": false,
+      "status": "failed",
+      "reason": "incomplete-loaded-assets",
+      "cleanup": true,
+      "healthChecked": false,
+      "metric": null,
+      "coverage": {
+        "complete": false,
+        "weak": 0,
+        "unscoped": 1,
+        "unmatched": 1,
+        "workers": 0,
+        "offDocumentObservations": 1,
+        "actualDocument": true,
+        "originalSaveAttempts": 1,
+        "originalReply": true,
+        "diskAndApiEqual": true
+      },
+      "worker": {
+        "workerEvents": 1,
+        "entries": 1,
+        "workerTimingEntries": 0,
+        "retainedResponseCount": 1,
+        "firstResponse": {
+          "started": true,
+          "finished": true,
+          "finishedBeforeWindowSeal": true,
+          "duplicate": null,
+          "fromSW": false,
+          "failed": null,
+          "successor": false,
+          "redirected": false
+        },
+        "childCount": 1,
+        "childMatchesRequest": true,
+        "observedChildEndMs": null,
+        "originalStartMs": 1975.676,
+        "sealedTraceEndMs": 5097.798,
+        "childLoad": true,
+        "sourceObserved": true,
+        "childBodyMatches": null,
+        "body": null
+      },
+      "actualClock": {
+        "bodyStatus": "matched",
+        "bodyBytes": 179,
+        "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+        "resourceTimingAtSeal": {
+          "start": 1992.3999999999942,
+          "responseStart": 1992.3999999999942,
+          "responseEnd": 1979.3999999999942,
+          "duration": -13,
+          "transfer": 479,
+          "decoded": 179,
+          "encoded": 179,
+          "rtStatus": 200
+        },
+        "resourceTimingObserver": {
+          "available": true,
+          "overflow": false,
+          "matchedEntries": 1,
+          "entry": {
+            "start": 1992.3999999999942,
+            "responseStart": 1992.3999999999942,
+            "responseEnd": 1979.3999999999942,
+            "duration": -13,
+            "transfer": 479,
+            "decoded": 179,
+            "encoded": 179,
+            "rtStatus": 200
+          }
+        },
+        "requestStartNavMs": 1975.676,
+        "windowEndMs": 5097.798,
+        "childEndNavMs": null,
+        "pageEndNavMs": null,
+        "positiveOriginalRequestAtFinish": 1993.267896484375,
+        "positiveOriginalRequestAfterWindow": 1993.267896484375,
+        "sameOriginalIdentityAndBody": true,
+        "knownClocksAgree": true,
+        "nativeFinishWitnessBounded": false
+      },
+      "trace": {
+        "recordedOriginalTraceEvents": 278,
+        "exactIdEvents": 0,
+        "sendCount": 0,
+        "responseCount": 0,
+        "finishCount": 0,
+        "traceDataLoss": false,
+        "overflow": false,
+        "reportedEndBounded": false
+      },
+      "nativeDiagnostic": {
+        "schema": 1,
+        "diagnosticCauses": {
+          "innerOverflow": false,
+          "innerMalformed": false,
+          "innerPendingBody": false,
+          "newLoadRequested": false,
+          "requestInterceptEnabled": false,
+          "interceptedRequestContinued": true,
+          "responseSubstitutionRequested": false,
+          "debuggerPauseRequested": false,
+          "unknownRejectedClass": false
+        },
+        "pinnedProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+        "diagnosticOnly": true,
+        "reason": "incomplete-or-unsafe-protocol",
+        "nativeChildFinishExact": false,
+        "retainedBodyExact": false,
+        "canConsiderOriginalGate": false,
+        "parsedWithoutError": true,
+        "lateFinish": false,
+        "finishBeforeSeal": 1,
+        "afterSealBodyRequested": 1,
+        "matchedReplyCount": 1,
+        "pending": 0
+      }
+    }
+  ],
+  "qualification": "No full E1 or new SLO result. One actual L1 Web Notes path got original Save/readback but original E1 loaded worker proof remains incomplete; all original host/build admission succeeded. A11 etc not applicable. No new request action and no protocol acceptance relaxation: native diagnostic flagged interceptedRequestContinued=true. Do not infer initiator or claim request interception from this counter alone.",
+  "unqualifiedOriginalE1": [
+    "blank configuration first start",
+    "independent cold process auto restore",
+    "warm reconnect",
+    "indexed searchable",
+    "input and save/readback timing (functional sample occurred; original metric null)",
+    "background sync completion",
+    "Desktop/Web actual loaded/font bytes and aggregate RSS for all L1/L2/L3"
+  ]
+}

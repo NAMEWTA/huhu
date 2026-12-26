@@ -1,0 +1,660 @@
+{
+  "scope": "Original SFTP frame and owned Linux Native SFTP gates on one exact product source; not whole-ticket, cross-host or A24 acceptance.",
+  "run": "https://github.com/NAMEWTA/huhu/actions/runs/51823832561",
+  "sourceJob": 160216729090,
+  "primaryJob": 160216899782,
+  "source": "601b16f851603b842ecc65cd9b742a064592b2b5",
+  "qa": "86064f96df0262dfaab949587841c75b96ae432e",
+  "twoArtifacts": [
+    {
+      "id": 17863590755,
+      "bytes": 917,
+      "crcMembers": 1,
+      "sha256": "e86d1c91ed43412f353cfbe8c1aa1546a6a705f7aa585c35702005e166e6737e"
+    },
+    {
+      "id": 17863881414,
+      "bytes": 120610,
+      "crcMembers": 71,
+      "sha256": "6e49e1cb3a03fc55a12d94e9f6aed7635196ec05ff5b498f03286a07f15726f5"
+    }
+  ],
+  "sourceQualification": {
+    "scope": "same workflow separate standard Ubuntu source-only qualification; no browser or product execution",
+    "candidate": "86064f96df0262dfaab949587841c75b96ae432e",
+    "product": "601b16f851603b842ecc65cd9b742a064592b2b5",
+    "tree": "85103b0bb4bb39f3d408ad835aa84a0b704a5bf3",
+    "run": "51823832561",
+    "attempt": "1",
+    "worker": {
+      "headerCases": 5,
+      "actualTAPTitles": true,
+      "stageCount": 27,
+      "pairPositive": 1,
+      "pairNegative": 27,
+      "tapNegatives": 5,
+      "oldReporterControls": 4,
+      "actualPythonPositive": 28,
+      "actualPythonNegative": 179,
+      "actualWorkerPredicate": true,
+      "limit50Accepted": true,
+      "limit50Point01Rejected": true,
+      "runtime103Accepted104Rejected": true,
+      "rawPrivateDigests": {
+        "tap": "35de2c7513536adfd3696c22cac6ff1f0064a4593ca1a633af96cf53834cb6b1",
+        "js": "dfd79b8fcc271505b62b9ddd996ec42c43987434c3ce9475b2e143839d2d2255",
+        "py": "349f2e0780ca29b24c6efe9301908e2172c0f8efe869e33900ca262437d0b25d"
+      }
+    },
+    "supervisor": {
+      "protocol": 1,
+      "outcome": "child-exit",
+      "exitCode": 0,
+      "rootExitCode": 0,
+      "reaped": 0,
+      "drained": true
+    },
+    "resources": [
+      {
+        "availableGiB": 14.091930389404297,
+        "minVolumeGiB": 85.25374603271484,
+        "maximumUsedPercent": 41.27088295769889,
+        "diskQualified": true
+      },
+      {
+        "availableGiB": 14.099678039550781,
+        "minVolumeGiB": 85.25374603271484,
+        "maximumUsedPercent": 41.27088295769889,
+        "diskQualified": true
+      },
+      {
+        "availableGiB": 14.084636688232422,
+        "minVolumeGiB": 85.25374603271484,
+        "maximumUsedPercent": 41.27088295769889,
+        "diskQualified": true
+      },
+      {
+        "availableGiB": 14.21811294555664,
+        "minVolumeGiB": 85.25227737426758,
+        "maximumUsedPercent": 41.27189449340978,
+        "diskQualified": true
+      }
+    ],
+    "unchangedOom": true,
+    "qualified": true
+  },
+  "stageDispositions": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-window",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-window-lifecycle",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-menu-handoff",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-files-panel",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-terminal-view",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-device-preferences",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-host-sidebar",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-vault-preferences",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-column-header",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "e2-sftp",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "e2-sftp-segments",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "e2-sftp-paired",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "browser-native-sftp",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-scoped-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-checkout-old",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "unit-column-header-old",
+      "status": "passed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "drained": true
+    },
+    {
+      "name": "header-restore-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "drained": true
+    }
+  ],
+  "independentOrdinary": {
+    "newPassed": 59,
+    "newSkipped": 0,
+    "oldSelected": {
+      "verdict": "passed",
+      "reason": null,
+      "qualificationOnly": true,
+      "expectedOldFailure": true,
+      "file": "plugins/ssh/test/file-table-column-header.test.tsx",
+      "expectedCount": 2,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 2,
+        "passed": 1,
+        "failed": 1,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "c3e32cec0d9c19d1cee2a46d43022314de2f3fb5ea4299bc7b4468145add4b8e",
+          "status": "failed",
+          "failure": {
+            "kind": "assertion",
+            "sourceLine": 144
+          }
+        },
+        {
+          "id": "ac40e56093ac8a61adc081f0ac64f9e91471dfa49de08cdd1585615a694a7d6d",
+          "status": "passed"
+        }
+      ]
+    }
+  },
+  "originalPrimaryFive": {
+    "verdict": "passed",
+    "reason": null,
+    "driverScope": "original frozen 11-file A01 E2 browser driver, only SFTP menu/600px/production-font adapter",
+    "productSha": "601b16f851603b842ecc65cd9b742a064592b2b5",
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "other": 0
+    },
+    "firstFailedStage": null,
+    "qualified": true,
+    "cases": [
+      {
+        "i": 0,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 40.29999999998836,
+        "commitMs": 21.699999999982538,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 1,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 34.89999999999418,
+        "commitMs": 18.5,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 2,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 35,
+        "commitMs": 18.10000000000582,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 3,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 36,
+        "commitMs": 18.29999999998836,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 4,
+        "status": "ok",
+        "valid": true,
+        "met50ms": true,
+        "frameMs": 36,
+        "commitMs": 17.699999999982538,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      }
+    ],
+    "distribution": {
+      "n": 5,
+      "min": 34.89999999999418,
+      "p50": 36,
+      "p95": 40.29999999998836,
+      "max": 40.29999999998836
+    },
+    "browser": {
+      "version": "158.0.8127.18",
+      "viewport": [
+        1280,
+        800
+      ],
+      "deviceScaleFactor": 1
+    },
+    "resource": {
+      "startAvailableGiB": 14.036945343017578,
+      "minimumAvailableGiB": 13.138141632080078,
+      "minimumVolumeGiB": 82.8472785949707
+    }
+  },
+  "ownedNative": {
+    "file": "ssh/sftp-virtual-table.spec.ts",
+    "line": 7,
+    "title": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+    "host": "real Electron, own launched process tree and actual 127.0.0.1 synthetic SFTP",
+    "exactInventory": true,
+    "tests": 1,
+    "attempts": 1,
+    "state": "passed",
+    "timing": {
+      "capability": "ssh.sftp.list",
+      "requestCount": 1,
+      "decoded": 5000,
+      "commitMs": 9.200000000011642,
+      "firstFrameMs": 14.299999999988358,
+      "elapsedMs": 17.100000000034925,
+      "mounted": 24,
+      "visible": 4,
+      "firstIndex": 0,
+      "lastIndex": 3,
+      "geometryVerified": true
+    },
+    "wheel": {
+      "before": 139552,
+      "after": 0,
+      "trusted": true,
+      "targetInOwner": true,
+      "targetInInner": true,
+      "innerCanScrollY": false,
+      "innerOverscrollY": "auto",
+      "outerOverscrollY": "contain"
+    },
+    "verdict": "passed",
+    "reason": null
+  },
+  "segmentedSeparate": {
+    "verdict": "passed",
+    "complete": true,
+    "originalThresholdCertified": false,
+    "separateFrameDistribution": {
+      "n": 5,
+      "min": 35.5,
+      "p50": 35.79999999998836,
+      "p95": 50.89999999999418,
+      "max": 50.89999999999418
+    }
+  },
+  "pairedSeparate": {
+    "verdict": "passed",
+    "originalThresholdCertified": false,
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B"
+    ],
+    "pairs": [
+      {
+        "i": 0,
+        "order": "AB",
+        "oldFrameMs": 34.39999999999418,
+        "newFrameMs": 35.19999999998254,
+        "oldCommitMs": 18.79999999998836,
+        "newCommitMs": 19.10000000000582,
+        "deltaFrameMs": 0.7999999999883585,
+        "deltaCommitMs": 0.3000000000174623,
+        "oldCommitToFirstRafMs": 8.5,
+        "newCommitToFirstRafMs": 8.299999999988358,
+        "oldFirstToSecondRafMs": 7.100000000005821,
+        "newFirstToSecondRafMs": 7.7999999999883585
+      },
+      {
+        "i": 1,
+        "order": "BA",
+        "oldFrameMs": 35.79999999998836,
+        "newFrameMs": 36.5,
+        "oldCommitMs": 18.900000000023283,
+        "newCommitMs": 18.70000000001164,
+        "deltaFrameMs": 0.7000000000116415,
+        "deltaCommitMs": -0.20000000001164153,
+        "oldCommitToFirstRafMs": 9.299999999988358,
+        "newCommitToFirstRafMs": 9.799999999988358,
+        "oldFirstToSecondRafMs": 7.599999999976717,
+        "newFirstToSecondRafMs": 8
+      },
+      {
+        "i": 2,
+        "order": "AB",
+        "oldFrameMs": 38.09999999997672,
+        "newFrameMs": 35.20000000001164,
+        "oldCommitMs": 19.79999999998836,
+        "newCommitMs": 18.20000000001164,
+        "deltaFrameMs": -2.8999999999650754,
+        "deltaCommitMs": -1.599999999976717,
+        "oldCommitToFirstRafMs": 10.100000000034925,
+        "newCommitToFirstRafMs": 9.100000000034925,
+        "oldFirstToSecondRafMs": 8.199999999953434,
+        "newFirstToSecondRafMs": 7.899999999965075
+      },
+      {
+        "i": 3,
+        "order": "BA",
+        "oldFrameMs": 55.40000000002328,
+        "newFrameMs": 36.20000000001164,
+        "oldCommitMs": 18.600000000034925,
+        "newCommitMs": 19.400000000023283,
+        "deltaFrameMs": -19.20000000001164,
+        "deltaCommitMs": 0.7999999999883585,
+        "oldCommitToFirstRafMs": 9.299999999988358,
+        "newCommitToFirstRafMs": 9.299999999988358,
+        "oldFirstToSecondRafMs": 27.5,
+        "newFirstToSecondRafMs": 7.5
+      },
+      {
+        "i": 4,
+        "order": "AB",
+        "oldFrameMs": 38,
+        "newFrameMs": 34.40000000002328,
+        "oldCommitMs": 19.29999999998836,
+        "newCommitMs": 18.5,
+        "deltaFrameMs": -3.599999999976717,
+        "deltaCommitMs": -0.7999999999883585,
+        "oldCommitToFirstRafMs": 9.599999999976717,
+        "newCommitToFirstRafMs": 8.400000000023283,
+        "oldFirstToSecondRafMs": 9.100000000034925,
+        "newFirstToSecondRafMs": 7.5
+      }
+    ]
+  },
+  "developmentEvidence": {
+    "previous": "504778c3246c5cb76d22f8754b24b39df20481fe",
+    "canonical": "e17992fa161f89bcf2bf6c0e6fa3643fd8b80fa4",
+    "tree": "d9ffe9ec05e5f2984939b2e320b3b1bccfc91af5",
+    "orderedParents": [
+      "504778c3246c5cb76d22f8754b24b39df20481fe",
+      "601b16f851603b842ecc65cd9b742a064592b2b5"
+    ],
+    "threeSourceFiles": {
+      "plugins/ssh/src/ui/FileTable.tsx": "076d726b11b85572b64ae067a20646ec93316789",
+      "plugins/ssh/src/ui/FileTableColumnHeader.tsx": "d512e50b330522400e57b313408c1f0ac69478ea",
+      "plugins/ssh/test/file-table-column-header.test.tsx": "c12c1e11c303b29da723bc96630e17565eb9cb62"
+    },
+    "preexistingChangesUnchanged": true
+  },
+  "originalOwnerReviewSHA256": "791b2bf8637198abf17df285656c8b524fcd52d9685828985d17d38c866154e1",
+  "releaseOrFinalAll39": false
+}

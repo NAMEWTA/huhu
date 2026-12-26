@@ -1,0 +1,881 @@
+{
+  "run": 51819607234,
+  "attempt": 1,
+  "job": 160203238978,
+  "officialURL": "https://github.com/NAMEWTA/huhu/actions/runs/51819607234",
+  "officialArtifact": {
+    "id": 17861707252,
+    "sha256": "38f2b4db21358dd2faa48daac20d3d7d23329b1e83567655d469c892d4a60519",
+    "bytes": 293586,
+    "allCRCChecked": 101
+  },
+  "source": "c33471e01bdcbe307ce84d62d1ce1b27adc70122",
+  "sourceTree": "2649068a3a4ae89bde1f60d69d74b245bffbf39f",
+  "parents": [
+    "8da29bcc3ef0547876fe2e570df888bfb964ca2a",
+    "eb257931ad256f6ce53c58b618ae6b10b2064dfb"
+  ],
+  "qa": "40c5205e2721ceb8e2def2bde865057af17e09ac",
+  "ci": "failure",
+  "qualified": {
+    "originalRootTypecheck": "failed",
+    "originalRootExitCode": 1,
+    "actual49Qualified": false,
+    "originalFormat": "failed",
+    "originalLint": "failed",
+    "historicalFormatGate": "failed",
+    "formatProposalOnly": "passed",
+    "independentDiagnosticsNeverReplaceRoot": true,
+    "wholeProductOrRelease": false
+  },
+  "census": {
+    "tracked": 11682,
+    "firstParty": 3481,
+    "upstream": 545,
+    "firstPartyListSHA256": "f855899b16a164aa3243b458f6124e391174217717e11b1bd331e0b03d2a2604",
+    "upstreamListSHA256": "bdf49ce6b599dca4a1246d6723202bc971cee09c8faef843e5be98cd8ee63fb2",
+    "regularCount": 28,
+    "supplementalCount": 21,
+    "distinctCount": 49,
+    "ordinaryCallersCount": 26,
+    "controls": 15,
+    "oldControl": 1,
+    "historicalProjectRows": 32,
+    "workspaceProjectRows": 29
+  },
+  "stageStates": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "instrument-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "old-declaration",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "new-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "membership",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "typecheck",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 3,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": "original bounded stage exited nonzero"
+    },
+    {
+      "name": "failure-location",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "format",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": "original bounded stage exited nonzero"
+    },
+    {
+      "name": "lint",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": "original bounded stage exited nonzero"
+    },
+    {
+      "name": "format-pair-prepare",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    },
+    {
+      "name": "format-proof",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": "original bounded stage exited nonzero"
+    },
+    {
+      "name": "changed-format-proposal",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true,
+        "survivors": null
+      },
+      "reason": null
+    }
+  ],
+  "originalRoot": {
+    "originalRootStillFailed": true,
+    "originalTypecheckLog": {
+      "bytes": 1786,
+      "sha256": "f69ce5aced50ade7766823939a9e0de2dd34436f4e012a22ae2f58b0fb5e1ef2"
+    },
+    "trace": {
+      "originalExitCode": 1,
+      "qualified": false,
+      "phase": "supplemental",
+      "rootCommandObserved": true,
+      "sourceCommandObserved": true,
+      "vendor": {
+        "reached": true,
+        "completed": true,
+        "expected": 3
+      },
+      "supplemental": {
+        "expected": 21,
+        "observed": [
+          "tsconfig.json"
+        ],
+        "prefixVerified": true,
+        "completed": false
+      },
+      "ordinary": {
+        "reached": false,
+        "expected": 26,
+        "observedCommandCount": 0,
+        "commandMultisetExact": false,
+        "expectedDistinctConfigs": 28
+      },
+      "expectedUniqueSemanticProjects": 49,
+      "qualifiedUniqueSemanticProjects": null,
+      "individualCompilerExitReceipts": false,
+      "qualificationBasis": "actual aggregate original exit, known serial callers and complete observed invocation transcript",
+      "scopeRows": 1,
+      "diagnosticHeaders": 0,
+      "observedFailures": true,
+      "nextProvablyUnenteredSupplemental": "plugins/automations/tsconfig.engine.json"
+    },
+    "original": {
+      "count": 0,
+      "omitted": 0,
+      "unresolved": 0,
+      "rows": [],
+      "ordinaryFailureWorkspace": null,
+      "ordinaryFailureConfigs": null
+    },
+    "locations": [
+      {
+        "config": "tsconfig.json",
+        "directRootCount": 438,
+        "diagnosticDirectMembers": [],
+        "configErrors": []
+      }
+    ],
+    "independent": {
+      "status": "passed independent diagnostic only",
+      "config": "plugins/automations/tsconfig.engine.json",
+      "exitCode": 0,
+      "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": {
+        "count": 0,
+        "omitted": 0,
+        "unresolved": 0,
+        "rows": [],
+        "ordinaryFailureWorkspace": null,
+        "ordinaryFailureConfigs": null
+      }
+    }
+  },
+  "originalRootSignalNotDisclosedForNestedTsc": true,
+  "notAClaimPrevious568WereResolved": true,
+  "originalLint": {
+    "commandExitCode": 1,
+    "diagnosticOnly": true,
+    "logBytes": 945,
+    "observedLogSha256": "053ed453b2da3b16b80b3a532ce89af287a6f6e082200bed95e9f8e7062a2aef",
+    "scanTruncated": false,
+    "limitedRows": false,
+    "omittedUniqueDiagnostics": 0,
+    "diagnostics": [
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "package": "huhu"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 256,
+        "column": 11,
+        "package": "huhu"
+      },
+      {
+        "kind": "lint-rule",
+        "code": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 258,
+        "column": 11,
+        "package": "huhu"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      }
+    ],
+    "lintChecks": [
+      {
+        "name": "oxlint",
+        "state": "failed",
+        "warnings": 0,
+        "errors": 2
+      }
+    ],
+    "detailedLint": [
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 256,
+        "column": 11
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 256,
+        "column": 11
+      },
+      {
+        "kind": "lint-annotation",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 258,
+        "column": 11
+      },
+      {
+        "kind": "lint-rule",
+        "checker": "oxlint",
+        "rule": "eslint(no-unsafe-finally)",
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 258,
+        "column": 11
+      }
+    ],
+    "omittedLintRows": 0
+  },
+  "originalFormatPaths": [
+    "apps/desktop/test/fixtures/editor-lint-consumer.mjs",
+    "apps/desktop/test/fixtures/editor-lint-graph.mjs",
+    "apps/desktop/test/fixtures/hosted-catalog-runtime.mjs",
+    "apps/desktop/test/fixtures/link-resource-tree.mjs",
+    "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+    "apps/desktop/test/probes/task-detail-selector-experiment.mjs",
+    "apps/engine/test/plugin-manifests.test.mjs",
+    "packages/contracts/test/git-history-pager.test.ts",
+    "packages/editor/test/e2e/sp6.spec.ts",
+    "packages/editor/test/e2e/tree.spec.ts",
+    "packages/editor/test/fixtures/raw-mdx-view-ownership.mjs",
+    "packages/kernel/test/fixtures/crash-receipt.mjs",
+    "packages/vault/test/fixtures/crash-op.mjs",
+    "packages/vault/test/fixtures/crash-search-corpus.mjs",
+    "plugins/ledger/test/fixtures/crash-ledger-projection.mjs",
+    "plugins/safe/src/ui/safe-lock-state.ts",
+    "scripts/check-plugin-manifests.mjs",
+    "scripts/check-type-project-coverage.test.mjs",
+    "scripts/check-workspace-type-roots.mjs",
+    "tests/e2e/knowledge/compact-cost.spec.ts",
+    "tests/e2e/knowledge/leak.spec.ts",
+    "tests/e2e/workflows/recovery-startup.spec.ts",
+    "tests/e2e/workflows/tasks-layout.spec.ts",
+    "tests/e2e/workflows/web-h5-loopback.spec.ts",
+    "tests/fixtures/automation-action/extension/main.mjs",
+    "tests/perf/mixed-protocol.ts",
+    "tests/perf/process-tree-sample.ts",
+    "tests/perf/scale-baseline-run.mjs"
+  ],
+  "copyFormatterOnly": {
+    "files": 107,
+    "changed": 28,
+    "steps": 35,
+    "copyFormatterPassed": true,
+    "productUnchanged": true,
+    "beforeAfterSHA256": [
+      {
+        "file": "apps/desktop/test/fixtures/editor-lint-consumer.mjs",
+        "beforeSHA256": "577de437d451d9d90d83dc0f4bc774ed93441f14766d8981dd468c587ad1af73",
+        "afterSHA256": "0fd7902216a82275a00e172d4401d13537aeadf0e6ee1773d655a9f7538ef58a",
+        "beforeBytes": 5925,
+        "afterBytes": 5947
+      },
+      {
+        "file": "apps/desktop/test/fixtures/editor-lint-graph.mjs",
+        "beforeSHA256": "aa34e9d73199e1dddeaaf0ac2c3e25df71f6f030f8e12deedb0c3aac19d772d8",
+        "afterSHA256": "ee96b0627dddda39c4df86a1fee73689e48e416e7ef21541c85cd09d888ce5f8",
+        "beforeBytes": 8686,
+        "afterBytes": 8696
+      },
+      {
+        "file": "apps/desktop/test/fixtures/hosted-catalog-runtime.mjs",
+        "beforeSHA256": "dccbc3d4cac26aff51c587b20047ebc3d9a945d190b3b5909a781da10d49a8e2",
+        "afterSHA256": "3ab52dd20eb58f1fc112e3ce9564f84831cce94fbd94c47b68251c15acccaf6a",
+        "beforeBytes": 6076,
+        "afterBytes": 6092
+      },
+      {
+        "file": "apps/desktop/test/fixtures/link-resource-tree.mjs",
+        "beforeSHA256": "eaba74507934f240f0e1ef65e27a7f53178a0de6a0eda054becb19385c0ad938",
+        "afterSHA256": "6061684fa71816fae0476051a26e70afd0b4908c423dff280050a442f68cfd8f",
+        "beforeBytes": 3505,
+        "afterBytes": 3561
+      },
+      {
+        "file": "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+        "beforeSHA256": "0470ca86c18168b5e9cfe39e271a0433e56bcf9d936aab1efb2b70c541a85dc0",
+        "afterSHA256": "fc8f7e7008db477f10b26f1e8fc0d254e542005a8b6deb56fd6cdb6cd5f55b47",
+        "beforeBytes": 6274,
+        "afterBytes": 6307
+      },
+      {
+        "file": "apps/desktop/test/probes/task-detail-selector-experiment.mjs",
+        "beforeSHA256": "3d98b7d795e90cf6de6a93828b2d0274cb3464f1c19f301d78adc04318e9749d",
+        "afterSHA256": "840a18d22277d5fc1257e5485bae23a9193f6c6f80e92156f980f0a07ea8908d",
+        "beforeBytes": 9607,
+        "afterBytes": 9720
+      },
+      {
+        "file": "apps/engine/test/plugin-manifests.test.mjs",
+        "beforeSHA256": "9c46718d385fca610fb452be0980196b45ab3d7e98949393a6d3020dfa0c4630",
+        "afterSHA256": "e2eda39bedde5dcccbd179f12ce08f8f6a479ea6a98f32d8d9181652091f6eed",
+        "beforeBytes": 16552,
+        "afterBytes": 16591
+      },
+      {
+        "file": "packages/contracts/test/git-history-pager.test.ts",
+        "beforeSHA256": "e7afd177f3a0912ad6c74f4c48abd89a305dc0a7a1909eff30d853c8d32ebad7",
+        "afterSHA256": "d535a2a287fff662d28ff299a36964374d22f4882e7f9b3ff13e08e73cdd4b07",
+        "beforeBytes": 1424,
+        "afterBytes": 1443
+      },
+      {
+        "file": "packages/editor/test/e2e/sp6.spec.ts",
+        "beforeSHA256": "2b7d7dc9e8d62738e62eb5e1c9baf3f6806755b038768183b102cbd9af98e36e",
+        "afterSHA256": "52ba99f3c38ce616337e237762d7ba21b06765ae668fa0eb459e4c6c00f1207f",
+        "beforeBytes": 7588,
+        "afterBytes": 7648
+      },
+      {
+        "file": "packages/editor/test/e2e/tree.spec.ts",
+        "beforeSHA256": "996072db82f07db4bed2d65523ab21d5a6fe5d00dc8fd4b6865a9dea33aad743",
+        "afterSHA256": "e9ab1e6e64f0c840725db98099f7088bb335ab977e6c0dfdecdebdd9161ee3a2",
+        "beforeBytes": 5448,
+        "afterBytes": 5480
+      },
+      {
+        "file": "packages/editor/test/fixtures/raw-mdx-view-ownership.mjs",
+        "beforeSHA256": "1748365fe6cf4b41907d43c7b3045efd84cf3386005c95d0e637d474a25c7893",
+        "afterSHA256": "e24004cf27110645c9147677fe658c91f13cf12331583c4d3e49f7a3e926ee97",
+        "beforeBytes": 4266,
+        "afterBytes": 4270
+      },
+      {
+        "file": "packages/kernel/test/fixtures/crash-receipt.mjs",
+        "beforeSHA256": "f08cb957cac011abb56fab233a924e17d8908f34f661c2484828825a07cbf42e",
+        "afterSHA256": "388ca5d0ddb99c13e716dad6f8292d73e20901ee37520ca1214908e3b53a2bd5",
+        "beforeBytes": 1473,
+        "afterBytes": 1491
+      },
+      {
+        "file": "packages/vault/test/fixtures/crash-op.mjs",
+        "beforeSHA256": "330cef0601db3335f9efa0c60064a91c513d9f424d9516e46b0e304136e18665",
+        "afterSHA256": "2712924a75e5f022323d6ae21de92dadad4aa93eccb39cc5d9c74e0f85fc805d",
+        "beforeBytes": 898,
+        "afterBytes": 908
+      },
+      {
+        "file": "packages/vault/test/fixtures/crash-search-corpus.mjs",
+        "beforeSHA256": "b302d75381fed26df9cfdca4b3dab11625bbe8f38c2bb820ff7a51c6ae04d7bd",
+        "afterSHA256": "9651f7689a0036989660a5c2e8d1577e8b0531466c45a1e0229b145586376e24",
+        "beforeBytes": 2517,
+        "afterBytes": 2541
+      },
+      {
+        "file": "plugins/ledger/test/fixtures/crash-ledger-projection.mjs",
+        "beforeSHA256": "02da82ae990674b65a3ce49e2e31bf1d182df2027a47af41ab9ec11ce5a48109",
+        "afterSHA256": "6f2ba33e405ed6cab75901394d4418608f661ab81a4cbd69515149856ac7ce08",
+        "beforeBytes": 2123,
+        "afterBytes": 2147
+      },
+      {
+        "file": "plugins/safe/src/ui/safe-lock-state.ts",
+        "beforeSHA256": "b547d99272647602ab4a5207f03579449e76fc65fb09a5cade7608767595034b",
+        "afterSHA256": "c2f7ea4b0aacad008d49cf5b1265807e382794c8e0ed981fa386049b9e252f73",
+        "beforeBytes": 8549,
+        "afterBytes": 8556
+      },
+      {
+        "file": "scripts/check-plugin-manifests.mjs",
+        "beforeSHA256": "f564cbeb2eac303f58e099646144f8562965b5ed0502bd0bce75878f7dbfa334",
+        "afterSHA256": "d826a1fd804e578eecd20483a44eac3579d78430bc5117d5e9909ecd0fab78f2",
+        "beforeBytes": 29949,
+        "afterBytes": 30271
+      },
+      {
+        "file": "scripts/check-type-project-coverage.test.mjs",
+        "beforeSHA256": "d1b8896ecb6f426a5d98e985fc58f4977e6751ecfe309f62930abc0ff4727a28",
+        "afterSHA256": "367251de8adff383649277973a309651e3f4eb64a1be350b25748d499b09fa30",
+        "beforeBytes": 13830,
+        "afterBytes": 13994
+      },
+      {
+        "file": "scripts/check-workspace-type-roots.mjs",
+        "beforeSHA256": "ff8871b1da882c31cd25c5e9c288d24ed485190bfa10a4d8bd6fcae5e24db59a",
+        "afterSHA256": "916218acbecb15cb69f65adbb055d47d5a3a695eac92cdff95d26d635b9af8b8",
+        "beforeBytes": 6738,
+        "afterBytes": 6762
+      },
+      {
+        "file": "tests/e2e/knowledge/compact-cost.spec.ts",
+        "beforeSHA256": "6c1e371b5ba414bfcfae764dface8d70127d280fe2ed2f90aa7bf25874f9d039",
+        "afterSHA256": "663dbb528dea57d0d6cdc3987a0757502e9d1de6f706173c951c178c14e129b9",
+        "beforeBytes": 6082,
+        "afterBytes": 6122
+      },
+      {
+        "file": "tests/e2e/knowledge/leak.spec.ts",
+        "beforeSHA256": "014554c12fb04682d801702caeb5bc427a202d0bf71725ca5acd3cf0895223f3",
+        "afterSHA256": "9dd9236501592477878c1c4ca782c15a13e594ad44ba0178d872b1aae3cc5289",
+        "beforeBytes": 15877,
+        "afterBytes": 15889
+      },
+      {
+        "file": "tests/e2e/workflows/recovery-startup.spec.ts",
+        "beforeSHA256": "0efd4c3f457e1c42f0a06c159c323aeb92e565b7e78336ba6fa1cf74f22632bc",
+        "afterSHA256": "0b71f81bc10244351008445ba8052810c568dadd28409f14c854bf80845bebdc",
+        "beforeBytes": 15065,
+        "afterBytes": 15137
+      },
+      {
+        "file": "tests/e2e/workflows/tasks-layout.spec.ts",
+        "beforeSHA256": "e2aef9de544c4d921437647d4d37c959b40f15b25e2f713c4fb482e8939191cd",
+        "afterSHA256": "ce83fd1646ca8648ba934aa9a6d17fb3fc2ba2395e0cade40a9a92d12c1d7133",
+        "beforeBytes": 91991,
+        "afterBytes": 92003
+      },
+      {
+        "file": "tests/e2e/workflows/web-h5-loopback.spec.ts",
+        "beforeSHA256": "eb4006c8c01f2c814cc49282a07b80d23a0533ec7fcb9b159b1df6e80e0cfb0b",
+        "afterSHA256": "cc29c85052e396d497f02a669a6106cd8e36791cd9493b8f44411aef56ea1a7e",
+        "beforeBytes": 17233,
+        "afterBytes": 17221
+      },
+      {
+        "file": "tests/fixtures/automation-action/extension/main.mjs",
+        "beforeSHA256": "d4962dd73d4f9e0af3b8973f0c931d5066e7d852cd4ebb7f8d20670883b13f2d",
+        "afterSHA256": "ae957e6ec2e30e30acdc4c9d441e06f6eeba2e8a9fb71f8a726a533061e1b9a7",
+        "beforeBytes": 4096,
+        "afterBytes": 4150
+      },
+      {
+        "file": "tests/perf/mixed-protocol.ts",
+        "beforeSHA256": "50c01e1fefff43bc605d79f96320ca11e363ebb49c4cd9771cdbad9bdbc72983",
+        "afterSHA256": "e025f3af07a30dc565f741b067f4e26c3b64ff1941e61dede524f2c8c4c5ed9a",
+        "beforeBytes": 15082,
+        "afterBytes": 15109
+      },
+      {
+        "file": "tests/perf/process-tree-sample.ts",
+        "beforeSHA256": "5e1df72dd991f094346243a68cf7e4aa3d963eb64c4fbc3ad57b8d59f098e7d5",
+        "afterSHA256": "8c320b6fb55f521d46427c64b680445e6bbf8eb851b282e2bfe7d7d9d90af103",
+        "beforeBytes": 14158,
+        "afterBytes": 14174
+      },
+      {
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "beforeSHA256": "06d2da447d1b664a8583e10cba101a39dadbe408eb0a53cc1bfa21478c9a7f44",
+        "afterSHA256": "bbbc84fbf0045e3f0a42382331c08a8cec065b42d4328960a1bc9c75cdf45f7b",
+        "beforeBytes": 10847,
+        "afterBytes": 10852
+      }
+    ]
+  },
+  "fourPriorSource": "213b9a3c57c477e684f42ebe28b16316f5480b45",
+  "fourCurrentSource": "c33471e01bdcbe307ce84d62d1ce1b27adc70122",
+  "fourOriginalPairScope": [
+    {
+      "file": "packages/contracts/src/git-history/pager.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "f9207abc9880e60b9030657c3f2512a2453b6f2538cd52750e2ed62d57ca0185",
+      "afterSHA256": "f9207abc9880e60b9030657c3f2512a2453b6f2538cd52750e2ed62d57ca0185",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "packages/contracts/src/git-history/read.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "714358e76811215f068f5ab14703d5c69621d91c9ea054aa01b95f42ed6a75a5",
+      "afterSHA256": "714358e76811215f068f5ab14703d5c69621d91c9ea054aa01b95f42ed6a75a5",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "packages/contracts/test/git-history-pager.test.ts",
+      "beforeCheckExit": 1,
+      "afterCheckExit": 0,
+      "beforeSHA256": "e7afd177f3a0912ad6c74f4c48abd89a305dc0a7a1909eff30d853c8d32ebad7",
+      "afterSHA256": "d535a2a287fff662d28ff299a36964374d22f4882e7f9b3ff13e08e73cdd4b07",
+      "changed": true,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/ledger/src/ui/LinkedRecord.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "e744e4d89ef2c7d89a602099a294661c2947883a966b99f5d71ddeb7b3b8f82c",
+      "afterSHA256": "e744e4d89ef2c7d89a602099a294661c2947883a966b99f5d71ddeb7b3b8f82c",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/ledger/src/ui/RecordAdvancedFields.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "63d07a9321a296894112a9e4333b99cf85b7488963242c5a624e7fdfd694e054",
+      "afterSHA256": "63d07a9321a296894112a9e4333b99cf85b7488963242c5a624e7fdfd694e054",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/ledger/src/ui/Records.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "51d4d0f50652da318c6f7b1e945544a6705b537a6915b4288c4cf62e1e8e95d5",
+      "afterSHA256": "51d4d0f50652da318c6f7b1e945544a6705b537a6915b4288c4cf62e1e8e95d5",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/ledger/test/motion-adoption.test.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "946dcbfb155c1f921088cb6fe29021358e5807f75c047e45fbaebc6ca00e7a90",
+      "afterSHA256": "946dcbfb155c1f921088cb6fe29021358e5807f75c047e45fbaebc6ca00e7a90",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/notes/src/engine/knowledge/job-capabilities.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "7d5819651019c42f0feb5b627538075c29c1614144923a92e872399ee896eb3a",
+      "afterSHA256": "7d5819651019c42f0feb5b627538075c29c1614144923a92e872399ee896eb3a",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/notes/src/engine/knowledge/jobs.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "a761fe52b786bac8df5fcef320a04b7974078cd8a580140f5e880d02f7b1cd8f",
+      "afterSHA256": "a761fe52b786bac8df5fcef320a04b7974078cd8a580140f5e880d02f7b1cd8f",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/notes/test/knowledge-job-catalog.test.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "7799a29633b69f5c076f482f315a448512d92ea601293aef6b48013ad5a4a759",
+      "afterSHA256": "7799a29633b69f5c076f482f315a448512d92ea601293aef6b48013ad5a4a759",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/src/ui/PersonalSecretFields.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "4e65afe8c022c7e39283a90aca36006aa513a8a5f3e2d6adf44aa5fe47dc3794",
+      "afterSHA256": "4e65afe8c022c7e39283a90aca36006aa513a8a5f3e2d6adf44aa5fe47dc3794",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/src/ui/PersonalWorkspace.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "34256249a65062309859daf936e3404b1c4e433a4842af395fac4903687d1e38",
+      "afterSHA256": "34256249a65062309859daf936e3404b1c4e433a4842af395fac4903687d1e38",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/src/ui/safe-lock-state.ts",
+      "beforeCheckExit": 1,
+      "afterCheckExit": 0,
+      "beforeSHA256": "b547d99272647602ab4a5207f03579449e76fc65fb09a5cade7608767595034b",
+      "afterSHA256": "c2f7ea4b0aacad008d49cf5b1265807e382794c8e0ed981fa386049b9e252f73",
+      "changed": true,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/src/ui/useSafeStatus.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "73e9a6d049a43b21f154e397307d25f0aedff7ae984bf9a9883984c0b8d6f523",
+      "afterSHA256": "73e9a6d049a43b21f154e397307d25f0aedff7ae984bf9a9883984c0b8d6f523",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/test/personal-workspace.test.tsx",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "32d0e7a4345e3dbf2a1a2326f84c406852732537492ea9e6634f5398b4d41624",
+      "afterSHA256": "32d0e7a4345e3dbf2a1a2326f84c406852732537492ea9e6634f5398b4d41624",
+      "changed": false,
+      "sameBytesAs557": true
+    },
+    {
+      "file": "plugins/safe/test/ui-responsibility.test.ts",
+      "beforeCheckExit": 0,
+      "afterCheckExit": 0,
+      "beforeSHA256": "5dddf7281d8dd60930f0fc82751901f60ef5fc8f194d9c6bed406ff59f4bc3ec",
+      "afterSHA256": "5dddf7281d8dd60930f0fc82751901f60ef5fc8f194d9c6bed406ff59f4bc3ec",
+      "changed": false,
+      "sameBytesAs557": true
+    }
+  ],
+  "historicalFormat": {
+    "product": "c63e6204d6f1df169d263eb97dc3bd438d88f520",
+    "qa": "75a229773e548cc8580e4c56b4aab1fc78aeb08e",
+    "purpose": "complete two-file #553 diagnostic; exact old gate remains binding",
+    "tool": {
+      "node": "24.24.0",
+      "typescript": "5.9.3",
+      "oxfmt": "0.78.0"
+    },
+    "steps": [
+      {
+        "args": [
+          "--check",
+          "scripts/check-type-project-coverage.test.mjs",
+          "scripts/check-workspace-type-roots.mjs"
+        ],
+        "status": 1,
+        "signal": null,
+        "stdoutSHA256": "c824f31ccb5983ff655cf8266b7a16b5f3da1d16b73475c2b1ab6aa42b7f514d",
+        "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "observedFiles": []
+      }
+    ],
+    "files": [],
+    "qualified": false,
+    "failure": {
+      "type": "AssertionError"
+    },
+    "untouchedInput": true,
+    "diagnosticOnly": true,
+    "originalGateNotReplaced": true
+  },
+  "permanentReferenceOfTwoNewCopies": "9b1a4119737212362cedbeb3165f8ebc5565af3a",
+  "resourceRoot": {
+    "records": 29,
+    "minEffectiveGiB": 9.604927062988281,
+    "minVolumeGiB": 81.4458236694336,
+    "unchangedOom": true
+  },
+  "ordinaryMainCI": false,
+  "wholeProductOrRelease": false
+}

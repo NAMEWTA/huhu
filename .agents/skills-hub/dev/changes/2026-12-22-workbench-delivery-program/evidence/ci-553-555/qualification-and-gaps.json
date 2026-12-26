@@ -1,0 +1,352 @@
+{
+  "purpose": "Development evidence only; preserves qualifying and failing host results without private screenshots, raw logs, user credentials or native session data.",
+  "A23": {
+    "runNumber": 553,
+    "runId": "51815100316",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51815100316",
+    "attempt": "1",
+    "product": "c63e6204d6f1df169d263eb97dc3bd438d88f520",
+    "productTree": "21a2134c8b32c07b93fa76251f1bd9cf53df5a61",
+    "qa": "75a229773e548cc8580e4c56b4aab1fc78aeb08e",
+    "artifactId": 17859749274,
+    "verifiedArchiveSHA256": "20a66203d4b93c1494aa787ce371dfbf797c42cc9bc79003c34d2b6e07e8a025",
+    "outcomes": [
+      {
+        "stage": "create-product",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pnpm-version",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pnpm-store",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "frozen-install",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "instrument-controls",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "old-declaration",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "new-controls",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "membership",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "format-proof",
+        "status": "failed",
+        "code": 1
+      },
+      {
+        "stage": "typecheck",
+        "status": "failed",
+        "code": 2
+      },
+      {
+        "stage": "failure-location",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "format",
+        "status": "failed",
+        "code": 1
+      }
+    ],
+    "conclusion": "failure",
+    "firstPartyDirectMembers": 3469,
+    "upstreamSeparatelyCounted": 545,
+    "distinctDeclaredResolvedProjects": 49,
+    "ordinaryProjects": 28,
+    "supplementalProjects": 21,
+    "ordinaryCommandCallers": 26,
+    "instrumentationControls": 10,
+    "newRegistryControls": 15,
+    "oldMissingDeclarationRealRed": true,
+    "oldSourceRestored": true,
+    "originalRootExit": 2,
+    "threeVendorDeclarationsBuilt": true,
+    "firstSupplementalReached": "tsconfig.json",
+    "ordinaryGraphReached": false,
+    "originalDiagnosticHeaders": 568,
+    "distinctTrackedSourceFiles": 83,
+    "types": {
+      ".mjs": 411,
+      ".ts": 112,
+      ".cjs": 45
+    },
+    "unresolvedPositions": 0,
+    "omittedPositions": 0,
+    "independentUnreachedProject": "plugins/automations/tsconfig.engine.json",
+    "independentProjectExit": 0,
+    "originalRepoFormatExit": 1,
+    "originalFormatPaths": [
+      "scripts/check-type-project-coverage.test.mjs",
+      "scripts/check-workspace-type-roots.mjs"
+    ],
+    "formatAttempt": "first source AST equal but transpiled source bytes differed; both source files restored, no formatting patch accepted",
+    "finalTicketSigned": false
+  },
+  "A22": {
+    "runNumber": 554,
+    "runId": "51815611367",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51815611367",
+    "attempt": "1",
+    "product": "061368e6183738c78df86cd93b538c768e399dfc",
+    "productTree": "35c2836f3824fb18b219a2b23dc479a1922b60ca",
+    "qa": "7e5f3bc42e40d1311b182cc1860e311a6a48d43e",
+    "artifactId": 17859874600,
+    "verifiedArchiveSHA256": "3de0639432f3282db7d030d4ec2a8a6b43b389a9ac9581c06ab22ef1e29bbf86",
+    "outcomes": [
+      {
+        "stage": "pre-node-version",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-syntax-workbench-sync-owner-admission",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-syntax-workbench-sync-owner-run",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-syntax-workbench-sync-owner-contract",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-syntax-workbench-sync-owner-reporter",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-syntax-workbench-sync-owner-controls",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-python-contract",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pre-js-contract",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "create-product",
+        "status": "failed",
+        "code": 125
+      },
+      {
+        "stage": "pnpm-version",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "pnpm-store",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "frozen-install",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "vitest-version",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "third-old-format",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "third-old-32",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "third-new-format",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "third-new-lint",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "third-new-72",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "fourth-old-format",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "fourth-old-34",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "fourth-new-format",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "fourth-new-lint",
+        "status": "not run",
+        "code": null
+      },
+      {
+        "stage": "fourth-new-74",
+        "status": "not run",
+        "code": null
+      }
+    ],
+    "conclusion": "failure",
+    "precontrolsPassed": 8,
+    "scopeCommandPositive": 23,
+    "scopeCommandNegative": 284,
+    "phaseProofPositive": 1,
+    "phaseProofNegative": 28,
+    "actualJS": {
+      "actualPureFunctionControls": true,
+      "commandCrossLanguageChecks": 23,
+      "positive": 4,
+      "negative": 88,
+      "red": 8,
+      "projectionPositive": 2,
+      "projectionNegative": 7,
+      "projectionConstructionPositive": 1,
+      "projectionConstructionNegative": 3,
+      "nonAsciiPreserved": 57,
+      "productRan": false,
+      "nativeRan": false
+    },
+    "createProductExit": 125,
+    "createProductHadSupervisorReceipt": false,
+    "actualCheckoutStarted": null,
+    "actualCheckoutCompleted": null,
+    "productOrdinarySetSizes": [
+      32,
+      72,
+      34,
+      74
+    ],
+    "productOrdinaryTestsRun": 0,
+    "subsequentProductStagesNotRun": 14,
+    "independentCodeRegression": {
+      "input": "exact nested process functions plus real phase metadata binding on a two-node synthetic tree; no host process or signal",
+      "previous": "TypeError caused by a dictionary shadowing the process identity function",
+      "corrected": "retains observed child->parent/start association",
+      "officialTracebackAvailable": false
+    },
+    "finalTicketSigned": false
+  },
+  "B13": {
+    "runNumber": 555,
+    "runId": "51816492914",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51816492914",
+    "attempt": "1",
+    "product": "2ac7c17560fa0c099e5b0110bec15abd33350c8e",
+    "productTree": "fed99568f49aace474cf2f01e5620e70c711cf47",
+    "qa": "d0b99782e4e16e6d8892b82f2e60b0cd896cd521",
+    "artifactId": 17859688536,
+    "verifiedArchiveSHA256": "2d90dddd08ad5af3b14c81413af5a3b364051b2b8174cb83fa1ced1faa4aeead",
+    "outcomes": [
+      {
+        "stage": "create-product",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pnpm-version",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "pnpm-store",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "frozen-install",
+        "status": "passed",
+        "code": 0
+      },
+      {
+        "stage": "source-quality-only",
+        "status": "passed",
+        "code": 0
+      }
+    ],
+    "conclusion": "success",
+    "actualSourceQualification": {
+      "run": 555,
+      "qa": "d0b99782e4e16e6d8892b82f2e60b0cd896cd521",
+      "productSource": "2ac7c17560fa0c099e5b0110bec15abd33350c8e",
+      "officialArtifact": 17859688536,
+      "sizeBytes": 50999,
+      "entries": 16,
+      "sha256": "2d90dddd08ad5af3b14c81413af5a3b364051b2b8174cb83fa1ced1faa4aeead",
+      "sourceHash": "39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db",
+      "actualLockedFormatAndOxlint": true,
+      "staticASTNegatives": 2,
+      "realParserChecks": 6,
+      "outerStages": 5,
+      "innerStages": 9,
+      "originalFormattingExit": 1,
+      "nativeRan": false,
+      "exactPriorT1Recovered": true,
+      "sourceOnlyResources": 39,
+      "resourceControls": {
+        "syntheticOnly": true,
+        "positive": 1,
+        "negative": 12,
+        "actuallyInvokedProductionProbePredicate": true,
+        "candidate": "d0b99782e4e16e6d8892b82f2e60b0cd896cd521",
+        "run": "51816492914",
+        "attempt": "1"
+      }
+    },
+    "T1": "2ac7c17560fa0c099e5b0110bec15abd33350c8e",
+    "T2": "a3a6700fa9853df2d3dddf3126a87966e8d8d1f8",
+    "T2Tree": "64d715a55d357b884b044c4df7f014cad1e0203f",
+    "T3": "fa52e534f171fc2f69880c5ffa583ae9133e9d16",
+    "T3Tree": "9bca013e165bdc3c441847c19810ebc263df5b7d",
+    "oldCssToNewCssSingleLine": true,
+    "actualNativeOrPixel": false,
+    "fullTicketSigned": false
+  },
+  "mainOrRelease": false
+}

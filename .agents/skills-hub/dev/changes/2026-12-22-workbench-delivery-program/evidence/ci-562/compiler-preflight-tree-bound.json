@@ -1,0 +1,33 @@
+{
+  "scope": "Historical hosted QA entry rejected; no compiler or graph stage or resource admission receipt.",
+  "run": "https://github.com/NAMEWTA/huhu/actions/runs/51822771102",
+  "job": "https://github.com/NAMEWTA/huhu/actions/runs/51822771102/job/160213334902",
+  "qa": "f18b5e9dfa2bc153eef60a1ddb562f919462c5df",
+  "product": "c33471e01bdcbe307ce84d62d1ce1b27adc70122",
+  "officialLog": {
+    "sha256": "b99d5184c728064937f9e5091035d2451fd41b901c3b4c02ea5183cd62c29a23",
+    "bytes": 78641,
+    "checksumsVerified": 5,
+    "exactFailure": "ENOBUFS",
+    "uploadedArtifacts": 0,
+    "compilerExecuted": false,
+    "oldOrNewGraphExecuted": false
+  },
+  "independentConcreteTrees": {
+    "new": {
+      "bytes": 1554023,
+      "entries": 11682,
+      "sha256": "b26316e3c25dc4bb23cc54a43c8faa6460da647dac964ea4b649fcf417e1861e"
+    },
+    "old": {
+      "bytes": 1552613,
+      "entries": 11668,
+      "sha256": "5061d4270ef438e9bddce96fb6777c0eb50f063cb7f1d284725bffcadd8a344f"
+    },
+    "former1MiB": "both observed rejection and owned child drain",
+    "specificBound2MiB": "both observed natural exit zero and drain",
+    "fixedInstallInventory": 70,
+    "independentReproductionReceiptSha256": "64a3c21fd4b5afd34785d16895ab95306abf0b1765f0a8fae383e28558e49a90"
+  },
+  "qualificationLimit": "Does not identify original #559 compiler exit cause, and does not replace any of 49 projects."
+}

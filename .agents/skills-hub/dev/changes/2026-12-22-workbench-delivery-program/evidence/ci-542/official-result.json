@@ -1,0 +1,545 @@
+{
+  "official": {
+    "run": {
+      "id": 51790741670,
+      "run_number": 542,
+      "head_sha": "6722f470629553f5f8b8fe8b8cdd25b3c2f4e546",
+      "head_branch": "qa/workbench-delivery-a20-sftp-r7-cold-prefs-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "event": "push",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51790741670",
+      "updated_at": "2026-12-25T13:20:58Z"
+    },
+    "artifact": {
+      "id": 17850427469,
+      "name": "a20-sftp-6722f470629553f5f8b8fe8b8cdd25b3c2f4e546-ubuntu-22.04",
+      "digest": "sha256:813c49de65bd6a9173f27a7de50ee2e1e67c955af57d7630e634d1ac346d75b8",
+      "size_in_bytes": 95742,
+      "expires_at": "2027-01-08T13:20:50Z"
+    }
+  },
+  "product": "40dd0e33c1c8b712552e2078b5176e7c3bd5d899",
+  "tree": "14ccef06576e7a94647ab60f5281b8237d53b682",
+  "candidate": "6722f470629553f5f8b8fe8b8cdd25b3c2f4e546",
+  "crcEntries": 53,
+  "stageCounts": {
+    "passed": 18,
+    "incomplete": 1
+  },
+  "functional": [
+    {
+      "file": "plugins/ssh/test/device-preferences-absent.test.tsx",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/files-panel.test.tsx",
+      "counts": {
+        "total": 22,
+        "passed": 22,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/host-sidebar.test.tsx",
+      "counts": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "packages/ui/test/terminal-view.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/preferences.engine.test.ts",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    {
+      "file": "plugins/ssh/test/file-table-window-lifecycle.test.tsx",
+      "counts": {
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    }
+  ],
+  "originalFiveSamples": [
+    {
+      "i": 0,
+      "status": "ok",
+      "valid": true,
+      "met50ms": false,
+      "frameMs": 69.5,
+      "commitMs": 38.40000000002328,
+      "range": {
+        "coverage": 5000,
+        "first": true,
+        "middle": true,
+        "last": true,
+        "back": true,
+        "ranges": 335,
+        "maxMounted": 35,
+        "minVisible": 21,
+        "height": 600
+      },
+      "mounted": 28,
+      "visibleRows": 21
+    },
+    {
+      "i": 1,
+      "status": "ok",
+      "valid": true,
+      "met50ms": false,
+      "frameMs": 64.70000000001164,
+      "commitMs": 33.70000000001164,
+      "range": {
+        "coverage": 5000,
+        "first": true,
+        "middle": true,
+        "last": true,
+        "back": true,
+        "ranges": 335,
+        "maxMounted": 35,
+        "minVisible": 21,
+        "height": 600
+      },
+      "mounted": 28,
+      "visibleRows": 21
+    },
+    {
+      "i": 2,
+      "status": "ok",
+      "valid": true,
+      "met50ms": false,
+      "frameMs": 58.399999999965075,
+      "commitMs": 32.399999999965075,
+      "range": {
+        "coverage": 5000,
+        "first": true,
+        "middle": true,
+        "last": true,
+        "back": true,
+        "ranges": 335,
+        "maxMounted": 35,
+        "minVisible": 21,
+        "height": 600
+      },
+      "mounted": 28,
+      "visibleRows": 21
+    },
+    {
+      "i": 3,
+      "status": "ok",
+      "valid": true,
+      "met50ms": false,
+      "frameMs": 59.20000000001164,
+      "commitMs": 32.70000000001164,
+      "range": {
+        "coverage": 5000,
+        "first": true,
+        "middle": true,
+        "last": true,
+        "back": true,
+        "ranges": 335,
+        "maxMounted": 35,
+        "minVisible": 21,
+        "height": 600
+      },
+      "mounted": 28,
+      "visibleRows": 21
+    },
+    {
+      "i": 4,
+      "status": "ok",
+      "valid": true,
+      "met50ms": false,
+      "frameMs": 80.20000000001164,
+      "commitMs": 31.79999999998836,
+      "range": {
+        "coverage": 5000,
+        "first": true,
+        "middle": true,
+        "last": true,
+        "back": true,
+        "ranges": 335,
+        "maxMounted": 35,
+        "minVisible": 21,
+        "height": 600
+      },
+      "mounted": 28,
+      "visibleRows": 21
+    }
+  ],
+  "distribution": {
+    "n": 5,
+    "min": 58.399999999965075,
+    "p50": 64.70000000001164,
+    "p95": 80.20000000001164,
+    "max": 80.20000000001164
+  },
+  "driverBoundary": "original frozen 11-file A01 E2 browser driver, only SFTP menu/600px/production-font adapter",
+  "segmentDiagnosticOnly": {
+    "boundary": "fixture parse outside timer; mutation observer plus first/second animation callbacks, real scroll and verification; no display paint or sort duration claim",
+    "distributions": {
+      "parseMs": {
+        "n": 5,
+        "min": 5.099999999976717,
+        "p50": 5.600000000034925,
+        "p95": 7,
+        "max": 7
+      },
+      "commitMs": {
+        "n": 5,
+        "min": 31.600000000034925,
+        "p50": 32.09999999997672,
+        "p95": 39.40000000002328,
+        "max": 39.40000000002328
+      },
+      "commitToFirstRafMs": {
+        "n": 5,
+        "min": 11.899999999965075,
+        "p50": 13.299999999988358,
+        "p95": 14.299999999988358,
+        "max": 14.299999999988358
+      },
+      "firstToSecondRafMs": {
+        "n": 5,
+        "min": 11.5,
+        "p50": 12.800000000046566,
+        "p95": 17.699999999953434,
+        "max": 17.699999999953434
+      },
+      "frameMs": {
+        "n": 5,
+        "min": 56.300000000046566,
+        "p50": 58,
+        "p95": 70.79999999998836,
+        "max": 70.79999999998836
+      },
+      "screenVerifyMs": {
+        "n": 5,
+        "min": 0.6999999999534339,
+        "p50": 0.7000000000116415,
+        "p95": 0.7999999999883585,
+        "max": 0.7999999999883585
+      }
+    }
+  },
+  "pairedDiagnosticOnly": {
+    "origin": "same verified new source tree, symmetric exact single-device-preferences Git blob projection, not independent old checkout",
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B"
+    ],
+    "pairs": [
+      {
+        "i": 0,
+        "order": "AB",
+        "oldFrameMs": 57.70000000001164,
+        "newFrameMs": 56.79999999998836,
+        "oldCommitMs": 32.70000000001164,
+        "newCommitMs": 31.70000000001164,
+        "deltaFrameMs": -0.9000000000232831,
+        "deltaCommitMs": -1
+      },
+      {
+        "i": 1,
+        "order": "BA",
+        "oldFrameMs": 79.90000000002328,
+        "newFrameMs": 58.29999999998836,
+        "oldCommitMs": 33.699999999953434,
+        "newCommitMs": 31.5,
+        "deltaFrameMs": -21.600000000034925,
+        "deltaCommitMs": -2.199999999953434
+      },
+      {
+        "i": 2,
+        "order": "AB",
+        "oldFrameMs": 63.89999999990687,
+        "newFrameMs": 56.59999999997672,
+        "oldCommitMs": 34.699999999953434,
+        "newCommitMs": 30.5,
+        "deltaFrameMs": -7.299999999930151,
+        "deltaCommitMs": -4.199999999953434
+      },
+      {
+        "i": 3,
+        "order": "BA",
+        "oldFrameMs": 61.199999999953434,
+        "newFrameMs": 68.40000000002328,
+        "oldCommitMs": 33.90000000002328,
+        "newCommitMs": 30.900000000023283,
+        "deltaFrameMs": 7.200000000069849,
+        "deltaCommitMs": -3
+      },
+      {
+        "i": 4,
+        "order": "AB",
+        "oldFrameMs": 58.90000000002328,
+        "newFrameMs": 58,
+        "oldCommitMs": 32.5,
+        "newCommitMs": 31.70000000006985,
+        "deltaFrameMs": -0.9000000000232831,
+        "deltaCommitMs": -0.7999999999301508
+      }
+    ],
+    "inputs": [
+      {
+        "i": 0,
+        "side": "A",
+        "order": 0,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.29999999998835847,
+          "maxCallMs": 0.29999999998835847
+        }
+      },
+      {
+        "i": 0,
+        "side": "B",
+        "order": 1,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.29999999998835847,
+          "maxCallMs": 0.29999999998835847
+        }
+      },
+      {
+        "i": 1,
+        "side": "B",
+        "order": 2,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.3999999999650754,
+          "maxCallMs": 0.3999999999650754
+        }
+      },
+      {
+        "i": 1,
+        "side": "A",
+        "order": 3,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.40000000002328306,
+          "maxCallMs": 0.40000000002328306
+        }
+      },
+      {
+        "i": 2,
+        "side": "A",
+        "order": 4,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.2999999999301508,
+          "maxCallMs": 0.2999999999301508
+        }
+      },
+      {
+        "i": 2,
+        "side": "B",
+        "order": 5,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.19999999995343387,
+          "maxCallMs": 0.19999999995343387
+        }
+      },
+      {
+        "i": 3,
+        "side": "B",
+        "order": 6,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.30000000004656613,
+          "maxCallMs": 0.30000000004656613
+        }
+      },
+      {
+        "i": 3,
+        "side": "A",
+        "order": 7,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.2999999999301508,
+          "maxCallMs": 0.2999999999301508
+        }
+      },
+      {
+        "i": 4,
+        "side": "A",
+        "order": 8,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.2999999999301508,
+          "maxCallMs": 0.2999999999301508
+        }
+      },
+      {
+        "i": 4,
+        "side": "B",
+        "order": 9,
+        "observed": {
+          "started": true,
+          "setupReads": 0,
+          "mountReads": 5,
+          "nullReads": 5,
+          "otherStorageReads": 0,
+          "exceptions": 0,
+          "callMs": 0.39999999990686774,
+          "maxCallMs": 0.2999999999301508
+        }
+      }
+    ],
+    "scope": "ten measured runs each had five genuine null reads; only the paired module differs, not complete revisions nor CPU/physical paint attribution."
+  },
+  "native": {
+    "file": "ssh/sftp-virtual-table.spec.ts",
+    "line": 7,
+    "title": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+    "host": "real Electron, own launched process tree and actual 127.0.0.1 synthetic SFTP",
+    "exactInventory": true,
+    "tests": 1,
+    "attempts": 1,
+    "state": "passed",
+    "timing": {
+      "capability": "ssh.sftp.list",
+      "requestCount": 1,
+      "decoded": 5000,
+      "commitMs": 16,
+      "firstFrameMs": 30.599999999976717,
+      "elapsedMs": 38.5,
+      "mounted": 24,
+      "visible": 4,
+      "firstIndex": 0,
+      "lastIndex": 3,
+      "geometryVerified": true
+    },
+    "wheel": {
+      "before": 139552,
+      "after": 0,
+      "trusted": true,
+      "targetInOwner": true,
+      "targetInInner": true,
+      "innerCanScrollY": false,
+      "innerOverscrollY": "auto",
+      "outerOverscrollY": "contain"
+    },
+    "verdict": "passed",
+    "reason": null
+  },
+  "scope": "one official scoped temporary Linux run; primary failed; neither cross-host, ordinary main CI, installer nor A24",
+  "next": "find a real precommit component profile or controlled functional source experiment; do not alter original five-frame gate or retry unchanged.",
+  "durableArchive": {
+    "commit": "1e7aff92a2ca723db11c366e2499bc09d688ed42",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-542/542.zip",
+    "url": "https://github.com/NAMEWTA/huhu/blob/1e7aff92a2ca723db11c366e2499bc09d688ed42/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-542/542.zip",
+    "beforeDeletes": "ensure archive commit is reachable from actual final main and retrieve from a fresh clone"
+  }
+}

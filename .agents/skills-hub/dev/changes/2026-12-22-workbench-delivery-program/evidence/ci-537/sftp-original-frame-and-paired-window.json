@@ -1,0 +1,1279 @@
+{
+  "run": "51777424985",
+  "attempt": "1",
+  "qa": "24b91d713c9fbf2c35d6396e3f7dea8b0ca128bf",
+  "product": "595944e228a0abdfc7c0055566fc874cc748d103",
+  "tree": "bc43546a927ab5a4bd2f5a5cd14a48588467da33",
+  "artifact": {
+    "id": 17846085098,
+    "sha256": "257e344cfd2e8f53868b0eada273f092bb8552a17cb843d4af8897193bafabaa",
+    "bytes": 83672,
+    "crcVerifiedFiles": 44
+  },
+  "thresholds": {
+    "startMemoryGiB": 10,
+    "startVolumeGiB": 40,
+    "stopMemoryGiB": 3,
+    "consecutiveLow": 2,
+    "stopVolumeGiB": 10,
+    "maximumUsedPercent": 85,
+    "maximumInodePercent": 90,
+    "sampleIntervalMs": 4000
+  },
+  "runner": {
+    "release": "6.8.0-1077-azure",
+    "imageOS": "ubuntu22",
+    "imageVersion": "20261213.390.1",
+    "node": "v24.24.0",
+    "sqlite": "3.54.1"
+  },
+  "fixtureRuntimeBudget": {
+    "projectedBytes": 97,
+    "maximumBytes": 103,
+    "qualified": true
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-window",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-window-lifecycle",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-menu-handoff",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-files-panel",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "unit-terminal-view",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "e2-sftp",
+      "status": "incomplete",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "e2-sftp-segments",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "e2-sftp-paired",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "browser-native-sftp",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    }
+  ],
+  "units": {
+    "unit-files-panel-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "plugins/ssh/test/files-panel.test.tsx",
+      "expectedCount": 5,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "0cacd554012f356642d7cb9452b09dd8a374a34152ed99feaa57b4d23a0c7b66",
+          "status": "passed"
+        },
+        {
+          "id": "09e9d865b6b15980427d90e07b6826f5a0b8cb2a9f3d2e012d698d5705b723fe",
+          "status": "passed"
+        },
+        {
+          "id": "44bcc8de408a86e9b64e4f7567de15110b654e962b310cf473a3b4d0a79fe835",
+          "status": "passed"
+        },
+        {
+          "id": "cdaefb315846f7cd3ab73d6d18f020b82ae3a744caf598ecbe9f6d34a83c83e3",
+          "status": "passed"
+        },
+        {
+          "id": "6d8ee2d3275d26ae6f9a7f54d7838974e35df78ca8c38cb71c9b5b826fd809d3",
+          "status": "passed"
+        }
+      ]
+    },
+    "unit-menu-handoff-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "expectedCount": 2,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "59e282819943058e55eab2ce37f9588f3d6ac2fc7bca00781134cdcce1a4f63b",
+          "status": "passed"
+        },
+        {
+          "id": "021197b0d7bddac7f7311719834405759f77270ba719e9e118f8123f85fa7f44",
+          "status": "passed"
+        }
+      ]
+    },
+    "unit-terminal-view-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "packages/ui/test/terminal-view.test.tsx",
+      "expectedCount": 5,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "a3f5a0b026a67ae4bbb1a15eeb993b75d777bedc0de2edebc749e878fce1b660",
+          "status": "passed"
+        },
+        {
+          "id": "ed977b3ff60f13282bb6b6b11120b9761a3e8007632b9912d3a87360f5943445",
+          "status": "passed"
+        },
+        {
+          "id": "b700cbe78822a075103648bcd0e3601b89d894296a144c0797f5bd364f147849",
+          "status": "passed"
+        },
+        {
+          "id": "f57147de63ae3c1e6ae2c0e69ac357d1c1d5215854783671e338e90baca43491",
+          "status": "passed"
+        },
+        {
+          "id": "444e551af87bfb13088d7523b1cf5067b312409fe45175659c4d556a2387e0ce",
+          "status": "passed"
+        }
+      ]
+    },
+    "unit-window-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "expectedCount": 6,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "3afd188f93db3f3394bab2a4328d9e1cda9034e5265cb231e4cb256c986e4873",
+          "status": "passed"
+        },
+        {
+          "id": "646aca50b686184c6a88e6a4c21d4faa61231bd01b152873d1cd50eaa801fbff",
+          "status": "passed"
+        },
+        {
+          "id": "541a14e45f9d3958b6d894b6e5a45ee4377a8edbd3f489956515964c0de04a9f",
+          "status": "passed"
+        },
+        {
+          "id": "dbb71ab6da91c4ce79808b4d79503ba437869cdf6047f93ef6adac5280d191cc",
+          "status": "passed"
+        },
+        {
+          "id": "0f81cecb430fa65ae07e067d3cf06f7b8fa5a267a573997353f11363ea5d0b2a",
+          "status": "passed"
+        },
+        {
+          "id": "dd4b453938fcd62d74c039969d5de0d714d0bef7e5260f9ceeb0d161ee900e6c",
+          "status": "passed"
+        }
+      ]
+    },
+    "unit-window-lifecycle-cases.json": {
+      "verdict": "passed",
+      "reason": null,
+      "file": "plugins/ssh/test/file-table-window-lifecycle.test.tsx",
+      "expectedCount": 10,
+      "exactFile": true,
+      "exactTitles": true,
+      "zeroUnhandled": true,
+      "counts": {
+        "total": 10,
+        "passed": 10,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "cases": [
+        {
+          "id": "22e85eaf743623ac41dcb5b652ed98aaeafb19567cbfc65f1a4bc3b2152c5f56",
+          "status": "passed"
+        },
+        {
+          "id": "527340bd9467ee2258cb155f131f6f8e47e8af80d2de66a166741b1d643f25ce",
+          "status": "passed"
+        },
+        {
+          "id": "f5ef4032fb6fba7b5c7f5140eedba6bcca49a5b6a9bb5fbb00c67a1b68823373",
+          "status": "passed"
+        },
+        {
+          "id": "0299f1476656b74eceff64ed5a457b83a2d4755d699b07a791c098a66ed267be",
+          "status": "passed"
+        },
+        {
+          "id": "4bc18a97b66d30d77d65340473f9f2e62be7ab32082399e9108ddf15a1b0b742",
+          "status": "passed"
+        },
+        {
+          "id": "15ac1edd661cdd645c1fc1e19a36461a4320907afa10f2a7263e3c74efb83b95",
+          "status": "passed"
+        },
+        {
+          "id": "566b99aadeca304de86ccb088f7003b842fa6270c14550e50b80cd43836efaab",
+          "status": "passed"
+        },
+        {
+          "id": "36ce4a2758b1b9ece3c4e02e8de4d604946f394c8a16d50ad74bd90a9b90115f",
+          "status": "passed"
+        },
+        {
+          "id": "cdee98cd6ece42030e59137cd54fa8324ac17953eeef40aa022738ac34c8810e",
+          "status": "passed"
+        },
+        {
+          "id": "f076dece0e6c21cd0c5325e917d8d5cd5cfb66afda5479337a3fc5ea1b30c172",
+          "status": "passed"
+        }
+      ]
+    }
+  },
+  "original": {
+    "verdict": "incomplete",
+    "reason": "original 5-sample frame threshold exceeded",
+    "driverScope": "original frozen 11-file A01 E2 browser driver, only SFTP menu/600px/production-font adapter",
+    "productSha": "595944e228a0abdfc7c0055566fc874cc748d103",
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "other": 0
+    },
+    "firstFailedStage": null,
+    "qualified": true,
+    "cases": [
+      {
+        "i": 0,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 76.5,
+        "commitMs": 40,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 1,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 66.80000000001746,
+        "commitMs": 35.20000000001164,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 2,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 66.89999999999418,
+        "commitMs": 34.79999999998836,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 3,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 67.70000000001164,
+        "commitMs": 34.70000000001164,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 4,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 66.29999999998836,
+        "commitMs": 35.59999999997672,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      }
+    ],
+    "distribution": {
+      "n": 5,
+      "min": 66.29999999998836,
+      "p50": 66.89999999999418,
+      "p95": 76.5,
+      "max": 76.5
+    },
+    "browser": {
+      "version": "158.0.8127.18",
+      "viewport": [
+        1280,
+        800
+      ],
+      "deviceScaleFactor": 1
+    },
+    "resource": {
+      "startAvailableGiB": 14.144187927246094,
+      "minimumAvailableGiB": 13.122547149658203,
+      "minimumVolumeGiB": 82.85811233520508
+    }
+  },
+  "segmentsDiagnostic": {
+    "protocol": 1,
+    "diagnosticOnly": true,
+    "complete": true,
+    "reason": null,
+    "originalThresholdCertified": false,
+    "boundary": "fixture parse outside timer; mutation observer plus first/second animation callbacks, real scroll and verification; no display paint or sort duration claim",
+    "samples": [
+      {
+        "i": 0,
+        "parseMs": 7.900000000023283,
+        "commitMs": 43.29999999998836,
+        "commitToFirstRafMs": 16.5,
+        "firstToSecondRafMs": 18.400000000023283,
+        "screenVerifyMs": 0.7999999999883585,
+        "frameMs": 78.20000000001164,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 11.199999999953434,
+          "p50": 16.29999999998836,
+          "p95": 17.600000000034925,
+          "max": 19.099999999976717
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 22.20000000001164,
+          "p50": 28.300000000046566,
+          "p95": 33.100000000034925,
+          "max": 33.20000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 7.5,
+          "p50": 15.799999999988358,
+          "p95": 16.20000000001164,
+          "max": 17.29999999998836
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.1000000000349246,
+          "p50": 0.7000000000116415,
+          "p95": 6,
+          "max": 11
+        }
+      },
+      {
+        "i": 1,
+        "parseMs": 5.7000000000116415,
+        "commitMs": 36.600000000034925,
+        "commitToFirstRafMs": 16.199999999953434,
+        "firstToSecondRafMs": 16.5,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 69.29999999998836,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.20000000001164153
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 4.7000000000116415,
+          "p50": 17,
+          "p95": 17.5,
+          "max": 19.79999999998836
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 20.29999999998836,
+          "p50": 29.900000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.29999999998836
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 6.599999999976717,
+          "p50": 15.799999999988358,
+          "p95": 16.20000000001164,
+          "max": 21.29999999998836
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.5,
+          "p95": 7.7000000000116415,
+          "max": 9.5
+        }
+      },
+      {
+        "i": 2,
+        "parseMs": 5.5,
+        "commitMs": 36.09999999997672,
+        "commitToFirstRafMs": 20.70000000001164,
+        "firstToSecondRafMs": 14.899999999965075,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 71.69999999995343,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.19999999995343387
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 1.599999999976717,
+          "p50": 17,
+          "p95": 17.5,
+          "max": 17.79999999998836
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 16.699999999953434,
+          "p50": 28.400000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.29999999998836
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 10.5,
+          "p50": 15.900000000023283,
+          "p95": 16.20000000001164,
+          "max": 16.600000000034925
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.40000000002328306,
+          "p95": 5.7000000000116415,
+          "max": 6.7000000000116415
+        }
+      },
+      {
+        "i": 3,
+        "parseMs": 5.900000000023283,
+        "commitMs": 34.40000000002328,
+        "commitToFirstRafMs": 20,
+        "firstToSecondRafMs": 14.5,
+        "screenVerifyMs": 0.7000000000116415,
+        "frameMs": 68.90000000002328,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 4.7000000000116415,
+          "p50": 16.79999999998836,
+          "p95": 17.400000000023283,
+          "max": 17.70000000001164
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 20.099999999976717,
+          "p50": 28.400000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.70000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 11,
+          "p50": 15.900000000023283,
+          "p95": 16.20000000001164,
+          "max": 16.600000000034925
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.7999999999883585,
+          "p95": 5.7999999999883585,
+          "max": 7.899999999965075
+        }
+      },
+      {
+        "i": 4,
+        "parseMs": 6.300000000046566,
+        "commitMs": 34.800000000046566,
+        "commitToFirstRafMs": 19.79999999998836,
+        "firstToSecondRafMs": 15.899999999965075,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 70.5,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 10.600000000034925,
+          "p50": 16.79999999998836,
+          "p95": 17.600000000034925,
+          "max": 18.099999999976717
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 23.900000000023283,
+          "p50": 28.400000000023283,
+          "p95": 33.199999999953434,
+          "max": 33.20000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 8.100000000034925,
+          "p50": 15.899999999965075,
+          "p95": 16.20000000001164,
+          "max": 16.70000000001164
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.5,
+          "p95": 6.100000000034925,
+          "max": 9.200000000011642
+        }
+      }
+    ],
+    "distributions": {
+      "parseMs": {
+        "n": 5,
+        "min": 5.5,
+        "p50": 5.900000000023283,
+        "p95": 7.900000000023283,
+        "max": 7.900000000023283
+      },
+      "commitMs": {
+        "n": 5,
+        "min": 34.40000000002328,
+        "p50": 36.09999999997672,
+        "p95": 43.29999999998836,
+        "max": 43.29999999998836
+      },
+      "commitToFirstRafMs": {
+        "n": 5,
+        "min": 16.199999999953434,
+        "p50": 19.79999999998836,
+        "p95": 20.70000000001164,
+        "max": 20.70000000001164
+      },
+      "firstToSecondRafMs": {
+        "n": 5,
+        "min": 14.5,
+        "p50": 15.899999999965075,
+        "p95": 18.400000000023283,
+        "max": 18.400000000023283
+      },
+      "frameMs": {
+        "n": 5,
+        "min": 68.90000000002328,
+        "p50": 70.5,
+        "p95": 78.20000000001164,
+        "max": 78.20000000001164
+      },
+      "screenVerifyMs": {
+        "n": 5,
+        "min": 0.7000000000116415,
+        "p50": 0.8000000000465661,
+        "p95": 0.8000000000465661,
+        "max": 0.8000000000465661
+      }
+    },
+    "primaryShapeQualified": true,
+    "diagnosticFrameDistribution": {
+      "n": 5,
+      "min": 68.90000000002328,
+      "p50": 70.5,
+      "p95": 78.20000000001164,
+      "max": 78.20000000001164
+    },
+    "verdict": "passed"
+  },
+  "symmetricSameTreeProjectionDiagnostic": {
+    "verdict": "passed",
+    "diagnosticOnly": true,
+    "originalThresholdCertified": false,
+    "origin": "same verified new source tree, symmetric exact single-file Git blob projection, not independent old checkout",
+    "observedRoot": "595944e228a0abdfc7c0055566fc874cc748d103",
+    "browser": "158.0.8127.18",
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B"
+    ],
+    "sides": {
+      "A": {
+        "source": "dfb20e2daebadabe0df26011e07da2b1de31744d",
+        "hookSha256": "774fda2d6ff7ea26fb31d7a4404401a3a525fabe62f07a42d69d1e4ddc7c8503",
+        "bundleSha256": "27b386f6a4287b0806ce1a75b2a07c56549ce3b0a1ab5ca73989eeece06cfcf7",
+        "cases": [
+          {
+            "i": 0,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.59999999997672,
+            "commitMs": 42.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 29.899999999965075
+          },
+          {
+            "i": 1,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 71.79999999998836,
+            "commitMs": 40.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 31.099999999976717
+          },
+          {
+            "i": 2,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.70000000001164,
+            "commitMs": 40.40000000002328,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 32.29999999998836
+          },
+          {
+            "i": 3,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.79999999998836,
+            "commitMs": 42.59999999997672,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 30.20000000001164
+          },
+          {
+            "i": 4,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 73.29999999998836,
+            "commitMs": 39.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 33.59999999997672
+          }
+        ],
+        "distribution": {
+          "n": 5,
+          "min": 71.79999999998836,
+          "p50": 72.70000000001164,
+          "p95": 73.29999999998836,
+          "max": 73.29999999998836
+        }
+      },
+      "B": {
+        "source": "595944e228a0abdfc7c0055566fc874cc748d103",
+        "hookSha256": "bfbb42f39b53f91a94f9628953d088749953365fbc26f5abe6673542ee6953be",
+        "bundleSha256": "626cccdde7cce4badb1d117a1b41146a9a520b37e2f116fefb0556d919a422dc",
+        "cases": [
+          {
+            "i": 0,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 68.30000000004657,
+            "commitMs": 36.20000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 32.100000000034925
+          },
+          {
+            "i": 1,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 69.70000000001164,
+            "commitMs": 36.29999999998836,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 33.40000000002328
+          },
+          {
+            "i": 2,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 71.29999999998836,
+            "commitMs": 37,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 34.29999999998836
+          },
+          {
+            "i": 3,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 96.89999999996508,
+            "commitMs": 35.399999999965075,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 61.5
+          },
+          {
+            "i": 4,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 67.09999999997672,
+            "commitMs": 35.5,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 31.599999999976717
+          }
+        ],
+        "distribution": {
+          "n": 5,
+          "min": 67.09999999997672,
+          "p50": 69.70000000001164,
+          "p95": 96.89999999996508,
+          "max": 96.89999999996508
+        }
+      }
+    },
+    "pairs": [
+      {
+        "i": 0,
+        "order": "AB",
+        "oldFrameMs": 72.59999999997672,
+        "newFrameMs": 68.30000000004657,
+        "oldCommitMs": 42.70000000001164,
+        "newCommitMs": 36.20000000001164,
+        "deltaFrameMs": -4.299999999930151,
+        "deltaCommitMs": -6.5
+      },
+      {
+        "i": 1,
+        "order": "BA",
+        "oldFrameMs": 71.79999999998836,
+        "newFrameMs": 69.70000000001164,
+        "oldCommitMs": 40.70000000001164,
+        "newCommitMs": 36.29999999998836,
+        "deltaFrameMs": -2.099999999976717,
+        "deltaCommitMs": -4.400000000023283
+      },
+      {
+        "i": 2,
+        "order": "AB",
+        "oldFrameMs": 72.70000000001164,
+        "newFrameMs": 71.29999999998836,
+        "oldCommitMs": 40.40000000002328,
+        "newCommitMs": 37,
+        "deltaFrameMs": -1.400000000023283,
+        "deltaCommitMs": -3.400000000023283
+      },
+      {
+        "i": 3,
+        "order": "BA",
+        "oldFrameMs": 72.79999999998836,
+        "newFrameMs": 96.89999999996508,
+        "oldCommitMs": 42.59999999997672,
+        "newCommitMs": 35.399999999965075,
+        "deltaFrameMs": 24.099999999976717,
+        "deltaCommitMs": -7.2000000000116415
+      },
+      {
+        "i": 4,
+        "order": "AB",
+        "oldFrameMs": 73.29999999998836,
+        "newFrameMs": 67.09999999997672,
+        "oldCommitMs": 39.70000000001164,
+        "newCommitMs": 35.5,
+        "deltaFrameMs": -6.2000000000116415,
+        "deltaCommitMs": -4.2000000000116415
+      }
+    ]
+  },
+  "native": {
+    "file": "ssh/sftp-virtual-table.spec.ts",
+    "line": 7,
+    "title": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+    "host": "real Electron, own launched process tree and actual 127.0.0.1 synthetic SFTP",
+    "exactInventory": true,
+    "tests": 1,
+    "attempts": 1,
+    "state": "passed",
+    "timing": {
+      "capability": "ssh.sftp.list",
+      "requestCount": 1,
+      "decoded": 5000,
+      "commitMs": 21.5,
+      "firstFrameMs": 30.400000000023283,
+      "elapsedMs": 34.40000000002328,
+      "mounted": 24,
+      "visible": 4,
+      "firstIndex": 0,
+      "lastIndex": 3,
+      "geometryVerified": true
+    },
+    "wheel": {
+      "before": 139552,
+      "after": 0,
+      "trusted": true,
+      "targetInOwner": true,
+      "targetInInner": true,
+      "innerCanScrollY": false,
+      "innerOverscrollY": "auto",
+      "outerOverscrollY": "contain"
+    },
+    "verdict": "passed",
+    "reason": null
+  },
+  "primaryQualificationComplete": false,
+  "diagnosticComplete": true,
+  "pairedDiagnosticComplete": true,
+  "status": "incomplete",
+  "ownedWorktreeDisposition": "ephemeral hosted runner teardown, no other worktree touched",
+  "conclusion": "Original performance 0/5 <=50ms, p95 76.5ms; all ordinary native and unit cohorts passed. Five symmetric single-file projection commit deltas negative, physical paired frame tail not improved. Distinct sources/hosts cannot be conflated. Not A20/A24 final acceptance."
+}

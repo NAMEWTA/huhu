@@ -1,0 +1,179 @@
+{
+  "officialRun": 51783867597,
+  "number": 540,
+  "attempt": 1,
+  "workflowHead": "3a763c54c8203f751f757b908e39e0a1d2592b4b",
+  "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "envelope": "7d26dbeac4c76757e4b48d3b7ac3045e815f5848347c49536234079d4ab2ba39",
+  "rawDriverResultDigest": "ffa48164775b4675a5607ee1ecf011088e9cdea6344fd58a3d13aa77ab0864cd",
+  "sourceNormalizedSha": "509743fd1ce1d4d2bd794a4d60f74f2e9443c9faa3806738ceb6c3cad3e6232c",
+  "officialArtifact": 17848120819,
+  "downloadedZipSha": "9def56bf371aef0d459dc87cb0a87e9d01b6483f8221fb2a37d8de1ae9b4c017",
+  "zipSize": 55783,
+  "zipEntries": 32,
+  "sameBuild": true,
+  "stable": true,
+  "actualDocument": true,
+  "singleSaveThenApiAndDiskEqual": true,
+  "eligible": false,
+  "originalMetric": null,
+  "originalRequestEvidence": {
+    "originalRequestFinished": true,
+    "originalIdentity": true,
+    "bodyStatus": "matched",
+    "bodyBytes": 179,
+    "bodySha256": "c6a21aece922562d3c3b25fc652be0056862cfc04c5de92cda4f45629f16cbd6",
+    "atOriginalRequestFinished": {
+      "startTime": 1798201180148.969,
+      "domainLookupStart": -1,
+      "domainLookupEnd": -1,
+      "connectStart": -1,
+      "secureConnectionStart": -1,
+      "connectEnd": -1,
+      "requestStart": -1,
+      "responseStart": 17.399,
+      "responseEnd": 17.399
+    },
+    "afterWindow": {
+      "startTime": 1798201180148.969,
+      "domainLookupStart": -1,
+      "domainLookupEnd": -1,
+      "connectStart": -1,
+      "secureConnectionStart": -1,
+      "connectEnd": -1,
+      "requestStart": -1,
+      "responseStart": 17.399,
+      "responseEnd": 17.399
+    },
+    "resourceTimingAtSeal": {
+      "start": 1992.3999999999942,
+      "responseStart": 1992.3999999999942,
+      "responseEnd": 1979.3999999999942,
+      "duration": -13,
+      "transfer": 479,
+      "decoded": 179,
+      "encoded": 179,
+      "rtStatus": 200
+    },
+    "childEndNavMs": null,
+    "pageEndNavMs": null,
+    "nativeTrace": {
+      "recordedOriginalTraceEvents": 278,
+      "exactIdEvents": 0,
+      "sendCount": 0,
+      "responseCount": 0,
+      "finishCount": 0,
+      "cachedCount": 0,
+      "startDeltaMs": null,
+      "rawFinishTimeSeconds": null,
+      "traceFinishEventRelMs": null,
+      "resourceFinishRelMs": null,
+      "traceResponseEventRelMs": null,
+      "receiveStatus": null,
+      "finishDecodedBytes": null,
+      "finishEncodedBytes": null,
+      "overflow": false,
+      "traceDataLoss": false,
+      "sendURLMatches": null,
+      "sendMethodGET": null,
+      "didFail": null,
+      "reportedEndBounded": false
+    },
+    "sameOriginalIdentityAndBody": true,
+    "nativeFinishWitnessBounded": false,
+    "qualification": "clock witness cannot substitute for missing child-loading-finished; original metric remains gated"
+  },
+  "ownedChildDiagnostic": {
+    "schema": 1,
+    "diagnosticCauses": {
+      "innerOverflow": false,
+      "innerMalformed": false,
+      "innerPendingBody": false,
+      "newLoadRequested": false,
+      "requestInterceptEnabled": false,
+      "interceptedRequestContinued": true,
+      "responseSubstitutionRequested": false,
+      "debuggerPauseRequested": false,
+      "unknownRejectedClass": false
+    },
+    "pinnedProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "diagnosticOnly": true,
+    "reason": "incomplete-or-unsafe-protocol",
+    "nativeChildFinishExact": false,
+    "retainedBodyExact": false,
+    "canConsiderOriginalGate": false,
+    "parsedWithoutError": true,
+    "lateFinish": false,
+    "finishBeforeSeal": 1,
+    "afterSealBodyRequested": 1,
+    "matchedReplyCount": 1,
+    "pending": 0
+  },
+  "primaryStage": {
+    "name": "original-clock-web-notes",
+    "status": "incomplete",
+    "exit": {
+      "code": 1,
+      "signal": null
+    },
+    "supervisor": {
+      "outcome": "child-exit",
+      "rootExitCode": 1,
+      "exitCode": 1,
+      "reaped": 3,
+      "drained": true
+    },
+    "reason": "incomplete-loaded-assets"
+  },
+  "stages": [
+    [
+      "materialize-clock-driver",
+      "passed"
+    ],
+    [
+      "create-product",
+      "passed"
+    ],
+    [
+      "pnpm-version",
+      "passed"
+    ],
+    [
+      "pnpm-store",
+      "passed"
+    ],
+    [
+      "frozen-install",
+      "passed"
+    ],
+    [
+      "instrument-renderer",
+      "passed"
+    ],
+    [
+      "instrument-worker",
+      "passed"
+    ],
+    [
+      "instrument-clock",
+      "passed"
+    ],
+    [
+      "instrument-custody",
+      "passed"
+    ],
+    [
+      "legacy-build",
+      "passed"
+    ],
+    [
+      "chromium",
+      "passed"
+    ],
+    [
+      "original-clock-web-notes",
+      "incomplete"
+    ]
+  ],
+  "boundary": "One historic original readback and write succeeded. Instrument qualification does not replace original end timestamp; no original E1 signature, no E2."
+}

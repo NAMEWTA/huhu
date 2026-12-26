@@ -1,0 +1,335 @@
+{
+  "number": 523,
+  "run": 51760346542,
+  "attempt": 1,
+  "product": "dcc3b05145f7b4c711324de8b924ccba84e9f32d",
+  "tree": "c46df47aca6e61fc7ac9ccd0e111ecca703b1e5a",
+  "qa": "a6e1b8499a85dc45825469a2dc8aef6592e00484",
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51760346542",
+  "official": "failure",
+  "artifact": {
+    "id": 17839165599,
+    "bytes": 349782,
+    "sha256": "60adab56721ef6cf1b9b23af422e2d3a47507a0db0f154ccaa2f438661351ae6",
+    "entries": 39,
+    "crcVerified": true
+  },
+  "stages": [
+    [
+      "install",
+      "passed"
+    ],
+    [
+      "quality-format-full",
+      "failed"
+    ],
+    [
+      "quality-lint",
+      "failed"
+    ],
+    [
+      "quality-typecheck",
+      "failed"
+    ],
+    [
+      "quality-lint-set",
+      "failed"
+    ],
+    [
+      "quality-typecheck-set",
+      "failed"
+    ],
+    [
+      "a14-targeted-vitest",
+      "failed"
+    ],
+    [
+      "ui-author-fixtures",
+      "passed"
+    ],
+    [
+      "build",
+      "passed"
+    ],
+    [
+      "web-build",
+      "passed"
+    ],
+    [
+      "renderer-structure",
+      "passed"
+    ],
+    [
+      "source-asset-inventory",
+      "passed"
+    ],
+    [
+      "feature-widgets-css",
+      "incomplete"
+    ],
+    [
+      "system-page-first-use",
+      "failed"
+    ],
+    [
+      "chromium-headless",
+      "not run"
+    ],
+    [
+      "home-route-first-use",
+      "not run"
+    ],
+    [
+      "notes-math-first-use",
+      "not run"
+    ],
+    [
+      "notes-knowledge-first-use",
+      "not run"
+    ],
+    [
+      "notes-source-mode-first-use",
+      "not run"
+    ],
+    [
+      "notes-locale-first-use",
+      "not run"
+    ],
+    [
+      "observed-and-structural-budgets",
+      "not run"
+    ]
+  ],
+  "unit": {
+    "files": 43,
+    "counts": {
+      "passed": 414,
+      "failed": 1,
+      "skipped": 0,
+      "todo": 0,
+      "total": 415
+    },
+    "failures": [
+      {
+        "file": "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+        "name": "registration and enablement load only metadata, then individual primary renderers are demanded",
+        "status": "failed",
+        "duration": 991.3689709999999
+      }
+    ],
+    "rawAssertionNotIncluded": true
+  },
+  "separateActualReports": {
+    "ui-author-fixtures": {
+      "observed": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "cases": [
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "作者指南的笔记表单可提交，写错控件或样式时报告原位置和替代入口",
+          "status": "ok"
+        },
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "UI08 切换前：生产规则对正反夹具的逐文件、逐行诊断",
+          "status": "ok"
+        },
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "UI08 作者检查从两个宿主的 UI 导入闭包诊断原有 22 个边界",
+          "status": "ok"
+        },
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "UI03 内容控件接受具名角色，阻止插件覆盖内部外观",
+          "status": "ok"
+        },
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "UI08 从共享组件别名、业务选择器和输入焦点追踪到真实外观声明",
+          "status": "ok"
+        },
+        {
+          "file": "scripts/ui-author-fixtures.test.mjs",
+          "name": "UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽、相邻操作和画布仍归业务",
+          "status": "ok"
+        }
+      ],
+      "stage": "passed",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      },
+      "testReportReason": null
+    },
+    "feature-widgets-css": {
+      "observed": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "cases": [
+        {
+          "file": "workflows/feature-widgets-css.spec.ts",
+          "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+          "status": "expected",
+          "line": 9
+        },
+        {
+          "file": "workflows/feature-widgets-css.spec.ts",
+          "name": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+          "status": "expected",
+          "line": 23
+        }
+      ],
+      "stage": "incomplete",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "testReportReason": "original structured report absent, incomplete or unreadable"
+    },
+    "system-page-first-use": {
+      "observed": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "cases": [
+        {
+          "file": "workflows/system-page-style-first-use.spec.ts",
+          "name": "A14 系统页面在实际首用时具备自己的布局，往返后仍可操作",
+          "status": "expected",
+          "line": 5
+        }
+      ],
+      "stage": "failed",
+      "supervisor": {
+        "outcome": "live-descendant",
+        "rootExitCode": 0,
+        "exitCode": 124,
+        "reaped": 8,
+        "drained": true
+      },
+      "testReportReason": null
+    }
+  },
+  "fullQuality": {
+    "quality-format-full": {
+      "stage": "failed",
+      "code": 1,
+      "typeCodes": {},
+      "locationCount": 13,
+      "completeLocationSet": true,
+      "notSourceAttribution": true
+    },
+    "quality-lint": {
+      "stage": "failed",
+      "code": 1,
+      "typeCodes": {},
+      "locationCount": 0,
+      "completeLocationSet": false,
+      "notSourceAttribution": true
+    },
+    "quality-typecheck": {
+      "stage": "failed",
+      "code": 1,
+      "typeCodes": {
+        "TS2339": 4
+      },
+      "locationCount": 0,
+      "completeLocationSet": false,
+      "notSourceAttribution": true
+    },
+    "quality-lint-set": {
+      "stage": "failed",
+      "code": 1,
+      "typeCodes": {},
+      "locationCount": 47,
+      "completeLocationSet": true,
+      "notSourceAttribution": true
+    },
+    "quality-typecheck-set": {
+      "stage": "failed",
+      "code": 1,
+      "typeCodes": {
+        "TS2339": 4,
+        "TS2322": 1,
+        "TS18048": 2,
+        "TS2345": 1
+      },
+      "locationCount": 4,
+      "completeLocationSet": false,
+      "notSourceAttribution": true
+    }
+  },
+  "individualLintChecks": [
+    {
+      "id": "oxlint",
+      "exit": 1
+    },
+    {
+      "id": "check-lint-rules",
+      "exit": 0
+    },
+    {
+      "id": "stylelint",
+      "exit": 0
+    },
+    {
+      "id": "check-ui-colors",
+      "exit": 0
+    },
+    {
+      "id": "check-css-layers",
+      "exit": 0
+    },
+    {
+      "id": "check-css-classes",
+      "exit": 1
+    },
+    {
+      "id": "check-css-ownership",
+      "exit": 0
+    },
+    {
+      "id": "check-css-duplicates",
+      "exit": 1
+    },
+    {
+      "id": "check-ui-authors",
+      "exit": 1
+    },
+    {
+      "id": "check-homecli-terminal-boundary",
+      "exit": 0
+    }
+  ],
+  "noNewSevenEntries": true,
+  "fixtureNotes": [
+    "Two actual feature widget cases passed; reporter still required a retired class key. Stage incomplete is not a failed GUI case.",
+    "System page case passed; root exit zero, but supervisor found a remaining child and returned 124. Child identity is not present.",
+    "Desktop/Web builds, renderer structure and source inventory passed. Later first-use cases and budgets were not run."
+  ],
+  "notAcceptance": [
+    "A14",
+    "A24",
+    "ordinary main CI",
+    "release"
+  ]
+}

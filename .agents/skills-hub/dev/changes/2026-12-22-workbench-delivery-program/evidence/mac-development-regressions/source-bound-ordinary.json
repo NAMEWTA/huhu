@@ -1,0 +1,89 @@
+{
+  "scope": "Isolated ordinary development regressions, not three-host A24 or release acceptance. Aggregate only; no environment logs or raw artifacts.",
+  "runs": [
+    {
+      "id": "A19-actions",
+      "productBefore": "ec041ca6a746582a5c18c21700d6c06a01c8f883",
+      "productAfter": "a79b9c9e00fde49167e7dc6f446e7ece1bcc34c5",
+      "tests": {
+        "plugins/tasks/test/tasks-module.test.tsx": "cc8657d57aa6b35cf90999fd8ed18295eb0e5499971bb9f6d6ff86bade3000f3",
+        "apps/desktop/test/home-plugin-style-owners.test.ts": "e65df22267c14553d427755b7ee6731580ddd36305362b46b816834039402a84"
+      },
+      "oldTargetOnly": {
+        "discovered": 126,
+        "passed": 0,
+        "failed": 2,
+        "filteredOrPending": 124,
+        "todo": 0,
+        "sourceReporterSha256": "3285a99b85ed6116550614af44e7036cade4e62debabd8af6905d5fa1306a7ff"
+      },
+      "newFull": {
+        "discovered": 126,
+        "passed": 126,
+        "failed": 0,
+        "filteredOrPending": 0,
+        "todo": 0,
+        "sourceReporterSha256": "77c9d407a495145fc082ea06cb2380023c4708a4a24ede5cba8ffc9eaa6d2673"
+      },
+      "runner": "Linux, ordinary synthetic inputs; no native browser paint claim"
+    },
+    {
+      "id": "A19-task-session",
+      "productBefore": "fceef38137e594185ab8c389a347a30c93d33d1e",
+      "productAfter": "65c03d8c8eb14775e4c272492a8848ef4e4ba00e",
+      "tests": {
+        "plugins/tasks/test/tasks-module.test.tsx": "04d2fa3d37cb71e743bd02aba1bdd191be87e848554d00a00727eabca31ca0ae"
+      },
+      "oldTargetOnly": {
+        "discovered": 126,
+        "passed": 0,
+        "failed": 1,
+        "filteredOrPending": 125,
+        "todo": 0,
+        "sourceReporterSha256": "05aec888a33fab991ea1c75bac8d1b7e9157d0048b915d3517b31c5441b94e53"
+      },
+      "newFull": {
+        "discovered": 126,
+        "passed": 126,
+        "failed": 0,
+        "filteredOrPending": 0,
+        "todo": 0,
+        "sourceReporterSha256": "bf31fddc5836ee1d627ac64a6c4b44dc9ff37fb79756831c0b68a7d0b3e854ab"
+      },
+      "runner": "Linux, ordinary synthetic inputs; no native browser paint claim"
+    },
+    {
+      "id": "A20-render-local-vault-year",
+      "testsOnly": "35e04349224066adaae8cd61be481582f04aadad",
+      "product": "6396e7c4d95af38fb5edb6d14ff8347f194bd7ce",
+      "oldTargetOnly": {
+        "discovered": 4,
+        "passed": 0,
+        "failed": 1,
+        "filteredOrPending": 3,
+        "todo": 0,
+        "sourceReporterSha256": "c923315ae0718537227a23c28363bd80ab569b81d90cabf869df52cd31d21f83"
+      },
+      "newFull": {
+        "discovered": 8,
+        "passed": 8,
+        "failed": 0,
+        "filteredOrPending": 0,
+        "todo": 0,
+        "sourceReporterSha256": "6270b9829364cdafbc75bd3c1db1f5a12c3ea1eb2df56b1c2656f3f7461ceaf1"
+      },
+      "meaning": "Real render-local vault year/lookups and timezone rollover; no 5000-row paint or scrolling SLO certified."
+    },
+    {
+      "id": "A23-one-semantic-project",
+      "source": "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
+      "configCandidate": "919594bfedfc11e5b97e36c3d45c3f9f721b3a27",
+      "typescript": "5.9.3",
+      "project": "plugins/safe/tsconfig.engine.json",
+      "exit": 0,
+      "diagnostics": 0,
+      "ownEngineRootsListed": 6,
+      "meaning": "One compiler project only; no credential backend runtime or complete root compile."
+    }
+  ]
+}

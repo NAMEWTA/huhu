@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "run": 51745976230,
+  "qa": "0314588c81d3d21aee1c2bcde87a2ea42a771905",
+  "product": "9a0eea9233f727f550914f07de56d2ddd02ad730",
+  "tree": "c27ba86db8d2220cf78d00ec1a914422b3e9a87e",
+  "runConclusion": "failure",
+  "ordinaryMainCI": false,
+  "a24Signoff": false,
+  "intendedRegistered": 87,
+  "intendedSelected": 51,
+  "hosts": {
+    "linux": {
+      "artifact": 17832542785,
+      "zipSha256": "ff228974a685febfd9b790424024c4b38d1cd8bce48315dc0b05fa358e8f77c2",
+      "observedRegistered": 80,
+      "observedSelected": 44,
+      "observedPassed": 44,
+      "observedFailed": 0,
+      "observedSkipped": 0,
+      "registeredOutsideSelection": 36,
+      "qualifiedHardTermination": 9,
+      "intendedHardTermination": 11,
+      "planBoundaries": [
+        {
+          "boundary": "actual-spilled-hot-rollback",
+          "qualified": true
+        },
+        {
+          "boundary": "actual-committed-transaction",
+          "qualified": true
+        },
+        {
+          "boundary": "actual-unspilled-nonhot-then-owner-write",
+          "qualified": true
+        }
+      ],
+      "qualifiedStorageHost": false,
+      "mailObserved": 0,
+      "mailPassed": null,
+      "mailOutcome": "supervision-late-descendant-no-case-receipt",
+      "windowsHeldFileObserved": 0,
+      "windowsHeldFilePassed": null
+    },
+    "windows": {
+      "artifact": 17832309481,
+      "zipSha256": "ca91a67878d3d3f8bd25b62c1b44d2f3abb6e570deb3985ffae65b097f2fc560",
+      "observedRegistered": 87,
+      "observedSelected": 51,
+      "observedPassed": 51,
+      "observedFailed": 0,
+      "observedSkipped": 0,
+      "registeredOutsideSelection": 36,
+      "qualifiedHardTermination": 11,
+      "intendedHardTermination": 11,
+      "planBoundaries": [
+        {
+          "boundary": "actual-spilled-hot-rollback",
+          "qualified": true
+        },
+        {
+          "boundary": "actual-committed-transaction",
+          "qualified": true
+        },
+        {
+          "boundary": "actual-unspilled-nonhot-then-owner-write",
+          "qualified": true
+        }
+      ],
+      "qualifiedStorageHost": true,
+      "mailObserved": 2,
+      "mailPassed": 2,
+      "windowsHeldFileObserved": 5,
+      "windowsHeldFilePassed": 5
+    }
+  }
+}

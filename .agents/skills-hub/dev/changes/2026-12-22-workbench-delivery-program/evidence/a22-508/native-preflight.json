@@ -1,0 +1,26 @@
+{
+  "runNumber": 508,
+  "runId": 51738743578,
+  "product": "22572cd4ad1ac3a2b8510fcbdefb0b7d5797d00c",
+  "qa": "94319e5c035c7acd634df08104b9dce00d6cd8b0",
+  "platforms": {
+    "linux": {
+      "actionsArtifactId": 17830282692,
+      "sha256": "a72c3a6eff2334f9ff0677bc00d459f2e92bbecd5a914e7b81f19adb3b295136",
+      "expiresAt": "2027-01-08T06:21:44Z",
+      "passedSetupStages": 4,
+      "firstBlock": "version-probe-exit-125",
+      "productCasesRun": 0
+    },
+    "windows": {
+      "actionsArtifactId": 17829829680,
+      "sha256": "8d956545295b6841287e88a3e17bbef03f0a360ad6d93c948a350ef5ee384f7b",
+      "expiresAt": "2027-01-08T06:22:34Z",
+      "passedSetupStages": 0,
+      "firstBlock": "owned-preflight-directory-not-empty",
+      "productCasesRun": 0
+    }
+  },
+  "releaseGate": false,
+  "coverage": "No product cases ran. Raw artifacts remain at GitHub Actions with limited retention; this durable record contains public identifiers, digests and aggregate outcomes only."
+}

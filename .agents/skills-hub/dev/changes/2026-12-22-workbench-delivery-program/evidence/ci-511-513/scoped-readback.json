@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "ordinaryMainCI": false,
+  "a24Signoff": false,
+  "receipts": {
+    "511": {
+      "run": 51743599242,
+      "qa": "af895ce7111f4a8cf3f6cef5d377bb302d5ad5be",
+      "product": "6adab7ab78ef91f369e5f40dc16827b5c7ab9260",
+      "artifact": 17832565644,
+      "zipSha256": "4222fc11a2417154f05bff234dc5112fe9d93fea5090bfd06d634517bcaafb46",
+      "correctness": {
+        "passed": 48,
+        "expected": 48,
+        "skipped": 0
+      },
+      "original": {
+        "plannedStages": 11,
+        "passedStages": 11,
+        "seen": 2000,
+        "indexVerified": 2000,
+        "missing": 0,
+        "duplicates": 0,
+        "maxIntervalMs": 653.103,
+        "maxDelayBeyond20Ms": 633.103,
+        "writerMs": 97.581,
+        "firstEventMs": 996.846,
+        "allEventsMs": 1524.857,
+        "searchableMs": 1560.565,
+        "under50ms": false
+      },
+      "separateDiagnostic": {
+        "plannedStages": 11,
+        "passedStages": 11,
+        "seen": 2000,
+        "indexVerified": 2000,
+        "missing": 0,
+        "duplicates": 0,
+        "maxIntervalMs": 708.23,
+        "maxDelayBeyond20Ms": 688.23,
+        "writerMs": 99.02,
+        "firstEventMs": 1034.128,
+        "allEventsMs": 1593.417,
+        "searchableMs": 1630.059,
+        "under50ms": false
+      }
+    },
+    "512": {
+      "run": 51744197443,
+      "product": "af7f041ddef80904a3b5d783ba60dce3b9886a3c",
+      "tree": "46cfcd758aaa787c354352f008366ced767dbe57",
+      "qa": "0ae97b280cc1d6fb501a60b6c7f2e0e5db297bf9",
+      "hosts": {
+        "linux": {
+          "artifact": 17831333953,
+          "zipSha256": "82bd8f76d17f1f235b4d9f3f5f24e01e3b7d9a06bb5e1be570285ee75921aae3",
+          "registered": 87,
+          "selected": 51,
+          "intentionallyUnselected": 36,
+          "passed": 45,
+          "failed": 1,
+          "platformSkipped": 5,
+          "provedHardTermination": 8,
+          "intendedHardTermination": 11,
+          "caseBlocker": "plan-nonhot-detail-fixture-at-117"
+        },
+        "windows": {
+          "artifact": 17832536151,
+          "zipSha256": "c4040759d428ae891657069050c47d265424b736368f7892eb481c37281051a3",
+          "registered": 87,
+          "selected": 51,
+          "intentionallyUnselected": 36,
+          "passed": 50,
+          "failed": 1,
+          "platformSkipped": 0,
+          "provedHardTermination": 8,
+          "intendedHardTermination": 11,
+          "caseBlocker": "plan-nonhot-detail-fixture-at-117"
+        }
+      }
+    },
+    "513": {
+      "run": 51744945585,
+      "qa": "5571342c42125890e3dc4d69698e3623237e6250",
+      "product": "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
+      "tree": "350ca0ce4bf4d090fa0f41274b97ab8f8c726d17",
+      "artifact": 17832777314,
+      "zipSha256": "3f67701169ca80484ae1ff2e99c2d1259230aabc623c89dbde08b20b6401840c",
+      "unit": {
+        "expected": 28,
+        "passed": 26,
+        "failed": 2,
+        "skipped": 0,
+        "exactInventory": true,
+        "outsideSelectionRegisteredNotRun": 160
+      },
+      "headed": {
+        "expected": 2,
+        "notRun": 2
+      },
+      "buildCommandExited0": true,
+      "buildPostcheckPassed": false,
+      "firstMissingFileReported": false,
+      "sourcePreloadExtension": ".cjs"
+    }
+  }
+}

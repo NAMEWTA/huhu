@@ -1,0 +1,163 @@
+{
+  "run": 529,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51765451042",
+  "source": "c0b86639ea701726839359caa319d809b90824a1",
+  "tree": "8a67a5ccb5b0466c3b9c5e02a001938b849657c2",
+  "qa": "44cca88d2c02bec88d3b8c1721b8b4201e812f88",
+  "officialArtifact": {
+    "id": 17840528823,
+    "bytes": 111348,
+    "members": 45,
+    "sha256": "39130daebecb9b115d5eeed988682fd749af9486c732369ca72fca3ea47f7110",
+    "zipCrc": "all verified"
+  },
+  "stages": {
+    "create-product": "passed",
+    "pnpm-version": "passed",
+    "pnpm-store": "passed",
+    "frozen-install": "passed",
+    "vitest-version": "passed",
+    "unit-virtual-row-groups": "passed",
+    "unit-task-folder-views": "passed",
+    "unit-task-lists": "passed",
+    "unit-tasks-module-window": "passed",
+    "unit-dispatch-summary": "passed",
+    "unit-task-graph-memo": "passed",
+    "unit-notes-session": "passed",
+    "unit-notes-saved-versions": "passed",
+    "unit-notes-compare": "passed",
+    "unit-git-document-history": "passed",
+    "electron-runtime": "failed",
+    "product-build": "not run",
+    "browser-completed-many-dates": "not run",
+    "browser-rail-window": "not run",
+    "browser-note-rich": "not run",
+    "browser-note-source": "not run",
+    "browser-note-read": "not run"
+  },
+  "units": {
+    "unit-dispatch-summary-cases.json": {
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "380777a9ffb616ad22487f75c2d827744e32d0b3608002e6450eecfd45d6248a",
+      "outsideSelectionRegistered": 10
+    },
+    "unit-git-document-history-cases.json": {
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "7a2062682a5b0fe7bb72c799516997e6bbf88368fecdeed5cdfd50214622ee44",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-notes-compare-cases.json": {
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "b97e21ca3b1b2adde0dae8a53085e9c3b5c7b853955cf4ef0847d8c1e57383cd",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-notes-saved-versions-cases.json": {
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "2148e25987fbbfcfdcff387f2808c91407465b878df0fc4dec93c38b7d359289",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-notes-session-cases.json": {
+      "counts": {
+        "total": 138,
+        "passed": 138,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "2a060136976dec43373d2fb2f32b1cb604caa734c6f41c4cf997671d6f6edf16",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-task-folder-views-cases.json": {
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "86f9a6c5136301910b27bdcd2a3bf9b4b5e124236cb2e0c4b2fd03416ee35508",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-task-graph-memo-cases.json": {
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "68681d536a5ba1e5afcb127fb7d6fe4658d73d19746c2b1cd6cecb89d3f93ce5",
+      "outsideSelectionRegistered": 30
+    },
+    "unit-task-lists-cases.json": {
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "1006c00790c65c1ca0c8e7be0f0ac7e1d49dec3bdb9ca16e3655d84dc930e759",
+      "outsideSelectionRegistered": 0
+    },
+    "unit-tasks-module-window-cases.json": {
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "691cf9b86e2e61ddfe56b0f306b67bb52c4e26481ead1bb35eb165391cf680d6",
+      "outsideSelectionRegistered": 125
+    },
+    "unit-virtual-row-groups-cases.json": {
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "inventoryExact": true,
+      "sha256": "d70bfdb112acbeab9a34f3edf314524c6bde212b29ac2157df72772212461f0a",
+      "outsideSelectionRegistered": 0
+    }
+  },
+  "runtimeBefore": {
+    "kind": "missing-runtime",
+    "reason": "missing-path-marker"
+  },
+  "runtimeSupervisor": {
+    "outcome": "live-descendant",
+    "rootExitCode": 0,
+    "exitCode": 124,
+    "reaped": 4,
+    "drained": true
+  },
+  "nativeCasesRun": 0,
+  "note": "The owned installation/real-version root exited zero; strict descendant custody detected a remaining descendant and returned 124. Four reaped, drained afterwards. This does not identify that child. Product build and all five real user journeys did not run, hence there is no result for the corrected A19 navigation here. Prior #525 is a different source and not substituted."
+}

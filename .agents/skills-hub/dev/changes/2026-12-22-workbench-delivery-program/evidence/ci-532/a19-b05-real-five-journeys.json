@@ -1,0 +1,558 @@
+{
+  "scope": "A19 and B05 selected original Linux regression on this product SHA (not all 39/A24 or release). Ordinary CI verify/vendor skipped; historical #525 and #529 are not acceptance for this source.",
+  "runUrl": "https://github.com/NAMEWTA/huhu/actions/runs/51768171724",
+  "runNumber": 532,
+  "attempt": "1",
+  "product": "c0b86639ea701726839359caa319d809b90824a1",
+  "productTree": "8a67a5ccb5b0466c3b9c5e02a001938b849657c2",
+  "qa": "edc6ac64cfa127c2f46584e98cde5aa5c832cdb6",
+  "officialArtifact": {
+    "id": 17841931291,
+    "sha256": "ea13d9152efda1a40b21c34b87ef9e2bad5dfc33bf878e543baf367013aab6d8",
+    "bytes": 260012,
+    "crcCheckedMembers": 63,
+    "serviceExpiresAt": "2027-01-08T10:11:28Z"
+  },
+  "runtime": {
+    "nativeRuntime": {
+      "electron": "44.9.1",
+      "playwright": "1.65.0",
+      "executableBytes": 228826440,
+      "executableSha256": "3ba9114b7fbaafaf548f72c5d1bc86b7dc81098a85361784359c2c1199625bfc",
+      "archiveSha256": "994bc3664cc3ac55b50c21a58d345cf8322003d37f5439a81801e3267e6145e2",
+      "actualVersion": "44.9.1",
+      "headed": "Xvfb + D-Bus; original Electron launch helper"
+    },
+    "runtimeOwner": {
+      "outcome": "child-exit",
+      "rootExitCode": 0,
+      "exitCode": 0,
+      "reaped": 4,
+      "drained": true,
+      "runtimeClose": {
+        "state": "naturally-closed",
+        "lateObserved": false,
+        "elapsedMs": 0.235
+      }
+    },
+    "supervisor": {
+      "outcome": "child-exit",
+      "rootExitCode": 0,
+      "exitCode": 0,
+      "reaped": 0,
+      "drained": true
+    }
+  },
+  "ordinaryCountsByChange": {
+    "A19": 28,
+    "B05": 150
+  },
+  "ordinarySelection": {
+    "unit-virtual-row-groups": {
+      "file": "packages/ui/test/virtual-row-groups.test.tsx",
+      "expectedCount": 1,
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "beea346d7b1ddcc2382938308809d6f448ab76f799430160d352bbdb25f3cfcc"
+      ]
+    },
+    "unit-task-folder-views": {
+      "file": "plugins/tasks/test/task-folder-views.test.tsx",
+      "expectedCount": 12,
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "23c4f9d9ce5413e73cf03ba967544285fec619abcc7b0f4af273dabc862663f5",
+        "7ade906b69467a1b86edcde5f28004209f40200ff81c7959ad51f5a4c3b09717",
+        "caed9bf135a545b92f83525d01957f1e65fab50413a0f13ddea51607d026208a",
+        "cfa0fa0a93b550134c7335e05e8d62d51d5e8fa55314c9d6e2eb1d63726ee197",
+        "da3dd11b65f0dcefe7aa51b4f50f279a3c2355eb9ec6d46e7bea91a0666ecae3",
+        "c15dcfcb804fdd3cad5f1833fada65c1164f29f9cae727e087866787cb165be4",
+        "ac57e680fa7b1a4b0465696115f43934fdf3604fd743e34667ce4e852aad7a02",
+        "fad97d1080175aa7fc236e5b75316ac63fd90c4a998829dbff780de116efaeac",
+        "865fcb01539e38671f6350c6d257228704b988961f0b2db12e26ca7b4f9f94b7",
+        "9345fba85a68f2760a1023187ef97f5c4197fa84b1e03a8a50944733fb7c88c1",
+        "c6e8004d9ce5a9426a7638636f37a531292dabd288d3c2e86600f6ea7d64aa43",
+        "232086245f32001140330396b83bd9b7cf92dd4ad2be84a3f80dce5269fb60a6"
+      ]
+    },
+    "unit-task-lists": {
+      "file": "plugins/tasks/test/task-lists.test.ts",
+      "expectedCount": 7,
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "c86f2184da9caef907d7bd7b2a6ac3d9491bacc87a2aac264fef6c721ff2d529",
+        "a2831cd331dc54d0cc88216249a85dfb532daecf6acad0f02a522e3a84f9c292",
+        "7ce5980e787f155422c888d4ea994f039459a798e741b0a4f497d494d544f0d4",
+        "bdbb3e73630c0809e5b0bedc7fa75830dca30a6c4507015945590590dace16ec",
+        "4f9721bd41baa67c8554c7fd43485ddfd02ee776cf37fab96b1d10d83d3bcd95",
+        "c71062240d996e0e1ec340a471b8398fc505d9d284c940efe5cf7b448d408fb9",
+        "7c79578203b10eb58e6df8d77d60e5aa3ab31530c9e31ff2f71bb97836867317"
+      ]
+    },
+    "unit-tasks-module-window": {
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "expectedCount": 5,
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "87051b0ee21f63c8d9caebfd84920696be2fd858a4dac662ef2d69b932a961c3",
+        "9597773755496c063e58815ec1dc4c776aadbdb45adda305bb11523364b1580f",
+        "e23e0c3753bd988a3fdd53823006d0d1cab2c676b023b8bfb7a71ce5ab104fa8",
+        "79ca2549dc444031fed86dc0a45cc5a559b3b54a6d34d907db0ddd8f4872bee6",
+        "36458ec6a07c3ed1228cb0ae2d7526cccb8b96eba1c00975c0e3b43dc0f94321"
+      ]
+    },
+    "unit-dispatch-summary": {
+      "file": "plugins/tasks/test/dispatch-panel.test.tsx",
+      "expectedCount": 1,
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "459c11c950eeae2e70a5d8f1d7db411a93c2442ea34d4f8d9109c851e6b98cfc"
+      ]
+    },
+    "unit-task-graph-memo": {
+      "file": "plugins/tasks/test/task-graph-view.test.tsx",
+      "expectedCount": 2,
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "8d34c87376b46eead3243bb6de4f910ff324626eeef26f2c237487937de1af50",
+        "a9016f30a5d8512a5bc1165f3f10f30302a176aff94cff68f6a713612ce8916b"
+      ]
+    },
+    "unit-notes-session": {
+      "file": "plugins/notes/test/document-session.test.ts",
+      "expectedCount": 138,
+      "counts": {
+        "total": 138,
+        "passed": 138,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "c417be339e574fc9387086fc44a0c27717b59c92bb97d827c406a8a68b424ab9",
+        "8ff295f8c1db63730e361a46e8a44ddd409a179998f1dd84627fd53f5145c508",
+        "d83afba94fb29083b8ac328c4601df5302fab942e5f61b5e56dab5083cb390b2",
+        "3d547a63c22a5d8028b1783a7085e6d9c95f301afe55daa4f28e31427d691874",
+        "0a83ec33e955f8712bb0677c788c4334acb6fc827b5022a787bc1a24401a91bd",
+        "05ab142d302f239d358eea110e05e16cd6ac28929bde94db51da49d919e5aa23",
+        "79dc322f689f1dc6a71111845f5c4a5f7cab363478237ab30d101181b6e1c682",
+        "f714b9720ad28c87d8d897e521d6279340526932897881f34b5b07853d83c2ef",
+        "b63331b1309a4e1ec272808adf8cedd2693f5b8e0ef87dc4766d104483073373",
+        "6b9a2c7f249cfca6dac27588744d5c698ced79cfd75e11aa0fb87239bc76296b",
+        "98ac59aeec3f0231f572c9c0cfb6fbf5bf01614b52c1e2900fa34524c7cdaf4c",
+        "af357f0b5f4e490382d2d52e5435207e4b0c70ec5a88f78efbad4af104b11d5c",
+        "995da7eca5ecbffc48b3a483ef84b1fbf408b2ecc317b4fb37d49e668f2f9b15",
+        "57699c2b4bc4cfcdb16d25051ec4a444a6ef712a3b2a63ea17fb21d6f1bc6901",
+        "58cb1dff8b0a98de68b05c1f1709602243a19d97032bdd9351b907c188dc8af7",
+        "e7f0048ee59df7cbb21a0c683eeabdfae9ed29ad6b70f6c07785b3b6e762b753",
+        "7a00f56d363b0413adcff8358b370a6d13002411815c61206d632c0932dca431",
+        "bd9aabf5a5bc11a11516d04bbb0b1697ec1ba8b5f21ee0ff3ebf6921b830ab01",
+        "b0c2734950c76ba21fb48ee728047846c95ed72caf33b6e11df9d0d9b9807f91",
+        "905358ea45c35f9b776228c6cedb4522096add921402edd6b75f5a64c4bd2a3c",
+        "ad5739502013a17d44d93024a44a43b4488114bd1f8cefc54599c9cd28605cf6",
+        "fcfc2d05973dacecc344797ecf17523f1e27c12ed0da0b4f11b1d63c2cfcaa11",
+        "ab21740dac05ae182d783c5a85154899bec5b0e2a6c6ff8e4997ccb85a741e48",
+        "4420c49859131e3ac2068a2a244c9674660829f201c3fd6ba0dc8c421f1dea6f",
+        "f038fc3b0d96e928bf8cc3afc335d4a1d12710778d6c9f7a071cd5b081ec0a5f",
+        "cd775629ca4726dad905de49e41c0b916543e77eddfeda753e9b5f494eef1e3d",
+        "b5562e5916842e6fd5241e317026439a4c8945e32c29a46e967f40fb99b950b6",
+        "1446acb460e30787d155b97c89ce1d994f640fc78cc7a21556927d8043fa56e8",
+        "1095d7b10af0bb1b9cec851f8cd87a5d7137c5527f7f41d3c850b7f416cf16ef",
+        "fe9924af88f92cb9b15b5cb24a6db3e68b3099fc70d21277ea793ee5f75b3f3e",
+        "8fb18f1a39fcbeda62c10dfc1837bce587838ade13bb888d78fb3ab931a6768b",
+        "aa06eb92e36c5d1e33b64cc35590a11c0d619a29f52eae362b6dcb4eb5b74247",
+        "4d43c7608cfd19c21cb96c79c90addfc9c55ca4c8c70e0d4c492d3651249d07d",
+        "c3483e6125ecbe8261bfbe0e7395b0c0e729b1276dc56fdfb10821bd83760e71",
+        "11fd576932303d8e2de42c83181219270859f053336b9ed1801b331143aece91",
+        "1f0b2c7067c993206587a08a578dea21a528e1d91673132fde274f08130cfe3d",
+        "3009eaf416ff9d44dcb22cd81834f2246c5a69482b524215294ea8546ac66d99",
+        "5d9885d30f8318f51dc172e8e5210a2e02802d03b1e7bb69b8701fb4cdbc61e5",
+        "9b26f1dbedb4673109c28957f95f4fe1547a53e4a9d106e0811576692b3345df",
+        "3f5bf9938791bafd9116f80a889a7fd11ac5ca88f4ed766e641433ba106dc532",
+        "7ddc6f9e50caffa0671f31a56d2d541105bfd20625911eef20c19f9eeed00ad2",
+        "ef7a64b2620ad8955bce374b795be4ec7a5129e9e752a8c499faf1486ee810da",
+        "ecdde41450d1f0ceacb741f3da3ae44b0870a1a137ae0c200b3ca3720ec03bc4",
+        "25c1e27bdc72f1886e1c37ebc275b685c3605c59775a664266a845fee69b2271",
+        "ddb58f9600ea5cd591201ae68c4fbf70ec6958eb5286725de30e947736c0fb84",
+        "889f63bddd34d7c235e93e8b59169786d537431e9aab087385b03a51b9f046f9",
+        "28f5db8514ae53b7cf25f1090b712f8b840be169b78deeea22579a42b19d83e8",
+        "c49622b20c9e3df84289f48487778943c2661cdcd27463daf01cf1fbb460a5cb",
+        "7a55345a6fdce07eeaa77ed48c3e9a078e119ea807f7b3ae40c95268a141e92f",
+        "783b78c20ed067abb944d4874b0369139bffc5e3aaf48f6f0cbbb68f32c88bcb",
+        "a7f504330c203b5ea061bce0b406f17eccd7f3cbcc338ae3ba9bd5ffc8f427c9",
+        "fa2a6e78e0ad83230b3af5450f1aeeb56c04c9661dd6fc304b6d001ebadce775",
+        "dc791ba2124a2cfea5c04570661f888250e77a2249bcafc23a98963a7694523c",
+        "c4243b41530477cee24f88dbc84d17a5e5df57726dc315155593db41707726ec",
+        "e9d7aff7a66b676e421eea4eac5f3d5d7a841ced8c4851045bb7b40f40225e65",
+        "b3f9126b357946ec3d423678f6549748c30d94ec45ae5bcdbe543125de959f61",
+        "ae83cbf67f6a438c414feb106706d7bd902ae3888998f365797a1651d9785a67",
+        "2a236bfd3bc567744ef5189f420626ac6eb6b735a719de002ba227240fc07319",
+        "619a72205212f2b64bde08aafc0aebd75f6de05d0def79bacc0d91b246622cc7",
+        "df3836a2a783f87b94843cab281211456f4942a77fbf03a0335b553ee4953efb",
+        "32a058e5c0a5acb5ffb4b68be858406c5ca573e354ef4ecc72f074f04e6a6b91",
+        "dbd5899770b398b4c2e78be2c03fd84cbc01a9b019f16e8c887da4ec613ce6f5",
+        "1e9cae9a2833e56281d4a4cb5906ff1eb2bb675799c5e4a12519604d4e397de3",
+        "3cb60124969cdf8d626e549201dfa6373a9dd78e77fb2c91860e47243cb1b3a1",
+        "29214ec9f78f2c3a1a71e22d71c65973d3277313fcdfd5a960d5f29ad2d0a600",
+        "6d4a36fd145759e879aeaa32614f9c2365313009990725529fe56ed53b3c2688",
+        "cd5ff518681667e7d5e4670e654858a3f1b3827c26bd5923023e2a0f6856cc2b",
+        "9e8330fc5d64bd6a5fa4399ccdaa1049bb7bb00048e78aed5f3912cea5070e5b",
+        "66597a4a3c34b301045ac8c72628c11c71d5312fb81def4d38f7aa25b83484e9",
+        "898cc4599501fa39f24b18d945cb77b5ecb205faa10e686f6aa32650f5907c63",
+        "7c21657c02f5afc3606a26e39bbd1933fdb035c178a1feb4c1fb40df5f3a0af4",
+        "9d053560082e4c3eb74df2210e5c6a229a97ff4e090abc73bf0b36506328f49b",
+        "b44f4f8f799ca9653f68ea6097ce04de8c07b7bbac4ac75797decdc0c530da9e",
+        "7d58c1a889a5fa8324d91fb1fa5e63c692d8029a54feb2edd9a107ac958c1422",
+        "18a99ac7d6e1a1bfcb331c6f7aadffd11291576c7b521c385c5542a5344493ed",
+        "7da932a64ba5945ad5ded1fc0d4d91f28127b3964b41c37fdee317bc51329d49",
+        "887eec55745ac240dddc6ac2d8b4dcc2bd3e0e99848766a819c02420bcef926f",
+        "05903d88758967d4215e79557d781615da52f6ef69e4649acc4137965fb4967f",
+        "8be39f8b18982bf69968098f0a7e4753f8506c1dd8cdf5f62e6d32cf1ae79842",
+        "19526f58068fff64950aab83e58f9fe54688f6608f540e46d39c826595bb8100",
+        "2b534c29b9251fd700eb1414a24cb677c6d0cfe31e20cdc6876b89b12443111f",
+        "45d3c278970fb1a68099647cf0dc7d0608515ea6e0e756f64241526ed8b85f64",
+        "406aab412e74cd4d9c0326164c60dcf989baf1f3b509d793616cec011cd1dd09",
+        "b3b2ba7ea23c8ffe7dc551a463d381e5194076fb9cbd00af624b6de9a806ec34",
+        "8d7734a2b08644c8d3ef7f415279beb4c0dd67afb796589d7a08d2df1f421b14",
+        "9426c7578b42966ffa670449bfa4731a36f13271c5d05359de04fb8b39f87b89",
+        "2975d0ca3e47c5494847256d57872ca7c933635951c8a812bd6fb70dbf13da85",
+        "2728fc2f069f25310b6a315dd445a751b888f6e5fb3f55836ea57a6f0373f793",
+        "0653a514ec2e1a1949d0d09d79f5c2629baff45b9d493b55393890e412b82785",
+        "05a75422653e2125c1c2f62766d466a8cb664a0eac9e30e2686bd4ae237adb39",
+        "765a9e81aca5c89bcaa0bf9cf6e406a4a21e8fcca82baee56906821a06bfdfce",
+        "b75e4a61989f71d53007e4035929bc65a3f502e602f7e8b2adbadd9429fe2b8d",
+        "0cd56b250e212cba642e479c16922fcf2a563527c033a3462e2a2eb897326bbd",
+        "62ec8be31943c99fb92c1d5b1cc3e684d4599ac30216f00e1f183d7487caa8d2",
+        "854b1e5c95f4eb5b70e3372faefd143010b858df92f68062f161dda0f1ea6d52",
+        "ea185371ae0f7cc4894e68ca7dc30674c85cd548867c2fd637bdf8c1d1834e5e",
+        "e18e0cc6624f1e24a9af8a0e4619173fee6a2ac0b8e49f76d55bff5f08ed3c9e",
+        "8ac9df4ef69760523bb30100cbe1246f633c22ee67bac00e9f2d6a253199c219",
+        "0f9547220b6b617a84d153becc8e19f4eb0b80e64c8db279067860a3606b2154",
+        "4efe45c34811bdc659253b2bde9aa315f7c2065569a1686d3cab51b0984cefdf",
+        "eba8fb1e849974621ef8e7279c5adddb1918f3ae7a73dc50878cdbe9c91b994b",
+        "703fada489fa47e249fdf2ef18d864a66f6b1c5fd2b7f9544c289c390350e989",
+        "04b3f68e84e5f1f8f4a9ec402abf6bfee254871a215a2fd40d8e3be5eef67fac",
+        "a2feb2cbcf99106347d1ddaeb848cd7cb2f7a3bcf5e08bb1b571895627904afe",
+        "c6704453730bfbdf349d5fafbb5e304e57ae6b721c522c466b33ed885c101b6a",
+        "f7db0df7337d73e4c2f7f238a356376cb5e67316e4dec18da5d4df983b576c1e",
+        "c4a8e35ca19fefce3c6c30fc92d8da34c3b1508a473115a8cb753b901d5a8b69",
+        "f780c4118401eb8427f8fdcc0538dd2590a5b8431bc54f8091bfbf31e7eb91c0",
+        "d4bcbf80ae4184dfdd718182ca1873b5253c9fd95dbbcb651f6dedb4d4cb6d72",
+        "ec57e195ae9eb5e0b2a8c29d8c2798b6f654870593e66cb9219ced1cd2e6a3f6",
+        "787f38d7bc1f96bf2719d6000a2df28c8712273204374dc7a237e88bcb629357",
+        "484a8cf99f284e3c46d2065230ce6e92d186a19186cdf3098ef09353578159b3",
+        "a9780e6a92389232329534278d9f028e1b07af0937c6368faafa9074fa5177ad",
+        "8c1fc247c4242c9f8358e5d8ae631ebc38332c4867285c7b454da48aa6e9871c",
+        "3dcfd2b2a0b43933a591ceb04fe6f533f272478577bb398b07213e7e9e5582b4",
+        "60e52c826130b693aac93682e1e76dde9cf1de97480cf6cda699dacdf240ab03",
+        "11becda43228bf683201593a4d63eb56e7d85dd2eccae842b7dec3615055fafa",
+        "df1ad8df7a5d793b7722bf939e23b371427ec2e9a76830eb290b55cdcb0d87d7",
+        "347ca122e9f0c8fa565b9f7dd5a55943a0cdabd3f30bdf1c313ce3b850fc47f1",
+        "9d5768a4bb7d7843187ddbcd408796da6183cb5527e4c40dfa0ce1c9e00aa4c8",
+        "6890164ee8ceb1deaf69bbb4178d4deb6de9ffe4dd8b0101263dd756416bdc09",
+        "d26b7b26099f67e1e518038a7e234d7bf0959321da964f1788e434d5d89659d9",
+        "ff14033a40a209ed534f2f9c7af87a73b6bf6e252b4df6d26ce13484ba3fa906",
+        "ed4d2d07100596332232fcfa31ede00a08d6f42376238b0122ebedffda031dd5",
+        "68af0af583080eee2bceb823f0555fb2ac7aa118107fbf06acfd293183d6922a",
+        "ce8ae16e1b9e7b0beccd2104616549d3105c20d1a3decd8726b726415e03bc74",
+        "f502109004eeb70fe90889ca4d084cfa576515229540d5c3b17aef870bdc0038",
+        "d21d93ad24f1a734f2601d834406daa029b75fefbcbd236bb079369358208461",
+        "f63ad24573e917845a75bcbc62f6a5b8c1350d958389f01efe5151f5bf575c9f",
+        "cc87d663d9c8422c49557ed7a1a5ad8d9fb04eb6061160725e73626c90166e28",
+        "8f7c290d3ef1cf7051795731113fb9442d1ea292f70f8ac53bca3b0e895e029d",
+        "60068a92bec3feafa5cd9cfb4f872ad4028208179b05b710ff88ab4e9c1c5b86",
+        "3f2f42215ca554a02c2fc1c2ab0abcd787a8dcaa882740a7c629617c7859a6b0",
+        "4bc84ed1f51516d1ab6d53efa4525404982d40edac025ead0e89db3b08ca25b8",
+        "b8ce0241409af12d7361c6c727db7b1821575453e15d4c31ab08ca96dd076231",
+        "cc2d662ca4345cffde1726b13a86298e5e9b7f8606eeb6899e4802e3e9ddb06c",
+        "6e4190a605c3536204054b95c4922ae3818be67848927dd23340c5f076c7cec1",
+        "cb753b38038de82b0ec00a172d5fec18ca5e8ce89264e568e927b9154a21997b"
+      ]
+    },
+    "unit-notes-saved-versions": {
+      "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+      "expectedCount": 7,
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "06c9601c3672a52cefe5be5dd4652d3fea111dfcdbdb88684f482be8479b9ca8",
+        "7cd204d5cbffde43e27abaeea07524ecbbbcd87b2e5da598ec0638ea051d7227",
+        "b2f85085d0d5d732b17b62ffc972483273adc1cfaa112a3367213115f73be6b8",
+        "a6107fa6f1669ce5840bf36b4d242c1dd6d3a392ba3c4d35dce1e50d4e9b8d26",
+        "b9b66244bbb27261cd4083f4d6eaf395ae00d374356551c01cc2711debb4ffe6",
+        "87d8ca4b42b6a33b4ed7e3c4164d92f5eb4e9447d50746708b2a258f7f461723",
+        "bf6ba4063aa1f6f6e999009ca7a50b9ae9020b60dae9e54f0118bc70f9fc8380"
+      ]
+    },
+    "unit-notes-compare": {
+      "file": "plugins/notes/test/note-timeline.test.tsx",
+      "expectedCount": 3,
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "c5adea109c0ff4e40d88cb6ab634e307fac2576b451057fce42d4daa29485c59",
+        "7b6b774c65628b8efa1d5b786a6671235ea54670bea8b1687ff2b58620fa48f6",
+        "5f8c855f0b8348b690a8a620bc62750a708ca8366d057be1a24f7ae23966693a"
+      ]
+    },
+    "unit-git-document-history": {
+      "file": "plugins/versioning/test/document-commits.test.ts",
+      "expectedCount": 2,
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "zeroUnhandled": true,
+      "expectedTitleHashes": [
+        "3274403af71e7ee8f1942b710359b3a4e77c00284a3969a1d39b555d78cd607b",
+        "0bf96263949c6ca8ede3949ac2180747c068b5c771a6c91f21a8dba47fed7caf"
+      ]
+    }
+  },
+  "nativeJourneys": {
+    "browser-completed-many-dates": {
+      "file": "workflows/tasks-completed-many-dates.spec.ts",
+      "line": 53,
+      "expectedCount": 1,
+      "states": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "other": 0
+      },
+      "cases": [
+        {
+          "title": "A19 完成页450个日期三种密度：真实滚动、组折叠、邻接键盘导航、详情原焦点与逻辑多选",
+          "titleId": "cfe91bf17cc787e9e998ba8841d7fe11bb2fb858fd3a75fa52139adfcb2ae524",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed",
+          "completedDates": {
+            "densityReports": [
+              {
+                "density": "compact",
+                "receipt": {
+                  "stored": 675,
+                  "totalDays": 450,
+                  "groups": 12,
+                  "rows": 19
+                }
+              },
+              {
+                "density": "default",
+                "receipt": {
+                  "stored": 675,
+                  "totalDays": 450,
+                  "groups": 12,
+                  "rows": 19
+                }
+              },
+              {
+                "density": "touch",
+                "receipt": {
+                  "stored": 675,
+                  "totalDays": 450,
+                  "groups": 10,
+                  "rows": 15
+                }
+              }
+            ],
+            "observed": 3,
+            "complete": true
+          }
+        }
+      ],
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 7,
+        "drained": true
+      }
+    },
+    "browser-rail-window": {
+      "file": "workflows/tasks-rail-window.spec.ts",
+      "line": 93,
+      "expectedCount": 1,
+      "states": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "other": 0
+      },
+      "cases": [
+        {
+          "title": "A19 原生依赖轨道千条窗口、折行实际圆心、读屏和批选",
+          "titleId": "9d1edca39d1786d010c9023b0eac97e8ea6fcb2f255d380b24aa1b4963c3d59b",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed",
+          "syntheticScreenshots": {
+            "expected": 1,
+            "observed": 1,
+            "verified": 1,
+            "receipt": {
+              "bytes": 128961,
+              "sha256": "5185bf0ad281fb52154f9b6089516140d319f3d1b05f9e656ab1803dd2dd023f",
+              "width": 1280,
+              "height": 800,
+              "file": "a19-middle-real-rail.png"
+            }
+          }
+        }
+      ],
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 6,
+        "drained": true
+      }
+    },
+    "browser-note-rich": {
+      "file": "knowledge/note-timeline.spec.ts",
+      "line": 30,
+      "expectedCount": 1,
+      "states": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "other": 0
+      },
+      "cases": [
+        {
+          "title": "文档详情原位比较草稿与提交 · 实时预览",
+          "titleId": "2f1ff9000aaddf0541532e03240117ddf7993ff60b8fb601db04096359832cc3",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        }
+      ],
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 10,
+        "drained": true
+      }
+    },
+    "browser-note-source": {
+      "file": "knowledge/note-timeline.spec.ts",
+      "line": 30,
+      "expectedCount": 1,
+      "states": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "other": 0
+      },
+      "cases": [
+        {
+          "title": "文档详情原位比较草稿与提交 · 源码",
+          "titleId": "c8e2aca0b2f1f56d5dc27921a2ceae5c2ae1d5004d52eb6e8d989e22e45ffdbb",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        }
+      ],
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 11,
+        "drained": true
+      }
+    },
+    "browser-note-read": {
+      "file": "knowledge/note-timeline.spec.ts",
+      "line": 30,
+      "expectedCount": 1,
+      "states": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "other": 0
+      },
+      "cases": [
+        {
+          "title": "文档详情原位比较草稿与提交 · 阅读",
+          "titleId": "b8802b1e9de5199025fd304d4802619370b2edba931fc48ffbffc7cec99b0db3",
+          "tests": 1,
+          "attempts": 1,
+          "state": "passed"
+        }
+      ],
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 10,
+        "drained": true
+      }
+    }
+  },
+  "all39SameProductAcceptance": false
+}

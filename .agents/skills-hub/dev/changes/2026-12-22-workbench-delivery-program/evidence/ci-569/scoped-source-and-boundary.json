@@ -1,0 +1,255 @@
+{
+  "run": 569,
+  "actualRunId": 51827865714,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51827865714",
+  "qa": "83cdf1005c33650e3d724ec0a9f92483b7168549",
+  "product": "2f1409183b45b6411e9dec84bad411a2e711f687",
+  "productTree": "0cecbd82b3a06626a6f1a8790cf280c1f16a2219",
+  "artifact": 17865120775,
+  "artifactSHA256": "444a76738c113d7f7884d8a9d5659d915fb78d6576484dd4446db4f14b5e2f52",
+  "artifactBytes": 26764,
+  "artifactCRCEntries": 15,
+  "workflowConclusion": "failure",
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "source-quality-only",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 0,
+        "drained": true
+      }
+    }
+  ],
+  "innerBoundedProgress": {
+    "available": true,
+    "diagnosticOnly": true,
+    "events": [
+      {
+        "kind": "phase",
+        "name": "startup"
+      },
+      {
+        "kind": "phase",
+        "name": "args-canonical"
+      },
+      {
+        "kind": "phase",
+        "name": "zip-bound"
+      },
+      {
+        "kind": "phase",
+        "name": "zip-extracted"
+      },
+      {
+        "kind": "phase",
+        "name": "self-bound"
+      },
+      {
+        "kind": "phase",
+        "name": "guard-bound"
+      },
+      {
+        "kind": "phase",
+        "name": "resolve-tools"
+      },
+      {
+        "kind": "phase",
+        "name": "bind-original-source"
+      },
+      {
+        "kind": "phase",
+        "name": "check-versions"
+      },
+      {
+        "kind": "start",
+        "name": "node-version"
+      },
+      {
+        "kind": "result",
+        "name": "node-version",
+        "exit": 0,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "start",
+        "name": "fmt-version"
+      },
+      {
+        "kind": "result",
+        "name": "fmt-version",
+        "exit": 0,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "start",
+        "name": "lint-version"
+      },
+      {
+        "kind": "result",
+        "name": "lint-version",
+        "exit": 0,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "phase",
+        "name": "prepare-source-copies"
+      },
+      {
+        "kind": "phase",
+        "name": "check-format"
+      },
+      {
+        "kind": "start",
+        "name": "metadata-original-format"
+      },
+      {
+        "kind": "result",
+        "name": "metadata-original-format",
+        "exit": 1,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "start",
+        "name": "metadata-format-write"
+      },
+      {
+        "kind": "result",
+        "name": "metadata-format-write",
+        "exit": 0,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "start",
+        "name": "metadata-final-format"
+      },
+      {
+        "kind": "result",
+        "name": "metadata-final-format",
+        "exit": 0,
+        "drained": true,
+        "reason": null,
+        "childError": null,
+        "childLine": null,
+        "childColumn": null
+      },
+      {
+        "kind": "phase",
+        "name": "check-formatted-source"
+      },
+      {
+        "kind": "start",
+        "name": "actual-locked-metadata-syntax-AST"
+      },
+      {
+        "kind": "result",
+        "name": "actual-locked-metadata-syntax-AST",
+        "exit": 1,
+        "drained": true,
+        "reason": "unexpected-exit",
+        "childError": "AssertionError",
+        "childLine": 86,
+        "childColumn": 9
+      },
+      {
+        "kind": "exception",
+        "category": "RuntimeError",
+        "line": 68
+      }
+    ],
+    "source": "2f1409183b45b6411e9dec84bad411a2e711f687",
+    "pairedSource": "b3f2a2e11d9fe6cb376f2be7af022cd24e72ba16",
+    "candidate": "83cdf1005c33650e3d724ec0a9f92483b7168549",
+    "run": "51827865714",
+    "attempt": "1",
+    "rootExit": 1,
+    "supervisorDrained": true
+  },
+  "status": "Actual original format red, locked format write and subsequent check both zero. AST guard failed. No native/visual result or total ticket qualification. Source-format bytes were not exported in this run."
+}

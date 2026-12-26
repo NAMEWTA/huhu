@@ -1,0 +1,4367 @@
+{
+  "status": "INCOMPLETE-NOT-A24",
+  "run": "51775110952",
+  "attempt": "1",
+  "product": "d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+  "tree": "7d5d8ec5f8854b07be9f817685fc3cafe900a84d",
+  "qa": "158c28db357742e36a73f39c75b5b11aea1bc159",
+  "artifactId": 17844392844,
+  "artifactSha256": "0b1a49791122e4d0617994ed2cd9de310dacff3c5d8a5c030193b22260b5bedf",
+  "artifactBytes": 224884,
+  "artifactMembers": 103,
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "lint",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original bounded lint exited nonzero"
+    },
+    {
+      "name": "typecheck",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original bounded typecheck exited nonzero"
+    },
+    {
+      "name": "format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "chromium",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "unit-image-view",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-versioning-entry",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-file-viewer-routing",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-file-tree-feedback",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-workbench-baseline",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-workbench-discard",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-discard-ui",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-owned-close",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-b-eleven-create-parent",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-b-eleven-create-engine",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-b-eleven-create-ui",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-image-view-menu-handoff",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-file-tree-pointer-focus",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-file-tree-shared",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-anchored-popover",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-task-reminder-plans",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "unit-b-eleven-create-focus",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "product-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "web-build",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "browser-attachment-in-flight",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-attachment-native-web",
+      "status": "incomplete",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "original ordinary browser entry or zero-skip inventory not fully verified"
+    },
+    {
+      "name": "browser-versioning-desktop",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-discard-native",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-tree-desktop-paths",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-task-links-narrow",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-b-eleven-create-native",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    },
+    {
+      "name": "browser-dashboard-native-web",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "reason": null
+    }
+  ],
+  "units": [
+    {
+      "stage": "unit-anchored-popover",
+      "file": "packages/ui/test/anchored-popover.test.tsx",
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "8157b8e49bb177ca2efeb1dca34b68b44187fec15f84890ca4bd95774aaa7aa4",
+        "75c7d78df6cf6f1bdb2eadd6aedb98b3f0a3326f0a0a306ee33d75103af66081",
+        "8d4c09f5d89dfcd8a5df662232e6f15d079f9414b41e251cace34d9337034e7c",
+        "7a3b2a432e1152be6dd908c4d846e225530c71da8c44a7db12c12892f453689a",
+        "076d29796b6b75eb2143514f650c7608d73182cf7060a20c9ac90aca3efe6747",
+        "1644ddffa1c5e9995c1b01e80310b3ef7cabb8e8545cc516d4df893803f5e135",
+        "3c00638f406ca5454c022fda418e73f4ae622ed810c3285ed2e1970c8c57d78e",
+        "b9da5b777f8fb0e2b13e327e162db94ad77248107bfe4ae703ba46a7cec3b7b6",
+        "d56de033699564a82e9003bf567db8a02efde64c89ab24468a1a1f4b3c808524",
+        "c7951f302bc4dd2d248ba6455d451c5f7d4cbc51b6c7eb77b6aefd709a96c32a",
+        "1fdbfe3ca45ecd1c1a70c2e1f5335e06485cf4d36420a5f1d08fd2eda3ca4927",
+        "e2fa84e07651e718b5f4196918e829acf9ed09dd715c2b42be0072e1e909df15"
+      ],
+      "memberSha256": "8b2deaafe6a9c9d9c99cef7e4c260c7eb630b48fc85151908d4c5e67fbd56d48"
+    },
+    {
+      "stage": "unit-b-eleven-create-engine",
+      "file": "plugins/notes/test/reference-create.engine.test.ts",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "c6a63d8a37f52f62eb6534dbcc52a576c12f6585765378aa6010fe13f2447a37",
+        "537a1b084142085934ff839689f18198db3a9fc2cc3b4b82e8a45af913bbb4ed"
+      ],
+      "memberSha256": "85ffecd847dc3b027fdaf99d7f6429ed6ecff9bbb710962ff81ac5a73752a6a7"
+    },
+    {
+      "stage": "unit-b-eleven-create-focus",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 1,
+      "titleHashes": [
+        "0c53f13179f61e5a5f2b3c011d09434fd792fbd7f22b57a756c449a024006ab6",
+        "c3de7d8f88d414d21e213faef015a7a624a3445a180bb01366daa865ca4b118e",
+        "8dfc4ae1e8419fb74baee491cf38dc2176cee39a79dd6e1b76db9a552dc80241",
+        "8e1c682973985e99b2958fdf7c5f09d1e97b84f2c47f62bff88baa6aea731452",
+        "4e76612189a83f37176904010a1d97cf5295ea8630f961650405d9876351ce73",
+        "913eb9772be8f8c4a0f3d1d3ad84c211ef5c42fe95ee9e6023353bd4523be516",
+        "8486c32833885eaba1df87b7cfe7fe4d656fae01058b1694d23ee0969551d854"
+      ],
+      "memberSha256": "0f208ba4dd84cbc52766213b6e98f780142662c5c826967a81d9de395112f562"
+    },
+    {
+      "stage": "unit-b-eleven-create-parent",
+      "file": "packages/vault/test/operations-existing-parent.test.ts",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "6916e54db0b3bc8fb91199aab97ba20f9fb62fc2f4df582379be3d8627b6a897",
+        "502572767f038c798b992799c82e80daf2a829ca72a5b3917b46b83412d0736a"
+      ],
+      "memberSha256": "821bc43ae8713ebca7443b01699315513c406a0cf998ff00c5f21b73a8b006f5"
+    },
+    {
+      "stage": "unit-b-eleven-create-ui",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 7,
+      "titleHashes": [
+        "0114a2371338cda0a4cacb73f834b246b3dd51a6b81633ca1b6c7aad31fdfb72"
+      ],
+      "memberSha256": "dc66f04a87515b47c02b92b83631e78cc23d938c067e82df6f18efec4aed1ec7"
+    },
+    {
+      "stage": "unit-discard-ui",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 63,
+      "titleHashes": [
+        "97cb2deeb0a12f64b4857aea8b378092edf5534b9af86726e14051799f42e41e",
+        "bf8e6b0e50eabd4ef78778b953d96cbef065fd5afa3035bbacc7fabc73ec3ad8",
+        "9afcfc29448b689342e3f65ae7fbbdb07fe05abaaf9bd52a6971f78a7922156f"
+      ],
+      "memberSha256": "213f86a648b71f857e99c2a30670c7f8681474ae77c4d20d0f72c0d8e614e265"
+    },
+    {
+      "stage": "unit-file-tree-feedback",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "e80812a0cd5ca296c307cc8cb783c04ca08b3575a9bf3283a8265409cdbc75b0",
+        "16c33321a29ad9615d277eb22b5dc073ea381ef6d9387e5192a048d4ac19858a",
+        "e76da09b15f0b36dfe85c362ccde3c0d0d1c461ad64c136861a86c47e85e5e1d",
+        "593173e953c52c3f84f8f14eb73f41f76b9e70c2bde29f3c4fb6163df5dbf2f3",
+        "5785239e8ddfbae3a285cf61ce35d2b08a5bf2095ea014bf80d842db8c0a68d5",
+        "11b8fb0e3fd7ff792b78f207d44ed45d2c6e12c841d253683a21bbc02cd928f7",
+        "a353c9ad89a7b0e816f64470006b808696541415b62d4949393d57d28980accc",
+        "74bea1df867038652b4723b09ebe9ff2ed1f1242e5aa43ffc195d361161acd76",
+        "9520e6df5f562a51f793a3fb59a3976a81a141a3c3032b8160bb4c39d06c2306",
+        "5813efabf5d570e04e42565cb1882986a6a8210a9643d10cf5e21b5340aa1b3e",
+        "2fd111d5442e678db3439d363340c370ba5f5354d4ef919fe48d1870d0a5aa0d",
+        "083af879c304a4cd5fec7f69eebd9ea0d1ef92b979d8cdb58da14ee98489205c"
+      ],
+      "memberSha256": "8ad959b66d263cfdd5ce6efaa0804676e53ec3bccad7919ec813caf4b3818fbe"
+    },
+    {
+      "stage": "unit-file-tree-pointer-focus",
+      "file": "packages/ui/test/file-tree-pointer-focus.test.ts",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "52232c8ef3fc56a3586be104966a82150ea894aab95071896ac0e718a3ec2b23",
+        "5be4e2685ba641ded6a2a03c55f23ddaf7d2ccb8979665085775579e2e1f482e",
+        "190f2079befcf4e7c4b959646700368945611e3191e9a5914b1f74e1c0f951cc"
+      ],
+      "memberSha256": "ede2647e933ee7bbbd59b5d9141f3ce789a9255893c0c837d8fd43713f7aee33"
+    },
+    {
+      "stage": "unit-file-tree-shared",
+      "file": "packages/ui/test/file-tree.test.tsx",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "0c820674c0a61b50e3072652f5bf9aacdc757e0f70fd7687daef742b84ad5c62",
+        "bf29b1f74782dee6944d17558be788c96dfe9a562c296c2f6edd443ba20d3a1b",
+        "30dd901849944da50bcc6c0fc96a7cbaf0918821aa66f7391a8474c24bb20be0",
+        "0c1f3d6e2165171e811285d372a939497ed19406ab20b22bc2f2241c0d48d3ea",
+        "aadd96ce03617d847048457ed4bf891f82bb29b0796fa97f15ccec9d53c9c23f",
+        "01b26c98dd480810e50011b9a8358b87700de7458f958e5417363dc12c92e6f4",
+        "222f334b716b335ebf031edc60a49a8d8a339c0b9a0556adfc3c5d95d6e69de4"
+      ],
+      "memberSha256": "64810c7864fe671f6e933667c8f8471de81d65d0fbad73ffdfdf884208c18c5b"
+    },
+    {
+      "stage": "unit-file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "counts": {
+        "total": 16,
+        "passed": 16,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "349e7e7d42dd0965e2bdd49da15dba8b9251e50c1d58ae17c6473d16d6e4eaa5",
+        "daaeead3ac0394b0d88500aaad36a8fcdffbf4f13877cc6b816095fa6bca5901",
+        "9cb3327650ec209d9f922406b004f851f41005903ef0b36e9622bf9059a17fbd",
+        "a4451f382c7fd0c96f70ffcd293b407877fbd5bdf5b346bd45caa758ab0a6e6f",
+        "651db4e1a594b3dbe4d0543a042a90e8ac71d6a235120f8a336c4c6a9fc117df",
+        "1d122bddaeb4ddffba2134e245a1fb9e09d82887ff5798ab5d3586fd09f30e3f",
+        "c181a37bd7f0e765da5cae78c8d4fea11e55ceb893db5bec50f008621cb90d5d",
+        "1703fbccb034dd37d93d43d0085138ad77cdc0c953acf55029fd5255a578428e",
+        "07782fd3f2450f620fb345955e42162b6f172fc6c1220676cc2532a1989d6588",
+        "fd8e5323d3737d5691f02a7d9acc0bd275e743a748a221a6dabdde5612bbcd54",
+        "d5f4b997e9203547d94e40273ea3e6cc9464c1ee91d2ead2253b0f11fbd24dc8",
+        "c69ab0a073f4013fae609377eac20f35172c75e0d7ff0337905e2ec7ea3a8941",
+        "50fe96db854f208a82d72af053bd7c449e02ec27d7fc987059e89633fea8fc64",
+        "ceaea2e434703c3d8ccb463f8777bcf73838a63245674d654eda6d0fdb44e352",
+        "299fe82df86754f6dd8513de02078b32e14fc7097786b3424c57a13160af772e",
+        "33d2c7d4456e5b2712e32bdebd4afb7ead16dab86df4ea910ff07d2ae0cb3bb5"
+      ],
+      "memberSha256": "ae445004e5622e6aae2cc344362f53026c0aa0427a0f92c6d367be29294bdc2b"
+    },
+    {
+      "stage": "unit-image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "counts": {
+        "total": 31,
+        "passed": 31,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 2,
+      "titleHashes": [
+        "4acb694558c90df12fddfa668ba3dbbcf74bb3d070ca9bc1665b6fd6def64569",
+        "3bc94e5ed76ea680e143b72b90c2f3e8d3422dc6d93fb54fef31a1f6eb110c70",
+        "4a5b3fe5c30245842039071b08b6ee951856f3768adf5a13e1e05fceebc1cac1",
+        "f411ce8bd9f80b1df21e14b62c084223a793d430199b3abbe3905998a36a66f2",
+        "d49f339bb73e0091a7f662b55b69342f1b2f183faf4077174440cb3602f5e664",
+        "abaa3341b1d2618778d4537e52c223bb2176a6c5dcb9e8f2ba1df1a030f4d068",
+        "9b36026f59186ce9c4058054d85d69eb2c0b24ec1a763720c70f8ef2987416a3",
+        "94f8329b7b8a82e0d7e51d99e4a080b5214533014b9f23590a8187ce0b8d5b87",
+        "caf40a6d43e717c521b992e044ba1e32b559892d7d2bb0a82cc35cef9775e075",
+        "77ae65b54a53579210ca2e632717cb072ddd7e027bc2f54ddd069d99ac118091",
+        "fc8f0155e97d5973a10eb84c01cb1ac0ec8c09d0c70961fb0623832c52198371",
+        "59f46a7d31d0f87e04f45dc32617c26b3725899837a9b63fdcec95fc6b1939b7",
+        "5c9806e0becc7b2f18ab348419ed4f57bada314f858e1b23ca98c60056857a5f",
+        "2fbf08e079f8815358ac01750aa8d589b343c30a1983bff07cbd38d9bb661b6f",
+        "6fdd857ed3d00989051cd4977bf240cf295aa255b1d788c8bfcc1613a08c655f",
+        "b3cfad91eca7fff31db191e7e294b03ffdaa0a454c9b6d56ee1bedd4f0aa866d",
+        "641b754829f14f626f6256ad4668535c762c1fa1b8bd31559ba663cec744d841",
+        "6e7c729b6547b92bee75a11673af0b4a67582faf7eac4a06bcae2bd560d3f6cd",
+        "05ddd91251244799dde85b7d74ae820e058a354b0a14c95b77b1dd7cb0441586",
+        "539a940f41be70fc364ebe03edd014e6f2408d49f7bd6f5302c658a4d75aa257",
+        "a7b2d0d6a2f3c5ca9e774677e51866644d4897896525f02e176eabe378f4b59e",
+        "f1342107ba20507d10bf77a9477c96b8c52e3f531a5534bdfde1fb9b9f0cba98",
+        "604a10a1138f21343ae0c1fb4e5f4cd7ad3766378c7030b7364417e711b7ca3a",
+        "ae384b914b569a893acb93aa724feee0fb9b065bc3e89fd3c938d609d5b43278",
+        "f392e278afa8ce92efd8f489c0b2eed439464a9e05fcc9d38f9abde784f39767",
+        "d96b3ee03253c3f43ef86c5c0413c16e60dc2c4989e0497d363832e50b3080f5",
+        "69c6eab4d69a79a1331b0f867c61f355127f459b57d2ff678a06814144a7ee4c",
+        "c63298e2f978de7e85da64cb31cb695aeb8cda7de33d742c51e5b4165220428d",
+        "59a7171fc612da75759e924b91346debe8d3078dc89db252bb407d9c5053e519",
+        "c616c318941e006834e30c832f1bdb10d2e7e91b43b1b16e6892e3dae7de7556",
+        "4e81e1588c4876c33d1c515d8e9596c0b2266eee41de11c62920716be2c6e198"
+      ],
+      "memberSha256": "c4431dd0da3505c50bbdfc0e9578ac4761184ca4c1f2925bf98938d680a14eb5"
+    },
+    {
+      "stage": "unit-image-view-menu-handoff",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 31,
+      "titleHashes": [
+        "b7b3e99a17a5316ca609021c1c479392908d3d8f919e007102df72030b8fa73c",
+        "40502309e53435ab01b8d7e2104c355634cf533f5b46a029fb93e0843508139a"
+      ],
+      "memberSha256": "cb7abeec6a927ee2f7d429f960ae206c8e0c2ecea3cb236434e7e5cfaccd876c"
+    },
+    {
+      "stage": "unit-owned-close",
+      "file": "apps/desktop/test/owned-desktop-close.test.ts",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "698892b95d959601c5d5c43f48b96d3011f2bce8ea5b22fbe2c3f15abd3c4f55",
+        "ff5b3d497acf486c46b31ae73568ed1272d2f27498c3f9f1967010aed381cf17",
+        "eade92a0cf218233f2d09170b3c807127f06acc028ccfd2ae4736c1a768f8118",
+        "c191866babc9b715da4bc32651607ac8577f509e3fb1408c02e9d98d74edb4ee",
+        "bb60753b590a4e8ced013352da47139349763a24af839c2fa587ab1e70415902"
+      ],
+      "memberSha256": "66d0d4c034e9372a155d5da112f7f1bdaffe393cd1f8024c55b6bf875c75f143"
+    },
+    {
+      "stage": "unit-task-reminder-plans",
+      "file": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "counts": {
+        "total": 22,
+        "passed": 22,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "772a52e8dd0ce8a7029b723d21f8090169abd88a3fd4fa56b3bbce48c97231f5",
+        "cf0c8b48d2ca158636d1ebad3f51d25901972a3f3ddc580b0872f82ea24e2735",
+        "eb659625552fc7ff23f5a49d831ebefaa8b788c831b0239a77600f0e28eca3e3",
+        "b30924f70c56552d9dff5a4f29930464af54ac1c91fcbb768bd359522b745baf",
+        "dc7c79a6bd68f54835ece331a7fd956cdbc752a343e92cedda8a08847b24b24c",
+        "3a9267752e3843b36115af879f94c6abb198a50067ae50d19b668080bf9d1dfe",
+        "37eb940b9751c81d41e1ade4218f38c6c6788b73ea87ddd5ef982dd24eea01a6",
+        "1d090696d5025fc13998b763e663f2b7a15419c41c865288a64a1f34b8105b75",
+        "d3035efef7350bea89a0d006c1b016b3679c52af62617bb8e46e8495d0ee189b",
+        "336d742bf59ff7dd40b6525688dce257c37737398265da01916b76185e21e0a8",
+        "6176fd3455e385497b2ed61656e612440e35c2570cb8b5915d86b9fd41667741",
+        "87dec4e78490e074940718f0ef3ffa6c3512eda7c834da468142fd3c486e5dc8",
+        "908587642565503766d0d135ac857b0f62988329bdde3a81adec3ef2d7d123d3",
+        "bda002eb792d929f648360f5026da67c9a8fbf35e599b369f8ca1b3c16d81bb6",
+        "2846500076e9de54a76782fa4773f413cc58bc119ac6994df8dc1089f10a4052",
+        "3b39495ff770a3151d013ca20a679cd20fa994078aaa65aabfc4d4786fc15e3b",
+        "941b7476c8a773795a12aefb1441b5dc1dce9632762274f0fb0a986c7a48008c",
+        "a90d233456c09b7fb680c11caee067c5f0645591f60fb8de65f07c75bb6b5f5a",
+        "700bf8be5d6d3d1a008b62d4c3d54d339e6249f3fb61dd1674e0dd1a0549f343",
+        "dd93490b7a1e99c342450ce0b691b858234f039a22b63154f811f55da0a0842f",
+        "a50385e3940d604607cfd86080ddbb0c74640763af8cfab9eca8f129594f50ee",
+        "4fc0609d1a94638b8b7de9494ce950eec1cab834454d2b54537b4878757773be"
+      ],
+      "memberSha256": "ab41212dd518a2906a911ed5102418714934c49c65c705e0b64bce09b1cce5f1"
+    },
+    {
+      "stage": "unit-versioning-entry",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "counts": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "313783ad0ba401fcde15591c0e9cc900aa1fc4328d9d3bbf7033baaf48c00eb4",
+        "b331607a4e16ab5ef16163586933da21ec6dd8049ae07ace3fe889b12cd373f8",
+        "fb9c509b6a18ed74d6628b01d3529c19986f85f192389b7bb20d2d0565c691be",
+        "c6ad3ae715362e77d1d114d86a04660fe00ee0c14c17ffab7c61c0677537c6b3",
+        "79b1688ea74f176ff3a6e347f609b70ad7583f7648ac7e172e65a0479be9e2e3",
+        "b4f66ad486e22ec764d1871768b5e20c17866244af6c154cc9977dedec1251db",
+        "7ad08b46b3caf8a9e26c8f8eb4bd31b2ebdd9e6bcdba5082cf0ea83701669133",
+        "d9f38812d47b4c797d50544eb6467347f4ba61bcd654c26d6b639e6ed2ef0444"
+      ],
+      "memberSha256": "bbeb95997dd42c537e88885887b889586ecf8038c1a0f6696d60980c4ce47d38"
+    },
+    {
+      "stage": "unit-workbench-baseline",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "counts": {
+        "total": 18,
+        "passed": 18,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "3407eb979c2afbcad3fc6115840168a4e3a1e28f7c69ab7a696b883c8a51df3d",
+        "7dd3dc3fcad1d8d24b96fa7d6ed175758edae60ef2e3d09abb23a2bcc9aaba17",
+        "b93c559e07be14750468373dfecbdfcccb372d0ccc2a0f6ac2cc7d01eb1e490f",
+        "a268eea0c76a3da44bae8596c713e919a8bc243b2fcffef44e0691856343e2dd",
+        "aebe3a5825c057f219006725f67526892bfbc840d4513fdffd389dc12dbf3813",
+        "625e179e4755e9c65bd55047d3107b1c348557da076efc9670a6b4afd029bbf0",
+        "f574a843374d6762d997a44b9eb35e7795c65af5d9b2d9409b38bd97837bb02c",
+        "8b928ba7c6df31badad7563864b85bfcbc6ac65b90923b2917c9af998e977fed",
+        "e492892bf8b987eac68f55f5e56d9e47831ed070ac1f54113e2cae5b31ab1700",
+        "cf98c29a743ca077586969ff7b818a0f22217c6a972c6582979c1218b1d02248",
+        "38cf30aac2f222c068e8a1d89a35165df218086baaf224591562e23380e3ec59",
+        "1b3b82bf52ec0b3c1aa98335e7283b2a26ed05c26f28a3992240e80d76a78aca",
+        "7f68b327582a6c075c6ebe717a449af5f48aa9d4cf70f6e73f79913b066ecbd7",
+        "9ae04985d4d193e85e0ba5cfae000f3912985a9b2883928e378b158f553bffb6",
+        "e750b989d0e706753022024515f25a70d3b7f0500036cde8313518dd57b1a7b8",
+        "784aa28b75af0b8a441c0c7c83214ded550092df822f07714bf2702654904449",
+        "01f83f55aabb1296797690d401ccd663904f8de84d7658c1913d1a76563b4191",
+        "da83aebef63d26f9aa689946380eed7d20d2707606256c146b4aff36f5b754bc"
+      ],
+      "memberSha256": "43977dcc0848dfc6b45d37a2330f13ad1d6be926236794d150d40ec764cfbbb0"
+    },
+    {
+      "stage": "unit-workbench-discard",
+      "file": "plugins/versioning/test/workbench-discard.test.ts",
+      "counts": {
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactInventory": true,
+      "exactOutsideInventory": true,
+      "zeroUnhandled": true,
+      "outsideNotRun": 0,
+      "titleHashes": [
+        "747fa4669f5423ee7a46964497684229542942da0d14e497ab91ea0c8279997e",
+        "d186b1f839be1d6b4fd0ded123bca6bb803924419247d45586833537c2d9e532",
+        "f5debaebd92bc98a4712a48d70da0ca0deda5aebb91c6696a5bba69a639ddf4e",
+        "62a221f68cbb73c30df8e6d3584342784c623d44eb5492540d9e3c71f17e13b7",
+        "9f9ee381c38d17143972041938831b6b0ef5807360c67528d00012f1721c0761",
+        "79e8f22dd2a1a14fecd843ec5a87e4a4f4311071e4549cbae77cbe5befe23a83",
+        "58e4d57f79db536f7379e38164fd25101767f4e31d15e23ec6cee2ee1ce80e8c",
+        "0f168c622bc4c93f1687f51c5441aeed56869bba63f06edb91d2912fb79d95c9",
+        "c8e90ebfd9e5ab079a655c13ab655462c7f0027a81f720e02a16793b5857141a"
+      ],
+      "memberSha256": "7ad22a998c4ed911415b3a53cddbf1a5c9b0ca1b0c186204099b4b9ce942e709"
+    }
+  ],
+  "browsers": [
+    {
+      "stage": "browser-attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "line": 633,
+      "host": "real Electron and independent Chromium, wholly owned static SVG",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "bbae4a3bf0212aad862eb2719620dcc4bebafa3f30702163e2f1bd5c6f22c811",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "12f15d79f06b67e6a490cc5f42f3d834fc270e63810ac37c934292d130b2cf24"
+    },
+    {
+      "stage": "browser-attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "line": 414,
+      "host": "real Electron and independent Chromium",
+      "verdict": "incomplete",
+      "exactInventory": true,
+      "titleHash": "d7e3eaaadf8327b4a7c792adb3ef10f9b57a9355e7744136b6969e0dbcd73ae8",
+      "state": "failed",
+      "attempts": 1,
+      "failure": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 378,
+        "sourceSymbols": [
+          "expect"
+        ]
+      },
+      "memberSha256": "9a1c65a4d9cad32802f61bf1aa2f4728e426c071038ed9abd8f1099b08a372bd",
+      "inlineScrollObservation": {
+        "host": "desktop",
+        "savedY": 161.796875,
+        "reopenedY": 1538.796875,
+        "originalConnected": true,
+        "positions": [
+          {
+            "phase": "before-right-click",
+            "state": {
+              "connected": true,
+              "imageY": 161.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "other",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 1439,
+                "originExplicitlyCovered": false,
+                "viewerOpen": false,
+                "viewerClosing": false
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 1439,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          },
+          {
+            "phase": "after-right-click",
+            "state": {
+              "connected": true,
+              "imageY": 161.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "menu",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 1439,
+                "originExplicitlyCovered": true,
+                "viewerOpen": false,
+                "viewerClosing": false
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 1439,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          },
+          {
+            "phase": "viewer-requested",
+            "state": {
+              "connected": true,
+              "imageY": 161.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "menu",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 1439,
+                "originExplicitlyCovered": true,
+                "viewerOpen": false,
+                "viewerClosing": false
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 1439,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          },
+          {
+            "phase": "viewer-visible",
+            "state": {
+              "connected": true,
+              "imageY": 161.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "viewer",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 1439,
+                "originExplicitlyCovered": false,
+                "viewerOpen": true,
+                "viewerClosing": false
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 1439,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          },
+          {
+            "phase": "escape-sent",
+            "state": {
+              "connected": true,
+              "imageY": 161.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "other",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 1439,
+                "originExplicitlyCovered": false,
+                "viewerOpen": true,
+                "viewerClosing": true
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 153.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 1439,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          },
+          {
+            "phase": "viewer-closed",
+            "state": {
+              "connected": true,
+              "imageY": 1538.796875,
+              "imageWidth": 899.875,
+              "imageHeight": 674.90625,
+              "focus": "rich",
+              "ownerHandoff": {
+                "matchesDocument": true,
+                "declaredOwnerTop": 62,
+                "originExplicitlyCovered": false,
+                "viewerOpen": false,
+                "viewerClosing": false
+              },
+              "scrollOwners": [
+                {
+                  "depth": 3,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 1530.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 4,
+                  "owner": "other",
+                  "top": 0,
+                  "y": 1530.796875,
+                  "height": 705,
+                  "scrollHeight": 709
+                },
+                {
+                  "depth": 10,
+                  "owner": "declared-editor-scroll",
+                  "top": 62,
+                  "y": 162,
+                  "height": 632,
+                  "scrollHeight": 2188
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "stage": "browser-b-eleven-create-native",
+      "file": "workflows/task-reference-create.spec.ts",
+      "line": 8,
+      "host": "Linux ordinary real headed Electron, isolated normal task-reference fixture",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "1c3c782ce470031fa1c72aadb3fe05e406432c86d7720a13e3904f506944287e",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "2d616bac562b2177886391aa3ce6ae2b304a8a1906406334ae6cef2f65bee60b"
+    },
+    {
+      "stage": "browser-dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "line": 6,
+      "host": "real Electron and independent Chromium",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "04d05f188a342b431df7f9cf497cb11c32565e63765dfe6cd205279abf89f61c",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "590fa34522e3514927914346b4e64df9d474d3ff64141d919867ff73dd647ae1"
+    },
+    {
+      "stage": "browser-discard-native",
+      "file": "workflows/git-discard-worktree.spec.ts",
+      "line": 12,
+      "host": "Linux ordinary real headed Electron, isolated synthetic Vault",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "50f80ef04c2546bea05da0ee4c40aef27f0c6d376746a5d1b151092ff51065bb",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "82985755c0692aed5fd190e4cd90e65ae128db551fde3ab3419c0798c70dcd4b"
+    },
+    {
+      "stage": "browser-task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "line": 2957,
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "33578ee4eb67f9cb37764c100560b4e71d4a1c04111859ac07f81dc1e67e29ca",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "503485448c4eeeafc7262147124d8b965fc78b1f71366f27e2dddd1de4edec79"
+    },
+    {
+      "stage": "browser-tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "line": 429,
+      "host": "real Electron",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "b5e3d4c74c3ea616cb2b4de36b31e0e3b4917963a67a7824bc392eaff31c3bb0",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "82bcf106722022306f290e12ebcd26c9a4df3539d33ffcc490c96cfdd3aefa7e",
+      "middleFocusTimeline": {
+        "protocol": 1,
+        "phase": "middle-focus-timeline",
+        "before": {
+          "sameViewport": true,
+          "scrollTop": 2028,
+          "listScrolling": true,
+          "rootScrolling": true,
+          "active": "last",
+          "middleSelected": false,
+          "middleVisible": true
+        },
+        "after": {
+          "sameViewport": true,
+          "scrollTop": 2028,
+          "listScrolling": false,
+          "rootScrolling": false,
+          "active": "middle",
+          "middleSelected": true,
+          "middleVisible": true
+        },
+        "events": [
+          {
+            "event": "pointerdown",
+            "target": "middle",
+            "state": {
+              "sameViewport": true,
+              "scrollTop": 2028,
+              "listScrolling": false,
+              "rootScrolling": false,
+              "active": "last",
+              "middleSelected": false,
+              "middleVisible": null
+            }
+          },
+          {
+            "event": "mousedown",
+            "target": "middle",
+            "state": {
+              "sameViewport": true,
+              "scrollTop": 2028,
+              "listScrolling": false,
+              "rootScrolling": false,
+              "active": "middle",
+              "middleSelected": false,
+              "middleVisible": null
+            }
+          },
+          {
+            "event": "pointerup",
+            "target": "middle",
+            "state": {
+              "sameViewport": true,
+              "scrollTop": 2028,
+              "listScrolling": false,
+              "rootScrolling": false,
+              "active": "middle",
+              "middleSelected": false,
+              "middleVisible": null
+            }
+          },
+          {
+            "event": "mouseup",
+            "target": "middle",
+            "state": {
+              "sameViewport": true,
+              "scrollTop": 2028,
+              "listScrolling": false,
+              "rootScrolling": false,
+              "active": "middle",
+              "middleSelected": false,
+              "middleVisible": null
+            }
+          },
+          {
+            "event": "click",
+            "target": "middle",
+            "state": {
+              "sameViewport": true,
+              "scrollTop": 2028,
+              "listScrolling": false,
+              "rootScrolling": false,
+              "active": "middle",
+              "middleSelected": false,
+              "middleVisible": null
+            }
+          }
+        ],
+        "overflow": false
+      }
+    },
+    {
+      "stage": "browser-versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "line": 115,
+      "host": "real Electron",
+      "verdict": "passed",
+      "exactInventory": true,
+      "titleHash": "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3",
+      "state": "passed",
+      "attempts": 1,
+      "failure": null,
+      "memberSha256": "fba141c1bb96aba402dc220fb6312c715b26d14f0759ac38205066b0fc785b38"
+    }
+  ],
+  "partitionReceipts": {
+    "originalR8": {
+      "expectedUnit": 102,
+      "expectedBrowser": 7,
+      "qualifiedUnit": 102,
+      "qualifiedBrowser": 6,
+      "stages": [
+        {
+          "name": "unit-image-view",
+          "kind": "unit",
+          "intended": 31,
+          "stageStatus": "passed",
+          "qualified": 31,
+          "observed": 31
+        },
+        {
+          "name": "unit-versioning-entry",
+          "kind": "unit",
+          "intended": 8,
+          "stageStatus": "passed",
+          "qualified": 8,
+          "observed": 8
+        },
+        {
+          "name": "unit-file-viewer-routing",
+          "kind": "unit",
+          "intended": 16,
+          "stageStatus": "passed",
+          "qualified": 16,
+          "observed": 16
+        },
+        {
+          "name": "unit-file-tree-feedback",
+          "kind": "unit",
+          "intended": 12,
+          "stageStatus": "passed",
+          "qualified": 12,
+          "observed": 12
+        },
+        {
+          "name": "unit-workbench-baseline",
+          "kind": "unit",
+          "intended": 18,
+          "stageStatus": "passed",
+          "qualified": 18,
+          "observed": 18
+        },
+        {
+          "name": "unit-workbench-discard",
+          "kind": "unit",
+          "intended": 9,
+          "stageStatus": "passed",
+          "qualified": 9,
+          "observed": 9
+        },
+        {
+          "name": "unit-discard-ui",
+          "kind": "unit",
+          "intended": 3,
+          "stageStatus": "passed",
+          "qualified": 3,
+          "observed": 3
+        },
+        {
+          "name": "unit-owned-close",
+          "kind": "unit",
+          "intended": 5,
+          "stageStatus": "passed",
+          "qualified": 5,
+          "observed": 5
+        },
+        {
+          "name": "browser-attachment-in-flight",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-attachment-native-web",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "incomplete",
+          "qualified": 0,
+          "observed": 1
+        },
+        {
+          "name": "browser-versioning-desktop",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-discard-native",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-tree-desktop-paths",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-task-links-narrow",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-dashboard-native-web",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        }
+      ]
+    },
+    "additionalB11": {
+      "expectedUnit": 5,
+      "expectedBrowser": 1,
+      "qualifiedUnit": 5,
+      "qualifiedBrowser": 1,
+      "stages": [
+        {
+          "name": "unit-b-eleven-create-parent",
+          "kind": "unit",
+          "intended": 2,
+          "stageStatus": "passed",
+          "qualified": 2,
+          "observed": 2
+        },
+        {
+          "name": "unit-b-eleven-create-engine",
+          "kind": "unit",
+          "intended": 2,
+          "stageStatus": "passed",
+          "qualified": 2,
+          "observed": 2
+        },
+        {
+          "name": "unit-b-eleven-create-ui",
+          "kind": "unit",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        },
+        {
+          "name": "browser-b-eleven-create-native",
+          "kind": "browser",
+          "intended": 1,
+          "stageStatus": "passed",
+          "qualified": 1,
+          "observed": 1
+        }
+      ]
+    },
+    "additionalB10MenuHandoff": {
+      "expectedUnit": 2,
+      "expectedBrowser": 0,
+      "qualifiedUnit": 2,
+      "qualifiedBrowser": 0,
+      "stages": [
+        {
+          "name": "unit-image-view-menu-handoff",
+          "kind": "unit",
+          "intended": 2,
+          "stageStatus": "passed",
+          "qualified": 2,
+          "observed": 2
+        }
+      ]
+    },
+    "additionalB09PointerShared": {
+      "expectedUnit": 10,
+      "expectedBrowser": 0,
+      "qualifiedUnit": 10,
+      "qualifiedBrowser": 0,
+      "stages": [
+        {
+          "name": "unit-file-tree-pointer-focus",
+          "kind": "unit",
+          "intended": 3,
+          "stageStatus": "passed",
+          "qualified": 3,
+          "observed": 3
+        },
+        {
+          "name": "unit-file-tree-shared",
+          "kind": "unit",
+          "intended": 7,
+          "stageStatus": "passed",
+          "qualified": 7,
+          "observed": 7
+        }
+      ]
+    },
+    "additionalB12Dismissal": {
+      "expectedUnit": 34,
+      "expectedBrowser": 0,
+      "qualifiedUnit": 34,
+      "qualifiedBrowser": 0,
+      "stages": [
+        {
+          "name": "unit-anchored-popover",
+          "kind": "unit",
+          "intended": 12,
+          "stageStatus": "passed",
+          "qualified": 12,
+          "observed": 12
+        },
+        {
+          "name": "unit-task-reminder-plans",
+          "kind": "unit",
+          "intended": 22,
+          "stageStatus": "passed",
+          "qualified": 22,
+          "observed": 22
+        }
+      ]
+    },
+    "additionalB11Focus": {
+      "expectedUnit": 7,
+      "expectedBrowser": 0,
+      "qualifiedUnit": 7,
+      "qualifiedBrowser": 0,
+      "stages": [
+        {
+          "name": "unit-b-eleven-create-focus",
+          "kind": "unit",
+          "intended": 7,
+          "stageStatus": "passed",
+          "qualified": 7,
+          "observed": 7
+        }
+      ]
+    }
+  },
+  "lint": {
+    "logSha256": "4955fa90f5bab2ad8de81753af5f069638f667620ae4a5c1f98e08256faed701",
+    "reportedCodes": [
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      }
+    ],
+    "checks": [
+      {
+        "name": "oxlint",
+        "state": "passed",
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "name": "lint-rules-fixtures",
+        "state": "passed"
+      },
+      {
+        "name": "check-ui-colors",
+        "state": "passed"
+      },
+      {
+        "name": "check-css-layers",
+        "state": "passed"
+      },
+      {
+        "name": "check-css-classes",
+        "state": "passed"
+      },
+      {
+        "name": "check-css-ownership",
+        "state": "passed"
+      },
+      {
+        "name": "check-css-duplicates",
+        "state": "passed"
+      },
+      {
+        "name": "check-ui-authors",
+        "state": "failed"
+      }
+    ],
+    "sourceRows": [
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "packages/workbench/src/gateway/gateway.css",
+        "line": 142,
+        "column": 7
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "packages/workbench/src/launch/workbench-tour.css",
+        "line": 20,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "packages/workbench/src/notifications/notification-list.css",
+        "line": 107,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "packages/workbench/src/notifications/notification-list.css",
+        "line": 119,
+        "column": 7
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 20,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 24,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 25,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 62,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 82,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 83,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 84,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/notes/src/ui/viewers/viewers.css",
+        "line": 85,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/ssh/src/ui/files.css",
+        "line": 54,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1114,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1115,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1116,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1117,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1118,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1119,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1120,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1121,
+        "column": 5
+      },
+      {
+        "kind": "repo-lint-source",
+        "checker": "check-ui-authors",
+        "rule": "shared-control-override",
+        "file": "plugins/tasks/src/ui/tasks.css",
+        "line": 1122,
+        "column": 5
+      }
+    ]
+  },
+  "typecheck": {
+    "logSha256": "57aa625d412df1efcd4e9796db8b1cd54ce084a7983146ada18b01b4f6a82d52",
+    "diagnosticRows": 358,
+    "typescriptErrorsByCode": {
+      "TS2307": 122,
+      "TS5097": 31,
+      "TS18047": 1,
+      "TS7006": 27,
+      "TS7031": 2,
+      "TS2322": 3,
+      "TS2379": 10,
+      "TS2339": 12,
+      "TS2366": 1,
+      "TS18046": 2,
+      "TS2375": 2,
+      "TS2345": 13,
+      "TS2412": 2,
+      "TS2532": 1,
+      "TS18048": 4,
+      "TS2344": 1
+    },
+    "typescriptErrorRows": 234,
+    "moduleResolutionRows": 122,
+    "sourceRows": [
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 5
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 5,
+        "column": 32,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 7,
+        "column": 47,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/document-context.tsx",
+        "line": 8,
+        "column": 76,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 9,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 13,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/host/hocuspocus-provider.ts",
+        "line": 14,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/hosted-editor-locale.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/hosted-editor-locale.ts",
+        "line": 1,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/legacy-editor-locale.ts",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/legacy-editor-locale.ts",
+        "line": 2,
+        "column": 22,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/legacy-editor-locale.ts",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/legacy-editor-locale.ts",
+        "line": 3,
+        "column": 53,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "line": 1,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "requestedRepoPath": "packages/editor/src/vendor/open-knowledge/app/src/locales/en/messages.po",
+        "package": "@huhu/editor",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "line": 6,
+        "column": 20,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/locale-catalog-loaders.ts",
+        "line": 9,
+        "column": 27,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/provider-pool.ts",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/provider-pool.ts",
+        "line": 4,
+        "column": 61,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/use-editor-language.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/host/use-editor-language.ts",
+        "line": 1,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18047",
+        "file": "packages/editor/src/host/use-editor-language.ts",
+        "line": 42,
+        "column": 7,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 7,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 8,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 9,
+        "column": 43,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 10,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/rich/EditorAssetMenu.tsx",
+        "line": 99,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 13
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 13,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 14
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/InlineFind.tsx",
+        "line": 14,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 13
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 13,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 32
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 32,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 33
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 33,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 34
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 34,
+        "column": 62,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 35
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 35,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 36
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 36,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 37
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 37,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 38
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 38,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 41
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 41,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 42
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 42,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 43
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 43,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 44
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 44,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 45
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 45,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 48
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 48,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 49
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+        "line": 49,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/SourceEditorFrame.tsx",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/SourceEditorFrame.tsx",
+        "line": 4,
+        "column": 78,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/SourceEditorFrame.tsx",
+        "line": 5
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/SourceEditorFrame.tsx",
+        "line": 5,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 5
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 5,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/editor-marks.ts",
+        "line": 6,
+        "column": 78,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 8,
+        "column": 50,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 9,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 10,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7031",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 24,
+        "column": 12,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7031",
+        "file": "packages/editor/src/rich/remembered-passages.ts",
+        "line": 24,
+        "column": 19,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 1,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 2,
+        "column": 43,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 3,
+        "column": 40,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 7,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2322",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-utils.ts",
+        "line": 138,
+        "column": 15,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 1,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 2,
+        "column": 37,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 62,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/link-target-intent.ts",
+        "line": 85,
+        "column": 37,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 8,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 9,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 13
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 13,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 19
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 19,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 20
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 20,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 21
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 21,
+        "column": 29,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 22
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 22,
+        "column": 46,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 23
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 23,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 24
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 24,
+        "column": 39,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 25
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/components/navigation-targets.ts",
+        "line": 25,
+        "column": 49,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 1,
+        "column": 48,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 2,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 7,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 7,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 20,
+        "column": 91,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/dispatcher.ts",
+        "line": 20,
+        "column": 91,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/asset-dispatch/index.ts",
+        "line": 1,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/CodeMirrorPropInput.tsx",
+        "line": 18
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/CodeMirrorPropInput.tsx",
+        "line": 18,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2366",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/CodeMirrorPropInput.tsx",
+        "line": 26,
+        "column": 60,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/DescriptorPlaceholder.tsx",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/DescriptorPlaceholder.tsx",
+        "line": 3,
+        "column": 20,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 2,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 8,
+        "column": 23,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 9
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 9,
+        "column": 24,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 10,
+        "column": 69,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 11
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 11,
+        "column": 23,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 18
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 18,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 19
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 19,
+        "column": 25,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 20
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 20,
+        "column": 24,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 21
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 21,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 22
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 22,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 23
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 23,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 24
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 24,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 25
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 25,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 26
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 26,
+        "column": 56,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 27
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 27,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 28
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 28,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 29
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 29,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 30
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 30,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 31
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 31,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 32
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 32,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 36
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 36,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 42
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 42,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 43
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 43,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 44,
+        "column": 37,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18046",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 91,
+        "column": 19,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 108,
+        "column": 6,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 111,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 112,
+        "column": 47,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 122,
+        "column": 25,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2375",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 123,
+        "column": 10,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 138,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 158,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2375",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 159,
+        "column": 18,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 248,
+        "column": 26,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 270,
+        "column": 26,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 339,
+        "column": 26,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 391,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 413,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 456,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 475,
+        "column": 40,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 498,
+        "column": 24,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/components/PropPanel.tsx",
+        "line": 516,
+        "column": 32,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 21
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 21,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 22
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 22,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 31,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/RawMdxFallbackCMView.tsx",
+        "line": 257,
+        "column": 49,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/autonomous-fragment-edit.ts",
+        "line": 10,
+        "column": 37,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/link-resolution.ts",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/link-resolution.ts",
+        "line": 4,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/link-resolution.ts",
+        "line": 5
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/link-resolution.ts",
+        "line": 5,
+        "column": 29,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/suggestion-allow.ts",
+        "line": 19,
+        "column": 32,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/suggestion-floating-ui.ts",
+        "line": 11
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/suggestion-floating-ui.ts",
+        "line": 11,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-helpers.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-helpers.ts",
+        "line": 1,
+        "column": 48,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-helpers.ts",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-helpers.ts",
+        "line": 7,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 1,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 8,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 16
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 16,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 17
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 17,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 18
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 18,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 24
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 24,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 129,
+        "column": 11,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 134,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 134,
+        "column": 11,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 138,
+        "column": 11,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 139,
+        "column": 14,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 210,
+        "column": 11,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 211,
+        "column": 14,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2322",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 284,
+        "column": 5,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 313,
+        "column": 53,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 404,
+        "column": 47,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.ts",
+        "line": 420,
+        "column": 40,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2412",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/http-client.ts",
+        "line": 14,
+        "column": 5,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2412",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/http-client.ts",
+        "line": 15,
+        "column": 5,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/internal-link-helpers.ts",
+        "line": 4
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/internal-link-helpers.ts",
+        "line": 4,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/internal-link-helpers.ts",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/internal-link-helpers.ts",
+        "line": 10,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/internal-link-helpers.ts",
+        "line": 19,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/observers.ts",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/observers.ts",
+        "line": 8,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 10,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 91,
+        "column": 52,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 91,
+        "column": 52,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 121,
+        "column": 52,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/page-list-cache.ts",
+        "line": 121,
+        "column": 52,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/flash-shared.ts",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/flash-shared.ts",
+        "line": 6,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 11
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 11,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 20
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 20,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 21
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 21,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2532",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 159,
+        "column": 18,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 168,
+        "column": 26,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18048",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 300,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18048",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 301,
+        "column": 19,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18048",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 304,
+        "column": 24,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18048",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 305,
+        "column": 25,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 340,
+        "column": 5,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2322",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.ts",
+        "line": 347,
+        "column": 5,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/registry/file-icons.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/registry/file-icons.ts",
+        "line": 1,
+        "column": 43,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/md-singleton.ts",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/md-singleton.ts",
+        "line": 6,
+        "column": 34,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/md-singleton.ts",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/md-singleton.ts",
+        "line": 7,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/severity.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/utils/severity.ts",
+        "line": 1,
+        "column": 46,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/editor/wiki-link-suggestion/WikiLinkSuggestionMenu.tsx",
+        "line": 13,
+        "column": 28,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 1,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 2,
+        "column": 33,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 3
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/doc-hash.ts",
+        "line": 3,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 1,
+        "column": 37,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 4,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 4,
+        "column": 31,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 22,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2339",
+        "file": "packages/editor/src/vendor/open-knowledge/app/src/lib/external-link.ts",
+        "line": 22,
+        "column": 63,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/app/tests/lingui-macro-shim.tsx",
+        "line": 61,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-intake.ts",
+        "line": 10
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-intake.ts",
+        "line": 10,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-intake.ts",
+        "line": 15,
+        "column": 35,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-intake.ts",
+        "line": 16,
+        "column": 30,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-loss-detector.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-loss-detector.ts",
+        "line": 1,
+        "column": 70,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-loss-detector.ts",
+        "line": 2,
+        "column": 27,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-loss-detector.ts",
+        "line": 3,
+        "column": 64,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-loss-detector.ts",
+        "line": 4,
+        "column": 59,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 7,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 20
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 20,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 21,
+        "column": 27,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 28,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2344",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/bridge-watchdog.ts",
+        "line": 182,
+        "column": 3,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/cc1-broadcast.ts",
+        "line": 2
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/cc1-broadcast.ts",
+        "line": 2,
+        "column": 51,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 8
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 8,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 129,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 133,
+        "column": 58,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 181,
+        "column": 23,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 191,
+        "column": 7,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 204,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 208,
+        "column": 54,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 210,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 213,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2345",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/map-driven-splice.ts",
+        "line": 215,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/md-manager.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/md-manager.ts",
+        "line": 1,
+        "column": 51,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/pre-drain-discriminator.ts",
+        "line": 1
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/pre-drain-discriminator.ts",
+        "line": 1,
+        "column": 50,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/pre-drain-discriminator.ts",
+        "line": 5,
+        "column": 56,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/pre-drain-discriminator.ts",
+        "line": 6,
+        "column": 66,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 7,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 14
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 14,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 39
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 39,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 44,
+        "column": 36,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 45,
+        "column": 41,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 52,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 53,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 54,
+        "column": 46,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 55,
+        "column": 27,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 62,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 69,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 97,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 103,
+        "column": 8,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 104,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 105,
+        "column": 59,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS5097",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 106,
+        "column": 55,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 444,
+        "column": 53,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS7006",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 444,
+        "column": 56,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 891,
+        "column": 62,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 1038,
+        "column": 45,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 1142,
+        "column": 42,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS18046",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 1226,
+        "column": 46,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2379",
+        "file": "packages/editor/src/vendor/open-knowledge/server-bridge/server-observers.ts",
+        "line": 1440,
+        "column": 65,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/test/hosted-editor-language.test.tsx",
+        "line": 6
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/test/hosted-editor-language.test.tsx",
+        "line": 6,
+        "column": 38,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "module-resolution",
+        "code": "TS2307",
+        "file": "packages/editor/test/source-overlay-lifetime.test.tsx",
+        "line": 7
+      },
+      {
+        "kind": "typescript-error",
+        "code": "TS2307",
+        "file": "packages/editor/test/source-overlay-lifetime.test.tsx",
+        "line": 7,
+        "column": 66,
+        "package": "@huhu/editor"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ELIFECYCLE"
+      },
+      {
+        "kind": "tool-error-code",
+        "code": "ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL"
+      }
+    ]
+  },
+  "fixtureSocketBudget": {
+    "projectedBytes": 97,
+    "maximumBytes": 103,
+    "qualified": true
+  }
+}

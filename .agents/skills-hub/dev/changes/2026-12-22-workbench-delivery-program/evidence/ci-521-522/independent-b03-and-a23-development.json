@@ -1,0 +1,428 @@
+{
+  "archives": {
+    "new": {
+      "sha256": "b917584ca8d2703c85863557032c412885fe36d5f30dd8898d6dc6116ba9f41c",
+      "size": 46080000,
+      "tree": "0ac2690cb38db37bd3554aab70d630508ce4e6c8"
+    },
+    "old": {
+      "sha256": "e5529eb2515d29042b4057225f2dbeedd330d876cd0012d2c91886f3d07e969e",
+      "size": 46080000,
+      "tree": "f9d9320d277e2533e93e72291b1443d802e8f75d"
+    },
+    "quality": {
+      "sha256": "27b0c9364e6fbfd004cfb55b2fda8f32960c9c6daf0d90bbc2a1aef681070b9f",
+      "size": 46069760,
+      "tree": "753785e157c58356b7cd7ec6c63244ded38c6da4"
+    }
+  },
+  "claim": "B03 normal selected read-preview old red/new green, full 9 green. A23 3/4 owned-close; notes 3/3; vault package 2/2; scoped quality green; not full repository or native host acceptance.",
+  "commandGuardSha": "6f232a862ed4205a88c6512082c74ecc2f4d180742fcf63ee9c506e729d4bfa7",
+  "dependencyBindingSha": "53665374e6d87795aec955aaa2531c17ef19cc9f8cd4a995b0d062770de0e3ae",
+  "hostOwnChildList": {
+    "classification": "own kernel child-list unavailable on Dot; no external process scan",
+    "errno": 2
+  },
+  "lockedDependencySource": "existing actual installed pnpm store; packages+snapshots identical; plugins/notes ignore 7.0.14 exact fixed store binding; no install",
+  "node": "24.24.0",
+  "oxlint": "1.93.0",
+  "prepareSha": "9f74d02e4f81245bcc4e95db0223c61c0a10866ce3fdb59acb2ade8ebc821c2b",
+  "protocol": 1,
+  "sources": {
+    "new": "dcb806d8edcf37b18b92e0724db3e7670aec5ad5",
+    "old": "2b63a7e32b05c6c447a237748da116631081a38b",
+    "quality": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142"
+  },
+  "stages": [
+    {
+      "cases": [
+        {
+          "status": "skipped",
+          "titleSha256": "747fa4669f5423ee7a46964497684229542942da0d14e497ab91ea0c8279997e"
+        },
+        {
+          "category": "index-buffer-not-equal",
+          "file": "plugins/versioning/test/workbench-discard.test.ts",
+          "line": 154,
+          "status": "failed",
+          "titleSha256": "d186b1f839be1d6b4fd0ded123bca6bb803924419247d45586833537c2d9e532"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "f5debaebd92bc98a4712a48d70da0ca0deda5aebb91c6696a5bba69a639ddf4e"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "62a221f68cbb73c30df8e6d3584342784c623d44eb5492540d9e3c71f17e13b7"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "9f9ee381c38d17143972041938831b6b0ef5807360c67528d00012f1721c0761"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "79e8f22dd2a1a14fecd843ec5a87e4a4f4311071e4549cbae77cbe5befe23a83"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "58e4d57f79db536f7379e38164fd25101767f4e31d15e23ec6cee2ee1ce80e8c"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "0f168c622bc4c93f1687f51c5441aeed56869bba63f06edb91d2912fb79d95c9"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "c8e90ebfd9e5ab079a655c13ab655462c7f0027a81f720e02a16793b5857141a"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 1,
+        "Passed": 0,
+        "Pending": 8,
+        "Todo": 0,
+        "Total": 9
+      },
+      "exitCode": 1,
+      "maxInodePercent": 43.614654541015625,
+      "maxVolumePercent": 42.534130326523815,
+      "minimumVisibleAvailableBytes": 9318064128,
+      "minimumVolumeFreeBytes": 10952859648,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "2439f6c3a6d3b3bda7e66a37a4a9100255d76d94045d26a0988e69d7021dfe97",
+      "reportSha": "5e2c4c4444ce9ada7a5b1e7a2b7525f697c36be4171397451832752eccadf12b",
+      "sha": "2b63a7e32b05c6c447a237748da116631081a38b",
+      "stage": "b03-red",
+      "stderrBytes": 2087,
+      "stderrSha": "cbb3ce53c823c3a7c877f55753b5ee2b31889bf0f72a70d8c6d3d5d88b5c8d1e",
+      "stdoutBytes": 1584,
+      "stdoutSha": "81372f553e13edf3ca93afdd11df0fa487353956630f718f44636bd11f11b9d3",
+      "wallMs": 6003.189
+    },
+    {
+      "cases": [
+        {
+          "status": "skipped",
+          "titleSha256": "747fa4669f5423ee7a46964497684229542942da0d14e497ab91ea0c8279997e"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "d186b1f839be1d6b4fd0ded123bca6bb803924419247d45586833537c2d9e532"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "f5debaebd92bc98a4712a48d70da0ca0deda5aebb91c6696a5bba69a639ddf4e"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "62a221f68cbb73c30df8e6d3584342784c623d44eb5492540d9e3c71f17e13b7"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "9f9ee381c38d17143972041938831b6b0ef5807360c67528d00012f1721c0761"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "79e8f22dd2a1a14fecd843ec5a87e4a4f4311071e4549cbae77cbe5befe23a83"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "58e4d57f79db536f7379e38164fd25101767f4e31d15e23ec6cee2ee1ce80e8c"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "0f168c622bc4c93f1687f51c5441aeed56869bba63f06edb91d2912fb79d95c9"
+        },
+        {
+          "status": "skipped",
+          "titleSha256": "c8e90ebfd9e5ab079a655c13ab655462c7f0027a81f720e02a16793b5857141a"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 0,
+        "Passed": 1,
+        "Pending": 8,
+        "Todo": 0,
+        "Total": 9
+      },
+      "exitCode": 0,
+      "maxInodePercent": 43.62205505371094,
+      "maxVolumePercent": 42.54372661027987,
+      "minimumVisibleAvailableBytes": 9188073472,
+      "minimumVolumeFreeBytes": 10950848512,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "ff1b4d1a1c2c52961abdc92e4c1179d8a7132847553259372b9df5fb0e6abe95",
+      "reportSha": "af82a2e5353c8790a1590369e7684e8ee423e55f2971d304e59dbdd6c414637b",
+      "sha": "dcb806d8edcf37b18b92e0724db3e7670aec5ad5",
+      "stage": "b03-green",
+      "stderrBytes": 231,
+      "stderrSha": "7df024cf8132b471265d8e8333aa005d50522d6cf64601622e153c55aa855778",
+      "stdoutBytes": 627,
+      "stdoutSha": "a39ddd8790609d1b1bf3389df5fc3dafb9aad8740f01cb4447d665794a3a89dc",
+      "wallMs": 6011.25
+    },
+    {
+      "cases": [
+        {
+          "status": "passed",
+          "titleSha256": "747fa4669f5423ee7a46964497684229542942da0d14e497ab91ea0c8279997e"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "d186b1f839be1d6b4fd0ded123bca6bb803924419247d45586833537c2d9e532"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "f5debaebd92bc98a4712a48d70da0ca0deda5aebb91c6696a5bba69a639ddf4e"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "62a221f68cbb73c30df8e6d3584342784c623d44eb5492540d9e3c71f17e13b7"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "9f9ee381c38d17143972041938831b6b0ef5807360c67528d00012f1721c0761"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "79e8f22dd2a1a14fecd843ec5a87e4a4f4311071e4549cbae77cbe5befe23a83"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "58e4d57f79db536f7379e38164fd25101767f4e31d15e23ec6cee2ee1ce80e8c"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "0f168c622bc4c93f1687f51c5441aeed56869bba63f06edb91d2912fb79d95c9"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "c8e90ebfd9e5ab079a655c13ab655462c7f0027a81f720e02a16793b5857141a"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 0,
+        "Passed": 9,
+        "Pending": 0,
+        "Todo": 0,
+        "Total": 9
+      },
+      "exitCode": 0,
+      "maxInodePercent": 43.626861572265625,
+      "maxVolumePercent": 42.54695143068668,
+      "minimumVisibleAvailableBytes": 9086881792,
+      "minimumVolumeFreeBytes": 10950172672,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "68ceb3a0ad1e2bf339f575a103988619774264b43d94e421e088a66ac4e2015c",
+      "reportSha": "0cee885d2000cd48a31f5d3eadc9c71bcdb8b882fb5451026b6ba33ad8845001",
+      "sha": "dcb806d8edcf37b18b92e0724db3e7670aec5ad5",
+      "stage": "b03-complete",
+      "stderrBytes": 231,
+      "stderrSha": "7df024cf8132b471265d8e8333aa005d50522d6cf64601622e153c55aa855778",
+      "stdoutBytes": 1260,
+      "stdoutSha": "0b290fc79aff02ac10580529d4d761af8146afbae08f8ef2ec64f8a9f3cac928",
+      "wallMs": 9006.368
+    },
+    {
+      "cases": [
+        {
+          "category": "owned-child-count",
+          "file": "apps/desktop/test/owned-desktop-close.test.ts",
+          "line": 50,
+          "minimum": 2,
+          "observed": 1,
+          "status": "failed",
+          "titleSha256": "ff5b3d497acf486c46b31ae73568ed1272d2f27498c3f9f1967010aed381cf17"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "eade92a0cf218233f2d09170b3c807127f06acc028ccfd2ae4736c1a768f8118"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "c191866babc9b715da4bc32651607ac8577f509e3fb1408c02e9d98d74edb4ee"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "bb60753b590a4e8ced013352da47139349763a24af839c2fa587ab1e70415902"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 1,
+        "Passed": 3,
+        "Pending": 0,
+        "Todo": 0,
+        "Total": 4
+      },
+      "exitCode": 1,
+      "maxInodePercent": 43.62129211425781,
+      "maxVolumePercent": 42.53823464340522,
+      "minimumVisibleAvailableBytes": 9195667456,
+      "minimumVolumeFreeBytes": 10951999488,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "74b810f62cae2c4603ea775c38ea353b236b2e56dd66a4290e1301d5a99c6ba2",
+      "reportSha": "257fabfa52aa516f64a28fcbb5346e56c0a1aebb372cc9a9a0379ce60440df76",
+      "sha": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+      "stage": "owned-close",
+      "stderrBytes": 897,
+      "stderrSha": "5dbe268e40c2e79310eea5a066b7e348f2623faf74233614382e250284f0da38",
+      "stdoutBytes": 900,
+      "stdoutSha": "edf643cf58d781b80bfc53a688d44c0dd6d4694c9ad2fc7c79aa6efb40f71d66",
+      "wallMs": 6012.361
+    },
+    {
+      "cases": [
+        {
+          "status": "passed",
+          "titleSha256": "c5adea109c0ff4e40d88cb6ab634e307fac2576b451057fce42d4daa29485c59"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "7b6b774c65628b8efa1d5b786a6671235ea54670bea8b1687ff2b58620fa48f6"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "5f8c855f0b8348b690a8a620bc62750a708ca8366d057be1a24f7ae23966693a"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 0,
+        "Passed": 3,
+        "Pending": 0,
+        "Todo": 0,
+        "Total": 3
+      },
+      "exitCode": 0,
+      "maxInodePercent": 43.61991882324219,
+      "maxVolumePercent": 42.535166177927216,
+      "minimumVisibleAvailableBytes": 9188974592,
+      "minimumVolumeFreeBytes": 10952642560,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "734769730554b5ad80dfff84470281d1ffc2b1a91a28bd424bad70ee8276d2a9",
+      "reportSha": "5f8bf85c769906b0991383c6dfd6a67207652e5aacdcb8de95b8dd938b6dc4a4",
+      "sha": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+      "stage": "note-timeline",
+      "stderrBytes": 479,
+      "stderrSha": "25b9bed73ba23ef362a23a5867d9313706353f9d5bbdedb7d9fdc83fc76cc17b",
+      "stdoutBytes": 487,
+      "stdoutSha": "f7df411c466f35e565537c75804b6f5a8e714f32a934b832784558a2b5c4629b",
+      "wallMs": 9014.491
+    },
+    {
+      "cases": [
+        {
+          "status": "passed",
+          "titleSha256": "bf958da6a81a23edaa5119d11b82f15f86231aa65e1dbfec55018ae2043f754f"
+        },
+        {
+          "status": "passed",
+          "titleSha256": "f159171f3662cfdd33bbb2151c5236eba0e3f7c060aec8ae2b20b75ac1ae866c"
+        }
+      ],
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "counts": {
+        "Failed": 0,
+        "Passed": 2,
+        "Pending": 0,
+        "Todo": 0,
+        "Total": 2
+      },
+      "exitCode": 0,
+      "maxInodePercent": 43.627166748046875,
+      "maxVolumePercent": 42.54480155041547,
+      "minimumVisibleAvailableBytes": 9196625920,
+      "minimumVolumeFreeBytes": 10950623232,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "03bce27a0c6e3fbff44aec7c2f6487fb4175682fe39b8b5fb40b154787242e5f",
+      "reportSha": "6e430bdb7904eed71f13d86aa9cf5780a8bd218b799a589ef5450c2d5b4afec2",
+      "sha": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+      "stage": "package-progress",
+      "stderrBytes": 235,
+      "stderrSha": "3433504686a9d5936b72e6415776462d2c5303a7f4aa44ddca19930f5634964a",
+      "stdoutBytes": 483,
+      "stdoutSha": "ef093807dedeb975ec8123d1ccaec72784bd4fbd25e07f97c17b773ad27c93cc",
+      "wallMs": 6013.363
+    },
+    {
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "exitCode": 0,
+      "maxInodePercent": 43.621368408203125,
+      "maxVolumePercent": 42.535459343418744,
+      "minimumVisibleAvailableBytes": 9465507840,
+      "minimumVolumeFreeBytes": 10952581120,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "b8d43455aeaf960c2286ea888efc02312f03625577a14d65978ccf206218e004",
+      "scope": "three exact changed test files; original oxlint configuration / strict compiler parent plus DOM libs",
+      "sha": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+      "stage": "scoped-lint",
+      "stderrBytes": 0,
+      "stderrSha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdoutBytes": 0,
+      "stdoutSha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wallMs": 3011.435
+    },
+    {
+      "cgroupObservations": [
+        "unavailable-not-claimed-unlimited"
+      ],
+      "exitCode": 0,
+      "maxInodePercent": 43.62220764160156,
+      "maxVolumePercent": 42.5420848835273,
+      "minimumVisibleAvailableBytes": 8699510784,
+      "minimumVolumeFreeBytes": 10951192576,
+      "ownedGroupDrained": true,
+      "reason": null,
+      "receiptSha": "53f844993c0f9d1ccc9b43cf5cdfd531f411fdbf2e7c251003367a4d640ff366",
+      "scope": "three exact changed test files; original oxlint configuration / strict compiler parent plus DOM libs",
+      "sha": "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
+      "stage": "scoped-ts",
+      "stderrBytes": 0,
+      "stderrSha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdoutBytes": 0,
+      "stdoutSha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "wallMs": 12021.053
+    }
+  ],
+  "testSourceHashes": {
+    "new": {
+      "plugins/versioning/test/workbench-discard.test.ts": "27106a8c201aa3e8ae18fab1c9539fd68b8444c5d158aabe9f8f8d0addb61cae"
+    },
+    "old": {
+      "plugins/versioning/test/workbench-discard.test.ts": "27106a8c201aa3e8ae18fab1c9539fd68b8444c5d158aabe9f8f8d0addb61cae"
+    },
+    "quality": {
+      "apps/desktop/test/owned-desktop-close.test.ts": "6dc0bf2d2d65564ee4d7d81f69f7e62b21afd22cf5f8464af39de7f150de7219",
+      "packages/vault/test/package-progress.test.ts": "db25c2f02c209aa7d5bde8d5b0bffe9a38f1501d8b86312d42142d78fc9b1b47",
+      "plugins/notes/test/note-timeline.test.tsx": "21ef5192fa75fcabc21a226fd074fd463ff2f6c83d1939a6bc07c0e670f9b9d3",
+      "plugins/versioning/test/workbench-discard.test.ts": "d4abb1a9d11717ffbcc378ae88ec26bd4ae33171b3a5804831184f28040d3d9d"
+    }
+  },
+  "ts": "5.9.3",
+  "vitest": "3.2.7"
+}

@@ -1,0 +1,133 @@
+{
+  "run": "51748367582",
+  "attempt": 1,
+  "qa": "de3637a7b3e84e6325d2677ebe975c0a56b4b34e",
+  "zipSha256": "b0fa627cd3376f216e7e90915c3268d311e628c1d55f24bce826df2ed6b876a5",
+  "zipBytes": 49876,
+  "members": 23,
+  "summarySha256": "c559bbc46e9daf7a0f98dddd6f795066d7932dd6b7abcabe20f1704fd2d0d971",
+  "temporaryBudget": {
+    "kind": "explicit-per-run",
+    "ramStartGiB": 10,
+    "ramStopGiB": 3,
+    "diskStartGiB": 40,
+    "diskStopGiB": 10,
+    "diskUsedMax": 0.85,
+    "inodeUsedMax": 0.9
+  },
+  "defaultDriverBudget": {
+    "ramStartGiB": 20,
+    "ramStopGiB": 6,
+    "diskStartGiB": 41,
+    "diskStopGiB": 40
+  },
+  "fixture": {
+    "notes": 10000,
+    "tasks": 2000,
+    "longBytes": 50000,
+    "diskFiles": 12000,
+    "diskBytes": 1011733
+  },
+  "inputSha256": "bceef959af1776977b9f474502b5cd2eeee9fcde2f0361349621678a6018ba2e",
+  "diskSha256": "72e68a58b99ee567d36b822939a6c1708922e6ca1705995b4a9297360560e5a9",
+  "driverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+  "artifactId": 17834236752,
+  "ordinaryCI": false,
+  "finalAcceptance": false,
+  "side": {
+    "A": {
+      "product": "624507eedbaad3052f9d7810c0fa205684a86b93",
+      "rawReportSha256": "c27700f7259112cac2ccaca19060ad749ee301ecdefbbe611ab3ba2041b3676d",
+      "qualifiedFileSha256": "9d2353a5e255e28c961a2b8f375bbb4d9d93e1b3a436bce75fdb95fb0805928c",
+      "observationsFileSha256": "14a389e4442eb573cbc0452cafd2a7d8ad2ee7b85e4a6c1c2a4d3bddc2aeb8e0",
+      "counts": {
+        "ok": 75,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0,
+        "unverified": 0
+      },
+      "resourceMin": {
+        "memoryBytes": 14576893952,
+        "volumeBytes": 89790070784
+      },
+      "workerHost": {
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.24.0",
+        "sqlite": "3.54.1",
+        "threads": 4,
+        "total": 16765358080
+      },
+      "hot": {
+        "hot.notes.read": {
+          "n": 30,
+          "p95": 4.563437000000704,
+          "max": 4.6150219999999536
+        },
+        "hot.tasks.read": {
+          "n": 30,
+          "p95": 3.1021290000007866,
+          "max": 8.170061999999234
+        },
+        "hot.notes.list": {
+          "n": 3,
+          "p95": 36.0711999999985,
+          "max": 36.0711999999985
+        },
+        "hot.tasks.list": {
+          "n": 3,
+          "p95": 87.30025899999964,
+          "max": 87.30025899999964
+        }
+      }
+    },
+    "B": {
+      "product": "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2",
+      "rawReportSha256": "a5c7e3b2840e45b53c43126a66b0207a55012c9b73eab70dcd748f347e9b093f",
+      "qualifiedFileSha256": "77f878581ac38de5dfaa077f12cc3fec0bf6019ebe7f944311aa96f68cd98f11",
+      "observationsFileSha256": "bb6bd153b4b85cec347ea17e670ce2a509509f0e8c59843fb5fa1d2ea2c8ec37",
+      "counts": {
+        "ok": 75,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0,
+        "unverified": 0
+      },
+      "resourceMin": {
+        "memoryBytes": 14629060608,
+        "volumeBytes": 89789771776
+      },
+      "workerHost": {
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.24.0",
+        "sqlite": "3.54.1",
+        "threads": 4,
+        "total": 16765358080
+      },
+      "hot": {
+        "hot.notes.read": {
+          "n": 30,
+          "p95": 4.665537000000768,
+          "max": 4.743634000000384
+        },
+        "hot.tasks.read": {
+          "n": 30,
+          "p95": 2.921220000000176,
+          "max": 8.773714999999356
+        },
+        "hot.notes.list": {
+          "n": 3,
+          "p95": 36.5685510000003,
+          "max": 36.5685510000003
+        },
+        "hot.tasks.list": {
+          "n": 3,
+          "p95": 79.15826000000015,
+          "max": 79.15826000000015
+        }
+      }
+    }
+  }
+}

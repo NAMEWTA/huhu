@@ -1,0 +1,792 @@
+{
+  "officialInputs": {
+    "raw": {
+      "id": 17846085098,
+      "sha256": "257e344cfd2e8f53868b0eada273f092bb8552a17cb843d4af8897193bafabaa",
+      "bytes": 83672,
+      "crcVerifiedFiles": 44
+    },
+    "readbackSha256": "a8e902a6b516618e9970b3b391700201cb0e783b8c143f1e0204b52b06d83993",
+    "source": "595944e228a0abdfc7c0055566fc874cc748d103",
+    "currentAuditedSource": "64fe110af3219767760dfe50d48114532934dbc4",
+    "sourceByteBindings": [
+      {
+        "path": "plugins/ssh/src/ui/device-preferences.ts",
+        "officialSHA256": "b2cd2d3124aabeac6ca9467916b7f8a158af955e82425955dc1fef6293391960",
+        "currentSHA256": "b2cd2d3124aabeac6ca9467916b7f8a158af955e82425955dc1fef6293391960",
+        "unchanged": true
+      },
+      {
+        "path": "plugins/ssh/src/ui/FileTable.tsx",
+        "officialSHA256": "d55cb3a76c76ef0212cae6d48f5a6c2659ae66dbe7c8bbf841e0d20aedeb5ca8",
+        "currentSHA256": "d55cb3a76c76ef0212cae6d48f5a6c2659ae66dbe7c8bbf841e0d20aedeb5ca8",
+        "unchanged": true
+      },
+      {
+        "path": "plugins/ssh/src/ui/FileTableDataRow.tsx",
+        "officialSHA256": "6b3a6a2f7ade816791fe5db0dd555ebd49927503deba7cfd7d17fdf3c13d4a53",
+        "currentSHA256": "4e0ad5f8f127f33aa676c4a9a4b27a45b45baf98a71b53c902b9b0992ab5939b",
+        "unchanged": false
+      },
+      {
+        "path": "plugins/ssh/src/ui/file-table-window.ts",
+        "officialSHA256": "bfbb42f39b53f91a94f9628953d088749953365fbc26f5abe6673542ee6953be",
+        "currentSHA256": "bfbb42f39b53f91a94f9628953d088749953365fbc26f5abe6673542ee6953be",
+        "unchanged": true
+      },
+      {
+        "path": "packages/contracts/src/vault-time.ts",
+        "officialSHA256": "097cb275c57903c87854b5976b625115e9160acc374ae274b2c6504cb05e61dd",
+        "currentSHA256": "097cb275c57903c87854b5976b625115e9160acc374ae274b2c6504cb05e61dd",
+        "unchanged": true
+      },
+      {
+        "path": "tests/e2e/ssh/sftp-virtual-table.spec.ts",
+        "officialSHA256": "72bdd90d4e53949d8c6952a586338af0bacd563c42af780f9e5eac0925a9ba12",
+        "currentSHA256": "72bdd90d4e53949d8c6952a586338af0bacd563c42af780f9e5eac0925a9ba12",
+        "unchanged": true
+      }
+    ]
+  },
+  "primary": {
+    "originalFive": [
+      {
+        "i": 0,
+        "frameMs": 76.5,
+        "commitMs": 40,
+        "frameMinusCommitMs": 36.5,
+        "counterfactualMaxCommitIfThisTailFixedMs": 13.5,
+        "coverage": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 1,
+        "frameMs": 66.80000000001746,
+        "commitMs": 35.20000000001164,
+        "frameMinusCommitMs": 31.60000000000582,
+        "counterfactualMaxCommitIfThisTailFixedMs": 18.39999999999418,
+        "coverage": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 2,
+        "frameMs": 66.89999999999418,
+        "commitMs": 34.79999999998836,
+        "frameMinusCommitMs": 32.10000000000582,
+        "counterfactualMaxCommitIfThisTailFixedMs": 17.89999999999418,
+        "coverage": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 3,
+        "frameMs": 67.70000000001164,
+        "commitMs": 34.70000000001164,
+        "frameMinusCommitMs": 33.0,
+        "counterfactualMaxCommitIfThisTailFixedMs": 17.0,
+        "coverage": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 4,
+        "frameMs": 66.29999999998836,
+        "commitMs": 35.59999999997672,
+        "frameMinusCommitMs": 30.70000000001164,
+        "counterfactualMaxCommitIfThisTailFixedMs": 19.29999999998836,
+        "coverage": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      }
+    ],
+    "distribution": {
+      "n": 5,
+      "min": 66.29999999998836,
+      "p50": 66.89999999999418,
+      "p95": 76.5,
+      "max": 76.5
+    },
+    "hardThresholdMs": 50,
+    "metCount": 0,
+    "coverageRule": "5 rounds x 5000 actual rows, 335 viewport ranges/round, 600px, all first/middle/last/back and real geometry. Do not change."
+  },
+  "diagnostic": {
+    "separateFive": [
+      {
+        "i": 0,
+        "parseMs": 7.900000000023283,
+        "commitMs": 43.29999999998836,
+        "commitToFirstRafMs": 16.5,
+        "firstToSecondRafMs": 18.400000000023283,
+        "screenVerifyMs": 0.7999999999883585,
+        "frameMs": 78.20000000001164,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 11.199999999953434,
+          "p50": 16.29999999998836,
+          "p95": 17.600000000034925,
+          "max": 19.099999999976717
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 22.20000000001164,
+          "p50": 28.300000000046566,
+          "p95": 33.100000000034925,
+          "max": 33.20000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 7.5,
+          "p50": 15.799999999988358,
+          "p95": 16.20000000001164,
+          "max": 17.29999999998836
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.1000000000349246,
+          "p50": 0.7000000000116415,
+          "p95": 6,
+          "max": 11
+        }
+      },
+      {
+        "i": 1,
+        "parseMs": 5.7000000000116415,
+        "commitMs": 36.600000000034925,
+        "commitToFirstRafMs": 16.199999999953434,
+        "firstToSecondRafMs": 16.5,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 69.29999999998836,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.20000000001164153
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 4.7000000000116415,
+          "p50": 17,
+          "p95": 17.5,
+          "max": 19.79999999998836
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 20.29999999998836,
+          "p50": 29.900000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.29999999998836
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 6.599999999976717,
+          "p50": 15.799999999988358,
+          "p95": 16.20000000001164,
+          "max": 21.29999999998836
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.5,
+          "p95": 7.7000000000116415,
+          "max": 9.5
+        }
+      },
+      {
+        "i": 2,
+        "parseMs": 5.5,
+        "commitMs": 36.09999999997672,
+        "commitToFirstRafMs": 20.70000000001164,
+        "firstToSecondRafMs": 14.899999999965075,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 71.69999999995343,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.19999999995343387
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 1.599999999976717,
+          "p50": 17,
+          "p95": 17.5,
+          "max": 17.79999999998836
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 16.699999999953434,
+          "p50": 28.400000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.29999999998836
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 10.5,
+          "p50": 15.900000000023283,
+          "p95": 16.20000000001164,
+          "max": 16.600000000034925
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.40000000002328306,
+          "p95": 5.7000000000116415,
+          "max": 6.7000000000116415
+        }
+      },
+      {
+        "i": 3,
+        "parseMs": 5.900000000023283,
+        "commitMs": 34.40000000002328,
+        "commitToFirstRafMs": 20,
+        "firstToSecondRafMs": 14.5,
+        "screenVerifyMs": 0.7000000000116415,
+        "frameMs": 68.90000000002328,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 4.7000000000116415,
+          "p50": 16.79999999998836,
+          "p95": 17.400000000023283,
+          "max": 17.70000000001164
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 20.099999999976717,
+          "p50": 28.400000000023283,
+          "p95": 33.100000000034925,
+          "max": 33.70000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 11,
+          "p50": 15.900000000023283,
+          "p95": 16.20000000001164,
+          "max": 16.600000000034925
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.7999999999883585,
+          "p95": 5.7999999999883585,
+          "max": 7.899999999965075
+        }
+      },
+      {
+        "i": 4,
+        "parseMs": 6.300000000046566,
+        "commitMs": 34.800000000046566,
+        "commitToFirstRafMs": 19.79999999998836,
+        "firstToSecondRafMs": 15.899999999965075,
+        "screenVerifyMs": 0.8000000000465661,
+        "frameMs": 70.5,
+        "mounted": 28,
+        "visibleRows": 21,
+        "moves": 334,
+        "scrollAssignMs": {
+          "n": 334,
+          "min": 0,
+          "p50": 0,
+          "p95": 0.1000000000349246,
+          "max": 0.1000000000349246
+        },
+        "scrollFirstRafMs": {
+          "n": 334,
+          "min": 10.600000000034925,
+          "p50": 16.79999999998836,
+          "p95": 17.600000000034925,
+          "max": 18.099999999976717
+        },
+        "scrollSecondRafMs": {
+          "n": 334,
+          "min": 23.900000000023283,
+          "p50": 28.400000000023283,
+          "p95": 33.199999999953434,
+          "max": 33.20000000001164
+        },
+        "scrollRafIntervalMs": {
+          "n": 334,
+          "min": 8.100000000034925,
+          "p50": 15.899999999965075,
+          "p95": 16.20000000001164,
+          "max": 16.70000000001164
+        },
+        "scrollScreenVerifyMs": {
+          "n": 334,
+          "min": 0.09999999997671694,
+          "p50": 0.5,
+          "p95": 6.100000000034925,
+          "max": 9.200000000011642
+        }
+      }
+    ],
+    "distribution": {
+      "parseMs": {
+        "n": 5,
+        "min": 5.5,
+        "p50": 5.900000000023283,
+        "p95": 7.900000000023283,
+        "max": 7.900000000023283
+      },
+      "commitMs": {
+        "n": 5,
+        "min": 34.40000000002328,
+        "p50": 36.09999999997672,
+        "p95": 43.29999999998836,
+        "max": 43.29999999998836
+      },
+      "commitToFirstRafMs": {
+        "n": 5,
+        "min": 16.199999999953434,
+        "p50": 19.79999999998836,
+        "p95": 20.70000000001164,
+        "max": 20.70000000001164
+      },
+      "firstToSecondRafMs": {
+        "n": 5,
+        "min": 14.5,
+        "p50": 15.899999999965075,
+        "p95": 18.400000000023283,
+        "max": 18.400000000023283
+      },
+      "frameMs": {
+        "n": 5,
+        "min": 68.90000000002328,
+        "p50": 70.5,
+        "p95": 78.20000000001164,
+        "max": 78.20000000001164
+      },
+      "screenVerifyMs": {
+        "n": 5,
+        "min": 0.7000000000116415,
+        "p50": 0.8000000000465661,
+        "p95": 0.8000000000465661,
+        "max": 0.8000000000465661
+      }
+    },
+    "observationBoundary": "fixture parse outside timer; mutation observer plus first/second animation callbacks, real scroll and verification; no display paint or sort duration claim",
+    "noDerivedGate": true
+  },
+  "paired": {
+    "origin": "same verified new source tree, symmetric exact single-file Git blob projection, not independent old checkout",
+    "order": [
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B",
+      "B",
+      "A",
+      "A",
+      "B"
+    ],
+    "sameTreeScopes": [
+      {
+        "source": "dfb20e2daebadabe0df26011e07da2b1de31744d",
+        "cases": [
+          {
+            "i": 0,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.59999999997672,
+            "commitMs": 42.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 29.899999999965075
+          },
+          {
+            "i": 1,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 71.79999999998836,
+            "commitMs": 40.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 31.099999999976717
+          },
+          {
+            "i": 2,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.70000000001164,
+            "commitMs": 40.40000000002328,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 32.29999999998836
+          },
+          {
+            "i": 3,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 72.79999999998836,
+            "commitMs": 42.59999999997672,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 30.20000000001164
+          },
+          {
+            "i": 4,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 73.29999999998836,
+            "commitMs": 39.70000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 33.59999999997672
+          }
+        ]
+      },
+      {
+        "source": "595944e228a0abdfc7c0055566fc874cc748d103",
+        "cases": [
+          {
+            "i": 0,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 68.30000000004657,
+            "commitMs": 36.20000000001164,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 32.100000000034925
+          },
+          {
+            "i": 1,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 69.70000000001164,
+            "commitMs": 36.29999999998836,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 33.40000000002328
+          },
+          {
+            "i": 2,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 71.29999999998836,
+            "commitMs": 37,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 34.29999999998836
+          },
+          {
+            "i": 3,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 96.89999999996508,
+            "commitMs": 35.399999999965075,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 61.5
+          },
+          {
+            "i": 4,
+            "status": "ok",
+            "valid": true,
+            "met50ms": false,
+            "frameMs": 67.09999999997672,
+            "commitMs": 35.5,
+            "range": {
+              "coverage": 5000,
+              "first": true,
+              "middle": true,
+              "last": true,
+              "back": true,
+              "ranges": 335,
+              "maxMounted": 35,
+              "minVisible": 21,
+              "height": 600
+            },
+            "mounted": 28,
+            "visibleRows": 21,
+            "doubleFrameMs": 31.599999999976717
+          }
+        ]
+      }
+    ],
+    "perPair": [
+      {
+        "i": 0,
+        "order": "AB",
+        "oldFrameMs": 72.59999999997672,
+        "newFrameMs": 68.30000000004657,
+        "oldCommitMs": 42.70000000001164,
+        "newCommitMs": 36.20000000001164,
+        "deltaFrameMs": -4.299999999930151,
+        "deltaCommitMs": -6.5
+      },
+      {
+        "i": 1,
+        "order": "BA",
+        "oldFrameMs": 71.79999999998836,
+        "newFrameMs": 69.70000000001164,
+        "oldCommitMs": 40.70000000001164,
+        "newCommitMs": 36.29999999998836,
+        "deltaFrameMs": -2.099999999976717,
+        "deltaCommitMs": -4.400000000023283
+      },
+      {
+        "i": 2,
+        "order": "AB",
+        "oldFrameMs": 72.70000000001164,
+        "newFrameMs": 71.29999999998836,
+        "oldCommitMs": 40.40000000002328,
+        "newCommitMs": 37,
+        "deltaFrameMs": -1.400000000023283,
+        "deltaCommitMs": -3.400000000023283
+      },
+      {
+        "i": 3,
+        "order": "BA",
+        "oldFrameMs": 72.79999999998836,
+        "newFrameMs": 96.89999999996508,
+        "oldCommitMs": 42.59999999997672,
+        "newCommitMs": 35.399999999965075,
+        "deltaFrameMs": 24.099999999976717,
+        "deltaCommitMs": -7.2000000000116415
+      },
+      {
+        "i": 4,
+        "order": "AB",
+        "oldFrameMs": 73.29999999998836,
+        "newFrameMs": 67.09999999997672,
+        "oldCommitMs": 39.70000000001164,
+        "newCommitMs": 35.5,
+        "deltaFrameMs": -6.2000000000116415,
+        "deltaCommitMs": -4.2000000000116415
+      }
+    ],
+    "medianCommitDeltaMs": -4.400000000023283,
+    "medianFrameDeltaMs": -2.099999999976717,
+    "p95OldFrameMs": 73.29999999998836,
+    "p95NewFrameMs": 96.89999999996508,
+    "performanceQualified": false
+  },
+  "native": {
+    "separateReceipt": {
+      "file": "ssh/sftp-virtual-table.spec.ts",
+      "line": 7,
+      "title": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+      "host": "real Electron, own launched process tree and actual 127.0.0.1 synthetic SFTP",
+      "exactInventory": true,
+      "tests": 1,
+      "attempts": 1,
+      "state": "passed",
+      "timing": {
+        "capability": "ssh.sftp.list",
+        "requestCount": 1,
+        "decoded": 5000,
+        "commitMs": 21.5,
+        "firstFrameMs": 30.400000000023283,
+        "elapsedMs": 34.40000000002328,
+        "mounted": 24,
+        "visible": 4,
+        "firstIndex": 0,
+        "lastIndex": 3,
+        "geometryVerified": true
+      },
+      "wheel": {
+        "before": 139552,
+        "after": 0,
+        "trusted": true,
+        "targetInOwner": true,
+        "targetInInner": true,
+        "innerCanScrollY": false,
+        "innerOverscrollY": "auto",
+        "outerOverscrollY": "contain"
+      },
+      "verdict": "passed",
+      "reason": null
+    },
+    "boundary": "Start immediately after true target RPC response decoded 5000; mutation observer then double RAF. Real app already awake; 4 visible vs 21 original. Not interchangeable."
+  }
+}

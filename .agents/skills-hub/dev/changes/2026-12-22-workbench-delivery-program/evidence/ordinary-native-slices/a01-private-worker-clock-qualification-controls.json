@@ -1,0 +1,52 @@
+{
+  "scope": "Source-read and isolated synthetic classification controls only. This does not establish Chromium timing, does not reclassify CI 531, and does not complete E1. No new CI or original egress guard/worker behavior change.",
+  "fixedSources": {
+    "qa": "e4b235e08a5258d25c5cb544d7f14b18d8faf6e8",
+    "pinnedProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+    "originalGuardSha256": "14096e2b74e395b73cb8cc7b04e7c1c5c6503cf4505ef4e363136139341f123e",
+    "originalMixedWorkerWitness": "4a86cf417bda2ad13e02e0bb6c215dd8674a88f52e5ff5de2da1b23b77ddbda9",
+    "unchangedHardDenial": true,
+    "sources": [
+      {
+        "source": "4ef8330594818d8f464de939e32bca62b758099e0d0e94a56095406da963f7f1",
+        "startLine": 37827,
+        "endLine": 37850,
+        "role": "page-route-interception-uses-all-network-requests",
+        "sha256": "a3cd480a9537f21e4856b64e1ecbdcc94059f494fed6630d71cc6d8eaff61b70"
+      },
+      {
+        "source": "4ef8330594818d8f464de939e32bca62b758099e0d0e94a56095406da963f7f1",
+        "startLine": 38244,
+        "endLine": 38254,
+        "role": "passing-the-request-uses-chromium-continuation",
+        "sha256": "35d4b198ac7a48317cb5c6571ead48f379533d011eab19c53101120572281dfc"
+      }
+    ],
+    "official531Categories": "not reported (new diagnosis only)",
+    "newCIStarted": false,
+    "normalizerFields": "nine fixed booleans, no command arguments or ids"
+  },
+  "controls": {
+    "prior": {
+      "all": 13,
+      "passed": 11,
+      "failed": 2,
+      "skipped": 0,
+      "stdoutSha256": "c9ab0e1a9e536a4b190731d9839623621930471fca639f5c8a39b01543dc05a0",
+      "failedLabels": [
+        "five fixed transport categories never qualify an otherwise exact worker or retain any command details",
+        "the diagnostic flags neither resurrect an invalid observation nor suppress an exact passive positive"
+      ]
+    },
+    "new": {
+      "all": 13,
+      "passed": 13,
+      "failed": 0,
+      "skipped": 0,
+      "stdoutSha256": "5ee3d019a9e1f3efbe76d257157d656137a9b99697ef8354646cfbc7af58dc72",
+      "failedLabels": []
+    }
+  },
+  "preservedRawBundle": "65bf42b6604357392e136d67e1cf7e08a4a37db4efe30bc13be6578cafec3145",
+  "all39": false
+}

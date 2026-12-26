@@ -1,0 +1,378 @@
+{
+  "purpose": "Scoped normal Linux Sync ownership characterization only; no Windows/Linux native journey, full typecheck, three-platform acceptance or release claim.",
+  "run": "https://github.com/NAMEWTA/huhu/actions/runs/51816913758",
+  "runNumber": 556,
+  "hostJobId": 160194638202,
+  "source": "061368e6183738c78df86cd93b538c768e399dfc",
+  "sourceTree": "35c2836f3824fb18b219a2b23dc479a1922b60ca",
+  "orderedParents": [
+    "31df2a38ea8e14ac5638c8b42e58653b25e83e06",
+    "8f74fac9a35488f6b6678b60b65df17fa8aac6b5"
+  ],
+  "dedicatedQA": "f47e2fbc5bd42701794daa7d1562da08008aa5b9",
+  "conclusion": "success",
+  "standardPipelineVerifyAndVendor": "expected skipped; excluded from results",
+  "archive": {
+    "officialArtifactId": 17860358098,
+    "bytes": 199968,
+    "CRCEntries": 83,
+    "SHA256": "4c72dff31c65147066c5d03b792f2b4b9d1fa55243101330912c7752c611710f"
+  },
+  "phase1": {
+    "count": 8,
+    "preconditionSHA256": "d858996baf20a2c4ae1014b2954ff281cdaa459f18ede11fe068098b94f095cc",
+    "JS": {
+      "actualPureFunctionControls": true,
+      "commandCrossLanguageChecks": 23,
+      "positive": 4,
+      "negative": 88,
+      "red": 8,
+      "projectionPositive": 2,
+      "projectionNegative": 7,
+      "projectionConstructionPositive": 1,
+      "projectionConstructionNegative": 3,
+      "nonAsciiPreserved": 57,
+      "productRan": false,
+      "nativeRan": false
+    },
+    "Python": {
+      "positive": 23,
+      "negative": 284,
+      "preGatePositive": 1,
+      "preGateNegative": 28,
+      "phaseIdentityClosurePositive": 1,
+      "previousPhaseIdentityClosureRed": 1
+    }
+  },
+  "orderedStages": [
+    {
+      "name": "pre-node-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-syntax-workbench-sync-owner-admission",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-syntax-workbench-sync-owner-run",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-syntax-workbench-sync-owner-contract",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-syntax-workbench-sync-owner-reporter",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-syntax-workbench-sync-owner-controls",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-python-contract",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pre-js-contract",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "third-old-format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "third-old-32",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "third-new-format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "third-new-lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "third-new-72",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "fourth-old-format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "fourth-old-34",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "fourth-new-format",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "fourth-new-lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "fourth-new-74",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    }
+  ],
+  "fourScopes": [
+    {
+      "phase": "third-old",
+      "registered": 32,
+      "passed": 32,
+      "failed": 0,
+      "skip": 0,
+      "todo": 0,
+      "actualJSONSHA256": "721514df63a585465e74e6c144b1b8458b9bda0813429fec1700ed4a256c5e91",
+      "independentReporterSHA256": "0e53663af8ddf6bf0e9331ab5763a47e95265b255d7e12b691040f2937b82a59",
+      "actualOverlaySHA256": "33b50fde3a3228fff7e71f0b203a6c8f1385ef5d5ef8b3d40b63885d93911b34"
+    },
+    {
+      "phase": "third-new",
+      "registered": 72,
+      "passed": 72,
+      "failed": 0,
+      "skip": 0,
+      "todo": 0,
+      "actualJSONSHA256": "155b1865bf02dc69e52bb22763625f7f62b40e74961a9e1a1bcaf6cda3b05d54",
+      "independentReporterSHA256": "029b4450349469a322559e1efc939b020849bfec1d60b69ced0bce21575079f6",
+      "actualOverlaySHA256": "bd7040babf1d43651a98d8c3ca1215fdf8b434eb63c1e59d9218a2b966b133e1"
+    },
+    {
+      "phase": "fourth-old",
+      "registered": 34,
+      "passed": 34,
+      "failed": 0,
+      "skip": 0,
+      "todo": 0,
+      "actualJSONSHA256": "e621b949940ab93a7db9d86622849a4d40fd0b78f50c09e360a048075cfd2c6d",
+      "independentReporterSHA256": "746566cc9dd5f3abf32d4ee67c9be04259e32330e43b9e7963c4ca0c5c59fcbf",
+      "actualOverlaySHA256": "71b22ddc34df5f0e2464511e0c1baf3c05bdcc0d9abe620fcea44e8f2cf5e6b3"
+    },
+    {
+      "phase": "fourth-new",
+      "registered": 74,
+      "passed": 74,
+      "failed": 0,
+      "skip": 0,
+      "todo": 0,
+      "actualJSONSHA256": "994d57558e43bae28aeec580311ca3377abc1da7ac90812b0529a1535a1eecef",
+      "independentReporterSHA256": "1985aeff36ebbad89ccbddcd85b1a493334cbe288fae76ae85139fdd72e49bd3",
+      "actualOverlaySHA256": "d030de37af351f07cd9b929e224c89628318ecb6109a912b17aff319c36e3406"
+    }
+  ],
+  "adoption": {
+    "commits": [
+      {
+        "phase": "third-old",
+        "sha": "3dc1250277e1dd9bc55fcd6b0a314227d78e2aec",
+        "parent": "061368e6183738c78df86cd93b538c768e399dfc",
+        "tree": "16733662bb5cd4bc584dd55ebd7e5b14905fb5b6",
+        "paths": [
+          "plugins/versioning/test/sync.test.ts"
+        ]
+      },
+      {
+        "phase": "third-new",
+        "sha": "c6a50eb8ecfbc05c25bed35c0169364324b0d060",
+        "parent": "3dc1250277e1dd9bc55fcd6b0a314227d78e2aec",
+        "tree": "a6866898bf2fb0616e5025dd6325638fa9140795",
+        "paths": [
+          "plugins/versioning/src/engine/sync-contract.ts",
+          "plugins/versioning/src/engine/sync-push-head.ts",
+          "plugins/versioning/src/engine/sync-transport.ts",
+          "plugins/versioning/src/engine/sync.ts"
+        ]
+      },
+      {
+        "phase": "fourth-old",
+        "sha": "912d11922f6b0f93bfb3133719f4cb25680358c6",
+        "parent": "c6a50eb8ecfbc05c25bed35c0169364324b0d060",
+        "tree": "532f09e94c93e283c338379a9b10132cc95a2101",
+        "paths": [
+          "plugins/versioning/test/sync.test.ts"
+        ]
+      },
+      {
+        "phase": "fourth-new",
+        "sha": "2a308c628c1fb6c1086f18f70902dbfcc5271d43",
+        "parent": "912d11922f6b0f93bfb3133719f4cb25680358c6",
+        "tree": "28632eee8c23f8f0a7a5c7ef2bbcac47a8fcb28e",
+        "paths": [
+          "plugins/versioning/src/engine/sync-merge-candidate.ts",
+          "plugins/versioning/src/engine/sync.ts"
+        ]
+      }
+    ],
+    "merge": "ff6302781c67b54955276cde278065570067ee21",
+    "mergeParents": [
+      "7cf4bbf7fe21ddcd82bdd43e475011a299069d46",
+      "2a308c628c1fb6c1086f18f70902dbfcc5271d43"
+    ],
+    "mergeTree": "beda1887e5c307cfacd3d44a2c575f702c783188",
+    "sixFinalPathsByteCompared": true,
+    "syncLinesLF": [
+      1309,
+      925
+    ]
+  },
+  "firstMainEventSizeProjection": {
+    "source": "exact compareSizes/fileLimit executed on hosted V8 with actual streamed Git blobs; not the ordinary main Actions run",
+    "a11": "66549c7b007c241462b3145a461a84605f4911d0",
+    "candidate": "ff6302781c67b54955276cde278065570067ee21",
+    "checkerBlob": "9443a5ee813f1f8e15bb1d1694083d4316740ebe",
+    "checkerSHA256": "1bbd35ed71a1f09ce6b8adda00f274655ea800145dd40186f9e48faabbed6101",
+    "checkerSource": "d32126e1a433f9423b5c9fffbe8d2d8b192c8f13",
+    "priorDevelopment": "7cf4bbf7fe21ddcd82bdd43e475011a299069d46",
+    "remoteMainBefore": "2c0bcd3f8f307e3f79388251feb5850d1fb2e32f",
+    "before": {
+      "hard-cap": 37,
+      "ratchet": 80
+    },
+    "after": {
+      "hard-cap": 36,
+      "ratchet": 80
+    },
+    "removed": [
+      {
+        "path": "plugins/versioning/src/engine/sync.ts",
+        "lines": 1309,
+        "max": 950,
+        "kind": "hard-cap"
+      }
+    ],
+    "added": [],
+    "snapshot": {
+      "LF": 342859,
+      "files": 1600
+    },
+    "oldSnapshot": {
+      "LF": 342697,
+      "files": 1597
+    },
+    "eligibleBlobCount": 2015,
+    "syncOwner": [
+      1384,
+      1384,
+      1309,
+      925
+    ],
+    "sourceInventorySHA256": "6e183fac32c4cba294d45a3e7738603ff5fcbdeaaec08aaadecc19703273eb43"
+  },
+  "userOrSystemData": "none included"
+}
