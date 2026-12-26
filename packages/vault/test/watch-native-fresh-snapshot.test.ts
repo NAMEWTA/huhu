@@ -152,3 +152,89 @@ test(
   30_000,
 );
 test("真实原生重复事件合流保留第一轮原同步顺序与实际最新字节", () => witness("coalesced"), 30_000);
+
+test.each(["追加", "追加后关闭", "追加兼同名更新"] as const)(
+  "分片首轮读取中%s，实盘重新观察不丢失、不复用旧 SHA，只对独立追加继续分片",
+  async (mode) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-append-"));
+    const root = realpathSync.native(dir.path);
+    const names = Array.from({ length: count + 1 }, (_, i) => "burst-" + i + ".md");
+    const files = names.map((name) => path.join(root, name));
+    const first = files[0]!;
+    const next = files[count]!;
+    const seen: FileChange[] = [];
+    const unsubscribe = vi.fn(async () => {});
+    const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe });
+    const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const read = vi.mocked(readFileSync);
+    const watcher = new VaultWatcher({
+      root,
+      receipts: new ReceiptLog(),
+      batchMs: 20,
+      onChanges: (changes) => seen.push(...changes),
+      prepareChanges: () => undefined,
+    });
+    let reread = 0;
+    let turn: number | undefined;
+    let latest = "";
+    let close: Promise<void> | undefined;
+    try {
+      await watcher.start();
+      // Only the native delivery schedule is controlled. The files, SHA reads,
+      // watcher timer, held creations and optional closing flush are real.
+      const deliver = native.mock.calls[0]![1];
+      for (const file of files.slice(0, count)) writeFileSync(file, "before");
+      const observed = new Set(files);
+      read.mockImplementation((...args) => {
+        const bytes = Reflect.apply(actual.readFileSync, actual, args) as ReturnType<typeof readFileSync>;
+        const file = String(args[0]);
+        if (file === first) {
+          latest = String(bytes);
+          if (latest === "before") {
+            setImmediate(() => {
+              // The earlier row changed without an event of its own in the
+              // append-only case. Resuming an old prefix would miss the edit.
+              writeFileSync(first, "after");
+              writeFileSync(next, "addition");
+              deliver(
+                null,
+                mode === "追加兼同名更新"
+                  ? [
+                      { type: "create", path: next },
+                      { type: "update", path: first },
+                    ]
+                  : [{ type: "create", path: next }],
+              );
+            });
+          } else if (!reread) {
+            setImmediate(() => {
+              turn = reread;
+              if (mode === "追加后关闭") close = watcher.close({ flush: true });
+            });
+          }
+        }
+        if (latest === "after" && observed.has(file)) reread++;
+        return bytes;
+      });
+      deliver(
+        null,
+        files.slice(0, count).map((file) => ({ type: "create", path: file })),
+      );
+      await waitUntil(() => turn !== undefined);
+      if (mode === "追加后关闭") await close;
+      else await waitUntil(() => seen.length >= names.length);
+      await watcher.close({ flush: true });
+      expect(latest).toBe("after");
+      expect(seen).toEqual(names.map((name) => ({ path: name, change: "created" })));
+      expect(unsubscribe).toHaveBeenCalledOnce();
+      expect(reread).toBe(mode === "追加后关闭" ? names.length + turn! : names.length);
+      if (mode === "追加兼同名更新") expect(turn).toBe(names.length);
+      else expect(turn).toBeLessThanOrEqual(64);
+    } finally {
+      read.mockImplementation(actual.readFileSync);
+      native.mockRestore();
+      await watcher.close({ flush: true });
+    }
+  },
+  30_000,
+);

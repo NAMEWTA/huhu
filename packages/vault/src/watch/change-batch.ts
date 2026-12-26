@@ -85,10 +85,11 @@ export abstract class VaultChangeBatch {
    * proof: the original held-create publication, prepareChanges and its
    * final physical recheck still run. No snapshot, receipt or notification is
    * committed during a yield. Any intervening watcher or receipt mutation
-   * discards this capture and uses the old exact pending path. */
+   * discards this capture. A disjoint append can start over once. */
   protected prepareFreshObservations(
     immediate: boolean,
     polled?: ReadonlyMap<string, FileInfo>,
+    renewable = true,
   ): Promise<void> | undefined {
     if (
       immediate ||
@@ -131,13 +132,11 @@ export abstract class VaultChangeBatch {
     const nativeCreates = this.nativeCreates;
     const subscription = this.subscription;
     const startedAt = Date.now();
-    const current = () =>
-      this.eventRevision === revision &&
+    const sameOwner = () =>
       this.flushedEventRevision === flushedRevision &&
       this.o.receipts.observationRevision === receipts &&
       this.snapshot === snapshot &&
       this.pending === pending &&
-      this.pending.size === paths.length &&
       this.nativeCreates === nativeCreates &&
       this.subscription === subscription &&
       this.mode === "native" &&
@@ -148,6 +147,7 @@ export abstract class VaultChangeBatch {
       !this.closed &&
       !this.heldCreated.length &&
       !this.recentlyDeleted.length;
+    const current = () => this.eventRevision === revision && pending.size === paths.length && sameOwner();
     const fallback = () => {
       // Do not consume pending events during close; closeOnce still owns its
       // original optional final flush. A mode change requires the real poll.
@@ -158,6 +158,16 @@ export abstract class VaultChangeBatch {
       }
       return this.flushChanges(immediate, polled);
     };
+    const invalidated = () => {
+      // Keep the same applying promise and pending order. Full admission
+      // (including one native create per unique path) runs again. Never
+      // reuse a digest, even for a path with no intervening notification.
+      if (renewable && pending.size > paths.length && sameOwner()) {
+        const restarted = this.prepareFreshObservations(immediate, polled, false);
+        if (restarted) return restarted;
+      }
+      return fallback();
+    };
     const run = async (): Promise<void> => {
       // Give flush() the owned applying promise before any observations.
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -166,7 +176,7 @@ export abstract class VaultChangeBatch {
       let bytes = 0;
       const rows = new Map<string, FileInfo>();
       for (const relative of paths) {
-        if (!current()) return fallback();
+        if (!current()) return invalidated();
         // EXACT original current lstat plus ordinary file SHA, once on this
         // observation. An absent, large or unfamiliar entry takes the old lane.
         const remaining = Math.min(FRESH_OBSERVATION_FILE_BYTES, FRESH_OBSERVATION_TOTAL_BYTES - bytes);
@@ -180,7 +190,8 @@ export abstract class VaultChangeBatch {
           started = performance.now();
         }
       }
-      if (!current() || rows.size !== paths.length) return fallback();
+      if (!current()) return invalidated();
+      if (rows.size !== paths.length) return fallback();
       // No yield between the exact fence and the original hold/snapshot
       // commit. This cannot advance any file's publication or index receipt.
       return this.flushChanges(immediate, polled, { rows, startedAt });
