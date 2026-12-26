@@ -1,5 +1,6 @@
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { deviceVaultInstance } from "../../../apps/engine/src/device-vault-instance.js";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { ConnectionStatus, HostKeyPrompt, KnownHostKey } from "../../../plugins/ssh/src/shared/trust.js";
@@ -14,6 +15,14 @@ import {
 } from "../../../plugins/ssh/test/key-auth-fixture.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSetting, sshSidebar } from "./workbench.js";
+
+async function deviceTrust(app: Awaited<ReturnType<typeof openApp>>["app"], vault: string) {
+  const profile = await app.evaluate(({ app }) => app.getPath("userData"));
+  const { id } = JSON.parse(readFileSync(path.join(vault, ".huhu", "vault.json"), "utf8"));
+  const instance = deviceVaultInstance(vault, id);
+  if (!instance) throw new Error("无法确定测试资料库的设备实例");
+  return path.join(profile, "module-credentials", "ssh", instance, "known_hosts");
+}
 
 const moduleView = (page: Page) => page.getByTestId("ssh-module");
 const dialog = (page: Page) => page.getByTestId("hostkey-dialog");
@@ -506,7 +515,7 @@ test("SSH 首次指纹可重新打开，拒绝与仅本次信任均不写记录"
   try {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(960, 600));
     const hostId = await fixtureHost(page, "直连测试主机", server.port, password);
-    const knownFile = path.join(vault, ".huhu", "ssh", "known_hosts");
+    const knownFile = await deviceTrust(app, vault);
     await openSsh(page);
     await connect(page);
     const modal = dialog(page);
@@ -588,7 +597,7 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
   const password = randomUUID();
   const jump = await startFakeSsh({ password });
   let target = await startFakeSsh({ password });
-  const { page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
+  const { app, page, vault, close } = await openApp({}, withPluginChoices({ ssh: true }));
   try {
     const jumpId = await fixtureHost(page, "回环跳板", jump.port, password);
     const targetId = await fixtureHost(page, "回环目标", target.port, password, [jumpId]);
@@ -613,7 +622,8 @@ test("SSH 指纹变化阻断准确跳点，经已知主机核对和移除后重�
     expect(await approveOld(page, first)).toEqual({ applied: false });
     await modal.getByRole("button", { name: "信任并连接", exact: true }).click();
     await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
-    const knownFile = path.join(vault, ".huhu", "ssh", "known_hosts");
+    expect(existsSync(path.join(vault, ".huhu/ssh/known_hosts"))).toBe(false);
+    const knownFile = await deviceTrust(app, vault);
     const comment = "# test known-hosts annotation\r\n";
     const previous = comment + readFileSync(knownFile, "utf8");
     writeFileSync(knownFile, previous);

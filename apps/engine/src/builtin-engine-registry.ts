@@ -29,7 +29,7 @@ import {
   type TaskMcpCredentials,
   type TokenTable,
 } from "@huhu/kernel";
-import { machineId, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
+import { machineId, VaultFiles, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
 import { createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
@@ -498,7 +498,13 @@ export const builtinEngineRegistry = {
                 retainActivity: d.retainLongOperation,
               }
             : undefined,
-          { webPrincipal: d.publicAccess.principal, browserDownload: d.publicAccess.handles },
+          {
+            webPrincipal: d.publicAccess.principal,
+            browserDownload: d.publicAccess.handles,
+            ...(d.moduleCredentialHost && {
+              knownHostsFiles: new VaultFiles(d.moduleCredentialHost.localRoot, undefined, d.vault.files.readOnly),
+            }),
+          },
         );
       },
     }),

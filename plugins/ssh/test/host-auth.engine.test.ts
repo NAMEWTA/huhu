@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { VaultGit } from "../../versioning/src/engine/repo.js";
 import { VaultSync } from "../../versioning/src/engine/sync.js";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { EVENT_PAYLOADS } from "@huhu/contracts";
@@ -677,8 +677,18 @@ engineTest(
     expect(hasMarker(restored.targetDir, secrets)).toBe(false);
     expect(await connect(restored.client, restored.engine, saved.hostId)).toBe("OK");
     await restored.engine.shutdown();
+    const savedTrust = await live.client.call("ssh.knownHosts.list");
+    expect(savedTrust).toContainEqual(expect.objectContaining({ fingerprint: remote.fingerprint }));
     await live.engine.shutdown();
+    expect(existsSync(path.join(live.vaultPath, ".huhu/ssh/known_hosts"))).toBe(false);
+    const copied = path.join(live.root, "copied-vault");
+    cpSync(live.vaultPath, copied, { recursive: true });
+    const clone = await start(copied, live.userData, false, {}, true);
+    expect(await clone.client.call("ssh.knownHosts.list")).toEqual([]);
+    expect(await connect(clone.client, clone.engine, saved.hostId)).toBe("OK");
+    await clone.engine.shutdown();
     const reopened = await start(live.vaultPath, live.userData, false, {}, true);
+    expect(await reopened.client.call("ssh.knownHosts.list")).toEqual(savedTrust);
     expect(await reopened.client.call("ssh.hosts.list")).toContainEqual(
       expect.objectContaining({ id: saved.hostId, revision: saved.revision, keepaliveIntervalSec: 0 }),
     );

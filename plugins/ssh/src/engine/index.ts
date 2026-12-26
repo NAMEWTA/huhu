@@ -96,6 +96,7 @@ export function validateSshPackage(files: HuhuApi["vault"]["files"]) {
 }
 
 export interface SshOptions {
+  knownHostsFiles?: HuhuApi["vault"]["files"];
   webPrincipal?: SshWebPrincipalLookup;
   browserDownload?: {
     issue(download: AuthorizedDownload): string;
@@ -107,7 +108,7 @@ function createRuntime(
   api: HuhuApi,
   credentialHost?: SshCredentialHost,
   execJobs?: { runtimeDir: string; vaultInstance: string; retainActivity?: RetainActivity },
-  { webPrincipal, browserDownload }: SshOptions = {},
+  { webPrincipal, browserDownload, knownHostsFiles }: SshOptions = {},
 ) {
   const requireWebSession = ({ caller, subject, delegatedBy }: CapabilityContext) => {
     if (!caller.startsWith("web:") || !subject || delegatedBy) throw errors.permissionDenied("SSH 工作台 Web 会话");
@@ -117,9 +118,6 @@ function createRuntime(
     return session;
   };
   const root = path.join(api.vault.stateDir, "ssh");
-  const relativeState = path.relative(api.vault.files.root, root);
-  const stateInVault =
-    !path.isAbsolute(relativeState) && relativeState !== ".." && !relativeState.startsWith(`..${path.sep}`);
   const hosts = new HostConfigurations(credentialHost, api.vault.files);
   const directory = new HostDirectory(hosts, api.vault.files);
   const visibleHosts = (context: CapabilityContext) =>
@@ -160,8 +158,11 @@ function createRuntime(
   };
   const manager = new SshManager({
     hosts,
-    knownHostsFile: path.join(root, "known_hosts"),
-    ...(stateInVault && { knownHostsFiles: api.vault.files }),
+    knownHostsFile:
+      credentialHost && knownHostsFiles
+        ? path.join(knownHostsFiles.root, "ssh", credentialHost.localVaultInstanceId, "known_hosts")
+        : undefined,
+    ...(knownHostsFiles && { knownHostsFiles }),
     auditDir: path.join(root, "audit"),
     ...(execJobs && {
       externalAudit: { directory: path.join(execJobs.runtimeDir, "ssh-audit"), vaultInstance: execJobs.vaultInstance },

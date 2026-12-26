@@ -22,7 +22,7 @@ export type ExternalAudit = AuditEntry & { owner: string; routeRevision: string 
 
 export interface SshDeps {
   hosts: { list(): ManagedHost[] | Promise<ManagedHost[]> };
-  knownHostsFile: string;
+  knownHostsFile: string | undefined;
   knownHostsFiles?: HuhuApi["vault"]["files"];
   auditDir: string;
   externalAudit?: { directory: string; vaultInstance: string };

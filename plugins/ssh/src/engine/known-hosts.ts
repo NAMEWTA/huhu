@@ -166,13 +166,17 @@ export class KnownHosts {
   private readonly relative: string | undefined;
 
   constructor(
-    private readonly file: string,
+    private readonly file: string | undefined,
     private readonly files?: HuhuApi["vault"]["files"],
   ) {
-    this.relative = files && path.relative(files.root, file).split(path.sep).join("/");
+    this.relative = file && files && path.relative(files.root, file).split(path.sep).join("/");
   }
 
+  // A host without a persistent device binding only remembers trust for this engine session.
+  private session: Snapshot = { text: "", version: null };
+
   private read(): Snapshot {
+    if (!this.file) return this.session;
     if (this.files && this.relative) {
       const current = this.files.read(this.relative);
       if (!current && this.files.exists(this.relative)) throw errors.invalidInput("已知主机路径应为普通文件");
@@ -189,6 +193,11 @@ export class KnownHosts {
         expectedVersion: version,
         ...(beforeCommit && { beforeCommit }),
       });
+      return;
+    }
+    if (!this.file) {
+      beforeCommit?.();
+      this.session = { text, version: createHash("sha256").update(text).digest("hex").slice(0, 16) };
       return;
     }
     mkdirSync(path.dirname(this.file), { recursive: true });
