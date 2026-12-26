@@ -2,7 +2,6 @@ name: ci
 on:
   push:
   pull_request:
-  workflow_dispatch:
 permissions:
   contents: read
 
@@ -25,6 +24,8 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 330 || 180 }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -32,6 +33,10 @@ jobs:
           cache: pnpm
       - if: runner.os == 'Linux' && matrix.shard == 1
         run: node scripts/check-development-evidence.mjs
+      - if: runner.os == 'Linux' && matrix.shard == 1
+        run: node --test scripts/check-source-size.test.mjs
+      - if: runner.os == 'Linux' && matrix.shard == 1
+        run: pnpm check:source-size
       - run: pnpm install --frozen-lockfile
       - name: 安装官方 HC 测试宿主（Unix）
         if: runner.os != 'Windows'
@@ -53,7 +58,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "HUHU_HOMECLI_HC_BIN=$bin" >> $env:GITHUB_ENV
       - if: matrix.shard == 1
-        run: node --test scripts/e2e-shards.test.mjs
+        run: node --test --test-concurrency=1 scripts/e2e-shards.test.mjs scripts/check-ordinary-e2e-workflow.test.mjs
       - if: matrix.shard == 1
         run: pnpm lint
       - if: runner.os == 'Linux' && matrix.shard == 1
@@ -130,14 +135,14 @@ jobs:
         run: pnpm --filter @huhu/server run package:linux
       - if: runner.os == 'Linux' && matrix.shard == 1
         name: Discover the original unsharded Linux journey identities
-        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --reporter=json'
+        run: dbus-run-session -- bash -c 'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" && printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --reporter=json'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-full-raw.json
       - if: runner.os == 'Linux' && matrix.shard == 1
         run: node scripts/e2e-shards.mjs observe "${{ runner.temp }}/huhu-e2e-plan" full "${{ runner.temp }}/huhu-e2e-full-raw.json"
       - if: runner.os == 'Linux'
         name: Confirm the assigned Linux spec and test identities
-        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=json'
+        run: dbus-run-session -- bash -c 'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" && printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --list --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=json'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/huhu-e2e-discovery-raw.json
       - if: runner.os == 'Linux'
@@ -145,7 +150,7 @@ jobs:
       - if: runner.os == 'Linux'
         id: e2e-linux
         # 凭据走 Secret Service：在独立 D-Bus 会话里解锁一个临时 login 钥匙串，随会话退出。
-        run: dbus-run-session -- bash -c 'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=list,json,github'
+        run: dbus-run-session -- bash -c 'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" && printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec xvfb-run -a pnpm e2e --workers=1 --forbid-only --test-list "$RUNNER_TEMP/huhu-e2e-plan/files.txt" --reporter=list,json,github'
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/journeys.json
       - name: 准备 Windows 旅程所需的固定 Codex
