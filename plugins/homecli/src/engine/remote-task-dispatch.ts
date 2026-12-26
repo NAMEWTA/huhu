@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   errors,
-  ExecutionBindingSchema,
   ExecutionReceiptSchema,
   type ExecutionBinding,
   type ExecutionReceipt,
@@ -18,7 +17,7 @@ import { z } from "zod";
 import { CodexNativeCompletion, CodexNativeThread, nativeTerminalCodes, runArtifact } from "./codex-dispatch.js";
 import type { AgentDispatchResponseSchema, AgentDispatchTargetInfoSchema } from "./dispatch-capabilities.js";
 import {
-  DispatchHost,
+  dispatchKey,
   DispatchLookup,
   LaunchOptions,
   ProviderAcceptance,
@@ -31,44 +30,10 @@ import { NativeStopStatus, stopFingerprint, type NativeStop } from "./native-sto
 import { remoteCodexCall, remoteCodexProfile, validRemoteSignature } from "./remote-native-transport.js";
 import type { SpaceStore } from "./spaces.js";
 import { selectTargetMachine, TargetMachine } from "./target-machine.js";
+import { type Entry, type Worker, modelOptions, saved } from "./remote-dispatch-record.js";
 
 type Response = z.infer<typeof AgentDispatchResponseSchema>;
 type TargetInfo = z.infer<typeof AgentDispatchTargetInfoSchema>;
-const modelOptions = z.object({
-  model: z
-    .string()
-    .regex(/^[A-Za-z0-9._-]{1,128}$/u)
-    .optional(),
-  effort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "ultra"]).optional(),
-  fast: z.boolean().optional(),
-});
-const workerSchema = z.object({
-  id: z.string(),
-  host: DispatchHost,
-  root: z.string(),
-  spaceId: z.string(),
-  spaceRevision: z.int(),
-  namespace: z.string(),
-  secret: z.string(),
-  configurationId: z.string(),
-  options: modelOptions,
-});
-const entrySchema = z.object({
-  worker: workerSchema,
-  key: DispatchLookup,
-  requestHash: z.string(),
-  inputSha256: z.string(),
-  acceptedAt: z.iso.datetime(),
-  execution: ExecutionBindingSchema.nullable(),
-  sending: z.boolean(),
-  finalDelivered: z.boolean(),
-  admissionBlocker: z.string().optional(),
-  stopId: z.string().optional(),
-  resultMode: z.literal("allow_no_update").optional(),
-});
-type Worker = z.infer<typeof workerSchema>;
-type Entry = z.infer<typeof entrySchema>;
-const saved = z.array(entrySchema);
 const artifacts = z.array(z.object({ name: z.string(), envelope: z.object({ data: z.unknown(), mac: z.unknown() }) }));
 const remoteAnswer = z.object({ authenticated: z.literal(true), nonce: z.string(), response: z.string().nullable() });
 const codedReply = z.object({ status: z.unknown(), mac: z.string() });
@@ -82,15 +47,6 @@ const inner = (execution: ExecutionBinding): ExecutionBinding => ({
   ...execution,
   sessionBinding: { ...execution.sessionBinding, coreAddress: execution.sessionBinding.coreAddress.split("/").at(-1)! },
 });
-const scope = ({ vaultId, machineId, taskId, runId, attempt, dispatchId }: DispatchLookup) => ({
-  vaultId,
-  machineId,
-  taskId,
-  runId,
-  attempt,
-  dispatchId,
-});
-
 export class RemoteTaskDispatch {
   private readonly file: string;
   private readonly active = new Map<string, Promise<Response>>();
@@ -416,7 +372,7 @@ export class RemoteTaskDispatch {
           throw errors.permissionDenied("原远端 worker 与工作区不匹配");
         const next: Entry = {
           worker,
-          key: scope(input),
+          key: dispatchKey(input),
           requestHash: hash,
           inputSha256: createHash("sha256").update(input.input).digest("hex"),
           execution: null,
@@ -561,7 +517,7 @@ export class RemoteTaskDispatch {
     const signal = AbortSignal.any([request, this.deps.signal]);
     signal.throwIfAborted();
     const entry = this.records().find(({ key }) => key.dispatchId === input.dispatchId);
-    if (entry && !same(scope(input), entry.key)) throw errors.idempotencyMismatch();
+    if (entry && !same(dispatchKey(input), entry.key)) throw errors.idempotencyMismatch();
     if (entry?.admissionBlocker) return this.blocked(entry);
     const current = entry && (await this.observed(entry, signal).catch(() => undefined));
     return current

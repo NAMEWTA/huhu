@@ -1049,6 +1049,7 @@ test("A20 会话职责模块全部在 950 行以内且根入口保留", () => {
     "session-record.ts",
     "session-store.ts",
     "session-launcher.ts",
+    "session-launch-preparation.ts",
     "session-annotations.ts",
     "session-terminal-io.ts",
   ]) {

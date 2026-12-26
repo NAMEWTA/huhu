@@ -84,6 +84,22 @@ export const DispatchInput = DispatchLookup.extend({
   mcpAuthorization: TaskMcpAuthorizationSchema.optional(),
 });
 export type DispatchLookup = z.infer<typeof DispatchLookup>;
+export const dispatchKey = ({
+  vaultId,
+  machineId,
+  taskId,
+  runId,
+  attempt,
+  dispatchId,
+}: DispatchLookup): DispatchLookup => ({
+  vaultId,
+  machineId,
+  taskId,
+  runId,
+  attempt,
+  dispatchId,
+});
+
 export type DispatchInput = z.infer<typeof DispatchInput>;
 export const ResumePrepareInput = DispatchInput.omit({ input: true }).extend({ inputSha256: Fingerprint });
 export type ResumePrepareInput = z.infer<typeof ResumePrepareInput>;

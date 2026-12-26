@@ -14,7 +14,7 @@ import {
   type AgentBranch,
   type WorkbenchAgent,
 } from "../shared/workbench-agents.js";
-import { machineStateLabel } from "./HcMachinesDialog.js";
+import { machineStateLabel } from "./machine-state-label.js";
 import { SpaceActionsMenu, SpaceMark, type SpaceActions } from "./SpaceActionsMenu.js";
 import { useProjectWorktrees, worktreeForDirectory, worktreeLabel } from "./WorkspaceWorktrees.js";
 import { sessionOriginLabel, usePolling } from "./WorkbenchAgentTree.js";
