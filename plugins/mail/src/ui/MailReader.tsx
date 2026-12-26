@@ -1,14 +1,14 @@
 import { DialogPresence, CopyFeedbackButton, useTextCopy, Banner, Dialog } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import { CapabilityError, host, useEngine, useEngineEvents } from "@huhu/workbench";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMailReadsActive, useMailReadRevision } from "./mail-observation.js";
 import type { ReplySeed } from "../engine/prepare-reply.js";
 import type { ForwardSeed, NewTopicSeed } from "../engine/prepare-forward.js";
 import { MailAiAssistant } from "./MailAiAssistant.js";
 import { mailSize } from "./MailPresentation.js";
 import { prepareMailHtml } from "./mail-html.js";
-import { PlainBody, useMailLink, readStatus, type ReadState } from "./MailReaderContent.js";
+import { MailBodyViewport, PlainBody, useMailLink, readStatus, type ReadState } from "./MailReaderContent.js";
 
 export type MessageSummary = {
   accountId: string;
@@ -91,8 +91,6 @@ function MailReaderBody({
   const [loadingSource, setLoadingSource] = useState(false);
   const [showSource, setShowSource] = useState(false);
   const [plain, setPlain] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const [overflowing, setOverflowing] = useState(false);
   const [readResult, setReadResult] = useState<ReadState | null>(null);
   const [marking, setMarking] = useState(false);
   const [localUnread, setLocalUnread] = useState(false);
@@ -112,13 +110,11 @@ function MailReaderBody({
   const activeWrite = useRef<AbortController | null>(null);
   const reader = useRef<HTMLElement>(null);
   const readingArea = useRef<HTMLDivElement>(null);
-  const bodyContent = useRef<HTMLDivElement>(null);
   const sourceRequest = useRef<AbortController | null>(null);
   const sourceInterrupted = useRef(false);
   const imageRequest = useRef<AbortController | null>(null);
   const revoke = useRef(onRevoked);
   revoke.current = onRevoked;
-  const contentId = useId();
 
   useEngineEvents((event) => {
     if (
@@ -254,18 +250,6 @@ function MailReaderBody({
       document.removeEventListener("visibilitychange", tryMark);
     };
   }, [body, markRead, message.readState, readOnly, readsActive]);
-
-  useEffect(() => {
-    const viewport = readingArea.current;
-    const content = bodyContent.current;
-    if (!viewport || !content || expanded) return;
-    const measure = () => setOverflowing(viewport.scrollHeight > viewport.clientHeight);
-    const observer = new ResizeObserver(measure);
-    observer.observe(viewport);
-    observer.observe(content);
-    measure();
-    return () => observer.disconnect();
-  }, [body, expanded]);
 
   async function downloadSource() {
     if (downloadRequest.current || readOnly) return;
@@ -570,27 +554,15 @@ function MailReaderBody({
               ) : null}
             </div>
           )}
-          <div id={contentId} ref={readingArea} className="hu-mail-body-viewport" data-expanded={expanded}>
-            <div ref={bodyContent} className="hu-mail-body-content" aria-label="正文" role="region">
-              {prepared && !plain ? (
-                prepared.content
-              ) : currentText ? (
-                <PlainBody text={currentText} />
-              ) : (
-                <p>没有可显示的正文。</p>
-              )}
-            </div>
-          </div>
-          {overflowing && (
-            <Button
-              variant="ghost"
-              aria-controls={contentId}
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {expanded ? "收起正文" : "展开全文"}
-            </Button>
-          )}
+          <MailBodyViewport readingArea={readingArea}>
+            {prepared && !plain ? (
+              prepared.content
+            ) : currentText ? (
+              <PlainBody text={currentText} />
+            ) : (
+              <p>没有可显示的正文。</p>
+            )}
+          </MailBodyViewport>
           {linkFeedback && <p role="status">{linkFeedback}</p>}
           {!!body.attachments.length && (
             <ul aria-label="邮件附件">
