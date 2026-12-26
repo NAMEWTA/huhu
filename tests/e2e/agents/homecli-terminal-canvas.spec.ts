@@ -31,12 +31,14 @@ async function center(item: Locator) {
 test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {
-    const { tabs, read } = await createTabs(page);
+    const { strip, tabs, read } = await createTabs(page);
     const before = await read();
     const pane = page.getByTestId("workspace-pane");
     const begin = async () => {
       await tabs.first().click();
-      const source = await center(pane.locator(".homecli-pane-drag-handle"));
+      const handle = strip.getByTestId("workspace-pane-drag");
+      await expect(handle).toHaveAccessibleName("移动分栏");
+      const source = await center(handle);
       await page.mouse.move(source.x, source.y);
       await page.mouse.down();
       const destinationTab = await center(tabs.last());
@@ -60,6 +62,62 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
       before.layout.tabs[0]?.pane,
     ]);
     await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+  } finally {
+    await close();
+  }
+});
+
+test("单分栏在窄触屏下可从更多操作选择全部方向，取消不改会话与布局", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
+  try {
+    const { strip, read } = await createTabs(page, 1);
+    const before = await read();
+    const terminal = page.getByTestId("workspace-pane").getByTestId("terminal-view");
+    const initial = await terminal.elementHandle();
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+      await page.setViewportSize({ width: 390, height: 844 });
+      const menu = strip.getByRole("button", { name: "分栏更多操作", exact: true });
+      const handle = strip.getByTestId("workspace-pane-drag");
+      await expect(strip.getByTestId("workspace-split-right")).toBeHidden();
+      for (const target of [handle, menu]) {
+        await expect(target).toBeVisible();
+        await expect
+          .poll(() =>
+            target.evaluate((node) => {
+              const r = node.getBoundingClientRect();
+              return (
+                matchMedia("(pointer: coarse)").matches &&
+                r.width >= 44 &&
+                r.height >= 44 &&
+                [r.left + 1, r.right - 1].every((x) =>
+                  [r.top + 1, r.bottom - 1].every((y) => node.contains(document.elementFromPoint(x, y))),
+                )
+              );
+            }),
+          )
+          .toBe(true);
+      }
+      for (const [direction, label] of Object.entries({
+        left: "向左分栏",
+        right: "向右分栏",
+        up: "向上分栏",
+        down: "向下分栏",
+      })) {
+        await menu.click();
+        await page.getByRole("menuitem", { name: label, exact: true }).press("Enter");
+        const dialog = page.getByRole("dialog", { name: "新建会话", exact: true });
+        await expect(dialog.locator('select[name="position"]')).toHaveValue(direction);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
+        await expect(menu).toBeFocused();
+      }
+      expect(await read()).toEqual(before);
+      expect(await terminal.evaluate((node, original) => node === original, initial)).toBe(true);
+    } finally {
+      await cdp.detach();
+    }
   } finally {
     await close();
   }
@@ -141,7 +199,7 @@ test("hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载
   try {
     const { read } = await createTabs(page, 1);
     const panes = page.getByTestId("workspace-pane");
-    await panes.getByTestId("workspace-split-right").click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByTestId("workspace-split-right").click();
     await page.getByTestId("launch-shell").click();
     await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
     await expect(panes).toHaveCount(2);

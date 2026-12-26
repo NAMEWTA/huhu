@@ -200,7 +200,7 @@ test("UI09 Web HomeCLI 嵌套分屏切换指针后可触摸与键盘调节，原
     await start(page.getByRole("button", { name: "新建会话", exact: true }), 1);
     const terminal = panes.first().getByTestId("terminal-view");
     const original = await terminal.elementHandle();
-    await start(panes.first().getByTestId("workspace-split-right"), 2);
+    await start(page.getByTestId("homecli-workspace-tabstrip").getByTestId("workspace-split-right"), 2);
     await start(panes.last().getByTestId("workspace-split-down"), 3);
     const column = page.getByRole("separator", { name: "左右分栏宽度" });
     const row = page.getByRole("separator", { name: "上下分栏高度" });

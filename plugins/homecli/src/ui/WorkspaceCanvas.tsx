@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
-import { AgentIcon } from "./AgentIcon.js";
+import { paneDragThreshold, WorkspacePaneHeader } from "./WorkspacePaneHeader.js";
 import { t } from "./i18n.js";
 import { ScopedTerminal, type TerminalWorkspace } from "./ScopedTerminal.js";
 import type { Worktree } from "../engine/project-worktrees.js";
@@ -457,42 +457,28 @@ export function WorkspaceCanvas({
         ? "停止任务运行并关闭"
         : "终止并关闭") + name;
     const header = (
-      <header
-        className={compact ? "homecli-inline-actions" : "homecli-workspace-pane-header homecli-panel-heading"}
-        onPointerDown={(event) => {
-          if (
-            compact ||
-            !editable ||
-            !event.isPrimary ||
-            event.button !== 0 ||
-            !host.current ||
-            (event.target as HTMLElement).closest("button")
-          )
-            return;
-          moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active: false };
+      <WorkspacePaneHeader
+        compact={compact}
+        editable={editable}
+        name={name}
+        session={session}
+        status={paneStatus}
+        moveLabel={isSource ? "取消移动" : retained ? "交换分栏" : "移动分栏"}
+        onMove={() => (isSource ? onMoveCancel() : retained ? onMoveDrop(leaf.id, "center") : onMoveStart(leaf))}
+        grab={(event, active) => {
+          if (!editable || !host.current || moving.current) return;
           host.current.setPointerCapture(event.pointerId);
+          moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active };
+          if (active) onMoveStart(leaf);
         }}
       >
-        {!compact && (
-          <>
-            <div className="homecli-pane-drag-handle">
-              <AgentIcon id={session?.provider ?? "shell"} name={name} size={14} />
-              <strong title={name}>{name}</strong>
-              {paneStatus}
-            </div>
-            {session?.terminalId && (
-              <code className="homecli-pane-address" title={session.terminalId}>
-                {session.terminalId}
-              </code>
-            )}{" "}
-          </>
-        )}
         {leaf.sessionId ? (
           <>
             <IconButton
               icon={Columns2}
               label={retained ? "向右移动" : "向右分栏"}
               controlSize="micro"
+              rowAction="always"
               data-testid="workspace-split-right"
               disabled={!editable || isSource || (!retained && !launchable)}
               onClick={(event) => onRequest(event.currentTarget, leaf.id, "right")}
@@ -501,6 +487,7 @@ export function WorkspaceCanvas({
               icon={Rows2}
               label={retained ? "向下移动" : "向下分栏"}
               controlSize="micro"
+              rowAction="always"
               data-testid="workspace-split-down"
               disabled={!editable || isSource || (!retained && !launchable)}
               onClick={(event) => onRequest(event.currentTarget, leaf.id, "down")}
@@ -529,12 +516,13 @@ export function WorkspaceCanvas({
           <ActionMenuButton
             label="分栏更多操作"
             testId="workspace-pane-menu"
+            rowAction="always"
             controlSize="micro"
             icon={Ellipsis}
             entries={[
               { id: "close", label: closeLabel, disabled: !editable, run: (trigger) => onClose(leaf.id, trigger) },
               ...directions
-                .filter(({ id }) => retained || id === "left" || id === "up")
+                .filter(({ id }) => compact || retained || id === "left" || id === "up")
                 .map(({ id, label, icon }) => ({
                   id: `split-${id}`,
                   label: retained ? label.replace("分栏", "移动") : label,
@@ -542,11 +530,7 @@ export function WorkspaceCanvas({
                   ...(id === "left" || id === "up" ? { testId: `workspace-split-${id}` } : {}),
                   disabled: !editable || isSource || (!retained && !launchable),
                   resolveNextFocus: () => null,
-                  run: () => {
-                    const pane = host.current?.querySelector<HTMLElement>(`[data-pane-id="${CSS.escape(leaf.id)}"]`);
-                    const anchor = pane?.querySelector<HTMLButtonElement>('[data-testid="workspace-split-right"]');
-                    if (anchor) onRequest(anchor, leaf.id, id);
-                  },
+                  run: (trigger: HTMLButtonElement) => onRequest(trigger, leaf.id, id),
                 })),
               {
                 id: "move",
@@ -624,7 +608,7 @@ export function WorkspaceCanvas({
             onClick={(event) => onClose(leaf.id, event.currentTarget)}
           />
         )}
-      </header>
+      </WorkspacePaneHeader>
     );
     if (compact) actions = header;
     return (
@@ -731,7 +715,7 @@ export function WorkspaceCanvas({
         const gesture = moving.current;
         if (!gesture || gesture.pointer !== event.pointerId) return;
         if (!gesture.active) {
-          if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return;
+          if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < paneDragThreshold) return;
           gesture.active = true;
           onMoveStart(gesture.leaf);
         }

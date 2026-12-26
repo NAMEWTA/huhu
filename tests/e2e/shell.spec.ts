@@ -3121,7 +3121,7 @@ test("homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留�
     const first = page.locator(`[data-pane-id="${firstId}"]`);
     await expect(first.getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 15_000 });
     const attached = await first.getByTestId("terminal-view").elementHandle();
-    await start(first.getByTestId("workspace-split-right"), 2);
+    await start(page.getByTestId("homecli-workspace-tabstrip").getByTestId("workspace-split-right"), 2);
     const secondId = (await panes.nth(1).getAttribute("data-pane-id"))!;
     const second = page.locator(`[data-pane-id="${secondId}"]`);
     const primaryDivider = page.getByRole("separator", { name: "左右分栏宽度" }).first();
@@ -3254,7 +3254,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await expect(panes.first().getByTestId("terminal-view")).toHaveAttribute("data-state", "open", { timeout: 20_000 });
     const sourceId = (await panes.first().getAttribute("data-pane-id"))!;
     const source = page.locator(`[data-pane-id="${sourceId}"]`);
-    await shell(source.getByTestId("workspace-split-right"));
+    await shell(page.getByTestId("homecli-workspace-tabstrip").getByTestId("workspace-split-right"));
     await expect(panes).toHaveCount(2);
     await shell(page.getByRole("button", { name: "新建会话", exact: true }));
     await expect(tabs).toHaveCount(2);
@@ -3269,7 +3269,7 @@ test("homecli 跨标签移动分栏与重排标签保留实际终端", async () 
     await other.click();
     await expect(source).toBeHidden();
     const targetId = await panes.first().getAttribute("data-pane-id");
-    await panes.first().getByRole("button", { name: "分栏更多操作" }).click();
+    await page.getByTestId("homecli-workspace-tabstrip").getByRole("button", { name: "分栏更多操作" }).click();
     const moveLeft = page
       .getByRole("menu", { name: "分栏更多操作" })
       .getByRole("menuitem", { name: "向左移动", exact: true });

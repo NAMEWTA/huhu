@@ -208,7 +208,14 @@ test("单窗格操作移入标签栏，分屏关闭仅触发一次且不拖动",
     );
   await render(original);
   expect(leaf().querySelector("header")).toBeNull();
-  expect(outer.querySelector('[data-testid="workspace-split-right"]')).not.toBeNull();
+  const controls = outer.querySelector("[data-actions]")!;
+  expect(controls.querySelector('[data-testid="workspace-split-right"]')).not.toBeNull();
+  const handle = controls.querySelector<HTMLButtonElement>('[data-testid="workspace-pane-drag"]')!;
+  expect(handle.getAttribute("aria-label")).toBe("移动分栏");
+  await act(() => handle.click());
+  expect(onMoveStart).toHaveBeenCalledOnce();
+  expect(onMoveStart).toHaveBeenCalledWith(original);
+  onMoveStart.mockClear();
   await render(split("columns"));
   const close = leaf().querySelector<HTMLButtonElement>('[aria-label="终止并关闭原终端"]')!;
   await act(() => {
