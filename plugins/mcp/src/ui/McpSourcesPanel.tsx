@@ -170,7 +170,7 @@ export function McpSourcesPanel({
   useEffect(() => {
     if (!login || (loginState && loginState !== "waiting" && loginState !== "exchanging")) return;
     const timer = setInterval(() => {
-      void refetchLogin();
+      void refetchLogin({ cancelRefetch: false });
     }, 1000);
     return () => clearInterval(timer);
   }, [login, loginState, refetchLogin]);
