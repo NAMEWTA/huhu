@@ -32,17 +32,29 @@ function graphInfo(file: string) {
   const memory = chunks("KnowledgeMemory"),
     wiki = chunks("KnowledgeWiki"),
     inspector = chunks("NoteInspector"),
+    archive = chunks("NotesArchivePane"),
+    remember = chunks("RememberMemory"),
+    jobs = chunks("KnowledgeJobs"),
+    index = chunks("VaultTextIndex"),
     restore = chunks("KnowledgeRestoreNotice");
   const cssFor = (roots: string[]) => {
     const visited = new Set<string>();
     for (const root of roots) visit(root, false, visited);
     return new Set([...visited].flatMap((key) => graph[key]?.assets ?? []).filter((f) => f.endsWith(".css")));
   };
-  return { entry, eager, reachable, memory, wiki, inspector, restore, cssFor };
+  return { entry, eager, reachable, memory, wiki, inspector, archive, remember, jobs, index, restore, cssFor };
 }
 function admit(info: ReturnType<typeof graphInfo>, host: string) {
   expect(info.entry.length, host + " Notes owner").toBeGreaterThan(0);
-  for (const [owner, list] of Object.entries({ memory: info.memory, wiki: info.wiki, inspector: info.inspector })) {
+  for (const [owner, list] of Object.entries({
+    memory: info.memory,
+    wiki: info.wiki,
+    inspector: info.inspector,
+    archive: info.archive,
+    remember: info.remember,
+    jobs: info.jobs,
+    index: info.index,
+  })) {
     expect(list.length, host + " " + owner + " is shipped").toBeGreaterThan(0);
     for (const f of list) {
       expect(info.reachable.has(f), host + " reachable " + f).toBe(true);
@@ -70,10 +82,13 @@ function emittedPanelSkin(root: string, host: "desktop" | "web") {
     expect(createHash("sha256").update(bytes).digest("hex")).toBe(meta.sha256);
     return { name, bytes: meta.size, sha256: meta.sha256 };
   };
-  const core = locate([".notes-document-toolbar", ".notes-archive-view[data-detail-focus]"]);
+  const core = locate([".notes-document-toolbar"]);
+  const archive = locate([".notes-archive-view[data-detail-focus]"]);
   const panels = locate([".notes-kn-wiki-layout", ".notes-kn-source-memories", ".notes-kn-timeline-range"]);
   expect(panels.name, host + " feature cannot ride the ordinary skin").not.toBe(core.name);
-  return { ...panels, core };
+  expect(archive.name, host + " archive has its own stylesheet").not.toBe(core.name);
+  expect(archive.name, host + " archive is not a knowledge panel").not.toBe(panels.name);
+  return { ...panels, core, archive };
 }
 function observePanelSkin(page: Page, site: string, name: string) {
   const origin = new URL(site);
@@ -155,7 +170,15 @@ async function exercise(
   const content = root.getByTestId("markdown-editor").locator('.ProseMirror[contenteditable="true"]');
   await expect(content).toContainText("实时正文", { timeout: 40000 });
   await expect(root).toHaveAttribute("data-knowledge-view", "files");
-  for (const f of [...owners.memory, ...owners.wiki, ...owners.inspector])
+  for (const f of [
+    ...owners.memory,
+    ...owners.wiki,
+    ...owners.inspector,
+    ...owners.archive,
+    ...owners.remember,
+    ...owners.jobs,
+    ...owners.index,
+  ])
     expect(seen.has(f), label + " plain fetched " + f).toBe(false);
   expect(skin.attempts(), label + " plain file requested the panel skin").toBe(0);
   const menu = root.getByRole("tablist", { name: "知识库视图" });
@@ -293,14 +316,26 @@ test("A14 three builds retain actual ordinary Notes + restore, and route memory/
     const layer = emittedPanelSkin(path.resolve(artifact!, projection), host === "desktop" ? "desktop" : "web");
     expect(info.cssFor(info.entry).has(layer.core.name), host + " genuine ordinary Notes skin").toBe(true);
     expect(info.cssFor(info.entry).has(layer.name), host + " ordinary file fetched panel layer").toBe(false);
-    for (const route of [info.wiki, info.memory, info.inspector])
+    expect(info.cssFor(info.entry).has(layer.archive.name), host + " ordinary file fetched archive layer").toBe(false);
+    expect(info.cssFor(info.archive).has(layer.archive.name), host + " first archive includes its skin").toBe(true);
+    for (const route of [info.wiki, info.memory, info.inspector, info.remember])
       expect(info.cssFor(route).has(layer.name), host + " earlier than first reveal").toBe(true);
     const manifest = (
       JSON.parse(readFileSync(path.resolve(artifact!, projection, "renderer-assets.json"), "utf8")) as {
         files: Record<string, unknown>;
       }
     ).files;
-    for (const asset of [...info.entry, ...info.wiki, ...info.memory, ...info.inspector, ...info.restore])
+    for (const asset of [
+      ...info.entry,
+      ...info.wiki,
+      ...info.memory,
+      ...info.inspector,
+      ...info.archive,
+      ...info.remember,
+      ...info.jobs,
+      ...info.index,
+      ...info.restore,
+    ])
       expect(Object.hasOwn(manifest, asset), host + " missing " + asset).toBe(true);
   }
 });
