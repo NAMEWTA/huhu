@@ -15,7 +15,7 @@
   "origin": "c33471e01bdcbe307ce84d62d1ce1b27adc70122",
   "originTree": "2649068a3a4ae89bde1f60d69d74b245bffbf39f",
   "chiefSHA256": "08ff3e7903d039336aa512a50b3484ccd579244654b59176548d5ddd9a143357",
-  "branch": "qa/workbench-delivery-five-owners-css-projection-r2-20261226",
+  "branch": "qa/workbench-delivery-five-owners-ordinary-20261226",
   "merges": [
     {
       "kind": "Tasks panels",
@@ -496,14 +496,6 @@
       "sha256": "ae238b8f3c098d434b788967b120fea2360a7292b8c947027b7d0bc2797f4204",
       "bytes": 8454,
       "LF": 175
-    },
-    "vitest.workspace.ts": {
-      "blob": "d8fabb382a939a9625f45da8f952070bfeade20d",
-      "sha256": "952499a4c270a2084c11ec1b538ef17b7399ac47b9693d998bd9639d4f78461a"
-    },
-    "plugins/mail/package.json": {
-      "blob": "a00a025083114f910ac63a7e49d451f28945e779",
-      "sha256": "996153add080af4154dd82656a58b7038de996349a94d8a0aa9f8d2687808690"
     }
   },
   "runner": "ubuntu-22.04",
@@ -7370,7 +7362,7 @@
     }
   ],
   "projectionProof": {
-    "file": "plugins/mail/test/owner-css-proof-567-r2.test.ts",
+    "file": "temp/owner-css-proof/test/mail-css-projection.test.ts",
     "artifactPath": ".github/scripts/five-owner-mail-css-projection.test.ts",
     "title": "CSS-only real HTML and deferred feature entry, preserving original appearance style-slot obligations",
     "sha256": "40b36aebec5c80e06f3f94522d203a38eec2ec5db77c7b893db8409b78d0cff7",
@@ -7429,7 +7421,7 @@
   "qaFiles": {
     ".github/scripts/five-owner-compare-css-projections.mjs": "3b8f1785349d404ce3c8c2ca09836a6465c367bc96eac93e81332dc06e65d4bd",
     ".github/scripts/five-owner-compare-mail-source.mjs": "15ac0e70ae0db7a3a07c2b1eaf2fabbb7abd486b9abced49a8dcd23525414df0",
-    ".github/scripts/five-owner-guard-controls.py": "5d3e1eb3c6fb7bea77072edc98f5597181316116d956df8e931cd13317426b20",
+    ".github/scripts/five-owner-guard-controls.py": "9c6ad008d709dbf7832686ba8e3b43a076ebfcb95105cf390903b9d3f67e9709",
     ".github/scripts/five-owner-mail-css-projection.test.ts": "40b36aebec5c80e06f3f94522d203a38eec2ec5db77c7b893db8409b78d0cff7",
     ".github/scripts/five-owner-old-scale-driver-fragment.txt": "d32a27fac7faa95a16fec2fc68e0a7085d6a448541e779e11b8d9cc5d295ac0f",
     ".github/scripts/five-owner-original-mail.css": "bbeaea7b7ec1eac2eb4333747b45f099b95b243952932d6aa4c7a42a790bc5c1",
@@ -7456,7 +7448,7 @@
   ],
   "projectionCohort": {
     "key": "mail-css-projection",
-    "file": "plugins/mail/test/owner-css-proof-567-r2.test.ts",
+    "file": "temp/owner-css-proof/test/mail-css-projection.test.ts",
     "hash": "40b36aebec5c80e06f3f94522d203a38eec2ec5db77c7b893db8409b78d0cff7",
     "count": 1,
     "mode": "full",
@@ -7856,8 +7848,8 @@
       ]
     }
   ],
-  "guardExpectedPositive": 16,
-  "guardExpectedNegative": 145,
+  "guardExpectedPositive": 73,
+  "guardExpectedNegative": 365,
   "testDelta": [],
   "productDelta": [
     "packages/vault/src/index/index-file-source.ts",
@@ -7901,33 +7893,5 @@
     "tests/perf/scale-baseline-run.mjs",
     "tests/perf/scale-baseline.test.ts",
     "tests/perf/scale-baseline.ts"
-  ],
-  "projectionRepair": {
-    "priorRun": "51825717318",
-    "priorArtifact": 17864528504,
-    "priorCandidate": "8a2d737759cb0d98c8e7aa4d7c983c26d6daf0a7",
-    "fixture": "plugins/mail/test/owner-css-proof-567-r2.test.ts",
-    "project": "plugins/mail",
-    "sourceTestHash": "40b36aebec5c80e06f3f94522d203a38eec2ec5db77c7b893db8409b78d0cff7",
-    "stageNames": [
-      "check-reporter",
-      "check-controller",
-      "check-special",
-      "guard-controls",
-      "controls",
-      "create-product",
-      "pnpm-version",
-      "pnpm-store",
-      "frozen-install",
-      "vitest-version",
-      "switch-old",
-      "old-mail-css-projection",
-      "switch-new",
-      "css-comparator-controls",
-      "new-mail-css-projection",
-      "mail-emitted-cascade"
-    ],
-    "ordinaryCohortsNotRepeated": true,
-    "priorArtifactSHA256": "a07528fe67b67cba08cfa4c872ecdb6b61cf014d21c5030e9e9b101f5f1a7a4b"
-  }
+  ]
 }

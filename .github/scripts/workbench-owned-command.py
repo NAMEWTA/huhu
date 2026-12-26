@@ -41,10 +41,10 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-FOUR_REF='refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226'
+FOUR_REF='refs/heads/qa/workbench-delivery-five-owners-ordinary-20261226'
 FOUR_OLD='0a57a4c58a8bb117644a2627048a5ad5709ff24d'
 FOUR_NEW='b1fc440b09eb7c0413239cd607887f9af6c937c8'
-FOUR_SCOPE='9e8dc0ded99b44ddd4f02f1249a086e9b5ebdc5c5d35f148211e9ed726c1e1e7'
+FOUR_SCOPE='6a9fa419c21549464a1edd69ffdf1713f46a599c2e66672311c8a2aec3d7ccfc'
 
 def command_allowed(argv, env, cwd):
     """Validate exactly the controller's one owned stage, before any child can start."""
@@ -85,8 +85,6 @@ def command_allowed(argv, env, cwd):
         scope=json.loads(scope_path.read_bytes())
         if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
             return False
-        if stage not in scope["projectionRepair"]["stageNames"]:
-            return False
         if any(env.get(k)!=str(scratch) for k in ("TMPDIR","TMP","TEMP")):
             return False
         store = "--store-dir=" + str(store_base)
@@ -121,12 +119,6 @@ def command_allowed(argv, env, cwd):
             if cohort["key"]==scope["projectionCohort"]["key"]:
                 projection=scratch/("mail-css-old" if case_sha==old else "mail-css-new")
                 if env.get("HUHU_CSS_OWNER_PROOF_FAMILY")!="mail" or env.get("HUHU_CSS_OWNER_PROOF_DIR")!=str(projection) or not projection.is_dir() or projection.is_symlink() or projection.resolve()!=projection:return False
-                fixture=product/cohort["file"]
-                if cohort["file"]!=scope["projectionRepair"]["fixture"] or fixture.parent.resolve()!=fixture.parent or fixture.is_symlink():
-                    return False
-                st=fixture.lstat()
-                if not fixture.is_file() or st.st_nlink!=1 or st.st_uid!=os.geteuid() or (st.st_mode&0o777)!=0o600:
-                    return False
             elif any(k in env for k in ("HUHU_CSS_OWNER_PROOF_FAMILY","HUHU_CSS_OWNER_PROOF_DIR")):return False
             output = owned / (stage + ".json")
             receipt = owned / (stage + "-vitest-receipt.json")
@@ -174,7 +166,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-five-owners-ordinary-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv=sys.argv[1:]

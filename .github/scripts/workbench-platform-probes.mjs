@@ -8,11 +8,11 @@ import { platformResources, reason as resourceReason, samplePlatformResources } 
 import { bound, cohorts, summarizeUnit, qualityDiagnostics, verifyControlTapText, verifyOldCssTap } from "./workbench-scoped-ordinary-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226";
+const ref = "refs/heads/qa/workbench-delivery-five-owners-ordinary-20261226";
 const old = "0a57a4c58a8bb117644a2627048a5ad5709ff24d";
 const b = "b1fc440b09eb7c0413239cd607887f9af6c937c8";
 const origin = "c33471e01bdcbe307ce84d62d1ce1b27adc70122";
-const scopeHash = "9e8dc0ded99b44ddd4f02f1249a086e9b5ebdc5c5d35f148211e9ed726c1e1e7";
+const scopeHash = "6a9fa419c21549464a1edd69ffdf1713f46a599c2e66672311c8a2aec3d7ccfc";
 const verifiedNames = new Set(bound.qualityCommands.map(q=>q.name));
 const approved = [
   ".github/scripts/five-owner-compare-css-projections.mjs",
@@ -48,8 +48,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "only old/new Mail emitted CSS projection registration repair, original cascade comparator; no repeated ordinary/quality/native/final acceptance",
-  projectionRepairOnly:true, priorOrdinaryEvidence:bound.projectionRepair,
+  purpose: "five owners ordinary exact new scopes + only targeted old CSS/scale controls; not native or final acceptance",
   origin, old, b, scopeHash, productTree:bound.productTree, oldTree:bound.oldTree, partitions:bound.partitions, expectedCounts:bound.expectedCounts,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
@@ -109,13 +108,6 @@ function validate() {
     bound.phaseOne.length!==5||bound.controlTitles.length!==12||bound.nodeCohorts.length!==2||bound.witnesses.length||
     bound.controlFile.file!==".github/scripts/workbench-four-owners-controls.test.mjs"||digest(fs.readFileSync(path.join(qa,bound.controlFile.file)))!==bound.controlFile.sha256)
     throw fail("unverified exact five-owner manifest");
-  if(bound.projectionRepair.fixture!==bound.projectionProof.file||bound.projectionCohort.file!==bound.projectionProof.file||
-     bound.projectionRepair.project!=="plugins/mail"||bound.projectionRepair.sourceTestHash!==bound.projectionProof.sha256||
-     bound.projectionRepair.ordinaryCohortsNotRepeated!==true)throw fail("exact CSS registration repair scope differs");
-  for(const sha of [origin,old,b]){
-    if(git(qa,"ls-tree","-r","--name-only",sha,"--",bound.projectionProof.file)!=="")throw fail("temporary projection proof already tracked");
-    if(git(qa,"ls-tree","-d","--name-only",sha,"--","plugins/mail/test")!=="plugins/mail/test")throw fail("registered Mail test parent differs");
-  }
   requirePaths(b,e.GITHUB_SHA,approved);requirePaths(origin,b,bound.all43ChangedPaths);requirePaths(origin,old,["plugins/mail/test/motion-adoption.test.tsx","scripts/check-css-layers.test.mjs"]);
   if(git(qa,"show","-s","--format=%T",old)!==bound.oldTree||git(qa,"show","-s","--format=%T",b)!==bound.productTree||
     JSON.stringify(git(qa,"show","-s","--format=%P",old).split(" "))!==JSON.stringify(bound.oldParents)||
@@ -237,61 +229,28 @@ function stages(){
    {name:"pnpm-store",before:b,after:b,args:["pnpm","store","path","--store-dir="+storeBase],seconds:60},
    {name:"frozen-install",before:b,after:b,args:["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],seconds:40*60},
    {name:"vitest-version",before:b,after:b,args:["pnpm","exec","vitest","--version"],seconds:60}];
+ const vendor=bound.qualityCommands.find(q=>q.name==="vendor-types");items.push({...vendor,before:b,after:b,quality:true});
  const move=(name,before,after)=>items.push({name,before,after,args:["git","switch","--detach",after],seconds:120});
  const special=(name)=>{const s=bound.specialCommands.find(x=>x.name===name);items.push({...s,before:s.side==="old"?old:b,after:s.side==="old"?old:b,args:expandArgs(s.args),special:true});};
- const test=(label,sha,cohort)=>{const name=label+"-"+cohort.key;items.push({name,before:sha,after:sha,cohort,projection:true,seconds:8*60,
+ const test=(label,sha,cohort,projection=false)=>{const name=label+"-"+cohort.key;items.push({name,before:sha,after:sha,cohort,projection,seconds:projection?8*60:12*60,
    args:["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});};
- move("switch-old",b,old);test("old",old,bound.projectionCohort);
- move("switch-new",old,b);special("css-comparator-controls");test("new",b,bound.projectionCohort);special("mail-emitted-cascade");
- if(JSON.stringify(items.map(x=>x.name))!==JSON.stringify(bound.projectionRepair.stageNames))throw fail("exact projection-only stage list differs");
+ move("switch-old",b,old);special("old-css-duplicate");special("old-scale-body");test("old",old,bound.projectionCohort,true);
+ move("switch-new",old,b);for(const c of bound.cohorts)test("new",b,c);
+ special("new-css-layers");special("new-mail-source");special("css-comparator-controls");test("new",b,bound.projectionCohort,true);special("mail-emitted-cascade");
+ for(const q of bound.qualityCommands.filter(x=>x.name!=="vendor-types"))items.push({...q,before:b,after:b,quality:true});
  return items;
-}
-function projectionParentIdentity(parent){
- const st=fs.lstatSync(parent,{bigint:true});
- if(!st.isDirectory()||st.isSymbolicLink()||fs.realpathSync.native(parent)!==parent||
-    st.uid!==BigInt(process.geteuid()))throw fail("owned Mail projection test parent not canonical");
- return {dev:st.dev.toString(),ino:st.ino.toString()};
-}
-function equalIdentity(a,b){return a.dev===b.dev&&a.ino===b.ino;}
-function verifyProjectionLease(lease){
- if(!equalIdentity(projectionParentIdentity(lease.parent),lease.parentIdentity))throw fail("Mail projection test parent identity changed");
- const st=fs.lstatSync(lease.target,{bigint:true,throwIfNoEntry:false});
- if(!st?.isFile()||st.isSymbolicLink()||st.nlink!==1n||st.uid!==BigInt(process.geteuid())||
-    (st.mode&0o777n)!==0o600n||st.dev.toString()!==lease.dev||st.ino.toString()!==lease.ino||
-    st.size.toString()!==lease.bytes||fs.realpathSync.native(lease.target)!==lease.target||
-    digest(fs.readFileSync(lease.target))!==lease.sha256||
-    git(product,"ls-files","--",lease.file)!==""||
-    git(product,"status","--porcelain","--untracked-files=normal")!=="?? "+lease.file)
-   throw fail("exact exclusive owned Mail projection test file changed or product dirty");
 }
 function prepareProjection(stage){
  const side=stage.before===old?"old":"new", q=bound.projectionProof, target=path.join(product,q.file),source=path.join(qa,q.artifactPath);
- const parent=path.dirname(target), parentIdentity=projectionParentIdentity(parent);
- if(q.file!==bound.projectionRepair.fixture||parent!==path.join(product,"plugins/mail/test")||
-    fs.realpathSync.native(source)!==source||!fs.lstatSync(source).isFile()||
-    git(product,"ls-files","--",q.file)!==""||fs.lstatSync(target,{throwIfNoEntry:false})||
-    !clean(product))throw fail("new Mail projection test path not exclusively owned");
- const bytes=fs.readFileSync(source);
- if(digest(bytes)!==q.sha256)throw fail("exact original CSS-only source differs");
+ if(digest(fs.readFileSync(source))!==q.sha256||git(product,"check-ignore",q.file)!==q.file)throw fail("owned CSS-only source or ignored boundary differs");
  for(const [f,h] of Object.entries(bound.cssProofInputs[side]))if(digest(fs.readFileSync(path.join(product,f)))!==h)throw fail("real CSS graph source differs");
+ if(side==="old"){
+  const parent=path.dirname(path.dirname(target));if(fs.existsSync(parent))throw fail("stale owned CSS proof root");
+  fs.mkdirSync(path.dirname(target),{recursive:true,mode:0o700});fs.copyFileSync(source,target,fs.constants.COPYFILE_EXCL);
+ }
+ if(fs.realpathSync.native(target)!==target||digest(fs.readFileSync(target))!==q.sha256)throw fail("owned CSS-only fixture differs");
  const out=path.join(scratch,"mail-css-"+side);fs.mkdirSync(out,{mode:0o700});if(fs.realpathSync.native(out)!==out)throw fail("CSS-only output not canonical");
- if(!equalIdentity(projectionParentIdentity(parent),parentIdentity))throw fail("Mail projection parent changed before creation");
- const fd=fs.openSync(target,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);
- let st;
- try { fs.writeFileSync(fd,bytes); st=fs.fstatSync(fd,{bigint:true}); }
- finally { fs.closeSync(fd); }
- const lease={file:q.file,target,parent,parentIdentity,side,dev:st.dev.toString(),ino:st.ino.toString(),bytes:st.size.toString(),sha256:q.sha256,released:false,
-   env:{HUHU_CSS_OWNER_PROOF_FAMILY:"mail",HUHU_CSS_OWNER_PROOF_DIR:out}};
- verifyProjectionLease(lease);
- return lease;
-}
-function releaseProjection(lease){
- verifyProjectionLease(lease);
- fs.unlinkSync(lease.target);
- lease.released=true;
- if(fs.lstatSync(lease.target,{throwIfNoEntry:false})||!equalIdentity(projectionParentIdentity(lease.parent),lease.parentIdentity)||!clean(product))
-   throw fail("temporary Mail projection test file cleanup not verified");
- return {file:lease.file,side:lease.side,sha256:lease.sha256,removed:true,productClean:true};
+ return {HUHU_CSS_OWNER_PROOF_FAMILY:"mail",HUHU_CSS_OWNER_PROOF_DIR:out};
 }
 function observeSpecial(stage,exit,log){
  const raw=fs.readFileSync(log,"utf8");let evidence,ok=false;
@@ -338,7 +297,6 @@ async function runStage(stage) {
   const samples = path.join(publicDir, stage.name + "-resources.jsonl");
   const sampleRecord = (value, kind) => fs.appendFileSync(samples, JSON.stringify({ kind, at: new Date().toISOString(), ...value }) + "\n");
   let child, timer, killTimer, previous, preflight, exit, childError;
-  let projectionLease, projectionResult;
   let exited = false, reason, low = 0;
   const kill = (why) => {
     if (reason) return;
@@ -367,8 +325,7 @@ async function runStage(stage) {
     if (stage.before && report.lockfile &&
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
-    projectionLease=stage.projection?prepareProjection(stage):undefined;
-    const projectionEnv=projectionLease?.env??{};
+    const projectionEnv=stage.projection?prepareProjection(stage):{};
     if (stage.cohort) {
       if (report.vitest !== "3.2.7" ||
           JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
@@ -384,7 +341,6 @@ async function runStage(stage) {
     previous = samplePlatformResources(preflight);
     sampleRecord(previous, "before");
     if (!initialFloor(previous)) throw fail("immediate resource floor not established");
-    if(projectionLease)verifyProjectionLease(projectionLease);
     const fd = fs.openSync(log, "wx");
     try {
       child = spawn("python3", [path.join(qa, ".github/scripts/workbench-owned-command.py"), ...stage.args], {
@@ -451,14 +407,6 @@ async function runStage(stage) {
       throw fail("owned stage abnormal exit or supervision loss");
     // Even a true assertion failure requires the exact complete product
     // checkout and a normal owned child exit. No stale reports can qualify.
-    if(projectionLease){
-      // Read real structured failure location while its verified fixture still
-      // exists. No case is published before exact owned removal/cleanliness.
-      verifyProjectionLease(projectionLease);
-      try {projectionResult=summarizeUnit(stage,exit.code,log,product,stage.before);}
-      catch {projectionResult={verdict:"incomplete",reason:"exact owned structured reports missing or unreadable",file:stage.cohort.file};}
-      record.projectionFixture=releaseProjection(projectionLease);
-    }
     checkProduct(stage.after);
     record.observedAfter = stage.after;
     if(stage.phaseOne){
@@ -482,7 +430,7 @@ async function runStage(stage) {
       // Continue independent cohorts only because the owned child drained,
       // resource observations passed, and the precise product remains clean.
       try {
-        record.tests = projectionResult??summarizeUnit(stage,exit.code,log,product,stage.before);
+        record.tests = summarizeUnit(stage,exit.code,log,product,stage.before);
       } catch {
         record.tests = {verdict:"incomplete",reason:"exact owned structured reports missing or unreadable",file:stage.cohort.file};
       }
@@ -536,15 +484,6 @@ async function runStage(stage) {
     clearTimeout(timer);
     clearTimeout(killTimer);
     stopCurrent = undefined;
-    if(projectionLease&&!projectionLease.released){
-      if(!child||(exited&&record.supervisor?.outcome==="child-exit"&&record.supervisor?.drained===true)){
-        try{record.projectionFixture=releaseProjection(projectionLease);}
-        catch{record.projectionFixture={file:projectionLease.file,side:projectionLease.side,removed:false};record.status="failed";record.reason="owned Mail projection cleanup unverified";hardStopped=true;}
-      }else{
-        record.projectionFixture={file:projectionLease.file,side:projectionLease.side,removed:false,retainedForHostedTeardown:true};
-        hardStopped=true;
-      }
-    }
     persist();
     console.log(stage.name, record.status, record.reason ?? "");
   }
@@ -567,7 +506,7 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every(stage=>stage.expectedRed?stage.status==="specified-old-red-confirmed":stage.status==="passed");
-    report.status=complete?"old/new actual emitted Mail CSS projection and cascade comparator verified; previous ordinary/quality not repeated, no native/performance or final acceptance":"incomplete";
+    report.status=complete?"five-owner targeted old witnesses, exact new ordinary scopes and scoped quality verified; no native/performance or final acceptance":"incomplete";
     report.partitionReceipts=Object.fromEntries(Object.entries(bound.partitions).map(([name,p])=>[name,{registeredExpected:p.registered,stages:p.keys.map(key=>{const row=report.stages.find(r=>r.name==="new-"+key);return {key,status:row?.status??"not run",counts:row?.tests?.counts??null,exactInventory:row?.tests?.exactInventory??false,zeroUnhandled:row?.tests?.zeroUnhandled??false};})}]));
     const vc=report.stages.find(x=>x.name==="new-vault-1");report.vaultCountsWitnesses=bound.countWitnesses.map(x=>({line:x.line,titleId:x.titleId,passed:vc?.tests?.cases?.some(y=>y.titleId===x.titleId&&y.id===x.fullNameId&&y.status==="passed"&&y.sameTitle===true)??false}));
     report.scopeBoundedNoNativeOrPerf=true;
