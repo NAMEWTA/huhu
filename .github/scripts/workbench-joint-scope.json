@@ -1,10 +1,9 @@
 {
   "status": "BOUND-REVIEWED",
-  "productSource": "4cf46349553351d630df3f3aed0234b4c6b15ac7",
-  "productTree": "aaad2cb857fa1bc0b4ccabfb5e9dc4b23f786730",
+  "productSource": "19a9719d15156e377104ac61960f9b2780ef189e",
+  "productTree": "0a5e315f97f824783d8922c8e1c9a8a46f043244",
   "productParents": [
-    "377dc72fc0404a553b208631b106f3d8853c4a50",
-    "4d58ef1028f2256c278c7db68e734c1a56f8ae46"
+    "599ef51756c87a10ce1767c9009c00e47669cba3"
   ],
   "sourceTips": [
     "80c12efa428c2071eeac3251451f0975f97d4f99",
@@ -126,373 +125,398 @@
     "f20f821883e0c5e40619c0756c8b88b92bb24436",
     "d535b2242f9b041f344f5e858e38dc5094fa6eb1",
     "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
-    "19a9719d15156e377104ac61960f9b2780ef189e",
-    "5674a7e77049ecdb17e06963520c3f1fc3707d6f",
-    "52243372cef6681bac87b719976ff89a65533ad6",
-    "26b4aa9fe1d1e02f7b682470369946957d30eacd",
-    "e3a46367dd70079e3bf5eefb7500a7e2b5eb3829",
-    "44c4837a26bcbf402dde68414728873fa9bdd259",
-    "4a31668f9e0870725b2ec0d61052fa38ff8e7b58",
-    "48d24deb1dc1dcf0d0a1e328c4b58a25075d20e0",
-    "e265de550c94c777d01c7f75230467b8f2afc8af",
-    "7fefacffbd298a57c9588f1f80218d31478d4f2a",
-    "81a488aaf61147464e41683440dac01bc3c25a9a",
-    "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2",
-    "4c3b1c7d33a1d6efda486709021bf71b53709a06",
-    "b084a492cd0612fc2a74220e20bdb066ba9c5755",
-    "d0493652c111c4fd105e3f3dda0f2c831521f09e",
-    "dc91681a4d23a207d5ee421ec24bac8f76d5716e",
     "48179a47adaf092939605beb2724d1c5cc40ef74",
-    "e7c39de88376b90be2fce84666f3340aca737c46",
-    "1144547b37dc094d57c949fdd3a39310506fa7fb",
-    "e0c67f4385749d5e163289a29e845c07e0543110",
-    "49fcb7285e5a07dcb673929c80f2400f6aa1fa00",
-    "b7de246fe1f5702d2346f2bb24d02177ec0172d6",
-    "3ed817fa7ff120d711920d3310c329e7af034525",
-    "fa6ff578b5aa0462870120dde0f76b6d77b66265",
-    "65c03d8c8eb14775e4c272492a8848ef4e4ba00e",
-    "6396e7c4d95af38fb5edb6d14ff8347f194bd7ce",
-    "e8c1d58f1cb0469934540fe72ea40105b164b49d",
-    "4d58ef1028f2256c278c7db68e734c1a56f8ae46",
-    "40bc41aba921ab776d3a26988552e3cc48422bac",
-    "4863ec0cd70f2e5957430604b1f312162e69516f",
-    "95b1321b19dd8bc7414052a0e2d6ddad48b2c458",
-    "d8c07a7801715465b86da0379cacb7cb193bcc8b",
-    "dcb806d8edcf37b18b92e0724db3e7670aec5ad5",
-    "90bd1bbb61787f1d31ede692a9bc2979cf7fb142",
-    "01d08c6796ccadad028a58e3e8ed4bf7d51ed150",
-    "7d9298ced620b6b67304fa5b9dc063890d53b1af",
-    "1e30e769566dce35a07489b4d671126175503afd",
-    "14ea5193e803167ad619aace0ca490025b80835f",
-    "5e175edefc4373d5c44ad8c13902386a1cfbdfd3",
-    "8113b9be0b221efd44151eb28cade147cf7230d2",
-    "b45524cc3bf6ca7a81c49770ed6b34d9b83e8dd9",
-    "ff8605994217f47c754b02c8da2093a92924cf9f",
-    "559dc7028f9fbd05fc045c7388ca51c2c7289417",
-    "60fe5305b408dc7ed85effd7a0e1fdee19281e38",
-    "9f08e5c5a15cd69615e8c34070466ba6641f8a47",
-    "f07aceb641d8a5f6932e9056b8ec68f0555ace35"
+    "dc91681a4d23a207d5ee421ec24bac8f76d5716e",
+    "d0493652c111c4fd105e3f3dda0f2c831521f09e",
+    "b084a492cd0612fc2a74220e20bdb066ba9c5755",
+    "4c3b1c7d33a1d6efda486709021bf71b53709a06",
+    "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2",
+    "71e33c0a5376aa1c67c7e8aa4ec70217e5e8925f",
+    "599ef51756c87a10ce1767c9009c00e47669cba3",
+    "19a9719d15156e377104ac61960f9b2780ef189e"
   ],
   "expectedCounts": {
-    "vitestIntended": 107,
+    "vitestIntended": 178,
     "node": 0,
-    "browser": 8
+    "browser": 5
   },
-  "qualification": "R8 exact ordinary requalification of the seven original #518 native witnesses and all intended R7 unit inventory, adds four B10 original image cases, one B03 exact index preservation regression, one owned-close fail-closed control while retaining all four real hosted ancestry tests in actual workspace; 3 originally selected discard UI cases unchanged. No A24, release or whole-ticket acceptance.",
+  "qualification": "A19: original 28 selected ordinary cases and two real Electron task journeys. B05: four owner files with 150 ordinary cases and three independent in-place note comparison journeys. One exact native build; no whole ticket, A24 or release.",
   "cohorts": [
     {
-      "key": "image-view",
-      "file": "plugins/notes/test/image-view.test.tsx",
+      "key": "virtual-row-groups",
+      "file": "packages/ui/test/virtual-row-groups.test.tsx",
       "titles": [
-        "reads the same image through vault.readBinary directly into a single labelled native viewer",
-        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
-        "never shows an earlier image after a later one was opened, whichever read answers first",
-        "drops an older answer that arrives before the newer one as well",
-        "drops the answer of the previous vault after switching vaults",
-        "ignores a read that finishes after the tab was closed",
-        "keeps a readable error, a way back and a disabled original button when the read fails",
-        "switches actual zoom in the same original dialog without opening another modal or refetching",
-        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
-        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
-        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
-        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
-        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
-        "reports a catalog that cannot be listed and still lets the user get back to the picture",
-        "opens its own thumbnail back into the detail and another image through the tab opener",
-        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
-        "morphs the cover into its own thumbnail on return and restores focus there",
-        "switches directly without any view transition when motion is reduced",
-        "works the same when the browser has no view transitions",
-        "distinguishes a file fragment, a literal path and a folder",
-        "reports the cover to a waiting image transition and takes focus",
-        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
-        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image",
-        "B10 actual native document viewer drops the previous in-flight image before its replacement renders",
-        "B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh",
-        "B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can",
-        "returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row",
-        "B10 inline document Escape restores the current original scroll during native focus return, not the opening position",
-        "B10 inline document native close does not replay a scroll into catalog",
-        "B10 inline document native close does not replay a scroll into owner-replaced",
-        "B10 inline document native close does not replay a scroll into intent-retired"
-      ],
-      "mode": "full",
-      "count": 31,
-      "hash": "36c8c884dda1f474929224cfb817bddc8c83b613ecd1e8668577d46ef2887d59",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "versioning-entry",
-      "file": "plugins/versioning/test/versioning-entry.test.tsx",
-      "titles": [
-        "无明确目标的真实仓库首开图谱，第一行是已有只读状态的工作区统计而非伪提交",
-        "只有已暂存内容的首开工作区行沿既有暂存页打开；刷新中不把未确认数当作零",
-        "无仓库不自动初始化；Git缺失或读取出错分别提供真实的下一步",
-        "B05 显式文件、直接 Git 页与网页目标均优先于首开 Git 默认值，重开保持同库位置",
-        "切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置",
-        "返回已保留的实际变更列表时只重新核对一次当前库的Git状态，不轮询图谱或隐藏页",
-        "Git 状态迟到时不覆盖用户明确选择的 history",
-        "Git 状态迟到时不覆盖用户明确选择的 git"
-      ],
-      "mode": "full",
-      "count": 8,
-      "hash": "5630758d18044b9a25d6e88658bad9785c390f6c8eecae935b46345de2ae4da0",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "file-viewer-routing",
-      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
-      "titles": [
-        "routes an image directly to the native viewer and shows its size in the right information area",
-        "shows an oversized image as an unpreviewable file without reading it",
-        "keeps the other viewers on their own paths",
-        "keeps the inspector and external action in the same header and allows retry after a host error",
-        "hides both file actions for protected paths",
-        "shows only the newer image when the tab switches from one picture to another",
-        "hands a thumbnail click on another picture to the tab opener",
-        "opens a file the index does not know about from its real folder listing",
-        "reports a file that vanished without reading anything",
-        "B10 can retry a vanished unindexed picture from the real parent directory without speculative binary reads",
-        "B10 transient unindexed directory failure retries without offering an external action for a protected result",
-        "B10 returning to a path while another lookup is pending cannot revive earlier metadata before the fresh lookup",
-        "B10 closing a lookup while its explicit retry is in flight never opens the returned stale image",
-        "B10 same relative path in a replacement Engine session must respect the replacement directory result",
-        "B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read",
-        "B10 keeps the original supported desktop archive opening action but Web only offers its relative path"
-      ],
-      "mode": "full",
-      "count": 16,
-      "hash": "aab148aaf0f5871b2821e0ad51c3948bcdf0aa71d3c38a227eeab4e9deb9e658",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "file-tree-feedback",
-      "file": "packages/editor/test/file-tree-feedback.test.tsx",
-      "titles": [
-        "虚拟行复用时更新目录计数，切到文件后清除目录说明",
-        "B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长按不重复投递",
-        "文件树标识 'ok-file-tree-link-decoration' 与 Lucide 图标图形一致",
-        "文件树标识 'ok-file-tree-agent-decoration' 与 Lucide 图标图形一致",
-        "文件树标识 'huhu-file-tree-restricted-decoration' 与 Lucide 图标图形一致",
-        "H04 resource tree '/api/duplicate-path' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/rename-path' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/template/import' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/create-folder' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/documents' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/workspace' reflects accepted operations and rejected writes",
-        "H04 resource tree '/api/upload' reflects accepted operations and rejected writes"
-      ],
-      "mode": "full",
-      "count": 12,
-      "hash": "0d210eb9beaafebb722f26554bed1c1e26dcde62b558aaa0592a96d3b7ba5af2",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "workbench-baseline",
-      "file": "plugins/versioning/test/workbench-baseline.test.ts",
-      "titles": [
-        "未出生分支、无index与实际暂存各有独立的只读基线",
-        "同OID不同真实分支、同状态不同暂存内容，现有签名与hooks配置不被改变",
-        "真实独立检出与关联工作树的index/分离HEAD分开绑定",
-        "真实split index还未证明共享文件时不给出误导性普通index批准凭证",
-        "同一个工作区暂存状态绑定所见完整 index，普通重新暂存后必须读取新预览",
-        "原生批准取消暂存保留另一项部分暂存与工作区，实际index/HEAD锁阻断正常并行Git修改",
-        "取消暂存批准拒绝普通再暂存及同HEAD切换分支，撤权前后留原index和工作文件",
-        "未出生分支只取消批准的新文件暂存，不删工作副本或其余新文件",
-        "批准提交拒绝重暂存、同HEAD换分支、不同选对集合及撤权；不提交也不损坏用户内容或说明",
-        "未关联选定文件的宿主过滤器定义不阻碍普通已批准提交",
-        "普通已配置hooks路径或签名需求不被批准提交悄然绕过",
-        "原生对象包导入后最终撤权仍不发布提交，保留正常待回收对象及全部用户状态",
-        "普通 Git 读取未提供取消令牌时不传空属性，提供时保留同一令牌和真实取消",
-        "已批准双行原生提交保持正常 strip 作者/日期/消息、真实索引及部分暂存语义",
-        "已批准双行原生提交保持正常 whitespace 作者/日期/消息、真实索引及部分暂存语义",
-        "已批准双行原生提交保持正常 verbatim 作者/日期/消息、真实索引及部分暂存语义",
-        "普通选定文件已关联 worktree 过滤器时仍保留全部工作状态",
-        "普通选定文件已关联 index 过滤器时仍保留全部工作状态"
-      ],
-      "mode": "full",
-      "count": 18,
-      "hash": "eb4b92126f47a6836675dfc015e9153cfc3e47419c1cb45b76d2a178a919e9cc",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "workbench-discard",
-      "file": "plugins/versioning/test/workbench-discard.test.ts",
-      "titles": [
-        "已暂存后再次编辑：确认弃用只恢复 index 版本、原HEAD和全部暂存字节及邻项/未跟踪文件不变",
-        "普通弃用后查看工作区和暂存差异：只读预览不刷新真实 index 的任何 stat 字节",
-        "只预览后取消不写入任何工作文件、index、HEAD或操作日志",
-        "已跟踪但工作副本被删除：明确确认仅恢复现有 index 原字节，不取消暂存",
-        "普通独占创建的临时双名仅由本次发布回调证明，关闭回调后不再拥有该证明",
-        "确认期间同名同状态的工作字节变化或 index 内容变化，拒绝且完整保留新版本",
-        "实际写发布前有新的正常保存，保留后来字节；不越过原工作区确认",
-        "原权限撤回、普通 Git index 被另一操作占用，绝不执行或删除另一所有者锁",
-        "未跟踪、没有未暂存变化、特殊换行属性不走弃用写入口"
-      ],
-      "mode": "full",
-      "count": 9,
-      "hash": "27106a8c201aa3e8ae18fab1c9539fd68b8444c5d158aabe9f8f8d0addb61cae",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "discard-ui",
-      "file": "plugins/versioning/test/workbench-motion.test.tsx",
-      "titles": [
-        "Git 弃用只从工作区当前文件打开独立确认，取消不写且成功按明确原意图回读",
-        "Git 弃用未跟踪禁用，已核对index漂移则确认禁用；无写入",
-        "Git 弃用结果未知只回查原意图，原回执成功不覆盖后来工作区变化"
-      ],
-      "mode": "selected",
-      "count": 3,
-      "hash": "4cfd3a7105c7a4fa6d321b030c3f257dbc0b357316b236dcf724a04abd70b31d",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "owned-close",
-      "file": "apps/desktop/test/owned-desktop-close.test.ts",
-      "titles": [
-        "已知仍活跃的夹具线程缺少子链文件，不能被当作真实空子链",
-        "等待本次启动真实root和其已证实的子进程自然结束",
-        "仍活跃的本次真实root超时保持失败，不自行发送信号",
-        "另一独立普通夹具不属于本次启动子链，不能阻碍或被关闭",
-        "真实新子进程的当前已知父身份核验后才纳入指标登记"
-      ],
-      "mode": "full",
-      "count": 5,
-      "hash": "edf77ccb8e0c6fca4292c89e8e896f613c44d3f49cb7aebae00ca1dc0b064a8d",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "b11-create-parent",
-      "file": "packages/vault/test/operations-existing-parent.test.ts",
-      "titles": [
-        "已确认普通父目录被用户移走后创建必须拒绝且不复生空父目录",
-        "明确绑定真实未变父目录可正常独占新建；不影响相邻文件与原普通默认创建"
-      ],
-      "mode": "full",
-      "count": 2,
-      "hash": "186143f97a6830dbce74b45ecfae9d255053bebd5006893b1c03c811f0dde689",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "b11-create-engine",
-      "file": "plugins/notes/test/reference-create.engine.test.ts",
-      "titles": [
-        "B11 真实缺失且普通父目录可写：明确确认才新建、取消零写、同一目标不重复创建",
-        "B11 普通现有目标、不存在父目录、MDX和只读均不能确认新建，原内容保持"
-      ],
-      "mode": "full",
-      "count": 2,
-      "hash": "dbeeb499f1de7211e9f9c2e7e3985a372eac9c736a82436cf608a8b77a64004d",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
-    },
-    {
-      "key": "b11-create-ui",
-      "file": "plugins/tasks/test/task-reference-create.test.tsx",
-      "titles": [
-        "B11 具体md仅经核对可弹确认，取消无提交，确认一次并交回正常资源列表"
+        "非窗口列表无滚动宿主也以同一真实批次测量绘制轨道，保留字符串组身份"
       ],
       "mode": "full",
       "count": 1,
-      "hash": "3a76efa70ac5198388c7f8e2db3f91b69541983ecc46e5775ce6a71009c90560",
-      "origin": "Exact ordinary source review on 4cf46349553351d630df3f3aed0234b4c6b15ac7"
+      "hash": "66e1a82a161b3ace586f176a758b19084f99881a4fd3233e8cb558199e14b397",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-folder-views",
+      "file": "plugins/tasks/test/task-folder-views.test.tsx",
+      "titles": [
+        "夹内未完成项沿拓扑次序：前置在前，即使手动顺序相反；已完成默认折叠",
+        "依赖轨道：有连线的 svg、实心与虚线圆点、圆圈落在轨道横坐标上",
+        "没有依赖时只留一道空的轨道边距，不画线也不提示",
+        "标签折行后的轨道使用实际行高与完成圆圈对齐",
+        "A19 千条有依赖的分类列表窗口化，合并跨屏轨道、折行测量与实际集合位置",
+        "A19 分类批量选择同一长列表窗口，离屏选中和原键盘焦点保留",
+        "桌面超过 5 道：不画连线，列表前给「前往关系图查看」入口",
+        "窄屏上限是 3 道：同一份数据桌面能画，窄屏降级",
+        "列表 / 关系图切换是带名称的分段控件",
+        "关系图按需加载：渲染列表时不加载；打开后先显示加载态再出现关系图并带上同一份数据",
+        "恢复中的前置依服务端投影显示等待，轨道线不点亮",
+        "组件异常可重挂图，资源载入失败提供工作台重新加载"
+      ],
+      "mode": "full",
+      "count": 12,
+      "hash": "22e2f425f41aaaaab1f420601fc5ae2768921d93fdd7ea3bcd61d36106699612",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-lists",
+      "file": "plugins/tasks/test/task-lists.test.ts",
+      "titles": [
+        "接下来只列可做的未完成项，按已逾期、今天、7 天内、以后、无截止时间分五组且不出现空组",
+        "按工作台今天重新分组，不沿用服务端上一次推导的 nextGroup",
+        "筛选按分类（含子树）、类型、标签组合，没有命中时得到空列表",
+        "已完成按工作台时区的完成日分组，日期与组内都是新到旧",
+        "文件夹树父优先、同级按顺序键排列",
+        "分类列表保留已完成倒序和同时间 ID 顺序，空分类没有任务",
+        "父优先的深层分类可直接聚合到祖先，保留任务的直属分类"
+      ],
+      "mode": "full",
+      "count": 7,
+      "hash": "52c11cd0b4cfeeae81f4d637fb1f0892df413d6c6615246f8acf2dcf21c797a7",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "tasks-module-window",
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "titles": [
+        "Agent 详情、列表和运行面板只订阅同一批输入摘要，外部命中按实际版本加入",
+        "A19 search 长列表有界装配，保留集合位置与离屏原焦点",
+        "A19 completed 长列表有界装配，保留集合位置与离屏原焦点",
+        "A19 数百个完成日期仅装配可见日，跨日期保留折叠、逻辑多选和原焦点",
+        "A19 小日期与同日长组混合仍由外层日期和内层任务各自限制装配"
+      ],
+      "mode": "selected",
+      "count": 5,
+      "hash": "6f1653afb1db389b1ccbcf37d9be80808868eeccd423dc2363008950285b8012",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "dispatch-summary",
+      "file": "plugins/tasks/test/dispatch-panel.test.tsx",
+      "titles": [
+        "派遣面板消费上层的同修订摘要；健康事件流不轮询，只有忙且断流的原任务才校准"
+      ],
+      "mode": "selected",
+      "count": 1,
+      "hash": "0e0a89611bdae061497b279d47b827ca610808c949a5cb1336df22d8bfb075e0",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "task-graph-memo",
+      "file": "plugins/tasks/test/task-graph-view.test.tsx",
+      "titles": [
+        "节点：文件夹内未完成项加紧邻的跨夹节点（标注分类路径），传递冗余边不进排版",
+        "图投影复用无变化的节点、边和数组，真实点击仍使用当前回调与可选范围"
+      ],
+      "mode": "selected",
+      "count": 2,
+      "hash": "768ab13763f373ea2c103da5d8d7dbbd464c6b8120beb9c67a9b72406c4d5d63",
+      "origin": "Exact current A19 task-owner registrations; selected outside rows explicitly reported, no unrelated rerun."
+    },
+    {
+      "key": "notes-session",
+      "file": "plugins/notes/test/document-session.test.ts",
+      "titles": [
+        "浏览器刷新前于 800 ms 内保留正文（自动保存 true）",
+        "浏览器刷新前于 800 ms 内保留正文（自动保存 false）",
+        "断网后的未知草稿在重开后仍可明确丢弃",
+        "慢回执已提交时，重开读到同一正文即可清理本地草稿",
+        "在途时撤销到旧正文，即使磁盘目前仍是旧正文也保留撤销稿",
+        "OP-D03：忽略富文本等价规范化，显式源码格式与属性修改仍逐字节保存",
+        "载入后 saved；输入后 dirty，800 ms 自动保存",
+        "关闭自动保存：不自动写盘，flush 才写",
+        "关闭自动保存：手动保存期间的新输入留给下一次手动保存",
+        "关闭自动保存：并发手动保存按各次触发时的正文和前一回执版本写入",
+        "flush 先结算编辑器桥的待处理输入，磁盘含最后一个字符（输入后立刻关闭）",
+        "显式保存仍会结算正在组合的编辑器",
+        "flush 等待异步编辑器交付才读稿",
+        "flushForExit 等待异步编辑器交付才读稿",
+        "keepDraft 等待异步编辑器交付才读稿",
+        "dispose 等待异步编辑器交付才读稿",
+        "flushForExit 等待其它 drainer、报告拒绝并保留可恢复的快照",
+        "dispose 等待其它 drainer、报告拒绝并保留可恢复的快照",
+        "档案条件写与新正文使用同一版本队列",
+        "排队的档案字段操作不能抢先保存触发后的正文",
+        "相邻的档案字段操作各自保留冻结的正文并吸收前一笔字段差异",
+        "重载期间停在档案预检的旧字段操作不能提交，也不能启动排队的字段操作",
+        "迟到的档案回读不能重基重载后的新保存",
+        "档案预检仍可自动刷新，提交后至字段回读接纳前保护缓冲",
+        "档案字段回读取样后的外部通知仍须处理：'干净缓冲'",
+        "档案字段回读取样后的外部通知仍须处理：'本地仍在编辑'",
+        "已发字段更新跨重载（成功回执），复读实际磁盘并淘汰旧队列",
+        "已发字段更新跨重载（写入后失败），复读实际磁盘并淘汰旧队列",
+        "跨重载的字段响应丢失时，相同磁盘读数不解除保护",
+        "同基线的字段响应丢失时，复读未变也不能结算为干净",
+        "C06：保存在途时又有新输入，旧回执不清除新的 dirtyRevision",
+        "保存期间撤销到 A 后按实际落盘正文显示状态",
+        "保存期间撤销到 X 后按实际落盘正文显示状态",
+        "手动模式撤销回已落盘正文时立即显示已保存",
+        "手动保存已落盘但回执未到时，撤销仍可排队第二次明确保存",
+        "保存串行：在途自动保存完成后，后续保存用新版本号，不产生假冲突",
+        "版本冲突 → conflict；keepMine 以磁盘版本为基线，再保存覆盖",
+        "merge：三方合并，非冲突改动各自保留",
+        "冲突解决 load 后旧排队保存不能借新版本覆盖磁盘",
+        "冲突解决 merge 后旧排队保存不能借新版本覆盖磁盘",
+        "冲突解决 keepMine 后旧排队保存不能借新版本覆盖磁盘",
+        "保留我的修改后迟到的成功回执不能回退基线或清掉草稿",
+        "同版本重载后旧请求才落盘时，重新核对磁盘并在退出时保留撤销正文",
+        "旧成功回执复读未发现变化时，新基线排队的保存继续执行",
+        "跨重载对账完成后，旧自身通知不会卡住进行中的下一笔保存或退出",
+        "跨重载对账完成后，干净视图忽略旧自身通知并刷新其他来源通知",
+        "对账读数返回前再次重载时，按最新基线重新核对",
+        "对账已经发现磁盘偏离时，仍在等待的重载读数不能替换缓冲",
+        "保存落盘后对账尚未返回，外部通知不能自动重载覆盖撤销正文",
+        "真实 EngineClient 的保存边界：'截断的 HTTP 200 响应'",
+        "真实 EngineClient 的保存边界：'Engine 标记未知'",
+        "真实 EngineClient 的保存边界：'同盘普通 INTERNAL'",
+        "核实原保存只读取原正文，保留发送后继续编辑的内容",
+        "迟到写入复读失败时阻止干净结算，退出草稿和明确重载可重试",
+        "迟到写入对账后可用 keepMine 解决冲突，再明确保存",
+        "迟到写入对账后可用 merge 解决冲突，再明确保存",
+        "恢复草稿后复读磁盘未变时，保留草稿的条件写版本",
+        "merge：保留同一行冲突中的草稿与磁盘原文",
+        "外部变更：干净缓冲直接载入；有未保存编辑进入冲突；保存中不打断",
+        "自身保存回执后才收到文件通知，下一笔编辑仍可保存",
+        "自身保存通知早于回执时，额外读盘不会阻塞保存队列与退出",
+        "自身保存通知晚于回执时，读盘失败不会显示为保存失败",
+        "自身通知与无标识 watcher 通知交错，保留真实的外部冲突",
+        "另一会话的通知会复读，暂时读不到磁盘时保留缓冲及保存状态",
+        "外部通知的迟到读数在保存接纳新基线后不能误报冲突",
+        "外部通知的迟到读数在重载接纳新基线后不能误报冲突",
+        "较早的通知读到的外部改动已撤销，迟到读数不能覆盖较新的检查",
+        "组合输入提交前会话同步更新，自动保存只写结算后的正文",
+        "组合输入取消前会话同步更新，自动保存只写结算后的正文",
+        "仅候选字从已确认正文开始，实时缓冲仍脏，结算时即使文本不变也结束候选提示",
+        "进入组合前已有 dirty 时不将其展示为已确认正文",
+        "进入组合前已有 conflict 时不将其展示为已确认正文",
+        "同一组合中有独立内容来源（另一个编辑器）时不再显示仅候选字",
+        "同一组合中有独立内容来源（普通外部更新）时不再显示仅候选字",
+        "同一组合中有独立内容来源（组合未结算再次开始）时不再显示仅候选字",
+        "显式保存改变确认版本和回执状态后不能重新显示仅候选字",
+        "编辑器卸下后不保留上一次的候选状态，重开不丢缓冲",
+        "每笔编辑立即进入会话，撤销回基线停止轮询，再编辑后断流仍能发现冲突",
+        "兜底轮询：dirty 且磁盘版本变化 → 冲突",
+        "草稿：载入时发现草稿；恢复沿用草稿基线版本；丢弃清除",
+        "与磁盘相同的草稿被自动丢弃",
+        "保存无关正文仍保留尚未处理的未知草稿（自动保存 false）",
+        "保存无关正文仍保留尚未处理的未知草稿（自动保存 true）",
+        "保存无关正文仍保留尚未处理的未知草稿（草稿尚未载入）",
+        "同一缓冲的普通草稿在正文保存后清除",
+        "确认放弃并重载会丢弃已恢复的未知草稿",
+        "确认放弃并重载若草稿删除失败，仍保留已恢复的未知正文",
+        "确认放弃并重载普通编辑时保留尚未恢复的未知草稿",
+        "确认放弃只处理当前缓冲的草稿，保留另一会话确认前写下的新稿",
+        "确认放弃只处理当前缓冲的草稿，保留另一会话确认已读草稿后写下的新稿",
+        "dispose：自动保存模式落盘；落盘失败改存草稿；手动模式留草稿",
+        "flushForExit / keepDraft",
+        "切 Vault 的留稿跨对账切代时仍写入当前正文，写失败会拒绝切换",
+        "撤销回旧磁盘正文后，回执或对账待定期间都参加切 Vault 留稿",
+        "手动保存回执在途时退出：以该回执的版本保留后续输入的草稿",
+        "迟到的载入结果被丢弃",
+        "重载等待磁盘读取期间同基线保存成功，重载重新读取磁盘",
+        "同基线保存落盘后回执失败，尚未接纳的重载读数不能造成假干净",
+        "重开草稿读取期间的待结算输入保留在当前编辑器",
+        "编码：BOM / CRLF / 末尾换行原样读写，不规范化",
+        "detectTextFormat / documentKindOf",
+        "同一文件的两个引用共用一个会话；归零才销毁并落盘",
+        "重复 release 无效；不同 Vault / 路径是不同会话",
+        "B09：同路径切 Vault 后，旧 Vault 的延迟载入和保存回执互不影响",
+        "销毁中重新打开：等旧会话写完，再建新会话并读到最新内容",
+        "未知写入超时后，同文草稿跨两次重开仍可恢复撤销正文",
+        "正文和草稿都写失败时保留同一会话；重开并成功保存后才清理",
+        "OP-D03：停放后由 provider 持有引用；另一视图使用同一会话，驱逐只归还停放引用",
+        "首个活动租约恢复时读取停放期间错过通知的正文",
+        "恢复干净的停放会话时保留可恢复草稿",
+        "停放恢复读取发生在读到草稿后时，用户丢弃的草稿不再出现",
+        "停放恢复读取发生在删除草稿期间时，用户丢弃的草稿不再出现",
+        "停放恢复读草稿失败时保留恢复入口并报告错误，重读成功后清除错误",
+        "恢复仍有本地编辑的停放会话时确认冲突并保留正文",
+        "停放恢复读取在途时保留新输入，并发租约共用同一次核对",
+        "停放恢复接纳磁盘正文前等待编辑器交付，保留待结算输入",
+        "停放恢复在组合输入提交前不启动自动保存，结算后重新核对磁盘",
+        "停放恢复在组合输入取消前不启动自动保存，结算后重新核对磁盘",
+        "同步候选在停放恢复期间提交，先回执仍重新取样而不提交候选",
+        "同步候选在停放恢复期间提交，先结算仍重新取样而不提交候选",
+        "同步候选在停放恢复期间取消，先回执仍重新取样而不提交候选",
+        "同步候选在停放恢复期间取消，先结算仍重新取样而不提交候选",
+        "组合结束后复读仍无回执而自动保存先到达：磁盘仍是外部新版，以旧基线条件写且不接纳迟到读数",
+        "组合结束后复读仍无回执而自动保存先到达：磁盘恢复原字节，以旧基线条件写且不接纳迟到读数",
+        "同步候选提交后确认外部新版本，保留原条件写基线直至用户明确选择",
+        "停放恢复的待复读在组合取消时检查后续操作：后台读取失败",
+        "停放恢复的待复读在组合取消时检查后续操作：显式重载失败",
+        "停放恢复的待复读在组合取消时检查后续操作：文件删除",
+        "停放恢复的待复读在组合取消时检查后续操作：恢复草稿切换基线",
+        "C06：停放时文件已消失，草稿写成后最后引用仍可释放，恢复路径后可读取草稿",
+        "A08：父目录结算同 Vault 全部相关会话，失败保留文本与操作重试条件",
+        "bind 的清理函数在销毁时调用一次",
+        "连续重连取消旧读取，打开和停放的笔记使用新端点，同路径的另一个 Vault 保持独立",
+        "首笔回执丢失时读回磁盘（已落盘 true），保留写入之后的编辑",
+        "首笔回执丢失时读回磁盘（已落盘 false），保留写入之后的编辑",
+        "编辑器解绑前已开始的末次交付完成后才释放断线会话",
+        "断线时最后一个引用释放会保留脏缓冲，重连后结算并注销",
+        "browser revocation clears the loaded body and checkpoint before a draft can reopen"
+      ],
+      "mode": "full",
+      "count": 138,
+      "hash": "29de690662ae6f46171ddebdce3b516d668fc1aa4abc7a826001df30b698b83a",
+      "origin": "Full original B05 owner file; previous catalog verified only for exact titles, never a result on this source."
+    },
+    {
+      "key": "notes-saved-versions",
+      "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+      "titles": [
+        "Notes 只在当前文档历史分区打开时读取版本元数据，查看不提交编辑且显式转交选中版本",
+        "切换当前文件、关闭详情或停放 Notes 后不保留其他文件的版本元数据",
+        "无法读取与确实无保存版本不混同；读错显示重试而不是过期列表",
+        "版本历史状态 '版本历史插件已停用。' 时不列出或读取保存版本",
+        "版本历史状态 '版本历史插件不可用。' 时不列出或读取保存版本",
+        "版本历史状态 '正在读取版本历史状态…' 时不列出或读取保存版本",
+        "版本历史状态 '无法确认版本历史是否可用。' 时不列出或读取保存版本"
+      ],
+      "mode": "full",
+      "count": 7,
+      "hash": "6f2b21c0bd67ce74868c82ec30733fdf064fb4507907a3b33cc710b11796fe4d",
+      "origin": "Full original B05 owner file; previous catalog verified only for exact titles, never a result on this source."
+    },
+    {
+      "key": "notes-compare",
+      "file": "plugins/notes/test/note-timeline.test.tsx",
+      "titles": [
+        "原位快照读取真实会话中已接受但未落盘的事务，后续输入须显式刷新；不调用任何写入",
+        "原位选中的版本读取被卸载时取消，迟到的正文不替换后续文档",
+        "接入当前会话或正在输入法组合的资格失效时不显示旧快照，不试图保存"
+      ],
+      "mode": "full",
+      "count": 3,
+      "hash": "58cf5fe6ebd91144c2ac781b68eba2efd5141394186fbcc8dd1013e81b95ab6d",
+      "origin": "Full original B05 owner file; previous catalog verified only for exact titles, never a result on this source."
+    },
+    {
+      "key": "git-document-history",
+      "file": "plugins/versioning/test/document-commits.test.ts",
+      "titles": [
+        "原生当前路径的提交分页不包含旁文件，跟随真实改名，旧提交准确，查看不改 HEAD、索引或草稿",
+        "尚无提交/本文件无记录分开，改名越过不可读旧路径时不显示名字、提交或更老条目"
+      ],
+      "mode": "full",
+      "count": 2,
+      "hash": "79c83c99e3caf876820e2efa0ea039e10f9b1d17d0965970ea92710ab80e87b3",
+      "origin": "Full original B05 owner file; previous catalog verified only for exact titles, never a result on this source."
     }
   ],
   "nodeCohorts": [],
   "witnesses": [
     {
-      "key": "attachment-in-flight",
-      "file": "knowledge/attachment-viewer.spec.ts",
+      "key": "completed-many-dates",
+      "file": "workflows/tasks-completed-many-dates.spec.ts",
+      "hash": "85c14e2bb73c57b71b46b661004c8eaa6e9fe0c25192bbb98c5f772d039f9834",
       "titles": [
-        "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置"
+        "A19 完成页450个日期三种密度：真实滚动、组折叠、邻接键盘导航、详情原焦点与逻辑多选"
       ],
-      "host": "real Electron and independent Chromium, wholly owned static SVG",
-      "selector": "review-line",
-      "hash": "928bf403d04c59dda285eec17c3818316dbb20f9831c9256b48a5c30063b2b28",
-      "line": 621,
-      "ownedFixtureLaunch": "direct"
+      "line": 53,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "Original native source and disposable service-backed seed, no replay.",
+      "nativeContract": {
+        "dates": 450,
+        "tasks": 675,
+        "densities": [
+          "compact",
+          "default",
+          "touch"
+        ],
+        "groupsLimitExclusive": 36,
+        "rowsLimitExclusive": 72
+      }
     },
     {
-      "key": "attachment-native-web",
-      "file": "knowledge/attachment-viewer.spec.ts",
+      "key": "rail-window",
+      "file": "workflows/tasks-rail-window.spec.ts",
+      "hash": "185104caf40ce0fa68bb401fea57fa329c10e202c6afc083e307054ab64524f3",
       "titles": [
-        "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件"
+        "A19 原生依赖轨道千条窗口、折行实际圆心、读屏和批选"
       ],
-      "host": "real Electron and independent Chromium",
-      "selector": "review-line",
-      "hash": "928bf403d04c59dda285eec17c3818316dbb20f9831c9256b48a5c30063b2b28",
-      "line": 402,
-      "ownedFixtureLaunch": "direct"
+      "line": 93,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "Original native source and disposable service-backed seed, no replay.",
+      "nativeContract": {
+        "tasks": 1000,
+        "dependencies": 999,
+        "middleTags": 14,
+        "rowsLimitExclusive": 40,
+        "pathsLimitExclusive": 100,
+        "syntheticScreenshot": "a19-middle-real-rail"
+      }
     },
     {
-      "key": "versioning-desktop",
-      "file": "workflows/versioning-ux11.spec.ts",
+      "key": "note-rich",
+      "file": "knowledge/note-timeline.spec.ts",
+      "hash": "feea6e5b24eb37d818cb8a180f69cba787745e95e3879e0ecc3ef94272c77bed",
       "titles": [
-        "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择"
+        "文档详情原位比较草稿与提交 · 实时预览"
       ],
-      "host": "real Electron",
-      "selector": "review-line",
-      "hash": "edaff42f4618cb56d29ea9e507da4c690a1ae3b42301c93c40b4ebcd7e1dbc79",
-      "line": 115,
-      "ownedFixtureLaunch": "alias"
+      "modeTitle": "实时预览",
+      "line": 30,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "One actual source registration for the selected mode, matching only its exact title.",
+      "nativeContract": {
+        "mode": "实时预览",
+        "unchangedGitAndDisk": true,
+        "hostedOwnerOnly": true,
+        "unsavedBuffer": true
+      }
     },
     {
-      "key": "discard-native",
-      "file": "workflows/git-discard-worktree.spec.ts",
+      "key": "note-source",
+      "file": "knowledge/note-timeline.spec.ts",
+      "hash": "feea6e5b24eb37d818cb8a180f69cba787745e95e3879e0ecc3ef94272c77bed",
       "titles": [
-        "B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到保存保留已暂存和所有邻项"
+        "文档详情原位比较草稿与提交 · 源码"
       ],
-      "host": "Linux ordinary real headed Electron, isolated synthetic Vault",
-      "ownedFixtureLaunch": "direct",
-      "hash": "9fb1aa61f0ccd948fd3e95499c9f9dd229a0741129b7eaef6214f34ed28aa171",
-      "line": 12
+      "modeTitle": "源码",
+      "line": 30,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "One actual source registration for the selected mode, matching only its exact title.",
+      "nativeContract": {
+        "mode": "源码",
+        "unchangedGitAndDisk": true,
+        "hostedOwnerOnly": true,
+        "unsavedBuffer": true
+      }
     },
     {
-      "key": "tree-desktop-paths",
-      "file": "knowledge/explorer-keyboard.spec.ts",
+      "key": "note-read",
+      "file": "knowledge/note-timeline.spec.ts",
+      "hash": "feea6e5b24eb37d818cb8a180f69cba787745e95e3879e0ecc3ef94272c77bed",
       "titles": [
-        "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝"
+        "文档详情原位比较草稿与提交 · 阅读"
       ],
-      "host": "real Electron",
-      "selector": "review-line",
-      "hash": "ff0ed47ff3f169d6aacccd2ea7cae56579f65f91ad381ec5233f24c8ae2b21fe",
-      "line": 429,
-      "ownedFixtureLaunch": "direct"
-    },
-    {
-      "key": "task-links-narrow",
-      "file": "workflows/task-journey.spec.ts",
-      "titles": [
-        "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务"
-      ],
-      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
-      "selector": "review-line",
-      "hash": "a9b3a09417512beb0c99a3ef8533cc183c6fb83960a71ef7ef01c9977e9b1a17",
-      "line": 2957,
-      "ownedFixtureLaunch": "direct"
-    },
-    {
-      "key": "b11-create-native",
-      "file": "workflows/task-reference-create.spec.ts",
-      "titles": [
-        "B11 普通明确md引用真缺失经确认新建、取消无写，回任务原正文保留"
-      ],
-      "host": "Linux ordinary real headed Electron, isolated normal task-reference fixture",
-      "ownedFixtureLaunch": "direct",
-      "hash": "a6fe1633080083d782aa07ea0d8ecd9ec984071e43458a80950ee6e9bd175968",
-      "line": 8
-    },
-    {
-      "key": "dashboard-native-web",
-      "file": "workflows/b15-dashboard-card-settings.spec.ts",
-      "titles": [
-        "B15 卡片设置分区与整板撤销：真实桌面和独立 Web"
-      ],
-      "host": "real Electron and independent Chromium",
-      "selector": "review-line",
-      "hash": "231145849f2b219ecf67d7c0e3d2257d206ababd8e46cacbb37d3722001af2f6",
-      "line": 6,
-      "ownedFixtureLaunch": "direct"
+      "modeTitle": "阅读",
+      "line": 30,
+      "host": "desktop-linux-x64-headed-Xvfb",
+      "origin": "One actual source registration for the selected mode, matching only its exact title.",
+      "nativeContract": {
+        "mode": "阅读",
+        "unchangedGitAndDisk": true,
+        "hostedOwnerOnly": true,
+        "unsavedBuffer": false
+      }
     }
   ],
   "setup": {
@@ -506,194 +530,146 @@
       ],
       [
         "pnpm",
-        "lint"
-      ],
-      [
-        "pnpm",
-        "typecheck"
-      ],
-      [
-        "pnpm",
-        "format:check"
-      ],
-      [
-        "pnpm",
         "build"
-      ],
-      [
-        "pnpm",
-        "--filter",
-        "@huhu/web",
-        "run",
-        "build"
-      ],
-      [
-        "pnpm",
-        "exec",
-        "playwright",
-        "install",
-        "chromium"
       ]
     ],
-    "dependencyPlan": "Exactly the #518 R7 one locked dependency install, serial quality, two original builds and nested/dual/standalone projection proof, 102 intended across eight exact cohorts and original seven native journeys; separate additional B11 5 across three ordinary groups and one new actual native journey, never counted toward original. No #520-only native runtime lookup or ordinary gate relaxation. A19/B05 separate."
+    "dependencyPlan": "One isolated frozen install and one actual identified native build; all suites and all five original headed journeys serially. No installers or release."
   },
-  "branch": "qa/workbench-delivery-joint-ordinary-r8-20261225",
+  "branch": "qa/workbench-delivery-a19-b05-native-linux-r3-20261225",
   "version": "0.0.23",
-  "qualityInventoryReviewed": true,
   "ticketLabels": {
-    "lint": [
-      "A23"
-    ],
-    "typecheck": [
-      "A23"
-    ],
-    "format": [
-      "A23"
+    "electron-runtime": [
+      "A19",
+      "B05"
     ],
     "product-build": [
-      "A14",
-      "A23"
-    ],
-    "web-build": [
-      "A14",
-      "A23"
-    ],
-    "unit-versioning-entry": [
-      "B01",
-      "B03",
+      "A19",
       "B05"
     ],
-    "unit-image-view": [
-      "B10"
+    "unit-virtual-row-groups": [
+      "A19"
     ],
-    "browser-versioning-desktop": [
-      "B02",
-      "B03",
-      "B04",
+    "unit-task-folder-views": [
+      "A19"
+    ],
+    "unit-task-lists": [
+      "A19"
+    ],
+    "unit-tasks-module-window": [
+      "A19"
+    ],
+    "unit-dispatch-summary": [
+      "A19"
+    ],
+    "unit-task-graph-memo": [
+      "A19"
+    ],
+    "browser-completed-many-dates": [
+      "A19"
+    ],
+    "browser-rail-window": [
+      "A19"
+    ],
+    "unit-notes-session": [
       "B05"
     ],
-    "browser-tree-desktop-paths": [
-      "B09"
+    "unit-notes-saved-versions": [
+      "B05"
     ],
-    "browser-attachment-native-web": [
-      "B10"
+    "unit-notes-compare": [
+      "B05"
     ],
-    "browser-dashboard-native-web": [
-      "B15"
+    "unit-git-document-history": [
+      "B05"
     ],
-    "browser-attachment-in-flight": [
-      "B10"
+    "browser-note-rich": [
+      "B05"
     ],
-    "browser-task-links-narrow": [
-      "B11"
+    "browser-note-source": [
+      "B05"
     ],
-    "unit-file-viewer-routing": [
-      "B10"
-    ],
-    "unit-file-tree-feedback": [
-      "B09",
-      "B10"
-    ],
-    "unit-workbench-baseline": [
-      "B03"
-    ],
-    "unit-workbench-discard": [
-      "A22",
-      "B03"
-    ],
-    "unit-discard-ui": [
-      "A22",
-      "B03"
-    ],
-    "unit-owned-close": [
-      "B11"
-    ],
-    "browser-discard-native": [
-      "A22",
-      "B03"
-    ],
-    "unit-b11-create-parent": [
-      "B11"
-    ],
-    "unit-b11-create-engine": [
-      "B11"
-    ],
-    "unit-b11-create-ui": [
-      "B11"
-    ],
-    "browser-b11-create-native": [
-      "B11"
+    "browser-note-read": [
+      "B05"
     ]
   },
-  "dashboardHelper": {
-    "file": "tests/e2e/helpers/dashboard-card-settings.ts",
-    "hash": "06d9f1fcaf759a6090abd03463678c9507c008a9f9a64363a496873744afcb38"
-  },
-  "notReRunPreviouslyGreen": {
-    "historicalRun": 499,
-    "historicalProductSource": "990c0f0cb89839b7a973fcf4d12e986e147baf71",
-    "unitKeys": [
-      "versioning-motion",
-      "staged-preview",
-      "style-sheet-architecture",
-      "resource-tree-feedback-link",
-      "task-note-delivery",
-      "task-links"
-    ],
-    "nodeKeys": [
-      "css-layer-rules",
-      "editor-project-membership"
-    ],
-    "browserKeys": [
-      "versioning-partial-staging",
-      "versioning-pure-push",
-      "workbench-graph",
-      "reminders-narrow",
-      "tree-web-paths"
-    ],
-    "notClaimed": "Historical receipts remain historical; no inference of final acceptance"
-  },
-  "dynamicRegistrations": {
-    "fileTreeSpriteSource": {
-      "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite.ts",
-      "hash": "888daf267f42d48a0edafc4788b463195316675421ee643cf1e4f9b038e4c272"
+  "a19InventoryReviewed": true,
+  "sourceInputs": [
+    {
+      "file": "package.json",
+      "hash": "bf55afef4da358b7f20762d0dfee9031f39361bf8c5b88022a94b38c15e881db"
     },
-    "versioning-entry": [
-      "Git 状态迟到时不覆盖用户明确选择的 history",
-      "Git 状态迟到时不覆盖用户明确选择的 git"
-    ],
-    "file-tree-feedback": [
-      "文件树标识 'ok-file-tree-link-decoration' 与 Lucide 图标图形一致",
-      "文件树标识 'ok-file-tree-agent-decoration' 与 Lucide 图标图形一致",
-      "文件树标识 'huhu-file-tree-restricted-decoration' 与 Lucide 图标图形一致",
-      "H04 resource tree '/api/duplicate-path' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/rename-path' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/template/import' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/create-folder' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/documents' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/workspace' reflects accepted operations and rejected writes",
-      "H04 resource tree '/api/upload' reflects accepted operations and rejected writes"
-    ],
-    "workbench-baseline": [
-      "已批准双行原生提交保持正常 strip 作者/日期/消息、真实索引及部分暂存语义",
-      "已批准双行原生提交保持正常 whitespace 作者/日期/消息、真实索引及部分暂存语义",
-      "已批准双行原生提交保持正常 verbatim 作者/日期/消息、真实索引及部分暂存语义",
-      "普通选定文件已关联 worktree 过滤器时仍保留全部工作状态",
-      "普通选定文件已关联 index 过滤器时仍保留全部工作状态"
-    ],
-    "owned-close-linux": [
-      "等待本次启动真实root和其已证实的子进程自然结束",
-      "仍活跃的本次真实root超时保持失败，不自行发送信号",
-      "另一独立普通夹具不属于本次启动子链，不能阻碍或被关闭",
-      "真实新子进程的当前已知父身份核验后才纳入指标登记"
-    ],
-    "image-view": [
-      "B10 inline document native close does not replay a scroll into catalog",
-      "B10 inline document native close does not replay a scroll into owner-replaced",
-      "B10 inline document native close does not replay a scroll into intent-retired"
-    ]
-  },
-  "supportInputs": [
+    {
+      "file": "pnpm-lock.yaml",
+      "hash": "3fbd204f915191cbdf2ed06b8d973df70b3e3316ff6c241021f1c75264a6553c"
+    },
+    {
+      "file": "playwright.config.ts",
+      "hash": "ea646f6451889c82e2f3719d723d652191c0768e1e1a7b4cda158da77012ec62"
+    },
+    {
+      "file": "tests/perf/scale-vault.ts",
+      "hash": "35a7dceb01a904435106e70103209a5a36368d097287d82828b76021aa9bc4e9"
+    },
+    {
+      "file": "tests/e2e/helpers/launch.ts",
+      "hash": "2110efd8b1af988e38ff2f9728cdd59baa084de76462ba0c23d41f4a7aaacde4"
+    },
+    {
+      "file": "tests/e2e/helpers/core-cleanup.ts",
+      "hash": "e721bf963bcc6f9a57eb6b13b4264c597a582fe458585359fddf162984ba8a60"
+    },
+    {
+      "file": "tests/e2e/helpers/ux-motion-journeys.ts",
+      "hash": "2e9fd788c0a5c25ff8fdb1d44c64203b04896ed19089894d30ce719c6101cf64"
+    },
+    {
+      "file": "tests/e2e/knowledge/session-slow-bridge.ts",
+      "hash": "6fdba8865d72dc83721167315c2129b30fe9cbf16398f154e1d3a9c1e04df18d"
+    },
+    {
+      "file": "apps/engine/test/fixtures/plugin-preferences.ts",
+      "hash": "7648ab1ce7167b23c58e44d8848293fafcd5d9b50c64cccaba248ea6be34b7ad"
+    },
+    {
+      "file": "plugins/tasks/src/engine/service.ts",
+      "hash": "0bd782544141af5f5e9415fafbd5f18353913b68bb2e1edc4766bc122edceb1c"
+    },
+    {
+      "file": "packages/contracts/src/dto/task.ts",
+      "hash": "a8c8e200283506335e30fbe3a216d65fb73c08b694f142317d59cc1529c51967"
+    },
+    {
+      "file": "packages/ui/src/components/VirtualRowGroups.tsx",
+      "hash": "60134dbcc9591e2442c17b349f23f2c7e43918bbaa88c7a44598f32701d7ff05"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskFolderViews.tsx",
+      "hash": "a0b6c98ab24e26e3ce8247712eb98a0bb7f1c7d797e105f868e9dee8864487d2"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskPages.tsx",
+      "hash": "6301c648747c4c371841c091411b1d9f2863fc48d0fdd0fa4ed795fa35ad8a4f"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskGraphView.tsx",
+      "hash": "0ccc22576286102747795ef77fbc89c1f9db4833d4909934eefbb1dc8e9d84cb"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TaskDispatchPanel.tsx",
+      "hash": "5cf96c44b36b4f1e9b23a6a37c2630b8b3f9e3601e06212b35a55ccab05d429d"
+    },
+    {
+      "file": "plugins/tasks/src/ui/TasksModule.tsx",
+      "hash": "7d6e5101d5f370045ffd79d3a1c0db03c936982aaca975baf53464a69a40aff1"
+    },
+    {
+      "file": "apps/desktop/package.json",
+      "hash": "3a3c2ab641fb208592f1638bdfcd51f563749d12813c98295d6e440393375705"
+    },
+    {
+      "file": "scripts/write-build-info.mjs",
+      "hash": "a3eeecd3fef17c5bb2b0b1424c11b9c1bc5ee43ca67a43c4522b988e60fa3b39"
+    },
     {
       "file": "apps/desktop/electron.vite.config.ts",
       "hash": "bbd1fc9947ee89a45edd6c4cc1dbc65035ce1412347edd68ecfef0ad6eafb6ba"
@@ -703,20 +679,96 @@
       "hash": "1a520c38f9af46aeed08ce5fb31441f791006182b0cd6b800d102a95bddb42dd"
     },
     {
-      "file": "scripts/write-build-info.mjs",
-      "hash": "a3eeecd3fef17c5bb2b0b1424c11b9c1bc5ee43ca67a43c4522b988e60fa3b39"
+      "file": "packages/contracts/src/git-history/read.ts",
+      "hash": "cb976f2663f4e9904c66139748cfbe125b270d4a5aa66195d36a5722143efa55"
     },
     {
-      "file": "tests/e2e/helpers/launch.ts",
-      "hash": "2110efd8b1af988e38ff2f9728cdd59baa084de76462ba0c23d41f4a7aaacde4"
+      "file": "packages/editor/src/rich/RichMarkdownEditor.tsx",
+      "hash": "5bfa9c7555620e6cc25c933af04fca1a5f0c735039adbdf70e8b3091d2d40da8"
+    },
+    {
+      "file": "packages/editor/src/rich/rich.d.ts",
+      "hash": "ef2cf11b46681bd83adb5093bcdcec055943d448dadbdc90b299454c3481cdb3"
+    },
+    {
+      "file": "plugins/notes/src/ui/NoteInspector.tsx",
+      "hash": "de12f3f0fefc200ce3865277a9e00742f92ea6aa0a1939cf4305fa9b2ee4cbdf"
+    },
+    {
+      "file": "plugins/notes/src/ui/NoteProjectTimeline.tsx",
+      "hash": "0a61c9c5c376f8aa0ff9a92074bc2c8f0a705bf056a7109093f5e7f969e84d9b"
+    },
+    {
+      "file": "plugins/notes/src/ui/NoteSavedTimeline.tsx",
+      "hash": "123228b69c60494b1fb762a63c0a27f33b14fe16fc5047b3c113701980549af4"
+    },
+    {
+      "file": "plugins/notes/src/ui/NoteTimelineCompare.tsx",
+      "hash": "2d74b169e691244491b28633a513a26864574b60379baf3a8c24be8bcdf2cdc8"
+    },
+    {
+      "file": "plugins/notes/src/ui/NotesModule.tsx",
+      "hash": "d4b80492ce396d247eafce54fbc2b0fcf7aa519884b8a7f4f170878b2f6ee61d"
+    },
+    {
+      "file": "plugins/notes/src/ui/documents/DocumentSession.ts",
+      "hash": "aaf64227332fbd473361155d551eba79317517f5625256eae2ef9ddfc5a2726d"
+    },
+    {
+      "file": "plugins/notes/src/ui/documents/comparison-focus.ts",
+      "hash": "34f49a1f6105b6606df9c785ae655d793f2996467aac6f8a5aa1986aae589c79"
+    },
+    {
+      "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+      "hash": "6f2b21c0bd67ce74868c82ec30733fdf064fb4507907a3b33cc710b11796fe4d"
+    },
+    {
+      "file": "plugins/notes/test/note-timeline.test.tsx",
+      "hash": "58cf5fe6ebd91144c2ac781b68eba2efd5141394186fbcc8dd1013e81b95ab6d"
+    },
+    {
+      "file": "plugins/versioning/src/engine/descriptors.ts",
+      "hash": "f107dc2a66ff2a8acfaa2792329285d7b3e8dd975637dcf7e3a38aa5892a10d9"
+    },
+    {
+      "file": "plugins/versioning/src/engine/document-commits.ts",
+      "hash": "f3f75373478d7db30b44939983f8aa372923ab1a0cbef14db01ea0b5b8e749c1"
+    },
+    {
+      "file": "plugins/versioning/src/engine/history.ts",
+      "hash": "47782f84323366e9ae806c06b5c323cdb729e826ff0619433ef80f6ba83acadc"
+    },
+    {
+      "file": "plugins/versioning/src/engine/index.ts",
+      "hash": "ae86008d9979b0198fd79533f18fe8c86b98c591405405761d263fb99ea16e46"
+    },
+    {
+      "file": "plugins/versioning/src/engine/repo.ts",
+      "hash": "c46b00403760d1f97b82a5b50812b69fba2ea1168ecf67806538b63d3df6dee4"
+    },
+    {
+      "file": "plugins/versioning/src/engine/selected-note-checkpoint.ts",
+      "hash": "b96220dbf86dcc6bb8f93825279f763d00807c961a4e7cd2ffd02cdaeb9b9248"
+    },
+    {
+      "file": "plugins/versioning/test/document-commits.test.ts",
+      "hash": "79c83c99e3caf876820e2efa0ea039e10f9b1d17d0965970ea92710ab80e87b3"
+    },
+    {
+      "file": "tests/e2e/knowledge/note-timeline.spec.ts",
+      "hash": "feea6e5b24eb37d818cb8a180f69cba787745e95e3879e0ecc3ef94272c77bed"
     },
     {
       "file": "tests/e2e/helpers/owned-desktop-close.ts",
-      "hash": "3fb3cdde4fa861c7a63b83c7857ee07e15e0da5b450f9e3705391cae7aba08fe"
+      "hash": "675c7a0d6c23b4da64c38f94d99137573668c024a04879df5e52cf4e9505e531"
     },
     {
-      "file": "tests/e2e/helpers/core-cleanup.ts",
-      "hash": "e721bf963bcc6f9a57eb6b13b4264c597a582fe458585359fddf162984ba8a60"
+      "file": "tests/e2e/helpers/owned-desktop-close.test.ts",
+      "hash": "77f2d7910e1e4db836b9555983fac793694756b8c4a0f495f4ddab386b4940b3"
+    },
+    {
+      "file": "tests/e2e/helpers/tree.ts",
+      "hash": "313e6a7158bb73986e1e621c17d4830e01335f427457e233241a93d6ebfeab07"
     },
     {
       "file": "scripts/renderer-graph-plugin.ts",
@@ -737,47 +789,16 @@
     {
       "file": "apps/desktop/src/main/renderer-assets.ts",
       "hash": "07816a2e3a8fd96bd1dae81f9a725dca761e9c4dabac7c0666cd04e97e41f548"
-    },
-    {
-      "file": "apps/web/vite.config.ts",
-      "hash": "f9e5cf4cf447d8e705ec3ee7b6f48e8467cea20207a6e5f15ba9004bc7966ae3"
     }
   ],
-  "partitions": {
-    "originalR8": {
-      "unitKeys": [
-        "image-view",
-        "versioning-entry",
-        "file-viewer-routing",
-        "file-tree-feedback",
-        "workbench-baseline",
-        "workbench-discard",
-        "discard-ui",
-        "owned-close"
-      ],
-      "witnessKeys": [
-        "attachment-in-flight",
-        "attachment-native-web",
-        "versioning-desktop",
-        "discard-native",
-        "tree-desktop-paths",
-        "task-links-narrow",
-        "dashboard-native-web"
-      ],
-      "vitestIntended": 102,
-      "browser": 7
-    },
-    "additionalB11": {
-      "unitKeys": [
-        "b11-create-parent",
-        "b11-create-engine",
-        "b11-create-ui"
-      ],
-      "witnessKeys": [
-        "b11-create-native"
-      ],
-      "vitestIntended": 5,
-      "browser": 1
-    }
-  }
+  "priorReceipts": {
+    "previousA19": "#513: 26/28 selected units; neither native witness ran. QA build postcheck used an obsolete preload suffix.",
+    "notes": "The case catalog is from the original four owner files, not prior acceptance on this source.",
+    "qualification": "Only the newly bound real run can qualify this subset."
+  },
+  "nativeRuntime": {
+    "electron": "44.9.1",
+    "playwright": "1.65.0"
+  },
+  "a19B05InventoryReviewed": true
 }
