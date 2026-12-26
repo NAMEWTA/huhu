@@ -1,9 +1,10 @@
 import { ContentButton } from "@huhu/ui/controls";
 import type { PluginStatus } from "@huhu/contracts";
-import { Badge, Banner, Button, ChoiceSwitch, IconButton, SearchBox, Segmented, SortableList } from "@huhu/ui";
+import { Badge, Banner, Button, IconButton, SearchBox, Segmented, SortableList } from "@huhu/ui";
 import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
 import { Blocks, GripVertical } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
+import { PluginCenterSwitch } from "./PluginCenterSwitch.js";
 import { stateLabel } from "./PluginCenterStatus.js";
 import type { PluginCenterActions, PluginCenterRead } from "./usePluginCenterActions.js";
 
@@ -107,7 +108,8 @@ export function PluginCenterDirectory({
                   )}
                 </span>
               </ContentButton>
-              <ChoiceSwitch
+              <PluginCenterSwitch
+                key={p.id}
                 label={`启用${p.title}`}
                 checked={p.desiredEnabled}
                 disabled={cannotChange(p)}

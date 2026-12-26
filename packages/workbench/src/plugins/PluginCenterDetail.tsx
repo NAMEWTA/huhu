@@ -1,8 +1,9 @@
 import { hasPluginContributions, type CapabilityCatalogEntry, type PluginStatus } from "@huhu/contracts";
-import { Banner, Button, ChoiceSwitch, KeyValueGrid, type KeyValueItem } from "@huhu/ui";
+import { Banner, Button, KeyValueGrid, type KeyValueItem } from "@huhu/ui";
 import { Blocks, ExternalLink, RotateCcw, Settings2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ModuleProps, SettingsPageContribution } from "../contributions.js";
+import { PluginCenterSwitch } from "./PluginCenterSwitch.js";
 import { reasonText, RuntimeBadge, stateLabel } from "./PluginCenterStatus.js";
 import type { ExternalCommandRef } from "./run-command.js";
 import { requiresTrust, type PluginCenterActions, type PluginCenterRead } from "./usePluginCenterActions.js";
@@ -109,7 +110,8 @@ export function PluginCenterDetail({
               {plugin.selectionSource === "user" ? "用户选择" : "跟随插件默认"}
             </p>
           </div>
-          <ChoiceSwitch
+          <PluginCenterSwitch
+            key={plugin.id}
             label="在此资料库启用"
             checked={plugin.desiredEnabled}
             disabled={blocked}
