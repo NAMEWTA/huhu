@@ -5,10 +5,10 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { cohorts, summarizeA22, unavailableA22 } from "./workbench-imap-report.mjs";
+import { cohorts, summarizeA22, unavailableA22 } from "./workbench-a22-history-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a22-history-first-pass-20261225";
+const ref = "refs/heads/qa/workbench-delivery-a22-history-first-pass-r2-20261225";
 const old = "46b3d18b2ff4cfb65af1e6bf88c7a66a707c71e0";
 const mid = "b76f503ac052b043b27355edf76d430f8a7e39f5";
 const b = "15c584dceece763109c13e298bba23f863638b4a";
