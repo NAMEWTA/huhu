@@ -1,9 +1,22 @@
-import { withArchiveStyles } from "./archives/archive-styles.js";
+import { withArchiveStyles, withNotesStyles } from "./archives/archive-styles.js";
 import { notesFeature } from "./notes-feature-intent.js";
 
-// Type-only owners never run when an ordinary file opens. Each actual view
-// continues importing its own controls and CSS statically, before it is revealed.
-export const rememberViewAssets = notesFeature(() => import("./RememberMemory.js"));
+// Vite marks a stylesheet URL seen before it loads. Give the shared sheet
+// one owner before any concurrent view (including Memory's nested capture)
+// starts its own preload. Its synchronous link capture ends before loadView().
+const surfaces = withNotesStyles(
+  notesFeature(() => import("./knowledge-surface-styles.js")),
+  "知识面板样式加载失败，请重新打开。",
+);
+
+function knowledgeView<M extends object>(loadView: () => Promise<M>) {
+  return notesFeature(async () => {
+    const [, view] = await Promise.all([surfaces.load(), loadView()]);
+    return view;
+  });
+}
+
+export const rememberViewAssets = knowledgeView(() => import("./RememberMemory.js"));
 export const knowledgeStatusAssets = notesFeature(async () => {
   const [{ KnowledgeJobs }, { VaultTextIndex }] = await Promise.all([
     import("./KnowledgeJobs.js"),
@@ -11,11 +24,11 @@ export const knowledgeStatusAssets = notesFeature(async () => {
   ]);
   return { KnowledgeJobs, VaultTextIndex };
 });
-export const wikiViewAssets = notesFeature(async () => {
+export const wikiViewAssets = knowledgeView(async () => {
   const [wiki] = await Promise.all([import("./KnowledgeWiki.js"), knowledgeStatusAssets.load()]);
   return wiki;
 });
-export const memoryViewAssets = notesFeature(async () => {
+export const memoryViewAssets = knowledgeView(async () => {
   // The panel opens its capture dialog immediately. A document can also
   // request that dialog alone without importing the list or its status.
   const [memory] = await Promise.all([
@@ -25,5 +38,5 @@ export const memoryViewAssets = notesFeature(async () => {
   ]);
   return memory;
 });
-export const inspectorViewAssets = notesFeature(() => import("./NoteInspector.js"));
+export const inspectorViewAssets = knowledgeView(() => import("./NoteInspector.js"));
 export const archiveViewAssets = withArchiveStyles(notesFeature(() => import("./NotesArchivePane.js")));

@@ -75,14 +75,14 @@ function restore(style: Style) {
 // Vite appends all preload links synchronously, waits for every stylesheet, then
 // leaves even failed URLs in its seen map. Capture only this import's additions.
 // Never infer a URL from an error or adopt an earlier / concurrent feature's link.
-export function withArchiveStyles<M extends object>(assets: ReturnType<typeof notesFeature<M>>) {
+export function withNotesStyles<M extends object>(assets: ReturnType<typeof notesFeature<M>>, failure: string) {
   let missing: Style[] = [];
   let pending: Promise<M> | undefined;
   async function load() {
     if (missing.length) {
       await Promise.allSettled(missing.map(restore));
       missing = missing.filter(failed);
-      if (missing.length) throw new Error(a.stylesFailed);
+      if (missing.length) throw new Error(failure);
     }
     if (typeof document === "undefined") return assets.load();
     const head = document.head;
@@ -99,7 +99,7 @@ export function withArchiveStyles<M extends object>(assets: ReturnType<typeof no
     for (const clear of listeners) clear();
     missing = added.filter(failed);
     if (missing.length) {
-      throw new Error(a.stylesFailed, result.status === "rejected" ? { cause: result.reason } : undefined);
+      throw new Error(failure, result.status === "rejected" ? { cause: result.reason } : undefined);
     }
     if (result.status === "rejected") throw result.reason;
     return result.value;
@@ -114,4 +114,8 @@ export function withArchiveStyles<M extends object>(assets: ReturnType<typeof no
       }));
     },
   };
+}
+
+export function withArchiveStyles<M extends object>(assets: ReturnType<typeof notesFeature<M>>) {
+  return withNotesStyles(assets, a.stylesFailed);
 }
