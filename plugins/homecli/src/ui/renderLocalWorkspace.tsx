@@ -1,4 +1,4 @@
-import { Button, EmptyState, TabStrip, stripTabId } from "@huhu/ui";
+import { Button, EmptyState, ShortcutKbd, TabStrip, stripTabId } from "@huhu/ui";
 import { FolderOpen, Plus } from "lucide-react";
 import { createRequestId } from "@huhu/workbench";
 import { HcRuntimeStatus } from "./HcRuntimeStatus.js";
@@ -333,7 +333,23 @@ export function renderLocalWorkspace(
               }
             />
           ) : (
-            "没有打开的 Space。新建一个（Ctrl+Shift+N）。"
+            <EmptyState
+              icon={FolderOpen}
+              title="没有打开的 Space"
+              action={
+                <>
+                  <Button
+                    icon={Plus}
+                    variant="primary"
+                    disabled={!agents.localWritable}
+                    onClick={() => home.openNewSpace()}
+                  >
+                    新建 Space
+                  </Button>
+                  {agents.localWritable && <ShortcutKbd keys="Mod+Shift+N" />}
+                </>
+              }
+            />
           )}
         </div>
       ) : !workspace.isError ? (

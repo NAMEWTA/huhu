@@ -187,6 +187,12 @@
     margin: 0;
   }
 
+  /* Only the search trigger belongs on the SSH title bar. Keep the observer
+     notice below it, clear of both the shell actions and the TUI input row. */
+  .ssh-terminal-pane .hu-terminal-search[data-search-open="false"] > .hu-terminal-overlay {
+    translate: 0 calc(100% + var(--space-2));
+  }
+
   .ssh-session-panel:not([hidden]) {
     display: flex;
     position: relative;
