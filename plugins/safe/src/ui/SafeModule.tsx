@@ -107,7 +107,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
       )}
       {unlocked && session && (
         <Button
-          className="safe-lock-action"
+          data-safe-lock-action=""
           icon={Lock}
           aria-label={t.lock}
           title={t.lock}

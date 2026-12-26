@@ -26,7 +26,7 @@ export function useSafeLockMotion(active: boolean, confirmed?: SafeStatus) {
     )
       return;
     const hinge = container.current?.querySelector<SVGPathElement>(
-      locked ? ".safe-lock-icon svg path" : ".safe-lock-action svg path",
+      locked ? ".safe-lock-icon svg path" : "[data-safe-lock-action] svg path",
     );
     if (!hinge?.animate) return;
     const lifted = { transform: "translateY(-2px) rotate(-25deg)" };

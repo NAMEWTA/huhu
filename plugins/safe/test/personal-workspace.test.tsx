@@ -2167,7 +2167,7 @@ test.each(["full", "reduced"] as const)(
             : "锁定",
         );
       }
-      if (this.matches(".safe-lock-action svg path")) transitions.push("解锁");
+      if (this.matches("[data-safe-lock-action] svg path")) transitions.push("解锁");
       return animate.call(this, frames, options);
     });
     const render = () =>
