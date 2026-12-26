@@ -1,10 +1,63 @@
 import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { initGraphRepository, seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
-import { engineReady } from "../knowledge/session-slow-bridge.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+// Only the workbench talks to this remote. Prepare its competing edit directly
+// in the bare object database, without cloning or switching the user's checkout.
+function offlinePeer(directory: string) {
+  const remote = join(directory, "peer.git");
+  const empty = join(directory, "empty-config");
+  mkdirSync(remote);
+  writeFileSync(empty, "");
+  const env: NodeJS.ProcessEnv = {
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: empty,
+    GIT_CONFIG_COUNT: "0",
+    GIT_CONFIG_PARAMETERS: undefined,
+    GIT_ALLOW_PROTOCOL: "file",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_DIR: undefined,
+    GIT_WORK_TREE: undefined,
+    GIT_COMMON_DIR: undefined,
+    GIT_INDEX_FILE: undefined,
+    GIT_OBJECT_DIRECTORY: undefined,
+    GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
+  };
+  const run = (args: string[], input?: string) =>
+    execFileSync("git", ["-c", "core.symlinks=false", "-C", remote, ...args], {
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"],
+      ...(input === undefined ? {} : { input }),
+      env: {
+        ...process.env,
+        ...env,
+        GIT_AUTHOR_NAME: "Graph fixture",
+        GIT_AUTHOR_EMAIL: "graph@example.invalid",
+        GIT_COMMITTER_NAME: "Graph fixture",
+        GIT_COMMITTER_EMAIL: "graph@example.invalid",
+      },
+    }).trimEnd();
+  const git = (...args: string[]) => run(args);
+  git("init", "--bare", "-q", "--initial-branch=main", "--template=");
+  const refs = () => git("for-each-ref", "--format=%(objectname) %(refname)");
+  function edit(parent: string, file: string, value: string) {
+    const old = git("rev-parse", parent + ":" + file);
+    const blob = run(["hash-object", "-w", "--stdin"], value + "\n");
+    const listing = git("ls-tree", parent).replace(`${old}\t${file}`, `${blob}\t${file}`);
+    const tree = run(["mktree"], listing + "\n");
+    const next = git("commit-tree", tree, "-p", parent, "-m", "另一端修改同一行");
+    git("update-ref", "refs/heads/main", next, parent);
+    expect(git("show", "main:" + file)).toBe(value);
+    return next;
+  }
+  return { remote, env, git, refs, edit };
+}
 
 test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本", async () => {
   test.setTimeout(90_000);
@@ -15,16 +68,21 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
   const message = "核对改名后的正文\n\n保留后续工作区修改";
   let git!: ReturnType<typeof initGraphRepository>;
   let ids!: ReturnType<typeof seedCommitGraph>;
-  const { page, vault, close } = await openOwnedApp(
-    {},
-    withPluginChoices({ versioning: true }, (root) => {
-      git = initGraphRepository(root);
-      git("config", "core.autocrlf", "false");
-      ids = seedCommitGraph(root, git);
-      writeFileSync(join(root, file), staged + "\n");
-    }),
-  );
+  const directory = mkdtempSync(join(tmpdir(), "huhu-graph-scope-"));
+  let app: Awaited<ReturnType<typeof openOwnedApp>> | undefined;
   try {
+    const peer = offlinePeer(directory);
+    app = await openOwnedApp(
+      peer.env,
+      withPluginChoices({ versioning: true, ledger: true, mcp: true }, (root) => {
+        git = initGraphRepository(root);
+        git("config", "core.autocrlf", "false");
+        ids = seedCommitGraph(root, git);
+        git("remote", "add", "origin", "--", peer.remote);
+        writeFileSync(join(root, file), staged + "\n");
+      }),
+    );
+    const { page, vault } = app;
     await engineReady(page);
     const source = join(vault, file);
     const index = () =>
@@ -148,7 +206,135 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     const saved = details.getByRole("region", { name: "差异 " + file, exact: true });
     await expect(saved).toContainText(staged);
     await expect(saved).not.toContainText(working);
+
+    // The exclusion applies to the first parent even though the path is gone at HEAD.
+    const { exclude } = await call<{ exclude: string[] }>(page, "sync.get", {});
+    await call(page, "sync.update", {
+      remote: peer.remote,
+      branch: "main",
+      mode: "off",
+      exclude: [...exclude, "old.md"],
+    });
+    const book = await call<{ id: string }>(page, "ledger.books.create", {
+      name: "图谱外发核对",
+      defaultCurrency: "CNY",
+      firstAccount: { name: "合成账户" },
+    });
+    const localMcp = await call<{ enabled: boolean }>(page, "mcp.sources.create", {
+      displayName: "图谱合成来源",
+      namespace: "graph_fixture",
+      configuration: { transport: "stdio", command: process.execPath, args: ["--version"], environment: {} },
+    });
+    expect(localMcp.enabled).toBe(false);
+    const body = ".huhu/ledger/books/" + book.id + "/state.json";
+    const preserved = () => ({
+      ...snapshot(),
+      config: readFileSync(join(vault, ".git", "config")),
+      working: readFileSync(source, "utf8"),
+      book: readFileSync(join(vault, body)),
+      mcp: readFileSync(join(vault, ".huhu/mcp/sources.json")),
+    });
+    const approved = preserved();
+    expect(git("ls-tree", committed, "--", "old.md")).toBe("");
+    expect(git("ls-tree", ids.main, "--", "old.md")).toContain("old.md");
+    await expect(call(page, "sync.pushHead.preview", {})).rejects.toThrow(/待推送的 Git 历史含排除范围内的文件/);
+    expect(peer.refs()).toBe("");
+    expect(preserved()).toEqual(approved);
+    await call(page, "sync.update", { exclude });
+
+    await page.getByTestId("versioning-nav-sync").click();
+    await page.getByTestId("sync-push-head").click();
+    const push = page.getByTestId("push-head-preview");
+    await expect(push).toContainText(peer.remote);
+    await expect(push).toContainText("只发送 HEAD " + committed.slice(0, 12));
+    await expect(push).toContainText("old.md");
+    await expect(push).toContainText(file);
+    await expect(push).not.toContainText(draft);
+    const history = [...Object.values(ids), committed].sort();
+    for (const id of history) await expect(push.locator(`li[title="${id}"]`)).toHaveCount(1);
+    expect(peer.refs()).toBe("");
+    await page.getByTestId("push-head-confirm").click();
+    await expect(page.getByTestId("sync-message")).toContainText("远端已回读 " + committed.slice(0, 12));
+    const sent = committed + " refs/heads/main";
+    expect(peer.refs()).toBe(sent);
+    expect(peer.git("rev-list", "--all").split(/\r?\n/).sort()).toEqual(history);
+    expect(peer.git("rev-parse", "main:" + file)).toBe(stagedBlob);
+    expect(peer.git("show", "main:" + file)).toBe(staged);
+    expect(peer.git("ls-tree", "main", "--", draft)).toBe("");
+    expect(peer.git("rev-list", "--objects", "--all")).not.toMatch(/ \.huhu\/(?:ledger|mcp|mcp-portable)\//);
+    expect(preserved()).toEqual(approved);
+
+    const scope = page.getByTestId("sync-scope-draft");
+    const openDefaultScope = async () => {
+      await page.getByTestId("sync-scope-open").click();
+      const boxes = scope.getByRole("checkbox");
+      await expect(boxes).toHaveCount(3);
+      for (const box of await boxes.all()) await expect(box).not.toBeChecked();
+    };
+    await openDefaultScope();
+    await scope.getByTestId("sync-scope-inspect").click();
+    const skipped = scope.getByTestId("sync-scope-skipped");
+    await expect(skipped).toContainText("账本正文未勾选");
+    await expect(skipped).toContainText("账本附件未勾选");
+    await expect(skipped).toContainText("MCP 可移植声明未勾选");
+    const planned = scope.getByTestId("sync-scope-planned");
+    await expect(planned).toContainText(file);
+    await expect(planned).not.toContainText(".huhu/ledger/");
+    await expect(planned).not.toContainText(".huhu/mcp");
+    await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
+    await scope.getByRole("checkbox", { name: /MCP 可移植声明/ }).check();
+    await scope.getByTestId("sync-scope-inspect").click();
+    await expect(planned).toContainText(body);
+    await expect(planned).toContainText(".huhu/mcp-portable/sources.json");
+    await scope.getByTestId("sync-scope-cancel").click();
+    await expect(scope).toHaveCount(0);
+    await openDefaultScope();
+    await scope.getByTestId("sync-scope-cancel").click();
+    await expect(scope).toHaveCount(0);
+    expect(await call(page, "sync.scope.receipt", {})).toBeNull();
+    expect(await call(page, "sync.get", {})).toMatchObject({
+      remote: peer.remote,
+      branch: "main",
+      mode: "off",
+      exclude,
+    });
+    expect(peer.refs()).toBe(sent);
+    expect(preserved()).toEqual(approved);
+
+    // Ordinary sync commits local work before attempting its merge. Cancellation
+    // must preserve this new local commit and leave the other side untouched.
+    const theirs = "另一端改名后的正文";
+    const competing = peer.edit(committed, file, theirs);
+    await page.getByTestId("sync-run").click();
+    await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId("sync-resolve").click();
+    const conflict = page.getByTestId("conflict-view");
+    await conflict.getByText("共同祖先", { exact: true }).click();
+    await expect(conflict.getByTestId("block-base")).toContainText(staged);
+    await expect(conflict.getByTestId("block-ours")).toContainText(working);
+    await expect(conflict.getByTestId("block-theirs")).toContainText(theirs);
+    const paused = preserved();
+    expect(peer.refs()).toBe(competing + " refs/heads/main");
+    expect(git("log", "-1", "--format=%P")).toBe(committed);
+    expect(git("show", "HEAD:" + file)).toBe(working);
+    const privatePaths = [".huhu/ledger", ".huhu/mcp", ".huhu/mcp-portable"];
+    expect(git("ls-tree", "-r", "--name-only", "HEAD", "--", ...privatePaths)).toBe("");
+    expect(paused.working).toBe(approved.working);
+    expect(paused.draft).toBe(approved.draft);
+    expect(paused.book).toEqual(approved.book);
+    expect(paused.mcp).toEqual(approved.mcp);
+    await conflict.getByTestId("conflict-cancel").click();
+    await expect(conflict.getByTestId("conflict-message")).toHaveText("已放弃，文件没有改动");
+    expect(await call(page, "conflicts.list", {})).toMatchObject({ conflict: null });
+    expect(preserved()).toEqual(paused);
+    expect(peer.refs()).toBe(competing + " refs/heads/main");
+    expect(peer.git("show", "main:" + file)).toBe(theirs);
+    expect(await call(page, "sync.scope.receipt", {})).toBeNull();
   } finally {
-    await close();
+    try {
+      await app?.close();
+    } finally {
+      rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    }
   }
 });
