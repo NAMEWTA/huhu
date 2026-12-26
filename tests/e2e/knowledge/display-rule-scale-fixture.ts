@@ -144,6 +144,8 @@ export async function checkRows(page: Page, expected: string[], start: number, i
   if (interrupted) {
     await expect(error).toBeVisible();
     await expect(error).toHaveText(/\S/);
+    // The retained rows and their badge must describe the same completed listing.
+    await expect(folder).toHaveAttribute("aria-description", expected.length + " 个文件（含子目录）");
   } else {
     await expect(error).toHaveCount(0);
     await expect(folder).toHaveAttribute("aria-description", expected.length + " 个文件（含子目录）", {

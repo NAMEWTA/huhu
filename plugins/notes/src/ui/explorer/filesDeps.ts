@@ -46,19 +46,37 @@ export function indexedFolderCounts(
   return counts;
 }
 
+/** 只保留可见的直属文件数和子目录边。不能据此打开文件或授权复制。 */
+export interface FolderProjection {
+  files: number;
+  partial: boolean;
+  children: string[];
+}
+export function projectFolder(listing: ListedDirState, hidden: DisplayHidden, visible: ReadonlySet<string> | null) {
+  const result: FolderProjection = { files: 0, partial: listing.truncated, children: [] };
+  for (const entry of listing.entries) {
+    if (hidden(entry.path, entry.kind)) continue;
+    if (entry.kind === "dir") result.children.push(entry.path);
+    else if (!visible || visible.has(entry.path)) result.files++;
+  }
+  return result;
+}
+
 /** 按需合并已读目录与未展开子树。只读内存，子目录不完整时祖先也显示下限。 */
 export function folderFileCounts(
   indexed: ReadonlyMap<string, number> | undefined,
   loaded: ReadonlyMap<string, ListedDirState>,
   hidden: DisplayHidden,
   visibleFilePaths: ReadonlySet<string> | null,
+  retained?: ReadonlyMap<string, FolderProjection>,
 ) {
   type Count = { files: number; partial: boolean };
   const cache = new Map<string, Count>();
   const count = (dir: string): Count | undefined => {
     const cached = cache.get(dir);
     if (cached) return cached;
-    const listing = loaded.get(dir);
+    const current = loaded.get(dir);
+    const listing = current ? projectFolder(current, hidden, visibleFilePaths) : retained?.get(dir);
     // 索引由文件反推目录，因此已知快照中不含任何文件的目录没有条目。
     if (!listing) {
       // .agents is intentionally excluded from the index; an unread branch
@@ -66,15 +84,11 @@ export function folderFileCounts(
       if (dir === ".agents" || dir.startsWith(".agents/")) return { files: 0, partial: true };
       return indexed && { files: indexed.get(dir) ?? 0, partial: false };
     }
-    let files = 0;
-    let partial = listing.truncated;
-    for (const entry of listing.entries) {
-      if (hidden(entry.path, entry.kind)) continue;
-      if (entry.kind === "dir") {
-        const child = count(entry.path);
-        files += child?.files ?? 0;
-        partial ||= child?.partial ?? true;
-      } else if (!visibleFilePaths || visibleFilePaths.has(entry.path)) files++;
+    let { files, partial } = listing;
+    for (const childPath of listing.children) {
+      const child = count(childPath);
+      files += child?.files ?? 0;
+      partial ||= child?.partial ?? true;
     }
     const result = { files, partial };
     cache.set(dir, result);
@@ -149,7 +163,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
     if (!(await o.beforeMutate(paths))) throw new Error("打开的文档有未保存的修改且无法落盘，已取消操作（草稿未丢失）");
   };
   type DirectoryFilter = (dir: string) => boolean;
-  const watchers = new Set<(affected: DirectoryFilter) => void>();
+  const watchers = new Map<(affected: DirectoryFilter) => void, () => string[]>();
   const pending = new Set<{ dir: string; publish: boolean }>();
   // Bound to this engine and access generation. Only re-listing can wait for a
   // retained pane to return. Pending cursors and path checks are retired now.
@@ -157,7 +171,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
   function invalidate(affected: DirectoryFilter, notify: boolean) {
     for (const receipt of pending) if (affected(receipt.dir)) pending.delete(receipt);
     if (!notify) return;
-    for (const changed of watchers) changed(affected);
+    for (const changed of watchers.keys()) changed(affected);
   }
   async function readDirectory(dir: string, publish: boolean, signal?: AbortSignal) {
     const receipt = { dir, publish };
@@ -232,8 +246,11 @@ export function createFilesDeps(o: FilesDepsOptions) {
     }
   }
   return {
-    watchDirectories(listener: (affected: DirectoryFilter) => void) {
-      watchers.add(listener);
+    expandedDirectories() {
+      return new Set([...watchers.values()].flatMap((expanded) => expanded()));
+    },
+    watchDirectories(listener: (affected: DirectoryFilter) => void, expanded: () => string[]) {
+      watchers.set(listener, expanded);
       return () => {
         watchers.delete(listener);
       };

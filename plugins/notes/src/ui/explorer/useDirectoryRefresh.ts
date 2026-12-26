@@ -1,9 +1,62 @@
 import { useCrossfadePaneActive } from "@huhu/ui";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
-import type { createFilesDeps, ListedDirState } from "./filesDeps.js";
+import { useEffect, useLayoutEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { folderFileCounts, projectFolder, type FolderProjection, type createFilesDeps, type ListedDirState } from "./filesDeps.js";
+import type { DisplayHidden } from "./displayRules.js";
 
 type FilesDeps = ReturnType<typeof createFilesDeps>;
 type Projection = { deps: FilesDeps; version: string; showHidden: boolean; pending: boolean; token: number };
+
+type Affected = (dir: string) => boolean;
+
+function discard<T>(previous: Map<string, T>, affected: Affected) {
+  let next: Map<string, T> | undefined;
+  for (const dir of previous.keys()) {
+    if (!affected(dir)) continue;
+    next ??= new Map(previous);
+    next.delete(dir);
+  }
+  return next ?? previous;
+}
+
+// 根目录或子树末页失败时，文件树保留整批旧行。已成功的子树独立更新父目录的汇总。
+export function useFolderCounts(
+  deps: FilesDeps,
+  version: string | undefined,
+  indexed: ReadonlyMap<string, number> | undefined,
+  loaded: ReadonlyMap<string, ListedDirState>,
+  rules: DisplayHidden,
+  visible: ReadonlySet<string> | null,
+  locale: string,
+) {
+  const [badges, setBadges] = useState(() => new Map<string, FolderProjection>());
+  useLayoutEffect(() => {
+    setBadges((current) => (current.size ? new Map() : current));
+  }, [deps, version, visible]);
+  const folderCount = useMemo(() => {
+    const counts = folderFileCounts(indexed, loaded, rules, visible, badges);
+    return (dir: string) => {
+      const text = counts(dir);
+      if (!text) return;
+      const description = locale === "en" ? `${text} files including subfolders` : `${text} 个文件（含子目录）`;
+      return { text, description };
+    };
+  }, [indexed, rules, loaded, locale, visible, badges]);
+
+  function retainCounts() {
+    const next = new Map<string, FolderProjection>();
+    for (const dir of deps.expandedDirectories()) {
+      const listing = loaded.get(dir);
+      const previous = listing ? projectFolder(listing, rules, visible) : badges.get(dir);
+      if (previous) next.set(dir, previous);
+    }
+    setBadges(next);
+  }
+
+  function discardCounts(affected: Affected) {
+    setBadges((current) => discard(current, affected));
+  }
+  return { folderCount, retainCounts, discardCounts };
+}
 
 export function useDirectoryRefresh(
   deps: FilesDeps,
@@ -49,15 +102,8 @@ export function useDirectoryRefresh(
 
   function invalidate(paths: readonly string[]) {
     const affected = deps.invalidateDirectories(paths, active);
-    setLoaded((previous) => {
-      let next: Map<string, ListedDirState> | undefined;
-      for (const dir of previous.keys()) {
-        if (!affected(dir)) continue;
-        next ??= new Map(previous);
-        next.delete(dir);
-      }
-      return next ?? previous;
-    });
+    setLoaded((previous) => discard(previous, affected));
+    return affected;
   }
   return { token: retained?.token ?? 0, setToken, invalidate, mountExplorer };
 }

@@ -45,7 +45,7 @@ vi.mock("@huhu/editor/ok-explorer", () => ({
           explorerReads.push("structure");
           void deps.list("");
         }
-      });
+      }, () => []);
     }, [deps]);
     useEffect(() => {
       if (refreshToken > 0) {
@@ -110,6 +110,97 @@ afterEach(async () => {
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
 
+test("暂显末页失败保留原树计数，重试按目录替换，失效与撤权不保留权限", async () => {
+  rules = { ...rules, version: "v2", displayIgnore: "*.tmp" };
+  await act(() => root.render(<Harness />));
+  const files = (dir: string) => ["ok.md", "extra.tmp"].map((name) => ({ name, path: dir + "/" + name, kind: "file" }));
+  engine.call.mockImplementation(async (_name: string, { dir }: { dir: string }) => ({ entries: files(dir) }));
+  await act(async () => {
+    for (const name of ["left", "right", "extra"]) await tree.deps.list(name);
+  });
+  const count = (dir: string) => tree.explorer.folderCount(dir)?.text;
+  const stop = tree.explorer.watchDirectories(vi.fn(), () => ["left", "right"]);
+  expect(count("left")).toBe("1");
+  await act(() => tree.setShowHidden(true));
+  expect(tree.loaded.size).toBe(0);
+  engine.call.mockResolvedValueOnce({ entries: [files("left")[0]], nextCursor: "end" });
+  engine.call.mockRejectedValueOnce(new Error("末页请求失败"));
+  await act(async () => {
+    await expect(tree.deps.list("left")).rejects.toThrow("末页请求失败");
+    await tree.deps.list("right");
+  });
+  expect(tree.loaded.has("left")).toBe(false);
+  expect(count("left")).toBe("1");
+  expect(count("right")).toBe("2");
+  await act(async () => {
+    await tree.deps.list("left");
+  });
+  expect(count("left")).toBe("2");
+  // 未重列的折叠目录不复用旧徽标。
+  expect(count("extra")).toBeUndefined();
+  await act(() => tree.setShowHidden(false));
+  await act(async () => {
+    await tree.deps.inspectDirectory("right");
+  });
+  expect(count("right")).toBe("2");
+  await act(async () => {
+    for (const dir of ["left", "right"]) {
+      engine.call.mockRejectedValueOnce(new Error("请求失败"));
+      await expect(tree.deps.list(dir)).rejects.toThrow("请求失败");
+    }
+  });
+  expect(count("left")).toBe("2");
+  await send("vault.fileChanged", { path: "left/new.md", change: "created" });
+  expect(count("left")).toBeUndefined();
+  expect(count("right")).toBe("2");
+  await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+  expect(count("right")).toBeUndefined();
+  stop();
+});
+
+test("暂显后根读取失败或子树仍排队时不抢跑，父目录汇总采用失败子树的上次可见计数", async () => {
+  rules = { ...rules, version: "v2", displayIgnore: "*.tmp" };
+  await act(() => root.render(<Harness />));
+  const stop = tree.explorer.watchDirectories(vi.fn(), () => ["P", "P/D"]);
+  const children = [
+    { name: "x.md", path: "P/D/x.md", kind: "file" },
+    { name: "y.tmp", path: "P/D/y.tmp", kind: "file" },
+  ];
+  const parent = [{ name: "D", path: "P/D", kind: "dir" }];
+  engine.call.mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
+    entries: dir === "P" ? parent : children,
+  }));
+  const both = () => ["P", "P/D"].map((dir) => tree.explorer.folderCount(dir)?.text);
+  await act(async () => {
+    await tree.deps.list("P");
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["1", "1"]);
+  await act(() => tree.setShowHidden(true));
+  engine.call.mockRejectedValueOnce(new Error("根失败"));
+  await expect(tree.deps.list("")).rejects.toThrow("根失败");
+  expect(both()).toEqual(["1", "1"]);
+  await act(async () => {
+    await tree.deps.list("P");
+  });
+  expect(both()).toEqual(["1", "1"]);
+  engine.call.mockRejectedValueOnce(new Error("子树失败"));
+  await expect(tree.deps.list("P/D")).rejects.toThrow("子树失败");
+  expect(both()).toEqual(["1", "1"]);
+  await act(async () => {
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["2", "2"]);
+  await act(() => tree.setShowHidden(false));
+  engine.call.mockRejectedValueOnce(new Error("父级失败"));
+  await expect(tree.deps.list("P")).rejects.toThrow("父级失败");
+  await act(async () => {
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["1", "1"]);
+  stop();
+});
+
 test("隐藏后重新授权的新树只在可见时首次列举，保留树才接收合并广播", async () => {
   explorerReads.length = 0;
   await act(() => root.render(<Harness explorer />));
@@ -145,6 +236,7 @@ test("隐藏期间未命中或目录已清空时沿用原计数快照，精确�
   const observed: string[][] = [];
   const stop = explorer.watchDirectories((affected) =>
     observed.push(["", "else", "else/a", "else/a/sub", "else/ab", "else/z", "other"].filter(affected)),
+    () => [],
   );
   await act(() => root.render(<Harness hidden />));
   await act(() => {
@@ -166,6 +258,7 @@ test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即�
   const invalidated: string[][] = [];
   const stop = tree.explorer.watchDirectories((affected) =>
     invalidated.push(["", "left", "right", "other/nested"].filter(affected)),
+    () => [],
   );
   await act(() => root.render(<Harness hidden />));
   await act(() => {
@@ -192,7 +285,7 @@ test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即�
 test("B07 在设置保存时先收到不带路径的变更，再收到规则，返回已展开树只校准一次", async () => {
   const { deps, explorer } = tree;
   const changed = vi.fn();
-  const stop = explorer.watchDirectories(changed);
+  const stop = explorer.watchDirectories(changed, () => []);
   await act(() => root.render(<Harness hidden />));
   await send("entity.changed", { kind: "note", id: "", op: "updated" });
   expect(tree.loaded.size).toBe(0);
@@ -218,6 +311,7 @@ test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未�
   const invalidated: string[][] = [];
   const stop = explorer.watchDirectories((affected) =>
     invalidated.push(["", "left", "left/nested", "right", ".agents"].filter(affected)),
+    () => [],
   );
   const stale = Promise.withResolvers<unknown>();
   engine.call.mockClear().mockReturnValueOnce(stale.promise);
@@ -245,14 +339,14 @@ test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未�
 test("隐藏期间撤权再授权，旧目录回执和延后重列不能跨代复用", async () => {
   const { explorer, deps, generation } = tree;
   const changed = vi.fn();
-  const stop = explorer.watchDirectories(changed);
+  const stop = explorer.watchDirectories(changed, () => []);
   await act(() => root.render(<Harness hidden />));
   await send("vault.dirChanged", { path: "left" });
   await send("plugin.stateChanged", { id: "notes", state: "disabled" });
   expect(tree.loaded.size).toBe(0);
   await send("plugin.stateChanged", { id: "notes", state: "active" });
   const current = vi.fn();
-  const stopCurrent = tree.explorer.watchDirectories(current);
+  const stopCurrent = tree.explorer.watchDirectories(current, () => []);
   await act(() => root.render(<Harness />));
   expect(tree.generation).toBeGreaterThan(generation);
   expect(changed).not.toHaveBeenCalled();
@@ -291,6 +385,7 @@ test("跨目录移动仅失效两个父目录和失去归属的子树，目录�
   const invalidated: string[] = [];
   const unsubscribe = tree.explorer.watchDirectories((affected) =>
     invalidated.push(...["", "left", "right", "other"].filter(affected)),
+    () => [],
   );
   await send("vault.fileChanged", { path: "right/a.md", from: "left/a.md", change: "renamed" });
   expect(tree.explorer.refreshToken).toBe(first);
