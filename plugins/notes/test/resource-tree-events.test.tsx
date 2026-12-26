@@ -110,6 +110,40 @@ afterEach(async () => {
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
 
+test("暂显末页失败保留原树计数，重试按目录替换，失效与撤权不保留权限", async () => {
+  rules = { ...rules, version: "v2", displayIgnore: "*.tmp" };
+  await act(() => root.render(<Harness />));
+  const files = (dir: string) => ["ok.md", "extra.tmp"].map((name) => ({ name, path: dir + "/" + name, kind: "file" }));
+  engine.call.mockImplementation(async (_name: string, { dir }: { dir: string }) => ({ entries: files(dir) }));
+  await act(async () => {
+    for (const name of ["left", "right", "extra"]) await tree.deps.list(name);
+  });
+  const count = (dir: string) => tree.explorer.folderCount(dir)?.text;
+  expect(count("left")).toBe("1");
+  await act(() => tree.setShowHidden(true));
+  expect(tree.loaded.size).toBe(0);
+  engine.call.mockResolvedValueOnce({ entries: [files("left")[0]], nextCursor: "end" });
+  engine.call.mockRejectedValueOnce(new Error("末页请求失败"));
+  await act(async () => {
+    await expect(tree.deps.list("left")).rejects.toThrow("末页请求失败");
+    await tree.deps.list("right");
+  });
+  expect(tree.loaded.has("left")).toBe(false);
+  expect(count("left")).toBe("1");
+  expect(count("right")).toBe("2");
+  await act(async () => {
+    await tree.deps.list("left");
+  });
+  expect(count("left")).toBe("2");
+  await act(() => tree.setShowHidden(false));
+  expect(count("left")).toBe("2");
+  await send("vault.fileChanged", { path: "left/new.md", change: "created" });
+  expect(count("left")).toBeUndefined();
+  expect(count("extra")).toBe("1");
+  await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+  expect(count("extra")).toBeUndefined();
+});
+
 test("隐藏后重新授权的新树只在可见时首次列举，保留树才接收合并广播", async () => {
   explorerReads.length = 0;
   await act(() => root.render(<Harness explorer />));
