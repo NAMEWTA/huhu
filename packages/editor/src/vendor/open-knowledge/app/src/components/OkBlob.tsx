@@ -1,5 +1,6 @@
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { cn } from '@/lib/utils';
+import { controlMotion, MOTION_TOKENS, useContainingDialogActive, useMotionPolicy } from '@huhu/ui';
+import { type CSSProperties, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { cn } from '../lib/utils';
 import { MASCOT_OUTLINE_PATH } from './mascot-outline';
 import './ok-blob.css';
 import {
@@ -12,6 +13,7 @@ import {
 } from './ok-blob-logic';
 
 interface OkBlobProps {
+  'aria-label'?: string;
   size?: number;
   className?: string;
   style?: CSSProperties;
@@ -58,20 +60,86 @@ function sleepingEyeArc(cx: number): string {
   return `M${cx - halfWidth} ${EYE_CY - endpointLift} Q${cx} ${EYE_CY + dip}, ${cx + halfWidth} ${EYE_CY - endpointLift}`;
 }
 
-const FIREWORK_CENTER_X = 15;
-const FIREWORK_CENTER_Y = 15;
+// The expression is drawn within the SVG, not a transition on the host control.
+// Mounting a new drawing must start at the current SVG clock (e.g. a late click).
+function startDrawing(node: SVGElement | null) {
+  if (node && 'beginElementAt' in node && typeof node.beginElementAt === 'function') {
+    node.beginElementAt(Number(node.dataset.delay) / 1000);
+  }
+}
 
-function particleStyle(p: FireworkParticle): CSSProperties {
+// Each decorative sequence plays once, including the staggered sleeping letters.
+function timing(ms: number, keyTimes: string, delay = 0, ease: string = MOTION_TOKENS.easeOut) {
+  const spline = ease.slice('cubic-bezier('.length, -1);
   return {
-    fill: p.color,
-    ['--fx-tx' as string]: `${p.dx}px`,
-    ['--fx-ty' as string]: `${p.dy}px`,
-    ['--fx-delay' as string]: `${p.delay}ms`,
-    ['--fx-duration' as string]: `${p.duration}ms`,
+    ref: startDrawing,
+    begin: 'indefinite',
+    'data-delay': delay,
+    dur: `${ms}ms`,
+    keyTimes,
+    calcMode: 'spline',
+    keySplines: Array(keyTimes.split(';').length - 1).fill(spline).join(';'),
   };
 }
 
+const BOUNCE = {
+  1: { ...timing(500, '0;.2;.45;.7;1'), values: '1 1;1.08 .9;.96 1.06;1.01 .98;1 1' },
+  2: { ...timing(550, '0;.2;.45;.7;1'), values: '1 1;1.13 .84;.93 1.1;1.02 .97;1 1' },
+  3: { ...timing(650, '0;.18;.42;.65;.85;1'), values: '1 1;1.2 .76;.88 1.16;1.03 .96;.99 1.02;1 1' },
+};
+
+const BLINK_DELAY = 1680;
+const SQUISH = {
+  ...timing(480, '0;.25;.625;1', BLINK_DELAY, MOTION_TOKENS.easeInOut),
+  values: '1 1;1.02 .97;.99 1.02;1 1',
+};
+const BREATHE = {
+  ...timing(4800, '0;.5;1', 0, MOTION_TOKENS.easeInOut),
+  values: '1 1;1.01 .985;1 1',
+};
+
+function Spark({ particle: p }: { particle: FireworkParticle }) {
+  const ink: CSSProperties & { '--ok-spark-ink': string } = { '--ok-spark-ink': p.color };
+  const flight = timing(p.duration, '0;.12;.7;1', p.delay);
+  const end = `${p.dx} ${p.dy}`;
+  return (
+    <g transform={`translate(${15 + p.originDx} ${15 + p.originDy})`}>
+      <g>
+        <animateTransform
+          attributeName="transform"
+          type="translate"
+          values={`0 0;${p.dx * 0.22} ${p.dy * 0.22};${end};${end}`}
+          {...flight}
+        />
+        <circle r={p.size} style={ink} opacity={0} className="ok-blob-firework">
+          <animate attributeName="opacity" values="0;1;.7;0" {...flight} />
+          <animateTransform attributeName="transform" type="scale" values=".2;1.35;.7;.1" {...flight} />
+        </circle>
+      </g>
+    </g>
+  );
+}
+
+function SleepLetter({ x, y, delay, moving }: { x: number; y: number; delay: number; moving: boolean }) {
+  const drift = timing(2400, '0;1', delay);
+  return (
+    <g>
+      {moving && <animateTransform attributeName="transform" type="translate" values="0 0;3 -6" {...drift} />}
+      <text x={x} y={y} className="ok-blob-z" opacity={0.7}>
+        z
+        {moving && (
+          <>
+            <animate attributeName="opacity" values="0;.85;0" {...timing(2400, '0;.2;1', delay)} />
+            <animateTransform attributeName="transform" type="scale" values=".7;1.1" {...drift} />
+          </>
+        )}
+      </text>
+    </g>
+  );
+}
+
 export function OkBlob({
+  'aria-label': label,
   size = 48,
   className,
   style,
@@ -93,25 +161,35 @@ export function OkBlob({
   const decayTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const isSleeping = variant === 'sleeping';
 
+  const { reduced } = useMotionPolicy();
+  const dialogActive = useContainingDialogActive();
+  const [visible, setVisible] = useState(() => typeof document !== 'undefined' && !document.hidden);
+  const active = visible && dialogActive;
+  const moving = active && !reduced;
+
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', update);
+    update();
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+
   function handleClick() {
-    if (isSleeping) return;
-    const now =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
-    const dt =
-      lastClickTimeRef.current === 0 ? Number.POSITIVE_INFINITY : now - lastClickTimeRef.current;
+    if (isSleeping || !active) return;
+    const now = performance.now();
+    const level = nextClickLevel(clickLevel, now - lastClickTimeRef.current);
     lastClickTimeRef.current = now;
-    const level = nextClickLevel(clickLevel, dt);
-    const burstInFlight = clickLevel === 3 && now - burstStartedAtRef.current < IDLE_RESET_MS;
-    const sustainingRage = level === 3 && burstInFlight;
     if (level === 3) onRage?.();
+    express(level, level === 3 && clickLevel === 3 && now - burstStartedAtRef.current < IDLE_RESET_MS);
+  }
+
+  function express(level: ActiveClickLevel, sustaining = false) {
     setClickLevel(level);
     setClickSeq((prev) => prev + 1);
-    if (!sustainingRage) {
-      setParticles(generateFireworkParticles(level));
+    if (!sustaining) {
+      setParticles(moving ? generateFireworkParticles(level) : []);
       if (level === 3) {
-        burstStartedAtRef.current = now;
+        burstStartedAtRef.current = performance.now();
         setBurstSeq((prev) => prev + 1);
       }
     }
@@ -125,27 +203,24 @@ export function OkBlob({
   useEffect(() => () => clearTimeout(decayTimerRef.current), []);
 
   useEffect(() => {
-    if (celebrateSignal === 0 || isSleeping) return;
-    setClickLevel(3);
-    setClickSeq((prev) => prev + 1);
-    setParticles(generateFireworkParticles(3));
-    burstStartedAtRef.current =
-      typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
-    setBurstSeq((prev) => prev + 1);
+    if (active && !isSleeping) {
+      if (!moving) setParticles([]);
+      return;
+    }
     clearTimeout(decayTimerRef.current);
-    decayTimerRef.current = setTimeout(() => {
-      setClickLevel(0);
-      setParticles([]);
-    }, IDLE_RESET_MS);
+    setClickLevel(0);
+    setParticles([]);
+  }, [active, moving, isSleeping]);
+
+  const celebrate = useEffectEvent(() => {
+    if (active) express(3);
+  });
+  useEffect(() => {
+    if (celebrateSignal !== 0 && !isSleeping) celebrate();
   }, [celebrateSignal, isSleeping]);
 
   useEffect(() => {
-    if (!trackMouse || isSleeping) return;
-
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (mq.matches) return;
+    if (!trackMouse || isSleeping || !moving) return;
 
     let mouseX = 0;
     let mouseY = 0;
@@ -227,7 +302,6 @@ export function OkBlob({
     }
 
     document.addEventListener('mousemove', onMouseMove, { passive: true });
-    scheduleFrame();
     return () => {
       document.removeEventListener('mousemove', onMouseMove);
       if (raf !== 0) cancelAnimationFrame(raf);
@@ -236,7 +310,7 @@ export function OkBlob({
       eyeOffsetRef.current = { x: 0, y: 0 };
       eyesGroupRef.current?.removeAttribute('transform');
     };
-  }, [trackMouse, isSleeping]);
+  }, [trackMouse, isSleeping, moving]);
 
   useLayoutEffect(() => {
     const g = eyesGroupRef.current;
@@ -247,7 +321,6 @@ export function OkBlob({
 
   const isClicked = clickLevel > 0;
   const activeLevel: ActiveClickLevel = isClicked ? (clickLevel as ActiveClickLevel) : 1;
-  const bounceClass = isClicked ? `ok-blob-clicked-${clickLevel}` : null;
 
   return (
     <span ref={wrapperRef} className={cn('ok-blob-3d-wrapper', className)} style={style}>
@@ -260,99 +333,70 @@ export function OkBlob({
         overflow="visible"
         xmlns="http://www.w3.org/2000/svg"
         className={isSleeping ? 'cursor-default' : 'cursor-pointer'}
-        aria-hidden="true"
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
         onClick={handleClick}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <g
-          key={`body-${clickSeq}`}
-          className={cn('ok-blob-group', isSleeping && 'ok-blob-sleeping', bounceClass)}
-        >
-          <path d={MASCOT_OUTLINE_PATH} className="ok-blob-body" />
-
+        <g key={`body-${clickSeq}`} className="ok-blob-group">
+          {moving && isClicked && (
+            <animateTransform attributeName="transform" type="scale" {...BOUNCE[activeLevel]} />
+          )}
+          <path d={MASCOT_OUTLINE_PATH} className="ok-blob-body">
+            {moving && (
+              <animateTransform
+                key={variant}
+                attributeName="transform"
+                type="scale"
+                {...(isSleeping ? BREATHE : SQUISH)}
+              />
+            )}
+          </path>
           <g ref={eyesGroupRef}>
-            <ellipse
-              cx={LEFT_EYE_CX}
-              cy={EYE_CY}
-              rx={1.2722}
-              ry={1.9083}
-              className={cn('ok-blob-eye', (isClicked || isSleeping) && 'ok-blob-eye-hidden')}
-            />
-            <ellipse
-              cx={RIGHT_EYE_CX}
-              cy={EYE_CY}
-              rx={1.2722}
-              ry={1.9083}
-              className={cn(
-                'ok-blob-eye ok-blob-eye-right',
-                (isClicked || isSleeping) && 'ok-blob-eye-hidden',
-              )}
-            />
-
-            <path
-              d={happyEyeArc(LEFT_EYE_CX, activeLevel)}
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              fill="none"
-              className={cn(
-                'ok-blob-happy-eye',
-                (!isClicked || isSleeping) && 'ok-blob-eye-hidden',
-              )}
-            />
-            <path
-              d={happyEyeArc(RIGHT_EYE_CX, activeLevel)}
-              strokeWidth="1.2"
-              strokeLinecap="round"
-              fill="none"
-              className={cn(
-                'ok-blob-happy-eye',
-                (!isClicked || isSleeping) && 'ok-blob-eye-hidden',
-              )}
-            />
-
-            {isSleeping ? (
-              <>
+            {[LEFT_EYE_CX, RIGHT_EYE_CX].map((cx, i) => (
+              <g key={cx}>
+                <ellipse
+                  cx={cx}
+                  cy={EYE_CY}
+                  rx={1.2722}
+                  ry={1.9083}
+                  className={cn('ok-blob-eye', (isClicked || isSleeping) && 'ok-blob-eye-hidden')}
+                >
+                  {moving && !isSleeping && (
+                    <animateTransform
+                      attributeName="transform"
+                      type="scale"
+                      values="1 1;1 .05;1 .05;1 1"
+                      {...timing(360, '0;.333;.667;1', BLINK_DELAY + i * 40, MOTION_TOKENS.easeInOut)}
+                    />
+                  )}
+                </ellipse>
                 <path
-                  d={sleepingEyeArc(LEFT_EYE_CX)}
+                  d={isSleeping ? sleepingEyeArc(cx) : happyEyeArc(cx, activeLevel)}
                   strokeWidth="1.2"
                   strokeLinecap="round"
                   fill="none"
-                  className="ok-blob-sleeping-eye"
+                  className={cn(
+                    isSleeping ? 'ok-blob-sleeping-eye' : 'ok-blob-happy-eye',
+                    !isSleeping && !isClicked && 'ok-blob-eye-hidden',
+                    moving && !isSleeping && controlMotion.opacity,
+                  )}
                 />
-                <path
-                  d={sleepingEyeArc(RIGHT_EYE_CX)}
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  fill="none"
-                  className="ok-blob-sleeping-eye"
-                />
-              </>
-            ) : null}
+              </g>
+            ))}
           </g>
         </g>
-
-        {isSleeping ? (
-          <g>
-            <text x={21} y={7} className="ok-blob-z ok-blob-z-1">
-              z
-            </text>
-            <text x={26} y={2} className="ok-blob-z ok-blob-z-2">
-              z
-            </text>
-          </g>
-        ) : null}
-
-        {particles.length > 0 && (
+        {isSleeping && (
+          <>
+            <SleepLetter x={21} y={7} delay={0} moving={moving} />
+            <SleepLetter x={26} y={2} delay={1200} moving={moving} />
+          </>
+        )}
+        {moving && !isSleeping && particles.length > 0 && (
           <g key={`firework-${burstSeq}`} data-slot="ok-blob-burst">
-            {particles.map((p) => (
-              <circle
-                key={p.id}
-                cx={FIREWORK_CENTER_X + p.originDx}
-                cy={FIREWORK_CENTER_Y + p.originDy}
-                r={p.size}
-                className="ok-blob-firework"
-                style={particleStyle(p)}
-              />
+            {particles.map((particle) => (
+              <Spark key={particle.id} particle={particle} />
             ))}
           </g>
         )}

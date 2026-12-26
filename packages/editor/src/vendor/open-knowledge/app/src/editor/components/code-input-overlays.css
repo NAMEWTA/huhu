@@ -99,12 +99,11 @@
    * normally to monospace text). */
   font-size: 0.75rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  transition: border-color 120ms ease;
 }
 
 .ok-prop-codemirror:focus-within {
   border-color: var(--ring, var(--border));
-  outline: 2px solid var(--ring, currentColor);
+  outline: var(--focus-width) solid var(--focus);
   outline-offset: -1px;
 }
 

@@ -15,6 +15,7 @@ import {
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers } from '@codemirror/view';
+import { controlMotion } from '@huhu/ui';
 import type { PropDefString } from '@inkeep/open-knowledge-core/registry/types';
 import { tags } from '@lezer/highlight';
 import { mermaid } from 'codemirror-lang-mermaid';
@@ -174,7 +175,7 @@ export function CodeMirrorPropInput({
     <div
       ref={wrapperRef}
       id={id}
-      className="ok-prop-codemirror"
+      className={`ok-prop-codemirror ${controlMotion.highlight}`}
       data-prop-codemirror=""
       data-prop-language={language}
     />
