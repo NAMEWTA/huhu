@@ -10,44 +10,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a22-native-scope-r5:
-    name: A22 scoped native owner and journeys R5 / ${{ matrix.os }}
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a22-native-scope-r5-20261225'
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        os: [ubuntu-22.04, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: ${{ matrix.os == 'windows-2022' && 330 || 180 }}
+  a12-final-window-attribution-r6-1:
+    name: A12 final-window original default 2k plus separate staged native and map attribution
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
     env:
-      HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
+      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Real resource admission before setup
-        run: node .github/scripts/workbench-platform-probes.mjs --preflight
+      - name: Real resource admission before tool setup
+        run: |
+          echo "50edd9e20d1ab01128b2c0d5d9921866dc0d2033c28edaf9bad2c0daee7dba74  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+          node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial owned A22 unit and native owner journeys; no release
+      - name: Exact final-window red and correctness gates; same-host original 2k then separate attributed 2k
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a22-native-scope-r5-${{ github.sha }}-${{ matrix.os }}
-          path: ${{ runner.temp }}/${{ matrix.os == 'ubuntu-22.04' && format('a5-{0}-{1}', github.run_id, github.run_attempt) || format('huhu-a22-native-scope-r5-{0}-{1}', github.run_id, github.run_attempt) }}/public
+          name: a12-final-window-attribution-r6-1-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-final-window-attribution-r6-1-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-native-scope-r5-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
     strategy:
       fail-fast: false
       matrix:
@@ -198,7 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-native-scope-r5-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
