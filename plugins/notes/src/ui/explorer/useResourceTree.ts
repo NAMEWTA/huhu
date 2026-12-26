@@ -70,6 +70,7 @@ export function useResourceTree(
   const [suspended, setSuspended] = useState(false);
   const pathLifetime = useRef<object | null>(null);
   const pathEpoch = useRef(0);
+  const treeChanged = useRef(false);
   useLayoutEffect(() => {
     const alive = {};
     pathLifetime.current = alive;
@@ -158,14 +159,18 @@ export function useResourceTree(
       createFilesDeps({
         engine,
         async initialDocuments() {
-          if (generation || pathEpoch.current) return;
+          // Loading the initial display rules advances the view epoch before
+          // the tree mounts. Only a change of authority or structure retires
+          // the initial list before this request starts.
+          if (generation || treeChanged.current || !readableRef.current) return;
+          const epoch = pathEpoch.current;
           const key = queryKey(engine.vaultId, "notes.list", { filter: "all" });
           const cache = qc.getQueryCache();
           const current = () => cache.find<{ path: string }[]>({ queryKey: key, exact: true });
           const query = current();
           if (!query?.isActive() || query.state.isInvalidated) return;
           if (query.state.fetchStatus === "fetching") await query.promise;
-          if (pathEpoch.current || current() !== query || !query.isActive()) return;
+          if (pathEpoch.current !== epoch || current() !== query || !query.isActive()) return;
           const state = query.state;
           if (state.status === "success" && state.fetchStatus === "idle" && !state.isInvalidated) return state.data;
         },
@@ -197,6 +202,7 @@ export function useResourceTree(
   useEngineEvents((event) => {
     const change = treeChange(event);
     if (!change) return;
+    treeChanged.current = true;
     pathEpoch.current++;
     if (change.type === "access") {
       // Discard both the host's directory receipts and the child's rendered rows. Do not let
