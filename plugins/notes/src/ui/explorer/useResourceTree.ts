@@ -13,7 +13,6 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createFilesDeps,
-  folderFileCounts,
   indexedFolderCounts,
   type ListedDirState,
   type HostFsEntry,
@@ -22,7 +21,7 @@ import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
 import { treeChange } from "./tree-events.js";
-import { useDirectoryRefresh } from "./useDirectoryRefresh.js";
+import { useDirectoryRefresh, useFolderCounts } from "./useDirectoryRefresh.js";
 import { r } from "./i18n.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
@@ -134,15 +133,6 @@ export function useResourceTree(
     () => p.indexEntries && indexedFolderCounts(p.indexEntries, rules, p.visibleFilePaths),
     [p.indexEntries, rules, p.visibleFilePaths],
   );
-  const folderCount = useMemo(() => {
-    const counts = folderFileCounts(indexed, loaded, rules, p.visibleFilePaths);
-    return (dir: string) => {
-      const text = counts(dir);
-      if (!text) return;
-      const description = locale === "en" ? `${text} files including subfolders` : `${text} 个文件（含子目录）`;
-      return { text, description };
-    };
-  }, [indexed, rules, loaded, locale, p.visibleFilePaths]);
   const mode = useThemeMode();
 
   const hiddenRef = useRef(predicate);
@@ -168,6 +158,16 @@ export function useResourceTree(
   const cb = useRef(p);
   cb.current = p;
 
+  const { folderCount, retainCounts, discardCounts, onListing } = useFolderCounts(
+    engine,
+    generation,
+    readFailed ? undefined : prefs?.version,
+    indexed,
+    loaded,
+    rules,
+    p.visibleFilePaths,
+    locale,
+  );
   const deps = useMemo(
     () =>
       createFilesDeps({
@@ -178,12 +178,13 @@ export function useResourceTree(
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
         holdOpenPaths: (from, move) => cb.current.holdOpenPaths(from, move),
         onMoved: (m) => cb.current.onMoved(m),
+        onListing,
         onListed: (dir, state) => {
           setLoaded((previous) => new Map(previous).set(dir, state));
         },
         getRoot: () => rootRef.current || "/",
       }),
-    [engine, generation, suspended],
+    [engine, generation, suspended, onListing],
   );
 
   const { token, invalidate, ...controls } = useDirectoryRefresh(deps, prefs?.version, showHidden, setLoaded);
@@ -203,7 +204,7 @@ export function useResourceTree(
       if (change.suspended !== undefined) setSuspended(change.suspended);
       return;
     }
-    invalidate(change.paths);
+    discardCounts(invalidate(change.paths));
   });
 
   const native = host();
@@ -472,7 +473,10 @@ export function useResourceTree(
     ...controls,
     locale,
     showHidden,
-    setShowHidden,
+    setShowHidden(update: Parameters<typeof setShowHidden>[0]) {
+      retainCounts();
+      setShowHidden(update);
+    },
     hiddenQ,
     readFailed,
     prefs,

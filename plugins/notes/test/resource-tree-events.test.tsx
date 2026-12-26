@@ -135,13 +135,25 @@ test("暂显末页失败保留原树计数，重试按目录替换，失效与�
     await tree.deps.list("left");
   });
   expect(count("left")).toBe("2");
+  // 未重列的折叠目录不复用旧徽标。
+  expect(count("extra")).toBeUndefined();
   await act(() => tree.setShowHidden(false));
+  await act(async () => {
+    await tree.deps.inspectDirectory("right");
+  });
+  expect(count("right")).toBeUndefined();
+  await act(async () => {
+    for (const dir of ["left", "right"]) {
+      engine.call.mockRejectedValueOnce(new Error("请求失败"));
+      await expect(tree.deps.list(dir)).rejects.toThrow("请求失败");
+    }
+  });
   expect(count("left")).toBe("2");
   await send("vault.fileChanged", { path: "left/new.md", change: "created" });
   expect(count("left")).toBeUndefined();
-  expect(count("extra")).toBe("1");
+  expect(count("right")).toBe("2");
   await send("plugin.stateChanged", { id: "notes", state: "disabled" });
-  expect(count("extra")).toBeUndefined();
+  expect(count("right")).toBeUndefined();
 });
 
 test("隐藏后重新授权的新树只在可见时首次列举，保留树才接收合并广播", async () => {

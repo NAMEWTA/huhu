@@ -95,6 +95,8 @@ export interface FilesDepsOptions {
   holdOpenPaths?<T>(from: string, move: () => Promise<T>): Promise<T>;
   /** 内部改名 / 移动完成：标签、选中项、展开状态据此重定位。 */
   onMoved(moved: Record<string, string>): void;
+  /** 仅树开始重列时保留旧计数，路径操作的单独核实不影响显示。 */
+  onListing?(dir: string): void;
   /** 一层列举完成（计数用）。 */
   onListed?(dir: string, state: ListedDirState): void;
   isCurrent?(): boolean;
@@ -163,6 +165,11 @@ export function createFilesDeps(o: FilesDepsOptions) {
     const receipt = { dir, publish };
     pending.add(receipt);
     try {
+      if (publish && o.onListing) {
+        signal?.throwIfAborted();
+        checkAccess();
+        o.onListing(dir);
+      }
       const entriesByPath = new Map<string, HostFsEntry | null>();
       let cursor: string | undefined;
       let truncated = false;
