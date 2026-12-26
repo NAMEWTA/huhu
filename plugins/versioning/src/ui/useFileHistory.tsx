@@ -133,7 +133,10 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
 
   const restoring = pending === "history.restore";
   const canRestore =
+    active &&
     writable &&
+    !current.isFetching &&
+    !content.isFetching &&
     !!chosen &&
     !notes.isError &&
     !timeline.isError &&
@@ -147,6 +150,14 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
     (confirmation.file !== file ||
       confirmation.entry.id !== chosen?.id ||
       confirmation.version !== current.data?.version);
+  function cancelRestore() {
+    if (!confirmation || restoring) return;
+    setConfirmation(null);
+    clearError();
+    // A comparison may have moved on while the confirmation was open.
+    // Re-read only the original file if it still owns the visible detail.
+    if (active && confirmation.file === file && (changed || error)) void current.refetch();
+  }
   async function restore() {
     if (!confirmation || changed || !canRestore || pending) return;
     const result = await act<{ restored: boolean }>("history.restore", {
@@ -202,6 +213,7 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
     restoring,
     canRestore,
     changed,
+    cancelRestore,
     restore,
   } as const;
 }

@@ -58,6 +58,7 @@ export function FileHistory({
     restoring,
     canRestore,
     changed,
+    cancelRestore,
     restore,
   } = useFileHistory({ writable, pathTarget, onTarget });
   return (
@@ -347,12 +348,12 @@ export function FileHistory({
         initialFocusRef={keepVersion}
         returnFocusRef={narrow ? restoreTrigger : chosenRow}
         resolveReturnFocus={() => diffHeading.current}
-        onClose={() => setConfirmation(null)}
+        onClose={cancelRestore}
         busy={restoring}
         error={confirmation ? (changed && !restoring ? t.conflict : error) : null}
         actions={
           <>
-            <Button ref={keepVersion} disabled={restoring} onClick={() => setConfirmation(null)}>
+            <Button ref={keepVersion} disabled={restoring} onClick={cancelRestore}>
               取消
             </Button>
             <Button
