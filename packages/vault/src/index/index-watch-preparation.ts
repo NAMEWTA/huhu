@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync, type BigIntStats } from "node:fs";
 import path from "node:path";
-import { regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
+import { isLocalSearchRoot, regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
 import type {
   Changes,
   IndexProjection,
@@ -138,6 +138,7 @@ export class IndexWatchPreparation {
     // is freshly checked. Same strong identity is an existing index
     // proof; on weak filesystems read the complete bytes and compare SHA
     // using the original guarded reader. A changed path is not a candidate.
+    const direct = path.sep === "/" || isLocalSearchRoot(this.reader.root);
     for (const row of rows) {
       let realRelative: string;
       let stat: BigIntStats | undefined;
@@ -150,10 +151,10 @@ export class IndexWatchPreparation {
         const root = realpathSync.native(this.reader.root);
         // Both native observations are still fresh for this row. Staging
         // has already accepted this normalized relative path; equality of
-        // both independently resolved POSIX strings proves the pure
+        // both independently resolved local spellings proves the pure
         // relative-path result without another formatting pass.
         realRelative =
-          path.sep === "/" && root === this.reader.root && file === absolute
+          direct && root === this.reader.root && file === absolute
             ? row.doc.path
             : path.relative(root, file).split(path.sep).join("/");
         stat = lstatSync(absolute, { bigint: true, throwIfNoEntry: false });

@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { normalizeRelPath, type SearchAccess } from "@huhu/vault";
+import { isLocalSearchRoot, normalizeRelPath, type SearchAccess } from "@huhu/vault";
 import { knowledgePathKey as KEY } from "./search-path-syntax.js";
 
 /** A returned ordinary POSIX search path can use the same native physical
@@ -38,11 +38,7 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
     // Only the requested spelling is constant. normalizeRelPath already excluded
     // empty components, dot segments, drives and backslashes in the suffix.
     // UNC, device, relative and non-canonical roots still use the platform join.
-    if (identity)
-      localSpelling ??=
-        (path.sep === "/" ? path.isAbsolute(vaultRoot) : /^[a-z]:\\/i.test(vaultRoot)) &&
-        !vaultRoot.endsWith(path.sep) &&
-        path.normalize(vaultRoot) === vaultRoot;
+    if (identity) localSpelling ??= isLocalSearchRoot(vaultRoot);
     const absolute =
       identity && localSpelling
         ? vaultRoot + path.sep + (path.sep === "/" ? normalized : normalized.replaceAll("/", path.sep))
@@ -56,12 +52,11 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
       const canonical = identity ? realpathSync.native : realpathSync;
       const actual = canonical(absolute);
       const root = canonical(vaultRoot);
-      // For a search visit on POSIX, the independently resolved absolute
-      // strings may exactly equal the original normalized join and root.
-      // Only then is the original normalized relative string already the
-      // result of path.relative. No realpath, identity or policy is reused.
+      // The normalized suffix is already the relative path only if both
+      // native spellings match exactly. Retain platform volume/case rules
+      // for every other Windows spelling, including UNC and device paths.
       const rel =
-        identity && path.sep === "/" && root === vaultRoot && actual === absolute
+        identity && (path.sep === "/" || localSpelling) && root === vaultRoot && actual === absolute
           ? normalized
           : path.relative(root, actual).split(path.sep).join("/");
       if (rel === ".." || rel.startsWith("../") || path.isAbsolute(rel)) return [];

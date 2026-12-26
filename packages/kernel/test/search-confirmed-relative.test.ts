@@ -56,8 +56,7 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
       // Only an already normalized local absolute root qualifies for direct joining.
       const local = path.sep === "/" || /^[a-z]:\\/i.test(root);
       expect(joined).toHaveLength(local ? 0 : 3 * docs.length);
-      // Non-POSIX retains the actual original resolver.
-      expect(relativeCalls).toHaveLength(path.sep === "/" ? 0 : 3 * docs.length);
+      expect(relativeCalls).toHaveLength(local ? 0 : 3 * docs.length);
     } finally {
       join.mockRestore();
       relative.mockRestore();

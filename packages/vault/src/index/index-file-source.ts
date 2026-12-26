@@ -31,7 +31,7 @@ type FileKeyFields = Pick<BigIntStats, "dev" | "ino" | "size" | "ctimeNs" | "mti
 // Exactly the six fields in searchFileKey. Only compare current, independently
 // obtained BigIntStats (or the immutable values copied from the first one).
 // The decimal string identity is still emitted for every accepted source.
-function sameFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
+export function sameSearchFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
   return (
     a.dev === b.dev &&
     a.ino === b.ino &&
@@ -39,6 +39,17 @@ function sameFileKey(a: FileKeyFields, b: FileKeyFields): boolean {
     a.ctimeNs === b.ctimeNs &&
     a.mtimeNs === b.mtimeNs &&
     a.birthtimeNs === b.birthtimeNs
+  );
+}
+
+/** Pure spelling proof only. With a normalized POSIX-relative suffix,
+ * joining this root adds exactly one separator without rewriting components.
+ * Device, UNC, noncanonical and relative roots use the platform resolver. */
+export function isLocalSearchRoot(root: string) {
+  return (
+    (path.sep === "/" ? path.isAbsolute(root) : /^[a-z]:\\/i.test(root)) &&
+    !root.endsWith(path.sep) &&
+    path.normalize(root) === root
   );
 }
 
@@ -88,7 +99,7 @@ export function readIndexBytes(root: string, rel: string, expected: BigIntStats,
     };
     if (
       !regular(stat) ||
-      !sameFileKey(stat, key) ||
+      !sameSearchFileKey(stat, key) ||
       stat.size > MAX_INDEX_BYTES ||
       !sameDirectory(root, dir, binding, requested)
     )
@@ -105,9 +116,9 @@ export function readIndexBytes(root: string, rel: string, expected: BigIntStats,
     if (!sameDirectory(root, dir, binding, requested) || !regular(after) || !regular(current)) return;
     // All physical observations and byte checks stay in their original order.
     // Serialize the exact confirmed file key once, never an old observation.
-    if (!sameFileKey(after, current)) return;
+    if (!sameSearchFileKey(after, current)) return;
     if (current.size > MAX_INDEX_BYTES) return { kind: "oversize" as const, fileKey: searchFileKey(current) };
-    if (length !== Number(stat.size) || !sameFileKey(current, key)) return;
+    if (length !== Number(stat.size) || !sameSearchFileKey(current, key)) return;
     const data = bytes.subarray(0, length);
     return { kind: "text" as const, fileKey: searchFileKey(current), sha256: sourceDigest(data), bytes: data };
   } finally {
