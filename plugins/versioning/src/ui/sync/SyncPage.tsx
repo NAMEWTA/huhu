@@ -15,6 +15,7 @@ import type { Cfg, SyncStatus } from "./types.js";
 import { SyncScopeDraft } from "./SyncScopeDraft.js";
 import { syncView, type Group } from "./sync-view.js";
 import { useSyncOperations } from "./useSyncOperations.js";
+import { useSyncStatus } from "./useSyncStatus.js";
 
 export function SyncPage({
   writable,
@@ -28,7 +29,7 @@ export function SyncPage({
   const engine = useEngine();
   const location = useCapability<{ root: string }>("vault.location", {});
   const cfg = useCapability<Cfg>("sync.get", {});
-  const status = useCapability<SyncStatus>("sync.status", {});
+  const status = useSyncStatus();
   if (cfg.isError)
     return (
       <div role="alert" className="version-status-danger" data-testid="sync-load-error">
@@ -40,23 +41,28 @@ export function SyncPage({
   const { remote, branch, revision } = cfg.data;
   const scope = JSON.stringify([engine.vaultId, engine.connectionGeneration, remote, branch, revision]);
   return (
-    <SyncActions
-      key={scope}
-      writable={writable && status.data?.name !== "read-only"}
-      view={syncView(engine, scope)}
-      revision={revision}
-      branch={branch}
-      root={location.data?.root ?? "当前资料库"}
-      remote={remote.trim()}
-      status={status.data ?? { name: "unknown", detail: "", pausedReason: null }}
-      onResolve={onResolve}
-      onOpenSettings={onOpenSettings}
-    />
+    <>
+      {status.notice}
+      <SyncActions
+        key={scope}
+        writable={writable && status.ready}
+        scopeWritable={writable && status.writable}
+        view={syncView(engine, scope)}
+        revision={revision}
+        branch={branch}
+        root={location.data?.root ?? "当前资料库"}
+        remote={remote.trim()}
+        status={status.current ?? { name: "unknown", detail: "", pausedReason: null }}
+        onResolve={onResolve}
+        onOpenSettings={onOpenSettings}
+      />
+    </>
   );
 }
 
 function SyncActions({
   writable,
+  scopeWritable,
   remote,
   status,
   onResolve,
@@ -67,6 +73,7 @@ function SyncActions({
   revision,
 }: {
   writable: boolean;
+  scopeWritable: boolean;
   remote: string;
   status: SyncStatus;
   onResolve: () => void;
@@ -257,7 +264,9 @@ function SyncActions({
           </div>
         ) : null}
 
-        {scopeOpen && active ? <SyncScopeDraft revision={revision} writable={writable} onCancel={closeScope} /> : null}
+        {scopeOpen && active ? (
+          <SyncScopeDraft key={String(scopeWritable)} revision={revision} writable={writable} onCancel={closeScope} />
+        ) : null}
 
         {msg ? (
           <div

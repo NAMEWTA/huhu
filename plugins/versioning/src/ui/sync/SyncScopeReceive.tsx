@@ -257,9 +257,12 @@ export function SyncScopeReceive({
         original.sourceBookId !== native.sourceBookId
       )
         throw new Error("invalid original pointer");
-      if (generation === live.current) setPointer(original);
+      // Recording the receipt pointer is separate from creating a book.
+      // A retired approval can only be reconciled via the original preview.
+      if (generation !== live.current) return;
+      setPointer(original);
       backupRef.current = null;
-      if (generation === live.current) setBackup(null);
+      setBackup(null);
       // This is the existing Ledger owner operation, not a Versioning write.
       // Its own durable previewId/owner/revision semantics are unchanged.
       const result = NativeBook.parse(

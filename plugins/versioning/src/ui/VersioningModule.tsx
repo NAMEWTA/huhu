@@ -1,12 +1,13 @@
 import { useWebSelection } from "@huhu/workbench/web-location";
-import { Badge, Button, CrossfadeSwitch } from "@huhu/ui";
-import { Cloud, GitBranch, History } from "lucide-react";
-import { useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
+import { Badge, Button, CrossfadeSwitch, PageLayout } from "@huhu/ui";
+import { Cloud, GitBranch, History, PackageOpen } from "lucide-react";
+import { createPackageTransferEntry, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { ConflictView } from "./conflicts/ConflictView.js";
 import { t } from "./i18n.js";
 import { SyncPage } from "./sync/SyncPage.js";
+import { useSyncStatus } from "./sync/useSyncStatus.js";
 import { FileHistory } from "./FileHistory.js";
 import { GitPage } from "./GitPage.js";
 import type { GitStatus, Tab, VersionLocation } from "./versioning-location.js";
@@ -127,112 +128,137 @@ function VersioningView({ onNavigate, section, onSection, active }: ModuleProps)
       select({ tab: "history", history: null });
     }
   }, [active, defaultGit.data, defaultGit.isError, defaultGit.isFetching, defaultGit.isSuccess, select]);
-  const syncStatus = useCapability<{ name: string; detail: string }>("sync.status", {});
-  const state = syncStatus.data?.name ?? "idle";
-  const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && state !== "read-only";
+  const visit = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    if (active === false) return;
+    visit.current = {};
+    return () => {
+      visit.current = null;
+    };
+  }, [active, engine]);
+  const openTransfers = () => {
+    const source = visit.current;
+    if (!source || !onNavigate) return;
+    onNavigate(
+      "settings",
+      "data",
+      createPackageTransferEntry(engine, () => visit.current === source),
+    );
+  };
+  const syncStatus = useSyncStatus();
+  const state = syncStatus.current?.name;
+  const writable = vault.isSuccess && vault.data?.readOnly === false && !vault.isError && syncStatus.writable;
   return (
     <div className="hu-module-layout version-module" data-testid="versioning-module">
-      <header className="version-top">
-        <div className="version-title">
-          <History size={18} aria-hidden />
-          <strong>{t.heading}</strong>
-        </div>
-        <nav aria-label="版本功能">
-          {(["history", "git", "sync"] as const).map((k) => {
-            const Icon = TAB_ICON[k];
-            return (
-              <Button
-                key={k}
-                variant="ghost"
-                controlSize="compact"
-                icon={Icon}
-                aria-pressed={tab === k || (k === "sync" && tab === "conflicts")}
-                data-testid={`versioning-nav-${k}`}
-                onClick={() => selectTab(k)}
-              >
-                {t.nav[k]}
-                {k === "sync" && state !== "idle" && state !== "not-configured" ? (
-                  <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>
-                    {t.sync.state[state] ?? state}
-                  </Badge>
-                ) : null}
+      <PageLayout
+        title={t.heading}
+        actions={
+          <nav aria-label="版本功能" className="version-nav">
+            {(["history", "git", "sync"] as const).map((k) => {
+              const Icon = TAB_ICON[k];
+              return (
+                <Button
+                  key={k}
+                  variant="ghost"
+                  controlSize="compact"
+                  icon={Icon}
+                  aria-pressed={tab === k || (k === "sync" && tab === "conflicts")}
+                  data-testid={`versioning-nav-${k}`}
+                  onClick={() => selectTab(k)}
+                >
+                  {t.nav[k]}
+                  {k === "sync" && state && state !== "idle" && state !== "not-configured" ? (
+                    <Badge tone={state === "conflict" || state === "auth-failed" ? "danger" : "warning"}>
+                      {t.sync.state[state] ?? state}
+                    </Badge>
+                  ) : null}
+                </Button>
+              );
+            })}
+            {onNavigate && (
+              <Button icon={PackageOpen} controlSize="compact" onClick={openTransfers}>
+                数据包导入与导出
               </Button>
-            );
-          })}
-        </nav>
-      </header>
-      {vault.isError ? (
-        <p role="alert" className="version-error">
-          无法确认资料库写入权限
-          <Button onClick={() => void vault.refetch()}>重试读取</Button>
-        </p>
-      ) : vault.data?.readOnly || state === "read-only" ? (
-        <p role="status" className="version-note">
-          资料库以只读方式打开，可查看历史和差异，无法保存、恢复或同步。
-        </p>
-      ) : null}
-      {tab === "history" &&
-      defaultFallback &&
-      defaultGit.isSuccess &&
-      !defaultGit.isFetching &&
-      !defaultGit.isError &&
-      defaultGit.data &&
-      !defaultGit.data.isRepo ? (
-        <div className="version-note">
-          {defaultGit.data.installed === false ? "尚未安装 Git，可查看文件历史。" : "此资料库尚未初始化 Git。"}
-          <Button variant="ghost" onClick={() => select({ tab: "git", git: "git/worktree" })}>
-            前往 Git
-          </Button>
-        </div>
-      ) : null}
-      {awaitingDefault ? (
-        defaultGit.isError ? (
-          <div role="alert" className="version-error">
-            无法读取 Git 状态。
-            <Button onClick={() => void defaultGit.refetch()}>重试读取</Button>
-            <Button variant="ghost" onClick={() => select({ tab: "history", history: null })}>
-              查看文件历史
-            </Button>
-          </div>
-        ) : (
-          <VersioningLoading label="正在读取 Git 状态" />
-        )
-      ) : (
-        <CrossfadeSwitch
-          className="version-surface"
-          activeKey={tab}
-          panes={[...visited].map((key) => ({
-            key,
-            node:
-              key === "history" ? (
-                <FileHistory
-                  writable={writable}
-                  pathTarget={historyTarget}
-                  onTarget={(history) => select({ history })}
-                  onNavigate={onNavigate}
-                />
-              ) : key === "git" ? (
-                <GitPage writable={writable} viewActive={active !== false} location={current} select={select} />
-              ) : (
-                <div className="version-body">
-                  <main className="version-main">
-                    <div className="version-sync-main">
-                      {key === "sync" ? (
-                        <SyncPage
-                          writable={writable}
-                          onResolve={() => selectTab("conflicts")}
-                          onOpenSettings={() => onNavigate?.("settings", "versioning")}
-                        />
-                      ) : (
-                        <ConflictView onBack={() => selectTab("sync")} />
-                      )}
+            )}
+          </nav>
+        }
+      >
+        <div className="version-contents">
+          {tab !== "sync" && syncStatus.notice}
+          {vault.isError ? (
+            <p role="alert" className="version-error">
+              无法确认资料库写入权限
+              <Button onClick={() => void vault.refetch()}>重试读取</Button>
+            </p>
+          ) : vault.data?.readOnly || state === "read-only" ? (
+            <p role="status" className="version-note">
+              资料库以只读方式打开，可查看历史和差异，无法保存、恢复或同步。
+            </p>
+          ) : null}
+          {tab === "history" &&
+          defaultFallback &&
+          defaultGit.isSuccess &&
+          !defaultGit.isFetching &&
+          !defaultGit.isError &&
+          defaultGit.data &&
+          !defaultGit.data.isRepo ? (
+            <div className="version-note">
+              {defaultGit.data.installed === false ? "尚未安装 Git，可查看文件历史。" : "此资料库尚未初始化 Git。"}
+              <Button variant="ghost" onClick={() => select({ tab: "git", git: "git/worktree" })}>
+                前往 Git
+              </Button>
+            </div>
+          ) : null}
+          {awaitingDefault ? (
+            defaultGit.isError ? (
+              <div role="alert" className="version-error">
+                无法读取 Git 状态。
+                <Button onClick={() => void defaultGit.refetch()}>重试读取</Button>
+                <Button variant="ghost" onClick={() => select({ tab: "history", history: null })}>
+                  查看文件历史
+                </Button>
+              </div>
+            ) : (
+              <VersioningLoading label="正在读取 Git 状态" />
+            )
+          ) : (
+            <CrossfadeSwitch
+              className="version-surface"
+              activeKey={tab}
+              panes={[...visited].map((key) => ({
+                key,
+                node:
+                  key === "history" ? (
+                    <FileHistory
+                      writable={writable}
+                      pathTarget={historyTarget}
+                      onTarget={(history) => select({ history })}
+                      onNavigate={onNavigate}
+                    />
+                  ) : key === "git" ? (
+                    <GitPage writable={writable} viewActive={active !== false} location={current} select={select} />
+                  ) : (
+                    <div className="version-body">
+                      <main className="version-main">
+                        <div className="version-sync-main">
+                          {key === "sync" ? (
+                            <SyncPage
+                              writable={writable}
+                              onResolve={() => selectTab("conflicts")}
+                              onOpenSettings={() => onNavigate?.("settings", "versioning")}
+                            />
+                          ) : (
+                            <ConflictView onBack={() => selectTab("sync")} />
+                          )}
+                        </div>
+                      </main>
                     </div>
-                  </main>
-                </div>
-              ),
-          }))}
-        />
-      )}
+                  ),
+              }))}
+            />
+          )}
+        </div>
+      </PageLayout>
     </div>
   );
 }

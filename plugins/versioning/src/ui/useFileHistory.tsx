@@ -69,13 +69,23 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
   const diffBefore = base === "current" ? (content.data?.text ?? null) : baseText;
   const diffAfter = base === "current" ? baseText : (content.data?.text ?? null);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
-  const readyForReview =
-    !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess && comparison.isSuccess && !failedRead;
-  const exactReview = useMemo(
+  const readyForReview = !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess;
+  const selectedText = content.data?.text;
+  const currentText = current.data?.text;
+  // Switching to a historical base must not grant permission to replace an
+  // unreviewable current file. Keep its exact comparison across base changes.
+  const currentReview = useMemo(
     () =>
-      readyForReview && diffBefore !== null && diffAfter !== null ? prepareTextReview(diffBefore, diffAfter) : null,
-    [readyForReview, diffBefore, diffAfter],
+      readyForReview && current.isSuccess && selectedText !== undefined && currentText !== undefined
+        ? prepareTextReview(selectedText, currentText)
+        : null,
+    [readyForReview, current.isSuccess, selectedText, currentText],
   );
+  const exactReview = useMemo(() => {
+    if (!readyForReview || !comparison.isSuccess || failedRead) return null;
+    if (base === "current") return currentReview;
+    return diffBefore !== null && diffAfter !== null ? prepareTextReview(diffBefore, diffAfter) : null;
+  }, [readyForReview, comparison.isSuccess, failedRead, base, currentReview, diffBefore, diffAfter]);
   const prepared = useMemo(
     () =>
       exactReview && ignoreWhitespace ? prepareTextReview(exactReview.before, exactReview.after, true) : exactReview,
@@ -111,8 +121,17 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
       selection.current.active = false;
     };
   });
-  const canSave =
-    writable && !!file && !!name.trim() && current.isSuccess && !!current.data.version && !pending && !notes.isError;
+  const currentReady =
+    notes.isSuccess &&
+    !notes.isError &&
+    !notes.isFetching &&
+    !notes.isPaused &&
+    current.isSuccess &&
+    !current.isError &&
+    !current.isFetching &&
+    !current.isPaused &&
+    !!current.data.version;
+  const canSave = active && writable && !!file && !!name.trim() && currentReady && !pending;
   async function save() {
     if (!canSave || !file || !current.data) return;
     const before = selection.current;
@@ -133,20 +152,33 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
 
   const restoring = pending === "history.restore";
   const canRestore =
+    active &&
     writable &&
+    currentReady &&
+    !timeline.isFetching &&
+    !content.isFetching &&
+    !content.isPaused &&
+    !comparison.isFetching &&
+    !comparison.isPaused &&
     !!chosen &&
-    !notes.isError &&
     !timeline.isError &&
     !!exactStats &&
-    current.isSuccess &&
-    !current.isError &&
-    !!current.data.version &&
-    content.data?.text !== current.data.text;
+    !!currentReview &&
+    !("error" in currentReview.result) &&
+    content.data?.text !== current.data?.text;
   const changed =
     confirmation &&
     (confirmation.file !== file ||
       confirmation.entry.id !== chosen?.id ||
       confirmation.version !== current.data?.version);
+  function cancelRestore() {
+    if (!confirmation || restoring) return;
+    setConfirmation(null);
+    clearError();
+    // A comparison may have moved on while the confirmation was open.
+    // Re-read only the original file if it still owns the visible detail.
+    if (active && confirmation.file === file && (changed || error)) void current.refetch();
+  }
   async function restore() {
     if (!confirmation || changed || !canRestore || pending) return;
     const result = await act<{ restored: boolean }>("history.restore", {
@@ -202,6 +234,7 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
     restoring,
     canRestore,
     changed,
+    cancelRestore,
     restore,
   } as const;
 }

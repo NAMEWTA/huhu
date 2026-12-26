@@ -90,15 +90,20 @@ export function useGitCommitReviewIntent(context: Context) {
     const syncKey = queryKey(current.engine.vaultId, "sync.status");
     const query = cache.find<GitStatus>({ queryKey: key, exact: true });
     const vault = cache.find({ queryKey: vaultKey, exact: true });
-    const initialSync = cache.find({ queryKey: syncKey, exact: true });
+    const initialSync = cache.find<{ name: string }>({ queryKey: syncKey, exact: true });
     const startingPin = current.candidate.pin;
     const fetch = query?.promise;
-    const syncReadOnly = () =>
-      cache.find<{ name: string }>({ queryKey: syncKey, exact: true })?.state.data?.name === "read-only";
+    const syncWritable = () =>
+      initialSync &&
+      cache.find({ queryKey: syncKey, exact: true }) === initialSync &&
+      initialSync.state.status === "success" &&
+      initialSync.state.fetchStatus !== "paused" &&
+      initialSync.state.data &&
+      initialSync.state.data.name !== "read-only";
     if (
       !query ||
       !fetch ||
-      syncReadOnly() ||
+      !syncWritable() ||
       query.state.fetchStatus !== "fetching" ||
       query.state.status !== "success" ||
       approvedCommitStatus(query.state.data)?.pin !== startingPin ||
@@ -135,7 +140,7 @@ export function useGitCommitReviewIntent(context: Context) {
       cache.find({ queryKey: vaultKey, exact: true }) === vault &&
       vault.state.status === "success" &&
       writableVault(vault.state.data) &&
-      !syncReadOnly();
+      syncWritable();
     const validStatus = () =>
       cache.find({ queryKey: key, exact: true }) === query &&
       query.state.status === "success" &&

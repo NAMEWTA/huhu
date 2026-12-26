@@ -258,3 +258,31 @@ describe("审计回归", () => {
     expect(guardRestoredContent(".huhu/tasks/items/t--task-1.md", history)).not.toContain("task-old");
   });
 });
+
+test.each(["tombstone", "owner", "content"])("已读取历史后 %s 边界变化，不允许把旧正文写回", async (reason) => {
+  const { root, files } = setup();
+  const rel = "Memories/历史恢复.md";
+  let changed = false;
+  const history = new FileHistory(
+    files,
+    undefined,
+    () => ({
+      id: changed && reason === "owner" ? "mem-reused01" : "mem-history01",
+      blocked: changed && reason === "tombstone",
+    }),
+    (_path, bytes) => !changed || reason !== "content" || !Buffer.from(bytes).toString("utf8").includes("旧正文"),
+  );
+  put(root, rel, "旧正文\n");
+  const selected = await history.record(rel, "checkpoint", "原始");
+  put(root, rel, "当前正文\n");
+  const before = files.read(rel)!;
+  await expect(
+    history.restore(rel, selected!.id, before.version, {
+      beforeWrite: () => {
+        changed = true;
+      },
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(files.read(rel)?.version).toBe(before.version);
+  expect(readFileSync(path.join(root, rel))).toEqual(before.bytes);
+});

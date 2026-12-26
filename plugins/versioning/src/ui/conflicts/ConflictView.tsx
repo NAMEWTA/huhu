@@ -4,6 +4,7 @@ import { useCapability, useEngine } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
+import { useSyncStatus } from "../sync/useSyncStatus.js";
 import { VersioningLoading } from "../VersioningLoading.js";
 import { type Choice, type WholePick, FileBody } from "./ConflictFileBody.js";
 
@@ -20,7 +21,8 @@ function ConflictSessionView({ onBack }: { onBack: () => void }) {
   const call = useCall();
   const activePane = useCrossfadePaneActive();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
-  const blocked = vault.isError || vault.data?.readOnly !== false;
+  const status = useSyncStatus();
+  const blocked = !status.ready || vault.isError || vault.data?.readOnly !== false;
   const fileProgressId = useId();
   const list = useCapability<Listing>("conflicts.list", {});
   const [sel, setSel] = useState<string | null>(null);

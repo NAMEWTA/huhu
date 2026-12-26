@@ -12,6 +12,7 @@ export { WindowTitleBar } from "./shell/WindowTitleBar.js";
 export * from "./engine-client/react.js";
 export { useSettingsData, type SettingsData } from "./settings/settings-data.js";
 export * from "./settings/WorkbenchTimeZone.js";
+export { createPackageTransferEntry } from "./settings/transfer-navigation.js";
 export * from "./notifications/NotificationBell.js";
 export * from "./notifications/ReminderToasts.js";
 export { HomeModule, preloadHomeModule, MetricsCard } from "./home/home-entry.js";

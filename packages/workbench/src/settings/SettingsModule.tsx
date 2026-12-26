@@ -1,3 +1,4 @@
+import { takePackageTransferEntry } from "./transfer-navigation.js";
 import { OuterScrollRegion } from "../shell/OuterScrollRegion.js";
 import {
   Button,
@@ -70,6 +71,10 @@ export function SettingsModule({ section, onSection, onNavigate, registerProtect
   const engine = useEngine();
   const qc = useQueryClient();
   const settings = useCapability<Settings>("settings.get", {});
+  // A delayed settings read must not redirect a later unrelated visit.
+  useLayoutEffect(() => {
+    if (!active || page?.id !== "data" || settings.isError) takePackageTransferEntry(engine);
+  }, [active, page?.id, settings.isError, engine]);
   const [error, setError] = useState<string | null>(null);
   const [densitySave, setDensitySave] = useState<DensitySave | null>(null);
   const [rangePublication, setRangePublication] = useState<{ owner: object; sequence: number } | null>(null);

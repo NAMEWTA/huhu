@@ -60,6 +60,8 @@ const queryKey = vi.hoisted(() => (vault: string, name: string) => (reviewFixtur
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const refetchCurrent = vi.hoisted(() => vi.fn());
+const openTransfers = vi.hoisted(() => vi.fn(() => ({ isCurrent: () => true, beforeEnter: vi.fn() })));
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const requestOpenPath = vi.hoisted(() => vi.fn());
 const CapabilityError = vi.hoisted(
@@ -82,6 +84,7 @@ vi.mock("@huhu/workbench", () => ({
   host: () => ({}),
   queryKey,
   requestOpenPath,
+  createPackageTransferEntry: openTransfers,
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
   useQueryClient: () =>
@@ -107,11 +110,14 @@ vi.mock("@huhu/workbench", () => ({
       data: value,
       isSuccess: value !== undefined && !failedReads.has(fixtureName),
       isError: failedReads.has(fixtureName),
-      isFetching: fetchingReads.has(fixtureName),
+      isFetching: fetchingReads.has(fixtureName) || fetchingReads.has(fixtureName + ":" + input?.entryId),
       refetch:
         name === "git.status"
           ? refetchGitStatus
-          : async () => ({ data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) }),
+          : async () => {
+              if (name === "notes.read") refetchCurrent(input);
+              return { data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) };
+            },
     };
   },
 }));
@@ -126,6 +132,7 @@ beforeEach(() => {
   fetchingReads.clear();
   observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
+  data.set("sync.status", { name: "idle", detail: "", pausedReason: null });
   data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
   connection.engine = newEngine("fixture", 1);
   createPlanIntentId.mockReset();
@@ -139,6 +146,8 @@ beforeEach(() => {
   refetchGitStatus.mockReset();
   refetchGitStatus.mockResolvedValue(undefined);
   requestOpenPath.mockClear();
+  refetchCurrent.mockReset();
+  openTransfers.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -321,7 +330,9 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   data.set("notes.read", { text: "并发编辑", version: "v4" });
   await mount();
   expect(button("确认恢复", dialog()).disabled).toBe(true);
+  refetchCurrent.mockClear();
   await clickButton(button("取消", dialog()));
+  expect(refetchCurrent).toHaveBeenCalledExactlyOnceWith({ path });
   expect(call).toHaveBeenCalledTimes(2);
   await clickButton(button("恢复到此版本"));
   call.mockResolvedValueOnce({ restored: true });
@@ -432,6 +443,7 @@ async function beginCommitRead() {
   const vaultKey = queryKey(connection.engine.vaultId, "vault.info");
   client.setQueryData(key, status);
   client.setQueryData(vaultKey, { readOnly: false });
+  client.setQueryData(queryKey(connection.engine.vaultId, "sync.status"), { name: "idle" });
   const read = deferred<GitStatus>();
   const queryFn = vi.fn(() => read.promise);
   const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: false });
@@ -686,6 +698,26 @@ test("同步临时只读后恢复，不自动续接原暂存核对", async () =>
   const key = queryKey(connection.engine.vaultId, "sync.status");
   await act(() => {
     client.setQueryData(key, { name: "read-only" });
+    client.setQueryData(key, { name: "idle" });
+  });
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("同步状态同一帧失败后恢复，不续接原暂存核对", async () => {
+  const { submit, client, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  const key = queryKey(connection.engine.vaultId, "sync.status");
+  await act(() => {
+    client
+      .getQueryCache()
+      .find({ queryKey: key, exact: true })
+      ?.setState({
+        status: "error",
+        error: new Error("无法读取同步状态"),
+      });
     client.setQueryData(key, { name: "idle" });
   });
   await finish();
@@ -1383,6 +1415,105 @@ test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽�
     await render(null);
     removeFakeAnimate();
   }
+});
+
+test("同步状态未确认或旧缓存回读失败时禁止发送，恢复后只执行新点击", async () => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
+  const action = (id: string) => container.querySelector<HTMLButtonElement>('[data-testid="sync-' + id + '"]')!;
+  const idle = data.get("sync.status");
+  data.delete("sync.status");
+  await mount("sync");
+  for (const stage of ["pending", "fetching", "error"]) {
+    if (stage !== "pending") data.set("sync.status", idle);
+    if (stage === "fetching") fetchingReads.add("sync.status");
+    if (stage === "error") {
+      fetchingReads.clear();
+      failedReads.add("sync.status");
+    }
+    await mount("sync");
+    for (const id of ["run", "push", "push-head", "pull"]) {
+      expect(action(id).disabled, stage + " " + id).toBe(true);
+      await clickButton(action(id));
+    }
+    expect(call).not.toHaveBeenCalled();
+  }
+  const alert = container.querySelector('[role="alert"]')!;
+  expect(alert.textContent).toContain("同步状态");
+  await clickButton(button("重试读取", alert));
+  failedReads.clear();
+  await mount("sync");
+  expect(call).not.toHaveBeenCalled();
+  expect(action("pull").disabled).toBe(false);
+  call.mockResolvedValueOnce({ pulled: true, pushed: false, committed: false });
+  await clickButton(action("pull"));
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.run", { mode: "pull" }, { write: true });
+});
+
+test("同步设置读状态失败时保留分支草稿且不沿用旧的写权限", async () => {
+  data.set("sync.get", {
+    remote: "fixture",
+    branch: "main",
+    exclude: [],
+    mode: "off",
+    pullIntervalSec: 300,
+    pushIntervalSec: 600,
+    revision: "r1",
+  });
+  const redraw = () => render(<SyncSettingsPage />);
+  await redraw();
+  const branch = container.querySelector<HTMLInputElement>('[data-testid="sync-branch"]')!;
+  await fill(branch, "draft");
+  const save = () => container.querySelector<HTMLButtonElement>('[data-testid="sync-save"]')!;
+  expect(save().disabled).toBe(false);
+  failedReads.add("sync.status");
+  await redraw();
+  expect(save().disabled).toBe(true);
+  await clickButton(save());
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("同步状态");
+  failedReads.clear();
+  await redraw();
+  expect(container.querySelector('[data-testid="sync-branch"]')).toBe(branch);
+  expect(branch.value).toBe("draft");
+  expect(save().disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("读取认证修订期间同步权限失效，即使恢复也不自动提交旧认证", async () => {
+  const config = {
+    remote: "",
+    branch: "main",
+    exclude: [],
+    mode: "off",
+    pullIntervalSec: 300,
+    pushIntervalSec: 600,
+    revision: "r1",
+  };
+  const remote = "https://git.example/team/project.git";
+  const revision = deferred<{ revision: null; state: string }>();
+  data.set("sync.get", config);
+  call.mockImplementation(async (name) => {
+    if (name === "sync.update") {
+      const saved = { ...config, remote, revision: "r2" };
+      data.set("sync.get", saved);
+      return saved;
+    }
+    if (name === "sync.auth.get") return revision.promise;
+    return { state: "configured" };
+  });
+  await render(<SyncSettingsPage />);
+  await fill(container.querySelector<HTMLInputElement>('[data-testid="sync-remote"]')!, remote);
+  const fields = container.querySelector('[data-testid="sync-auth-with-remote"]')!;
+  await fill(fields.querySelector<HTMLInputElement>('input:not([type="password"])')!, "fixture");
+  await fill(fields.querySelector<HTMLInputElement>('input[type="password"]')!, "synthetic");
+  await click("sync-save");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.update", "sync.auth.get"]);
+  failedReads.add("sync.status");
+  await render(<SyncSettingsPage />);
+  failedReads.clear();
+  await render(<SyncSettingsPage />);
+  await act(async () => revision.resolve({ revision: null, state: "unconfigured" }));
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.update", "sync.auth.get"]);
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toContain("请重新保存该远端的认证");
 });
 
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
@@ -2209,4 +2340,77 @@ test("Git 弃用结果未知只回查原意图，原回执成功不覆盖后来�
   expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([discardLookup, discardLookup]);
   expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
   expect(discardNotice()).toContain("当前工作文件或 Git 状态已变化");
+});
+
+test("A22 版本页使用共享页头，数据包直达存储分区且不自行触发读写", async () => {
+  const onNavigate = vi.fn();
+  await render(<VersioningModule section="history" onSection={() => {}} onNavigate={onNavigate} />);
+  const header = container.querySelector("[data-testid=versioning-module] .hu-page > .hu-page-head");
+  expect(header?.querySelector("h1")?.textContent).toContain("备份");
+  expect(header?.querySelectorAll('nav[aria-label="版本功能"] [aria-pressed]')).toHaveLength(3);
+  await clickButton(button("数据包导入与导出", header!));
+  expect(openTransfers).toHaveBeenCalledOnce();
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("settings", "data", openTransfers.mock.results[0]?.value);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test.each(["notes.list", "history.timelinePage", "history.read:older"])(
+  "A22 %s 回读期间不接受旧确认，仍可取消并返回比较",
+  async (source) => {
+    const path = "回读.md";
+    data.set("notes.list", [{ path, title: "回读" }]);
+    data.set(
+      "history.timelinePage",
+      ["selected", "older"].map((id, i) => ({
+        id,
+        path,
+        title: id,
+        at: "2026-12-10T12:00:0" + (2 - i) + "Z",
+        source: "checkpoint",
+      })),
+    );
+    data.set("history.read:selected", { text: "选中正文" });
+    data.set("history.read:older", { text: "前一正文" });
+    data.set("notes.read", { text: "最新正文", version: "v1" });
+    await mount("history");
+    await click("history-entry");
+    await clickButton(button("与前一版"));
+    await clickButton(button("恢复到此版本"));
+    expect(button("确认恢复", dialog()).disabled).toBe(false);
+    fetchingReads.add(source);
+    await mount("history");
+    expect(button("确认恢复", dialog()).disabled).toBe(true);
+    await clickButton(button("确认恢复", dialog()));
+    await clickButton(button("取消", dialog()));
+    expect(button("恢复到此版本").disabled).toBe(true);
+    fetchingReads.clear();
+    await mount("history");
+    expect(button("恢复到此版本").disabled).toBe(false);
+    expect(call).not.toHaveBeenCalled();
+  },
+);
+
+test("A22 与前一版的小差异不能替当前超预算正文授予恢复批准", async () => {
+  const path = "恢复权限.md";
+  data.set("notes.list", [{ path, title: "恢复权限" }]);
+  data.set(
+    "history.timelinePage",
+    ["selected", "older"].map((id, i) => ({
+      id,
+      path,
+      title: id,
+      at: "2026-12-10T12:00:0" + (2 - i) + "Z",
+      source: "checkpoint",
+    })),
+  );
+  data.set("history.read:selected", { text: "短正文" });
+  data.set("history.read:older", { text: "旧短正文" });
+  data.set("notes.read", { text: "长".repeat(800001), version: "v1" });
+  await mount();
+  await click("history-entry");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  await clickButton(button("与前一版"));
+  expect(container.querySelector('[data-testid="history-stats"]')).toBeTruthy();
+  expect(button("恢复到此版本").disabled).toBe(true);
+  expect(call).not.toHaveBeenCalled();
 });

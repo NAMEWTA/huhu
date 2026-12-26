@@ -193,6 +193,8 @@ export function useHistoryPages(file: string | null, selected: string | null, ac
     next: shown.next,
     anchored,
     loadingMore: busy,
+    isFetching:
+      busy || first.isFetching || first.isPaused || (anchored && (anchorQuery.isFetching || anchorQuery.isPaused)),
     loadMore,
     isSuccess,
     isError,

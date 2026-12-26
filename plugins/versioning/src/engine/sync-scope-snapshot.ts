@@ -12,7 +12,7 @@ import {
 } from "../shared/sync-scope.js";
 import { scrubEnvironment } from "./git-environment.js";
 import { GitRunner } from "./git.js";
-import { gitTree } from "./safe-git.js";
+import { readScopeBlob, readScopeMembers, scopeObjects } from "./sync-scope-objects.js";
 import { ledgerKind, portableDeclaration } from "./sync-scope-paths.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
 
@@ -164,15 +164,6 @@ export async function captureScopeMaterial(
   return { manifest, bytes };
 }
 
-async function readBoundedBlob(git: GitRunner, object: string, maximum: number, signal: AbortSignal) {
-  const value = oid.parse(object);
-  const size = Number((await git.run(["cat-file", "-s", value], { signal })).stdout.trim());
-  if (!Number.isSafeInteger(size) || size < 0 || size > maximum) throw invalid();
-  const bytes = await git.runBuffer(["cat-file", "blob", value], { signal });
-  if (bytes.byteLength !== size) throw invalid();
-  return bytes;
-}
-
 /** Read only the explicitly fetched snapshot tree. No import, writes to the
  * Vault, ordinary Git ref, or model credentials are authorized here. */
 export async function validateScopeSnapshot(
@@ -182,20 +173,14 @@ export async function validateScopeSnapshot(
   signal: AbortSignal,
   consume?: (entry: ScopeEntry, bytes: Uint8Array) => void,
 ) {
-  const entries = await gitTree(git, oid.parse(commit));
+  const entries = await scopeObjects(git, oid.parse(commit), maxFiles + 1, signal);
   const meta = entries.get(SCOPE_MANIFEST_PATH);
-  if (!meta || meta.mode !== "100644" || entries.size > maxFiles + 1) throw invalid();
-  const manifest = ScopeSnapshotManifest.parse(
-    JSON.parse((await readBoundedBlob(git, meta.oid, maxManifestBytes, signal)).toString("utf8")),
-  );
+  if (!meta || meta.size > maxManifestBytes) throw invalid();
+  const manifest = ScopeSnapshotManifest.parse(JSON.parse((await readScopeBlob(git, meta, signal)).toString("utf8")));
   assertManifest(manifest, ref);
   if (manifest.entries.length + 1 !== entries.size) throw invalid();
-  for (const row of manifest.entries) {
-    signal.throwIfAborted();
-    const entry = entries.get(row.path);
-    if (!entry || entry.mode !== "100644") throw invalid();
-    const bytes = await readBoundedBlob(git, entry.oid, row.size, signal);
-    if (bytes.byteLength !== row.size || hash(bytes) !== row.sha256) throw invalid();
+  await readScopeMembers(git, entries, manifest.entries, signal, (row, bytes) => {
+    if (hash(bytes) !== row.sha256) throw invalid();
     if (row.category === "mcp-portable") {
       const parsed = portableDeclaration.safeParse(JSON.parse(bytes.toString("utf8")));
       if (
@@ -206,7 +191,7 @@ export async function validateScopeSnapshot(
         throw invalid();
     }
     consume?.(row, bytes);
-  }
+  });
   return manifest;
 }
 
@@ -253,12 +238,13 @@ async function buildScopeSnapshotCommit(
   const metadata = Buffer.from(JSON.stringify(manifest), "utf8");
   if (metadata.byteLength > maxManifestBytes) throw invalid();
   await git.run(["read-tree", "--empty"], { signal });
+  const index: string[] = [];
   const stage = async (file: string, value: Uint8Array) => {
     signal.throwIfAborted();
     const blob = oid.parse(
       (await git.run(["hash-object", "-w", "--stdin"], { input: Buffer.from(value), signal })).stdout.trim(),
     );
-    await git.run(["update-index", "--add", "--cacheinfo", "100644," + blob + "," + file], { signal });
+    index.push("100644 " + blob + "\t" + file + "\0");
   };
   for (const row of manifest.entries) {
     const bytes = material.bytes.get(row.path);
@@ -266,6 +252,7 @@ async function buildScopeSnapshotCommit(
     await stage(row.path, bytes);
   }
   await stage(SCOPE_MANIFEST_PATH, metadata);
+  await git.run(["update-index", "-z", "--index-info"], { input: index.join(""), signal });
   const tree = oid.parse((await git.run(["write-tree"], { signal })).stdout.trim());
   const commit = oid.parse(
     (

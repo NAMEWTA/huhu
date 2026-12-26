@@ -1,11 +1,12 @@
 import { Button, SettingsGroup, SettingsRow } from "@huhu/ui";
 import { AutomationPlanLink, host, useCapability, useEngine, type ModuleProps } from "@huhu/workbench";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 import { GitAuthPanel, GitCredentialFields, canConfigureAuth } from "./GitAuthPanel.js";
 import { VersioningLoading } from "../VersioningLoading.js";
-import type { Cfg, SyncStatus } from "./types.js";
+import type { Cfg } from "./types.js";
+import { useSyncStatus } from "./useSyncStatus.js";
 import type { GitPlanRevisions } from "../../engine/sync-plans.js";
 import type { GitAuthSummary } from "../../engine/remote-auth.js";
 
@@ -21,7 +22,7 @@ const intervalPresets = [1, 5, 10, 15, 30, 60];
 /** 同步设置页（versioning 插件）：远端、分支、凭据、同步模式、间隔与排除规则。状态、预览与执行留在版本模块的同步页。 */
 export function SyncSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const cfg = useCapability<Cfg>("sync.get", {});
-  const status = useCapability<SyncStatus>("sync.status", {});
+  const status = useSyncStatus();
   if (cfg.isError)
     return (
       <div role="alert" className="version-status-danger" data-testid="sync-load-error">
@@ -30,7 +31,7 @@ export function SyncSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
     );
   if (!cfg.data) return <VersioningLoading label="正在读取同步设置" />;
   // 不能用配置值做 key：保存后配置变化会让表单重挂载，把“已保存”提示一并清掉
-  return <SyncSettingsForm cfg={cfg.data} status={status.data} onNavigate={onNavigate} />;
+  return <SyncSettingsForm cfg={cfg.data} status={status} onNavigate={onNavigate} />;
 }
 
 function SyncSettingsForm({
@@ -39,7 +40,7 @@ function SyncSettingsForm({
   onNavigate,
 }: {
   cfg: Cfg;
-  status: SyncStatus | undefined;
+  status: ReturnType<typeof useSyncStatus>;
   onNavigate: ModuleProps["onNavigate"];
 }) {
   const engine = useEngine();
@@ -80,8 +81,15 @@ function SyncSettingsForm({
     exclude !== currentConfig.exclude.join("\n") ||
     pullSec !== String(currentConfig.pullIntervalSec) ||
     pushSec !== String(currentConfig.pushIntervalSec);
-  const pausedReason = status?.pausedReason;
-  const readOnly = status?.name === "read-only";
+  const pausedReason = status.current?.pausedReason;
+  const readOnly = !status.writable;
+  const grant = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    grant.current = readOnly ? null : {};
+    return () => {
+      grant.current = null;
+    };
+  }, [engine, readOnly]);
   const authenticates = canConfigureAuth(remote.trim());
   const desktop = Boolean(host());
   const combinedAuth =
@@ -93,14 +101,15 @@ function SyncSettingsForm({
   const canSave =
     (dirty || hasCredentials) &&
     !busy &&
-    !readOnly &&
+    status.ready &&
     Boolean(remote.trim() && branch.trim()) &&
     (mode === "off" || okSec(pullSec)) &&
     (mode !== "full" || okSec(pushSec)) &&
     (!hasCredentials || validCredentials);
 
   async function save() {
-    if (!canSave || pending.current) return;
+    const accepted = grant.current;
+    if (!canSave || !accepted || pending.current) return;
     pending.current = true;
     setBusy(true);
     setMsg(null);
@@ -133,7 +142,9 @@ function SyncSettingsForm({
       setSchedule(undefined);
       if (hasCredentials) {
         try {
+          if (accepted !== grant.current) throw new Error(t.sync.credentialSaveError);
           const current = await engine.call<GitAuthSummary>("sync.auth.get", { remote: r.data.remote });
+          if (accepted !== grant.current) throw new Error(t.sync.credentialSaveError);
           const credential = {
             action: "replace",
             username: username.trim(),
@@ -162,6 +173,7 @@ function SyncSettingsForm({
 
   return (
     <div className="hu-sync-settings" data-testid="sync-settings">
+      {status.notice}
       <form
         className="hu-sync-settings-form"
         onSubmit={(e) => {
@@ -327,7 +339,7 @@ function SyncSettingsForm({
       </form>
       {authenticates && !desktop ? <p role="status">{t.sync.credentialDesktop}</p> : null}
       {authenticates && desktop && !combinedAuth ? (
-        <GitAuthPanel key={cfg.remote} remote={cfg.remote} readOnly={readOnly} />
+        <GitAuthPanel key={cfg.remote} remote={cfg.remote} readOnly={!status.ready} />
       ) : null}
     </div>
   );

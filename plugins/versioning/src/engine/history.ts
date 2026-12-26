@@ -466,15 +466,31 @@ export class FileHistory {
     const cur = this.files.read(p);
     if (!cur) throw errors.notFound(`文件不存在：${p}`);
     if (cur.version !== expectedCurrentVersion) throw errors.versionConflict(cur.version);
+    const owner = this.resolveManaged(p)?.id;
     const entries = await this.timeline(p);
     const entry = entries.find((e) => e.id === entryId);
     if (!entry) throw errors.notFound("该版本不存在");
-    const content = (hooks.transform ?? ((t: string) => t))(await this.read(entry), cur.bytes.toString("utf8"), entry);
-    const checkpoint = await this.recordLocked(p, "restore", "恢复前", cur.version, hooks.beforeWrite);
-    await this.files.write(p, Buffer.from(content), {
-      expectedVersion: cur.version,
-      ...(hooks.beforeWrite && { beforeCommit: hooks.beforeWrite }),
-    });
+    const sourceOwner = this.resolveManaged(entry.path)?.id;
+    const original = await this.read(entry);
+    const content = hooks.transform?.(original, cur.bytes.toString("utf8"), entry) ?? original;
+    const bytes = Buffer.from(content);
+    const source = original === content ? bytes : Buffer.from(original);
+    // A purge can publish its tombstone before queued history cleanup acquires
+    // this lock. Check both names and the actual bytes at the write boundary.
+    const beforeWrite = () => {
+      hooks.beforeWrite?.();
+      if (
+        this.resolveManaged(p)?.id !== owner ||
+        this.resolveManaged(entry.path)?.id !== sourceOwner ||
+        !this.canReference(p) ||
+        !this.canReference(entry.path) ||
+        !this.canRecord(p, bytes) ||
+        ((entry.path !== p || bytes !== source) && !this.canRecord(entry.path, source))
+      )
+        throw errors.notFound("该版本已不可用，不能恢复");
+    };
+    const checkpoint = await this.recordLocked(p, "restore", "恢复前", cur.version, beforeWrite);
+    await this.files.write(p, bytes, { expectedVersion: cur.version, beforeCommit: beforeWrite });
     await hooks.afterWrite?.(content);
     const restored = await this.recordLocked(p, "restore");
     return { checkpoint, restored };

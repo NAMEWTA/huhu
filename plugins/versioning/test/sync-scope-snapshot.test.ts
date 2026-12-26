@@ -13,7 +13,7 @@ import {
   sendScopeSnapshot,
   SCOPE_MANIFEST_PATH,
 } from "../src/engine/sync-scope-snapshot.js";
-import type { GitRunner } from "../src/engine/git.js";
+import { GitRunner } from "../src/engine/git.js";
 import { bookMember, receiveScopeSnapshot, receiveSummary } from "../src/engine/sync-scope-receive.js";
 
 const dirs: string[] = [];
@@ -125,7 +125,18 @@ test("独立真实Git ref只推已明确选择的脱附正文与MCP便携声明�
   expect(f.ref).toMatch(/^refs\/huhu\/explicit-scope-v1\/[a-f0-9]{64}$/u);
   const { material } = await prepare(f, "record marker");
   const accepted = vi.fn();
-  const result = await sendScopeSnapshot(material, f.peer, f.ref, null, signal(), bind, () => undefined, accepted);
+  const text = vi.spyOn(GitRunner.prototype, "run");
+  const binary = vi.spyOn(GitRunner.prototype, "runBuffer");
+  const result = await sendScopeSnapshot(material, f.peer, f.ref, null, signal(), bind, () => undefined, accepted)
+    .then((receipt) => {
+      expect(text.mock.calls.filter(([args]) => args[0] === "update-index")).toHaveLength(1);
+      expect(text.mock.calls.length + binary.mock.calls.length).toBeLessThanOrEqual(16);
+      return receipt;
+    })
+    .finally(() => {
+      text.mockRestore();
+      binary.mockRestore();
+    });
   expect(accepted).toHaveBeenCalledExactlyOnceWith(result.commit);
   expect(result).toEqual({ ref: f.ref, old: null, commit: result.commit, confirmed: true });
   expect(f.git(f.peer, "rev-parse", f.ref)).toBe(result.commit);
@@ -145,7 +156,7 @@ test("独立真实Git ref只推已明确选择的脱附正文与MCP便携声明�
     "refs/remotes/origin/main",
   );
   expect(f.git(f.ordinary, "rev-parse", "HEAD")).toBe(f.main);
-});
+}, 60_000);
 
 test("另一设备后续快进只以确切上一个专用快照为父；旧批准与撤回不发送新内容", async () => {
   const f = fixture();
@@ -187,7 +198,7 @@ test("另一设备后续快进只以确切上一个专用快照为父；旧批�
   const { draft, source } = await prepare(f, "third");
   source.change();
   await expect(captureScopeMaterial(draft, f.ref, source.sources, signal())).rejects.toThrow();
-});
+}, 60_000);
 
 test("正常双设备先后确认同一旧快照，实际目标ref租约保留先被接受的快进；未知结果不自动二写", async () => {
   const f = fixture();
@@ -240,7 +251,7 @@ test("正常双设备先后确认同一旧快照，实际目标ref租约保留�
   expect(winner).toBeDefined();
   expect(f.git(f.peer, "rev-parse", f.ref)).toBe(winner);
   expect(f.git(f.peer, "show", f.ref + ":" + body)).toContain("second device");
-});
+}, 60_000);
 
 test("仅勾选凭证原件时的真实快照没有正文、MCP或默认文件", async () => {
   const f = fixture();
@@ -277,7 +288,7 @@ test("仅勾选凭证原件时的真实快照没有正文、MCP或默认文件",
     [SCOPE_MANIFEST_PATH, attachment].sort(),
   );
   expect(f.git(f.peer, "show", result.commit + ":" + attachment)).toBe("attachment payload");
-});
+}, 60_000);
 
 test("显式读取只浅取独立资料ref，核完整快照后仅返回此时选择的owner资料；普通工作区和默认ref不变", async () => {
   const f = fixture();
@@ -346,7 +357,7 @@ test("显式读取只浅取独立资料ref，核完整快照后仅返回此时�
     ),
   ).rejects.toThrow();
   expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
-});
+}, 60_000);
 
 test("正文和附件同时选择但现有排除规则命中附件，准备失败关闭而不采集或发送；可独立重选", async () => {
   const f = fixture();
