@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a15-mono-new:
-    name: "A15 new exact source: real fonts, SSH, controls, units, real hosts and palette"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a15-font-new-native-20261225'
+  a12-e2-pair:
+    name: A12 search path A/B and functional qualification (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-search-path-qualification-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: 120
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial new exact source only; old native original is in run 471
+      - name: Serial original 255+255, exact live gate controls and separate 10k stage costs
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a15-mono-new-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a15-mono-new-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a12-e2-pair-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a12-e2-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a15-font-new-native-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-search-path-qualification-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a15-font-new-native-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-search-path-qualification-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

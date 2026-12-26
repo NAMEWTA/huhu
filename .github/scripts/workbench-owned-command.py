@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a15-font-new-native-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-search-path-qualification-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -59,6 +59,8 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
+    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
+        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -147,14 +149,35 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    revisions = {"5a0b0553174256b9e4ad5cc14651055f167f0091"}
+    revisions = {"dc42f6dd0c0cbe7c65aed8ffeb7cb34d9757490f", "f7d9fd95a88d07b29976e79dd7fbd06c1000259e"}
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     expected_files = {
-        "packages/ui/test/theme.test.ts", "packages/workbench/test/appearance-density.test.tsx", "plugins/homecli/test/terminal-font.test.ts",
+        "packages/kernel/test/search-restricted-stages.test.ts",
+        "packages/kernel/test/search-restricted.test.ts",
+        "packages/kernel/test/search-path-syntax.test.ts",
+        "packages/vault/test/search-restricted.test.ts",
+        "packages/vault/test/search-source-key.test.ts",
+        "packages/kernel/test/search-scope-values.test.ts",
+        "packages/kernel/test/search-path-syntax-parent.test.ts",
+        "packages/kernel/test/search-path-policy-parity.test.ts",
+        "packages/kernel/test/search-restricted-perf.test.ts",
     }
+    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
+    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
+    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
+        finish("setup-failed", 125, True)
+    entry = driver / "run.mjs"
+    if entry.resolve(strict=True) != entry or not entry.is_file():
+        finish("setup-failed", 125, True)
+    e2_commands = [
+        ["node", str(entry), "--root", product, "--phase", "dispatcher",
+         "--label", label, "--power", "unknown", "--idle", "shared",
+         "--timeout-sec", "600", "--resource-budget", "10,3,40,10"]
+        for label in ("a12a", "a12b")
+    ]
     safe_test = False
     reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
-                                   ".github/scripts/workbench-a15-report.mjs")
+                                   ".github/scripts/workbench-a12-report.mjs")
     if (
         len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
         and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
@@ -172,52 +195,24 @@ def main():
             and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
             and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
             and os.environ["HUHU_QA_CASE_SHA"] in revisions
+            and os.environ.get("HUHU_RESTRICTED_PERF", "") == ("stages" if argv[4] == "packages/kernel/test/search-restricted-perf.test.ts" else "")
             and not output.exists() and not output.is_symlink()
             and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
         )
-    specs = {
-        "mono-glyph": "tests/e2e/workflows/a15-mono-glyphs.spec.ts:208",
-        "mono-ssh": "tests/e2e/workflows/a15-mono-glyphs.spec.ts:292",
-        "controls": "tests/e2e/workflows/a15-theme-controls.spec.ts:7",
-        "host-layout": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:153",
-        "host-materials": "tests/e2e/workflows/t3-ui-02-appearance.spec.ts:382",
-    }
-    safe_browser = False
-    for key, spec in specs.items():
-        form = (["dbus-run-session", "--", "xvfb-run", "-a"] if key != "controls" else []) + ["pnpm","e2e",spec,"--workers=1","--reporter=list,json"]
-        root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-        stages = ["browser-" + key]
-        for stage in stages:
-            output = root / (stage + ".json")
-            if argv == form and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE") == str(output) and not output.exists() and not output.is_symlink() and supervisor_receipt == root / (stage + "-supervisor.json"):
-                safe_browser = True
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    palette_out = report_root / "palette-private.json"
-    palette_driver = qa / ".github/scripts/workbench-a15-disabled-palette.mjs"
-    safe_palette = (argv == ["node",str(palette_driver),"--diagnose",str(palette_out)] and
-                    supervisor_receipt == report_root / "real-palette-matrix-supervisor.json" and
-                    not palette_out.exists() and not palette_out.is_symlink() and palette_driver.resolve() == palette_driver and palette_driver.is_file())
-    run_name = "huhu-a15-mono-new-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
-    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
-        finish("setup-failed", 125, True)
-    create_product = (Path.cwd()==qa and argv == ["git","worktree","add","--detach",product,"5a0b0553174256b9e4ad5cc14651055f167f0091"]
-                      and supervisor_receipt==report_root/"create-product-supervisor.json" and not Path(product).exists())
-    safe = (create_product
+    safe = (
+        (argv == ["git", "worktree", "add", "--detach", product, "f7d9fd95a88d07b29976e79dd7fbd06c1000259e"]
+         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
+            and Path.cwd() == Path(product))
         or (Path.cwd() == Path(product) and (
-            argv in (["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","exec","vitest","--version"],["pnpm","gen:themes"],["pnpm","build"],["pnpm","exec","playwright","install","chromium"])
-            or safe_test or safe_browser or safe_palette
+            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
+                     ["pnpm", "install", "--frozen-lockfile", store],
+                     ["pnpm", "exec", "vitest", "--version"]) or argv in e2_commands or safe_test
         ))
     )
     if not safe:
         finish("setup-failed", 125, True)
-    child_env = os.environ.copy()
-    if argv == ["pnpm", "build"]:
-        # Source-owned build-info normally prefers the workflow SHA. Let it independently
-        # resolve git HEAD in the already-verified detached product checkout instead.
-        child_env.pop("GITHUB_SHA", None)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
