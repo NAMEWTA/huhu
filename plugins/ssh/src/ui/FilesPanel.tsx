@@ -1,10 +1,4 @@
-import {
-  type ActionMenuEntry,
-  type MenuCommandItem,
-  type MenuAction,
-  useContainingDialogActive,
-  useCrossfadePaneActive,
-} from "@huhu/ui";
+import { type ActionMenuEntry, useContainingDialogActive, useCrossfadePaneActive } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type {
@@ -28,6 +22,7 @@ import { useDirectoryFollowObservation } from "./use-directory-follow-observatio
 import { FilePanelView } from "./FilePanelView.js";
 import { FilePanelDialogs } from "./FilePanelDialogs.js";
 import { bridge, followStatus, join, type HostBridge, type Pending } from "./file-panel-contract.js";
+import { fileRowMenu } from "./file-row-menu.js";
 
 /** SSH → 文件（SFTP）：浏览、文本预览、上传、下载、新建文件夹、重命名、删除；覆盖与删除都要先确认。 */
 export function FilesPanel({
@@ -177,7 +172,8 @@ export function FilesPanel({
   const canFollow = followDirectory && !!shellId && !!(globalThis as { huhuHost?: HostBridge }).huhuHost;
   const followScope = useMemo(() => ({ directoryOwner, shellId }), [directoryOwner, shellId]);
   const readDirectory = useCallback(
-    (signal: AbortSignal) => engine.call<DirectoryFollowState>("ssh.fileSessions.directory", { fileSessionId }, { signal }),
+    (signal: AbortSignal) =>
+      engine.call<DirectoryFollowState>("ssh.fileSessions.directory", { fileSessionId }, { signal }),
     [engine, fileSessionId],
   );
   const follow = useDirectoryFollowObservation(
@@ -563,67 +559,20 @@ export function FilesPanel({
     setPending({ kind: "download", name: entry.name, remote: join(cwd, entry.name) });
   }
 
-  function rowMenu(entry: FileEntry): readonly MenuCommandItem[] {
-    const path = join(cwd, entry.name);
-    const file = entry.type === "file";
-    // Handoff actions preserve the existing dialog/editor's own initial focus.
-    const handoff = (item: MenuAction): MenuAction => ({ ...item, resolveNextFocus: () => null });
-    const fileActions: MenuAction[] = [
-      handoff({ id: "edit", label: "编辑", run: () => void editEntry(entry), disabled: !ready }),
-      {
-        ...(desktop ? { resolveNextFocus: () => null } : {}),
-        id: "download",
-        label: t.files.download,
-        run: () => downloadEntry(entry),
-        disabled: !ready,
-      },
-      ...(queuedTransfers
-        ? [
-            handoff({
-              id: "copy",
-              label: "跨 SSH 复制",
-              disabled: !ready,
-              run: () => {
-                setError(null);
-                setCopyEntry({ name: entry.name, path });
-              },
-            }),
-          ]
-        : []),
-    ];
-    return [
-      ...(file ? [{ id: "file", label: "打开与传输", items: fileActions }] : []),
-      {
-        id: "metadata",
-        label: "文件操作",
-        items: [
-          handoff({ id: "properties", label: "属性", run: () => setPropertyPath(path), disabled: !ready }),
-          handoff({
-            id: "rename",
-            label: t.files.rename,
-            disabled: !ready,
-            run: () => {
-              setField(entry.name);
-              setPending({ kind: "rename", name: entry.name, from: path });
-            },
-          }),
-        ],
-      },
-      {
-        id: "remove",
-        label: "删除操作",
-        items: [
-          handoff({
-            id: "delete",
-            label: t.files.delete,
-            tone: "danger",
-            disabled: !ready,
-            run: () => setPending({ kind: "delete", name: entry.name, path }),
-          }),
-        ],
-      },
-    ];
-  }
+  const rowMenu = (entry: FileEntry) =>
+    fileRowMenu(entry, {
+      desktop,
+      cwd,
+      ready,
+      queuedTransfers,
+      editEntry,
+      downloadEntry,
+      setError,
+      setCopyEntry,
+      setPropertyPath,
+      setField,
+      setPending,
+    });
 
   // 目录跟随的两个方向各有设备偏好：只开一个方向时菜单显示混合态，点击后两个方向一起打开，再点一起关闭。
   const followState =

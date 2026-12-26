@@ -1,17 +1,8 @@
 import { type TaskDto, type TaskFolderTree } from "@huhu/contracts";
-import {
-  Banner,
-  Button,
-  CrossfadeSwitch,
-  SlideDrawer,
-  useCrossfadePaneActive,
-  useWorkbenchFeedback,
-} from "@huhu/ui";
+import { Banner, Button, CrossfadeSwitch, SlideDrawer, useCrossfadePaneActive, useWorkbenchFeedback } from "@huhu/ui";
 import { MasterDetailPane } from "@huhu/ui/master-detail";
-import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
+import { flushTaskDetail, leaveTaskDetail } from "./detail-draft.js";
 import {
-  registerExitParticipant,
-  type ExitRequest,
   queryKey,
   SystemDeleteDialog,
   useCapability,
@@ -21,17 +12,7 @@ import {
   WorkbenchTimeZoneStatus,
   type ModuleProps,
 } from "@huhu/workbench";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import { hasPendingQuickDraft } from "./task-drafts.js";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTaskCreateSurface } from "./useTaskCreateSurface.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
 import { COLUMN_WIDTHS } from "./columns.js";
@@ -51,7 +32,12 @@ import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
 import { useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
-import { useMissingTaskNotice, useSelectedTaskRecord, useTaskRouteOrigin, useTaskRouteReceivers } from "./task-route-selection.js";
+import {
+  useMissingTaskNotice,
+  useSelectedTaskRecord,
+  useTaskRouteOrigin,
+  useTaskRouteReceivers,
+} from "./task-route-selection.js";
 import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
 import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
@@ -59,6 +45,7 @@ import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js
 import { useTaskBatchSelection, useTaskOrganization } from "./task-organization-owner.js";
 import { canOrganize, TaskDeletionRecovery, type TaskDeleteReceipt } from "./TaskOrganization.js";
 import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
+import { useTaskModuleSession } from "./useTaskModuleSession.js";
 
 type Folder = TaskFolderTree["folders"][number];
 const EMPTY_FOLDERS: Folder[] = [];
@@ -73,24 +60,7 @@ const SCOPE_ALL = { category: "all" } as const;
 type TasksModuleProps = ModuleProps & { onCreateReady?(show: () => void): () => void };
 
 export function TasksModule(props: TasksModuleProps) {
-  const engine = useEngine();
-  const { endpoint, connectionGeneration } = engine;
-  const owner =
-    endpoint.host.kind === "browser"
-      ? [endpoint.vaultId, endpoint.host.draftScopeId, endpoint.host.sessionId]
-      : [endpoint.vaultId, connectionGeneration];
-  const active = useCrossfadePaneActive();
-  const { registerLeaveGuard } = props;
-  useLayoutEffect(() => {
-    if (!active) return;
-    const leave = (request: ExitRequest) => checkTaskDetailLeave(engine, request);
-    const off = registerExitParticipant(leave);
-    const offModule = registerLeaveGuard?.((request) => !hasPendingQuickDraft(engine) && leave(request));
-    return () => {
-      off();
-      offModule?.();
-    };
-  }, [active, engine, registerLeaveGuard]);
+  const { owner, active } = useTaskModuleSession(props.registerLeaveGuard);
   const timeZone = useWorkbenchTimeZone();
   const zone = timeZone.lastKnownZone;
   const today = useTaskToday(zone);
@@ -175,8 +145,17 @@ function TasksWorkbench({
   useTaskRouteReceivers(route, engine, paneActive, depart, setNavOpen);
   const lastSeenSelection = useRef<string | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus } =
-    useTaskListFocus(workspace);
+  const {
+    activePage,
+    focusTitle,
+    rowPosition,
+    remember,
+    rememberNew,
+    resolveFocus,
+    closeDetailWithFocus,
+    resolveReturnFocus,
+    folderReturnFocus,
+  } = useTaskListFocus(workspace);
   const navId = useId();
   const detailId = useId();
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -413,7 +392,14 @@ function TasksWorkbench({
   });
 
   const { focusAfterRowExit, onRemoved } = useTaskRowExits({
-    rowView, active: paneActive, resolveFocus, tasks, removed, setRemoved, completions, setCompletions,
+    rowView,
+    active: paneActive,
+    resolveFocus,
+    tasks,
+    removed,
+    setRemoved,
+    completions,
+    setCompletions,
   });
 
   const badgeRows = searching
