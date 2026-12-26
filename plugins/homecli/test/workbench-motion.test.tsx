@@ -4265,3 +4265,29 @@ test("工作台模态跨退出动画和重新打开保留原草稿、归还焦�
   ])
     expect(capability(cap)).toHaveLength(0);
 });
+
+test("空工作区的主操作与平台快捷键共用新建 Space 草稿，只读时不能点击创建", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", []);
+  fake.data.set("homecli.workspaces.list", []);
+  const renderEmpty = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await renderEmpty();
+  const launch = () => outer.querySelector<HTMLButtonElement>(".homecli-workspace-empty .hu-empty-state button")!;
+  expect(launch()?.textContent).toContain("新建 Space");
+  expect(outer.querySelector(".homecli-workspace-empty kbd:last-child")?.textContent).toBe("N");
+  await click(launch());
+  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!;
+  await fill(name(), "草稿");
+  await dismiss("escape");
+  await act(() =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, shiftKey: true, cancelable: true })),
+  );
+  expect(name().value).toBe("草稿");
+  await dismiss("escape");
+  fake.data.set("vault.info", { readOnly: true });
+  await renderEmpty();
+  expect(launch().disabled).toBe(true);
+  await click(launch());
+  expect(dialog()).toBeNull();
+  expect(capability("homecli.workspaces.local.save")).toHaveLength(0);
+});

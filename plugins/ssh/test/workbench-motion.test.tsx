@@ -960,3 +960,45 @@ test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开
     },
   );
 });
+
+test("SSH 命令忽略文件会话名大小写，方向键定位，输入法确认不会误运行", async () => {
+  fixtures.data.set("ssh.fileSessions.list", [
+    { name: "Prod-A", fileSessionId: "first" },
+    { name: "PROD-B", fileSessionId: "second" },
+  ]);
+  await render(<SshModule />);
+  const commands = [...container.querySelectorAll("button")].find((item) =>
+    item.textContent?.trim().startsWith("命令"),
+  )!;
+  await click(commands);
+  const input = container.querySelector<HTMLInputElement>('input[aria-label="搜索命令或主机"]')!;
+  const change = (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const key = (name: string, isComposing = false) =>
+    act(() => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: name, isComposing, bubbles: true, cancelable: true }),
+      );
+    });
+  input.focus();
+  await change(" prod ");
+  const rows = [...container.querySelectorAll<HTMLButtonElement>(".ssh-command-results button")];
+  expect(rows.map((item) => item.textContent)).toEqual(["独立文件会话 · Prod-A", "独立文件会话 · PROD-B"]);
+  await key("ArrowDown");
+  expect(document.activeElement).toBe(rows[0]);
+  await key("ArrowDown");
+  expect(document.activeElement).toBe(rows[1]);
+  await key("ArrowUp");
+  expect(document.activeElement).toBe(rows[0]);
+  await key("ArrowUp");
+  expect(document.activeElement).toBe(input);
+  await change("打开传输中心");
+  await key("Enter", true);
+  expect(input.isConnected).toBe(true);
+  await key("Enter");
+  expect(container.querySelector("dialog[open]")?.textContent).toContain("传输中心");
+  expect(input.isConnected).toBe(false);
+});
