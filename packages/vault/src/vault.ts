@@ -2,10 +2,13 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   accessSync,
   chmodSync,
+  closeSync,
   constants as fsConstants,
   existsSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -24,6 +27,7 @@ import { ReadOnlyRoot } from "./identity.js";
 import { ReceiptLog } from "./receipts.js";
 import { publishDirectory, stagedDirectory } from "./package/publish-directory.js";
 import { VaultFiles } from "./write.js";
+import { publicationIdentity } from "./write-stage.js";
 import { processStart, ownerState } from "./writer-process.js";
 
 export const VaultJsonSchema = z.object({
@@ -212,14 +216,29 @@ async function acquireWriter(root: string) {
     }
   }
   try {
+    const fd = openSync(tmp, "wx", 0o600);
+    let staged: string | null = null;
+    let moved = false;
     try {
-      writeFileSync(tmp, String(process.pid), { flag: "wx", mode: 0o600 });
-      owner = instance(tmp);
-      if (!owner || !owns()) throw new Error("写者锁已更换");
+      staged = publicationIdentity(fstatSync(fd, { bigint: true }));
+      writeFileSync(fd, String(process.pid));
+      if (!staged || instance(tmp) !== staged || !owns()) throw new Error("写者锁已更换");
       renameSync(tmp, pid);
+      moved = true;
+      // NTFS may inherit the old writer.pid creation time on replacement.
+      // Pin the exclusive handle across rename and verify the published name
+      // against that same handle before authorizing any later cleanup.
+      const published = publicationIdentity(fstatSync(fd, { bigint: true }));
+      if (!published || instance(pid) !== published || readFileSync(pid, "utf8") !== String(process.pid))
+        throw new Error("写者 PID 已更换");
+      owner = published;
       pidPublished = true;
     } finally {
-      rmSync(tmp, { force: true });
+      try {
+        if (!moved && staged && instance(tmp) === staged) rmSync(tmp, { force: true });
+      } finally {
+        closeSync(fd);
+      }
     }
     if (!owns()) throw new Error("写者锁已更换");
     process.once("exit", onExit);
