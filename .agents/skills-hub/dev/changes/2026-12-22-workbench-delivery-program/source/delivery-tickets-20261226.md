@@ -4,7 +4,7 @@
 
 | 票 | 原票勾选 | 本轮核对 |
 | --- | --- | --- |
-| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 2/4 | 在途。Windows 旧端 L1 六阶段 2/2，适用入口资产 5/5。待 L2、L3 和同机成对采样。 |
+| [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 2/4 | 在途。旧版 Windows 三档冷启有效 6/6，L3 首次隔离失败未开跑。L1 适用入口资产 5/5。待同机成对采样与热操作。 |
 | [A02 桌面渲染器开启压缩与 Babel 编译精准过滤](../../2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md) | 4/4 | 已勾选，待按当前提交复核。 |
 | [A03 前置最小共享 UI 原语、清零过时 CSS 基线与迁出 git-history](../../2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md) | 3/3 | 已勾选，待按当前提交复核。 |
 | [A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查](../../2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md) | 4/4 | 已勾选，待按当前提交复核。 |
@@ -25,7 +25,7 @@
 | [A19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md) | 0/3 | 部分。真实分类任务、档案、提醒及关系图通过。首次关系图超时保留，长文和权限组合待核。 |
 | [A20 HomeCLI 与 SSH 严格隔离精修、5,000 行虚拟 SFTP 及 10 个超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md) | 0/3 | 部分。SFTP 首屏 7 可见行、双帧 25.5 ms，键盘和原选区过。单分栏 18/18，待真实重验。 |
 | [A21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md) | 0/3 | 部分。账本原键、插件撤销、邮件与保险箱清敏已作定向复验。待整合端到端、跨页与掉线。 |
-| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 0/3 | 在途。原时限显式同步组 9/9。双库两项发送为 unknown，接收端未走完。 |
+| [A22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解](../../2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md) | 0/3 | 在途。原时限显式同步 9/9。双库发送远端头比对一致，私有清理 EPERM 后为 unknown。待修及重验接收。 |
 | [A23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速](../../2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md) | 0/3 | 部分。1,948 个源码文件行数门禁通过，整合后全仓检查待跑。 |
 | [A24 公开文档与随包技能同步及单一验收工作树全量三平台整合验收](../../2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md) | 0/4 | 未验。等待产品冻结、组合与全套验证、两次推送、发行和分支回收。 |
 | [B01 进入项目提交图并浏览拓扑](../../2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md) | 0/3 | 部分。真实 1,001、10,000 与浅历史 3/3，390px 图至工作区实测通过。 |
