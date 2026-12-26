@@ -14,7 +14,7 @@ import type { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
 import { SyncMergeCandidate } from "./sync-merge-candidate.js";
 import { loadSession } from "./conflicts/session.js";
-import { GitRunner, gitCancelled, type GitResult } from "./git.js";
+import { GitRunner, gitCancelled } from "./git.js";
 import { allowToolPath, assertToolPath, VaultGit } from "./repo.js";
 import { differentSafePaths, gitTree, SafeGit, safeTree, type SafeGitSnapshots } from "./safe-git.js";
 import { readSyncComparison, readSyncPreviewFile } from "./sync-preview-reader.js";
@@ -22,7 +22,6 @@ import { SyncContent, type KnowledgeSyncPolicy } from "./sync-content.js";
 import { SyncConfigStore, type StoredSyncConfig, type SyncConfig, type SyncConfigPatch } from "./sync-config-store.js";
 import { SyncTransport } from "./sync-transport.js";
 import type {
-  HeadNetwork,
   SyncTarget,
   NetworkAuth,
   PushHeadApproval,
@@ -141,7 +140,7 @@ export class VaultSync {
       toolConfig: () => this.toolConfig(),
       head: (ref) => this.head(ref),
       networkAuth: (stored) => this.networkAuth(stored),
-      network: (...args) => this.network(...args),
+      network: (...args) => this.transport.network(...args),
       knowledgeSync: () => this.knowledgeSync?.(),
       validateCandidate: (tree) => this.validateCandidate(tree),
       exclusive: (work) => this.exclusive(work),
@@ -415,32 +414,6 @@ export class VaultSync {
     return { scope, summary };
   }
 
-  private network(
-    config: SyncConfig,
-    auth: NetworkAuth | null,
-    signal: AbortSignal,
-    source?: string,
-    tool = false,
-    headNetwork?: HeadNetwork,
-    beforeSend?: () => void | Promise<void>,
-    runner = this.git,
-    invocation?: (remote: string) => string[],
-    finalAuthorize?: () => void,
-  ): Promise<GitResult> {
-    return this.transport.network(
-      config,
-      auth,
-      signal,
-      source,
-      tool,
-      headNetwork,
-      beforeSend,
-      runner,
-      invocation,
-      finalAuthorize,
-    );
-  }
-
   private track(e: unknown): never {
     if (e instanceof HuhuError) {
       const map: Record<string, SyncStatusName> = {
@@ -487,7 +460,7 @@ export class VaultSync {
         throw errors.invalidInput("显式资料同步传输命令无效");
       // Existing bound-target transport, credentials and redaction. Its Git
       // execution is redirected only to the private projection repository.
-      return this.network(
+      return this.transport.network(
         config,
         auth,
         signal,
@@ -607,7 +580,7 @@ export class VaultSync {
       if (auth === undefined) auth = await this.networkAuth(stored);
       if (manual) remote = await this.pushHeadOwner.readBranchSnapshot(c, auth, signal, undefined, manual.priorOrigin);
       else {
-        await this.network(c, auth, signal, undefined, Boolean(expected));
+        await this.transport.network(c, auth, signal, undefined, Boolean(expected));
         remote = await this.head(`refs/remotes/origin/${c.branch}`);
       }
     } catch (e) {
@@ -766,7 +739,7 @@ export class VaultSync {
       const review = approval ? this.candidates.take(approval, mode, c, auth?.scope.revision ?? null) : undefined;
       if (review) {
         await this.candidates.prepareFetch(review, signal, check);
-        await this.network(c, auth, signal);
+        await this.transport.network(c, auth, signal);
         await this.candidates.assertSource(review, signal);
       }
       const policy = this.knowledgeSync?.();
@@ -778,7 +751,7 @@ export class VaultSync {
             );
       if (candidate?.committed && candidate.head) localCommit = candidate.head;
       check?.();
-      if (!review || localCommit) await this.network(c, auth, signal, undefined, Boolean(expected));
+      if (!review || localCommit) await this.transport.network(c, auth, signal, undefined, Boolean(expected));
       const remoteRef = `refs/remotes/origin/${c.branch}`;
       const upstream = await this.head(remoteRef);
       if (review && upstream !== review.preview.comparison.remote) throw errors.versionConflict("Git 远端");
@@ -809,7 +782,7 @@ export class VaultSync {
         policy?.assertCurrent();
         if (review) await this.candidates.assertDestination(review.remote, signal);
         check?.();
-        await this.network(c, auth, signal, source, Boolean(expected));
+        await this.transport.network(c, auth, signal, source, Boolean(expected));
         pushed = true;
       }
       this._status = { name: "idle", detail: "" };
