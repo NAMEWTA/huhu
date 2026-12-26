@@ -1,4 +1,5 @@
 import type { EditorAssetOpenOrigin, EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
+import type { VaultIndexSnapshot } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
@@ -42,6 +43,8 @@ const LARGE_DOC_CHARS = 256 * 1024;
 export type SaveState = "saved" | "dirty" | "saving" | "conflict";
 export interface NoteDocumentProps extends NoteToolbarProps {
   detail: ReactNode;
+  notes: readonly NoteRef[];
+  referenceEntries: VaultIndexSnapshot["entries"] | undefined;
   onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onClose(): void;
@@ -224,7 +227,6 @@ export function NoteDocument(props: NoteDocumentProps) {
     [],
   );
   const detachDrainer = useRef<(() => void) | undefined>(undefined);
-  const all = useCapability<NoteRef[]>("notes.list", { filter: "all" });
 
   // 超大文档默认源码模式（每次载入）；非编辑器来源的文本变化（载入 / 合并 / 恢复草稿）立即交给父组件
   const loadedOnce = useRef<DocumentSession | null>(null);
@@ -518,7 +520,8 @@ export function NoteDocument(props: NoteDocumentProps) {
                 rememberedPassages={located}
                 readOnly={readOnly}
                 retainSession={retainSession}
-                notes={all.data ?? []}
+                notes={props.notes}
+                referenceEntries={props.referenceEntries}
                 flush={flushForComments}
                 onOpen={props.onOpen}
                 onRevealPath={props.onRevealPath}
