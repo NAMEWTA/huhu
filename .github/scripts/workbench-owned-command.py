@@ -2,82 +2,143 @@
 import ctypes
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-SURVIVOR_KINDS = ("xvfb", "dbus", "electron", "chromium", "crashpad", "node", "pnpm", "shell", "core", "python", "other", "unavailable")
-SURVIVOR_STATES = ("running", "sleeping", "uninterruptible", "stopped", "zombie", "dead", "other", "unavailable")
+B13_PRODUCT = "a85004c4d6b55a5c5c756caf407468e13abc1a07"
+B13_UNIT_FILES = {'unit-date-fields': 'packages/ui/test/date-fields.test.tsx', 'unit-time-arc': 'packages/ui/test/time-arc.test.tsx'}
+B13_BROWSER_SPECS = {'browser-web-clock': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:365', 'browser-native-dst': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:1082'}
+B13_REF = "refs/heads/qa/workbench-delivery-b13-native-r8-20261225"
 
-def survivor_census(found, read_metadata):
-    """Bounded count-only census of already proven descendants; no PID/name/argv is exported."""
-    kind_counts = dict.fromkeys(SURVIVOR_KINDS, 0)
-    state_counts = dict.fromkeys(SURVIVOR_STATES, 0)
-    limit = 256
-    for pid, expected in list(found.items())[:limit]:
-        data = read_metadata(pid, expected)
-        if data is None:
-            kind = state = "unavailable"
-        else:
-            name, code = data
-            kind = {
-                "Xvfb": "xvfb", "dbus-daemon": "dbus", "dbus-broker": "dbus",
-                "electron": "electron", "Electron": "electron", "chrome": "chromium",
-                "chromium": "chromium", "chromium-browse": "chromium", "chrome_crashpad": "crashpad",
-                "node": "node", "pnpm": "pnpm", "sh": "shell", "dash": "shell", "bash": "shell",
-                "hc": "core", "huhu": "core", "herdr": "core", "python3": "python", "python": "python",
-            }.get(name, "other")
-            state = {
-                "R": "running", "S": "sleeping", "I": "sleeping", "D": "uninterruptible",
-                "T": "stopped", "t": "stopped", "Z": "zombie", "X": "dead", "x": "dead",
-            }.get(code, "other")
-        kind_counts[kind] += 1
-        state_counts[state] += 1
-    return {"observedCount": len(found), "classifiedCount": min(limit, len(found)),
-            "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
+
+def command_allowed(argv, env, cwd):
+    """Validate exactly the controller's one owned stage, before any child can start."""
+    try:
+        if (
+            (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
+             env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
+             env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
+            ("true", "push", B13_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
+            or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
+        ):
+            return False
+        qa = Path(env["GITHUB_WORKSPACE"]).resolve()
+        parent = Path(env["RUNNER_TEMP"]).resolve()
+        owned = parent / ("huhu-b13-native-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
+        product = owned / "product"
+        scratch = owned / "scratch"
+        public = owned / "public"
+        store_base = owned / "pnpm-store"
+        if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
+                   for p in (qa, owned, scratch, public, store_base)):
+            return False
+        if (
+            Path(env["HUHU_QA_REPORT_DIR"]) != owned
+            or Path(env["HUHU_QA_PRODUCT_DIR"]) != product
+            or Path(env["HUHU_QA_SCRATCH_DIR"]) != scratch
+            or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
+            or Path(env["npm_config_store_dir"]) != store_base
+        ):
+            return False
+        stage = env["HUHU_QA_STAGE"]
+        b = B13_PRODUCT
+        store = "--store-dir=" + str(store_base)
+        stop = owned / (stage + ".stop")
+        supervisor = owned / (stage + "-supervisor.json")
+        case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
+        reporter_file = qa / ".github/scripts/workbench-b13-report.mjs"
+        stages = {
+            "create-product": ("", b, qa, ["git", "worktree", "add", "--detach", str(product), b]),
+            "pnpm-version": (b, b, product, ["pnpm", "--version"]),
+            "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
+            "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
+            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
+            "product-build": (b, b, product, ["pnpm", "build"]),
+            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
+        }
+        unit_file = B13_UNIT_FILES.get(stage)
+        browser_spec = B13_BROWSER_SPECS.get(stage)
+        browsers = owned / "browsers"
+        if Path(env["PLAYWRIGHT_BROWSERS_PATH"]) != browsers or browsers.is_symlink() or browsers.resolve() != browsers:
+            return False
+        if unit_file:
+            output = owned / (stage + ".json")
+            receipt = owned / (stage + "-vitest-receipt.json")
+            if (
+                env["HUHU_QA_CASE_STAGE"] != stage
+                or env["HUHU_QA_CASE_SHA"] != b
+                or env["HUHU_QA_CASE_FILE"] != unit_file
+                or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
+                or not reporter_file.is_file() or reporter_file.is_symlink()
+                or reporter_file.resolve() != reporter_file
+                or not (product / unit_file).is_file()
+                or (product / unit_file).resolve() != product / unit_file
+                or any(p.exists() or p.is_symlink() for p in (output, receipt))
+                or len({output, receipt, supervisor, stop}) != 4
+            ):
+                return False
+            stages[stage] = (b, b, product, [
+                "pnpm", "exec", "vitest", "run", unit_file,
+                "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
+                "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
+            ])
+        elif any(key in env for key in case_keys):
+            return False
+        if browser_spec:
+            output=owned / (stage + ".json")
+            test_path=product / browser_spec.rsplit(":",1)[0]
+            if (
+                Path(env["PLAYWRIGHT_JSON_OUTPUT_FILE"]) != output
+                or output.exists() or output.is_symlink()
+                or not test_path.is_file() or test_path.resolve()!=test_path
+                or len({output,stop,supervisor})!=3
+            ):
+                return False
+            stages[stage]=(b,b,product,["dbus-run-session","--","xvfb-run","-a","pnpm","e2e",
+                                      browser_spec,"--workers=1","--reporter=list,json"])
+        elif "PLAYWRIGHT_JSON_OUTPUT_FILE" in env:
+            return False
+        if stage not in stages:
+            return False
+        before, after, expected_cwd, expected_argv = stages[stage]
+        if (
+            env["HUHU_QA_STAGE_BEFORE"] != before
+            or env["HUHU_QA_STAGE_AFTER"] != after
+            or Path(cwd) != expected_cwd
+            or argv != expected_argv
+            or (stage == "create-product" and (product.exists() or product.is_symlink()))
+            or (stage != "create-product" and
+                (not product.is_dir() or product.is_symlink() or product.resolve() != product))
+            or Path(env["HUHU_QA_STOP_FILE"]) != stop
+            or Path(env["HUHU_QA_SUPERVISOR_FILE"]) != supervisor
+            or any(p.exists() or p.is_symlink() for p in (stop, supervisor))
+        ):
+            return False
+        return True
+    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
+        return False
 
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-quality-r12-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-b13-native-r8-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    run = os.environ["GITHUB_RUN_ID"]
-    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
-    if not run.isdecimal() or not attempt.isdecimal() or os.environ.get("GITHUB_REPOSITORY","").lower() != "namewta/huhu":
+    argv = sys.argv[1:]
+    if not command_allowed(argv, os.environ, Path.cwd()):
+        print("exact owned stage rejected", file=sys.stderr, flush=True)
         raise SystemExit(125)
-    own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h12-" + run + "-" + attempt)
-    product = own_dir / "product"
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
-    pin = "99e078429463d2194489bc86eb233532a8a6820b"
-    def git(where, *args):
-        return subprocess.check_output(["git", "-C", str(where), *args], text=True, timeout=15).strip()
-    if (Path.cwd().resolve(strict=True) != product or product.resolve(strict=True) != product or
-            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff" or
-            git(qa, "rev-parse", "HEAD") != os.environ["GITHUB_SHA"] or git(qa, "show", "-s", "--format=%P", "HEAD") != pin or
-            git(product, "rev-parse", "--path-format=absolute", "--git-common-dir") != str(qa / ".git")):
-        raise SystemExit(125)
-    for key in ("HUHU_QA_STOP_FILE","HUHU_QA_SUPERVISOR_FILE"):
-        if Path(os.environ[key]).parent != own_dir:
-            raise SystemExit(125)
-    scratch = own_dir / "s"
-    scratch_stat = scratch.lstat()
-    if (scratch.resolve(strict=True) != scratch or not scratch.is_dir() or scratch.is_symlink() or
-        scratch_stat.st_uid != os.geteuid() or (scratch_stat.st_mode & 0o777) != 0o700 or
-        len(os.fsencode(scratch / "b000000" / "r")) + 45 > 103 or
-        any(os.environ.get(k) != str(scratch) for k in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
-        raise SystemExit(125)
-    command_env = os.environ.copy()
-    if sys.argv[1:] in (["build"], ["--filter", "@huhu/web", "run", "build"]):
-        command_env.pop("GITHUB_SHA", None)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
-    survivors = None
 
     def finish(outcome, code, drained):
         # No raw subprocess output, argv, data, cgroup paths, credentials or PIDs.
@@ -88,15 +149,16 @@ def main():
             "rootExitCode": child.returncode if child is not None else None,
             "reaped": reaped,
             "drained": drained,
-            "survivors": survivors,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, receipt, follow_symlinks=False)
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -130,20 +192,6 @@ def main():
             fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
             return int(fields[1]), int(fields[19])
         except (FileNotFoundError, ProcessLookupError):
-            return None
-
-    def read_survivor_metadata(pid, expected):
-        # This metadata is read only for the already verified owned tree, and
-        # revalidated by PID start identity; an exit/reparent/race is unknown.
-        try:
-            if identity(pid) != expected:
-                return None
-            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-            name = Path(f"/proc/{pid}/comm").read_text(errors="replace").strip()
-            if (int(fields[1]), int(fields[19])) != expected or identity(pid) != expected:
-                return None
-            return name, fields[0]
-        except (OSError, ValueError, IndexError):
             return None
 
     def descendants():
@@ -216,7 +264,12 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL, env=command_env)
+    child_env = os.environ.copy()
+    if argv == ["pnpm", "build"]:
+        # Source-owned build-info normally prefers the workflow SHA. Let it independently
+        # resolve git HEAD in the already-verified detached product checkout instead.
+        child_env.pop("GITHUB_SHA", None)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
@@ -237,19 +290,13 @@ def main():
             empty = reap()
             if stopping or stop.exists():
                 reason = "stop-requested"
-            else:
-                found = descendants()
-                if not empty or found:
-                    reason = "live-descendant"
-                    survivors = survivor_census(found, read_survivor_metadata)
+            elif not empty or descendants():
+                reason = "live-descendant"
         if reason is None:
             # Reap completed children, then establish zero actual owned
             # descendants. A forced kill is never normalized to child success.
-            empty = reap()
-            found = descendants()
-            if not empty or found:
+            if not reap() or descendants():
                 reason = "late-descendant"
-                survivors = survivor_census(found, read_survivor_metadata)
             else:
                 finish("child-exit", child.returncode if child.returncode >= 0 else 128 - child.returncode, True)
         if not drain():
@@ -258,11 +305,7 @@ def main():
     finally:
         # If a status write or another operation threw, ensure the private
         # process tree is still drained before propagating failure.
-        empty = reap()
-        found = descendants()
-        if not empty or found:
-            if survivors is None:
-                survivors = survivor_census(found, read_survivor_metadata)
+        if not reap() or descendants():
             if not drain():
                 finish("drain-unconfirmed", 125, False)
             finish("late-descendant", 124, True)
