@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
-import { build, type Plugin } from "vite";
+import { build, parseSync, type Plugin } from "vite";
 import { expect, test } from "vitest";
+import { editorCatalogKeyspace } from "../../../packages/editor/build/editor-catalog-keyspace.mjs";
 import { okAliases } from "../../../packages/editor/build/aliases.mjs";
 import { workbenchViteOptions } from "../../../scripts/workbench-vite-options.js";
 import { compareHostedCatalogRuntime } from "./fixtures/hosted-catalog-runtime.mjs";
@@ -80,3 +81,23 @@ test("the hosted real compiler links only the selected full dictionary while sta
   expect(official.selectedChinese - hosted.selectedChinese).toBeGreaterThan(4096);
   expect(official.selectedEnglish - hosted.selectedEnglish).toBeGreaterThan(4096);
 }, 30_000);
+
+test("ambiguous IDs, non-round-tripping numbers and other compiler exports are left intact", async () => {
+  const editorRoot = resolve(import.meta.dirname, "../../../packages/editor");
+  const { transform } = editorCatalogKeyspace(editorRoot);
+  if (!transform || typeof transform === "function") throw Error("expected a filtered catalog transform");
+  const context = { parse: (code: string) => parseSync("messages.js", code).program };
+  for (const path of ["en/messages.po", "zh-Hans/messages.po?lingui"]) {
+    const id = resolve(editorRoot, "src/vendor/open-knowledge/app/src/locales", path);
+    const compile = (json: string, suffix = "") =>
+      Reflect.apply(transform.handler, context, [
+        "export const messages=JSON.parse(" + JSON.stringify(json) + ");" + suffix,
+        id,
+      ]);
+    const valid = JSON.stringify({ a: ["abc"], b: [["n", "plural", { one: ["#"], other: ["# items"] }]] });
+    expect(await compile(valid)).toMatchObject({ code: expect.any(String) });
+    for (const json of ['{"two words":["message"]}', '{"fraction":[-0]}', "{}", "[]"])
+      expect(await compile(json), json).toBeUndefined();
+    expect(await compile(valid, "export const metadata=1;")).toBeUndefined();
+  }
+});
