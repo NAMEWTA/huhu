@@ -81,3 +81,7 @@ t1hp/report07 对最后一组要求返修。删除后原路径重现可能改写
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source/windows-e2-hot-cad96c923.json) 普通 75/75、受限 200/200。笔记、任务原入口各 30 成 0 败，p95 21.4 和 12.446 ms，仅任务达到 15 ms，受限读取不能代替检索。64 MiB 异步导入 9/9、无残余，取消单独通过。[外部 2000 项](../../2026-12-22-workbench-delivery-program/source/windows-e2-watch-cad96c923.json) 收齐且索引全量核对，最大心跳间隔 1324.456 ms。另一次[诊断](../../2026-12-22-workbench-delivery-program/source/windows-e2-diagnostics-cad96c923.json) 中 SearchCorpus.finish 的同步 COMMIT 耗时 18408.071 ms。单读读权限状态与物理路径核对不能用旧授权替代。仍须解决阻塞及受限检索预算。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[元数据与索引](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json) 输入反例在旧实现 3 败。新元数据供桌面与 Web，外部须先开放且无权读此视图，完整统计与含版本读取继续验证。旧测试把刚清空索引误判为健康，现分别验证锁忙待清理、清理完成仍待重建、重建后持久与查询恢复。内核复测 109/109。没有复用旧授权。热查和监听仍未达标。

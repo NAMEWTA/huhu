@@ -61,3 +61,7 @@ Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，
 ## 2026-12-24 18:46 UTC+8 · A13 / A04 共享原离场许可组合
 
 真实 Home 已批准干净退出，另一实际参与者等待用户时进入首页自定义并隐藏卡片，旧许可仍返回真，原 `keepalive-business.test.tsx` 新 vault/window 两例真红；用真实已接纳布局 session generation、待写/回执、生命周期的纯 current，使旧许可失效，不重放原保存/弃置，新真实修改保留直到显式保存。产品 `d51487d6f7643f602b5a89e7f1cf8aa4ee1c2bbd` 继承 A04 全局 gate。A13 四槽抛错/新历史真实测试与 A04 四 picker 的唯一 appended 冲突已保双方，独立积分树 `6c81583d31d20ae5e4d5c449a66f3b06c9e1da12` 原9套237/237（shell37、keepalive-business68 等），真实 build 与严格三包和全质量通过，主测试产品新 QA `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c` 同树，build-info exact 同 SHA。双亲/首败及剩余窗口/IME/非发行 native gate 见 [A04 原票证据](04-mail-richtext-oversized-and-outbox-recovery.md)。A13原订阅、4槽真终端、全W2及其它领域全局相邻状态仍需真实同源，非整票签收。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[双端实测](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 六态各 60 秒。两端草稿和活动终端通过。无工作、计划到期缺内存样本，等待授权有未确认请求。保持原采样和成功条件，另行复验。

@@ -45,3 +45,7 @@ Lead 复核首轮 Windows 的 `wave1-e2e/a08-ledger.out.log`，`tests/e2e/workfl
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [Windows 定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 的 record-deletion 57/57 和 derived-index 8/8 均通过。[隔离桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 的 ledger-ux10 与报表共 8/8，含第 4 秒跨页撤销、首页到期、并发更新拒删、取消切库、关窗结算、时区重排及独立 Web 下钻。测试源 cae23bc33，桌面与 Web 产品 dbb40d82c。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[回查与重连](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json) 的重同步反例先被旧面包屑拦住，修正真实路由后命中原输入。ac39ffdce 工作台 15/15。插件初轮 55/58，重连夹具用空输入查询元数据导致核权提前退出。按真实三元查询键取值后 58/58，保留原键与不并发断言。

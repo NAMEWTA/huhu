@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 19:44 实机百页、待授权轮询与保存失败
+
+整合线 9bec8ab27 已包含 184 个已登记头，启动保留的 99 个都在。另有 6 个有独立提交的分支和 MCP 轮询修复需合入，见[双亲台账](source/delivery-branches-20261226.tsv)。[单测](source/windows-unit-9bec8ab27.json)、[Windows 实机](source/windows-journeys-9bec8ab27.json)、[百页](source/windows-graph-viewport-9bec8ab27.json)、[长文](source/windows-e2-editor-9bec8ab27.json)和[双端交互与六态](source/windows-e13-9bec8ab27.json)已登记。下一步复验慢轮询、批注分包、目录故障计数与触控、文档写入时机和重复读取。保留索引、资产、凭据和性能缺口。main 与 origin/main 仍为 e39ebed98，无开发期推送、升版、标签或发行。
+
 ## 2026-12-26 19:04 三档冷启与万条图谱首败重测
 
 同一产品 cad96c923，Windows [实机](source/windows-journeys-cad96c923.json)、[性能](source/windows-e13-cad96c923.json)、[诊断](source/windows-e2-diagnostics-cad96c923.json) 已保全。184 个登记分支头中 178 在整合线，99 个启动保留头全在。下一步合并 UI09 邮件与触控、图谱百页、目录采样与恢复、资料库元数据五条父支，复验红测和实机。当前 main、origin/main 仍为 e39ebed98。交互首步、原生凭据、长文、检索、监听、首开、资源及 SFTP 预算均未关闭。没有推送、升版、打标签或发行。

@@ -36,3 +36,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [首次失败](../../2026-12-22-workbench-delivery-program/source/windows-display-failure-cad96c923.json) cad96c923 桌面，一万文件、200 条规则，初次五页成功。保存返回时有六次请求，第一条 net::ERR_ABORTED，另一条重复首查，第六条在断言时尚未结束。保留失败，未通过的后续末页注入、重试和重开须重跑。初步定位保存后的无路径结构通知和显示规则回填两次触发。原始回执与失效不得省略。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json) 两次各 3 败后，合入 46ab3919e 的三文件复测 46/46。[实机附件](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json) 证实设置回来只发五次，展开、保存、刷新、末页中断、再试、重启和清空均核对全序。原断言通过，但中断时真实列表 5200，aria-description 写 10000。已加强原断言并检查根目录失败、子树排队、父子混合刷新及撤权。未以原脚本通过签收。

@@ -1,0 +1,300 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "red27-observe",
+      "sha256": "13f6adb598b6f2dc6ca52859f199205aa3314a58695c30c5cd3542d338b3c782",
+      "file": "plugins/notes/test/resource-tree-events.test.tsx",
+      "commit": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "blob": "dc3032b17e24e2996edb3e7b793c1f51c2d43af6",
+      "testRef": "f04302c9df604cc972ae37b1368c456c09c91dc8",
+      "note": "旧产品只替换回归文件。隐藏期使在途失效、重新授权与重复首列的回归。",
+      "counts": {
+        "failed": 3,
+        "passed": 13
+      }
+    },
+    {
+      "label": "red27-observe2",
+      "sha256": "e9e89b2a4aa992db40373daee089ff56d4a55eb644b290b29f3ad619dcad3605",
+      "file": "plugins/notes/test/resource-tree-events.test.tsx",
+      "commit": "9c71c367210cb2adbfa716e9ae0ed1b12fba353b",
+      "blob": "c16cdb7c60f55e67730c47131c36c53d52a2c481",
+      "testRef": "65a06c3fb3601584ee2b5b31f19c382aacfc4f62",
+      "note": "在 cad96c923 工作区复现 9c71c3672 相关实现和 65a06c3fb 测试，四个文件临时替换。",
+      "counts": {
+        "failed": 3,
+        "passed": 16
+      }
+    },
+    {
+      "label": "red27-meta",
+      "sha256": "8cbd563b9d5ac532c12911a417acc3aaf36ef9a5370c5c4df7c5b80a29ab9897",
+      "file": "packages/kernel/test/kernel-exposure.test.ts",
+      "commit": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "blob": "7338996ac269c4cdaaace3ac10086d404973d1c5",
+      "testRef": "3ce9307420d78dd05538279fa71f6e116a63d973",
+      "note": "仅运行元数据和只读相关子集。",
+      "counts": {
+        "failed": 3,
+        "skipped": 106
+      }
+    },
+    {
+      "label": "red27-ledger",
+      "sha256": "3442fc52e256e778b08fed516658477a876b890e34c9d182a9da2521d6626a49",
+      "file": "packages/workbench-app/test/ledger-deletion-connection.test.tsx",
+      "commit": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "blob": "e61a1cd67ca7807834da08ca31cb0c17d71b7685",
+      "testRef": "3ce9307420d78dd05538279fa71f6e116a63d973",
+      "note": "旧路由面包屑先失败，未命中目标。",
+      "counts": {
+        "failed": 1,
+        "skipped": 14
+      }
+    },
+    {
+      "label": "red27-ledgerb",
+      "sha256": "d390eb97ac5d036c07556c75147316a92723e4f970e154537461706b16d692fb",
+      "file": "packages/workbench-app/test/ledger-deletion-connection.test.tsx",
+      "commit": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "blob": "5cc58df7a4415254ef3a9275b62c1058a682afb8",
+      "testRef": "466907e9703a848889a4e6f81573927e056f74f3",
+      "note": "修正路由后运行原重同步项，命中旧输入。",
+      "counts": {
+        "failed": 1,
+        "skipped": 14
+      }
+    },
+    {
+      "label": "affected27-0",
+      "sha256": "22402dddecd38117ffdc00a0b8b237a091e576f7aa105e31230a9ad08db0ed8e",
+      "file": "plugins/notes/test/resource-tree-events.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "c16cdb7c60f55e67730c47131c36c53d52a2c481",
+      "counts": {
+        "passed": 19
+      }
+    },
+    {
+      "label": "affected27-1",
+      "sha256": "9f28461abe248069cac387978d128105aedb750901e8debfc21081da7cef26b2",
+      "file": "plugins/notes/test/explorer-deps.test.ts",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "ef2f3278fffdadccaf672e997465ae69163ae38c",
+      "counts": {
+        "passed": 18
+      }
+    },
+    {
+      "label": "affected27-2",
+      "sha256": "c5e83c7c36c4128f493daffbb2a31a50df4dcbd449e625e90dabe7a535d9fd3d",
+      "file": "plugins/notes/test/explorer-pagination-identity.test.ts",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "e6e5717a77155b3c8098335c81a6492d4d64b94c",
+      "counts": {
+        "passed": 9
+      }
+    },
+    {
+      "label": "affected27-3",
+      "sha256": "0a5f96504f18b4803f40417f2ba0a05e294d5e96984749d870a00dc2c7378665",
+      "file": "packages/kernel/test/kernel-exposure.test.ts",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "7338996ac269c4cdaaace3ac10086d404973d1c5",
+      "counts": {
+        "failed": 1,
+        "passed": 108
+      }
+    },
+    {
+      "label": "affected27-4",
+      "sha256": "54de58176031db071c255ce1d9648d3a2312c1b60430f42262f6636c0914999e",
+      "file": "packages/workbench-app/test/ledger-deletion-connection.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "5cc58df7a4415254ef3a9275b62c1058a682afb8",
+      "counts": {
+        "passed": 15
+      }
+    },
+    {
+      "label": "affected27-5",
+      "sha256": "02832918c8ee94639d7431181524648ee8249f9f7a4ed308b28d3b2a9968ad7e",
+      "file": "packages/workbench-app/test/workbench-plugin-filter.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "c56040596b5bee3c4a6fe8fab5ce67edfbd480ac",
+      "counts": {
+        "failed": 1,
+        "passed": 8
+      }
+    },
+    {
+      "label": "affected27-6",
+      "sha256": "125a4ef9c080375c5304195b1b522b9fd3698fc8c35696e15d3805ab1cc1f875",
+      "file": "plugins/ledger/test/record-deletion.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "99cc8ec75aa2a87e571f320863c97aa2144c5692",
+      "counts": {
+        "failed": 3,
+        "passed": 55
+      }
+    },
+    {
+      "label": "affected27-7",
+      "sha256": "e2eb0d57956b0f9b57733dc8358af4320d7853ee430b1b4807bce6818794bede",
+      "file": "plugins/mail/test/pane-save.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "0fbbe4d0eea3a8ed131dec59e793f81791ce12da",
+      "counts": {
+        "passed": 29
+      }
+    },
+    {
+      "label": "affected27-8",
+      "sha256": "260016513bddd6a6811c814ef6f07f0ec170a1e6ac75baa2143f25aacc501e66",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "83b44abbbcd12e733b2765b8b80e2acb2153cbdc",
+      "counts": {
+        "passed": 95
+      }
+    },
+    {
+      "label": "affected27-9",
+      "sha256": "ca2bc22174709eacaae1eb271e04e1868adb9eb70919d15b031f370545026dd5",
+      "file": "plugins/mcp/test/public-catalog-policy-boundary.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "355e38622c36edace1fa5cd65b931f627867a8e9",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "affected27-10",
+      "sha256": "cc31050a1449404b980792384fe5fd264243c5cc45b19c89f4ef02f80f208285",
+      "file": "packages/workbench/test/appearance-density.test.tsx",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "blob": "7846898bd3ad131f780d33af7cbd3b41b256614a",
+      "counts": {
+        "passed": 24
+      }
+    },
+    {
+      "label": "fix27files-0",
+      "sha256": "a4cc06a162b2820be883de1fcd6887e44067193773ea842934f2a54f32956b8d",
+      "file": "packages/workbench-app/test/workbench-plugin-filter.test.tsx",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "blob": "3b90f2aacb44a7236b69d430521a9f279b233ff7",
+      "note": "ac39ffdce 加 9bec8ab27 五文件差异，提交前复验。",
+      "counts": {
+        "passed": 9
+      }
+    },
+    {
+      "label": "fix27files-1",
+      "sha256": "dd893e6de5061c8a48ca04c6caaf9a426c74274a00d0a347ef8b9b205cbb5631",
+      "file": "plugins/ledger/test/record-deletion.test.tsx",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "blob": "57110a7edf0820b2897bb7132eca3833b185fde3",
+      "note": "ac39ffdce 加 9bec8ab27 五文件差异，提交前复验。",
+      "counts": {
+        "passed": 58
+      }
+    },
+    {
+      "label": "fix27files-2",
+      "sha256": "850500cb1eead6a3d69e23057bd5febab3d354f8f20141bead2ec6287d405c9b",
+      "file": "packages/kernel/test/kernel-exposure.test.ts",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "blob": "9775eadeca2da0f623e4f7a2240a14afe2a3779a",
+      "note": "ac39ffdce 加 9bec8ab27 五文件差异，提交前复验。",
+      "counts": {
+        "passed": 109
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "w27-types-root",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "类型检查成功。"
+    },
+    {
+      "label": "w27-types-workbench",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench/tsconfig.json",
+      "status": "passed",
+      "summary": "类型检查成功。"
+    },
+    {
+      "label": "w27-types-workbench-app",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/workbench-app/tsconfig.json",
+      "status": "passed",
+      "summary": "类型检查成功。"
+    },
+    {
+      "label": "w27-types-kernel",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/kernel/tsconfig.json",
+      "status": "passed",
+      "summary": "类型检查成功。"
+    },
+    {
+      "label": "w27-f",
+      "sha256": "fb85f107b6a10fb29771827147b3355e3bbd6dc776fef0fa53ff78679666f88f",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check <cad96c923..ac39ffdce changed TS/JS files>",
+      "status": "failed",
+      "summary": "52 个文件中的 workbench-motion.test.tsx 和 display-rule-scale-cost.spec.ts 需要格式化。"
+    },
+    {
+      "label": "w27-l",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "ac39ffdce78654d39d67060f095166d8c85b70d2",
+      "command": "node node_modules/oxlint/bin/oxlint <cad96c923..ac39ffdce changed TS/JS files>",
+      "status": "passed",
+      "summary": "52 个文件。"
+    },
+    {
+      "label": "w27b-f",
+      "sha256": "2cb955c5b616498c43f8d335f39730e04821d4d30503a63c70b99c9dc94a8ec6",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check <cad96c923..ac39ffdce changed TS/JS files>",
+      "status": "passed",
+      "summary": "52 个文件。"
+    },
+    {
+      "label": "w27b-l",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "command": "node node_modules/oxlint/bin/oxlint <cad96c923..ac39ffdce changed TS/JS files>",
+      "status": "passed",
+      "summary": "52 个文件。"
+    },
+    {
+      "label": "desk-14",
+      "sha256": "4dd300aa244a772c91c2d8ccc969f7a4ebfe4015a003a8672a06ff4cb3a9b8b4",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "passed",
+      "summary": "桌面构建及编辑器冲突检查成功。"
+    },
+    {
+      "label": "web-14",
+      "sha256": "8e48ed4668ded15d920f1689baac122f0f98303be7421e4e73bc1e93af295f93",
+      "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "status": "passed",
+      "summary": "Web 构建成功。"
+    }
+  ]
+}

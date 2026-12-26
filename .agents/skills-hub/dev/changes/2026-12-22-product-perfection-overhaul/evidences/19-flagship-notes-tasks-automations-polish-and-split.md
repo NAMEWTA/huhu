@@ -53,3 +53,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [Web 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-cad96c923.json) 90 秒等正文请求超时，20 键均未执行，无保存。旧 89 秒观察亦超时。[分派器分段](../../2026-12-22-workbench-delivery-program/source/windows-e2-diagnostics-cad96c923.json) 10,000 项列表含目标。vault.info 两次各 26.6 和 24.3 秒，notes.list 20.1 秒，vault.indexSnapshot 29.4 秒，时段有重叠。下一步复核工作台名称和可写性查询不触发无关统计，外部默认契约与实际统计入口保持。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-9bec8ab27.json) 的 L3 Web 正文在 58127 ms 打开。20 次原始按键收到输入，notes.save 仅发一次，35758 ms 后传输失败，没有保存回读，20 键均不计有效样本。全阶段 15 成功、21 失败、1 跳过。重复订阅 notes.list 和 vault.indexSnapshot 的响应记录已保留，不能断言它们是保存失败的唯一原因。

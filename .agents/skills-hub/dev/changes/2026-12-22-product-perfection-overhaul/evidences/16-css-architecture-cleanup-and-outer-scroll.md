@@ -35,3 +35,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [Windows 复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-cad96c923.json) 6 个文件 35 项通过，样式类与归属通过，重复 0。cad96c923 双宿主构建成功，桌面编辑器样式冲突 0，含 1920 和断点的真实层叠检查通过。[触控与按需入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cad96c923.json) 限于实际运行场景，完整 UI09 另验。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json) 320 和 390 像素触控通过。Web、Electron 1280 初轮都在任务导航分隔条失败。起点 220，向左 28 得到下限 200，旧断言 192。待从真实默认值向右增加空间后再回拖复测，保留方向、命中、相邻和回读断言。

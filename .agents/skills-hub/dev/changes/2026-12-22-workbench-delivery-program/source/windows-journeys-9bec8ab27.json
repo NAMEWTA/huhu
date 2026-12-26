@@ -1,0 +1,215 @@
+{
+  "commit": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+  "build": "9bec8ab2710221cf89de97c9a20d3e846d191b39",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w27-tree",
+      "stats": {
+        "startTime": "2026-12-26T11:14:50.396Z",
+        "duration": 130340.929,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "8a41dcdd1792f849035e38f10c82823f289972be4f266c54c74d5c908744119e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/display-rule-scale.spec.ts",
+          "specBlob": "9cc25678b396a238d4b2c8c49b64662797d15b72",
+          "line": 49,
+          "name": "B07 一万真实文件与 200 行规则，跨五页核对展开、刷新、重开和清空后的树路径与计数",
+          "result": "passed",
+          "ms": 128658,
+          "attempt": 1,
+          "trees": {
+            "opened": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 1035,
+              "windows": 445,
+              "peakRows": 41,
+              "maxRows": 52,
+              "matchedPaths": 10000
+            },
+            "saved": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 1290,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "refreshed": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 491,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "interrupted": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "windows": 249,
+              "peakRows": 38,
+              "maxRows": 49,
+              "matchedPaths": 5200,
+              "reportedFiles": 10000
+            },
+            "retried": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 487,
+              "windows": 459,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 10000
+            },
+            "restarted": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 545,
+              "windows": 239,
+              "peakRows": 40,
+              "maxRows": 51,
+              "matchedPaths": 5200
+            },
+            "restored": {
+              "sizes": [
+                2000,
+                2000,
+                2000,
+                2000,
+                2000
+              ],
+              "countObservedMs": 695,
+              "windows": 445,
+              "peakRows": 41,
+              "maxRows": 52,
+              "matchedPaths": 10000
+            }
+          },
+          "qualification": "原脚本通过，附件揭示未被原断言覆盖的末页失败计数不一致。保存后只列五次，失败时已核对的 5200 项与 10000 计数不一致，须修复复验。"
+        }
+      ]
+    },
+    {
+      "label": "w27-graph",
+      "stats": {
+        "startTime": "2026-12-26T11:17:02.779Z",
+        "duration": 101796.228,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "0aab81f3572f87a4f139060c5c46a08f2bf61e55c7c842790b709894ca385e28",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 86,
+          "name": "B01 真实项目图 1001 条跨页父边、大字号缩放命中和窄屏焦点回退",
+          "result": "passed",
+          "ms": 16110,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-viewport.spec.ts",
+          "specBlob": "7255c207c4ac918bc0949cfa9e146badbc9464ee",
+          "line": 88,
+          "name": "B01 真实项目图 10000 条逐页原始拓扑、深页命中及窄屏回返",
+          "result": "passed",
+          "ms": 84544,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w27-touch",
+      "stats": {
+        "startTime": "2026-12-26T11:19:29.442Z",
+        "duration": 86114.283,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "aa157885f4c1e91b3e9c00571c522b998b039a9cee0bc1d13a4114f5887135b2",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/ui09-touch-targets.spec.ts",
+          "specBlob": "3582d483737e58bc7faf37158124517303c43dde",
+          "line": 621,
+          "name": "UI09 H5 320px 粗指针边缘命中、相邻操作与键盘焦点",
+          "result": "passed",
+          "ms": 21333,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-touch-targets.spec.ts",
+          "specBlob": "3582d483737e58bc7faf37158124517303c43dde",
+          "line": 621,
+          "name": "UI09 H5 390px 粗指针边缘命中、相邻操作与键盘焦点",
+          "result": "passed",
+          "ms": 16837,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-touch-targets.spec.ts",
+          "specBlob": "3582d483737e58bc7faf37158124517303c43dde",
+          "line": 621,
+          "name": "UI09 Web 1280px 粗指针边缘命中、相邻操作与键盘焦点",
+          "result": "failed",
+          "ms": 24286,
+          "attempt": 1,
+          "failure": "导航栏起点 220px，触摸左移 28px。预期 192px，实际受 200px 最小宽度约束。"
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-touch-targets.spec.ts",
+          "specBlob": "3582d483737e58bc7faf37158124517303c43dde",
+          "line": 621,
+          "name": "UI09 Electron 1280px 粗指针边缘命中、相邻操作与键盘焦点",
+          "result": "failed",
+          "ms": 14905,
+          "attempt": 1,
+          "failure": "导航栏起点 220px，触摸左移 28px。预期 192px，实际受 200px 最小宽度约束。"
+        }
+      ]
+    }
+  ]
+}

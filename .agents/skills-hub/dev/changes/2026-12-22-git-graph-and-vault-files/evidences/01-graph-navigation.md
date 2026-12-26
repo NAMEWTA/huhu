@@ -43,3 +43,7 @@
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [真实桌面 1001 项](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-cad96c923.json) 11 次分页按 Git 核对全部原始 OID 和父序，20 次位置核验，最多 24 行。18px 字号、125% 缩放、三父边、跳至最后一条、390px 搜索和键盘回焦通过。[成本取证与首败](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-cad96c923.json) 1001 项完整，10000 项第 23 个热样本后恢复全部分支时等待 100 项超过 5 秒。[原时限复验](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-retry-cad96c923.json) 10000 项完整。各冷 1、预热 1、热 30，进入和续页热 p95 两档分别 1268.5/669.915 ms、1441.1/753.711 ms，挂载峰值均 25。各轮引用、索引和目标文件前后相同。成本取证只覆盖前两页。100 页深度另验。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[百页原件](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-9bec8ab27.json)与[实际用例](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json)。真实 1001 条 11 页、10000 条 100 页，按 Git 校验拓扑及逐页请求，37 和 216 个位置全部命中，最多挂载 24 行，中心偏差最大 0.015625 px。首败与热测在 cad96c923 另列。

@@ -323,3 +323,7 @@ t1hq/report01 核对 D6，同一 CDP 时钟的父发起 3558.529 ms、子完成 
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 Windows 同编译 cad96c923，用 [E1/E3 原采样](../../2026-12-22-workbench-delivery-program/source/windows-e13-cad96c923.json) 与 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-e13-81ed9dc1d.json) 分档。恢复首页 L1/L2/L3 就绪单次 10109.5、19612.5、18345.6 ms，三档均未达预算。L2、L3 首次分别在最后的 RSS 汇总失败，保留原读数并在相同条件单跑恢复成功。独立进程、空白首开、可检索、热重连、保存回读、后台同步见 phases。单轮不计 p95。另见 [L3 单读和大包](../../2026-12-22-workbench-delivery-program/source/windows-e2-hot-cad96c923.json)、[长文未发出正文请求](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-cad96c923.json)及[监听](../../2026-12-22-workbench-delivery-program/source/windows-e2-watch-cad96c923.json)。 两宿交互都在第一项 rail-expand 超时，未取得 INP。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[交互与六态](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 适配浮动导航真实展开与动画轨道，原时限未变。Windows 桌面、Web 各 1 轮 16 步成功，均有 23 次可信输入，单轮 INP 分别 80 和 40 ms，不计多轮 p95。两宿空闲与到期计划各缺一次内存采样。授权等待状态请求另有失败。见[长文保存失败](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-9bec8ab27.json)。

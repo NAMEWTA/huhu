@@ -42,3 +42,7 @@
 
 Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
 - `tests/e2e/workflows/mcp-aggregation.spec.ts` 4/4。关闭发布和短检回收、停插件与切库无旧连接，P2 聚合和即时撤权，P3 来源页与真实资源，A09 三页签键盘导航、脱敏与配置变更重授。未替代真实外部 OAuth 环境。
+
+## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
+
+[六态](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 的 OAuth 等待 60 秒内两端都保留相同尝试，未交换、未刷新、未调用，最后确认取消。桌面 54 次状态成功、6 次未收回执，Web 53 次请求成功、10 次状态请求失败。失败均在 mcp.oauth.status。待核对定时重查对上次在途请求的影响。另需恢复隔离凭据服务。
