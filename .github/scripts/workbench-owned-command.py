@@ -1,5 +1,6 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import re
 import hashlib
 import json
 import os
@@ -40,28 +41,59 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-def command_spec(stage, scope, product, qa, report_root, store):
-    """Exact command/owner table; no dynamic caller argv, shell or arbitrary file."""
-    new, old = scope["newProduct"], scope["oldProduct"]
-    commands = {
-        "create-product": (None, ["git","worktree","add","--detach",product,new]),
-        "pnpm-version": (new, ["pnpm","--version"]),
-        "pnpm-store": (new, ["pnpm","store","path",store]),
-        "frozen-install": (new, ["pnpm","install","--frozen-lockfile",store]),
-        "vendor-types": (new, ["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-        "switch-old": (new, ["git","checkout","--detach",old]),
-        "switch-new": (old, ["git","checkout","--detach",new]),
-    }
-    for name, rev, mode in (("new-plain",new,"plain"),("new-graph",new,"graph"),("old-graph",old,"graph"),("new-extended",new,"extended")):
-        commands[name]=(rev,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,mode,str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/(name+".json"))])
-    return commands.get(stage)
-
+REF='refs/heads/qa/workbench-delivery-a23-workspace-tail-583-20261226'
+PRODUCT='d2634ce68af82dfa3ba9e640b6660fa18bc3e333'
+SCOPE='447356800cd2ecf3175c9d2590bd7652fe465adf755cdfa1d6e1ac51483ac951'
+def command_allowed(argv,env,cwd):
+    try:
+        if (env["GITHUB_ACTIONS"],env["GITHUB_EVENT_NAME"],env["GITHUB_REF"],env["RUNNER_ENVIRONMENT"],env["RUNNER_OS"],env["RUNNER_ARCH"],env["HUHU_ADMISSION_RUNNER_LABEL"])!=("true","push",REF,"github-hosted","Linux","X64","ubuntu-22.04") or env["GITHUB_REPOSITORY"].lower()!="namewta/huhu" or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ID"]) or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ATTEMPT"]):return False
+        qa=Path(env["GITHUB_WORKSPACE"]).resolve();root=Path(env["RUNNER_TEMP"]).resolve()/("w6-"+env["GITHUB_RUN_ID"]+"-"+env["GITHUB_RUN_ATTEMPT"])
+        product=root/"product";scratch=root/"s";store=root/"pnpm-store";public=root/"public"
+        if not all(p.is_dir() and p.resolve()==p and not p.is_symlink() for p in (qa,root,scratch,store,public,root/"home")):return False
+        if any(Path(env[k])!=p for k,p in (("HUHU_QA_REPORT_DIR",root),("HUHU_QA_PRODUCT_DIR",product),("HUHU_QA_SCRATCH_DIR",scratch),("HUHU_QA_PUBLIC_DIR",public),("npm_config_store_dir",store),("TMPDIR",scratch),("TMP",scratch),("TEMP",scratch))) or "ELECTRON_RENDERER_URL" in env:return False
+        p=qa/".github/scripts/workbench-workspace-scope.json"
+        if not p.is_file() or p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!=SCOPE:return False
+        scope=json.loads(p.read_bytes());b=PRODUCT
+        if scope["status"]!="BOUND-DIAGNOSTIC-STATIC" or scope["productSource"]!=b:return False
+        script=qa/scope["runnerFile"]["file"]
+        if not script.is_file() or script.is_symlink() or script.resolve()!=script or hashlib.sha256(script.read_bytes()).hexdigest()!=scope["runnerFile"]["sha256"]:return False
+        plan={q["name"]:("","",qa,q["args"]) for q in scope["phases"]}
+        plan.update({
+          "reporter-controls":("","",qa,["node",str(script),"--controls"]),
+          "create-product":("",b,qa,["git","worktree","add","--detach",str(product),b]),
+          "pnpm-version":(b,b,product,["pnpm","--version"]),
+          "pnpm-store":(b,b,product,["pnpm","store","path","--store-dir="+str(store)]),
+          "frozen-install":(b,b,product,["pnpm","install","--frozen-lockfile","--store-dir="+str(store)]),
+          "vendor-types":(b,b,product,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
+          "workspace-tail":(b,b,product,["node",str(script),"--diagnose"])})
+        name=env["HUHU_QA_STAGE"];before,after,expected,args=plan[name]
+        if (env["HUHU_QA_STAGE_BEFORE"],env["HUHU_QA_STAGE_AFTER"],Path(cwd),argv)!=(before,after,expected,args):return False
+        if (not before and (product.exists() or product.is_symlink())) or (before and (not product.is_dir() or product.is_symlink() or product.resolve()!=product)):return False
+        if before:
+            for f,v in scope["fixedInputs"].items():
+                p=product/f
+                if not p.is_file() or p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!=v["sha256"]:return False
+        stop=root/(name+".stop");supervisor=root/(name+"-supervisor.json")
+        if Path(env["HUHU_QA_STOP_FILE"])!=stop or Path(env["HUHU_QA_SUPERVISOR_FILE"])!=supervisor or any(p.exists() or p.is_symlink() for p in (stop,supervisor)):return False
+        if name=="reporter-controls" and any(p.exists() or p.is_symlink() for p in (root/"reporter-control.json",public/"reporter-controls.json")):return False
+        if name in ("create-product","pnpm-version","pnpm-store","frozen-install","vendor-types","workspace-tail"):
+            marker=root/"reporter-control.json"
+            if not marker.is_file() or marker.is_symlink() or marker.resolve()!=marker:return False
+            proof=json.loads(marker.read_bytes())
+            if proof["source"]!=b or proof["pnpm"]!="12.10.1" or proof["selected"] not in ("ndjson","append-only") or proof["pureControls"]!=scope["expectedPureControls"] or len([p for p in proof["attempts"] if p["qualified"] and p["mode"]==proof["selected"]])!=1:return False
+            if name=="workspace-tail" and any(p.exists() or p.is_symlink() for p in (root/"workspace-tail.raw",root/"workspace-tail.other",public/"workspace-tail-attribution.json")):return False
+        return True
+    except (KeyError,OSError,ValueError,TypeError,RuntimeError):return False
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-root-cause-graph-r3-20261226", "github-hosted"
+        "push", REF, "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
+    argv=sys.argv[1:]
+    if not command_allowed(argv,os.environ,Path.cwd()):
+        print("exact owned stage rejected",file=sys.stderr,flush=True)
+        raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
     supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
@@ -208,70 +240,7 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
-    argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
-    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
-        finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "e1669ad67b6ede3ba4a6f233f7a2e97272b63ff44f02b2b0d7efdd53715d4903":
-        finish("setup-failed", 125, True)
-    scope = json.loads(scope_path.read_text())
-    revision=scope.get("productSource")
-    if "ELECTRON_RENDERER_URL" in os.environ:
-        finish("setup-failed",125,True)
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualificationOnly") is not True or scope.get("qaRef") != os.environ.get("GITHUB_REF") or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
-        finish("setup-failed",125,True)
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "ac23-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
-    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
-        finish("setup-failed",125,True)
-    if (os.environ.get("npm_config_store_dir") != str(exact_root / "pnpm-store") or
-        os.environ.get("NODE_OPTIONS") != scope["nodeOptions"] or
-        (exact_root / "pnpm-store").resolve() != exact_root / "pnpm-store"):
-        finish("setup-failed",125,True)
-    scratch = exact_root / "s"
-    if (scratch.resolve() != scratch or scratch.is_symlink() or not scratch.is_dir() or
-        any(os.environ.get(name) != str(scratch) for name in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
-        finish("setup-failed",125,True)
-    def unused(p):
-        return not p.exists() and not p.is_symlink()
-    try:
-        if stop != report_root / (supervisor_receipt.name.removesuffix("-supervisor.json") + ".stop") or not unused(stop):
-            finish("setup-failed", 125, True)
-        def git(cwd, *args):
-            return subprocess.check_output(["git", *args], cwd=cwd, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15).decode().strip()
-        qa_head=git(qa,"rev-parse","HEAD")
-        if qa_head != os.environ.get("GITHUB_SHA") or git(qa,"show","-s","--format=%P",qa_head)!=revision or git(qa,"show","-s","--format=%T",revision)!=scope["productTree"] or git(qa,"status","--porcelain","--untracked-files=normal"):
-            finish("setup-failed",125,True)
-        old=scope["oldProduct"]
-        if git(qa,"show","-s","--format=%T",old)!=scope["sources"][old]["tree"]:
-            finish("setup-failed",125,True)
-        diagnostic=qa/".github/scripts/workbench-a23-cause-graph.mjs"
-        if diagnostic.resolve()!=diagnostic or diagnostic.is_symlink() or hashlib.sha256(diagnostic.read_bytes()).hexdigest()!=scope["diagnosticSHA256"]:
-            finish("setup-failed",125,True)
-        records=git(qa,"worktree","list","--porcelain").split("\n\n")
-        stage=supervisor_receipt.name.removesuffix("-supervisor.json")
-        spec=command_spec(stage, scope, product, qa, report_root, store)
-        if spec is None or argv!=spec[1]:
-            finish("setup-failed",125,True)
-        expected=spec[0]
-        if expected is None:
-            if Path.cwd()!=qa or not unused(Path(product)) or len(records)!=1:
-                finish("setup-failed",125,True)
-        else:
-            if Path.cwd()!=Path(product) or Path(product).resolve()!=Path(product) or len(records)!=2 or git(product,"rev-parse","HEAD")!=expected or git(product,"show","-s","--format=%T","HEAD")!=scope["sources"][expected]["tree"] or git(product,"status","--porcelain","--untracked-files=normal") or git(product,"rev-parse","--path-format=absolute","--git-common-dir")!=git(qa,"rev-parse","--path-format=absolute","--git-common-dir"):
-                finish("setup-failed",125,True)
-            if not any(record.split("\n")[:2]==["worktree "+product,"HEAD "+expected] and "detached" in record.split("\n") for record in records):
-                finish("setup-failed",125,True)
-        if not unused(supervisor_receipt) or supervisor_receipt.parent!=report_root or supervisor_receipt.name!=stage+"-supervisor.json":
-            finish("setup-failed",125,True)
-    except (OSError, subprocess.SubprocessError, KeyError, ValueError):
-        finish("setup-failed",125,True)
+    # Exact command admission is completed before ownership setup.
     child_env = os.environ.copy()
     child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
