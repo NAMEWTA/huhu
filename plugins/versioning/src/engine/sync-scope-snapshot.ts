@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import { z } from "zod";
@@ -12,6 +11,7 @@ import {
 } from "../shared/sync-scope.js";
 import { scrubEnvironment } from "./git-environment.js";
 import { GitRunner } from "./git.js";
+import { createScopeDirectory } from "./sync-scope-cleanup.js";
 import { readScopeBlob, readScopeMembers, scopeObjects } from "./sync-scope-objects.js";
 import { ledgerKind, portableDeclaration } from "./sync-scope-paths.js";
 import type { SyncScopeSources } from "./sync-scope-preview.js";
@@ -198,9 +198,12 @@ export async function validateScopeSnapshot(
 export async function withPrivateScopeRepository<T>(
   signal: AbortSignal,
   operation: (git: GitRunner) => Promise<T>,
+  afterDelay?: () => void | Promise<void>,
 ): Promise<T> {
   signal.throwIfAborted();
-  const root = mkdtempSync(path.join(os.tmpdir(), "huhu-explicit-scope-")); // 0700; never the Vault worktree
+  const { root, cleanup } = createScopeDirectory();
+  let result: T;
+  let delayed: boolean;
   try {
     const emptyConfig = path.join(root, "empty-config");
     writeFileSync(emptyConfig, "", { flag: "wx", mode: 0o600 });
@@ -215,10 +218,16 @@ export async function withPrivateScopeRepository<T>(
       },
     });
     await git.run(["init", "--quiet", "--bare", "--template="], { signal });
-    return await operation(git);
+    result = await operation(git);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    delayed = await cleanup();
   }
+  signal.throwIfAborted();
+  if (delayed && afterDelay) {
+    await afterDelay();
+    signal.throwIfAborted();
+  }
+  return result;
 }
 
 /** A real single-parent Git commit with exactly the approved tree; its parent
@@ -344,34 +353,38 @@ export async function sendScopeSnapshot(
   checkCurrent: () => void | Promise<void>,
   persistCandidate: (commit: string) => void | Promise<void>,
 ): Promise<ScopeSnapshotSendReceipt> {
-  return withPrivateScopeRepository(signal, async (git) => {
-    await checkCurrent();
-    if ((await readScopeTip(git, invoke, remote, ref, signal)) !== expected)
-      throw errors.versionConflict("远端资料快照已变化");
-    if (expected) {
-      await invoke(git, scopeFetchArgs(remote, ref), signal);
-      const fetched = await git.run(["cat-file", "-t", oid.parse(expected)], { signal });
-      if (fetched.stdout.trim() !== "commit") throw invalid();
-    }
-    const commit = await buildScopeSnapshotCommit(git, material, expected, ref, signal);
-    if ((await readScopeTip(git, invoke, remote, ref, signal)) !== expected)
-      throw errors.versionConflict("远端资料快照已变化");
-    await checkCurrent();
-    signal.throwIfAborted();
-    await persistCandidate(commit);
-    await checkCurrent();
-    signal.throwIfAborted();
-    try {
-      await invoke(git, scopePushArgs(remote, ref, expected, commit), signal);
-      if ((await readScopeTip(git, invoke, remote, ref, signal)) !== commit)
-        throw new Error("scope tip did not confirm candidate");
+  return withPrivateScopeRepository(
+    signal,
+    async (git) => {
       await checkCurrent();
-      return { ref, old: expected, commit, confirmed: true };
-    } catch {
-      throw new HuhuError("INTERNAL", "显式资料快照发送结果尚未确认，请回查原确认，不能再次发送", {
-        retryable: false,
-        details: { outcome: "unknown", ref, commit },
-      });
-    }
-  });
+      if ((await readScopeTip(git, invoke, remote, ref, signal)) !== expected)
+        throw errors.versionConflict("远端资料快照已变化");
+      if (expected) {
+        await invoke(git, scopeFetchArgs(remote, ref), signal);
+        const fetched = await git.run(["cat-file", "-t", oid.parse(expected)], { signal });
+        if (fetched.stdout.trim() !== "commit") throw invalid();
+      }
+      const commit = await buildScopeSnapshotCommit(git, material, expected, ref, signal);
+      if ((await readScopeTip(git, invoke, remote, ref, signal)) !== expected)
+        throw errors.versionConflict("远端资料快照已变化");
+      await checkCurrent();
+      signal.throwIfAborted();
+      await persistCandidate(commit);
+      await checkCurrent();
+      signal.throwIfAborted();
+      try {
+        await invoke(git, scopePushArgs(remote, ref, expected, commit), signal);
+        if ((await readScopeTip(git, invoke, remote, ref, signal)) !== commit)
+          throw new Error("scope tip did not confirm candidate");
+        await checkCurrent();
+        return { ref, old: expected, commit, confirmed: true };
+      } catch {
+        throw new HuhuError("INTERNAL", "显式资料快照发送结果尚未确认，请回查原确认，不能再次发送", {
+          retryable: false,
+          details: { outcome: "unknown", ref, commit },
+        });
+      }
+    },
+    checkCurrent,
+  );
 }

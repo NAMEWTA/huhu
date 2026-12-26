@@ -29,26 +29,30 @@ export async function receiveScopeSnapshot(
   checkCurrent: () => void | Promise<void>,
   keep: (entry: Entry) => boolean,
 ) {
-  return withPrivateScopeRepository(signal, async (git) => {
-    await checkCurrent();
-    const tip = await readScopeTip(git, invoke, remote, ref, signal);
-    if (!tip) throw errors.notFound("此远端尚无专用资料快照");
-    if (previous !== undefined && tip !== previous) throw errors.versionConflict("远端资料快照已变化，请重新读取");
-    await invoke(
-      git,
-      ["fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", remote, ref],
-      signal,
-    );
-    const files = new Map<string, Uint8Array>();
-    const manifest = await validateScopeSnapshot(git, tip, ref, signal, (entry, bytes) => {
-      if (keep(entry)) files.set(entry.path, Buffer.from(bytes));
-    });
-    if ((await readScopeTip(git, invoke, remote, ref, signal)) !== tip)
-      throw errors.versionConflict("远端资料快照已变化，请重新读取");
-    await checkCurrent();
-    signal.throwIfAborted();
-    return { tip, manifest, files };
-  });
+  return withPrivateScopeRepository(
+    signal,
+    async (git) => {
+      await checkCurrent();
+      const tip = await readScopeTip(git, invoke, remote, ref, signal);
+      if (!tip) throw errors.notFound("此远端尚无专用资料快照");
+      if (previous !== undefined && tip !== previous) throw errors.versionConflict("远端资料快照已变化，请重新读取");
+      await invoke(
+        git,
+        ["fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", remote, ref],
+        signal,
+      );
+      const files = new Map<string, Uint8Array>();
+      const manifest = await validateScopeSnapshot(git, tip, ref, signal, (entry, bytes) => {
+        if (keep(entry)) files.set(entry.path, Buffer.from(bytes));
+      });
+      if ((await readScopeTip(git, invoke, remote, ref, signal)) !== tip)
+        throw errors.versionConflict("远端资料快照已变化，请重新读取");
+      await checkCurrent();
+      signal.throwIfAborted();
+      return { tip, manifest, files };
+    },
+    checkCurrent,
+  );
 }
 
 export function receiveSummary(

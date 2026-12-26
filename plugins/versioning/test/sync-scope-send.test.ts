@@ -272,42 +272,48 @@ test("普通取消、暂存区更新与权限撤回均使旧确认不能发送�
   f.sync.dispose();
 });
 
-test.each(["短暂占用", "持续拒绝"] as const)("专用快照发送后清理%s，只写一次并按同一候选回读", async (fault) => {
-  const f = fixture();
-  const before = f.fingerprint();
-  const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
-  const runner = vi.spyOn(GitRunner.prototype, "run");
-  let attempts = 0;
-  let directory = "";
-  removal.fault = (file) => {
-    directory ||= file;
-    if (file !== directory) throw new Error("不应创建另一个发送仓库");
-    if (++attempts === 1 || fault === "持续拒绝")
-      throw Object.assign(new Error("fixture: private Git directory in use"), { code: "EPERM" });
-  };
-  try {
-    const receipt = await f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner);
-    removal.fault = undefined;
-    expect(receipt).toMatchObject({
-      id: confirmation.id,
-      ref: confirmation.ref,
-      phase: fault === "短暂占用" ? "confirmed" : "unknown",
-    });
-    expect(attempts).toBeGreaterThan(1);
-    expect(existsSync(directory)).toBe(fault === "持续拒绝");
-    expect(f.git(f.peer, "rev-parse", confirmation.ref)).toBe(receipt.candidate);
-    expect(f.sync.scopeReceipt(owner)).toEqual(receipt);
-    await expect(f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner)).rejects.toThrow();
-    expect(await f.sync.readBackScopeSend(undefined, permit, owner)).toEqual({ ...receipt, phase: "confirmed" });
-    expect(runner.mock.calls.filter(([args]) => args.includes("push"))).toHaveLength(1);
-    expect(f.captured()).toBe(1);
-    expect(f.fingerprint()).toEqual(before);
-  } finally {
-    runner.mockRestore();
-    if (directory && existsSync(directory)) dirs.push(directory);
-    f.sync.dispose();
-  }
-});
+test.each(["短暂占用", "持续拒绝", "退避时失权"] as const)(
+  "专用快照发送后清理%s，只写一次并按同一候选回读",
+  async (fault) => {
+    const f = fixture();
+    const before = f.fingerprint();
+    const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+    const runner = vi.spyOn(GitRunner.prototype, "run");
+    let attempts = 0;
+    let directory = "";
+    const check = () => {
+      if (attempts && fault === "退避时失权") throw new Error("fixture scope revoked");
+    };
+    removal.fault = (file) => {
+      directory ||= file;
+      if (file !== directory) throw new Error("不应创建另一个发送仓库");
+      if (++attempts === 1 || fault === "持续拒绝")
+        throw Object.assign(new Error("fixture: private Git directory in use"), { code: "EPERM" });
+    };
+    try {
+      const receipt = await f.sync.sendApprovedScope(confirmation.id, undefined, check, owner);
+      removal.fault = undefined;
+      expect(receipt).toMatchObject({
+        id: confirmation.id,
+        ref: confirmation.ref,
+        phase: fault === "短暂占用" ? "confirmed" : "unknown",
+      });
+      expect(attempts).toBeGreaterThan(1);
+      expect(existsSync(directory)).toBe(fault === "持续拒绝");
+      expect(f.git(f.peer, "rev-parse", confirmation.ref)).toBe(receipt.candidate);
+      expect(f.sync.scopeReceipt(owner)).toEqual(receipt);
+      await expect(f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner)).rejects.toThrow();
+      expect(await f.sync.readBackScopeSend(undefined, permit, owner)).toEqual({ ...receipt, phase: "confirmed" });
+      expect(runner.mock.calls.filter(([args]) => args.includes("push"))).toHaveLength(1);
+      expect(f.captured()).toBe(1);
+      expect(f.fingerprint()).toEqual(before);
+    } finally {
+      runner.mockRestore();
+      if (directory && existsSync(directory)) dirs.push(directory);
+      f.sync.dispose();
+    }
+  },
+);
 
 test.each(["清理前", "清理退避中"])("专用快照%s替换临时根，清理不删除替身", async (when) => {
   let replacement = "";
