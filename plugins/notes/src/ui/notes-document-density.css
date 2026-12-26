@@ -1,17 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer modules {
-  .notes-reading-pane {
-    padding: 30px clamp(24px, 5vw, 72px) 48px;
-  }
-  .notes-reading-pane .markdown {
-    font-size: var(--fs-editor);
-    line-height: var(--editor-line);
-    max-width: 790px;
-  }
-  .notes-reading-pane .markdown h1 {
-    font-size: 27px;
-  }
   @media (max-width: 1280px) {
     .hu-knowledge-root > .notes-note-list {
       width: 246px;
@@ -36,23 +25,8 @@
     }
   }
   @media (max-width: 1050px) {
-    .notes-reading-pane .markdown {
-      font-size: 15px;
-    }
-  }
-  @media (max-width: 1050px) {
     .notes-document-status > .row:first-child > span:last-child {
       display: none;
-    }
-  }
-  @media (max-width: 900px) {
-    .notes-reading-pane .markdown {
-      font-size: var(--fs-editor);
-    }
-  }
-  @media (max-width: 620px) {
-    .notes-reading-pane .markdown {
-      font-size: 15px;
     }
   }
   .notes-archive-invalid {
@@ -74,25 +48,6 @@
     padding: 6px 12px;
     gap: var(--space-2);
     background: var(--panel);
-  }
-  .notes-reading-pane {
-    padding: 30px clamp(24px, 5vw, 72px) 48px;
-  }
-  .notes-reading-pane .markdown {
-    max-width: 790px;
-    font-size: var(--fs-editor);
-    line-height: var(--editor-line);
-  }
-  .notes-reading-pane .markdown h1 {
-    font-size: 27px;
-    font-weight: 600;
-    line-height: 1.45;
-    letter-spacing: -0.35px;
-  }
-  .notes-reading-pane .markdown h2 {
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1.5;
   }
   .notes-reading-pane .markdown blockquote {
     border-left-color: var(--line-strong);
@@ -129,8 +84,5 @@
   .notes-kn-task-detail .notes-property-grid {
     font-size: var(--fs-list);
     grid-template-columns: 84px minmax(0, 1fr);
-  }
-  .notes-property-grid dd {
-    font-variant-numeric: tabular-nums;
   }
 }

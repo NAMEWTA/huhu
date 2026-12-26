@@ -120,6 +120,7 @@
     overflow-wrap: anywhere;
     line-height: 1.65;
     min-width: 0;
+    font-variant-numeric: tabular-nums;
   }
   .notes-property-grid dd a {
     font-size: var(--fs-list);

@@ -73,7 +73,6 @@
   }
   .shell-main-body {
     display: flex;
-    min-height: 0;
     flex: 1;
     overflow: hidden;
     position: relative;
@@ -85,13 +84,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 16px 18px;
+    gap: 12px;
+    padding: 16px 20px;
   }
   .shell-card-head h2 {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     font-size: var(--fs-heading);
     font-weight: 600;
   }

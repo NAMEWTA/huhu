@@ -6,7 +6,7 @@
   }
   .shell-storage-ownership {
     display: flex;
-    gap: 19px;
+    gap: 20px;
     align-items: center;
     padding: 24px;
     margin-bottom: 14px;
@@ -26,8 +26,8 @@
     font-size: var(--fs-heading);
   }
   .shell-storage-ownership p {
-    font-size: var(--fs-label);
-    line-height: 1.8;
+    font-size: var(--fs-meta);
+    line-height: 1.65;
     color: var(--muted);
     margin: 5px 0 0;
   }
@@ -312,20 +312,6 @@
     .hu-storage-local-tabs {
       overflow: auto;
     }
-  }
-  .shell-storage-ownership {
-    padding: 24px;
-    gap: 20px;
-  }
-  .shell-storage-ownership p {
-    font-size: var(--fs-meta);
-    line-height: 1.65;
-  }
-  .shell-storage-file-list > button strong {
-    font-size: var(--fs-label);
-  }
-  .shell-storage-file-list > button small {
-    font-size: var(--fs-meta);
   }
 }
 
