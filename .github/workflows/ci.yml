@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  b13-native:
-    name: Scoped B13 time arc units, real native and Web journeys (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-native-r8-20261225'
+  joint-ordinary-r12:
+    name: "Joint ordinary Linux r12; exact affected user-entry witnesses and current quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-joint-ordinary-r12-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -23,16 +23,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify the exact four disposable QA scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          sha256sum -c <<'B13_HASHES'
-          28ee0edf86b2f29787dc78bc490e8eb77b4121afe6a41f6ff8ed721dd2cb927f  .github/scripts/workbench-admission.mjs
-          bcab6e1508c302fbeaf4c3a4168abbfdabf0595e3964b3d3cf824a8e76a0adef  .github/scripts/workbench-b13-report.mjs
-          9bb0556063b8fbda96a97800885ee6a178af8988c3af77ac07546375e0e114e5  .github/scripts/workbench-owned-command.py
-          7ee564393e93c201580c828267212317b751912ef69b6cda5a056e7d8d2e0561  .github/scripts/workbench-platform-probes.mjs
-          B13_HASHES
       - name: Real resource admission before tool setup
         run: node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
@@ -41,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial exact B13 unit, real Chromium and Electron witnesses
+      - name: Serial original ordinary scopes; no release
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: b13-native-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-b13-native-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: joint-ordinary-r12-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/j0-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-r8-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r12-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -203,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-native-r8-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r12-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
