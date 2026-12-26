@@ -436,8 +436,12 @@ test("磁盘锁忙时清理明确失败，两个调用方看到同一代次直�
     expect(index.counts()).toEqual(counts);
     expect(rows()).toEqual([]);
     expect(await query()).toMatchObject({ hits: [] });
+    expect(index.searchCleanupPending).toBe(false);
+    expect(index.searchIncomplete).toBe(true);
     expect(data(await desktop("health.run"))).toMatchObject({
-      checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
+      checks: expect.arrayContaining([
+        expect.objectContaining({ id: "index", status: "warning", detail: "全文索引尚未完整，请重建索引" }),
+      ]),
     });
     const updated = await indexInput(fixture);
     expect(updated).not.toEqual(generation);
@@ -447,6 +451,11 @@ test("磁盘锁忙时清理明确失败，两个调用方看到同一代次直�
     });
     expect(await fixture.via("vault.reindex", updated, randomUUID())).toMatchObject({ completed: true });
     expect(await query()).toStrictEqual(before);
+    expect(index.searchIncomplete).toBe(false);
+    expect(rows()).toEqual(original);
+    expect(data(await desktop("health.run"))).toMatchObject({
+      checks: expect.arrayContaining([expect.objectContaining({ id: "index", status: "ok" })]),
+    });
   } finally {
     holder.close();
     probe.close();

@@ -151,6 +151,9 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     sockets[0]!.onopen?.();
     await advance();
   });
+  // Home mounts lazily. Flush its board query while the plugin response is still withheld.
+  await act(() => advance());
+  expect(calls).toContain("home.dashboard.get");
   expect(pluginRequests).toHaveLength(1);
   expect(calls.filter((name) => name === "settings.get")).toHaveLength(1);
   expect(vaultReads).toEqual([{ origin: endpoint.baseUrl, input: { view: "metadata" } }]);

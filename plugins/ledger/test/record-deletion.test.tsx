@@ -71,7 +71,11 @@ function connect(draftScopeId = subject) {
     queries,
     catalog,
     capabilities: vi.fn(async (_signal: AbortSignal) => queries.getQueryData(catalog)),
-    call: vi.fn().mockImplementation(async (name: string) => queries.getQueryData(queryKey(endpoint.vaultId, name))),
+    call: vi
+      .fn()
+      .mockImplementation(async (name: string, input?: unknown) =>
+        queries.getQueryData(queryKey(endpoint.vaultId, name, input)),
+      ),
     readOperation: vi.fn(),
     invalidateQueries: vi.spyOn(queries, "invalidateQueries"),
   };

@@ -57,7 +57,9 @@ const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: numbe
 });
 const reviewFixture = vi.hoisted(() => ({ client: null as ReturnType<typeof useQueryClient> | null }));
 const queryKey = vi.hoisted(
-  () => (vault: string, name: string, input: unknown = {}) => (reviewFixture.client ? [vault, name, input] : [name]),
+  () =>
+    (vault: string, name: string, input: unknown = {}) =>
+      reviewFixture.client ? [vault, name, input] : [name],
 );
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));

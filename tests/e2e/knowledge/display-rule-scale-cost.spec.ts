@@ -81,12 +81,7 @@ async function preparedTree(session: Session) {
   }
 }
 
-async function measure(
-  session: Session,
-  item: Sample,
-  expected: string[],
-  previous: Receipt,
-): Promise<Receipt> {
+async function measure(session: Session, item: Sample, expected: string[], previous: Receipt): Promise<Receipt> {
   const { page, app, vault } = session;
   const clear = item.operation === "clear";
   const text = clear ? "" : rules;
