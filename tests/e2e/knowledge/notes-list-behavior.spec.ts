@@ -81,3 +81,52 @@ test("A19 选中行菜单留在树内，标签胶囊与输入同排，长结果�
     await close();
   }
 });
+
+test("A19 自动保存不重列目录，关闭关联栏后不再读取反链，打开时重新校准", async () => {
+  const filename = "校准笔记.md";
+  const { page, vault, close } = await openApp({}, (root) =>
+    writeFileSync(path.join(root, filename), "# 校准笔记\n\n测试正文。\n"),
+  );
+  try {
+    await engineReady(page);
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "POST" || !request.url().endsWith("/api/v1/call")) return;
+      const { capability, input } = request.postDataJSON() as {
+        capability: string;
+        input?: { purpose?: string; path?: string };
+      };
+      if (
+        (capability === "vault.list" && input?.purpose === "workbench-files") ||
+        (capability === "notes.backlinks" && input?.path === filename)
+      )
+        reads.push(capability);
+    });
+    await page.getByRole("button", { name: "知识库", exact: true }).first().click();
+    await treeSettled(page);
+    expect(reads).toContain("vault.list");
+    await treeItem(page, filename).click();
+    const inspector = page.getByTestId("note-inspector");
+    const toggle = page.getByTestId("note-toolbar").getByRole("button", { name: "文档详情", exact: true });
+    if (!(await inspector.isVisible())) await toggle.click();
+    const links = inspector.getByRole("tab", { name: "关联", exact: true });
+    await links.click();
+    await expect.poll(() => reads.includes("notes.backlinks")).toBe(true);
+    await inspector.getByTestId("note-inspector-close").click();
+    await expect(inspector).toBeHidden();
+    await treeSettled(page);
+    reads.length = 0;
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror").first();
+    await editor.getByText("测试正文。", { exact: true }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText("新段落");
+    await expect.poll(() => readFileSync(path.join(vault, filename), "utf8"), { timeout: 15_000 }).toContain("新段落");
+    await treeSettled(page);
+    expect(reads).toEqual([]);
+    await toggle.click();
+    await expect(links).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => reads.includes("notes.backlinks")).toBe(true);
+  } finally {
+    await close();
+  }
+});
