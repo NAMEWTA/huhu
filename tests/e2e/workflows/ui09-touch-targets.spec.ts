@@ -520,120 +520,160 @@ async function mail(page: Page, cdp: CDPSession, owner: Page, narrow: boolean) {
   }
 }
 
-for (const [host, width] of [
+const touchCases = [
   ["H5", 320],
   ["H5", 390],
   ["Web", 1280],
   ["Electron", 1280],
-] as const) {
+] as const;
+
+async function withTouchHost(
+  [host, width]: (typeof touchCases)[number],
+  prepare: (owner: Page) => Promise<void>,
+  run: (page: Page, cdp: CDPSession, owner: Page, narrow: boolean) => Promise<void>,
+  seed?: (vault: string) => void,
+) {
+  const desktop = await openApp(
+    {},
+    withPluginChoices({ mail: true, ledger: host === "Web" || host === "Electron" }, seed),
+  );
+  let browser: Browser | undefined;
+  try {
+    const owner = desktop.page;
+    await engineReady(owner);
+    await prepare(owner);
+    const narrow = host === "H5";
+    const viewport = { width, height: 844 };
+    let page = owner;
+    if (host === "Electron") {
+      const native = await desktop.app.browserWindow(page);
+      try {
+        await native.evaluate((win, size) => win.setContentSize(size.width, size.height), viewport);
+      } finally {
+        await native.dispose();
+      }
+    } else {
+      const { link } = await createWebAccess(owner, await startLocalHost(owner), "UI09 触控验收");
+      browser = await chromium.launch();
+      page = await browser.newPage({ viewport, isMobile: narrow, hasTouch: true, locale: "zh-CN" });
+      await connectWebWorkbench(page, link);
+    }
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      if (host === "Electron")
+        await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+      await expect
+        .poll(() =>
+          page.evaluate(() => ({
+            width: innerWidth,
+            coarse: matchMedia("(pointer: coarse)").matches,
+            touch: navigator.maxTouchPoints > 0,
+          })),
+        )
+        .toEqual({ width, coarse: true, touch: true });
+      await run(page, cdp, owner, narrow);
+    } finally {
+      await cdp.detach();
+    }
+  } finally {
+    try {
+      await browser?.close();
+    } finally {
+      await desktop.close();
+    }
+  }
+}
+
+async function prepareArchives(owner: Page) {
+  await call(owner, "archives.types.save", { name: "通讯录", fields: [{ name: "电话", type: "text" }] });
+  await call(owner, "archives.create", { type: "通讯录", name: "张三", fields: { 电话: "123" } });
+}
+
+async function prepareMail(owner: Page, port: number) {
+  const local = { host: "127.0.0.1", port, security: "none" };
+  const { setupId } = await call<{ setupId: string }>(owner, "mail.accounts.testConnection", {
+    settings: {
+      provider: "custom_imap",
+      email: "touch@example.test",
+      label: "触控邮箱",
+      auth: "password",
+      imap: local,
+      smtpEnabled: false,
+      smtp: local,
+    },
+    password: "synthetic-loopback-password",
+  });
+  await call(owner, "mail.accounts.save", { setupId, folders: ["INBOX"] });
+}
+
+async function shellButtons(page: Page, narrow: boolean) {
+  const footer = page.locator(narrow ? ".shell-window-titlebar" : "footer.shell-status-bar");
+  if (narrow) {
+    await expect(footer.getByTestId("theme-toggle")).toBeVisible();
+    await expect(footer.getByTestId("bell")).toBeVisible();
+  } else await expect(footer.getByRole("button", { name: "快捷键" })).toBeVisible();
+  for (const button of await footer.getByRole("button").all()) {
+    const rect = await button.evaluate((node) => {
+      const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
+      const corners = [left + 2, right - 2].flatMap((x) =>
+        [top + 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })),
+      );
+      return {
+        width,
+        height,
+        corners,
+        left,
+        right,
+        top,
+        bottom,
+        innerHeight,
+        label: node.getAttribute("aria-label") || node.textContent,
+      };
+    });
+    await test.info().attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
+    expect(rect.width).toBeGreaterThanOrEqual(44);
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(
+      rect.corners.every(({ hit }) => hit),
+      JSON.stringify(rect),
+    ).toBe(true);
+  }
+}
+
+for (const target of touchCases) {
+  const [host, width] = target;
   test(`UI09 ${host} ${width}px 粗指针边缘命中、相邻操作与键盘焦点`, async () => {
+    test.setTimeout(120_000);
+    await withTouchHost(
+      target,
+      prepareArchives,
+      async (page, cdp, owner, narrow) => {
+        await test.step("顶栏和底栏的触控范围完整留在视口内", () => shellButtons(page, narrow));
+        await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
+        if (!narrow)
+          await test.step("壳层分隔条、相邻导航及 819/820/821 切换", () => shellTracks(page, cdp, host === "Web"));
+        await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
+        if (narrow) await test.step("月历全月日期四角与相邻选择", () => taskCalendar(page, cdp, true));
+        else await test.step("任务双向分隔条与三栏月历", () => taskTracks(page, cdp, host === "Web"));
+      },
+      (vault) => {
+        writeFileSync(join(vault, "触控笔记.md"), "---\ntags: [短]\n---\n\n标签筛选\n");
+      },
+    );
+  });
+}
+
+for (const target of touchCases) {
+  const [host, width] = target;
+  test(`UI09 ${host} ${width}px 邮件分隔条与单栏切换`, async () => {
     test.setTimeout(120_000);
     const imap = await openImapFixture();
     try {
-      const desktop = await openApp(
-        {},
-        withPluginChoices({ mail: true, ledger: host === "Web" || host === "Electron" }, (vault) => {
-          writeFileSync(join(vault, "触控笔记.md"), "---\ntags: [短]\n---\n\n标签筛选\n");
-        }),
+      await withTouchHost(
+        target,
+        (owner) => prepareMail(owner, imap.port),
+        (page, cdp, owner, narrow) => test.step("邮件分隔条与单栏切换", () => mail(page, cdp, owner, narrow)),
       );
-      let browser: Browser | undefined;
-      try {
-        const owner = desktop.page;
-        await engineReady(owner);
-        await call(owner, "archives.types.save", { name: "通讯录", fields: [{ name: "电话", type: "text" }] });
-        await call(owner, "archives.create", { type: "通讯录", name: "张三", fields: { 电话: "123" } });
-        const local = { host: "127.0.0.1", port: imap.port, security: "none" };
-        const { setupId } = await call<{ setupId: string }>(owner, "mail.accounts.testConnection", {
-          settings: {
-            provider: "custom_imap",
-            email: "touch@example.test",
-            label: "触控邮箱",
-            auth: "password",
-            imap: local,
-            smtpEnabled: false,
-            smtp: local,
-          },
-          password: "synthetic-loopback-password",
-        });
-        await call(owner, "mail.accounts.save", { setupId, folders: ["INBOX"] });
-
-        const narrow = host === "H5";
-        const viewport = { width, height: 844 };
-        let page = owner;
-        if (host === "Electron") {
-          const native = await desktop.app.browserWindow(page);
-          await native.evaluate((win, size) => win.setContentSize(size.width, size.height), viewport);
-        } else {
-          const { link } = await createWebAccess(owner, await startLocalHost(owner), "UI09 触控验收");
-          browser = await chromium.launch();
-          page = await browser.newPage({ viewport, isMobile: narrow, hasTouch: true, locale: "zh-CN" });
-          await connectWebWorkbench(page, link);
-        }
-        const cdp = await page.context().newCDPSession(page);
-        try {
-          if (host === "Electron")
-            await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-          await expect
-            .poll(() =>
-              page.evaluate(() => ({
-                width: innerWidth,
-                coarse: matchMedia("(pointer: coarse)").matches,
-                touch: navigator.maxTouchPoints > 0,
-              })),
-            )
-            .toEqual({ width, coarse: true, touch: true });
-          await test.step("顶栏和底栏的触控范围完整留在视口内", async () => {
-            const footer = page.locator(narrow ? ".shell-window-titlebar" : "footer.shell-status-bar");
-            if (narrow) {
-              await expect(footer.getByTestId("theme-toggle")).toBeVisible();
-              await expect(footer.getByTestId("bell")).toBeVisible();
-            } else await expect(footer.getByRole("button", { name: "快捷键" })).toBeVisible();
-            for (const button of await footer.getByRole("button").all()) {
-              const rect = await button.evaluate((node) => {
-                const { left, right, top, bottom, width, height } = node.getBoundingClientRect();
-                const corners = [left + 2, right - 2].flatMap((x) =>
-                  [top + 2, bottom - 2].map((y) => ({ x, y, hit: node.contains(document.elementFromPoint(x, y)) })),
-                );
-                return {
-                  width,
-                  height,
-                  corners,
-                  left,
-                  right,
-                  top,
-                  bottom,
-                  innerHeight,
-                  label: node.getAttribute("aria-label") || node.textContent,
-                };
-              });
-              await test
-                .info()
-                .attach(`底栏 · ${rect.label}`, { contentType: "application/json", body: JSON.stringify(rect) });
-              expect(rect.width).toBeGreaterThanOrEqual(44);
-              expect(rect.height).toBeGreaterThanOrEqual(44);
-              expect(
-                rect.corners.every(({ hit }) => hit),
-                JSON.stringify(rect),
-              ).toBe(true);
-            }
-          });
-          await test.step("知识库选中标签与档案展开", () => notes(page, cdp, narrow));
-          if (!narrow)
-            await test.step("壳层分隔条、相邻导航及 819/820/821 切换", () => shellTracks(page, cdp, host === "Web"));
-          await test.step("任务圆形提交、完成和撤销", () => tasks(page, cdp, owner));
-          if (narrow) await test.step("月历全月日期四角与相邻选择", () => taskCalendar(page, cdp, true));
-          else await test.step("任务双向分隔条与三栏月历", () => taskTracks(page, cdp, host === "Web"));
-          await test.step("邮件分隔条与单栏切换", () => mail(page, cdp, owner, narrow));
-        } finally {
-          await cdp.detach();
-        }
-      } finally {
-        try {
-          await browser?.close();
-        } finally {
-          await desktop.close();
-        }
-      }
     } finally {
       await imap.close();
     }
