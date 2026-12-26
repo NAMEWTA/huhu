@@ -29,7 +29,7 @@ import {
   type TaskMcpCredentials,
   type TokenTable,
 } from "@huhu/kernel";
-import { machineId, VaultFiles, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
+import { machineId, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
 import { createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
@@ -39,16 +39,14 @@ import mailManifest from "@huhu/plugin-mail/manifest" with { type: "json" };
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
 import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
-import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
+import { builtinSsh } from "./builtin-ssh.js";
 import * as homecli from "@huhu/plugin-homecli/engine";
 import * as automations from "@huhu/plugin-automations/engine";
 import * as mail from "@huhu/plugin-mail/engine";
 import * as notes from "@huhu/plugin-notes/engine";
-import * as ssh from "@huhu/plugin-ssh/engine";
 import { tasksHomeWidget } from "@huhu/plugin-tasks/home-widget";
 import { recentNotesHomeWidget } from "@huhu/plugin-notes/shared";
 import { homecliEntryHomeWidget } from "@huhu/plugin-homecli/shared";
-import { sshHostsWidget } from "@huhu/plugin-ssh/shared";
 import { automationSummaryWidget } from "@huhu/plugin-automations/shared";
 import * as safe from "@huhu/plugin-safe/engine";
 import * as tasks from "@huhu/plugin-tasks/engine";
@@ -476,39 +474,7 @@ export const builtinEngineRegistry = {
     },
   },
   versioning: builtinVersioning,
-  ssh: {
-    meta: meta.ssh,
-    capabilities: Object.values(ssh.sshCapabilityDescriptors),
-    homeWidget: { order: 1, definition: sshHostsWidget },
-    backupParticipant: {
-      snapshot: { sshPortablePackageFiles: ssh.sshPortablePackageFiles },
-      validateStaging: ssh.validateSshPackage,
-    },
-    create: (d) => ({
-      manifest: PluginManifestSchema.parse(sshManifest),
-      apply: (ctx, api) => {
-        ssh.apply(
-          ctx,
-          api,
-          d.moduleCredentialHost ? { ...d.moduleCredentialHost, vault: d.vault } : undefined,
-          !d.vault.files.readOnly && d.hasRootIdentity
-            ? {
-                runtimeDir: d.vault.runtimeDir,
-                vaultInstance: d.mcpVaultInstance,
-                retainActivity: d.retainLongOperation,
-              }
-            : undefined,
-          {
-            webPrincipal: d.publicAccess.principal,
-            browserDownload: d.publicAccess.handles,
-            ...(d.moduleCredentialHost && {
-              knownHostsFiles: new VaultFiles(d.moduleCredentialHost.localRoot, undefined, d.vault.files.readOnly),
-            }),
-          },
-        );
-      },
-    }),
-  },
+  ssh: builtinSsh,
 } satisfies { [Id in BuiltinPluginId]: BuiltinEnginePluginEntry & { meta: { id: Id } } };
 
 export const builtinEnginePlugins: readonly BuiltinEnginePluginEntry[] = Object.values(builtinEngineRegistry);
