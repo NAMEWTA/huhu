@@ -317,7 +317,11 @@ test("万条提交按视口挂载，保留离屏选中、焦点和跨窗口方�
   expect(document.activeElement).toBe(row(id(99)));
   expect(row(id(8052))).not.toBeNull();
   expect(mounted()).toBeLessThan(24);
-  for (const [key, index] of [["ArrowDown", 100], ["ArrowDown", 101], ["ArrowUp", 100]] as const) {
+  for (const [key, index] of [
+    ["ArrowDown", 100],
+    ["ArrowDown", 101],
+    ["ArrowUp", 100],
+  ] as const) {
     await act(async () => {
       document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     });
