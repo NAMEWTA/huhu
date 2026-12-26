@@ -59,7 +59,8 @@ function exactContext() {
     product = e.HUHU_QA_PRODUCT_DIR,
     qa = e.GITHUB_WORKSPACE;
   if (
-    !h ||
+    h !== "linux" ||
+    !bound.sourceOnly ||
     bound.status !== "BOUND-REVIEWED" ||
     !bound.qualityInventoryReviewed ||
     e.GITHUB_ACTIONS !== "true" ||
@@ -259,25 +260,9 @@ function runCli() {
     process.exitCode = processCall(process.execPath, [program.vitest, "--version"], product, e);
     return;
   }
-  if (args.length === 1 && args[0] === "--chromium") {
-    if (e.HUHU_QA_COMMAND_STAGE !== "chromium") throw Error("unexpected chromium context");
-    process.exitCode = processCall(
-      process.execPath,
-      [program.playwright, "install", ...(h === "linux" ? ["--with-deps"] : []), "chromium"],
-      product,
-      e,
-    );
-    return;
-  }
-  if (args.length === 1 && args[0] === "--keyring") {
-    if (h !== "linux" || e.HUHU_QA_COMMAND_STAGE !== "keyring") throw Error("unexpected keyring context");
-    // Same system prerequisite as normal Linux CI; only on disposable hosted runner.
-    process.exitCode = processCall(
-      "sudo",
-      ["apt-get", "install", "-y", "--no-install-recommends", "gnome-keyring"],
-      product,
-      e,
-    );
+  if (args.length===1&&args[0]==="--format-proposals") {
+    if(e.HUHU_QA_COMMAND_STAGE!=="format-proposals")throw Error("unexpected A04 formatter context");
+    process.exitCode=produceFormatProposals(root,product);
     return;
   }
   const key = args[1],
@@ -287,6 +272,7 @@ function runCli() {
     args.length !== 2 ||
     args[0] !== "--run" ||
     !group ||
+    group.kind !== "vitest" ||
     !group.hosts.includes(h) ||
     e.HUHU_QA_COMMAND_STAGE !== stage ||
     e.HUHU_QA_CASE_STAGE !== stage
@@ -323,32 +309,7 @@ function runCli() {
         childEnv,
       );
     }
-  } else {
-    build = buildInfo(product);
-    childEnv.PLAYWRIGHT_JSON_OUTPUT_FILE = r.raw;
-    const pw = [process.execPath, program.playwright, "test", ...group.files, "--workers=1", "--reporter=list,json"];
-    // The existing Linux native CI establishes a new D-Bus runtime and
-    // disposable Secret Service only for this fixture session; the script
-    // and command vector are fixed, not interpolated from a report.
-    runExit =
-      h === "linux"
-        ? processCall(
-            "dbus-run-session",
-            [
-              "--",
-              "bash",
-              "-c",
-              'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && exec "$@"',
-              "huhu-a22-native",
-              "xvfb-run",
-              "-a",
-              ...pw,
-            ],
-            product,
-            childEnv,
-          )
-        : processCall(pw[0], pw.slice(1), product, childEnv);
-  }
+  } else { throw Error("native execution outside source-only qualification"); }
   writeNew(r.execution, {
     protocol: 1,
     product: bound.productSource,
@@ -918,3 +879,106 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(self))
     console.error("A04 guard blocked: " + guardFailureCode(error));
     process.exitCode = 125;
   }
+
+export function verifyFormatSupply(rows,expected,allow) {
+  const files=Object.keys(expected);
+  if(!Array.isArray(rows)||rows.length!==files.length||new Set(rows.map(r=>r.file)).size!==files.length||
+    !equal(rows.map(r=>r.file),files)||!Array.isArray(allow)||new Set(allow).size!==allow.length||!allow.every(p=>Object.hasOwn(expected,p)))
+    throw Error("invalid exact format supply inventory");
+  for(const row of rows) {
+    const old=expected[row.file];
+    if(row.before!==old.sha256||row.beforeBytes!==old.bytes||!Number.isSafeInteger(row.afterBytes)||row.afterBytes<=0||
+      !/^[a-f0-9]{64}$/.test(row.after)||row.idempotent!==true||row.changed!==(row.before!==row.after))
+      throw Error("invalid exact format projection receipt");
+  }
+  const changes=rows.filter(r=>r.changed).map(r=>r.file);
+  return {qualified:changes.every(f=>allow.includes(f)),changes:changes.sort(),unapproved:changes.filter(f=>!allow.includes(f)).sort()};
+}
+function produceFormatProposals(root,product){
+  const expected=bound.changedSources,allow=bound.sourceQualification.formatSupplyPaths;
+  if(Object.keys(expected).length!==13||allow.length!==9||bound.sourceQualification.oxfmtVersion!=="0.78.0")
+    throw Error("invalid locked format projection inventory");
+  const version=JSON.parse(fs.readFileSync(path.join(product,"node_modules/oxfmt/package.json"),"utf8")).version;
+  if(version!==bound.sourceQualification.oxfmtVersion)throw Error("actual locked formatter version differs");
+  const formatter=path.join(product,"node_modules/oxfmt/bin/oxfmt");
+  const items=[];
+  // Exact original stdin contract from scripts/check-ui-authors.mjs. Never use
+  // --write or mutate the detached checkout; no unapproved source bytes upload.
+  for(const p of Object.keys(expected).sort()){
+    const f=path.join(product,p),stat=fs.lstatSync(f);
+    if(!stat.isFile()||fs.realpathSync.native(f)!==f||stat.size>2*1024*1024)throw Error("invalid exact format source path");
+    const original=fs.readFileSync(f);
+    const format=(input)=>{
+      const r=spawnSync(process.execPath,[formatter,"--stdin-filepath",p],{cwd:product,input,maxBuffer:4*1024*1024});
+      if(r.error||r.signal||r.status!==0||!Buffer.isBuffer(r.stdout)||!r.stdout.length)throw Error("actual locked format projection unavailable");
+      return r.stdout;
+    };
+    const canonical=format(original),again=format(canonical);
+    const row={file:p,before:hash(original),after:hash(canonical),beforeBytes:original.length,afterBytes:canonical.length,changed:!canonical.equals(original),idempotent:canonical.equals(again)};
+    items.push({row,canonical});
+  }
+  const rows=items.map(x=>x.row),verdict=verifyFormatSupply(rows,expected,allow);
+  const target=path.join(root,"public","format-proposals");
+  fs.mkdirSync(target,{mode:0o700});
+  if(verdict.qualified)for(const x of items)if(x.row.changed){
+    const f=path.join(target,x.row.file);
+    fs.mkdirSync(path.dirname(f),{recursive:true,mode:0o700});
+    fs.writeFileSync(f,x.canonical,{flag:"wx",mode:0o600});
+  }
+  writeNew(path.join(target,"index.json"),{protocol:1,source:bound.productSource,sourceTree:bound.productTree,version,applied:false,formatGateIndependent:true,expectedAllowlist:allow,...verdict,files:rows,sourceFilesPublished:verdict.qualified?verdict.changes:[]});
+  return verdict.qualified?0:1;
+}
+export function verifyControlTapText(raw,names,code){
+ const lines=raw.split(/\r?\n/);
+const expectedCounts={tests:names.length,suites:0,pass:names.length,fail:0,cancelled:0,skipped:0,todo:0};
+const counts=Object.fromEntries(Object.keys(expectedCounts).map(k=>[k,[]]));
+const seen=names.map(()=>false);
+let version=0, cursor=0, pending=null, plan=0, duration=0, valid=true;
+for(const line of lines){
+  if(line==="")continue;
+  // Node 24's nested YAML timing/details are indented; they do not create a
+  // top-level case/result or summary. The fixed stages are flat test files.
+  if(/^[ \t]/.test(line)){
+    if(/^[ \t]+(?:# Subtest:|(?:not )?ok \d+ - |\d+\.\.\d+)/.test(line))valid=false;
+    continue;
+  }
+  if(line==="TAP version 13"){
+    if(version!==0||cursor!==0||pending!==null||plan!==0)valid=false;
+    version++;continue;
+  }
+  const header=/^# Subtest: (.+)$/.exec(line);
+  if(header){
+    if(version!==1||plan!==0||pending!==null||cursor>=names.length||header[1]!==names[cursor])valid=false;
+    pending=header[1];continue;
+  }
+  const result=/^ok ([1-9]\d*) - (.+)$/.exec(line);
+  if(result){
+    if(version!==1||plan!==0||cursor>=names.length||pending===null||
+       Number(result[1])!==cursor+1||result[2]!==names[cursor]||pending!==result[2]||seen[cursor])valid=false;
+    else seen[cursor]=true;
+    cursor++;pending=null;continue;
+  }
+  const planLine=/^1\.\.([1-9]\d*)$/.exec(line);
+  if(planLine){
+    if(version!==1||plan!==0||cursor!==names.length||pending!==null||Number(planLine[1])!==names.length)valid=false;
+    plan++;continue;
+  }
+  const total=/^# (tests|suites|pass|fail|cancelled|skipped|todo) (0|[1-9]\d*)$/.exec(line);
+  if(total){
+    if(plan!==1||duration!==0||counts[total[1]].length!==0)valid=false;
+    counts[total[1]].push(Number(total[2]));continue;
+  }
+  const elapsed=/^# duration_ms (\d+(?:\.\d+)?)$/.exec(line);
+  if(elapsed){
+    if(plan!==1||duration!==0||!Number.isFinite(Number(elapsed[1]))||
+       Object.values(counts).some(list=>list.length!==1))valid=false;
+    duration++;continue;
+  }
+  // Unexpected top-level registration/outcome/directive or malformed total.
+  valid=false;
+}
+const count=k=>counts[k].length===1?counts[k][0]:null;
+const ok=code===0&&valid&&version===1&&plan===1&&duration===1&&cursor===names.length&&pending===null&&
+  seen.every(Boolean)&&Object.entries(expectedCounts).every(([key,value])=>count(key)===value);
+ return {ok,count:count("tests"),passed:count("pass"),failed:count("fail"),skipped:count("skipped"),scope:"synthetic QA reporter controls; never product evidence"};
+}

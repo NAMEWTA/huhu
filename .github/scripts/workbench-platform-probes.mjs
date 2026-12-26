@@ -15,13 +15,15 @@ import {
   safeGuardLine,
   a04OwnedRunName,
   a04FixtureBudget,
+  verifyControlTapText,
+  verifyFormatSupply,
 } from "./workbench-a04-run.mjs";
 const e = process.env,
   win = process.platform === "win32",
   platform = win ? "win32" : "linux";
 const label = win ? "windows-2022" : "ubuntu-22.04";
-const ref = "refs/heads/qa/workbench-delivery-a04-mail-native-composition-20261226";
-const scopeHash = "b57f348e3ed942d66918eafa504bf22c41af66d70dab7e1039f805ac6f40449d";
+const ref = "refs/heads/qa/workbench-delivery-a04-source-qualification-20261226";
+const scopeHash = "fecfb67587860e09bc50eaafedcbe81b79a42dbf7ade9c8526cdcfc91b353824";
 const b = bound.productSource,
   tree = bound.productTree,
   sourceTips = bound.sourceTips,
@@ -34,7 +36,7 @@ const approved = [
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
   ".github/scripts/workbench-a04-run.mjs",
-  ".github/scripts/workbench-owned-command.ps1",
+  ".github/scripts/workbench-a04-source-controls.test.mjs",
   ".github/scripts/workbench-a04-scope.json",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
@@ -61,7 +63,7 @@ function parent(child, expected) {
   if (git(qa, "show", "-s", "--format=%P", child) !== expected) throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "A04 13 exact source / independent ordinary / native coexist and original Mail; not A24 or release",
+  purpose: "A04 Linux source qualification and 211 ordinary; native 26 explicitly not run; not A24 or release",
   scopeHash,
   platform,
   label,
@@ -136,7 +138,12 @@ function validate() {
     ![b, tree, ...sourceTips, ...productParents].every((v) => /^[a-f0-9]{40}$/.test(v)) ||
     bound.branch !== ref.slice("refs/heads/".length) ||
     !productParents.length ||
-    selectedGroups(platform).length !== 4 ||
+    bound.sourceOnly!==true || selectedGroups(platform).length !== 4 ||
+    selectedGroups(platform).filter(([,g])=>g.kind==="vitest").length!==2 ||
+    Object.values(bound.groups["mail-ordinary"].static_exact_counts).reduce((a,b)=>a+b,0)!==201 ||
+    Object.values(bound.groups["owned-fixture-controls"].static_exact_counts).reduce((a,b)=>a+b,0)!==10 ||
+    bound.phaseOne.length!==4||bound.controlTitles.length!==2||bound.sourceQualification.formatSupplyPaths.length!==9||
+    Object.keys(bound.sourceQualification.a23Paths).length!==10||
     bound.qualityCommands.length!==7 || Object.keys(bound.changedSources).length!==13 ||
     Object.values(bound.groups).some(
       (c) =>
@@ -158,7 +165,7 @@ function validate() {
     e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" ||
     e.RUNNER_ENVIRONMENT !== "github-hosted" ||
-    !["linux", "win32"].includes(process.platform) ||
+    process.platform !== "linux" ||
     process.arch !== "x64" ||
     e.RUNNER_OS !== (win ? "Windows" : "Linux") ||
     e.RUNNER_ARCH !== "X64" ||
@@ -175,19 +182,27 @@ function validate() {
   checkQa();
   const scopeFile=path.join(qa,".github/scripts/workbench-a04-scope.json"), runnerFile=path.join(qa,".github/scripts/workbench-a04-run.mjs");
   if(fs.realpathSync.native(scopeFile)!==scopeFile||digest(fs.readFileSync(scopeFile))!==scopeHash||
-    digest(fs.readFileSync(runnerFile))!==bound.wrapperSha256||b!=="becd74889d982b352d3683c7f5b945daa61f6c99")throw fail("fixed A04 scope/runner differs");
-  parent(e.GITHUB_SHA, b);
-  requirePaths(bound.composition.base,b,Object.keys(bound.changedSources));
-  parent(b,bound.composition.merged);
-  if(git(qa,"show","-s","--format=%T",bound.composition.merged)!==bound.composition.mergedTree||
-     JSON.stringify(git(qa,"show","-s","--format=%P",bound.composition.merged).split(" "))!==JSON.stringify(bound.composition.orderedParents))
-    throw fail("A04 actual composition ancestry differs");
+    digest(fs.readFileSync(runnerFile))!==bound.wrapperSha256||
+    digest(fs.readFileSync(path.join(qa,bound.controlFile.file)))!==bound.controlFile.sha256||b!=="417217ea36957391298168091a2be37808740374")throw fail("fixed A04 source-only scope/runner differs");
+  parent(e.GITHUB_SHA,b);
+  const x=bound.sourceQualification;
+  parent(b,x.merge);
+  requirePaths(x.merge,b,[x.cleanupPath]);
+  if(git(qa,"show","-s","--format=%T",x.merge)!==x.mergeTree||git(qa,"show","-s","--format=%P",x.merge)!==x.mergeParents.join(" ")||
+    git(qa,"show","-s","--format=%T",x.baseMail)!==x.baseMailTree||
+    git(qa,"show","-s","--format=%T",x.a23Product)!==x.a23Tree)throw fail("exact integrated A04/A23 ancestry differs");
+  requirePaths(x.baseMail,x.merge,Object.keys(x.a23Paths));
+  requirePaths(x.a23Product,b,Object.keys(bound.changedSources));
+  requirePaths(bound.composition.base,x.baseMail,Object.keys(bound.changedSources));
+  parent(x.baseMail,bound.composition.merged);
+  if(git(qa,"show","-s","--format=%T",bound.composition.merged)!==bound.composition.mergedTree||git(qa,"show","-s","--format=%P",bound.composition.merged)!==bound.composition.orderedParents.join(" "))throw fail("A04 original composition ancestry differs");
   for(let i=0;i<2;i++){
     parent(bound.composition.orderedParents[i],bound.composition.testFirstParents[i]);
     parent(bound.composition.testFirstParents[i],bound.composition.base);
     requirePaths(bound.composition.base,bound.composition.orderedParents[i],i===0?bound.composition.mailPaths:bound.composition.nativePaths);
   }
-  requirePaths(bound.composition.merged,b,bound.composition.moves);
+  requirePaths(bound.composition.merged,x.baseMail,bound.composition.moves);
+  for(const [p,v] of Object.entries(x.a23Paths))if(git(qa,"rev-parse",b+":"+p)!==v.blob||git(qa,"rev-parse",x.a23Product+":"+p)!==v.blob)throw fail("exact A23 additional source blob differs");
   requirePaths(b, e.GITHUB_SHA, approved);
   if (
     git(qa, "show", "-s", "--format=%T", b) !== tree ||
@@ -334,43 +349,28 @@ function readReceipt(file, exit) {
     drained: value.drained,
   };
 }
-function stages() {
-  const items = [];
-  const add = (name, before, after, args, seconds, needs = [], extra = {}) =>
-    items.push({ name, before, after, args, seconds, needs, ...extra });
-  add("create-product", null, b, ["git", "worktree", "add", "--detach", slash(product), b], 120);
-  add("pnpm-version", b, b, ["pnpm", "--version"], 60, ["create-product"]);
-  add("pnpm-store", b, b, ["pnpm", "store", "path", "--store-dir=" + slash(storeBase)], 60, ["pnpm-version"]);
-  add("frozen-install", b, b, ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + slash(storeBase)], 40 * 60, [
-    "pnpm-store",
-  ]);
-  const wrapper = slash(path.join(qa, ".github/scripts/workbench-a04-run.mjs"));
-  add("vitest-version", b, b, ["node", wrapper, "--version"], 60, ["frozen-install"]);
-  for(const q of bound.qualityCommands)add(q.name,b,b,q.args,q.seconds,["frozen-install","vitest-version",...(q.needs??[])],{quality:q});
-  for (const [key, c] of selectedGroups(platform).filter(([, c]) => c.kind === "vitest")) {
-    const name = "unit-" + key;
-    add(name, b, b, ["node", wrapper, "--run", key], c.seconds, ["frozen-install", "vitest-version"], {
-      cohort: c,
-      key,
-      receiptFile: path.join(own, name + "-cases.json"),
-    });
+function stages(){
+  const items=[];
+  const add=(name,before,after,args,seconds,needs=[],extra={})=>items.push({name,before,after,args,seconds,needs,...extra});
+  for(const q of bound.phaseOne)add(q.name,null,null,q.args,q.seconds,[],{phaseOne:true});
+  add("create-product",null,b,["git","worktree","add","--detach",slash(product),b],120,bound.phaseOne.map(q=>q.name));
+  add("pnpm-version",b,b,["pnpm","--version"],60,["create-product"]);
+  add("pnpm-store",b,b,["pnpm","store","path","--store-dir="+slash(storeBase)],60,["pnpm-version"]);
+  add("frozen-install",b,b,["pnpm","install","--frozen-lockfile","--store-dir="+slash(storeBase)],40*60,["pnpm-store"]);
+  const wrapper=slash(path.join(qa,".github/scripts/workbench-a04-run.mjs"));
+  add("vitest-version",b,b,["node",wrapper,"--version"],60,["frozen-install"]);
+  const quality=(name)=>{const q=bound.qualityCommands.find(x=>x.name===name);if(!q)throw fail("missing exact A04 quality owner");add(q.name,b,b,q.args,q.seconds,["frozen-install","vitest-version",...(q.needs??[])],{quality:q});};
+  quality("format");
+  add("format-proposals",b,b,["node",wrapper,"--format-proposals"],600,["frozen-install","vitest-version"],{quality:{name:"format-proposals"}});
+  quality("lint");
+  quality("vendor-types");
+  // Actual ordinary groups are independently meaningful even if formatting is
+  // red. Run them before any possible new root compiler abnormal exit.
+  for(const [key,c] of selectedGroups(platform).filter(([,g])=>g.kind==="vitest")){
+    const name="unit-"+key;
+    add(name,b,b,["node",wrapper,"--run",key],c.seconds,["frozen-install","vitest-version","vendor-types"],{cohort:c,key,receiptFile:path.join(own,name+"-cases.json")});
   }
-  add("product-build", b, b, ["pnpm", "build"], 40 * 60, ["frozen-install",...bound.qualityCommands.map(q=>q.name),"unit-mail-ordinary","unit-owned-fixture-controls"]);
-  add("web-build", b, b, ["pnpm", "--filter", "@huhu/web", "run", "build"], 25 * 60, ["product-build"]);
-  add("chromium", b, b, ["node", wrapper, "--chromium"], 25 * 60, ["product-build"]);
-  if (!win) add("keyring", b, b, ["node", wrapper, "--keyring"], 8 * 60, ["chromium"]);
-  for (const [key, c] of selectedGroups(platform).filter(([, c]) => c.kind === "playwright")) {
-    const name = "browser-" + key;
-    add(
-      name,
-      b,
-      b,
-      ["node", wrapper, "--run", key],
-      c.seconds,
-      ["product-build", "web-build", "chromium", ...(!win ? ["keyring"] : []), ...(key==="mail-original"?["browser-mail-coexist"]:[])],
-      { cohort: c, key, receiptFile: path.join(own, name + "-cases.json") },
-    );
-  }
+  quality("types-mail");quality("types-mail-engine");quality("types-mail-ui");quality("types-root");
   return items;
 }
 function configureStore(log) {
@@ -397,7 +397,11 @@ function qualityReceipt(stage,log,code){
     if(raw.split("/").includes(".."))return null;
     const rooted=win?raw.toLowerCase().startsWith(prefix.toLowerCase()):raw.startsWith(prefix);
     const relative=rooted?raw.slice(prefix.length):path.posix.normalize((workspace?workspace+"/":"")+raw);
-    return Object.hasOwn(bound.sourceBlobs,relative)||Object.hasOwn(bound.e2eAdditions,relative)?relative:null;
+    if(Object.hasOwn(bound.sourceBlobs,relative)||Object.hasOwn(bound.e2eAdditions,relative))return relative;
+    if(stage.name!=="types-root"||!["apps","packages","plugins","vendor","tests","scripts"].includes(relative.split("/")[0])||
+       !/^[A-Za-z0-9_@./-]+$/.test(relative)||relative.split("/").some(v=>v===".."||v==="."||v===""))return null;
+    try{return git(product,"--literal-pathspecs","ls-files","--error-unmatch","--",relative)===relative&&fs.realpathSync.native(path.join(product,relative))===path.join(product,relative)?relative:null;}catch{return null;}
+
   };
   for(const row of lines){
     if(stage.name==="format"){
@@ -418,7 +422,42 @@ function qualityReceipt(stage,log,code){
       if(hit)found.push({code:hit,kind:"lint"});
     }
   }
-  return {exitCode:code,logSha256:digest(raw),logBytes:raw.length,diagnostics:found.slice(0,512),truncated:found.length>512};
+  return {exitCode:code,logSha256:digest(raw),logBytes:raw.length,diagnostics:found.slice(0,512),truncated:found.length>512,
+    ...(stage.name.startsWith("types-")?{explicitNodeHeapFatal:/^FATAL ERROR: (?:Reached heap limit|Ineffective mark-compacts near heap limit) Allocation failed - JavaScript heap out of memory\s*$/m.test(raw.toString("utf8"))}:{}),
+    ...(stage.name==="format-proposals"?{proposalIndexPresent:fs.existsSync(path.join(publicDir,"format-proposals/index.json")),formatGateIndependent:true}:{})};
+}
+function readFormatSupply(exit) {
+  const dir=path.join(publicDir,"format-proposals"),index=path.join(dir,"index.json");
+  if(fs.realpathSync.native(dir)!==dir||!fs.lstatSync(dir).isDirectory()||fs.realpathSync.native(index)!==index||!fs.lstatSync(index).isFile()||fs.statSync(index).size>128*1024)
+    throw fail("independent canonical format proposal index missing");
+  const raw=fs.readFileSync(index),v=JSON.parse(raw);
+  if(v.protocol!==1||v.source!==b||v.sourceTree!==tree||v.version!==bound.sourceQualification.oxfmtVersion||v.applied!==false||
+    v.formatGateIndependent!==true||JSON.stringify(v.expectedAllowlist)!==JSON.stringify(bound.sourceQualification.formatSupplyPaths))
+    throw fail("independent canonical format proposal binding differs");
+  const proof=verifyFormatSupply(v.files,bound.changedSources,bound.sourceQualification.formatSupplyPaths),intended=proof.qualified?proof.changes:[];
+  if(v.qualified!==proof.qualified||JSON.stringify(v.changes)!==JSON.stringify(proof.changes)||
+    JSON.stringify(v.unapproved)!==JSON.stringify(proof.unapproved)||JSON.stringify(v.sourceFilesPublished)!==JSON.stringify(intended)||
+    exit!==(proof.qualified?0:1))throw fail("independent canonical format proposal verdict differs");
+  const found=[];
+  const visit=(parent,relative="")=>{
+    for(const name of fs.readdirSync(parent)){
+      const p=path.join(parent,name),r=relative?relative+"/"+name:name,stat=fs.lstatSync(p);
+      if(fs.realpathSync.native(p)!==p||stat.isSymbolicLink())throw fail("unexpected format proposal link");
+      if(stat.isDirectory()){
+        if(!intended.some(f=>f.startsWith(r+"/")))throw fail("unexpected format proposal directory");
+        visit(p,r);
+      }else if(stat.isFile()){
+        if(r!=="index.json"){
+          const row=v.files.find(x=>x.file===r);
+          if(!intended.includes(r)||!row||stat.size!==row.afterBytes||digest(fs.readFileSync(p))!==row.after)throw fail("canonical format proposal bytes differ");
+          found.push(r);
+        }
+      }else throw fail("unexpected format proposal entry");
+    }
+  };
+  visit(dir);
+  if(JSON.stringify(found.sort())!==JSON.stringify(intended))throw fail("canonical format proposal exact membership differs");
+  return {indexSha256:digest(raw),source:b,version:v.version,qualified:proof.qualified,changedPaths:proof.changes,publishedPaths:found.sort(),notApplied:true,formatGateIndependent:true};
 }
 async function runStage(stage) {
   const record = {
@@ -616,12 +655,26 @@ async function runStage(stage) {
           throw fail("A04 fixed runner admission: " + reason);
         }
       }
+      if(stage.quality&&record.supervisor?.outcome==="child-exit"&&record.supervisor.drained===true&&!reason&&Number.isInteger(exit?.code)){
+        // This is a diagnostic only. The original abnormal-exit gate remains
+        // red and no subsequent stage may proceed.
+        try{record.quality=qualityReceipt(stage,log,exit.code);writePublic(stage.name+"-diagnostics.json",record.quality);}catch{}
+      }
       throw fail("owned stage abnormal exit or supervision loss");
     }
     // Even a true assertion failure requires the exact complete product
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
+    if(stage.phaseOne){
+      if(exit.code!==0)throw fail("mandatory A04 source control failed");
+      if(stage.name==="controls"){
+        const proof=verifyControlTapText(fs.readFileSync(log,"utf8"),bound.controlTitles,exit.code);
+        record.controlEvidence=proof;writePublic("phase-one-source-controls.json",proof);
+        if(!proof.ok)throw fail("exact actual A04 TAP controls inventory differs");
+      }
+      record.status="passed";return;
+    }
     if (stage.cohort) {
       try {
         record.tests = summarizeStage(stage, exit.code, product, b, platform);
@@ -634,6 +687,9 @@ async function runStage(stage) {
     } else {
       if(stage.quality){
         record.quality=qualityReceipt(stage,log,exit.code);
+        if(stage.name==="format-proposals"){
+          const supply=readFormatSupply(exit.code);record.quality.proposal=supply;report.formatSupplyReceipt=supply;
+        }
         record.status=exit.code===0?"passed":"failed";
         record.reason=exit.code===0?null:"actual scoped quality command exited nonzero";
         writePublic(stage.name+"-diagnostics.json",record.quality);
@@ -719,7 +775,7 @@ try {
     report.status = "initial admission passed; not verification";
   } else {
     if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");
-    if(stages().length!==(win?19:20))throw fail("exact A04 stage inventory differs");
+    if(stages().length!==19)throw fail("exact A04 stage inventory differs");
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete =
@@ -737,13 +793,14 @@ try {
     report.actualCounts = sums;
     report.partitionReceipts=Object.fromEntries(selectedGroups(platform).map(([key,g])=>{const name=(g.kind==="vitest"?"unit-":"browser-")+key,row=report.stages.find(r=>r.name===name);return [key,{expected:g.kind==="vitest"?Object.values(g.static_exact_counts).reduce((a,b)=>a+b,0):Object.values(g.titles).flat().length,status:row?.status??"not run",counts:row?.tests?.counts??null,exactInventory:row?.tests?.exactInventory??false,zeroUnhandled:g.kind==="vitest"?(row?.tests?.independentZeroUnhandled??false):null}];}));
     report.sourceQualityReceipts=bound.qualityCommands.map(q=>({name:q.name,status:report.stages.find(r=>r.name===q.name)?.status??"not run"}));
+    report.sourceOnlyReceipt={ordinaryExpected:211,nativeExpectedIndependentLater:26,nativeActual:0,formatSupplyStatus:report.stages.find(r=>r.name==="format-proposals")?.status??"not run"};
     const certified =
       complete &&
       Object.keys(sums).length === 5 &&
       sums.failed === 0 &&
-      sums.todo === 0 && sums.skipped===0 && sums.registered===237 && sums.passed===237;
+      sums.todo === 0 && sums.skipped===0 && sums.registered===211 && sums.passed===211;
     report.status = certified
-      ? "host-specific A04 13-source/211 ordinary/25 original and one separate native fixture qualified; not A24 or whole-ticket acceptance"
+      ? "host-specific A04 13-source/211 exact ordinary and strict source qualified; original native 26 not run; not A24 or release"
       : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!certified) process.exitCode = 1;

@@ -10,9 +10,57 @@ import sys
 import time
 from pathlib import Path
 
+REF='refs/heads/qa/workbench-delivery-a04-source-qualification-20261226'
+PRODUCT='417217ea36957391298168091a2be37808740374'
+SCOPE='fecfb67587860e09bc50eaafedcbe81b79a42dbf7ade9c8526cdcfc91b353824'
+def command_allowed(argv,env,cwd):
+    try:
+        if (env["GITHUB_ACTIONS"],env["GITHUB_EVENT_NAME"],env["GITHUB_REF"],env["RUNNER_ENVIRONMENT"],env["RUNNER_OS"],env["RUNNER_ARCH"],env["HUHU_ADMISSION_RUNNER_LABEL"])!=("true","push",REF,"github-hosted","Linux","X64","ubuntu-22.04") or env["GITHUB_REPOSITORY"].lower()!="namewta/huhu" or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ID"]) or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ATTEMPT"]):return False
+        qa=Path(env["GITHUB_WORKSPACE"]).resolve()
+        own=Path(env["RUNNER_TEMP"]).resolve()/("a4-"+env["GITHUB_RUN_ID"]+"-"+env["GITHUB_RUN_ATTEMPT"])
+        product=own/"product";scratch=own/"s";public=own/"public";store=own/"pnpm-store"
+        if not all(p.is_dir() and p.resolve()==p and not p.is_symlink() for p in (qa,own,scratch,public,store)):return False
+        if any(Path(env[k])!=v for k,v in (("HUHU_QA_REPORT_DIR",own),("HUHU_QA_PRODUCT_DIR",product),("HUHU_QA_SCRATCH_DIR",scratch),("HUHU_QA_PUBLIC_DIR",public),("npm_config_store_dir",store),("TMPDIR",scratch),("TMP",scratch),("TEMP",scratch))) or "ELECTRON_RENDERER_URL" in env:return False
+        f=qa/".github/scripts/workbench-a04-scope.json"
+        if not f.is_file() or f.is_symlink() or f.resolve()!=f or hashlib.sha256(f.read_bytes()).hexdigest()!=SCOPE:return False
+        scope=json.loads(f.read_bytes());b=PRODUCT
+        if scope["status"]!="BOUND-REVIEWED" or scope["sourceOnly"] is not True or scope["qualityInventoryReviewed"] is not True or scope["productSource"]!=b or env["HUHU_QA_CASE_SHA"]!=b:return False
+        wrapper=qa/".github/scripts/workbench-a04-run.mjs";control=qa/scope["controlFile"]["file"]
+        for p,sha in ((wrapper,scope["wrapperSha256"]),(control,scope["controlFile"]["sha256"])):
+            if not p.is_file() or p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!=sha:return False
+        name=env["HUHU_QA_COMMAND_STAGE"]
+        plan={q["name"]:(qa,q["args"],None) for q in scope["phaseOne"]}
+        plan.update({"create-product":(qa,["git","worktree","add","--detach",str(product),b],None),
+            "pnpm-version":(product,["pnpm","--version"],None),
+            "pnpm-store":(product,["pnpm","store","path","--store-dir="+str(store)],None),
+            "frozen-install":(product,["pnpm","install","--frozen-lockfile","--store-dir="+str(store)],None),
+            "vitest-version":(product,["node",str(wrapper),"--version"],None),
+            "format-proposals":(product,["node",str(wrapper),"--format-proposals"],None)})
+        for q in scope["qualityCommands"]:plan[q["name"]]=(product,q["args"],None)
+        for key,g in scope["groups"].items():
+            if g["kind"]=="vitest" and "linux" in g["hosts"]:plan["unit-"+key]=(product,["node",str(wrapper),"--run",key],g)
+        expected_cwd,args,group=plan[name]
+        if Path(cwd)!=expected_cwd or argv!=args:return False
+        if (expected_cwd==qa and (product.exists() or product.is_symlink())) or (expected_cwd==product and (not product.is_dir() or product.is_symlink() or product.resolve()!=product)):return False
+        stop=own/(name+".stop");supervisor=own/(name+"-supervisor.json")
+        if Path(env["HUHU_QA_STOP_FILE"])!=stop or Path(env["HUHU_QA_SUPERVISOR_FILE"])!=supervisor or any(p.exists() or p.is_symlink() for p in (stop,supervisor)):return False
+        if group:
+            if env["HUHU_QA_CASE_STAGE"]!=name:return False
+            targets=[own/(name+x) for x in (".json","-collection.json","-vitest-receipt.json","-cases.json")]
+            if any(p.exists() or p.is_symlink() for p in targets):return False
+            for p in group["files"]:
+                f=product/p
+                if not f.is_file() or f.is_symlink() or f.resolve()!=f:return False
+                data=f.read_bytes()
+                if hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()!=scope["sourceBlobs"][p]:return False
+        elif "HUHU_QA_CASE_STAGE" in env:return False
+        if name=="format-proposals" and ((public/"format-proposals").exists() or (public/"format-proposals").is_symlink()):return False
+        return True
+    except (KeyError,OSError,ValueError,TypeError,RuntimeError):return False
+
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a04-mail-native-composition-20261226", "github-hosted"
+        "push", REF, "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     if sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "Linux" or os.environ.get("RUNNER_ARCH") != "X64" or os.environ.get("HUHU_ADMISSION_RUNNER_LABEL") != "ubuntu-22.04" or os.environ.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu":
@@ -147,63 +195,11 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
-    argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    scope_path = qa / ".github/scripts/workbench-a04-scope.json"
-    if scope_path.is_symlink() or scope_path.resolve() != scope_path or not scope_path.is_file() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!="b57f348e3ed942d66918eafa504bf22c41af66d70dab7e1039f805ac6f40449d":
-        finish("setup-failed", 125,True)
-    scope = json.loads(scope_path.read_text())
-    revision=scope.get("productSource")
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+    # Same owned supervisor and stop protocol; only the exact source-only
+    # command vector is admitted, without browser/build or native group.
+    argv=sys.argv[1:]
+    if not command_allowed(argv,os.environ,Path.cwd()):
         finish("setup-failed",125,True)
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "a4-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
-    if (report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product"
-        or not re.fullmatch(r"[0-9]+",os.environ["GITHUB_RUN_ID"]) or not re.fullmatch(r"[0-9]+",os.environ["GITHUB_RUN_ATTEMPT"])
-        or "ELECTRON_RENDERER_URL" in os.environ or revision!="becd74889d982b352d3683c7f5b945daa61f6c99"
-        or any(Path(os.environ.get(k,"")) != report_root / v for k,v in
-            (("HUHU_QA_PUBLIC_DIR","public"),("HUHU_QA_SCRATCH_DIR","s"),("npm_config_store_dir","pnpm-store"),("TMPDIR","s"),("TMP","s"),("TEMP","s")))
-        or not all(p.is_dir() and p.resolve()==p and not p.is_symlink() for p in
-                   (qa, report_root, report_root/"public", report_root/"s",report_root/"pnpm-store"))):
-        finish("setup-failed",125,True)
-    def unused(p):
-        return not p.exists() and not p.is_symlink()
-    command_stage=os.environ.get("HUHU_QA_COMMAND_STAGE")
-    wrapper=str(qa/".github/scripts/workbench-a04-run.mjs")
-    def approved_group(stage, args):
-        for key, group in scope["groups"].items():
-            expected_stage = ("unit-" if group["kind"] == "vitest" else "browser-") + key
-            if "linux" not in group["hosts"] or stage != expected_stage:
-                continue
-            targets = [report_root / (stage + suffix) for suffix in
-                       (".json", "-collection.json", "-vitest-receipt.json", "-cases.json", "-supervisor.json")]
-            if (args == ["node", wrapper, "--run", key] and
-                    supervisor_receipt == report_root / (stage + "-supervisor.json") and
-                    os.environ.get("HUHU_QA_CASE_STAGE") == stage and all(unused(p) for p in targets)):
-                return True
-        return False
-    safe_test = approved_group(command_stage, argv)
-    create_product=(command_stage=="create-product" and Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
-    ordinary=[
-        ("pnpm-version",["pnpm","--version"]),
-        ("pnpm-store",["pnpm","store","path",store]),
-        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
-        ("vitest-version",["node",wrapper,"--version"]),
-        ("product-build",["pnpm","build"]),
-        ("web-build",["pnpm","--filter","@huhu/web","run","build"]),
-        ("chromium",["node",wrapper,"--chromium"]),
-        ("keyring",["node",wrapper,"--keyring"]),
-    ]
-    ordinary.extend((q["name"],q["args"]) for q in scope["qualityCommands"])
-    safe_ordinary=any(command_stage==n and argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
-    safe=(os.environ.get("HUHU_QA_CASE_SHA")==revision and stop==report_root/(str(command_stage)+".stop") and unused(stop) and (create_product or (Path.cwd()==Path(product) and Path(product).is_dir() and Path(product).resolve()==Path(product) and (safe_ordinary or safe_test))))
-    if not safe:
-        finish("setup-failed", 125, True)
     child_env = os.environ.copy()
     child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
