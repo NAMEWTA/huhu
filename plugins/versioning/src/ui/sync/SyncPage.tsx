@@ -113,7 +113,7 @@ function SyncActions({
     writable,
     revision,
     scopeOpenRef,
-    active && !graphOpen,
+    active && !graphOpen && scopeWritable,
   );
   const trigger = useRef<HTMLButtonElement | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);

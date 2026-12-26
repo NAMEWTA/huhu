@@ -117,6 +117,8 @@ test("B04 同步确认绑定同名文件字节、手工暂存、单次意图与�
 test("B04 保存后台历史不改变同步边界，主机信任记录不会跟随密码推送", async () => {
   const { a, remote } = await twoVaults();
   put(a.root, "Notes/draft.md", "saved");
+  // Exercise a pre-existing user repo without HUHU's generated history exclusion.
+  put(a.root, ".gitignore", "*.tmp\n");
   put(a.root, ".huhu/history/pending/test", "pending");
   put(a.root, ".huhu/ssh/known_hosts", "synthetic host signature");
   const review = await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner: "desktop" });
