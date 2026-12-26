@@ -1,55 +1,143 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import hashlib
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-SURVIVOR_KINDS = ("xvfb", "dbus", "electron", "chromium", "crashpad", "node", "pnpm", "shell", "core", "python", "other", "unavailable")
-SURVIVOR_STATES = ("running", "sleeping", "uninterruptible", "stopped", "zombie", "dead", "other", "unavailable")
+A12_REF = 'refs/heads/qa/workbench-delivery-a12-fanout-attribution-20261225'
+A12_PRODUCT = '9f08e5c5a15cd69615e8c34070466ba6641f8a47'
+A12_DRIVER = {'browser.mjs': '3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': '91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': 'e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
+A12_STAGED_DRIVER = {'browser.mjs': '3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0', 'editor.mjs': '4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9', 'engine.mjs': 'd2ec628a6de5cb77b02794559cba1da94c5d87895b6d26c881baea4909e28922', 'external.mjs': 'a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416', 'observations.mjs': 'a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe', 'packages.mjs': '627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9', 'restricted.mjs': 'e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008', 'run.mjs': '74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd', 'search.mjs': '78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476', 'sftp-entry.mjs': 'e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77', 'staged-index-probe.mjs': 'c7581e5afa45fc946293b5e01261b3b40466d3c60ae30848e03b86f023b9d156', 'worker.mjs': '55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70'}
+A12_STAGED_ASSETS = {'.github/scripts/a12-staged-attribution/driver-manifest.json': '2421136790c73831e0472674d9ec532ad712d88cd3db4a11b52190f68b91cdc8', '.github/scripts/a12-staged-attribution/driver-patches.json': '1377bd6285794391b2b11fb970dcac2a824890328a2d37b49499e96cec60ae77', '.github/scripts/a12-staged-attribution/materialize-staged-driver.mjs': '587194cba1e7752a75aaa321bea3bc7dcbc5ba364d6e7f116e27f33bcb9f0e29', '.github/scripts/a12-staged-attribution/staged-index-probe.mjs': 'c7581e5afa45fc946293b5e01261b3b40466d3c60ae30848e03b86f023b9d156', '.github/scripts/a12-staged-attribution/qualify-staged-attribution.mjs': 'cfed4f833920c3e1da121dc81e07ca73266d977a80ae6d2ac050bd44e198db61', '.github/scripts/a12-staged-attribution/workbench-a12-watch-summary.mjs': 'e54e2575db692b39a88b3c3e5d61482d95eaa0da04ec511ec475e07603d45ddf'}
+A12_UNITS = {'unit-prepared-lane': ('packages/vault/test/watch-prepared-lane.test.ts', '3d90c3a2037abb406a268bf504eeba836c8c779d8797523c72e0681c39482a1b'), 'unit-staged-creation': ('packages/vault/test/watch-staged-creation.test.ts', '476bbc15fa87652008f763d4207c6dedac7e1e092484415deb82b16d55eb325a'), 'unit-index-health': ('packages/kernel/test/index-health.test.ts', 'be0994655fc7f60b3fb5c3de1de076be9a098269b8c38f01aa15e74b0bc984b4'), 'unit-creation-transaction': ('packages/vault/test/watcher-creation-transaction.test.ts', '722f8d8986a481ad7937826cc602276b3831cadf01fd1df9b3f9c0a26cf14370'), 'unit-local-comparison': ('packages/vault/test/watcher-local-comparison.test.ts', '17016b67371f750e755a505b6d11ad3ae1ac37ea08798cb0d33d1d4725b82f14'), 'unit-watcher': ('packages/vault/test/watcher.test.ts', 'b46c2661603376c5c2f5a89a04406ac2161c8ea09b88fe92f04ab4a8b72a10ec'), 'unit-prepared-fanout': ('apps/engine/test/watch-prepared-fanout.test.ts', '4c6a956783cd135bc316b8c33ec7c31019cc96177553b9611a83373234686a0a')}
+A12_REPORTER_SHA = '297125d8997e3bb4f7c0914813d33bc7d5dcd85f5b99cd79c1d7c702add4b8bd'
 
-def survivor_census(found, read_metadata):
-    """Bounded count-only census of already proven descendants; no PID/name/argv is exported."""
-    kind_counts = dict.fromkeys(SURVIVOR_KINDS, 0)
-    state_counts = dict.fromkeys(SURVIVOR_STATES, 0)
-    limit = 256
-    for pid, expected in list(found.items())[:limit]:
-        data = read_metadata(pid, expected)
-        if data is None:
-            kind = state = "unavailable"
-        else:
-            name, code = data
-            kind = {
-                "Xvfb": "xvfb", "dbus-daemon": "dbus", "dbus-broker": "dbus",
-                "electron": "electron", "Electron": "electron", "chrome": "chromium",
-                "chromium": "chromium", "chromium-browse": "chromium", "chrome_crashpad": "crashpad",
-                "node": "node", "pnpm": "pnpm", "sh": "shell", "dash": "shell", "bash": "shell",
-                "hc": "core", "huhu": "core", "herdr": "core", "python3": "python", "python": "python",
-            }.get(name, "other")
-            state = {
-                "R": "running", "S": "sleeping", "I": "sleeping", "D": "uninterruptible",
-                "T": "stopped", "t": "stopped", "Z": "zombie", "X": "dead", "x": "dead",
-            }.get(code, "other")
-        kind_counts[kind] += 1
-        state_counts[state] += 1
-    return {"observedCount": len(found), "classifiedCount": min(limit, len(found)),
-            "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
+A12_FANOUT_TESTS = '186ea1c40e4882d366437c83b9c9a49b9a230090'
+A12_RED_UNITS = {'red-prepared-fanout': ('apps/engine/test/watch-prepared-fanout.test.ts', '4c6a956783cd135bc316b8c33ec7c31019cc96177553b9611a83373234686a0a')}
+
+def command_allowed(argv, env, cwd):
+    """Exact controller-to-subprocess command boundary for the new owned lane."""
+    try:
+        if (
+            (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
+             env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
+             env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
+            ("true", "push", A12_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
+            or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
+            or not re.fullmatch(r"[a-f0-9]{40}", env["GITHUB_SHA"])
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
+        ):
+            return False
+        qa = Path(env["GITHUB_WORKSPACE"]).resolve()
+        parent = Path(env["RUNNER_TEMP"]).resolve()
+        owned = parent / ("huhu-a12-fanout-attribution-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
+        product = owned / "product"
+        scratch = owned / "scratch"
+        public = owned / "public"
+        store_base = owned / "pnpm-store"
+        original = scratch / "e2"
+        staged = scratch / "e2staged"
+        stage = env["HUHU_QA_STAGE"]
+        driver = staged if stage == "wstagedprofile" else original
+        driver_inventory = A12_STAGED_DRIVER if stage == "wstagedprofile" else A12_DRIVER
+        def ordinary_dir(p):
+            return p.is_dir() and not p.is_symlink() and p.resolve(strict=True) == p
+        def ordinary_file(p, expected):
+            return (p.is_file() and not p.is_symlink() and p.resolve(strict=True) == p and
+                    hashlib.sha256(p.read_bytes()).hexdigest() == expected)
+        if not all(ordinary_dir(p) for p in (qa, owned, scratch, public, store_base, driver)):
+            return False
+        if (
+            Path(env["HUHU_QA_REPORT_DIR"]) != owned
+            or Path(env["HUHU_QA_PRODUCT_DIR"]) != product
+            or Path(env["HUHU_QA_SCRATCH_DIR"]) != scratch
+            or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
+            or Path(env["npm_config_store_dir"]) != store_base
+            or Path(env["HUHU_QA_E2_DRIVER_DIR"]) != driver
+            or any(Path(env[k]) != scratch for k in ("TMPDIR", "TMP", "TEMP"))
+        ):
+            return False
+        if sorted(p.name for p in driver.iterdir()) != sorted(driver_inventory) or not all(
+            ordinary_file(driver/name, expected) for name,expected in driver_inventory.items()
+        ):
+            return False
+        if not all(ordinary_file(qa/name, expected) for name,expected in A12_STAGED_ASSETS.items()):
+            return False
+        if stage == "materialize-staged" and (staged.exists() or staged.is_symlink()):
+            return False
+        b = A12_PRODUCT
+        red = A12_FANOUT_TESTS
+        store = "--store-dir=" + str(store_base)
+        stop = owned / (stage + ".stop")
+        supervisor = owned / (stage + "-supervisor.json")
+        case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
+        reporter = qa / ".github/scripts/workbench-a12-unit-report.mjs"
+        if not ordinary_file(reporter, A12_REPORTER_SHA):
+            return False
+        stages = {
+            "create-product": ("", red, qa, ["git", "worktree", "add", "--detach", str(product), red]),
+            "pnpm-version": (red, red, product, ["pnpm", "--version"]),
+            "pnpm-store": (red, red, product, ["pnpm", "store", "path", store]),
+            "frozen-install": (red, red, product, ["pnpm", "install", "--frozen-lockfile", store]),
+            "vitest-version": (red, red, product, ["pnpm", "exec", "vitest", "--version"]),
+            "checkout-product": (red, b, product, ["git", "checkout", "--detach", b]),
+            "materialize-staged": (b,b,product,["node",str(qa/".github/scripts/a12-staged-attribution/materialize-staged-driver.mjs"),str(qa),str(scratch)]),
+            "wbase": (b, b, product, ["node",str(original/"run.mjs"),"--root",str(product),"--phase","watch",
+                                      "--label","wbase","--power","unknown","--idle","shared","--timeout-sec","1200",
+                                      "--resource-budget","10,3,40,10"]),
+            "wstagedprofile": (b,b,product,["node",str(staged/"run.mjs"),"--root",str(product),"--phase","watch",
+                                      "--label","wstagedprofile","--power","unknown","--idle","shared","--timeout-sec","1200",
+                                      "--resource-budget","10,3,40,10"]),
+        }
+        unit = A12_RED_UNITS.get(stage) or A12_UNITS.get(stage)
+        if unit:
+            target = red if stage in A12_RED_UNITS else b
+            unit_file, source_hash = unit
+            output = owned / (stage + ".json")
+            receipt = owned / (stage + "-vitest-receipt.json")
+            if (
+                env["HUHU_QA_CASE_STAGE"] != stage or env["HUHU_QA_CASE_SHA"] != target
+                or env["HUHU_QA_CASE_FILE"] != unit_file
+                or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
+                or not ordinary_file(product/unit_file, source_hash)
+                or any(p.exists() or p.is_symlink() for p in (output, receipt))
+                or len({output,receipt,supervisor,stop}) != 4
+            ):
+                return False
+            stages[stage] = (target,target,product,["pnpm","exec","vitest","run",unit_file,"--maxWorkers=1","--minWorkers=1",
+                 "--reporter=default","--reporter=json","--reporter="+str(reporter),"--outputFile.json="+str(output)])
+        elif any(k in env for k in case_keys):
+            return False
+        if stage not in stages:
+            return False
+        before,after,directory,expected = stages[stage]
+        return (
+            env["HUHU_QA_STAGE_BEFORE"] == before and env["HUHU_QA_STAGE_AFTER"] == after
+            and Path(cwd) == directory and argv == expected
+            and ((not product.exists() and not product.is_symlink()) if stage == "create-product" else ordinary_dir(product))
+            and Path(env["HUHU_QA_STOP_FILE"]) == stop and Path(env["HUHU_QA_SUPERVISOR_FILE"]) == supervisor
+            and not any(p.exists() or p.is_symlink() for p in (stop,supervisor))
+        )
+    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
+        return False
 
 
 def main():
-    if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-joint-ordinary-r7-20261225", "github-hosted"
-    ):
-        print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
+    if not command_allowed(sys.argv[1:], os.environ, Path.cwd()):
+        print("unexpected hosted guard context or command", file=sys.stderr)
+        raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
-    survivors = None
 
     def finish(outcome, code, drained):
         # No raw subprocess output, argv, data, cgroup paths, credentials or PIDs.
@@ -60,17 +148,14 @@ def main():
             "rootExitCode": child.returncode if child is not None else None,
             "reaped": reaped,
             "drained": drained,
-            "survivors": survivors,
         }
-        temporary = supervisor_receipt.with_suffix(".tmp")
+        temporary = receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        # A completed Vitest reporter owns its independent receipt. Neither
-        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, supervisor_receipt, follow_symlinks=False)
+            os.link(temporary, receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -92,6 +177,8 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
+    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
+        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -104,20 +191,6 @@ def main():
             fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
             return int(fields[1]), int(fields[19])
         except (FileNotFoundError, ProcessLookupError):
-            return None
-
-    def read_survivor_metadata(pid, expected):
-        # This metadata is read only for the already verified owned tree, and
-        # revalidated by PID start identity; an exit/reparent/race is unknown.
-        try:
-            if identity(pid) != expected:
-                return None
-            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-            name = Path(f"/proc/{pid}/comm").read_text(errors="replace").strip()
-            if (int(fields[1]), int(fields[19])) != expected or identity(pid) != expected:
-                return None
-            return name, fields[0]
-        except (OSError, ValueError, IndexError):
             return None
 
     def descendants():
@@ -190,73 +263,10 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
+    # No shell, no additional commands. The actual predicate above bound the
+    # argv, owned stage, product source and frozen driver before any side effect.
     argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    scope_path = qa / ".github/scripts/workbench-joint-scope.json"
-    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
-        finish("setup-failed", 125,True)
-    scope = json.loads(scope_path.read_text())
-    revision=scope.get("productSource")
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
-        finish("setup-failed",125,True)
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "h7-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
-    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
-        finish("setup-failed",125,True)
-    scratch = exact_root / "s"
-    if (scratch.resolve() != scratch or scratch.is_symlink() or not scratch.is_dir() or
-        any(os.environ.get(name) != str(scratch) for name in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
-        finish("setup-failed",125,True)
-    def unused(p):
-        return not p.exists() and not p.is_symlink()
-    def escape_title(value):
-        return "".join(("\\"+v if v in ".*+?^${}()|[]\\" else v) for v in value)
-    def selected_pattern(c):
-        return "--testNamePattern=(?:^|[ >])(?:"+"|".join(escape_title(t) for t in c["titles"])+")$"
-    reporter = "--reporter=" + str(qa / ".github/scripts/workbench-scoped-ordinary-report.mjs")
-    safe_test = False
-    for c in scope["cohorts"]:
-        stage="unit-"+c["key"]; out=report_root/(stage+".json"); receipt=report_root/(stage+"-vitest-receipt.json")
-        form=["pnpm","exec","vitest","run",c["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",reporter,"--outputFile.json="+str(out)]
-        if c["mode"]=="selected":form.append(selected_pattern(c))
-        if argv==form and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(p) for p in (out,receipt,supervisor_receipt)):
-            safe_test=True
-    safe_browser=False
-    for w in scope["witnesses"]:
-        stage="browser-"+w["key"];out=report_root/(stage+".json")
-        b15=w["key"]=="dashboard-native-web"
-        phase_receipt=report_root/"browser-dashboard-native-web-phases.jsonl"
-        phase_env=os.environ.get("HUHU_QA_B15_PHASE_RECEIPT")
-        phase_ok=(phase_env==str(phase_receipt) and unused(phase_receipt)) if b15 else phase_env is None
-        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"+(","+str(qa/".github/scripts/workbench-scoped-ordinary-report.mjs") if b15 else "")]
-        if phase_ok and argv==argv0 and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE")==str(out) and supervisor_receipt==report_root/(stage+"-supervisor.json") and unused(out) and unused(supervisor_receipt):
-            safe_browser=True
-    safe_node=any(argv==["node","--test","--test-concurrency=1","--test-reporter=tap",c["file"]] and supervisor_receipt==report_root/("node-"+c["key"]+"-supervisor.json") and unused(supervisor_receipt) for c in scope["nodeCohorts"])
-    create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
-    ordinary=[
-        ("pnpm-version",["pnpm","--version"]),
-        ("pnpm-store",["pnpm","store","path",store]),
-        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
-        ("vitest-version",["pnpm","exec","vitest","--version"]),
-        ("lint",["pnpm","lint"]),("typecheck",["pnpm","typecheck"]),("format",["pnpm","format:check"]),
-        ("product-build",["pnpm","build"]),("web-build",["pnpm","--filter","@huhu/web","run","build"]),
-        ("chromium",["pnpm","exec","playwright","install","chromium"]),
-    ]
-    safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
-    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node))
-    if not safe:
-        finish("setup-failed", 125, True)
-    child_env = os.environ.copy()
-    if argv in (["pnpm", "build"],["pnpm","--filter","@huhu/web","run","build"]):
-        # Source-owned build-info normally prefers the workflow SHA. Let it independently
-        # resolve git HEAD in the already-verified detached product checkout instead.
-        child_env.pop("GITHUB_SHA", None)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
@@ -277,19 +287,13 @@ def main():
             empty = reap()
             if stopping or stop.exists():
                 reason = "stop-requested"
-            else:
-                found = descendants()
-                if not empty or found:
-                    reason = "live-descendant"
-                    survivors = survivor_census(found, read_survivor_metadata)
+            elif not empty or descendants():
+                reason = "live-descendant"
         if reason is None:
             # Reap completed children, then establish zero actual owned
             # descendants. A forced kill is never normalized to child success.
-            empty = reap()
-            found = descendants()
-            if not empty or found:
+            if not reap() or descendants():
                 reason = "late-descendant"
-                survivors = survivor_census(found, read_survivor_metadata)
             else:
                 finish("child-exit", child.returncode if child.returncode >= 0 else 128 - child.returncode, True)
         if not drain():
@@ -298,11 +302,7 @@ def main():
     finally:
         # If a status write or another operation threw, ensure the private
         # process tree is still drained before propagating failure.
-        empty = reap()
-        found = descendants()
-        if not empty or found:
-            if survivors is None:
-                survivors = survivor_census(found, read_survivor_metadata)
+        if not reap() or descendants():
             if not drain():
                 finish("drain-unconfirmed", 125, False)
             finish("late-descendant", 124, True)
