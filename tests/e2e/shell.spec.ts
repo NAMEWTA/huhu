@@ -1566,6 +1566,8 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     await hostDialog.getByLabel("端口", { exact: true }).fill(String(srv.port));
     await hostDialog.getByLabel("用户名").fill("u");
     await hostDialog.getByLabel("密码", { exact: true }).fill("e2e-ssh-pw");
+    await hostDialog.getByLabel("独立加密口令").fill("ssh-fixture-wrap");
+    await hostDialog.getByLabel("再次输入口令").fill("ssh-fixture-wrap");
     await hostDialog.getByRole("button", { name: "保存", exact: true }).click();
     await expect(ssh.getByRole("button", { name: /^测试机 / })).toBeVisible();
 
