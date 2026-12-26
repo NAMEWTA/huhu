@@ -164,7 +164,9 @@ test.each(["complete", "cancel", "unmount"])("OAuth polling preserves a slow sta
   await clickButton(panel, "登录 OAuth");
   const dialog = panel.querySelector("dialog")!;
   dialog.querySelector<HTMLInputElement>('input[name="account"]')!.value = "测试账号";
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  // jsdom drives animation frames with an interval. Keep both on the same clock
+  // so disposing a polling clock cannot strand the next test's keyboard focus.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "requestAnimationFrame", "cancelAnimationFrame"] });
   const tick = (ms: number) =>
     act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
