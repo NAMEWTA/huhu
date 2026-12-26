@@ -863,3 +863,8 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## A14 浏览器原生点击与预先选中的属性节点
 
 - `app/src/editor/components/NodePropertyPanel.tsx` 把同一手势的判定放到 Radix Slot 合成的冒泡回调。浏览器在捕获和冒泡间执行微任务时，预先选中节点打开的已缓存面板仍可编辑。下一次点击、点外及 Esc 继续关闭面板。
+
+## A13 本地光标与窗口恢复
+
+- `app/src/editor/awareness-heartbeat-runtime.ts` 在 HUHU 的本地文档中复用 y-protocols 的本地状态续期。窗口恢复可见、重新显示或获得焦点时沿用原过期检查。解绑当前文档时注销全部监听，旧文档的迟到解绑不影响新文档。
+- `app/src/editor/awareness-heartbeat.worker.ts` 已删除。LocalDocProvider 没有需要向远端续期的连接。保留本地用户、模式、选区和光标，同一方案不适用于需要后台保活的远端协作。上游固定点为 Open Knowledge `44a2e0a6acce5952da0764746e3693fded5025b4`。

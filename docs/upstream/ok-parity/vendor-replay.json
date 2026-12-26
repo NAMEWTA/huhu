@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "da2533fb72982155261b3d00ab71fe86841d63cb006cfccf2ccca765afeecea3",
+      "sha256": "ee470ef29ae041ccae424da5bfc087095e31bf10ffea634b17b594732826b6fe",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2484,8 +2484,9 @@
       "target": "app/src/editor/awareness-heartbeat-runtime.ts",
       "upstream": "packages/app/src/editor/awareness-heartbeat-runtime.ts",
       "blob": "5ffdae7068254ed1ba7a6361d3bf9587ab5e7d30",
-      "sha256": "6e5bd69d5f58493730c9b4c37c54a1b9d6315f8be40685e6a4621f70779055cf",
-      "method": "copy"
+      "sha256": "5f5249bb5e358b9a2c865701058e1e1cbdc8c7b3814ecc1a685d88e833ff0b80",
+      "method": "patch",
+      "description": "PATCHES.md:869 - `app/src/editor/awareness-heartbeat-runtime.ts` 在 HUHU 的本地文档中复用 y-protocols 的本地状态续期。窗口恢复可见、重新显示或获得焦点时沿用原过期检查。解绑当前文档时注销全部监听，旧文档的迟到解绑不影响新文档。"
     },
     {
       "target": "app/src/editor/awareness-heartbeat.test.ts",
@@ -2501,13 +2502,6 @@
       "sha256": "5f1be8558b156e7a8b5e60f26e2e6684b3a41048808710d1d1816ee77eb38d7e",
       "method": "patch",
       "description": "PATCHES.md:606 - P-H06-01 `app/src/editor/awareness-heartbeat.ts`：当前 awareness 解绑时停止 ticker，避免最后一个编辑器离开后 Worker 仍运行；下一次挂载按现有入口重启。"
-    },
-    {
-      "target": "app/src/editor/awareness-heartbeat.worker.ts",
-      "upstream": "packages/app/src/editor/awareness-heartbeat.worker.ts",
-      "blob": "715c0c74db62ca669012d83dbd8a050893abfa74",
-      "sha256": "349016a82d47d28f905440eae47b838a632f0753ffa0cf1ad1cd177691b2c4c4",
-      "method": "copy"
     },
     {
       "target": "app/src/editor/awareness-user.ts",
