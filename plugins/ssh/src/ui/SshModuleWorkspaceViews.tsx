@@ -5,61 +5,102 @@ import type { FileSession } from "../shared/files.js";
 import type { OutboundProxySummary } from "../shared/outbound-proxy.js";
 import type { TransferLocation } from "../shared/transfers.js";
 import type { ConnectionStatus, HostKeyPrompt, KnownHostKey, SshAuthenticationPrompt } from "../shared/trust.js";
-import { ConnectionProgress, ConnectionWorkspace, type ResumeSession, type Shell } from "./ConnectionWorkspace.js";
+import { ConnectionProgress } from "./ConnectionProgress.js";
+import { ConnectionWorkspace, type ResumeSession, type Shell } from "./ConnectionWorkspace.js";
 import { FileWorkspace } from "./FileWorkspace.js";
 import { HostOverview, type SshAuditEntry } from "./HostOverview.js";
 import type { HostAction } from "./HostSidebar.js";
 import { QuickConnectionView } from "./QuickConnectionDialog.js";
 import { ReconnectSchedule } from "./ReconnectSchedule.js";
 import type { Setting } from "./SshWorkbenchChrome.js";
-import { connectionTarget, lastView, message, type connectionState as sessionState, type DisconnectScope, type WorkspaceTab } from "./ssh-module-sessions.js";
+import {
+  connectionTarget,
+  lastView,
+  message,
+  type connectionState as sessionState,
+  type DisconnectScope,
+  type WorkspaceTab,
+} from "./ssh-module-sessions.js";
 import type { Host } from "./host-record.js";
 
 /** A render helper, not a new owner component: the keyed pane and its contained
  * terminal/file workspace remain at their original React positions. */
-export function renderSshWorkspaceTab(tab: WorkspaceTab, {
-  connectionState, settings, activeTab, tabsId, active, transfers, palette, hostAction, quickTarget,
-  closeTabs, setQuickTarget, openReview, removeTab, fileFocus, ready, hostOverview, sessionVisible,
-  sidebarToggle, setTabs, narrow, workspaceShells, tunnels, disconnectTab, connect, openFiles,
-  showTransfers, openTransferOrigin, setHostAction, openExec, hosts, trust, auth, setDismissed,
-  disconnect, setError,
-}: {
-  connectionState(tab: WorkspaceTab): ReturnType<typeof sessionState>;
-  settings: Setting | undefined;
-  activeTab: string | null;
-  tabsId: string;
-  active: boolean;
-  transfers: boolean;
-  palette: boolean;
-  hostAction: HostAction | null;
-  quickTarget: string | undefined;
-  closeTabs(ids: readonly string[]): Promise<boolean>;
-  setQuickTarget(value: string | undefined): void;
-  openReview(prompt: HostKeyPrompt): void;
-  removeTab(id: string): void;
-  fileFocus: { id: string; path: string } | undefined;
-  ready: ReadonlySet<string>;
-  hostOverview(host: Host | null): ReactNode;
-  sessionVisible: boolean | undefined;
-  sidebarToggle: ReactNode;
-  setTabs: Dispatch<SetStateAction<WorkspaceTab[]>>;
-  narrow: boolean;
-  workspaceShells: ReadonlySet<string> | undefined;
-  tunnels(hostId?: string, shown?: boolean): ReactNode;
-  disconnectTab(hostId: string, expected: DisconnectScope): Promise<void>;
-  connect(host: Pick<Host, "id">): Promise<void>;
-  openFiles(session: FileSession, inTab?: boolean): Promise<void>;
-  showTransfers(value: boolean): void;
-  openTransferOrigin(session: TransferLocation): void;
-  setHostAction(action: HostAction | null): void;
-  openExec(id: string): void;
-  hosts: Host[];
-  trust: HostKeyPrompt | undefined;
-  auth: SshAuthenticationPrompt | undefined;
-  setDismissed(value: string | null): void;
-  disconnect(hostId: string): Promise<void>;
-  setError(value: string): void;
-}): ReactNode {
+export function renderSshWorkspaceTab(
+  tab: WorkspaceTab,
+  {
+    connectionState,
+    settings,
+    activeTab,
+    tabsId,
+    active,
+    transfers,
+    palette,
+    hostAction,
+    quickTarget,
+    closeTabs,
+    setQuickTarget,
+    openReview,
+    removeTab,
+    fileFocus,
+    ready,
+    hostOverview,
+    sessionVisible,
+    sidebarToggle,
+    setTabs,
+    narrow,
+    workspaceShells,
+    tunnels,
+    disconnectTab,
+    connect,
+    openFiles,
+    showTransfers,
+    openTransferOrigin,
+    setHostAction,
+    openExec,
+    hosts,
+    trust,
+    auth,
+    setDismissed,
+    disconnect,
+    setError,
+  }: {
+    connectionState(tab: WorkspaceTab): ReturnType<typeof sessionState>;
+    settings: Setting | undefined;
+    activeTab: string | null;
+    tabsId: string;
+    active: boolean;
+    transfers: boolean;
+    palette: boolean;
+    hostAction: HostAction | null;
+    quickTarget: string | undefined;
+    closeTabs(ids: readonly string[]): Promise<boolean>;
+    setQuickTarget(value: string | undefined): void;
+    openReview(prompt: HostKeyPrompt): void;
+    removeTab(id: string): void;
+    fileFocus: { id: string; path: string } | undefined;
+    ready: ReadonlySet<string>;
+    hostOverview(host: Host | null): ReactNode;
+    sessionVisible: boolean | undefined;
+    sidebarToggle: ReactNode;
+    setTabs: Dispatch<SetStateAction<WorkspaceTab[]>>;
+    narrow: boolean;
+    workspaceShells: ReadonlySet<string> | undefined;
+    tunnels(hostId?: string, shown?: boolean): ReactNode;
+    disconnectTab(hostId: string, expected: DisconnectScope): Promise<void>;
+    connect(host: Pick<Host, "id">): Promise<void>;
+    openFiles(session: FileSession, inTab?: boolean): Promise<void>;
+    showTransfers(value: boolean): void;
+    openTransferOrigin(session: TransferLocation): void;
+    setHostAction(action: HostAction | null): void;
+    openExec(id: string): void;
+    hosts: Host[];
+    trust: HostKeyPrompt | undefined;
+    auth: SshAuthenticationPrompt | undefined;
+    setDismissed(value: string | null): void;
+    disconnect(hostId: string): Promise<void>;
+    setError(value: string): void;
+  },
+): ReactNode {
   const { host, status, busy, mismatched, isReady } = connectionState(tab);
   const shown = !settings && tab.id === activeTab;
   const connection = status?.connectionId ?? status?.attemptId;
@@ -171,36 +212,60 @@ export function renderSshWorkspaceTab(tab: WorkspaceTab, {
   );
 }
 
-export function renderSshHostOverview(host: Host | null, {
-  overviewHostId, knownKeys, hosts, group, byHost, outbound, openCommands, drawerButton, commandButton,
-  desktop, showTransfers, audit, tunnels, connections, disconnect, setError, shells, engine,
-  connect, chooseHost, resumeHost, openHostFiles, setHostAction, openImport,
-}: {
-  overviewHostId: string | undefined;
-  knownKeys: { readonly data?: KnownHostKey[] | undefined };
-  hosts: Host[];
-  group(id: string): string;
-  byHost: ReadonlyMap<string, ConnectionStatus>;
-  outbound: { readonly data?: OutboundProxySummary | undefined };
-  openCommands(origin: HTMLElement | null): void;
-  drawerButton: RefObject<HTMLButtonElement | null>;
-  commandButton: RefObject<HTMLButtonElement | null>;
-  desktop: boolean;
-  showTransfers(value: boolean): void;
-  audit: { readonly data?: SshAuditEntry[] | undefined };
-  tunnels(hostId?: string, shown?: boolean): ReactNode;
-  connections: { readonly data?: ConnectionStatus[] | undefined };
-  disconnect(hostId: string, attemptId?: string): Promise<void>;
-  setError(value: string): void;
-  shells: { readonly data?: (Shell & { hostId: string })[] | undefined; refetch(): unknown };
-  engine: ReturnType<typeof useEngine>;
-  connect(host: Pick<Host, "id">): Promise<void>;
-  chooseHost(host: Host): void;
-  resumeHost(host: Host, shellId?: string, requestedView?: ResumeSession["view"]): void;
-  openHostFiles(host: Host): Promise<void>;
-  setHostAction(action: HostAction | null): void;
-  openImport(origin: HTMLElement | null): void;
-}): ReactNode {
+export function renderSshHostOverview(
+  host: Host | null,
+  {
+    overviewHostId,
+    knownKeys,
+    hosts,
+    group,
+    byHost,
+    outbound,
+    openCommands,
+    drawerButton,
+    commandButton,
+    desktop,
+    showTransfers,
+    audit,
+    tunnels,
+    connections,
+    disconnect,
+    setError,
+    shells,
+    engine,
+    connect,
+    chooseHost,
+    resumeHost,
+    openHostFiles,
+    setHostAction,
+    openImport,
+  }: {
+    overviewHostId: string | undefined;
+    knownKeys: { readonly data?: KnownHostKey[] | undefined };
+    hosts: Host[];
+    group(id: string): string;
+    byHost: ReadonlyMap<string, ConnectionStatus>;
+    outbound: { readonly data?: OutboundProxySummary | undefined };
+    openCommands(origin: HTMLElement | null): void;
+    drawerButton: RefObject<HTMLButtonElement | null>;
+    commandButton: RefObject<HTMLButtonElement | null>;
+    desktop: boolean;
+    showTransfers(value: boolean): void;
+    audit: { readonly data?: SshAuditEntry[] | undefined };
+    tunnels(hostId?: string, shown?: boolean): ReactNode;
+    connections: { readonly data?: ConnectionStatus[] | undefined };
+    disconnect(hostId: string, attemptId?: string): Promise<void>;
+    setError(value: string): void;
+    shells: { readonly data?: (Shell & { hostId: string })[] | undefined; refetch(): unknown };
+    engine: ReturnType<typeof useEngine>;
+    connect(host: Pick<Host, "id">): Promise<void>;
+    chooseHost(host: Host): void;
+    resumeHost(host: Host, shellId?: string, requestedView?: ResumeSession["view"]): void;
+    openHostFiles(host: Host): Promise<void>;
+    setHostAction(action: HostAction | null): void;
+    openImport(origin: HTMLElement | null): void;
+  },
+): ReactNode {
   const saved =
     host && host.id === overviewHostId && (!host.jumpHostIds.length || host.routeDisabled)
       ? knownKeys.data?.filter((key) => !key.routeScope && key.host === host.host && key.port === host.port)
