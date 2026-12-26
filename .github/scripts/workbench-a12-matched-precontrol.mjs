@@ -7,10 +7,10 @@ import { createHash } from "node:crypto";
 import {platformResources, reason as resourceReason, samplePlatformResources} from "./workbench-admission.mjs";
 import {cohorts,summarizeA12,unavailableA12} from "./workbench-a12-matched-precontrol-report.mjs";
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226";
+const ref="refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226";
 const scope=JSON.parse(fs.readFileSync(new URL("./workbench-a12-matched-scope.json",import.meta.url),"utf8"));
 const b=scope.product,t=scope.testParent,base=scope.base;
-const expectedScopeHash="79f9a60d8093ee2add939cb8824b2ab29ab85cc42a6e111ddb88c2c800ebf3a7";
+const expectedScopeHash="24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4";
 const approved=[...scope.approvedPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -62,7 +62,7 @@ function checkProduct(expected) {
 function validate(){
   if(scope.status!=="BOUND-REVIEWED"||scope.qaRef!==ref||e.NODE_OPTIONS!=="--max-old-space-size=4096"||
     digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a12-matched-scope.json")))!==expectedScopeHash||
-    b!=="888e12f33a56f058bb3d4955b417f1ab4529685e"||t!=="47d30839b47cca1e6c6037c3e6ee86e1065aaabe"||base!=="b1fc440b09eb7c0413239cd607887f9af6c937c8")throw fail("fixed matched-rule scope differs");
+    b!=="7d43c621c56014a6c293248b75b13f67d6fba7df"||t!=="d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"||base!=="888e12f33a56f058bb3d4955b417f1ab4529685e")throw fail("fixed matched-rule scope differs");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
@@ -73,10 +73,12 @@ function validate(){
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA,b);parent(b,t);parent(t,base);
-  requirePaths(b,e.GITHUB_SHA,approved);requirePaths(base,t,[scope.testFile]);requirePaths(t,b,[scope.productFile]);
-  for(const rev of [base,t,b])if(git(qa,"show","-s","--format=%T",rev)!==scope.trees[rev]||
-      JSON.stringify(git(qa,"show","-s","--format=%P",rev).split(" "))!==JSON.stringify(scope.parents[rev]))throw fail("exact matched-rule product tree or parents differ");
+  parent(e.GITHUB_SHA,b); requirePaths(b,e.GITHUB_SHA,approved);
+  for (const row of [{"commit":"b1fc440b09eb7c0413239cd607887f9af6c937c8","tree":"63c501374e788015464753014173ee8a0ff72963","parents":["da9062402376a62cab88143e3ac59fcdab4de27c","a08d4acaea476232f3c70d72b80a13caf2e5a0a0"]},{"commit":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","tree":"563bb1552d4ee760c0da43aa5c633ecd3b899516","parents":["b1fc440b09eb7c0413239cd607887f9af6c937c8"]},{"commit":"888e12f33a56f058bb3d4955b417f1ab4529685e","tree":"8007c4c4149939dcbdb33e4288168913da54fa90","parents":["47d30839b47cca1e6c6037c3e6ee86e1065aaabe"]},{"commit":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","tree":"15a16d9fa5a8d5861ad78b2230ff7a51c456b86e","parents":["47d30839b47cca1e6c6037c3e6ee86e1065aaabe"]},{"commit":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","tree":"ab1874b8b3b7674c9b1e112532828a523605cca8","parents":["888e12f33a56f058bb3d4955b417f1ab4529685e","d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"]},{"commit":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","tree":"e68d1b47579a2158c8a652f97a710f409df97954","parents":["888e12f33a56f058bb3d4955b417f1ab4529685e"]},{"commit":"b4c0652a33f84ce950db4e8239ceee4168ead9de","tree":"2ff4dd7f25575f73232ca6ddc5d8f2e5d977eb1b","parents":["50f4a2a1d9edab1ac1e8aae064fb1624961d272f"]},{"commit":"7d43c621c56014a6c293248b75b13f67d6fba7df","tree":"d8a17a907e6680775840a0b2438ef5daf82c89f6","parents":["803a3be776b42b1deec18888e6b951bfcd6f7ad0","b4c0652a33f84ce950db4e8239ceee4168ead9de"]}]) {
+    parent(row.commit,row.parents.join(" "));
+    if(git(qa,"show","-s","--format=%T",row.commit)!==row.tree)throw fail("fixed joint source tree differs");
+  }
+  for(const row of [{"from":"b1fc440b09eb7c0413239cd607887f9af6c937c8","to":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","to":"888e12f33a56f058bb3d4955b417f1ab4529685e","paths":["packages/kernel/src/knowledge-access.ts"]},{"from":"47d30839b47cca1e6c6037c3e6ee86e1065aaabe","to":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"888e12f33a56f058bb3d4955b417f1ab4529685e","to":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]},{"from":"d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7","to":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","paths":["packages/kernel/src/knowledge-access.ts"]},{"from":"888e12f33a56f058bb3d4955b417f1ab4529685e","to":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","paths":["packages/vault/test/watch-renewed-fresh-owner.test.ts"]},{"from":"50f4a2a1d9edab1ac1e8aae064fb1624961d272f","to":"b4c0652a33f84ce950db4e8239ceee4168ead9de","paths":["apps/engine/src/boot-vault.ts","packages/vault/src/index/vault-index.ts","packages/vault/src/watch/preparation-fence.ts","packages/vault/src/watch/watcher.ts"]},{"from":"803a3be776b42b1deec18888e6b951bfcd6f7ad0","to":"7d43c621c56014a6c293248b75b13f67d6fba7df","paths":["apps/engine/src/boot-vault.ts","packages/vault/src/index/vault-index.ts","packages/vault/src/watch/preparation-fence.ts","packages/vault/src/watch/watcher.ts","packages/vault/test/watch-renewed-fresh-owner.test.ts"]},{"from":"b4c0652a33f84ce950db4e8239ceee4168ead9de","to":"7d43c621c56014a6c293248b75b13f67d6fba7df","paths":["packages/kernel/test/knowledge-matched-path-projection.test.ts"]}])requirePaths(row.from,row.to,row.paths);
   for(const rev of [t,b]){
     const names=git(qa,"ls-tree","-r","--name-only",rev).split("\n");
     if(JSON.stringify(dependencyInputs(names))!==JSON.stringify(scope.dependencyInputs.map(r=>r.file)))throw fail("exact 44 dependency input paths differ");
@@ -308,10 +310,10 @@ function stages(){
   test("old-matched",t,cohorts[0],true);
   add("switch-product",t,b,["git","switch","--detach",b],120);
   for(const row of cohorts)test("b-"+row.key,b,row);
-  add("format",b,b,["pnpm","exec","oxfmt","--check",scope.testFile,scope.productFile],180);
-  add("lint",b,b,["pnpm","exec","oxlint","-c","oxlint.json",scope.testFile,scope.productFile],300);
+  add("format",b,b,["pnpm","exec","oxfmt","--check",...scope.formatPaths],180);
+  add("lint",b,b,["pnpm","exec","oxlint","-c","oxlint.json",...scope.formatPaths],300);
   add("vendor-types",b,b,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"],20*60);
-  add("kernel-typecheck",b,b,["pnpm","--filter","@huhu/kernel","run","typecheck"],30*60);
+  for(const pkg of scope.qualityPackages)add(pkg.key,b,b,["pnpm","--filter",pkg.name,"run","typecheck"],30*60);
   return items;
 }
 function configureStore(log) {
@@ -453,9 +455,15 @@ async function runStage(stage) {
       record.status = record.tests.verdict;
       record.reason = record.tests.reason;
       writePublic(stage.name + "-cases.json", record.tests);
-      if(record.status!=="passed")hardStopped=true;
+      // A normal, drained child with an incomplete assertion receipt does not prevent other independent suites.
+      // All statuses remain mandatory for the final ordinary verdict.
     } else {
-      if (exit.code !== 0) throw fail("owned setup or git command failed");
+      if (exit.code !== 0) {
+        if (["format","lint",...scope.qualityPackages.map(pkg=>pkg.key)].includes(stage.name)) {
+          record.status="failed";record.reason="actual scoped quality command returned nonzero";return;
+        }
+        throw fail("owned setup or git command failed");
+      }
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";

@@ -11,7 +11,7 @@ from pathlib import Path
 
 def command_spec(stage, scope, product, workspace, report, store):
     t,b = scope["testParent"],scope["product"]
-    ts,ps=scope["testFile"],scope["productFile"]
+    format_paths=scope["formatPaths"]
     cmds={
         "create-product": (None,["git","worktree","add","--detach",product,t]),
         "pnpm-version": (t,["pnpm","--version"]),
@@ -19,10 +19,10 @@ def command_spec(stage, scope, product, workspace, report, store):
         "frozen-install": (t,["pnpm","install","--frozen-lockfile",store]),
         "vitest-version": (t,["pnpm","exec","vitest","--version"]),
         "switch-product": (t,["git","switch","--detach",b]),
-        "format": (b,["pnpm","exec","oxfmt","--check",ts,ps]),
-        "lint": (b,["pnpm","exec","oxlint","-c","oxlint.json",ts,ps]),
+        "format": (b,["pnpm","exec","oxfmt","--check",*format_paths]),
+        "lint": (b,["pnpm","exec","oxlint","-c","oxlint.json",*format_paths]),
         "vendor-types": (b,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-        "kernel-typecheck": (b,["pnpm","--filter","@huhu/kernel","run","typecheck"]),
+        **{row["key"]:(b,["pnpm","--filter",row["name"],"run","typecheck"]) for row in scope["qualityPackages"]},
     }
     entries=[("old-matched",t,scope["cohorts"][0])]+[("b-"+row["key"],b,row) for row in scope["cohorts"]]
     for name,revision,row in entries:
@@ -33,7 +33,7 @@ def command_spec(stage, scope, product, workspace, report, store):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -178,7 +178,7 @@ def main():
     expected_report=Path(os.environ["RUNNER_TEMP"]).resolve()/("huhu-a12-matched-precontrol-"+os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"])
     def unused(p):return not p.exists() and not p.is_symlink()
     try:
-        if scope_path.resolve()!=scope_path or scope_path.is_symlink() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!="79f9a60d8093ee2add939cb8824b2ab29ab85cc42a6e111ddb88c2c800ebf3a7":
+        if scope_path.resolve()!=scope_path or scope_path.is_symlink() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!="24886b9ecbeb9448a2425753a88a86eaeda5689596ff181c85f1f290993530e4":
             finish("setup-failed",125,True)
         scope=json.loads(scope_path.read_text())
         if scope["qaRef"]!=os.environ["GITHUB_REF"] or report!=expected_report or report.resolve()!=report or Path(product)!=report/"product":

@@ -1,13 +1,18 @@
 {
   "status": "BOUND-REVIEWED",
-  "qaRef": "refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226",
-  "product": "888e12f33a56f058bb3d4955b417f1ab4529685e",
-  "testParent": "47d30839b47cca1e6c6037c3e6ee86e1065aaabe",
-  "base": "b1fc440b09eb7c0413239cd607887f9af6c937c8",
+  "qaRef": "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226",
+  "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+  "testParent": "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7",
+  "base": "888e12f33a56f058bb3d4955b417f1ab4529685e",
   "trees": {
     "b1fc440b09eb7c0413239cd607887f9af6c937c8": "63c501374e788015464753014173ee8a0ff72963",
     "47d30839b47cca1e6c6037c3e6ee86e1065aaabe": "563bb1552d4ee760c0da43aa5c633ecd3b899516",
-    "888e12f33a56f058bb3d4955b417f1ab4529685e": "8007c4c4149939dcbdb33e4288168913da54fa90"
+    "888e12f33a56f058bb3d4955b417f1ab4529685e": "8007c4c4149939dcbdb33e4288168913da54fa90",
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": "15a16d9fa5a8d5861ad78b2230ff7a51c456b86e",
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": "ab1874b8b3b7674c9b1e112532828a523605cca8",
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": "e68d1b47579a2158c8a652f97a710f409df97954",
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": "2ff4dd7f25575f73232ca6ddc5d8f2e5d977eb1b",
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": "d8a17a907e6680775840a0b2438ef5daf82c89f6"
   },
   "parents": {
     "b1fc440b09eb7c0413239cd607887f9af6c937c8": [
@@ -19,6 +24,23 @@
     ],
     "888e12f33a56f058bb3d4955b417f1ab4529685e": [
       "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7": [
+      "47d30839b47cca1e6c6037c3e6ee86e1065aaabe"
+    ],
+    "803a3be776b42b1deec18888e6b951bfcd6f7ad0": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e",
+      "d2f83f84bbc05f43b1aa15600bbbd1c0abb2c9a7"
+    ],
+    "50f4a2a1d9edab1ac1e8aae064fb1624961d272f": [
+      "888e12f33a56f058bb3d4955b417f1ab4529685e"
+    ],
+    "b4c0652a33f84ce950db4e8239ceee4168ead9de": [
+      "50f4a2a1d9edab1ac1e8aae064fb1624961d272f"
+    ],
+    "7d43c621c56014a6c293248b75b13f67d6fba7df": [
+      "803a3be776b42b1deec18888e6b951bfcd6f7ad0",
+      "b4c0652a33f84ce950db4e8239ceee4168ead9de"
     ]
   },
   "approvedPaths": [
@@ -27,7 +49,14 @@
     ".github/scripts/workbench-a12-matched-precontrol-report.mjs",
     ".github/scripts/workbench-a12-matched-precontrol.mjs",
     ".github/scripts/workbench-a12-matched-scope.json",
+    ".github/scripts/workbench-a12-original-watch-guard.py",
+    ".github/scripts/workbench-a12-original-watch.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol-guard.py",
+    ".github/scripts/workbench-a12-renewal-precontrol-report.mjs",
+    ".github/scripts/workbench-a12-renewal-precontrol.mjs",
+    ".github/scripts/workbench-a12-renewal-scope.json",
     ".github/scripts/workbench-a12-report.mjs",
+    ".github/scripts/workbench-a12-watch-summary.mjs",
     ".github/scripts/workbench-admission.mjs",
     ".github/scripts/workbench-owned-command.py",
     ".github/scripts/workbench-platform-probes.mjs",
@@ -229,11 +258,11 @@
         "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存",
         "无匹配路径仍应用原来源分类，已有匹配子树仍拒绝整组操作"
       ],
-      "hash": "af21186c81d0278db38551d57ab6f1d27b7baaea85be74bcf45474e3fe4fff20",
+      "hash": "72c12ebfe2613c15c6bdb27b044a25116a61d780edf3204de32f3005bf206344",
       "oldRedLines": {
-        "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 53,
-        "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 53,
-        "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存": 98
+        "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 51,
+        "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份": 51,
+        "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存": 96
       }
     },
     {
@@ -335,5 +364,15 @@
   "testFile": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
   "productFile": "packages/kernel/src/knowledge-access.ts",
   "oldProductSHA256": "1ef8cecb396f458a4be11973da7c5fc17e1a9d93f9cff89adcf62c4616b79c15",
-  "newProductSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2"
+  "newProductSHA256": "bb25ffdd2db46f5f9484c43ef1fd95edcf79131cac4a35459d2af77ab1e845a2",
+  "formatPaths": [
+    "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+    "packages/kernel/src/knowledge-access.ts"
+  ],
+  "qualityPackages": [
+    {
+      "key": "kernel-typecheck",
+      "name": "@huhu/kernel"
+    }
+  ]
 }

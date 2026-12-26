@@ -137,14 +137,14 @@ export function summarizeA12(reportFile, logFile, receiptFile, product, stage, s
     return text.includes("AssertionError") && match ? Number(match[1]) : null;
   };
   const red = expectedRed && complete && raw.success === false && exitCode === 1 &&
-    counts.failed === 3 && counts.passed === 1 && raw.numFailedTestSuites === 1 &&
-    Object.keys(expected).length === 3 &&
+    counts.failed === Object.keys(expected).length && counts.passed === cohort.titles.length - Object.keys(expected).length && raw.numFailedTestSuites === 1 &&
+    Object.keys(expected).length > 0 &&
     items.every(item=>Object.hasOwn(expected,item.title) ?
        item.status==="failed" && stackLine(item)===expected[item.title] : item.status==="passed");
   if(expectedRed)return {counts:tally?counts:null,expectedCount:cohort.titles.length,exactFiles:fileMatches,exactTitles:exactNames,
     unhandledReceipt:receipt,unhandled,file:cohort.file,cases:cases.map(item=>({...item,
       ...(item.status==="failed"&&{firstSourceAssertionLine:stackLine(items.find(rawItem=>rawItem.title===item.name))})})),
-    verdict:red?"passed":"incomplete",reason:red?null:"exact expected three old source assertion failures and fourth pass not proved",expectedOldRed:true};
+    verdict:red?"passed":"incomplete",reason:red?null:"exact expected old source assertion failures and remaining passes not proved",expectedOldRed:true};
   const passed =
     !expectedRed && complete && exitCode === 0 && raw.success === true && !counts.failed &&
     counts.passed === cohort.titles.length && raw.numPassedTestSuites === 1 &&

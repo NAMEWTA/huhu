@@ -11,7 +11,7 @@ from pathlib import Path
 def permitted(argv, product, entry, store, cwd, workspace, stage):
     # Exact original phase and fixed report path, no shell, no generic cleanup.
     a = "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"
-    b = "888e12f33a56f058bb3d4955b417f1ab4529685e"
+    b = "7d43c621c56014a6c293248b75b13f67d6fba7df"
     root = Path(product).parent
     reporter = str(workspace / ".github/scripts/workbench-a12-report.mjs")
     tests = "packages/kernel/test/search-confirmed-relative.test.ts"
@@ -35,7 +35,7 @@ def permitted(argv, product, entry, store, cwd, workspace, stage):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-dispatcher-matched-r4-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-joint-original-r1-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -187,7 +187,7 @@ def main():
         if (os.environ.get("HUHU_QA_CASE_FILE"), os.environ.get("HUHU_QA_CASE_STAGE"), os.environ.get("HUHU_QA_CASE_SHA"),
             os.environ.get("HUHU_QA_VITEST_RECEIPT"), os.environ.get("HUHU_RESTRICTED_PERF", "")) != (
                 "packages/kernel/test/search-confirmed-relative.test.ts", stage,
-                "888e12f33a56f058bb3d4955b417f1ab4529685e", str(Path(product).parent / "b-confirmed-relative-vitest-receipt.json"), ""):
+                "7d43c621c56014a6c293248b75b13f67d6fba7df", str(Path(product).parent / "b-confirmed-relative-vitest-receipt.json"), ""):
             finish("setup-failed", 125, True)
     elif any(os.environ.get(key) for key in ("HUHU_QA_CASE_FILE", "HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_VITEST_RECEIPT", "HUHU_RESTRICTED_PERF")):
         finish("setup-failed", 125, True)
