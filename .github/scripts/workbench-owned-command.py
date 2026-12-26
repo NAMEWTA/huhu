@@ -8,13 +8,32 @@ import sys
 import time
 from pathlib import Path
 
+def permitted(argv, product, entry, store, cwd, workspace):
+    # Pure exact-command allowlist; runtime ownership and canonical path checks
+    # remain in main and are not satisfied by calling this function.
+    revisions = {"624507eedbaad3052f9d7810c0fa205684a86b93", "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2"}
+    e2_commands = [
+        ["node", str(entry), "--root", product, "--phase", "reads",
+         "--label", label, "--power", "unknown", "--idle", "shared",
+         "--timeout-sec", "600", "--resource-budget", "10,3,40,10"]
+        for label in ("a12readsa", "a12readsb")
+    ]
+    return (
+        (argv == ["git", "worktree", "add", "--detach", product, "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2"]
+         and cwd == workspace)
+        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
+            and cwd == Path(product))
+        or (cwd == Path(product) and (
+            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
+                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in e2_commands
+        ))
+    )
+
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-storage-native-r6-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-current-read-pair-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
-    if sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "Linux" or os.environ.get("RUNNER_ARCH") != "X64" or os.environ.get("HUHU_ADMISSION_RUNNER_LABEL") != "ubuntu-22.04" or os.environ.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu":
-        print("unexpected hosted storage OS/repository", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
     supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
@@ -61,6 +80,8 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
+    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
+        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -149,42 +170,18 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-    scope_path = qa / ".github/scripts/workbench-storage-scope.json"
-    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
-        finish("setup-failed", 125,True)
-    scope = json.loads(scope_path.read_text())
-    revision=scope.get("productSource")
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
-        finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "huhu-a12-storage-native-r6-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
-    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
-    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
-        finish("setup-failed",125,True)
-    def unused(p):
-        return not p.exists() and not p.is_symlink()
-    command_stage=os.environ.get("HUHU_QA_COMMAND_STAGE")
-    wrapper=str(qa/".github/scripts/workbench-storage-report.mjs")
-    safe_test=False
-    for c in scope["cohorts"]:
-        stage="unit-"+c["key"];out=report_root/(stage+".json");receipt=report_root/(stage+"-vitest-receipt.json")
-        if command_stage==stage and argv==["node",wrapper,"--run",c["key"]] and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(x) for x in (out,receipt,supervisor_receipt)):
-            safe_test=True
-    create_product=(command_stage=="create-product" and Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
-    ordinary=[
-        ("pnpm-version",["pnpm","--version"]),
-        ("pnpm-store",["pnpm","store","path",store]),
-        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
-        ("vitest-version",["node",wrapper,"--version"]),
-    ]
-    safe_ordinary=any(command_stage==n and argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
-    safe=(os.environ.get("HUHU_QA_CASE_SHA")==revision and stop==report_root/(str(command_stage)+".stop") and unused(stop) and (create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test))))
+    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
+    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
+    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
+        finish("setup-failed", 125, True)
+    entry = driver / "run.mjs"
+    if entry.resolve(strict=True) != entry or not entry.is_file():
+        finish("setup-failed", 125, True)
+    safe = permitted(argv, product, entry, store, Path.cwd(), Path(os.environ["GITHUB_WORKSPACE"]).resolve())
     if not safe:
         finish("setup-failed", 125, True)
-    child_env = os.environ.copy()
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
