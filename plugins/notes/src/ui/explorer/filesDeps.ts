@@ -132,7 +132,18 @@ export function createFilesDeps(o: FilesDepsOptions) {
   const checkAccess = () => {
     if (o.isCurrent && !o.isCurrent()) throw new Error("目录读取已失效，请重新打开。");
   };
+  // Check again between cursor pages, after a draft flush and before the second step of
+  // a move+rename. Preserve successful write receipts even if the UI loses access in flight.
+  const guardedEngine: EngineLike = {
+    async call<T>(capability: string, input?: unknown, opts?: { write?: boolean }) {
+      checkAccess();
+      const result = await o.engine.call<T>(capability, input, opts);
+      if (!opts?.write) checkAccess();
+      return result;
+    },
+  };
   const ensureFlushed = async (paths: string[]): Promise<void> => {
+    checkAccess();
     if (!(await o.beforeMutate(paths))) throw new Error("打开的文档有未保存的修改且无法落盘，已取消操作（草稿未丢失）");
   };
   return {
@@ -142,15 +153,13 @@ export function createFilesDeps(o: FilesDepsOptions) {
       let truncated = false;
       let repeated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
-        checkAccess();
-        const r = await o.engine.call<VaultListOutput>("vault.list", {
+        const r = await guardedEngine.call<VaultListOutput>("vault.list", {
           dir,
           includeProtected: false,
           purpose: "workbench-files",
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
-        checkAccess();
         for (const entry of r.entries) {
           if (entriesByPath.has(entry.path)) {
             // The same path may change kind between cursor pages. Even a
@@ -175,13 +184,12 @@ export function createFilesDeps(o: FilesDepsOptions) {
         const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
         entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
       }
+      checkAccess();
       o.onListed?.(dir, { entries, truncated });
       return { entries, truncated };
     },
     async listDocumentPaths(): Promise<HostFsEntry[]> {
-      checkAccess();
-      const notes = await o.engine.call<{ path: string }[]>("notes.list", { filter: "all" });
-      checkAccess();
+      const notes = await guardedEngine.call<{ path: string }[]>("notes.list", { filter: "all" });
       return notes
         .filter(
           (n) =>
@@ -201,7 +209,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
         let cur = i.fromPath;
         try {
           if (dirOf(i.fromPath) !== dirOf(i.toPath)) {
-            const r = await o.engine.call<{ moved: Record<string, string> }>(
+            const r = await guardedEngine.call<{ moved: Record<string, string> }>(
               "notes.move",
               { path: cur, targetDir: dirOf(i.toPath) },
               { write: true },
@@ -210,7 +218,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
             cur = join(dirOf(i.toPath), baseOf(i.fromPath));
           }
           if (baseOf(cur) !== baseOf(i.toPath)) {
-            const r = await o.engine.call<{ moved: Record<string, string> }>(
+            const r = await guardedEngine.call<{ moved: Record<string, string> }>(
               "notes.rename",
               { path: cur, newName: baseOf(i.toPath) },
               { write: true },
@@ -226,23 +234,23 @@ export function createFilesDeps(o: FilesDepsOptions) {
     },
     async duplicate(i: { kind: "file" | "folder" | "asset"; path: string }) {
       await ensureFlushed([i.path]);
-      const r = await o.engine.call<{ path: string; paths?: string[] }>(
+      const r = await guardedEngine.call<{ path: string; paths?: string[] }>(
         "notes.duplicate",
         { path: i.path },
         { write: true },
       );
       return { path: r.path, paths: r.paths ?? [r.path] };
     },
-    listTemplates: () => o.engine.call<string[]>("notes.templates.list"),
+    listTemplates: () => guardedEngine.call<string[]>("notes.templates.list"),
     importTemplate: (sourcePath: string) =>
-      o.engine.call<{ path: string }>("notes.templates.import", { path: sourcePath }, { write: true }),
+      guardedEngine.call<{ path: string }>("notes.templates.import", { path: sourcePath }, { write: true }),
     async createPage(i: { path: string; template?: string }) {
       const name = baseOf(i.path);
       if (/\.[A-Za-z0-9]+$/.test(name) && !/\.(md|mdx)$/i.test(name))
         throw new Error("目前只能创建 Markdown 笔记（.md）");
       const folder = dirOf(i.path);
       const template = i.template ? noteTemplateInput(i.template) : {};
-      const r = await o.engine.call<{ path: string }>(
+      const r = await guardedEngine.call<{ path: string }>(
         "notes.create",
         { name: name.replace(/\.(md|mdx)$/i, ""), ...(folder ? { folder } : {}), ...template },
         { write: true },
@@ -250,11 +258,11 @@ export function createFilesDeps(o: FilesDepsOptions) {
       return { path: r.path };
     },
     async createFolder(i: { path: string }) {
-      await o.engine.call("folders.create", { path: i.path }, { write: true });
+      await guardedEngine.call("folders.create", { path: i.path }, { write: true });
       return { path: i.path };
     },
     async upload(i: { file: File; dir: string; name: string; notePath?: string }) {
-      const r = await attachFile(o.engine, {
+      const r = await attachFile(guardedEngine, {
         file: i.file,
         name: i.name,
         ...(i.notePath ? { notePath: i.notePath } : { dir: i.dir }),

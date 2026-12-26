@@ -10,6 +10,7 @@ import type { NoteRef } from "../src/ui/NoteExplorer.js";
 import { useNotesFeatureIntent } from "../src/ui/useNotesFeatureIntent.js";
 
 const fake = vi.hoisted(() => ({
+  emit: undefined as ((event: { type: string }) => void) | undefined,
   responses: new Map<string, unknown>(),
   calls: [] as { capability: string; input: unknown; enabled: boolean | undefined }[],
   grants: new Set<string>(),
@@ -27,6 +28,9 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useCapability: (capability: string, input?: unknown, options?: { enabled?: boolean }) => {
       fake.calls.push({ capability, input, enabled: options?.enabled });
       return { data: fake.responses.get(capability), error: null, isFetching: false, refetch: fake.refetch };
+    },
+    useEngineEvents: (listener: (event: { type: string }) => void) => {
+      fake.emit = listener;
     },
     useHasCapability: (capability: string) => fake.grants.has(capability),
     useEngine: () => {
@@ -77,6 +81,7 @@ function owns(name: string, module: string) {
 }
 
 beforeEach(() => {
+  fake.emit = undefined;
   fake.responses.clear();
   fake.calls.length = 0;
   fake.grants.clear();
@@ -356,4 +361,55 @@ test("actual dialog commands keep the move barrier, failed flush and stale-vault
   expect(newNote.current).toBeNull();
   expect(setDialog).not.toHaveBeenCalled();
   expect(openNote).not.toHaveBeenCalled();
+});
+
+test("撤权等待中的选区必须丢弃，不能在草稿保存返回后再打开记忆写入框", async () => {
+  const { useNotesSecondaryViews } = await vi.importActual<typeof import("../src/ui/useNotesSecondaryViews.js")>(
+    "../src/ui/useNotesSecondaryViews.js",
+  );
+  const engine = new EngineClient(
+    { baseUrl: "http://notes.test", vaultId: "v", host: { kind: "desktop", token: "fixture" } },
+    vi.fn(),
+  );
+  fake.engine = engine;
+  fake.grants.add("knowledge.sources.configure");
+  fake.responses.set("vault.info", { readOnly: false });
+  const report = vi.fn();
+  const { result } = renderHook(() => useNotesSecondaryViews(engine, true, true, "a.md", report));
+  const pending = Promise.withResolvers<boolean>();
+  const capture = result.current.rememberFromEditor;
+  const request = {
+    editorPort: { getSourceSelection: () => ({ quote: "此选区已撤权" }) },
+    flushForComments: () => pending.promise,
+    activeTabRef: { current: { kind: "file", path: "a.md" } },
+    vaultRef: { current: "v" },
+  } as unknown as Parameters<typeof capture>[0];
+  let attempt: Promise<void>;
+  act(() => {
+    attempt = capture(request);
+  });
+  expect(result.current.rememberPending).toBe(true);
+  act(() => fake.emit?.({ type: "knowledge.policyChanged" }));
+  expect(result.current.rememberPending).toBe(false);
+  await act(async () => {
+    pending.resolve(true);
+    await attempt;
+  });
+  expect(fake.memory).not.toHaveBeenCalled();
+  expect(report).not.toHaveBeenCalled();
+});
+test("隐藏大纲时不解析正文，恢复后只读取当前正文", async () => {
+  const { useNotesInspectorHeadings } = await vi.importActual<typeof import("../src/ui/NotesModuleInspector.js")>(
+    "../src/ui/NotesModuleInspector.js",
+  );
+  const getOutline = vi.fn((title: string) => [{ title, line: 0, level: 1 }]);
+  const port = { getOutline } as unknown as Parameters<typeof useNotesInspectorHeadings>[0];
+  const { result, rerender } = renderHook(({ text, visible }) => useNotesInspectorHeadings(port, text, visible), {
+    initialProps: { text: "初稿", visible: false },
+  });
+  rerender({ text: "修订", visible: false });
+  expect(getOutline).not.toHaveBeenCalled();
+  rerender({ text: "修订", visible: true });
+  expect(result.current[0]?.title).toBe("修订");
+  expect(getOutline).toHaveBeenCalledOnce();
 });

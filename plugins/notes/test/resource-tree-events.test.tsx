@@ -49,11 +49,9 @@ const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protec
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.createElement("div"));
-  engine.call
-    .mockReset()
-    .mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
-      entries: dir === ".agents" ? [skill] : [],
-    }));
+  engine.call.mockReset().mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
+    entries: dir === ".agents" ? [skill] : [],
+  }));
   openSkill.mockClear();
   await act(() => root.render(<Harness />));
   await act(async () => {
@@ -81,6 +79,7 @@ test("任务、批注、无关插件与带索引回执的自动保存不触发�
       entry: { path: "left/a.md", type: "file", size: 100, mtimeMs: 5 },
     },
   });
+  await send("vault.fileChanged", { path: "left/a.md", change: "modified", writeId: "local-write", version: "v2" });
   expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
   expect(tree.loaded).toBe(loaded);
 });
@@ -124,4 +123,27 @@ test("打开受限文件必须重新列举，撤权前的授权回执迟到不�
   });
   expect(openSkill).not.toHaveBeenCalled();
   expect(tree.loaded.size).toBe(0);
+});
+
+test("撤权之前挂起的草稿保存完成后，不继续复制，旧入口也不能在重新启用后写入", async () => {
+  const pending = Promise.withResolvers<boolean>();
+  const flush = vi.spyOn(props, "beforeMutate").mockReturnValueOnce(pending.promise);
+  const previous = tree.deps;
+  engine.call.mockClear();
+  try {
+    const operation = previous.duplicate({ kind: "file", path: "left/a.md" });
+    expect(flush).toHaveBeenCalledOnce();
+    await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+    await send("plugin.stateChanged", { id: "notes", state: "active" });
+    pending.resolve(true);
+    await expect(operation).rejects.toThrow();
+    await expect(previous.createFolder({ path: "new" })).rejects.toThrow();
+    expect(engine.call).not.toHaveBeenCalled();
+    await act(async () => {
+      await tree.deps.list("left");
+    });
+    expect(engine.call).toHaveBeenCalledOnce();
+  } finally {
+    flush.mockRestore();
+  }
 });

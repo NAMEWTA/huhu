@@ -21,6 +21,7 @@ export function treeChange(event: Pick<HuhuEvent, "type" | "payload">): TreeChan
   if (event.type === "vault.dirChanged" && "path" in p) return { type: "structure", paths: [p.path ?? ""] };
   if (event.type !== "vault.fileChanged" || !("change" in p)) return;
   if (p.change === "modified") {
+    if (p.writeId && p.version) return;
     const delta = NoteIndexDeltaSchema.safeParse(p.noteIndex);
     if (delta.success && delta.data.entry.type === "file" && delta.data.entry.path === p.path) return;
   }

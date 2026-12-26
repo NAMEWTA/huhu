@@ -7,6 +7,7 @@ import {
 } from "@huhu/contracts";
 import {
   DialogPresence,
+  useCrossfadePaneActive,
   ActionMenu,
   Badge,
   CrossfadeSwitch,
@@ -111,6 +112,7 @@ const emptyScope = { projectId: "", userId: "", agentId: "", teamId: "" };
 export function KnowledgeMemoryPanel({
   writable,
   pendingCount,
+  active = true,
   canReview: reviewGranted,
   sourceAction,
   selection,
@@ -122,6 +124,7 @@ export function KnowledgeMemoryPanel({
 }: {
   writable: boolean;
   pendingCount: number | string;
+  active?: boolean;
   canReview: boolean;
   sourceAction(path: string, action: "purposes" | "delete"): void;
   selection: KnowledgeRef | undefined;
@@ -132,6 +135,8 @@ export function KnowledgeMemoryPanel({
   openGateway?(): void;
 }) {
   const engine = useEngine();
+  const paneActive = useCrossfadePaneActive();
+  const visible = active && paneActive;
   const id = useId();
   const [{ page, visited }, setNavigation] = useState<{ page: MemoryPage; visited: ReadonlySet<MemoryPage> }>(() => {
     const initial = searchRequest ? "search" : "list";
@@ -149,9 +154,13 @@ export function KnowledgeMemoryPanel({
   const [more, setMore] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLButtonElement | null>(null);
   const [showForgotten, setShowForgotten] = useState(false);
-  const skillDrafts = useCapability<KnowledgeCapabilityOutput<"memory.skills.list">>("memory.skills.list", {
-    limit: 20,
-  });
+  const skillDrafts = useCapability<KnowledgeCapabilityOutput<"memory.skills.list">>(
+    "memory.skills.list",
+    {
+      limit: 20,
+    },
+    { enabled: visible },
+  );
   const skillCount = skillDrafts.error
     ? 0
     : (skillDrafts.data?.skills.filter(({ state, reason }) => state === "draft" || reason === "unapproved-edit")
@@ -159,12 +168,12 @@ export function KnowledgeMemoryPanel({
   const cleanup = useCapability<KnowledgeCapabilityOutput<"memory.cleanup.list">>(
     "memory.cleanup.list",
     {},
-    { enabled: writable },
+    { enabled: visible && writable },
   );
   const snapshot = useCapability<KnowledgeCapabilityOutput<"knowledge.context.get">>(
     "knowledge.context.get",
     {},
-    { enabled: page === "list" },
+    { enabled: visible && page === "list" },
   );
   const coreIds = new Set(
     snapshot.error
@@ -182,7 +191,7 @@ export function KnowledgeMemoryPanel({
   const [provider, setProvider] = useState("");
   const canReview = reviewGranted && writable && engine.endpoint.host.kind === "desktop";
   const reviewing = canReview && page === "review";
-  const activeQuery = page === "list" && !showForgotten ? "list" : reviewing ? "review" : null;
+  const activeQuery = !visible ? null : page === "list" && !showForgotten ? "list" : reviewing ? "review" : null;
   const { query, setQuery, term, pending } = useMemoryFilter(activeQuery);
   const [state, setState] = useState("");
   const [layer, setLayer] = useState("");
@@ -203,8 +212,12 @@ export function KnowledgeMemoryPanel({
     setBatch(undefined);
     setReviewSelection(new Set());
   };
+  const sourceRead = useRef<AbortController | null>(null);
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
+    sourceRead.current?.abort();
+    setMachine("");
+    setProvider("");
     changeCursor();
     setReviewSources([]);
     setNotice("");
@@ -212,6 +225,10 @@ export function KnowledgeMemoryPanel({
   });
   useEffect(() => {
     if (page !== "review" || canReview) return;
+    sourceRead.current?.abort();
+    setMachine("");
+    setProvider("");
+    setReviewSelection(new Set());
     setPage("list");
     setCursor(undefined);
     setBatch(undefined);
@@ -222,38 +239,45 @@ export function KnowledgeMemoryPanel({
   const [sourceRequest, retrySources] = useState(0);
   useEffect(() => {
     setSourceError(false);
-    if (!reviewing) {
+    if (!reviewing || !visible) {
       setReviewSources([]);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
+    sourceRead.current = controller;
+    const { signal } = controller;
     const collected: Source[] = [];
     void (async () => {
       const cursors = new Set<string>();
       let next: string | undefined;
-      while (!cancelled) {
-        const chunk = await engine.call<SourceList>("knowledge.sources.list", {
-          limit: 20,
-          ...(next && { cursor: next }),
-        });
-        if (cancelled) return;
+      while (!signal.aborted) {
+        const chunk = await engine.call<SourceList>(
+          "knowledge.sources.list",
+          {
+            limit: 20,
+            ...(next && { cursor: next }),
+          },
+          { signal },
+        );
+        if (signal.aborted) return;
         collected.push(...chunk.sources);
         if (!chunk.nextCursor) break;
         if (cursors.has(chunk.nextCursor)) throw new Error("来源分页没有进展");
         cursors.add(chunk.nextCursor);
         next = chunk.nextCursor;
       }
-      if (!cancelled) setReviewSources(collected);
+      if (!signal.aborted) setReviewSources(collected);
     })().catch(() => {
-      if (!cancelled) {
-        setReviewSources(collected);
+      if (!signal.aborted) {
+        setReviewSources([]);
         setSourceError(true);
       }
     });
     return () => {
-      cancelled = true;
+      controller.abort();
+      if (sourceRead.current === controller) sourceRead.current = null;
     };
-  }, [engine, reviewing, sourceRequest]);
+  }, [engine, reviewing, sourceRequest, visible]);
   const sourceMap = new Map(reviewSources.map((row) => [row.sourceId, row]));
   const sessionSources = [...sourceMap.values()].flatMap((row) =>
     row.locator.kind === "session" ? [row.locator.session] : [],

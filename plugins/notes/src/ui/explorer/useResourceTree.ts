@@ -9,7 +9,7 @@ import {
   useCapability,
   useWorkbenchTimeZone,
 } from "@huhu/workbench";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createFilesDeps,
   folderFileCounts,
@@ -62,6 +62,13 @@ export function useResourceTree(
   feedback: ReturnType<typeof useWorkbenchFeedback>,
 ) {
   const qc = useQueryClient();
+  const owner = useRef<typeof engine | null>(engine);
+  useLayoutEffect(() => {
+    owner.current = engine;
+    return () => {
+      owner.current = null;
+    };
+  }, [engine]);
   const access = useRef(0);
   const [generation, setGeneration] = useState(0);
   const [suspended, setSuspended] = useState(false);
@@ -180,7 +187,7 @@ export function useResourceTree(
     () =>
       createFilesDeps({
         engine,
-        isCurrent: () => generation === access.current && !suspended,
+        isCurrent: () => owner.current === engine && generation === access.current && !suspended,
         isDisplayHidden: (path, kind) => hiddenRef.current(path, kind),
         getShowHidden: () => showRef.current,
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
@@ -359,6 +366,7 @@ export function useResourceTree(
   );
   const onOpen = useCallback(
     (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => {
+      if (!pathLifetime.current || generation !== access.current || !readableRef.current) return;
       const serial = ++openSequence.current;
       if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
@@ -400,12 +408,16 @@ export function useResourceTree(
           if (current()) feedback("当前技能文件不可用，请刷新目录。", "error");
         });
     },
-    [deps, feedback],
+    [deps, feedback, generation],
   );
 
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
     const isNote = kind === "file" && /\.md$/i.test(path);
-    const act = (a: "move" | "favorite" | "version") => () => cb.current.onMenuAction(a, path, kind);
+    const epoch = pathEpoch.current;
+    const act = (a: "move" | "favorite" | "version") => () => {
+      if (pathLifetime.current && epoch === pathEpoch.current && readableRef.current)
+        cb.current.onMenuAction(a, path, kind);
+    };
     return [
       { id: "move", label: r.move, onSelect: act("move") },
       ...(isNote
