@@ -74,7 +74,9 @@ export function ImageCatalog({
     const signal = AbortSignal.any([controller.signal, boundary]);
     setThumbnails({});
     const read = async () => {
+      if (signal.aborted) return;
       const found: CatalogEntry[] = [];
+      const cursors = new Set<string>();
       let cursor: string | undefined;
       do {
         const page = await engine.call<VaultListOutput>("vault.list", { dir, cursor }, { signal });
@@ -84,6 +86,10 @@ export function ImageCatalog({
           if (item) found.push(item);
         }
         cursor = page.nextCursor;
+        if (cursor) {
+          if (cursors.has(cursor)) throw new Error("目录读取游标重复，请重试。");
+          cursors.add(cursor);
+        }
       } while (cursor);
       if (!signal.aborted)
         setListing({

@@ -139,7 +139,9 @@ function UnindexedFileLookup({
     let live = true;
     const controller = new AbortController();
     const dir = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
+    const agents = path.split("/")[0] === ".agents";
     const read = async () => {
+      const cursors = new Set<string>();
       let cursor: string | undefined;
       do {
         // A restored root skill tab retains metadata-only behavior, but
@@ -149,32 +151,44 @@ function UnindexedFileLookup({
           {
             dir,
             cursor,
-            ...(path.split("/")[0] === ".agents" ? { purpose: "workbench-files" } : { includeProtected: true }),
+            ...(agents ? { purpose: "workbench-files" } : { includeProtected: true }),
           },
           { signal: controller.signal },
         );
         const entry = listing.entries.find((file) => file.path === path && file.kind !== "dir");
+        if (!live) return;
         if (entry) {
-          if (live) {
-            const unavailable = entry.linkTarget?.cycle
-              ? "目录符号链接形成循环"
-              : entry.kind === "symlink"
-                ? "链接目标不在 Vault 内或已失效"
-                : undefined;
-            setResult({
-              attempt,
-              kind: "found",
-              metadata: {
-                size: entry.size ?? 0,
-                mtimeMs: entry.mtimeMs ?? 0,
-                protection: entry.protected,
-                unavailable,
-              },
-            });
+          if (
+            agents &&
+            (entry.protected !== "agents" ||
+              entry.kind !== "file" ||
+              (entry.agentsAccess !== "text" && entry.agentsAccess !== "metadata"))
+          ) {
+            setResult({ attempt, kind: "failed" });
+            return;
           }
+          const unavailable = entry.linkTarget?.cycle
+            ? "目录符号链接形成循环"
+            : entry.kind === "symlink"
+              ? "链接目标不在 Vault 内或已失效"
+              : undefined;
+          setResult({
+            attempt,
+            kind: "found",
+            metadata: {
+              size: entry.size ?? 0,
+              mtimeMs: entry.mtimeMs ?? 0,
+              protection: entry.protected,
+              unavailable,
+            },
+          });
           return;
         }
         cursor = listing.nextCursor;
+        if (cursor) {
+          if (cursors.has(cursor)) throw new Error("目录读取游标重复");
+          cursors.add(cursor);
+        }
       } while (live && cursor);
       if (live) setResult({ attempt, kind: "missing" });
     };

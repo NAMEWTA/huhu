@@ -1,13 +1,14 @@
 import { DisplayRulePreferences, type DisplayRuleWrite, type VaultIndexSnapshot } from "@huhu/contracts";
 import { Button, Field, SettingsGroup } from "@huhu/ui";
-import { queryKey, useCapability, useEngine, useQueryClient } from "@huhu/workbench";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { queryKey, useCapability, useEngine, useDiscoveredCapabilities, useQueryClient } from "@huhu/workbench";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { compileDisplayIgnore, normalizeDisplayIgnore } from "../../shared/display-ignore.js";
 import { displayHidden } from "../explorer/displayRules.js";
 
 type Sample = { path: string; type: "file" | "dir" };
 type Edit = { base: DisplayRulePreferences; draft: string };
 type Props = {
+  readAccess?: "pending" | "unavailable" | "granted";
   latest: DisplayRulePreferences | undefined;
   canWrite: boolean;
   readError: boolean;
@@ -21,6 +22,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 /** Settings owns its draft, not the tree. Incoming reads cannot silently replace
  * an edited draft; only cancel/rebase or a confirmed successful save may do so. */
 export function DisplayIgnoreEditor({
+  readAccess = "granted",
   latest,
   canWrite,
   readError,
@@ -32,6 +34,13 @@ export function DisplayIgnoreEditor({
   const [edit, setEdit] = useState<Edit | undefined>(() => latest && { base: latest, draft: latest.displayIgnore });
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const live = useRef<Props["latest"]>(latest);
+  useLayoutEffect(() => {
+    live.current = canWrite && !readError ? latest : undefined;
+    return () => {
+      live.current = undefined;
+    };
+  }, [canWrite, readError, latest]);
   const [message, setMessage] = useState<string | null>(null);
   useEffect(() => {
     if (!latest) return;
@@ -75,8 +84,10 @@ export function DisplayIgnoreEditor({
         displayIgnore: compiled.matcher.text,
         expectedVersion: edit.base.version,
       });
-      setEdit({ base: result, draft: result.displayIgnore });
+      if (live.current && (live.current.version === edit.base.version || live.current.version === result.version))
+        setEdit({ base: result, draft: result.displayIgnore });
     } catch (e) {
+      if (!live.current) return;
       setMessage(errorText(e));
       // Read the authoritative revision, but never replace unsaved text.
       void onReload();
@@ -85,6 +96,14 @@ export function DisplayIgnoreEditor({
       setSaving(false);
     }
   };
+  if (readAccess !== "granted")
+    return readAccess === "pending" ? (
+      <p role="status">正在读取规则…</p>
+    ) : (
+      <p role="alert">
+        无法读取已保存规则。<Button onClick={() => void onReload()}>重试读取</Button>
+      </p>
+    );
   return (
     <div className="hu-settings-stack" data-testid="notes-display-rules">
       <SettingsGroup title="文件显示忽略规则（.notesshowignore）">
@@ -220,9 +239,23 @@ export function DisplayIgnoreEditor({
 export function DisplayIgnoreSettings() {
   const engine = useEngine();
   const qc = useQueryClient();
-  const rules = useCapability<DisplayRulePreferences>("notes.hidden.get", {});
-  const index = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
+  const grants = useDiscoveredCapabilities();
+  const has = (name: string) => !grants.isError && grants.data?.some((c) => c.name === name) === true;
+  const canRead = has("notes.hidden.get");
+  const maySave = has("notes.hidden.set");
+  const canPreview = has("vault.indexSnapshot");
+  const rules = useCapability<DisplayRulePreferences>("notes.hidden.get", {}, { enabled: canRead });
+  const index = useCapability<VaultIndexSnapshot>("vault.indexSnapshot", {}, { enabled: canRead && canPreview });
   const vault = useCapability<{ readOnly: boolean }>("vault.location", {});
+  const canWrite = canRead && maySave && !vault.isError && vault.data?.readOnly === false;
+  const owner = useMemo(() => Symbol(), [engine, canWrite]);
+  const committed = useRef<symbol | undefined>(undefined);
+  useLayoutEffect(() => {
+    committed.current = canWrite ? owner : undefined;
+    return () => {
+      committed.current = undefined;
+    };
+  }, [canWrite, owner]);
   const parsed = useMemo(() => (rules.data ? DisplayRulePreferences.safeParse(rules.data) : undefined), [rules.data]);
   const latest = useMemo(() => {
     if (!parsed?.success) return undefined;
@@ -245,17 +278,21 @@ export function DisplayIgnoreSettings() {
   return (
     <DisplayIgnoreEditor
       key={engine.vaultId + ":" + engine.connectionGeneration}
-      latest={latest}
-      canWrite={!vault.isError && vault.data?.readOnly === false}
+      readAccess={canRead ? "granted" : grants.isPending ? "pending" : "unavailable"}
+      latest={canRead ? latest : undefined}
+      canWrite={canWrite}
       readError={rules.isError || (!!rules.data && !latest)}
       samples={samples}
-      previewUnavailable={index.isError || !index.data}
-      onReload={() => rules.refetch()}
+      previewUnavailable={!canPreview || index.isError || !index.data}
+      onReload={() => (canRead ? rules.refetch() : grants.refetch())}
       onSave={async (input) => {
         const result = DisplayRulePreferences.parse(await engine.call("notes.hidden.set", input, { write: true }));
         const key = queryKey(engine.vaultId, "notes.hidden.get", {});
-        await qc.cancelQueries({ queryKey: key, exact: true });
-        qc.setQueryData(key, result);
+        if (committed.current !== owner) return result;
+        const current = () => qc.getQueryData<DisplayRulePreferences>(key)?.version === input.expectedVersion;
+        if (current()) await qc.cancelQueries({ queryKey: key, exact: true });
+        if (committed.current !== owner) return result;
+        if (current()) qc.setQueryData(key, result);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         return result;
       }}

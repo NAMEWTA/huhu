@@ -178,6 +178,12 @@ export function createFilesDeps(o: FilesDepsOptions) {
             // filtered receipt makes this an observed incomplete snapshot.
             repeated = true;
             truncated = true;
+            // A menu action needs an unambiguous live identity. Other selected
+            // paths remain verifiable. The normal tree still uses the latest row.
+            if (!publish) {
+              entriesByPath.set(entry.path, null);
+              continue;
+            }
           }
           const visible =
             (entry.protected === "agents" && !!entry.agentsAccess) ||
