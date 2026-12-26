@@ -26,6 +26,7 @@ export function ResourceTree(p: ResourceTreeProps) {
     hiddenRef,
     showRef,
     setToken,
+    mountExplorer,
     locale,
     showHidden,
     setShowHidden,
@@ -298,7 +299,7 @@ export function ResourceTree(p: ResourceTreeProps) {
           <div className="notes-resource-loading" role="status">
             {readFailed ? "显示规则暂不可用" : "读取显示规则…"}
           </div>
-        ) : (
+        ) : mountExplorer ? (
           <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
             <OkExplorer
               key={generation}
@@ -311,7 +312,7 @@ export function ResourceTree(p: ResourceTreeProps) {
               activeFolderPath={p.selectedFolder}
             />
           </Suspense>
-        )}
+        ) : null}
       </div>
     </div>
   );

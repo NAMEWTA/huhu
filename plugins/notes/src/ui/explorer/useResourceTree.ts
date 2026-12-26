@@ -186,7 +186,7 @@ export function useResourceTree(
     [engine, generation, suspended],
   );
 
-  const { token, setToken, invalidate } = useDirectoryRefresh(deps, prefs?.version, showHidden, setLoaded);
+  const { token, invalidate, ...controls } = useDirectoryRefresh(deps, prefs?.version, showHidden, setLoaded);
 
   useEngineEvents((event) => {
     const change = treeChange(event);
@@ -469,7 +469,7 @@ export function useResourceTree(
     deps,
     hiddenRef,
     showRef,
-    setToken,
+    ...controls,
     locale,
     showHidden,
     setShowHidden,

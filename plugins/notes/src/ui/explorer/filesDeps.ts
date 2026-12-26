@@ -104,6 +104,7 @@ export interface FilesDepsOptions {
 /** 单层分页上限：2000 条 × 10 页；超出标“已加载”，不冒充完整（A09）。 */
 export const LIST_PAGE_LIMIT = 2000;
 export const LIST_MAX_PAGES = 10;
+const MAX_DEFERRED_PATHS = 256;
 
 const dirOf = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const baseOf = (p: string): string => p.split("/").at(-1) ?? p;
@@ -241,22 +242,26 @@ export function createFilesDeps(o: FilesDepsOptions) {
       const affected = changedDirectories(paths);
       invalidate(affected, active);
       if (!active && !deferred.has("")) {
-        if (!paths.length || paths.includes("")) {
+        // Only the wake-up notification can be coalesced. Even after overflow
+        // the next event must retire newly started reads above.
+        for (const path of paths) {
+          deferred.add(path);
+          if (!path || deferred.size > MAX_DEFERRED_PATHS) break;
+        }
+        if (!paths.length || deferred.has("") || deferred.size > MAX_DEFERRED_PATHS) {
           deferred.clear();
           deferred.add("");
-        } else {
-          for (const path of paths) deferred.add(path);
         }
       }
       return affected;
     },
     resumeDirectories(refreshAll: boolean) {
       if (!deferred.size) return;
-      const paths = [...deferred];
+      const affected = refreshAll ? undefined : changedDirectories(deferred);
       deferred.clear();
       // A new projection already reloads the root and all expanded children.
       // Starting a second child read here would race that full refresh.
-      if (!refreshAll) invalidate(changedDirectories(paths), true);
+      if (affected) invalidate(affected, true);
     },
     list: (dir: string, signal?: AbortSignal) => readDirectory(dir, true, signal),
     inspectDirectory: (dir: string) => readDirectory(dir, false),
