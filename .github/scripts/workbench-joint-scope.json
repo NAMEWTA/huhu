@@ -1,0 +1,440 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "42204aac7d507271634e5afbab463e39d0c38137",
+  "productTree": "5b7ed39e3df2ceb31caa3a0bd373942e341cf84b",
+  "productParents": [
+    "89a86522d94ecd115bd56a72384fe780afd09d29",
+    "e3416ef69ece0656e0fdb2ada428cde29c941388"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+    "f542d45abaeb841534f616477c29c57863d7afee",
+    "500a17a88b40227c894b69363b58041c4365e60a",
+    "7a2b767d7119a66306372100c14388a1a261f04c",
+    "7284db6c08ec0749913eb593866a6e375a9c66a2",
+    "6b2f68f20b80755389242ac9fdc096d8d0e5303d",
+    "75ae32d64b9b39b9d538a7074e8f4fd2cd2e0f70",
+    "d8f315a62d4c554173df8721a95f448f3f5fdbc7",
+    "9482cb2009bc83090b52035ec4801847c66eed67",
+    "1db08ade06bb19e61459abe7044f4abf21f6f192",
+    "4d5d6496fd095e26d6582ae4c8734291a454b261",
+    "291a35ba320d3fd175e82cc7a03e87e05c80db24",
+    "e1276a9960c55cb0a2b052ca0ff77fcefbaa6484",
+    "7ef0907f15a07c8174f6197a18d290400fd451f4",
+    "2672fc7c097b240031103b6647aeb37cf5b48aad",
+    "482d294c559abac364b8a6398883b223d47e2ef3",
+    "1ab66141dc05136aed6960e6caea5959dd70915c",
+    "07abef11627571325301fd075c380dd4dff42a6e",
+    "52fcb1b1c96320f443584f8ce81b183b7c55becf",
+    "083fecf26c6e67d7e5a150427e6ecb80783ca685",
+    "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+    "88cdafbc33cdba11a7365ca6f802da943fa7c0a9",
+    "02a2e622658fd3fae286bce06396b32ef5d487ff",
+    "54613ae042b63d9e172ce70cee24ba14f30e9ea5",
+    "87b907344dfe141dc0f0cd0c2938f9f993660f95",
+    "1ffccc01d952df6f1192a0919d5d8559724b63db",
+    "4142d5a7be1f9903659aed27d2fb0e524e56114c",
+    "ae91e8658bd6006e13c4a7896f5806bf09d2eecb",
+    "fb98c8ea447ace192d149dcb36cdd4dec219f43b",
+    "6a947120a50491d79a5a276b983d11c1f9c7b137",
+    "46af1e295e8ead9216fdd0a5a598a40570a287dc",
+    "91b11d171982e1570ad201b3be27d695799a8722",
+    "8c46801dcb911e0789d4ba606a1b9e0324d1b9c4",
+    "e481647a8f565b766352d1d343da875d184f7529",
+    "b24244c15e5153a94f911e259b32e824f9b8bb8d",
+    "bbeb2503e9518b8af9a802615205847a57236e10",
+    "bdfdb80ea7ebd0a0f24de58f7f7d710b81c3bd41",
+    "7643fa1f798a98a3ad1fa4400d2a6e045ce1c7fc",
+    "6bac09efb1435cda9561785c1658e2d5a5750675",
+    "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1",
+    "4047ce92236342bfbc19f3101b27ba8003f75f36",
+    "8bbb5a64055766a05cd7049f2ffa01e14a123615",
+    "9fa4742ec575cd402b33d3fd9d757c7ffcda9f0f",
+    "19775566b20c8b0e809700f080a0d8229008c617",
+    "8834c1d0fd1da4d1f11a5f117e4488754c0be3c9",
+    "35eea4d2b635eba3da75de41a3fb8417e1c322c3",
+    "577a4984b5dba22e32532f4991d47d070241023a",
+    "1f1a89d32bc0da27a6342902ae0bbbd3660d4abf",
+    "e6071e62277c85964da73d81d5767da556a8611f",
+    "fca0ffce625ad3bec538d36032d28712297093ef",
+    "acc72de8ccc443931aa1a06ae77a15b9e6601b3b",
+    "766f894be0ebf5bd7c86a11246e82352a75fff8b",
+    "a6f1484a6fb5ea850b91ec30a093c6c9b4ade207",
+    "7133dcc60a2a7ccfcd2b3783d8534c028f1b908d",
+    "663dd60ebe4660d0e5dafc6dce65b61f31ec4164",
+    "da8c3e1acc6a8850a876bced30fa9c34b3590cd1",
+    "748c2ee070772dfbbb2baaf988c17ceaeaa7685b",
+    "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+    "e3416ef69ece0656e0fdb2ada428cde29c941388",
+    "0066a37918dd4f9676ff344dd332ac20d330cd85",
+    "7c874826e507ee49628a5a239e5ae20d769cffc5",
+    "7fc92de19f78c44bf53712070fff325f0ac5b0c4",
+    "2a3ee8f3cc4239c410e9091141a72f282442727d",
+    "2bcd22076ee33d54cee14291054a3a33a0223391",
+    "0a581a8a1133c4bc3154a593f28fb6f229a586bc",
+    "83a45ee4bca4728b70222a02d61973b840e85e13",
+    "e9e69dc0716eb63793782460cd9e2be6294e344e",
+    "6adab7ab78ef91f369e5f40dc16827b5c7ab9260",
+    "7e2ff120f6ec2f127617720b55bce3046fe0d32a",
+    "94c7b5686fdbc0962d7b900e12304d8b639119b4",
+    "7a7c1cabecbde2df54a8b69dba617a53a2977191",
+    "72ccabbd4cd1a43fa21bbde9edcf2b64df7a4b1c",
+    "9ab5616e5a2001213cabb3a8c3541e3fde2ffda9",
+    "9ad4da2593e57d4aa6a8e8061e26e83b8cef9107",
+    "89e192b687b8fad19beabdc28203d51d9b64f162",
+    "68c355ef7194e2f11767cea25769a296fd5883ec",
+    "771b782839eafc5a49a34d4544d472d10c7676c2",
+    "69c3e5601692b1de09ec43f77e2698a5903cf814",
+    "611b32c5b0bef5431f46ec51aad2f62181526eb4",
+    "1b5a62a9a9c8930af2f6daf254bb28126d6af099",
+    "d483fb56bbb222c41ff81c53ad725fa85ab7fcec",
+    "61f0b69e77eb060572a9832a333b5db085d3309a",
+    "382154e469ffc02044ca679fe1b99217cf73e4f2"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 63,
+    "node": 0,
+    "browser": 6
+  },
+  "qualification": "R5 scoped requalification of six actually red #499 original native witnesses plus changed ordinary B03/B09/B10 unit owners, full quality and both original builds. Other earlier green cohorts, including Node 14, are historical only and not re-run. #499 remains failed; not A24 or release.",
+  "cohorts": [
+    {
+      "key": "image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "reads the same image through vault.readBinary directly into a single labelled native viewer",
+        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
+        "never shows an earlier image after a later one was opened, whichever read answers first",
+        "drops an older answer that arrives before the newer one as well",
+        "drops the answer of the previous vault after switching vaults",
+        "ignores a read that finishes after the tab was closed",
+        "keeps a readable error, a way back and a disabled original button when the read fails",
+        "switches actual zoom in the same original dialog without opening another modal or refetching",
+        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
+        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
+        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
+        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
+        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
+        "reports a catalog that cannot be listed and still lets the user get back to the picture",
+        "opens its own thumbnail back into the detail and another image through the tab opener",
+        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
+        "morphs the cover into its own thumbnail on return and restores focus there",
+        "switches directly without any view transition when motion is reduced",
+        "works the same when the browser has no view transitions",
+        "distinguishes a file fragment, a literal path and a folder",
+        "reports the cover to a waiting image transition and takes focus",
+        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
+        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image",
+        "B10 actual native document viewer drops the previous in-flight image before its replacement renders",
+        "B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh",
+        "B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can",
+        "returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row"
+      ],
+      "mode": "full",
+      "count": 27,
+      "hash": "28f8200f0561ba0bde2ddd8d46d19ef9a1cd2595ff410283099f15755d12efee",
+      "origin": "All actually registered ordinary tests; exact provisional source contract 42204aac7d507271634e5afbab463e39d0c38137"
+    },
+    {
+      "key": "versioning-entry",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "titles": [
+        "无明确目标的真实仓库首开图谱，第一行是已有只读状态的工作区统计而非伪提交",
+        "只有已暂存内容的首开工作区行沿既有暂存页打开；刷新中不把未确认数当作零",
+        "无仓库不自动初始化；Git缺失或读取出错分别提供真实的下一步",
+        "B05 显式文件、直接 Git 页与网页目标均优先于首开 Git 默认值，重开保持同库位置",
+        "切换资料库后旧库 Git 状态晚到不会替换新库的真实首开位置",
+        "返回已保留的实际变更列表时只重新核对一次当前库的Git状态，不轮询图谱或隐藏页",
+        "Git 状态迟到时不覆盖用户明确选择的 history",
+        "Git 状态迟到时不覆盖用户明确选择的 git"
+      ],
+      "mode": "full",
+      "count": 8,
+      "hash": "5630758d18044b9a25d6e88658bad9785c390f6c8eecae935b46345de2ae4da0",
+      "origin": "All actually registered ordinary tests; exact provisional source contract 42204aac7d507271634e5afbab463e39d0c38137"
+    },
+    {
+      "key": "file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "titles": [
+        "routes an image directly to the native viewer and shows its size in the right information area",
+        "shows an oversized image as an unpreviewable file without reading it",
+        "keeps the other viewers on their own paths",
+        "keeps the inspector and external action in the same header and allows retry after a host error",
+        "hides both file actions for protected paths",
+        "shows only the newer image when the tab switches from one picture to another",
+        "hands a thumbnail click on another picture to the tab opener",
+        "opens a file the index does not know about from its real folder listing",
+        "reports a file that vanished without reading anything",
+        "B10 can retry a vanished unindexed picture from the real parent directory without speculative binary reads",
+        "B10 transient unindexed directory failure retries without offering an external action for a protected result",
+        "B10 returning to a path while another lookup is pending cannot revive earlier metadata before the fresh lookup",
+        "B10 closing a lookup while its explicit retry is in flight never opens the returned stale image",
+        "B10 same relative path in a replacement Engine session must respect the replacement directory result",
+        "B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read",
+        "B10 keeps the original supported desktop archive opening action but Web only offers its relative path"
+      ],
+      "mode": "full",
+      "count": 16,
+      "hash": "aab148aaf0f5871b2821e0ad51c3948bcdf0aa71d3c38a227eeab4e9deb9e658",
+      "origin": "All actually registered ordinary tests; exact provisional source contract 42204aac7d507271634e5afbab463e39d0c38137"
+    },
+    {
+      "key": "file-tree-feedback",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "titles": [
+        "虚拟行复用时更新目录计数，切到文件后清除目录说明",
+        "B10 实际宿主文件树已选图像的 Enter 再打开同一资产，长按不重复投递",
+        "文件树标识 ok-file-tree-link-decoration 与 Lucide 图标图形一致",
+        "文件树标识 ok-file-tree-agent-decoration 与 Lucide 图标图形一致",
+        "文件树标识 huhu-file-tree-restricted-decoration 与 Lucide 图标图形一致",
+        "H04 resource tree /api/duplicate-path reflects accepted operations and rejected writes",
+        "H04 resource tree /api/rename-path reflects accepted operations and rejected writes",
+        "H04 resource tree /api/template/import reflects accepted operations and rejected writes",
+        "H04 resource tree /api/create-folder reflects accepted operations and rejected writes",
+        "H04 resource tree /api/documents reflects accepted operations and rejected writes",
+        "H04 resource tree /api/workspace reflects accepted operations and rejected writes",
+        "H04 resource tree /api/upload reflects accepted operations and rejected writes"
+      ],
+      "mode": "full",
+      "count": 12,
+      "hash": "0d210eb9beaafebb722f26554bed1c1e26dcde62b558aaa0592a96d3b7ba5af2",
+      "origin": "All actually registered ordinary tests; exact provisional source contract 42204aac7d507271634e5afbab463e39d0c38137"
+    }
+  ],
+  "nodeCohorts": [],
+  "witnesses": [
+    {
+      "key": "attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置"
+      ],
+      "host": "real Electron and independent Chromium, wholly owned static SVG",
+      "selector": "review-line",
+      "hash": "8f9bbb31f58b23cb488d226f8b270e402af7efddf8e25d2f6ebc90c353268e71",
+      "line": 466
+    },
+    {
+      "key": "attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "8f9bbb31f58b23cb488d226f8b270e402af7efddf8e25d2f6ebc90c353268e71",
+      "line": 247
+    },
+    {
+      "key": "versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "37b6e603ea6c4de96e7e2832f362178014b731164843011f0f007b391fc9e995",
+      "line": 115
+    },
+    {
+      "key": "tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "8cb15d184a4af758cd29bc02f402e62ad2271d620fb52a9c2d6595e82962d6a1",
+      "line": 426
+    },
+    {
+      "key": "task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "titles": [
+        "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务"
+      ],
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+      "selector": "review-line",
+      "hash": "f5fcde79c6797c0e3f542c2d012308906189bc0ea1a2e0741fd417496a7c0fc7",
+      "line": 2957
+    },
+    {
+      "key": "dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "titles": [
+        "B15 卡片设置分区与整板撤销：真实桌面和独立 Web"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "778e24f24d651126aafa37f2d2ba6fc95efd3f908b75fbcc086bd79ec63caac3",
+      "line": 6
+    }
+  ],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "lint"
+      ],
+      [
+        "pnpm",
+        "typecheck"
+      ],
+      [
+        "pnpm",
+        "format:check"
+      ],
+      [
+        "pnpm",
+        "build"
+      ],
+      [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ],
+      [
+        "pnpm",
+        "exec",
+        "playwright",
+        "install",
+        "chromium"
+      ]
+    ],
+    "dependencyPlan": "One exact detached product install and serial all original quality, both builds, four full affected ordinary files and six prior failed browser titles. No Node cohort rerun. Unchanged resource and ownership requirements. B15 eight exact stage ledger and frozen helper, bounded first failure reports only."
+  },
+  "branch": "qa/workbench-delivery-joint-ordinary-r5-20261225",
+  "version": "0.0.23",
+  "qualityInventoryReviewed": true,
+  "ticketLabels": {
+    "lint": [
+      "A23"
+    ],
+    "typecheck": [
+      "A23"
+    ],
+    "format": [
+      "A23"
+    ],
+    "product-build": [
+      "A14",
+      "A23"
+    ],
+    "web-build": [
+      "A14",
+      "A23"
+    ],
+    "unit-versioning-entry": [
+      "B01",
+      "B03",
+      "B05"
+    ],
+    "unit-image-view": [
+      "B10"
+    ],
+    "browser-versioning-desktop": [
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "browser-tree-desktop-paths": [
+      "B09"
+    ],
+    "browser-attachment-native-web": [
+      "B10"
+    ],
+    "browser-dashboard-native-web": [
+      "B15"
+    ],
+    "browser-attachment-in-flight": [
+      "B10"
+    ],
+    "browser-task-links-narrow": [
+      "B11"
+    ],
+    "unit-file-viewer-routing": [
+      "B10"
+    ],
+    "unit-file-tree-feedback": [
+      "B09",
+      "B10"
+    ]
+  },
+  "dashboardHelper": {
+    "file": "tests/e2e/helpers/dashboard-card-settings.ts",
+    "hash": "f83e0eabdad34554019c2f60022470f7cd29a476166233e2022b525c037d4e59"
+  },
+  "notReRunPreviouslyGreen": {
+    "historicalRun": 499,
+    "historicalProductSource": "990c0f0cb89839b7a973fcf4d12e986e147baf71",
+    "unitKeys": [
+      "versioning-motion",
+      "staged-preview",
+      "style-sheet-architecture",
+      "resource-tree-feedback-link",
+      "task-note-delivery",
+      "task-links"
+    ],
+    "nodeKeys": [
+      "css-layer-rules",
+      "editor-project-membership"
+    ],
+    "browserKeys": [
+      "versioning-partial-staging",
+      "versioning-pure-push",
+      "workbench-graph",
+      "reminders-narrow",
+      "tree-web-paths"
+    ],
+    "notClaimed": "not new source qualification; prior exact records remain independently reviewable"
+  },
+  "dynamicRegistrations": {
+    "fileTreeSpriteSource": {
+      "file": "packages/editor/src/vendor/open-knowledge/app/src/components/file-tree-icon-sprite.ts",
+      "hash": "888daf267f42d48a0edafc4788b463195316675421ee643cf1e4f9b038e4c272"
+    },
+    "versioning-entry": [
+      "Git 状态迟到时不覆盖用户明确选择的 history",
+      "Git 状态迟到时不覆盖用户明确选择的 git"
+    ],
+    "file-tree-feedback": [
+      "文件树标识 ok-file-tree-link-decoration 与 Lucide 图标图形一致",
+      "文件树标识 ok-file-tree-agent-decoration 与 Lucide 图标图形一致",
+      "文件树标识 huhu-file-tree-restricted-decoration 与 Lucide 图标图形一致",
+      "H04 resource tree /api/duplicate-path reflects accepted operations and rejected writes",
+      "H04 resource tree /api/rename-path reflects accepted operations and rejected writes",
+      "H04 resource tree /api/template/import reflects accepted operations and rejected writes",
+      "H04 resource tree /api/create-folder reflects accepted operations and rejected writes",
+      "H04 resource tree /api/documents reflects accepted operations and rejected writes",
+      "H04 resource tree /api/workspace reflects accepted operations and rejected writes",
+      "H04 resource tree /api/upload reflects accepted operations and rejected writes"
+    ]
+  }
+}
