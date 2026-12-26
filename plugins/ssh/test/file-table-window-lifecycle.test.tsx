@@ -185,6 +185,39 @@ function fixture(withObserver = true, interactive = false, server = false) {
   };
 }
 
+test("A20 首屏尺寸通知照常测量，同尺寸不重复格式化，连续变化以最后一次为准", async () => {
+  const f = fixture(true, true);
+  const dates = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+  try {
+    Object.assign(f.size, { height: 600, row: 28, header: 32 });
+    await f.render();
+    const observer = ObservedNodes.instances[0]!;
+    const initial = f.assertWindow();
+    expect(dates).toHaveBeenCalled();
+    dates.mockClear();
+    const reads = f.reads.rows.length;
+    await act(() => observer.deliver(f.host));
+    expect(f.reads.rows.slice(reads)).toEqual([f.rows()[0]]);
+    expect(dates).not.toHaveBeenCalled();
+    expect(f.assertWindow()).toEqual(initial);
+
+    // Both changes reach the observer before React commits the first one.
+    await act(() => {
+      f.size.height = 320;
+      observer.deliver(f.host);
+      f.size.height = 600;
+      observer.deliver(f.host);
+    });
+    expect(f.assertWindow()).toEqual(initial);
+    f.size.height = 320;
+    await act(() => observer.deliver(f.host));
+    expect(f.assertWindow().end).toBeLessThan(initial.end);
+  } finally {
+    dates.mockRestore();
+    await f.close();
+  }
+});
+
 test("A20 嵌套实际滚动宿主首次只读取一次完整几何，显式宽窄resize重新读取表头和当前首行", async () => {
   const f = fixture();
   try {
