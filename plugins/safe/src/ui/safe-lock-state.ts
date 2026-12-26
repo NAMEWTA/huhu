@@ -162,7 +162,8 @@ function createLockState() {
           recordEvent(next);
           return;
         }
-        if (!current || current.phase === "lookup" || current.phase === "rejected" || !covers(current, formBasis)) return;
+        if (!current || current.phase === "lookup" || current.phase === "rejected" || !covers(current, formBasis))
+          return;
         if (!invalidates(formBasis, next)) return;
         if (lock.data.reason === "corrupt") clearFormEvidence();
         if (last && invalidates(next, last)) return;
