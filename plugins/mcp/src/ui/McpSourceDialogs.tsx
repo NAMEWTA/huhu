@@ -323,7 +323,7 @@ export function McpImportDialog({ open, busy, error, onClose, onClosed, run }: F
               <li key={entry.entryId}>
                 <strong>{entry.displayName ?? entry.namespace ?? "无效条目"}</strong>
                 {entry.diagnostic ? <p>{entry.diagnostic}</p> : null}
-                {entry.sensitive ? <p>原始认证内容将转存到本机凭据。</p> : null}
+                {entry.sensitive ? <p>导入时，认证内容将作为凭据保存在当前资料库中。</p> : null}
                 {entry.state === "ready" || entry.state === "conflict" ? (
                   <McpField label={`处理 ${entry.namespace ?? "此来源"}`}>
                     <Select

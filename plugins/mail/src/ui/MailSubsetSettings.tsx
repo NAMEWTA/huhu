@@ -177,8 +177,8 @@ export function MailSubsetSettings({
         saveSelection(storageKey);
         const unmapped = result.accounts.reduce((total, row) => total + (row.unmappedReadOverrides ?? 0), 0);
         const message = resume
-          ? `原批次的 ${result.accounts.length} 个邮箱已恢复。新恢复的邮箱需配置本机认证后同步。`
-          : `已恢复 ${result.accounts.length} 个邮箱。请配置本机认证后同步。`;
+          ? `原批次的 ${result.accounts.length} 个邮箱已恢复。新恢复的邮箱需重新认证后同步。`
+          : `已恢复 ${result.accounts.length} 个邮箱。请重新认证后同步。`;
         setNotice(`${message}${unmapped ? `有 ${unmapped} 条本地已读标记缺少定位，未恢复。` : ""}`);
         finished = true;
       }
@@ -219,7 +219,7 @@ export function MailSubsetSettings({
             <Dialog
               {...presentation}
               title={dialog === "export" ? "创建邮件备份" : "预检邮件备份"}
-              description="邮件备份包括所选邮箱的配置、草稿、受管附件和投递记录。"
+              description="邮件备份包括所选邮箱的配置、草稿、受管附件和投递记录，不含邮箱凭据。"
               onClose={close}
               error={error}
               actions={
@@ -394,7 +394,7 @@ export function MailSubsetSettings({
                         </div>
                       ))}
                     </fieldset>
-                    <p>恢复后的邮箱需要配置本机认证。</p>
+                    <p>恢复后的邮箱需要重新认证。</p>
                   </>
                 )}
               </form>

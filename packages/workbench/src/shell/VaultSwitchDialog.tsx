@@ -153,7 +153,7 @@ function VaultSwitch({
       title={demoSource ? "另存为正式资料库" : target ? `切换到 ${target.name}` : "切换资料库"}
       description={
         demoSource
-          ? "将已保存的资料和附件复制到空文件夹，保留原示例副本。请在操作完成前保持窗口打开。"
+          ? "将已保存的资料、附件和模块凭据复制到空文件夹，保留原示例副本。请在操作完成前保持窗口打开。"
           : dirty
             ? "以下文档有未保存的修改，选择如何处理后再切换。"
             : target
@@ -283,7 +283,7 @@ function BackupExport({
           {pendingOperations
             ? "有未完成的操作（见 设置 → 数据与存储 → 索引与恢复），关闭前请先导出数据包。"
             : "你开启了“关闭前提示导出数据包”。"}
-          导出后确认文件可用，再继续。
+          备份包含模块凭据，请保存到受信任的位置。导出后确认文件可用，再继续。
         </p>
         <Field label="保存到">
           <div className="row">

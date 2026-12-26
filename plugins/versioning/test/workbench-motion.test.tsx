@@ -1565,6 +1565,9 @@ test("读取认证修订期间同步权限失效，即使恢复也不自动提�
   await render(<SyncSettingsPage />);
   await fill(container.querySelector<HTMLInputElement>('[data-testid="sync-remote"]')!, remote);
   const fields = container.querySelector('[data-testid="sync-auth-with-remote"]')!;
+  expect(fields.textContent).toContain("保存在当前资料库中");
+  expect(container.textContent).toContain("普通 Git 同步可携带邮箱、模型和 SSH 凭据");
+  expect(container.textContent).toContain("不含 MCP 来源凭据、Git 远端认证或本机执行许可");
   await fill(fields.querySelector<HTMLInputElement>('input:not([type="password"])')!, "fixture");
   await fill(fields.querySelector<HTMLInputElement>('input[type="password"]')!, "synthetic");
   await click("sync-save");
@@ -1714,6 +1717,7 @@ test("远端离线且未配置认证时显示服务状态，打开设置不会�
   await click("versioning-nav-sync");
   const page = container.querySelector('[data-testid="sync-page"]')!;
   expect(page.textContent).toContain("尚未配置认证");
+  expect(page.textContent).toContain("持有同步历史的人也能使用其中仍有效的凭据");
   expect(page.textContent).toContain("无法连接远端");
   expect(page.textContent).toContain("origin/main");
   await clickButton(button("同步设置", page));
@@ -2032,6 +2036,8 @@ test.each(["查询刷新", "远端切换", "写入冲突"])(
     await rerender();
     await clickButton(button("清除认证"));
     const confirm = () => button("清除认证", dialog());
+    expect(dialog().textContent).toContain(`将删除当前资料库中为 ${remote} 保存的 Git 凭据`);
+    expect(dialog().textContent).toContain("已有备份仍保留这些凭据");
     if (change === "写入冲突") {
       call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "凭据已更新"));
       await clickButton(confirm());

@@ -163,7 +163,7 @@ export function registerAccountRemoval(
     requireMailCaller(caller, name, true);
     lifetime.throwIfAborted();
     if (write) api.vault.files.assertWritable();
-    if (!accounts) throw errors.invalidInput("此主机的本机邮箱凭据存储不可用。");
+    if (!accounts) throw errors.invalidInput("当前资料库的邮箱凭据存储不可用。");
     return accounts;
   }
 

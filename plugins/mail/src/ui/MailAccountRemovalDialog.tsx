@@ -111,7 +111,7 @@ export function MailAccountRemovalDialog({
       {preview && (
         <>
           <ul aria-label="删除影响">
-            <li>邮箱配置{preview.impact.credentials ? "及本机认证" : " · 无已登记的认证"}</li>
+            <li>邮箱配置{preview.impact.credentials ? "及资料库中的邮箱凭据" : " · 无已登记的认证"}</li>
             <li>
               {preview.impact.drafts} 份草稿，{preview.impact.attachments} 个附件对象的引用，其中{" "}
               {preview.impact.sharedAttachments} 个仍有其他本机引用

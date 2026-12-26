@@ -103,7 +103,7 @@ export function renderContactList({
                     ` · ${graphFallbackLabels[account.definition.oauth.graphFallback]}`}
                 </p>
                 {account.authState["account-password"] !== "configured" && (
-                  <p>本机邮箱凭据当前不可用，已有缓存仍可查看。</p>
+                  <p>当前资料库的邮箱凭据不可用，已有缓存仍可查看。</p>
                 )}
               </>
             )}

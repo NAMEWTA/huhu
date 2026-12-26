@@ -184,6 +184,7 @@ function SyncSettingsForm({
       >
         <div className="hu-sync-settings-grid">
           <SettingsGroup title="连接信息">
+            <p className="hu-hint-text">{t.sync.credentialBoundary}</p>
             <SettingsRow label title={t.sync.remote}>
               <input
                 className="hu-input"

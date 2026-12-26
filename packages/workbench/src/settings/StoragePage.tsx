@@ -306,7 +306,7 @@ export function StoragePage() {
             <h2>{info.data.name}</h2>
             <Badge tone="success">Markdown + JSON</Badge>
           </div>
-          <p>笔记、任务和设置保存在资料库内。搜索索引可从原文件重建。</p>
+          <p>笔记、任务、设置和模块凭据保存在资料库内。搜索索引可从原文件重建。</p>
         </div>
         <div className="shell-storage-metrics">
           <div>
@@ -479,6 +479,7 @@ export function StoragePage() {
                   (engine.endpoint.host.kind === "browser" ? (
                     <>
                       <p className="hu-hint-text">{c.packageBoundary}</p>
+                      <p className="hu-hint-text">网页导出的数据包不含模块凭据。</p>
                       <BrowserPackages readOnly={info.data.readOnly} />
                     </>
                   ) : (
@@ -506,7 +507,7 @@ export function StoragePage() {
                           <div>
                             <ShieldCheck size={19} aria-hidden />
                             <strong>保险箱仍是密文</strong>
-                            <p>只导出密文，解锁仍需原主密码；HUHU 不保存明文凭据。</p>
+                            <p>保险箱内容只导出密文，解锁仍需原主密码。</p>
                           </div>
                         </div>
                         <Segmented<"backup" | "share">
@@ -518,8 +519,10 @@ export function StoragePage() {
                             { value: "share", label: "对外分享" },
                           ]}
                         />
-                        {purpose === "share" && (
-                          <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。</p>
+                        {purpose === "share" ? (
+                          <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。不附带模块凭据。</p>
+                        ) : (
+                          <p>本机备份会带走模块凭据，包括 MCP 来源凭据和 Git 远端认证。持有完整副本的人也能使用其中仍有效的凭据。</p>
                         )}
                         <SettingsRow title={c.attachments}>
                           <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />

@@ -48,8 +48,7 @@ async function transfer(engine: EngineClient, attempt: Attempt, input: unknown) 
   throw new Unconfirmed("另存结果尚未确认。请核对原请求，未重新发送。");
 }
 
-/** Use the engine's authorized, consistent backup instead of copying the live database
- * and local credentials. An interrupted request can only be read under its original key. */
+/** Use the engine's authorized, consistent backup. An interrupted request can only be read under its original key. */
 export async function saveDemoAs(
   engine: EngineClient | null,
   vault: VaultHostApi,

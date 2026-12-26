@@ -29,7 +29,7 @@ export const subsetDescriptors = {
     ...mailTool,
     name: "mail.subset.create",
     title: "导出邮件子集",
-    description: "为所选邮箱生成不含本机认证的内存包。",
+    description: "为所选邮箱生成不含邮箱凭据的内存包。",
     risk: "high",
     scope: "read",
     input: z.strictObject({ accountIds: selection }),

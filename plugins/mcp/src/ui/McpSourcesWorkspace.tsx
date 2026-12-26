@@ -47,7 +47,7 @@ interface SourceWorkspaceProps {
 const credentialStates: Record<string, string> = {
   configured: "已绑定",
   unconfigured: "未绑定",
-  "temporarily-unavailable": "本机凭据不可用",
+  "temporarily-unavailable": "资料库凭据不可用",
   "needs-reconfiguration": "需重新绑定",
   corrupt: "凭据不可读取",
 };

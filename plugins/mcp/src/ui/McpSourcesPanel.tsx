@@ -649,7 +649,7 @@ export function McpSourcesPanel({
                   </ul>
                 ) : null}
                 <p>本机执行许可：{deletePreview.data.hasExecutionApproval ? "已授权，删除后失效" : "无绑定"}</p>
-                <p>本机凭据：{deletePreview.data.clearsLocalCredential ? "有绑定，将移除" : "无绑定"}</p>
+                <p>资料库凭据：{deletePreview.data.clearsLocalCredential ? "有绑定，将移除" : "无绑定"}</p>
               </>
             ) : null}
           </div>
@@ -699,6 +699,7 @@ export function McpSourcesPanel({
           open={dialog === "auth"}
           onClosed={closed}
           title={dialogOAuth ? "OAuth 登录" : "绑定认证"}
+          description="来源凭据保存在当前资料库中。完整副本和桌面备份包含这些凭据，普通 Git 同步不包含。"
           busy={busy}
           onClose={() => void closeLogin()}
           error={error}

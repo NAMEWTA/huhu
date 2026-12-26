@@ -144,7 +144,7 @@ export const descriptors = {
   revokeApproval: descriptor("mcp.executionApproval.revoke", "撤销 MCP 本机执行许可", approvalInput, approvalPreview),
   bindCredential: descriptor(
     "mcp.credentials.put",
-    "绑定 MCP 本机静态凭据",
+    "在当前资料库中绑定 MCP 来源的静态凭据",
     sourceRevision.extend({
       account,
       header: z.string().min(1).max(128),
@@ -152,7 +152,7 @@ export const descriptors = {
     }),
     sourceView,
   ),
-  removeCredential: descriptor("mcp.credentials.remove", "移除 MCP 本机凭据", sourceRevision, sourceView),
+  removeCredential: descriptor("mcp.credentials.remove", "移除当前资料库中的 MCP 来源凭据", sourceRevision, sourceView),
   beginOAuth: descriptor(
     "mcp.oauth.begin",
     "开始或完成 MCP OAuth 登录",
