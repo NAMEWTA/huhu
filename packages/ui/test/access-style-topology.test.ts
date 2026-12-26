@@ -186,3 +186,43 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
     expect(workspace, selector).toContain(selector);
   }
 });
+
+test("????????????????????????????????", () => {
+  const slotsFor = (source: string, selector: string) =>
+    loaded(source).flatMap((slot) => {
+      const owns = importList(slot.file).some((entry) => {
+        let matched = false;
+        postcss.parse(read(entry.replace(/ layer\([^)]*\)$/, ""))).walkRules((rule) => {
+          if (rule.selectors.some((value) => value.includes(selector))) matched = true;
+        });
+        return matched;
+      });
+      return owns ? [slot.slot] : [];
+    });
+  for (const [selector, slot] of [
+    [".hu-capabilities-toolbar", 38],
+    [".data-backup-actions", 38],
+    [".hu-system-pane-search", 38],
+    ['[data-dialog-layout="detail-drawer"]', 56],
+    [".hu-sortable-list", 77],
+    [".hu-drop-actions", 78],
+    [".hu-metric-cell", 78],
+    ['[data-card-layout="records"]', 78],
+    ["[data-edge-light]", 78],
+    [".hu-compact-tabs", 79],
+  ] as const) {
+    expect(slotsFor(a, selector), selector).toEqual([]);
+    expect(slotsFor(w, selector), selector).toEqual([]);
+    expect(slotsFor("packages/workbench-app/src/feature-skin.ts", selector), selector).toEqual([slot]);
+  }
+  for (const selector of [
+    ".hu-settings-row",
+    ".hu-tabstrip",
+    ".hu-segmented-underline",
+    ".hu-form-surface",
+    '[data-dialog-layout="confirmation"]',
+    '[data-dialog-layout="small-form"]',
+  ]) {
+    expect(slotsFor(w, selector), selector).toHaveLength(1);
+  }
+});
