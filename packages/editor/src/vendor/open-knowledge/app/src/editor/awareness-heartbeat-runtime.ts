@@ -1,31 +1,32 @@
 import { AwarenessHeartbeat, type HeartbeatTicker } from './awareness-heartbeat';
 
-class WorkerTicker implements HeartbeatTicker {
-  private worker: Worker | null = null;
+// Huhu's LocalDocProvider has no remote peers. Awareness already renews the
+// local clock. Compensate only when a suspended view becomes usable again.
+class ResumeTicker implements HeartbeatTicker {
+  private lifetime: AbortController | null = null;
 
   start(onTick: () => void): void {
-    if (typeof Worker === 'undefined' || this.worker !== null) return;
-    this.worker = new Worker(new URL('./awareness-heartbeat.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    this.worker.onmessage = (event: MessageEvent) => {
-      if (event.data === 'tick') onTick();
+    if (typeof document === 'undefined' || this.lifetime !== null) return;
+    const resume = () => {
+      if (document.visibilityState === 'visible') onTick();
     };
-    this.worker.postMessage('start');
+    this.lifetime = new AbortController();
+    const { signal } = this.lifetime;
+    document.addEventListener('visibilitychange', resume, { signal });
+    window.addEventListener('pageshow', resume, { signal });
+    window.addEventListener('focus', resume, { signal });
   }
 
   stop(): void {
-    if (this.worker === null) return;
-    this.worker.postMessage('stop');
-    this.worker.terminate();
-    this.worker = null;
+    this.lifetime?.abort();
+    this.lifetime = null;
   }
 }
 
 let singleton: AwarenessHeartbeat | null = null;
 
 export function getAwarenessHeartbeat(): AwarenessHeartbeat {
-  if (singleton === null) singleton = new AwarenessHeartbeat(new WorkerTicker());
+  if (singleton === null) singleton = new AwarenessHeartbeat(new ResumeTicker());
   return singleton;
 }
 
