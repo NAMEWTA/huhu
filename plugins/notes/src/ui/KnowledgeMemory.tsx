@@ -50,7 +50,6 @@ import {
   type ScopeFields,
   scopeFields,
 } from "./knowledge-memory-view-model.js";
-export { RememberMemory, type RememberDraft } from "./RememberMemory.js";
 
 type MemoryPage = "list" | "review" | "search" | "sources" | "agent" | "core" | "skills";
 
