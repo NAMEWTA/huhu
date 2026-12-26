@@ -88,7 +88,11 @@ vi.mock("@huhu/workbench", () => ({
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
   useQueryClient: () =>
-    reviewFixture.client ?? { invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) },
+    reviewFixture.client ?? {
+      invalidateQueries,
+      refetchQueries: async () => undefined,
+      getQueryData: ([name]: [string]) => data.get(name),
+    },
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
     const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
     const live = reviewFixture.client?.getQueryState(queryKey(connection.engine.vaultId, name));
@@ -430,12 +434,13 @@ const { QueryClient: RealQueryClient, QueryObserver } = createRequire(
     options: {
       queryKey: readonly unknown[];
       queryFn: () => Promise<GitStatus>;
-      enabled: false;
+      enabled: boolean;
+      staleTime: number;
     },
-  ) => { refetch(): Promise<unknown>; destroy(): void };
+  ) => { refetch(): Promise<unknown>; subscribe(listener: () => void): () => void; destroy(): void };
 };
 
-async function beginCommitRead() {
+async function beginCommitRead(onPresentation = false) {
   const { expected, status } = commitApprovedFixture();
   const client = new RealQueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   reviewFixture.client = client;
@@ -446,14 +451,18 @@ async function beginCommitRead() {
   client.setQueryData(queryKey(connection.engine.vaultId, "sync.status"), { name: "idle" });
   const read = deferred<GitStatus>();
   const queryFn = vi.fn(() => read.promise);
-  const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: false });
+  const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: onPresentation, staleTime: Infinity });
+  const unsubscribe = onPresentation ? observer.subscribe(() => {}) : undefined;
   disposeReviewFixture = () => {
+    unsubscribe?.();
     observer.destroy();
     client.clear();
   };
   await mount("git/staged");
   await fill(commitMessage(), "保留普通提交说明");
-  const reading = observer.refetch();
+  const reading = onPresentation
+    ? client.getQueryCache().find({ queryKey: key, exact: true })?.promise
+    : observer.refetch();
   const query = client.getQueryCache().find<GitStatus>({ queryKey: key, exact: true });
   expect(query?.state.fetchStatus).toBe("fetching");
   expect(query?.promise).toBeDefined();
@@ -583,6 +592,45 @@ test("客户端普通查询暂停时不能续接或提交缓存中的旧暂存�
   await finish();
   noCommit();
   expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("真实挂载活跃的变更列表只重读一次，读取期间出现的失效能立即取消核对", async () => {
+  const { submit, client, key, query, queryFn, finish } = await beginCommitRead(true);
+  expect(queryFn).toHaveBeenCalledOnce();
+  expect(query?.state.isInvalidated).toBe(false);
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+  });
+  expect(query?.state.isInvalidated).toBe(true);
+  expect(container.textContent).not.toContain("已请求打开确认窗口");
+  await finish();
+  noCommit();
+  expect(queryFn).toHaveBeenCalledOnce();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("提交动作遇到已失效的在途查询，再次失效也不能借后来成功打开旧确认", async () => {
+  const { submit, client, key, query, queryFn, finish } = await beginCommitRead();
+  const invalidate = () =>
+    act(async () => {
+      await client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+    });
+  await invalidate();
+  expect(query?.state.isInvalidated).toBe(true);
+  await clickButton(submit);
+  expect(container.textContent).toContain("请重新核对");
+  await invalidate();
+  await finish();
+  noCommit();
+  expect(queryFn).toHaveBeenCalledOnce();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+  await mount("git/staged");
+  await clickButton(submit);
+  expect(dialog().textContent).toContain("保留普通提交说明");
+  expect(createPlanIntentId).toHaveBeenCalledOnce();
+  expect(call).not.toHaveBeenCalled();
 });
 
 test("读取过程中触发另一轮失效，不把先前读取的成功当成新一轮核对", async () => {
@@ -1047,9 +1095,19 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
     { signal: expect.any(AbortSignal) },
   );
   const signal = call.mock.calls.at(-1)?.[2]?.signal;
+  expect(signal?.aborted).toBe(false);
   await clickButton(button("根提交", graph));
   expect(signal?.aborted).toBe(true);
+  expect(call).toHaveBeenLastCalledWith(
+    "git.history",
+    { request: { kind: "file", id: older.id, path: "draft.md" } },
+    { signal: expect.any(AbortSignal) },
+  );
+  const selected = call.mock.calls.at(-1)?.[2]?.signal;
+  expect(selected?.aborted).toBe(false);
+  expect(graph.textContent).toContain("根文件正文");
   await act(async () => finish(version(newer.id, "迟到内容")));
+  expect(selected?.aborted).toBe(false);
   expect(graph.textContent).toContain("根文件正文");
   expect(graph.textContent).not.toContain("迟到内容");
   expect(call.mock.calls.every(([name]) => name === "git.history")).toBe(true);

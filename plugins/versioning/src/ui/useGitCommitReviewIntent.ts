@@ -114,6 +114,13 @@ export function useGitCommitReviewIntent(context: Context) {
     )
       return;
 
+    // TanStack coalesces repeat invalidations until a successful read.
+    // If already invalidated, this read cannot prove there was no later
+    // change. A fresh user action can review the settled result instead.
+    if (query.state.isInvalidated) {
+      cancel(changedNotice);
+      return;
+    }
     const startingCount = query.state.dataUpdateCount;
     const cleanups: (() => void)[] = [];
     const intent: Request = {
@@ -144,6 +151,7 @@ export function useGitCommitReviewIntent(context: Context) {
     const validStatus = () =>
       cache.find({ queryKey: key, exact: true }) === query &&
       query.state.status === "success" &&
+      !query.state.isInvalidated &&
       query.state.fetchStatus !== "paused" &&
       approvedCommitStatus(query.state.data)?.pin === startingPin &&
       query.state.dataUpdateCount >= startingCount &&
@@ -222,7 +230,6 @@ export function useGitCommitReviewIntent(context: Context) {
           !validStatus() ||
           !sawReadSuccess ||
           query.state.fetchStatus !== "idle" ||
-          query.state.isInvalidated ||
           query.state.dataUpdateCount !== startingCount + 1 ||
           !approved ||
           approved.pin !== startingPin

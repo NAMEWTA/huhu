@@ -84,6 +84,12 @@ export class ScopeReceiveSession {
       this.active.preparedBookId = undefined;
   }
 
+  assertPreview(owner: string, id: string): void {
+    const active = this.active;
+    if (!active || active.owner !== owner || active.summary.id !== id || active.expires <= Date.now())
+      throw errors.invalidInput("显式读取预览已失效，请重新读取远端");
+  }
+
   async book(
     context: ScopeReceiveContext,
     owner: string,
@@ -92,16 +98,10 @@ export class ScopeReceiveSession {
     source: SyncScopeSources | undefined,
     signal: AbortSignal,
   ) {
+    this.assertPreview(owner, id);
     const active = this.active;
     const { remote, ref, invoke, checkCurrent } = context;
-    if (
-      !active ||
-      active.owner !== owner ||
-      active.summary.id !== id ||
-      active.expires <= Date.now() ||
-      active.summary.remote !== remote ||
-      active.summary.ref !== ref
-    )
+    if (!active || active.summary.remote !== remote || active.summary.ref !== ref)
       throw errors.invalidInput("显式读取预览已失效，请重新读取远端");
     if (!active.summary.indexPresent || !active.summary.books.some((book) => book.id === bookId && book.hasBody))
       throw errors.invalidInput("此账本未同时收到索引和正文，不能自动恢复孤立凭证");
