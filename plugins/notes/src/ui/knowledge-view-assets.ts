@@ -1,3 +1,4 @@
+import { withArchiveStyles } from "./archives/archive-styles.js";
 import { notesFeature } from "./notes-feature-intent.js";
 
 // Type-only owners never run when an ordinary file opens. Each actual view
@@ -5,4 +6,4 @@ import { notesFeature } from "./notes-feature-intent.js";
 export const wikiViewAssets = notesFeature(() => import("./KnowledgeWiki.js"));
 export const memoryViewAssets = notesFeature(() => import("./KnowledgeMemory.js"));
 export const inspectorViewAssets = notesFeature(() => import("./NoteInspector.js"));
-export const archiveViewAssets = notesFeature(() => import("./NotesArchivePane.js"));
+export const archiveViewAssets = withArchiveStyles(notesFeature(() => import("./NotesArchivePane.js")));
