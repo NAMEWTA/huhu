@@ -256,14 +256,16 @@ function MailReaderBody({
   }, [body, markRead, message.readState, readOnly, readsActive]);
 
   useEffect(() => {
-    if (!bodyContent.current) return;
-    const element = bodyContent.current;
-    const measure = () => setOverflowing(element.getBoundingClientRect().height > 280);
+    const viewport = readingArea.current;
+    const content = bodyContent.current;
+    if (!viewport || !content || expanded) return;
+    const measure = () => setOverflowing(viewport.scrollHeight > viewport.clientHeight);
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(viewport);
+    observer.observe(content);
     measure();
     return () => observer.disconnect();
-  }, [body]);
+  }, [body, expanded]);
 
   async function downloadSource() {
     if (downloadRequest.current || readOnly) return;

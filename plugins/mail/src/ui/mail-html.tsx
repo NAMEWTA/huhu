@@ -1,6 +1,6 @@
 import { Disclosure } from "@huhu/ui/controls";
 import { createElement, Fragment, type ReactNode } from "react";
-import { parseFragment } from "parse5";
+import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import { isMailBodyElement, mailTextBreaks, remoteImageUrl, type MailHtmlNode } from "../shared/mail-html-tree.js";
 
 const containers = new Set([
@@ -53,6 +53,33 @@ function externalLink(value: string | undefined) {
   }
 }
 
+function safeAttributes(node: DefaultTreeAdapterTypes.Element) {
+  const result: { dir?: string; colSpan?: number; rowSpan?: number } = {};
+  const cell = node.tagName === "td" || node.tagName === "th";
+  for (const { name, value } of node.attrs) {
+    if (name === "dir" && /^(auto|ltr|rtl)$/i.test(value)) result.dir = value.toLowerCase();
+    if (!cell || !/^\d{1,4}$/.test(value)) continue;
+    const span = Number(value);
+    if (span > 1000) continue;
+    if (name === "colspan" && span > 0) result.colSpan = span;
+    if (name === "rowspan") result.rowSpan = span;
+  }
+  return result;
+}
+
+function isReplyHistory(node: DefaultTreeAdapterTypes.Element) {
+  if (
+    node.attrs.some(
+      ({ name, value }) =>
+        (name === "type" && value.toLowerCase() === "cite") ||
+        (name === "class" && /(?:^|\s)gmail_quote(?:\s|$)/.test(value)),
+    )
+  )
+    return true;
+  const first = node.childNodes[0];
+  return first && "value" in first && /^\s*On .{1,160}(?:wrote:|\d{1,2}:\d{2}\b)/i.test(first.value.slice(0, 200));
+}
+
 export function prepareMailHtml(
   html: string,
   link: (href: string, children: ReactNode) => ReactNode,
@@ -87,16 +114,16 @@ export function prepareMailHtml(
       const href = externalLink(node.attrs.find(({ name }) => name === "href")?.value);
       return createElement(Fragment, { key }, href ? link(href, children) : children);
     }
-    if (node.tagName === "blockquote") {
+    if (node.tagName === "blockquote" && isReplyHistory(node)) {
       return (
         <Disclosure key={key} label="引用">
-          <blockquote>{children}</blockquote>
+          <blockquote {...safeAttributes(node)}>{children}</blockquote>
         </Disclosure>
       );
     }
     if (node.tagName === "br" || node.tagName === "hr") return createElement(node.tagName, { key });
-    // No attributes from the source reach the DOM. Unknown wrappers contribute text and safe children.
-    return createElement(containers.has(node.tagName) ? node.tagName : Fragment, { key }, children);
+    if (!containers.has(node.tagName)) return createElement(Fragment, { key }, children);
+    return createElement(node.tagName, { key, ...safeAttributes(node) }, children);
   }
   const content = fragment.childNodes.map((node, index) => render(node, index, 0));
   return { content, text: text.join("").trim(), blockedImages, canLoadImages };
