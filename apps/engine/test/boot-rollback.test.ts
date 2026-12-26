@@ -123,7 +123,7 @@ test("宿主在首建中结束 Engine，立即取消索引且不发布迟到的�
   });
   await runEngine({ vaultPath: root, create: true, mode: "temporary", signal: host.signal, onReady: ready });
   await released(root);
-  expect(ready).not.toHaveBeenCalled();
+  expect(ready.mock.calls.length).toBe(0);
   expect(cancelled).toBe(true);
 }, 30000);
 
@@ -139,6 +139,6 @@ test("取消启动不能吞掉并发的真实索引错误", async () => {
   await expect(
     runEngine({ vaultPath: root, create: true, mode: "temporary", signal: host.signal, onReady: ready }),
   ).rejects.toBe(failure);
-  expect(ready).not.toHaveBeenCalled();
+  expect(ready.mock.calls.length).toBe(0);
   await released(root);
 }, 30000);
