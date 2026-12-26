@@ -57,7 +57,9 @@ export function WebLogin({
             剩余 {remaining} 秒可重试
           </p>
         )}
+        {location.pathname !== "/" && <p>登录后将返回链接指定的页面。</p>}
         <form
+          method="post"
           onSubmit={(event) => {
             event.preventDefault();
             if (busy || remaining) return;
@@ -141,15 +143,28 @@ export function WebLogin({
 export type LogoutDraftPolicy = "keep" | "export" | "clear";
 
 export function PreviousDrafts({ open, keep, discard }: { open: boolean; keep(): void; discard(): void }) {
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) setFailed(false);
+  }, [open]);
+  function remove() {
+    try {
+      discard();
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }
   return (
     <Dialog
       open={open}
       title="处理上一会话的草稿"
+      error={failed ? "无法清除上一会话的全部草稿，请检查本机存储后重试。" : ""}
       onClose={keep}
       actions={
         <>
           <Button onClick={keep}>保留草稿并继续</Button>
-          <Button variant="danger" onClick={discard}>
+          <Button variant="danger" onClick={remove}>
             放弃上一会话草稿
           </Button>
         </>
@@ -226,5 +241,51 @@ export function WebLogout({
       )}
       {error && <p role="alert">{error}</p>}
     </Dialog>
+  );
+}
+
+export function WebConnectionNotice({
+  retry,
+  signIn,
+}: {
+  retry(): Promise<"same" | "changed" | "offline" | undefined>;
+  signIn(): boolean | undefined;
+}) {
+  const checking = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function connect() {
+    if (checking.current) return;
+    checking.current = true;
+    setPending(true);
+    setError("");
+    try {
+      const result = await retry();
+      if (result === "offline") setError("暂时无法连接，请检查网络后重试。");
+    } finally {
+      checking.current = false;
+      setPending(false);
+    }
+  }
+  return (
+    <section className="shell-web-connection" aria-label="工作台连接">
+      <div role="status">
+        <strong>与工作台的连接已中断</strong>
+        <span>{error || "正在自动重连。重新登录前会先将未保存的草稿保留在此浏览器中。"}</span>
+      </div>
+      <div className="row">
+        <Button variant="primary" loading={pending} onClick={() => void connect()}>
+          重新连接
+        </Button>
+        <Button
+          disabled={pending}
+          onClick={() => {
+            if (signIn() === false) setError("无法保留当前草稿，请检查本机存储后重试。");
+          }}
+        >
+          重新登录
+        </Button>
+      </div>
+    </section>
   );
 }

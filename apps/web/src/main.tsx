@@ -14,7 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { PreviousDrafts, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
+import { PreviousDrafts, WebConnectionNotice, WebLogin, WebLogout, type LogoutDraftPolicy } from "./session-screen.js";
 import {
   browserEndpoint,
   loginWithWebKey,
@@ -76,6 +76,7 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
   const [loading, setLoading] = useState(true);
   const [endpoint, setEndpoint] = useState<BrowserEndpoint | null>(null);
   const [busy, setBusy] = useState(false);
+  const [outage, setOutage] = useState<{ owner: BrowserEndpoint; retry: () => void } | null>(null);
   const [message, setMessage] = useState("");
   const [retryAt, setRetryAt] = useState(0);
   const [keyRejected, setKeyRejected] = useState(0);
@@ -87,11 +88,8 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
   const intent = useRef<Logout | null>(null);
   const queuedKey = useRef<string | null>(null);
   const detach = useRef<(() => void) | undefined>(undefined);
-  const isolate = useCallback((owner: BrowserEndpoint, reason: string) => {
+  const isolate = useCallback((owner: BrowserEndpoint, reason: string, manual = false) => {
     if (active.current !== owner) return;
-    active.current = null;
-    detach.current?.();
-    detach.current = undefined;
     const op = intent.current;
     const exiting = op?.owner === owner;
     let saved = true;
@@ -99,17 +97,25 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
       const capture = sealBrowserDrafts(owner, checkpointBrowserDrafts);
       if (exiting && op.policy !== "keep") op.sealed = capture;
     } catch {
+      // A voluntary sign-in change may be cancelled. Expiry must always isolate the old identity.
+      if (manual) return false;
       saved = false;
       if (exiting) op.failedCapture = true;
     }
+    if (active.current !== owner) return;
+    active.current = null;
+    detach.current?.();
+    detach.current = undefined;
     switchBrowserDraftScope(null);
     flushSync(() => {
+      setOutage(null);
       setDiscardPrevious(undefined);
       setEndpoint(null);
       setLogoutCount(null);
       setMessage(saved ? reason : "未能确认最后输入已保留，请检查本机存储。");
       browserSessionLifetime(owner)?.abort();
     });
+    return true;
   }, []);
   const verifyOwner = useCallback(
     async (owner: BrowserEndpoint) => {
@@ -224,10 +230,15 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
     if (active.current) void verifyOwner(active.current);
   }, [verifyOwner]);
   const reconnect = useCallback(
-    (state: "connected" | "reconnecting") => {
-      if (state === "reconnecting") verify();
+    (state: "connected" | "reconnecting", retry?: () => void) => {
+      if (!endpoint || active.current !== endpoint) return;
+      if (state === "connected") setOutage(null);
+      else {
+        if (retry) setOutage({ owner: endpoint, retry });
+        verify();
+      }
     },
-    [verify],
+    [endpoint, verify],
   );
   useEffect(() => {
     if (!endpoint) return;
@@ -343,6 +354,20 @@ export function BrowserRoot({ initial }: { initial: Promise<BrowserEndpoint | nu
     return <WebLogin busy={busy} message={message} retryAt={retryAt} keyRejected={keyRejected} login={login} />;
   return (
     <BrowserLogoutContext.Provider value={openLogout}>
+      {outage?.owner === endpoint && (
+        <WebConnectionNotice
+          retry={async () => {
+            if (active.current !== endpoint || intent.current) return;
+            const result = await verifyOwner(endpoint);
+            if (result === "same" && active.current === endpoint && !intent.current) outage.retry();
+            return result;
+          }}
+          signIn={() => {
+            if (active.current !== endpoint || intent.current) return;
+            return isolate(endpoint, "请重新输入网页访问密钥。草稿保留在此浏览器中。", true);
+          }}
+        />
+      )}
       <WorkbenchApp key={endpoint.host.sessionId} endpoint={endpoint} state="ready" browser onConnection={reconnect} />
       <PreviousDrafts
         open={Boolean(discardPrevious)}
