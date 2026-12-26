@@ -343,3 +343,7 @@ Windows L3 Web [50,000 字节长文](../../2026-12-22-workbench-delivery-program
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 A01 与 A14 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-e13-81ed9dc1d.json)和[本次整合](../../2026-12-22-workbench-delivery-program/source/windows-e13-e300ddd1b.json)同一驱动，11 个文件 SHA-256 为 `cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff`。Windows 独立桌面，电源与刷新率未知、共享负载，未清系统缓存。新端桌面 L1、L2、L3 无库和恢复 6/6，每档各 1 轮，均记录 6 段。恢复首个有效操作 10036.8、10058.2、14821.8 ms，进程树工作集峰值分别 937484288、970747904、1057624064 字节，含共享页重复计数。L3 旧端对应 10886.8 ms，新端单轮耗时较大。不能推断整体趋势。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+在 `0690ece67` 做了[三项定位取样与字体布局诊断](../../2026-12-22-workbench-delivery-program/source/windows-profile-0690ece67.json)。长文原驱动加采样的结果含失败、超时、跳过，不能与无采样热测合并。保留冷开到可操作、保存到完整核对的边界。

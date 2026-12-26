@@ -22,3 +22,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/workbench/test/command-palette-search.test.tsx；现有motion-perf及原通知/command普通入口。
 - 原后续缺口（历史记录，不替代已知新事实）：先补入口与真实交互，之后单次 E3；与B08工具栏共享。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`0690ece67` [真实交互](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 7/7，含桌面和触控 Web 的命令定位、通知手势与刷新、减动设置和任务提示。见[主题、弹层和动效](../../2026-12-22-workbench-delivery-program/source/windows-wave3-0690ece67.json) 10 文件合计 234/234。

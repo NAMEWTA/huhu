@@ -55,3 +55,7 @@
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 启动期间的宿主关闭须终止首建且不发迟到就绪。首个 [反例及类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)修正后，启动回滚 11/11。e300ddd1b [首建取消、缺行、进程退出与回滚](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)通过。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`9ba68945c` 首次本地读取回调重入关闭时，已启动线程的归属尚未登记。`3d0ffa249` 改为先登记再读取，仍等两线程退出才关闭语料，12/12。[首败与复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-0690ece67.json)。

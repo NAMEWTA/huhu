@@ -1,0 +1,1084 @@
+{
+  "scope": "Windows x64，共享负载，电源未知，均为诊断，含采样或阶段插桩。不能替代原测试或直接用于提速比较。",
+  "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+  "editor": {
+    "fixture": "10000 notes, 2000 tasks, 50000 B before typing, Web direct, 20 keys",
+    "id": "win-prof47-20261226T171328341Z-37e6fec9",
+    "reportHash": "eaf1351ca64f1b129e0639fe03cf5818731cf0be1914ed59a497273c548a02c6",
+    "cpuProfileHash": "f2462a2de4a41c2858fd2e8afe35b3f94154c8a4606b4eb005826ce099f89fee",
+    "status": {
+      "ok": 15,
+      "failed": 20,
+      "timeout": 1,
+      "skipped": 1
+    },
+    "readback": {
+      "fullReadback": true,
+      "apiMatch": true,
+      "diskMatch": true,
+      "changedVersion": true,
+      "apiOriginal": false,
+      "diskOriginal": false,
+      "readFailed": false,
+      "diskFailed": false,
+      "bytes": 50020
+    },
+    "timing": [
+      {
+        "seq": 14,
+        "name": "notes.list",
+        "ms": 13952.551
+      },
+      {
+        "seq": 17,
+        "name": "vault.indexSnapshot",
+        "ms": 25076.123
+      },
+      {
+        "seq": 25,
+        "name": "notes.save",
+        "ms": 334.303
+      },
+      {
+        "seq": 27,
+        "name": "notes.list",
+        "ms": 13176.659
+      },
+      {
+        "seq": 30,
+        "name": "vault.indexSnapshot",
+        "ms": 24031.564
+      },
+      {
+        "seq": 45,
+        "name": "notes.list",
+        "ms": 13640.262
+      },
+      {
+        "seq": 48,
+        "name": "vault.indexSnapshot",
+        "ms": 24077.725
+      }
+    ],
+    "terminal": "readback timeout 65000 ms, verified once outside of window. No retry.",
+    "samples": {
+      "self": 50004,
+      "lstatSelf": 34717,
+      "inclusive": {
+        "realpathSync@node:fs": 34323,
+        "resolveInVault@paths.ts": 21070,
+        "projectKnowledge@dispatch-results.ts": 36675,
+        "live@publication.ts": 29549
+      }
+    }
+  },
+  "listing": {
+    "scriptHash": "65776f10fb0a9baca08fb4a6bf1e84ac7b1d57e79d2ce307f9cffde3af5d992b",
+    "scope": "Scratch D, 7 x 200 existing ordinary files, read bytes and SHA256 checked. JS resolve vs native prototype diagnostic only.",
+    "stages": [
+      {
+        "name": "baseline",
+        "n": 1400,
+        "ms": 1170.9447
+      },
+      {
+        "name": "quick",
+        "n": 1400,
+        "ms": 835.2462
+      },
+      {
+        "name": "quick",
+        "n": 1400,
+        "ms": 891.9090999999999
+      },
+      {
+        "name": "baseline",
+        "n": 1400,
+        "ms": 816.5011
+      }
+    ]
+  },
+  "startup": {
+    "scope": "D, Node fork of out/main/engine.js from 0690ece67; E1 L1 synthetic configuration. First instrument script syntax error, no sample. Repaired instrumentation, one new fixture then reopen it. Stage markers relative to child process in ms. launchToReady relative to parent fork. Excludes Electron/renderers.",
+    "hash": [
+      "c713c93ce372bf1e0534173c7a53506cce7332d5c53022fb908c6dffff0c6b2f",
+      "0f6fcb353f454306239cd09f78d0a0126acd984c3cbaddf9a56e62af331d4d81"
+    ],
+    "stages": [
+      {
+        "warm": false,
+        "started": true,
+        "exitCode": 0,
+        "stages": [
+          [
+            "loader",
+            44.77
+          ],
+          [
+            "loader-registered",
+            295.95
+          ],
+          [
+            "startEngine",
+            742.66
+          ],
+          [
+            "open",
+            743.74
+          ],
+          [
+            "opened",
+            760.21
+          ],
+          [
+            "runtime",
+            762.64
+          ],
+          [
+            "gatewayTokens",
+            763.17
+          ],
+          [
+            "runtime-start",
+            764.06
+          ],
+          [
+            "repo",
+            766.91
+          ],
+          [
+            "recover",
+            767.03
+          ],
+          [
+            "syncBundled",
+            767.21
+          ],
+          [
+            "visibility",
+            6188.29
+          ],
+          [
+            "watcher",
+            6189.72
+          ],
+          [
+            "watcherStart",
+            6189.82
+          ],
+          [
+            "indexDone",
+            6815.05
+          ],
+          [
+            "runtimeDone",
+            6820.03
+          ],
+          [
+            "mcp",
+            6821.8
+          ],
+          [
+            "register",
+            6822.06
+          ],
+          [
+            "registerGateway",
+            6827.76
+          ],
+          [
+            "externalLoad",
+            6829.32
+          ],
+          [
+            "transport",
+            6835.19
+          ],
+          [
+            "builtin-plugins",
+            6837.41
+          ],
+          [
+            "builtin-done",
+            7804.2
+          ],
+          [
+            "listen",
+            7804.7
+          ],
+          [
+            "external",
+            8266.54
+          ],
+          [
+            "exposure",
+            8266.6
+          ],
+          [
+            "endpoint",
+            8309.77
+          ],
+          [
+            "host",
+            8310.31
+          ],
+          [
+            "ready",
+            8312.49
+          ],
+          [
+            "launchToReady",
+            8362.47
+          ]
+        ],
+        "hadError": false
+      },
+      {
+        "warm": true,
+        "started": true,
+        "exitCode": 0,
+        "stages": [
+          [
+            "loader",
+            22.58
+          ],
+          [
+            "loader-registered",
+            230.12
+          ],
+          [
+            "startEngine",
+            548.65
+          ],
+          [
+            "open",
+            549.89
+          ],
+          [
+            "opened",
+            560.86
+          ],
+          [
+            "runtime",
+            563.03
+          ],
+          [
+            "gatewayTokens",
+            563.41
+          ],
+          [
+            "runtime-start",
+            564.78
+          ],
+          [
+            "repo",
+            569.52
+          ],
+          [
+            "recover",
+            569.67
+          ],
+          [
+            "syncBundled",
+            577.95
+          ],
+          [
+            "visibility",
+            593.01
+          ],
+          [
+            "watcher",
+            594.99
+          ],
+          [
+            "watcherStart",
+            595.12
+          ],
+          [
+            "indexDone",
+            822.13
+          ],
+          [
+            "runtimeDone",
+            824.52
+          ],
+          [
+            "mcp",
+            825.73
+          ],
+          [
+            "register",
+            825.99
+          ],
+          [
+            "registerGateway",
+            830.91
+          ],
+          [
+            "externalLoad",
+            832.05
+          ],
+          [
+            "transport",
+            839.83
+          ],
+          [
+            "builtin-plugins",
+            841.92
+          ],
+          [
+            "builtin-done",
+            906.16
+          ],
+          [
+            "listen",
+            906.37
+          ],
+          [
+            "external",
+            913.45
+          ],
+          [
+            "exposure",
+            913.5
+          ],
+          [
+            "endpoint",
+            917.45
+          ],
+          [
+            "host",
+            918.16
+          ],
+          [
+            "ready",
+            921.09
+          ],
+          [
+            "launchToReady",
+            950.96
+          ]
+        ],
+        "hadError": false
+      }
+    ]
+  },
+  "layout": {
+    "scope": "Headless Chromium, isolated contexts, 5000 rows, only layout recorded, no full walk. Non-production diagnostic styles. All three partial runners returned 1. Layout and script overlap forced reflow.",
+    "variants": {
+      "49": {
+        "driver": "55a5b140c6988c57bc55b3e8426fea3aa74342d26604d440a31ef949b1f74a98",
+        "raw": "392893aef75ad0613701874d36670c64e08267f696efb25082b8321ac7594a96",
+        "columns": [
+          "commitMs",
+          "frameMs",
+          "layoutMs"
+        ],
+        "values": {
+          "base": [
+            [
+              34.9,
+              44.4,
+              22.256
+            ],
+            [
+              31.9,
+              41.3,
+              20.582
+            ],
+            [
+              31.3,
+              40.5,
+              19.911
+            ]
+          ],
+          "no-input": [
+            [
+              31.4,
+              41.6,
+              19.457
+            ],
+            [
+              34.3,
+              49,
+              23.922
+            ],
+            [
+              29.1,
+              36.8,
+              17.69
+            ]
+          ],
+          "no-svg": [
+            [
+              33.8,
+              46.9,
+              27.651
+            ],
+            [
+              36.1,
+              43.8,
+              21.709
+            ],
+            [
+              33.9,
+              49,
+              25.75
+            ]
+          ],
+          "no-border": [
+            [
+              29.9,
+              39.3,
+              18.41
+            ],
+            [
+              29.1,
+              38,
+              18.047
+            ],
+            [
+              31.4,
+              40.9,
+              19.838
+            ]
+          ],
+          "no-head": [
+            [
+              29.9,
+              42.6,
+              19.829
+            ],
+            [
+              30.5,
+              40.1,
+              17.614
+            ],
+            [
+              30.8,
+              43.8,
+              22.855
+            ]
+          ],
+          "no-value": [
+            [
+              25,
+              31.2,
+              12.514
+            ],
+            [
+              27.3,
+              34.2,
+              14.759
+            ],
+            [
+              31.5,
+              40,
+              17.759
+            ]
+          ],
+          "no-font": [
+            [
+              24.9,
+              31.5,
+              12.77
+            ],
+            [
+              25.2,
+              31.7,
+              13.576
+            ],
+            [
+              27.4,
+              34.3,
+              16.359
+            ]
+          ],
+          "contain": [
+            [
+              38.7,
+              50.5,
+              25.034
+            ],
+            [
+              29.7,
+              38.4,
+              17.094
+            ],
+            [
+              28.1,
+              40.3,
+              18.742
+            ]
+          ],
+          "no-btn": [
+            [
+              32.3,
+              38.9,
+              16.852
+            ],
+            [
+              28.8,
+              33.3,
+              16.047
+            ],
+            [
+              32.9,
+              38.2,
+              16.384
+            ]
+          ],
+          "no-mono": [
+            [
+              33.5,
+              49.6,
+              23.869
+            ],
+            [
+              28.1,
+              37.8,
+              16.609
+            ],
+            [
+              32.4,
+              45.2,
+              22.266
+            ]
+          ],
+          "geom": [
+            [
+              34.1,
+              43.6,
+              20.436
+            ],
+            [
+              33.8,
+              45.7,
+              23.878
+            ],
+            [
+              30.1,
+              38.6,
+              18.917
+            ]
+          ],
+          "unicode": [
+            [
+              27.9,
+              35.5,
+              14.84
+            ],
+            [
+              25.7,
+              33,
+              14.451
+            ],
+            [
+              26.9,
+              33,
+              14.003
+            ]
+          ],
+          "oneface": [
+            [
+              30.7,
+              38.2,
+              17.643
+            ],
+            [
+              30.4,
+              40.1,
+              19.356
+            ],
+            [
+              33.5,
+              47.6,
+              21.708
+            ]
+          ]
+        }
+      },
+      "50": {
+        "driver": "efdcd13f388faef5703c59d5ea0cb33557e3189909c9693cc7501ebec20ec311",
+        "raw": "b51758a8f956ae5d13aa28b6861faf8975e5ab14ba6189598c2bd563ffa89cba",
+        "columns": [
+          "commitMs",
+          "frameMs",
+          "layoutMs"
+        ],
+        "values": {
+          "base": [
+            [
+              29.6,
+              38.4,
+              18.268
+            ],
+            [
+              27.9,
+              38.3,
+              19.848
+            ],
+            [
+              28.5,
+              36.7,
+              18.577
+            ]
+          ],
+          "latin": [
+            [
+              26.8,
+              34.5,
+              16.099
+            ],
+            [
+              27.7,
+              34.6,
+              16.852
+            ],
+            [
+              29,
+              36.1,
+              17.545
+            ]
+          ],
+          "latin-full": [
+            [
+              34.8,
+              46.7,
+              36.549
+            ],
+            [
+              28,
+              34.3,
+              17.413
+            ],
+            [
+              26.4,
+              33.2,
+              15.992
+            ]
+          ],
+          "latin-queued": [
+            [
+              31.5,
+              45.9,
+              32.02
+            ],
+            [
+              29.8,
+              43.3,
+              24.536
+            ],
+            [
+              26.8,
+              38.9,
+              22.731
+            ]
+          ],
+          "chinese": [
+            [
+              32,
+              42.3,
+              21.772
+            ],
+            [
+              28.4,
+              37.6,
+              26.872
+            ],
+            [
+              32.1,
+              45.5,
+              32.483
+            ]
+          ],
+          "mono": [
+            [
+              26.2,
+              41.5,
+              31.883
+            ],
+            [
+              25.3,
+              33.4,
+              18.812
+            ],
+            [
+              25.6,
+              33.7,
+              14.218
+            ]
+          ],
+          "mono-prior": [
+            [
+              20.6,
+              29,
+              11.785
+            ],
+            [
+              22.6,
+              31.4,
+              12.348
+            ],
+            [
+              20.4,
+              29.5,
+              11.826
+            ]
+          ],
+          "both": [
+            [
+              26.3,
+              33.2,
+              15.629
+            ],
+            [
+              25,
+              31.5,
+              14.88
+            ],
+            [
+              29.1,
+              36.8,
+              17.214
+            ]
+          ],
+          "noto": [
+            [
+              28.4,
+              39,
+              26.039
+            ],
+            [
+              28.6,
+              37,
+              26.091
+            ],
+            [
+              29.9,
+              38.5,
+              27.102
+            ]
+          ],
+          "alias": [
+            [
+              28.3,
+              36.4,
+              18.08
+            ],
+            [
+              29.4,
+              36.8,
+              19.141
+            ],
+            [
+              27.9,
+              37.2,
+              17.362
+            ]
+          ],
+          "alias-2": [
+            [
+              29.1,
+              37.3,
+              18.874
+            ],
+            [
+              31.3,
+              39.7,
+              21.608
+            ],
+            [
+              28.9,
+              39.7,
+              19.825
+            ]
+          ],
+          "fonts-both": [
+            [
+              20.7,
+              33.8,
+              9.745
+            ],
+            [
+              20.9,
+              27.4,
+              9.154
+            ],
+            [
+              21.1,
+              29.1,
+              11.168
+            ]
+          ],
+          "all": [
+            [
+              23.5,
+              30.1,
+              12.684
+            ],
+            [
+              23.3,
+              29.3,
+              11.663
+            ],
+            [
+              22.3,
+              29,
+              11.842
+            ]
+          ]
+        }
+      },
+      "51": {
+        "driver": "2621ca541fbe815ef0cd95493897e37050b5fb2e9a549569941af064c6231cf9",
+        "raw": "53087d33a47834957a4eeaacd1ccea68ad1ba23b6f5fae8452845268b81cf467",
+        "columns": [
+          "commitMs",
+          "frameMs",
+          "layoutMs"
+        ],
+        "values": {
+          "base": [
+            [
+              37.3,
+              49,
+              24.883
+            ],
+            [
+              33.2,
+              50.5,
+              25.007
+            ],
+            [
+              38.4,
+              53.9,
+              24.659
+            ]
+          ],
+          "latin": [
+            [
+              43,
+              60.3,
+              29.058
+            ],
+            [
+              37.4,
+              52.2,
+              24.329
+            ],
+            [
+              36.3,
+              45.5,
+              21.66
+            ]
+          ],
+          "courier": [
+            [
+              40,
+              56,
+              26.697
+            ],
+            [
+              36.2,
+              47.4,
+              20.221
+            ],
+            [
+              34.5,
+              45.1,
+              21.011
+            ]
+          ],
+          "consolas": [
+            [
+              38.5,
+              52.9,
+              24.826
+            ],
+            [
+              30.2,
+              45.2,
+              20.819
+            ],
+            [
+              38.3,
+              50.9,
+              23.501
+            ]
+          ],
+          "system": [
+            [
+              35.9,
+              48.7,
+              24.313
+            ],
+            [
+              33.3,
+              51.4,
+              25.982
+            ],
+            [
+              31.1,
+              46.2,
+              23.376
+            ]
+          ],
+          "monospace": [
+            [
+              36.4,
+              52.4,
+              24.154
+            ],
+            [
+              30.5,
+              46,
+              21.663
+            ],
+            [
+              33.6,
+              43.7,
+              21.734
+            ]
+          ],
+          "arial": [
+            [
+              39,
+              51.5,
+              23.503
+            ],
+            [
+              27.6,
+              36.4,
+              17.044
+            ],
+            [
+              29.9,
+              41.9,
+              20.13
+            ]
+          ],
+          "arial-2": [
+            [
+              29.4,
+              39.9,
+              16.703
+            ],
+            [
+              29.3,
+              37.6,
+              17.216
+            ],
+            [
+              27.3,
+              36.1,
+              15.064
+            ]
+          ],
+          "en": [
+            [
+              51.3,
+              68.2,
+              38.821
+            ],
+            [
+              39.8,
+              50.2,
+              30.437
+            ],
+            [
+              46,
+              60.2,
+              32.322
+            ]
+          ],
+          "zxx": [
+            [
+              58.1,
+              73.1,
+              40.21
+            ],
+            [
+              41.2,
+              51.5,
+              30.779
+            ],
+            [
+              48.2,
+              61.3,
+              36.394
+            ]
+          ],
+          "mono-size": [
+            [
+              37.3,
+              48.2,
+              23.239
+            ],
+            [
+              33.1,
+              43.5,
+              21.921
+            ],
+            [
+              40.7,
+              57.7,
+              27.414
+            ]
+          ],
+          "late-c": [
+            [
+              34.3,
+              47.8,
+              23.718
+            ],
+            [
+              32.9,
+              43.6,
+              22.468
+            ],
+            [
+              33.9,
+              44,
+              21.299
+            ]
+          ],
+          "late-zxx": [
+            [
+              46.4,
+              56.1,
+              33.894
+            ],
+            [
+              56.6,
+              69.4,
+              38.702
+            ],
+            [
+              49.7,
+              64.8,
+              37.601
+            ]
+          ],
+          "late-courier": [
+            [
+              29.7,
+              38.4,
+              17.766
+            ],
+            [
+              31.1,
+              41.8,
+              19.657
+            ],
+            [
+              30.9,
+              41,
+              20.726
+            ]
+          ]
+        }
+      }
+    }
+  }
+}

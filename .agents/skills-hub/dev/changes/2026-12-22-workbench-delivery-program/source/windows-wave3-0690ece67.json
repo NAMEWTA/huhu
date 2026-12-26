@@ -1,0 +1,108 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v48-vis0",
+      "sha256": "add33dc64ade7e59d746e5ded53570bf49052d8106693db7ef2ef6be897f4300",
+      "file": "packages/workbench/test/palette.test.ts",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "7e88efb79b96e2243293cd0e4058be8d29d67181",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v48-vis1",
+      "sha256": "8bd980b4c53044ddf2539534c03a6e15e757557dc6b7b41a53940cc7d5c64dae",
+      "file": "packages/workbench/test/command-palette-search.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "e6198c942c61437a6d6cd6a42b458cc5ac130d35",
+      "counts": {
+        "passed": 24
+      }
+    },
+    {
+      "label": "v48-vis2",
+      "sha256": "eb083f69452ec0954d1b479f0cfbbf9047d328d4edebeda7c766d4c0741e686e",
+      "file": "packages/workbench/test/app-shell-motion.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "f29355070979658dbc9b395858541d8761d11647",
+      "counts": {
+        "passed": 43
+      }
+    },
+    {
+      "label": "v48-vis3",
+      "sha256": "3c68d09b4e3d8afaeac53a623e6fe81f466cae39bc1ad154795fef1e8b2b1525",
+      "file": "packages/workbench-app/test/system-motion.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "aa60b2b22fd80ae6f2d7203a0a7c62e40bc1f735",
+      "counts": {
+        "passed": 23
+      }
+    },
+    {
+      "label": "v48-vis4",
+      "sha256": "737dd12c4c98f14791efedcfa8887181213ac3421d908a5b619afec46bdd5e7f",
+      "file": "packages/ui/test/anchored-popover.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "6d1d6fe43895a5120c8cbc199d56133e4dbf55b4",
+      "counts": {
+        "passed": 13
+      }
+    },
+    {
+      "label": "v48-vis5",
+      "sha256": "8362a874bb608a79784eb88c8d6ec0192644b0fdbbd89ec71f48c779a1383c04",
+      "file": "packages/ui/test/slide-drawer.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "7ca34aa1d87e55a48bed180e2e7795d7e835af42",
+      "counts": {
+        "passed": 22
+      }
+    },
+    {
+      "label": "v48-vis6",
+      "sha256": "fd855e904fc05bb0d139c59882e212ded95979513e8ab94c53eba8d17058b19c",
+      "file": "packages/ui/test/motion-tokens.test.ts",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "a9e125058c919b21c063cedfc8ebf5ff76fb406e",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v48-vis7",
+      "sha256": "67c5f023c2d89fe2725aea8a8470c8c463d0e6ef662286863b3b59b6998f7e25",
+      "file": "packages/ui/test/floating-action-menu.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "17b0a56278df17370fb46822446144fdd96910aa",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v48-vis8",
+      "sha256": "1fc2f5b6e29eef2bd440f91a2046c1cf7c7a0a5d1302faa50c524b691257df8c",
+      "file": "packages/ui/test/dialog-motion.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "1d3fefc6419063e2a7ed059e547ba52accac1206",
+      "counts": {
+        "passed": 23
+      }
+    },
+    {
+      "label": "v48-vis9",
+      "sha256": "85e1d0aacbe753a043629fe4ccefe2a826b4155c5326b59c8db40e6ad4204c0b",
+      "file": "packages/ui/test/theme.test.ts",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "65313eda21cfbb0e88a6e3cef3a21118747362fc",
+      "counts": {
+        "passed": 79
+      }
+    }
+  ],
+  "gates": []
+}

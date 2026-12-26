@@ -121,3 +121,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 [原始首建超时定位](../../2026-12-22-workbench-delivery-program/source/windows-initial-index-cost-1c8b83d02.json)及[定向复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)。仅对 Windows 桌面首次打开大型可写库启用两个小文件读取线程，原文件身份检查、快照顺序和唯一写入者不变。11 个文件 87 过 4 跳过，含 3 项平台限定和 1 项符号链接权限不足。受限搜索与 2000 文件突发仍待。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`3a6245322` [五类存储定向复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-3a6245322.json)含参数及相邻用例 72/72、强杀前后 11/11、Windows 真实句柄 5/5。保留普通目录回退、磁盘不足注入与进程中止的边界。另见[首建重入](../../2026-12-22-workbench-delivery-program/source/windows-unit-0690ece67.json) 12/12。检索与事件心跳仍超限。

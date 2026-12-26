@@ -1,0 +1,115 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "r47-close",
+      "sha256": "d366ab3ded9d10df62c7ecf02602e3779c7c00473bf9d24bd0a3737b075825bf",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "9ba68945cc7eb5f631742e09a7bfcc5dfd3aa899",
+      "blob": "92b329f485870b050303cd25bb34171cd588930d",
+      "selection": "首行读取内关闭",
+      "counts": {
+        "failed": 1,
+        "skipped": 11
+      }
+    },
+    {
+      "label": "v47-close",
+      "sha256": "02798a16020593e320612fca234185899005001c6eaeae7ee9035cb004d86b29",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "df20a6bac142f301f1103bd45e9e5ba842dbf77d",
+      "blob": "92b329f485870b050303cd25bb34171cd588930d",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "r47-col",
+      "sha256": "bc21870b42a2378383b5f21dcfcdd035e32b1e0a85398effe03c10296991412b",
+      "file": "plugins/ssh/test/file-table-column-header.test.tsx",
+      "commit": "df20a6bac142f301f1103bd45e9e5ba842dbf77d",
+      "blob": "4968c17c12047a024ba297200474fd26939e80bc",
+      "selection": "虚拟窗口与列头",
+      "counts": {
+        "failed": 1,
+        "skipped": 4
+      }
+    },
+    {
+      "label": "v47-ssh0",
+      "sha256": "29644645179c13165b7e3034cbb436d5039ecac2852a7a19fd9a4b1ce37d380f",
+      "file": "plugins/ssh/test/file-table-column-header.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "4968c17c12047a024ba297200474fd26939e80bc",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v47-ssh1",
+      "sha256": "b82d81fd301496a26cfd0281d3441e22c3c3ea69c015e8843f851e97af5ed189",
+      "file": "plugins/ssh/test/file-table-window-lifecycle.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "3b9f142d7e01fd95d3c59fed77ac02a65a93f75e",
+      "counts": {
+        "passed": 11
+      }
+    },
+    {
+      "label": "v47-ssh2",
+      "sha256": "179ded6e2724078230511bc1a15defb0e520b4036ebd48104fcc1412a8202137",
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "d0ab44eedffa92458bc493a4bbd25a9a62d573b4",
+      "counts": {
+        "passed": 8
+      }
+    },
+    {
+      "label": "v47-ssh3",
+      "sha256": "38fc2520583a9622d35b1482ef37c627f3388f3ea8eebc4acedef5501f1f80e7",
+      "file": "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "blob": "ef4b95152845cc34b93ca071de9e59a38c599470",
+      "counts": {
+        "passed": 2
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "v47-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/vault/test/initial-index-workers.test.ts packages/vault/src/index/initial-index-readers.ts plugins/ssh/test/file-table-column-header.test.tsx plugins/ssh/src/ui/FileTable.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v47-ts0",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/ssh/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v47-ts1",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v47-size",
+      "sha256": "02ff247750c9dca17eec4724bd0ba6fb558bdaee1b76dfc8413a8ef0a904737d",
+      "commit": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

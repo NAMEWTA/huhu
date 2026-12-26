@@ -97,3 +97,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 目标目录安装竞争和缺失入口用例已补。[反例与重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)和[写流结束后校验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json) 19/19。[实际主进程模块的 ASAR 读取](../../2026-12-22-workbench-delivery-program/source/windows-reader-asar-e300ddd1b.json)已过。待完整包及实取预算。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`0690ece67` [桌面与 Web 构建](../../2026-12-22-workbench-delivery-program/source/windows-build-0690ece67.json)通过。首屏预算仍未通过，本次启动插桩只对引擎进程，不能代表四路径实取。

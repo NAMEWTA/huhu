@@ -58,3 +58,7 @@
 ## 2026-12-27 · 首建与独立桌面 e300ddd1b
 
 [九组截图和位置对照](../../2026-12-22-workbench-delivery-program/source/windows-font-variants-1c8b83d02.json)一致。诊断脚本的计时跳过，退出 1。[独立原始采样](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-1c8b83d02.json) 5000 项首屏 5/5，p50 37.6 ms，p95 52.5 ms，超 50 ms，实际入口 3/3。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`0690ece67` [列偏好与窗口行为](../../2026-12-22-workbench-delivery-program/source/windows-unit-0690ece67.json) 26/26。[原驱动](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-0690ece67.json) 5000 项 5/5，p95 71.7 ms。[真实上传、列宽](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json)过，虚拟表首屏 55.9 ms 超出 50 ms，后续键盘与菜单未执行。插桩未替代正式测量。

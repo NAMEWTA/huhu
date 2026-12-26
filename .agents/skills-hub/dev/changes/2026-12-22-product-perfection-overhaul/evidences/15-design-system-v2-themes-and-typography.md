@@ -15,3 +15,7 @@ Windows 独立桌面 tests/e2e/knowledge/theme-ok-tokens.spec.ts 两项通过，
 ## 2026-12-26 · Windows 补充实测
 
 b5af551d7 构建后，tests/e2e/workflows/t3-ui-02-appearance.spec.ts 的 A15 切页首败仍保留。[原 Chromium 调试接口不可用](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b5af551d7.json)，改用 Playwright 自行启动的完整 Chromium 测试原生标签切换。bf55d3a90 只改测试，在独立 Windows 桌面重跑，桌面双窗与 Web 两标签完成聚焦、失焦和回焦等[46 份实测](../../2026-12-22-workbench-delivery-program/source/windows-a15-bf55d3a90.json)。此结果限定到本轮状态，不覆盖其他操作系统或最终候选。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`0690ece67` [字体及禁用视觉](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 3/3。覆盖三字号、无代码登录、SSH 回环等宽字形、共享按钮和链接。[主题与动效](../../2026-12-22-workbench-delivery-program/source/windows-wave3-0690ece67.json)按文件列出。

@@ -1,0 +1,40 @@
+{
+  "commit": "be85b2c08f3183b366511768a75b1ebcf8d83343",
+  "build": "0690ece678a9e2983778fb26dd904e03bcb55d86",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w53-history",
+      "stats": {
+        "startTime": "2026-12-26T17:37:19.653Z",
+        "duration": 49023.069,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "e3c8a7c6aa5605d19bdf3a0b32aafe3f15759fd007bfc4b0311a6121f7060d29",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "be1359cd71611bb5568efb828479e1a790c0cf4b",
+          "line": 46,
+          "name": "UX09 Electron 创建校验、锚定行菜单、版本化撤销与原运行回执",
+          "result": "failed",
+          "ms": 34599,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automations-ux09.spec.ts",
+          "specBlob": "be1359cd71611bb5568efb828479e1a790c0cf4b",
+          "line": 245,
+          "name": "U11 全局取消和批量取消均不写入，筛选排序后按所选计划暂停与恢复",
+          "result": "passed",
+          "ms": 6378,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

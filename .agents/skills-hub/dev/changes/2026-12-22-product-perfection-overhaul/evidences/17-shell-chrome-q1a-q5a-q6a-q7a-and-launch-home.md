@@ -23,3 +23,7 @@
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 产品 dbb40d82c，Windows 独立桌面。[组合 4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 的工作室、卡片、存储回读通过，首页 U03 首败 4 项。按日期前缀和实际快捷菜单限定检查，新增第二次取消后的空写回读。[下一轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7fd56c9a3.json) 引擎首屏超时，保存流水后没有首页标题。改为显式回到首页，断言菜单打开后再点标题关闭。[1722d505b 的五项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1722d505b.json) 按原时限全过，含跨断点触控、回焦和单次提交。
+
+## 2026-12-27 · Windows 进程恢复、来源和界面复验
+
+`0690ece67` [两端实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-0690ece67.json) 4/4。受管示例与重启、窄屏导航、首页工作室整板冲突、Web 深链登录及恢复均有命中。
