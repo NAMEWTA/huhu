@@ -148,6 +148,36 @@ test("首个真实几何全窗口及后续滚动不重渲染未变化的四个�
   }
 });
 
+test("无拖放手柄的首屏和末屏选择列只挂原生复选框，键盘跨窗保留已选项", async () => {
+  const f = fixture();
+  const checks = () => {
+    f.assertWindow();
+    const inputs = f.host.querySelectorAll<HTMLInputElement>('[data-testid="files-row"] > td:first-child > input');
+    const labels = [...inputs].map((input) => input.getAttribute("aria-label"));
+    expect(labels).toEqual(f.names().map((name) => "选择 " + name));
+    return inputs;
+  };
+  try {
+    await f.mount();
+    const first = checks()[0]!;
+    expect(first.type).toBe("checkbox");
+    await act(() => {
+      first.focus();
+      first.click();
+    });
+    expect(first.checked).toBe(true);
+    const end = new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true });
+    await act(() => first.dispatchEvent(end));
+    const last = checks();
+    expect(document.activeElement).toBe(last[last.length - 1]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("选择 " + ordered.at(-1)!.name);
+    await f.scroll(0);
+    expect(checks()[0]?.checked).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
 test("真实表头继续按原始目录次序全选、排序和键盘调整列宽", async () => {
   const f = fixture();
   try {
