@@ -21,6 +21,25 @@ test("新库默认启用管理插件并可检查内置能力，按键往返所�
     const filter = tools.getByRole("textbox", { name: "筛选能力" });
     await filter.fill("tasks.list");
     const item = tools.getByRole("button", { name: "查看能力 tasks.list", exact: true });
+    await expect(item).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const name = item.locator("code");
+      const measure = await name.evaluate((code) => {
+        const line = new Range();
+        line.selectNodeContents(code);
+        const frame = code.closest(".hu-data-table-scroll")!;
+        const toggle = code.closest("tr")!.querySelector('[role="switch"]')!;
+        return {
+          lines: line.getClientRects().length,
+          nameFits: code.scrollWidth <= code.clientWidth,
+          fits: frame.scrollWidth <= frame.clientWidth + 1,
+          switchFits: toggle.getBoundingClientRect().right <= frame.getBoundingClientRect().right,
+        };
+      });
+      expect(measure).toEqual({ lines: 1, nameFits: true, fits: true, switchFits: true });
+    }
     await item.press("Enter");
     const dialog = page.getByRole("dialog", { name: "能力详情" });
     await expect(dialog).toContainText("未选择开放");

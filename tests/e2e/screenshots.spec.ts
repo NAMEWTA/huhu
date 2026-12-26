@@ -97,7 +97,7 @@ async function capture(page: Page, size: Size, name: string) {
       page.locator('input[type="password"], input[type="email"], .homecli-machine-name, .ssh-local-path'),
       page.getByText(/\b[a-z]:[\\/]|\\\\[^\\]+\\|\/(?:Users|home|root|tmp|private|var|mnt|opt)\//i),
       page.getByText(/\S+@\S+\.\S+|Bearer\s+\S+/i),
-    ],
+    ].map((locator) => locator.filter({ visible: true })),
   });
 }
 
@@ -165,7 +165,11 @@ async function navigate(page: Page, id: (typeof modules)[number][0]) {
   } else if (id === "ledger") {
     await expect(page.getByTestId("ledger-module").getByRole("button", { name: "创建第一个账本" })).toBeVisible();
   } else if (id === "automations") {
-    await expect(page.getByTestId("plan-directory").getByText("尚无计划", { exact: true })).toBeVisible();
+    const plans = page.getByTestId("plan-directory");
+    for (const title of ["同步 Git 仓库", "资料库文本索引"]) {
+      await expect(plans.getByRole("button", { name: "打开计划 " + title, exact: true })).toBeVisible();
+      await expect(plans.getByRole("button", { name: "更多操作 " + title, exact: true })).toBeEnabled();
+    }
   } else if (id === "health") {
     await expect(page.getByTestId("health-module").getByText("本机活动名额", { exact: true })).toBeVisible();
   } else if (id === "gateway") {
