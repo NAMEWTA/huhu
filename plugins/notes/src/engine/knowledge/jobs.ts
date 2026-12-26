@@ -42,6 +42,7 @@ import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-setting
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
+import { selectKnowledgeJobs } from "./job-selection.js";
 import { cancel, list, plan, read, run } from "./job-capabilities.js";
 import { KnowledgeMaintenance, maintenanceStage } from "./maintenance.js";
 import { deniesAdmission, knowledgeIsolated, vaultSourceFragment } from "./tombstones.js";
@@ -839,24 +840,11 @@ export function registerKnowledgeJobs(
   );
   api.defineCapability(
     bindCapability(list, (_ctx, input) => {
-      const rows = history(input.planId ? { planId: input.planId } : undefined).filter((row) => {
-        const name = row.actionId === wikiAction ? "compile" : row.target.id;
-        const requested = run.input.safeParse(row.params["manualInput"]);
-        const wikiRequest =
-          name === "compile" ? contracts["wiki.compile"].input.safeParse(row.params["manualInput"]) : undefined;
-        const filter = requested.success ? requested.data : wikiRequest?.success ? wikiRequest.data : undefined;
-        return (
-          (!input.stage || (requested.success ? requested.data.stage : name) === input.stage) &&
-          (!input.sourceId || filter?.sourceIds?.includes(input.sourceId)) &&
-          (!input.scope || (!!filter?.scope && scopeMatches(filter.scope, input.scope)))
-        );
-      });
-      const previous = input.cursor ? rows.findIndex(({ occurrence }) => occurrence.occurrenceId === input.cursor) : -1;
-      if (input.cursor && previous < 0) throw errors.invalidInput("任务分页游标已失效");
+      const { page, more } = selectKnowledgeJobs(input, history);
       const snapshot = catalog.writer.snapshot();
       const successes = new Map<string, string | null>();
-      const jobs = rows.slice(previous + 1, previous + 1 + input.limit).map((row) => project(row, snapshot, successes));
-      return { jobs, ...(previous + 1 + jobs.length < rows.length && { nextCursor: jobs.at(-1)!.jobId }) };
+      const jobs = page.map((row) => project(row, snapshot, successes));
+      return { jobs, ...(more && { nextCursor: jobs.at(-1)!.jobId }) };
     }),
   );
   api.defineCapability(

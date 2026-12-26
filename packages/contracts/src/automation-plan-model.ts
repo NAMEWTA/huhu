@@ -280,6 +280,7 @@ export interface AutomationPlanHost extends AutomationRegistration {
 
 export type OwnedAutomationPlan = { detail: z.infer<typeof PlanDetailSchema>; configuration: PlanDefaults | null };
 export type OwnedOccurrenceFilter =
+  | { pairs: readonly { planId: string; occurrenceId: string }[] }
   | { planId: string; latestCompletedBatch?: boolean }
   | { occurrenceId: string }
   | { operationRef: string };

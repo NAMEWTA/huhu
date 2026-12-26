@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { job, jobStage, jobBlocked } from "./knowledge-job-model.js";
+export { KnowledgeMaintenanceUsage } from "./knowledge-job-model.js";
 import {
   KNOWLEDGE_LIMITS,
   KnowledgeAdmission,
   KnowledgeAnchor,
   KnowledgeEpochs,
-  KnowledgeHash,
   KnowledgeId,
   KnowledgeInstant,
   KnowledgeMemoryType,
@@ -189,57 +190,6 @@ const wikiDiagnostic = z.strictObject({
   ref: KnowledgeRef.optional(),
 });
 
-const jobStage = z.enum([
-  "ingest",
-  "extract",
-  "consolidate",
-  "reflect",
-  "promote",
-  "demote",
-  "compile",
-  "cleanup",
-  "index",
-]);
-const jobBlocked = z.enum(["scheduler-unavailable", "model-unconfigured", "plan-unavailable", "stage-unavailable"]);
-export const KnowledgeMaintenanceUsage = z.strictObject({
-  calls: KnowledgeSequence,
-  chargedTokens: KnowledgeSequence,
-  maxTokens: KnowledgeSequence,
-  dayTokens: KnowledgeSequence,
-  dailyLimit: KnowledgeSequence,
-});
-const job = z.strictObject({
-  jobId: z.uuid(),
-  stage: jobStage,
-  state: z.enum(["pending", "running", "committed", "no-op", "retry", "dead-letter", "blocked", "cancelled"]),
-  sourceId: sourceId.optional(),
-  occurrenceId: z.uuid(),
-  planId: automationId,
-  planRevision: automationId,
-  trigger: z.enum(["scheduled", "manual"]),
-  scheduledFor: KnowledgeInstant.nullable(),
-  actualAt: KnowledgeInstant.nullable(),
-  batchId: KnowledgeHash.nullable(),
-  completedAt: KnowledgeInstant.nullable(),
-  lastSuccessfulAt: KnowledgeInstant.nullable(),
-  reason: z.union([KnowledgeReason, jobBlocked]).optional(),
-  updatedAt: KnowledgeInstant,
-  maintenance: z
-    .strictObject({
-      attempt: KnowledgeSequence,
-      retryAt: KnowledgeInstant.optional(),
-      usage: KnowledgeMaintenanceUsage,
-      changes: z.array(
-        z.strictObject({
-          kind: z.enum(["merged", "replacement", "disputed", "retracted", "promoted", "demoted", "skill", "skipped"]),
-          ref: KnowledgeRef.optional(),
-          reason: z.string(),
-        }),
-      ),
-      reason: z.string().optional(),
-    })
-    .optional(),
-});
 const policyGrant = z.strictObject({
   subject: z.string().min(1),
   scope: KnowledgeScope,
@@ -471,14 +421,22 @@ export const KNOWLEDGE_CAPABILITY_CONTRACTS = {
     }),
   },
   "knowledge.jobs.list": {
-    input: z.strictObject({
-      scope,
-      sourceId: sourceId.optional(),
-      stage: jobStage.optional(),
-      planId: automationId.optional(),
-      cursor,
-      limit: KnowledgeQueryLimit,
-    }),
+    input: z.union([
+      z.strictObject({
+        pairs: z
+          .array(z.strictObject({ planId: automationId, occurrenceId: z.uuid() }))
+          .min(1)
+          .max(30),
+      }),
+      z.strictObject({
+        scope,
+        sourceId: sourceId.optional(),
+        stage: jobStage.optional(),
+        planId: automationId.optional(),
+        cursor,
+        limit: KnowledgeQueryLimit,
+      }),
+    ]),
     output: z.strictObject({ jobs: z.array(job), nextCursor: cursor }),
   },
   "knowledge.jobs.read": { input: z.strictObject({ jobId: z.uuid(), planId: automationId.optional() }), output: job },
