@@ -211,6 +211,31 @@ test("Esc 只发出关闭请求；父级关闭后滑出 140ms，结束才关闭�
   expect(onClosed).toHaveBeenCalledTimes(1);
 });
 
+test("遮罩只接受同一主指针的完整外按外放", async () => {
+  const onClose = vi.fn();
+  await render({ open: true, onClose });
+  const element = dialog()!;
+  rect(element, { left: 0, right: 320, top: 0, bottom: 600 });
+  const point = (type: string, pointerId: number, button = 0) =>
+    act(
+      () =>
+        void element.dispatchEvent(
+          Object.assign(new MouseEvent(type, { bubbles: true, clientX: 500, clientY: 20, button }), {
+            pointerId,
+            isPrimary: true,
+          }),
+        ),
+    );
+  await point("pointerdown", 1);
+  await point("pointerup", 2);
+  await point("pointerdown", 3, 2);
+  await point("pointerup", 3, 2);
+  expect(onClose).not.toHaveBeenCalled();
+  await point("pointerdown", 4);
+  await point("pointerup", 4);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
 test("遮罩与关闭按钮关闭；点在抽屉内部不关闭；忙碌时全部忽略", async () => {
   const onClose = vi.fn();
   await render({ open: true, onClose });
@@ -549,6 +574,10 @@ test("A18 顶层仅把手向上 54px 收起：正文滚动、横移、向下及�
   await gesture(body, 100, 80);
   await gesture(body, 280, 200);
   await gesture(grip, 260, 200);
+  await point(grip, "pointerdown", 100, 200);
+  await point(grip, "pointermove", 280, 136);
+  expect(el.style.transform).toBe("");
+  await point(grip, "pointerup", 280, 136);
   await gesture(grip, 100, 270);
   expect(el.style.transform).toBe("");
   expect(onClose).not.toHaveBeenCalled();
@@ -559,6 +588,13 @@ test("A18 顶层仅把手向上 54px 收起：正文滚动、横移、向下及�
   expect(el.style.transform).toBe("");
   expect(onClose).not.toHaveBeenCalled();
   await gesture(grip, 95, 147);
+  expect(onClose).not.toHaveBeenCalled();
+  await point(grip, "pointerdown", 100, 200);
+  await point(grip, "pointermove", 100, 136);
+  await render({ open: true, side: "top", onClose, busy: true });
+  expect(el.style.transform).toBe("");
+  await render({ open: true, side: "top", onClose });
+  await point(grip, "pointerup", 100, 136);
   expect(onClose).not.toHaveBeenCalled();
   await gesture(grip, 102, 146);
   await point(grip, "lostpointercapture", 102, 146);

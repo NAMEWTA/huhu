@@ -216,6 +216,67 @@ test("an ordinary menu action runs in its original click once without waiting fo
   expect(document.activeElement).toBe(successor);
 });
 
+test("A18 菜单退场后只打开一次后继弹层，旧层不夺焦，Esc 回到共同入口", async () => {
+  let finish!: () => void;
+  const exit = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const dispatched = vi.fn();
+  function Example() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const field = useRef<HTMLInputElement>(null);
+    const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState(false);
+    return (
+      <>
+        <button ref={anchor} onClick={() => setOpen(true)}>
+          操作
+        </button>
+        <ActionMenu
+          anchor={anchor.current}
+          open={open}
+          label="操作"
+          onOpenChange={setOpen}
+          items={[
+            {
+              id: "edit",
+              label: "编辑",
+              resolveNextFocus: () => field.current,
+              run: () => {
+                dispatched();
+                setEditing(true);
+              },
+            },
+          ]}
+        />
+        <AnchoredPopover anchor={anchor.current} open={editing} onOpenChange={setEditing} aria-label="编辑">
+          <input ref={field} aria-label="新名称" data-popover-focus />
+        </AnchoredPopover>
+      </>
+    );
+  }
+  await act(() => root.render(<Example />));
+  const trigger = host.querySelector("button")!;
+  await act(() => trigger.click());
+  const action = document.querySelector<HTMLButtonElement>('[data-menu-action="edit"]')!;
+  const closing = action.closest(".hu-anchored-popover")!;
+  Object.defineProperty(closing, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => {
+    action.click();
+    action.click();
+  });
+  expect(closing.hasAttribute("inert")).toBe(true);
+  expect(dispatched).not.toHaveBeenCalled();
+  await act(() => finish());
+  const field = document.querySelector<HTMLInputElement>('[aria-label="新名称"]')!;
+  expect(dispatched).toHaveBeenCalledTimes(1);
+  expect(closing.isConnected).toBe(false);
+  expect(field).not.toBeNull();
+  expect(document.activeElement).toBe(field);
+  await key(field, "Escape");
+  expect(document.activeElement).toBe(trigger);
+});
+
 test("an action runs once after the exit and can send focus to its successor", async () => {
   const run = vi.fn();
   const disabled = vi.fn();

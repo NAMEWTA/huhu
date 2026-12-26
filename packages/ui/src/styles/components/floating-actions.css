@@ -67,7 +67,7 @@
   --drop-color: var(--accent-pressed);
 }
 @supports (position-area: block-end span-inline-start) {
-  .hu-drop-actions > [aria-expanded="true"] {
+  .hu-drop-actions > [data-drop-active] {
     anchor-name: --hu-create-trigger;
   }
   .hu-drop-actions > [role="group"][data-anchor] {

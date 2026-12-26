@@ -1,11 +1,11 @@
-import { useWorkbenchFeedback } from "@huhu/ui";
+import { useMotionPolicy, useWorkbenchFeedback } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { deferredUi } from "@huhu/ui/deferred";
 import { Bell } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { t } from "../i18n/zh-CN.js";
 import type { EngineEndpoint } from "../engine-client/client.js";
-import { useCapability, useEngine } from "../engine-client/react.js";
+import { useCapability, useEngine, useEngineEvents } from "../engine-client/react.js";
 import type { NotificationPanelProps } from "./NotificationPanel.js";
 import type { WorkbenchNotice } from "./notice-source.js";
 
@@ -41,8 +41,15 @@ export function NotificationBell({
   const session = authority.kind === "browser" ? authority.sessionId : authority.token;
   const draftScope = authority.kind === "browser" ? authority.draftScopeId : undefined;
   const generation = authority.kind === "browser" ? authority.generation : undefined;
+  const { reduced } = useMotionPolicy();
+  const [ring, setRing] = useState(0);
+  const arrivals = useRef(new Set<string>());
+  const seen = useRef(new Set<string>());
 
   useLayoutEffect(() => {
+    arrivals.current.clear();
+    seen.current.clear();
+    setRing(0);
     setOpen(false);
     setPending(false);
     // The same title bar may receive a replacement endpoint. A late load is code, not permission
@@ -50,6 +57,52 @@ export function NotificationBell({
     setPanel(null);
     return () => abandon.current?.();
   }, [baseUrl, vaultId, draftScope, session, generation]);
+
+  // A count or a query refresh cannot distinguish new notices from rows returning
+  // to view. Match a live create to the next confirmed unread row in this vault.
+  useEngineEvents((event) => {
+    if (
+      event.type !== "notification.created" ||
+      event.vaultId !== vaultId ||
+      !list.data ||
+      list.isError ||
+      open ||
+      reduced ||
+      document.hidden
+    )
+      return;
+    const id = event.payload && typeof event.payload === "object" && "id" in event.payload && event.payload.id;
+    if (typeof id === "string" && !seen.current.has(id)) arrivals.current.add(id);
+  });
+  useLayoutEffect(() => {
+    const quiet = list.isError || reduced || open || document.hidden;
+    if (quiet || !unread) setRing(0);
+    if (quiet) arrivals.current.clear();
+    if (list.isFetching || !list.data) return;
+    let fresh = false;
+    for (const row of list.data) {
+      if (!row.read && arrivals.current.has(row.id) && !seen.current.has(row.id)) fresh = true;
+      seen.current.add(row.id);
+    }
+    // NotificationStore retains the last 1,000 records. Keep a bounded replay
+    // guard across mark-read, filtering, deletion and query recovery.
+    if (seen.current.size > 2000) seen.current = new Set(list.data.map((row) => row.id));
+    arrivals.current.clear();
+    if (fresh) setRing((n) => n + 1);
+  }, [
+    list.data,
+    list.dataUpdatedAt,
+    list.isError,
+    list.isFetching,
+    open,
+    reduced,
+    unread,
+    baseUrl,
+    vaultId,
+    draftScope,
+    session,
+    generation,
+  ]);
 
   function requestPanel() {
     if (Panel) {
@@ -124,7 +177,13 @@ export function NotificationBell({
         aria-busy={pending || undefined}
         onClick={requestPanel}
       >
-        <Bell size={16} aria-hidden />
+        <Bell
+          key={ring}
+          size={16}
+          aria-hidden
+          data-bell-arrival={ring || undefined}
+          onAnimationEnd={() => setRing(0)}
+        />
         {list.isError ? (
           <span aria-hidden>!</span>
         ) : unread > 0 ? (
