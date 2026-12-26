@@ -65,7 +65,7 @@ const nextDocValues = ", (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 type FreshInsertBatch = {
   expected: readonly { path: string }[];
   next: number;
-  rows: { path: string; id: number; source: SearchSource }[];
+  rows: { path: string; id: number; source: SearchSource; parent: string | undefined }[];
   values: SQLInputValue[];
 };
 
@@ -144,31 +144,29 @@ export class SearchIndex {
     return [doc.title, doc.body, doc.tags, doc.path].map((value) => this.words(value));
   }
 
-  // Weak invocation-owned pure-tokenizer work, bound to this connection and
+  // Weak invocation-owned token and parent syntax, bound to this connection and
   // the exact immutable document, not to a path, policy or mutable source.
-  private readonly preparedTerms = new WeakMap<SearchDoc, string[]>();
+  private readonly preparedRows = new WeakMap<SearchDoc, { terms: string[]; parent: string | undefined }>();
   prepareDocument(doc: SearchDoc, source?: SearchSource): SearchDoc {
     const exact = Object.freeze({ ...doc });
     const terms = this.computeDocumentTerms(exact);
     Object.freeze(terms);
-    this.preparedTerms.set(exact, terms);
+    this.preparedRows.set(exact, { terms, parent: searchParent(exact.path) });
     // This is only pure preparation. The real corpus is still read, checked
     // and committed in the original final transaction for the actual source.
     if (source?.kind === "text") this.corpus?.prepareDocumentTerms(exact, terms, source.sha256);
     return exact;
   }
 
-  private documentTerms(doc: SearchDoc, source?: SearchSource) {
-    const prepared = this.preparedTerms.get(doc);
-    this.preparedTerms.delete(doc);
-    const compute = () => prepared ?? this.computeDocumentTerms(doc);
+  private documentTerms(doc: SearchDoc, source?: SearchSource, prepared = this.preparedRows.get(doc)) {
+    this.preparedRows.delete(doc);
+    const compute = () => prepared?.terms ?? this.computeDocumentTerms(doc);
     // Even for a prepared row, the actual current corpus validates and writes
     // its own terms in the original transaction; no persisted proof is cached.
     return this.corpus?.terms(doc, compute, source?.kind === "text" ? source.sha256 : undefined) ?? compute();
   }
 
-  private addPath(relative: string, id: number, source?: SearchSource) {
-    const parent = searchParent(relative);
+  private addPath(relative: string, id: number, source: SearchSource | undefined, parent: string | undefined) {
     this.ids.set(relative, { id, ...(source && { source }), ...(parent && { parent }) });
     if (parent) this.parentCounts.set(parent, (this.parentCounts.get(parent) ?? 0) + 1);
   }
@@ -190,7 +188,7 @@ export class SearchIndex {
     // statement. Bookkeeping follows successful SQL; the outer commit and
     // quarantine still own publication.
     stmt.run(...batch.values);
-    for (const row of batch.rows) this.addPath(row.path, row.id, row.source);
+    for (const row of batch.rows) this.addPath(row.path, row.id, row.source, row.parent);
     batch.rows = [];
     batch.values = [];
   }
@@ -199,11 +197,12 @@ export class SearchIndex {
     if (this.uncertain) return;
     const batch = this.freshInsertBatch;
     if (batch) {
+      const prepared = this.preparedRows.get(doc);
       if (
         batch.expected[batch.next]?.path !== doc.path ||
         this.ids.has(doc.path) ||
         this.reserved.has(doc.path) ||
-        !this.preparedTerms.has(doc) ||
+        !prepared ||
         source?.kind !== "text"
       )
         throw new Error("新建索引批次不再符合原有顺序");
@@ -211,9 +210,9 @@ export class SearchIndex {
       this.drop(doc.path);
       // Every actual current corpus read, digest validation and save remains
       // in documentTerms. Only the FTS5 INSERT shape is grouped.
-      const terms = this.documentTerms(doc, source);
+      const terms = this.documentTerms(doc, source, prepared);
       batch.values.push(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
-      batch.rows.push({ path: doc.path, id, source });
+      batch.rows.push({ path: doc.path, id, source, parent: prepared.parent });
       batch.next++;
       if (batch.rows.length === FRESH_INSERT_ROWS) this.flushFreshInsert(batch);
       return;
@@ -223,7 +222,7 @@ export class SearchIndex {
     const terms = this.documentTerms(doc, source);
     this.insert.run(id, doc.path, doc.kind, doc.title, doc.id ?? null, ...terms);
     this.reserved.delete(doc.path);
-    this.addPath(doc.path, id, source);
+    this.addPath(doc.path, id, source, searchParent(doc.path));
   }
 
   /**
@@ -296,7 +295,7 @@ export class SearchIndex {
       }
       return false;
     }
-    this.addPath(doc.path, id, source);
+    this.addPath(doc.path, id, source, searchParent(doc.path));
     this.reserved.delete(doc.path);
     delete this.token;
     return true;
