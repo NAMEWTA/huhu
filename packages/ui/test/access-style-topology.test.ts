@@ -144,3 +144,28 @@ test("adjustable splitters and grid handles are workspace-only, including their 
   // The former mixed focus-visible declaration still has its independent access owner.
   expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([30]);
 });
+
+test("登录、无库和公共工作台不预付通知抽屉、任务勾选、智能体单选或系统资源栏", () => {
+  const rules = (entries: ReturnType<typeof loaded>) =>
+    entries
+      .flatMap((part) => importList(part.file))
+      .map((file) => read(file.replace(/ layer\([^)]*\)$/, "")))
+      .join("\n");
+  const access = rules(loaded(a));
+  const workspace = rules(loaded(w));
+  for (const selector of [
+    ".hu-island-grip",
+    ".hu-radio-choice",
+    ".hu-selection-checkbox",
+    ".shell-system-resource-list",
+    ".hu-quick-entry >",
+    ".hu-conflict-resolver",
+  ]) {
+    expect(access, selector).not.toContain(selector);
+    expect(workspace, selector).not.toContain(selector);
+  }
+  for (const selector of [".hu-crossfade-pane", ".hu-page-head", ".hu-action-menu-group"]) {
+    expect(access, selector).not.toContain(selector);
+    expect(workspace, selector).toContain(selector);
+  }
+});
