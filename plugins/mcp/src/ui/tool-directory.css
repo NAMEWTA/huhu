@@ -175,6 +175,7 @@
 
   .hu-tool-switch {
     justify-content: flex-end;
+    column-gap: clamp(0px, 100% - var(--control-hit-size), var(--space-2));
   }
 
   .hu-tool-switch .hu-switch,
@@ -182,13 +183,19 @@
     flex: none;
   }
 
-  .hu-tool-code {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
-    text-align: start;
+  /* Keep column widths stable when a single filtered row has a long description. */
+  .hu-tool-directory .hu-data-table {
+    table-layout: fixed;
+    inline-size: max(100%, 46rem);
   }
 
+  .hu-tool-directory .hu-data-table .hu-badge {
+    max-inline-size: 100%;
+  }
+
+  .hu-tool-code,
+  .hu-tool-status,
+  .hu-tool-directory .hu-badge > span[title],
   .hu-tool-description > span:first-child:not(.hu-badge) {
     display: block;
     min-inline-size: 0;

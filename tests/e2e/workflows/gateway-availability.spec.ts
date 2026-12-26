@@ -40,6 +40,30 @@ test("新库默认启用管理插件并可检查内置能力，按键往返所�
       });
       expect(measure).toEqual({ lines: 1, nameFits: true, fits: true, switchFits: true });
     }
+    const scroller = tools.getByRole("region", { name: "滚动查看MCP 能力目录" });
+    await scroller.press("F2");
+    for (let i = 1; i < 5; i++) await page.keyboard.press("ArrowDown");
+    const handle = tools.getByRole("button", { name: "调整“开放”列宽" });
+    await expect(handle).toBeFocused();
+    for (let i = 0; i < 16; i++) await handle.press("ArrowLeft");
+    const toggle = tools.getByRole("switch", { name: "暴露 tasks.list", exact: true });
+    const bounds = await toggle.evaluate((el) => {
+      const cell = el.closest("td")!.getBoundingClientRect();
+      const control = el.getBoundingClientRect();
+      const state = el.previousElementSibling!;
+      return {
+        width: cell.width,
+        hit: control.width,
+        inside: control.left >= cell.left && control.right <= cell.right,
+        textInside: state.getBoundingClientRect().left >= cell.left,
+        full: !!state.textContent && state.parentElement!.title === state.textContent,
+      };
+    });
+    expect(bounds.width).toBeCloseTo(60, 0);
+    expect(bounds.hit).toBeGreaterThanOrEqual(42);
+    expect(bounds).toMatchObject({ inside: true, textInside: true, full: true });
+    await handle.press("Escape");
+    await expect(scroller).toBeFocused();
     await item.press("Enter");
     const dialog = page.getByRole("dialog", { name: "能力详情" });
     await expect(dialog).toContainText("未选择开放");

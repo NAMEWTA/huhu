@@ -552,7 +552,10 @@ export function ToolPolicyCatalog({
                     }
                   }}
                 >
-                  <code className="hu-tool-code" title={row.title}>
+                  <code
+                    className="hu-tool-code"
+                    title={row.title === row.name ? row.name : row.name + " · " + row.title}
+                  >
                     {row.name}
                   </code>
                 </Button>
@@ -563,7 +566,9 @@ export function ToolPolicyCatalog({
               header: "来源",
               width: 135,
               cell: (row) => (
-                <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>{row.source.label}</Badge>
+                <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>
+                  <span title={row.source.label}>{row.source.label}</span>
+                </Badge>
               ),
             },
             {
@@ -584,16 +589,21 @@ export function ToolPolicyCatalog({
             {
               id: "expose",
               header: "开放",
-              width: 150,
+              width: 176,
               compact: true,
               cell: (row) => {
                 if (row.kind === "builtin" && !row.capability.exposable)
-                  return <span className="small muted">{g.never}</span>;
+                  return (
+                    <span className="hu-tool-status small muted" title={g.never}>
+                      {g.never}
+                    </span>
+                  );
                 const pending = optimistic?.row.key === row.key;
                 const selected = pending ? optimistic.selected : row.selected;
+                const state = pending ? "保存中…" : status(row);
                 return (
-                  <span className="hu-tool-switch" aria-busy={pending || undefined}>
-                    <span className="small muted">{pending ? "保存中…" : status(row)}</span>
+                  <span className="hu-tool-switch" aria-busy={pending || undefined} title={state}>
+                    <span className="hu-tool-status small muted">{state}</span>
                     <ChoiceSwitch
                       label={`暴露 ${row.name}`}
                       checked={selected}
