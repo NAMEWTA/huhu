@@ -112,6 +112,7 @@ export const t = {
     delete: "删除此文件",
     whole: "此文件只能整体选择",
     absent: "（已删除）",
+    hidden: "内容已隐藏",
     binary: "二进制文件，无法预览",
     size: (n: number) => {
       if (n < 1024) return `${n} 字节`;

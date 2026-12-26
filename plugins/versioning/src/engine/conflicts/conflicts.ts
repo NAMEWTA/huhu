@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
 import type { GitRunner } from "../git.js";
+import { isPrivateGitPath } from "../repository-access.js";
 import { isSafePath } from "../safe-git.js";
+import { privateConflictReason, resolveCredentialGroups } from "./credential-resolution.js";
 import { applyChoices, countConflicts, splitThreeWay, splitThreeWayMyers, type Choice, type Segment } from "./diff3.js";
 import {
   clearSession,
@@ -137,6 +139,7 @@ export class SyncConflicts {
   private async analyze(f: ConflictFile, algorithm: ConflictAnalysisAlgorithm | null): Promise<Analysis> {
     if (!algorithm) return { kind: "whole", reason: "冲突分析版本不受支持，请重新同步" };
     if (isSafePath(f.path)) return { kind: "whole", reason: "保险箱资料属于整代冲突，需在同步前保全同一侧的完整版本" };
+    if (isPrivateGitPath(f.path)) return { kind: "whole", reason: privateConflictReason(f.path) };
     if (f.wholeReason) return { kind: "whole", reason: f.wholeReason };
     if (!f.base || !f.ours || !f.theirs)
       return { kind: "whole", reason: !f.ours || !f.theirs ? "一方删除了该文件" : "双方各自新增了该文件" };
@@ -223,9 +226,10 @@ export class SyncConflicts {
     if (!f) throw errors.invalidInput("该文件不在当前冲突中");
     const a = await this.analyze(f, conflictAnalysisAlgorithm(session));
     if (a.kind === "whole") {
-      const side = isSafePath(p)
-        ? (st: Stage | null) => (st ? { exists: true, mode: st.mode, binary: true } : { exists: false })
-        : (st: Stage | null) => this.side(st);
+      const side =
+        isSafePath(p) || isPrivateGitPath(p)
+          ? (st: Stage | null) => (st ? { exists: true, mode: st.mode, binary: true } : { exists: false })
+          : (st: Stage | null) => this.side(st);
       return { path: p, kind: "whole", reason: a.reason, ours: await side(f.ours), theirs: await side(f.theirs) };
     }
     let n = 0;
@@ -283,11 +287,13 @@ export class SyncConflicts {
       throw errors.invalidInput("必须为每个冲突文件给出解决方式，且不能包含其他文件");
 
     type Plan = {
-      f: ConflictFile;
+      path: string;
       action: { kind: "text"; text: string; mode: string } | { kind: "stage"; stage: Stage } | { kind: "remove" };
     };
     const plans: Plan[] = [];
+    const credentials = await resolveCredentialGroups(this.git, s, byPath);
     for (const f of s.files) {
+      if (isPrivateGitPath(f.path)) continue;
       const r = byPath.get(f.path) as Resolution;
       const a = await this.analyze(f, algorithm);
       if ("blocks" in r) {
@@ -299,31 +305,39 @@ export class SyncConflicts {
         } catch (e) {
           throw errors.invalidInput(`${f.path} 解决后的内容不合法：${e instanceof Error ? e.message : String(e)}`);
         }
-        plans.push({ f, action: { kind: "text", text, mode: (f.ours as Stage).mode } });
+        plans.push({ path: f.path, action: { kind: "text", text, mode: (f.ours as Stage).mode } });
       } else {
         if (a.kind === "blocks") throw errors.invalidInput(`${f.path} 需要逐块选择`);
         const st = r.whole === "ours" ? f.ours : r.whole === "theirs" ? f.theirs : null;
-        plans.push({ f, action: st ? { kind: "stage", stage: st } : { kind: "remove" } });
+        plans.push({ path: f.path, action: st ? { kind: "stage", stage: st } : { kind: "remove" } });
       }
     }
 
-    await this.hooks.beforeOverwrite?.(s.files.map((f) => f.path));
+    // Credential recovery is via the two immutable Git parents. Never copy keys into file history.
+    if (plans.length) await this.hooks.beforeOverwrite?.(plans.map((plan) => plan.path));
 
     const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-cf-"));
     const env = { GIT_INDEX_FILE: path.join(dir, "index"), ...this.identityEnv() };
     let commit: string;
     try {
       await this.git.run(["read-tree", mergedTree], { env });
-      for (const { f, action } of plans) {
-        if (action.kind === "remove") await this.git.run(["update-index", "--force-remove", "--", f.path], { env });
+      if (credentials.size) {
+        const remove = "0".repeat(s.localHead.length);
+        const input = [...credentials].map(([file, stage]) =>
+          stage ? `${stage.mode} ${stage.oid}\t${file}\0` : `0 ${remove}\t${file}\0`,
+        );
+        await this.git.run(["update-index", "-z", "--index-info"], { env, input: input.join("") });
+      }
+      for (const { path: file, action } of plans) {
+        if (action.kind === "remove") await this.git.run(["update-index", "--force-remove", "--", file], { env });
         else if (action.kind === "stage")
           await this.git.run(
-            ["update-index", "--add", "--cacheinfo", `${action.stage.mode},${action.stage.oid},${f.path}`],
+            ["update-index", "--add", "--cacheinfo", `${action.stage.mode},${action.stage.oid},${file}`],
             { env },
           );
         else {
           const oid = (await this.git.run(["hash-object", "-w", "--stdin"], { env, input: action.text })).stdout.trim();
-          await this.git.run(["update-index", "--add", "--cacheinfo", `${action.mode},${oid},${f.path}`], { env });
+          await this.git.run(["update-index", "--add", "--cacheinfo", `${action.mode},${oid},${file}`], { env });
         }
       }
       const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
