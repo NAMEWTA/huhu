@@ -1,15 +1,6 @@
+import { HistoryLaunchDialog } from "./HistoryLaunchDialog.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  ActionListItem,
-  Badge,
-  Button,
-  EmptyState,
-  controlMotion,
-  Dialog,
-  DialogPresence,
-  IconButton,
-  Select,
-} from "@huhu/ui";
+import { ActionListItem, Badge, Button, EmptyState, controlMotion, DialogPresence, IconButton } from "@huhu/ui";
 import { useWorkbenchTimeZone, useEngine, useEngineEvents } from "@huhu/workbench";
 import { History, Pin, PinOff } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
@@ -83,8 +74,8 @@ type Props = Context &
     planLaunch(row: Row, action: HistoryAction, leaf?: string): LaunchPlan | null;
     onLocate?(selection: HistorySelection, owner: Source, signal: AbortSignal): Promise<void>;
   };
-type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
-type Destination = "tab" | "pane" | SplitDirection;
+export type Confirmation = { row: Row; action: HistoryAction; plan: LaunchPlan; checked: boolean };
+export type Destination = "tab" | "pane" | SplitDirection;
 
 function heading(row: Row, group: Options["group"], sort: Options["sort"], zone: string | null | undefined) {
   if (row.pinned) return "已固定";
@@ -157,6 +148,10 @@ function Browser(props: Props & { initial: HistoryMemory }) {
   const panel = useRef<HTMLElement>(null);
   const dragging = useRef<Row | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const allowed = useRef(canLaunch);
+  useLayoutEffect(() => {
+    allowed.current = canLaunch;
+  }, [canLaunch]);
   const { range, provider, hideEmpty, sort, dialogue, query } = options;
   const search = dialogue ? query.trim() : "";
   const currentRows = groupedRows(catalog, options, provider, zone);
@@ -511,61 +506,34 @@ function Browser(props: Props & { initial: HistoryMemory }) {
           if (!confirmation) return null;
           const { row, action, plan, checked } = confirmation;
           return (
-            <Dialog
-              {...presentation}
-              title={action === "resume" ? "恢复原会话" : "创建会话分支"}
-              description={row.title}
-              testId="history-launch"
+            <HistoryLaunchDialog
+              presentation={presentation}
+              confirmation={confirmation}
+              machine={machine}
+              remote={!!remote}
+              destination={destination}
+              busy={busy}
+              canLaunch={canLaunch}
+              error={error}
               onClose={() => setConfirmation(undefined)}
-              actions={
-                <Button
-                  variant="primary"
-                  disabled={busy || !canLaunch || !checked}
-                  onClick={() => {
-                    setConfirmation(undefined);
-                    void perform(async (signal) => {
-                      await verifyLocal(engine, row, signal, action);
-                      const data = await readTranscript(engine, row, signal);
-                      signal.throwIfAborted();
-                      if (data.unavailable) throw new Error("原生来源已变化，请刷新历史。");
-                      if (destination === "tab") await plan.tab();
-                      else if (destination === "pane") await plan.pane?.();
-                      else await plan.split?.(destination);
-                    });
-                  }}
-                >
-                  {action === "resume" ? "恢复会话" : "创建分支"}
-                </Button>
+              onCheck={() => setConfirmation({ ...confirmation, checked: !checked })}
+              onDestination={setDestination}
+              onLaunch={() =>
+                void perform(async (signal) => {
+                  await verifyLocal(engine, row, signal, action);
+                  signal.throwIfAborted();
+                  if (!allowed.current) throw new Error("工作区权限已变化，请重新核对。");
+                  const data = await readTranscript(engine, row, signal);
+                  signal.throwIfAborted();
+                  if (!allowed.current) throw new Error("工作区权限已变化，请重新核对。");
+                  if (data.unavailable) throw new Error("原生来源已变化，请刷新历史。");
+                  if (destination === "tab") await plan.tab();
+                  else if (destination === "pane") await plan.pane?.();
+                  else await plan.split?.(destination);
+                  if (!signal.aborted) setConfirmation(undefined);
+                })
               }
-            >
-              <p>
-                {machine} · {row.owner.space.name} · {row.nativeSessionId}
-              </p>
-              <code>{action === "fork" && row.provider === "pi" && !remote ? row.owner.root : row.cwd}</code>
-              {remote && (
-                <Button aria-pressed={checked} onClick={() => setConfirmation({ ...confirmation, checked: !checked })}>
-                  {checked ? "已核对，原会话未运行" : "确认已核对目标机，原会话未运行"}
-                </Button>
-              )}
-              <label>
-                打开位置
-                <Select
-                  value={destination}
-                  onChange={(event) => setDestination(event.currentTarget.value as Destination)}
-                >
-                  <option value="tab">打开新标签页</option>
-                  {plan.pane && <option value="pane">在当前空分栏打开</option>}
-                  {plan.split && (
-                    <>
-                      <option value="left">向左分栏</option>
-                      <option value="right">向右分栏</option>
-                      <option value="up">向上分栏</option>
-                      <option value="down">向下分栏</option>
-                    </>
-                  )}
-                </Select>
-              </label>
-            </Dialog>
+            />
           );
         }}
       </DialogPresence>

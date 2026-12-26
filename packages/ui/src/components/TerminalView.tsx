@@ -1,7 +1,7 @@
 import { PRE_ATTACH_REJECTED_CODE, PRE_ATTACH_REJECTED_REASON } from "@huhu/contracts/terminal-transport";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ILinkHandler } from "@xterm/xterm";
-import { Search } from "lucide-react";
+import { TerminalSearchStrip, type TerminalSearchActions } from "./TerminalSearchStrip.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { APPEARANCE_CHANGED } from "../theme.js";
 import { shortcutPasteError, type ShortcutPasteError } from "./terminal-paste.js";
@@ -10,7 +10,7 @@ import { searchTerminal, terminalHttpUrl, terminalLinks, terminalReference } fro
 import { beginShellPaint, resizeShellGrid } from "./terminal-shell-grid.js";
 import type { TerminalHighlightPattern } from "./terminal-highlight-patterns.js";
 import { observeTerminalHighlights } from "./terminal-highlights.js";
-import { IconButton } from "./ui.js";
+import { Button } from "./ui.js";
 import { copyText, type ClipboardWriter } from "./clipboard.js";
 import { type DisplayOptions, defaultDisplayOptions, readTheme } from "./terminal-display.js";
 
@@ -103,12 +103,10 @@ export function TerminalView({
   const [inputRejected, setInputRejected] = useState(false);
   const [attempt, setAttempt] = useState(0); // 控制者离开后重新连接以接管输入
   const [demoted, setDemoted] = useState(false); // 另一个视图正在输入：本视图被服务端降级为观察者
-  const [searching, setSearching] = useState(false);
-  const [searchText, setSearchText] = useState("");
-  const [searchResult, setSearchResult] = useState("");
   const [clipboardMessage, setClipboardMessage] = useState("");
-  const search = useRef<{ find(text: string, direction: "next" | "previous"): boolean; close(): void }>(undefined);
-  const searchInput = useRef<HTMLInputElement>(null);
+  const search = useRef<TerminalSearchActions>(undefined);
+  const openSearch = useRef<() => void>(undefined);
+  const reconnect = useRef<() => void>(undefined);
   const openLink = useRef(onOpenLink);
   openLink.current = onOpenLink;
   const references = useRef(referenceLinks);
@@ -309,7 +307,7 @@ export function TerminalView({
           const result = searchTerminal(term.buffer.active, term.cols, text, direction, start);
           if (!result) {
             term.clearSelection();
-            return false;
+            return;
           }
           term.select(
             result.start.x,
@@ -317,7 +315,7 @@ export function TerminalView({
             (result.end.y - result.start.y) * term.cols + result.end.x - result.start.x,
           );
           term.scrollToLine(result.start.y);
-          return true;
+          return result;
         },
         close() {
           previous = "";
@@ -343,8 +341,7 @@ export function TerminalView({
       if (!scrollbackSearch || !(event.ctrlKey || event.metaKey) || !event.shiftKey || event.key.toLowerCase() !== "f")
         return true;
       event.preventDefault();
-      setSearching(true);
-      searchInput.current?.focus();
+      openSearch.current?.();
       return false;
     });
     let ws: WebSocket | undefined;
@@ -366,6 +363,7 @@ export function TerminalView({
     };
     const revokeInput = () => {
       prepared?.resolve(false);
+      prepared = undefined;
       handoffChanged.current?.(undefined);
       if (!inputGranted) return;
       inputGranted = false;
@@ -442,6 +440,7 @@ export function TerminalView({
           }
         });
       }
+      reconnect.current = undefined;
       ws = socket;
       socket.binaryType = "arraybuffer";
       setDemoted(false);
@@ -544,6 +543,15 @@ export function TerminalView({
         revokeInput();
         setControl();
         if (!ended && !disposed) {
+          // A manual retry keeps scrollback until the replacement snapshot arrives.
+          // Never claim a one-shot handoff twice, or send input before fresh control.
+          if (!handoffId) {
+            reconnect.current = () => {
+              if (!isCurrent() || !visibleView.current || ended) return;
+              resumeFromPause = true;
+              connect();
+            };
+          }
           setInputRejected(
             !acknowledgeOutput &&
               event.code === PRE_ATTACH_REJECTED_CODE &&
@@ -631,6 +639,7 @@ export function TerminalView({
       disposed = true;
       paint?.finish();
       paint = undefined;
+      reconnect.current = undefined;
       pauseConnection.current = undefined;
       applyDisplay.current = undefined;
       fitVisibleView.current = undefined;
@@ -662,20 +671,8 @@ export function TerminalView({
   }, [focusRequest, visible, paused]);
   useEffect(() => applyDisplay.current?.(displayOptions), [displayOptions]);
   useEffect(() => refreshHighlights.current?.(), [highlightRules]);
-  useEffect(() => {
-    if (searching && visibleView.current && !pausedView.current) searchInput.current?.focus();
-  }, [searching]);
 
-  function find(direction: "next" | "previous") {
-    if (searchText)
-      setSearchResult(search.current?.find(searchText, direction) ? "已定位匹配内容" : "当前终端回滚中无匹配");
-  }
-  function closeSearch() {
-    setSearching(false);
-    setSearchResult("");
-    search.current?.close();
-  }
-
+  const observer = !paused && (observe || demoted);
   return (
     <div
       className="hu-terminal-wrap"
@@ -683,54 +680,15 @@ export function TerminalView({
       data-state={paused ? "paused" : state}
       inert={!visible || paused}
     >
-      {scrollbackSearch && (
-        <div className="hu-terminal-search" data-search-open={searching}>
-          {searching ? (
-            <form
-              role="search"
-              aria-label="终端回滚搜索"
-              onSubmit={(event) => {
-                event.preventDefault();
-                find("next");
-              }}
-            >
-              <input
-                ref={searchInput}
-                type="search"
-                aria-label="查找终端回滚"
-                value={searchText}
-                maxLength={256}
-                onChange={(event) => {
-                  setSearchText(event.currentTarget.value);
-                  setSearchResult("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    closeSearch();
-                  }
-                  if (event.key === "Enter" && event.shiftKey) {
-                    event.preventDefault();
-                    find("previous");
-                  }
-                }}
-              />
-              <button type="button" disabled={!searchText} onClick={() => find("previous")}>
-                上一处
-              </button>
-              <button type="submit" disabled={!searchText}>
-                下一处
-              </button>
-              <button type="button" onClick={closeSearch}>
-                关闭搜索
-              </button>
-              <p role="status">{searchResult}</p>
-            </form>
-          ) : (
-            <IconButton icon={Search} label="查找终端回滚" onClick={() => setSearching(true)} />
-          )}
-        </div>
+      {(scrollbackSearch || observer) && (
+        <TerminalSearchStrip
+          key={sessionId}
+          observer={observer}
+          enabled={scrollbackSearch}
+          active={visible && !paused}
+          actions={search}
+          open={openSearch}
+        />
       )}
       <div ref={host} className="hu-terminal" role="application" aria-label={ariaLabel} />
       {visible && !paused && clipboardMessage ? (
@@ -742,27 +700,21 @@ export function TerminalView({
           {clipboardMessage}
         </div>
       ) : null}
-      {!paused && (observe || demoted) ? (
-        <div
-          className="hu-terminal-overlay"
-          data-testid="terminal-observer"
-          style={{ inset: "auto 8px 8px auto", padding: "2px 8px", pointerEvents: "none" }}
-        >
-          观察模式 · 不能输入
-        </div>
-      ) : null}
       {paused ? (
         <div className="hu-terminal-overlay">连接离线，等待核对原进程。</div>
       ) : state === "ended" ? (
         <div className="hu-terminal-overlay">程序已结束</div>
       ) : state === "lost" ? (
-        inputRejected ? (
-          <div className="hu-terminal-overlay" role="status">
-            终端尚未附着，本次连接中待发送的输入未提交。重新附着后请手动输入。
-          </div>
-        ) : (
-          <div className="hu-terminal-overlay">连接已断开</div>
-        )
+        <div className="hu-terminal-overlay">
+          <span role="status">
+            {inputRejected ? "终端尚未附着，本次连接中待发送的输入未提交。重新附着后请手动输入。" : "连接已断开"}
+          </span>
+          {visible && !handoffId && (
+            <Button controlSize="compact" onClick={() => reconnect.current?.()}>
+              重新连接
+            </Button>
+          )}
+        </div>
       ) : null}
     </div>
   );

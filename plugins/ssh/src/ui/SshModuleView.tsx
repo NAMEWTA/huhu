@@ -61,6 +61,8 @@ export function renderSshModule(model: SshModuleModel) {
   const settingsPages = (Object.keys(settingsLabels) as Setting[]).filter(
     (page) => desktop || !["routes", "keys"].includes(page),
   );
+  const terms = hostSearchTerms(commandQuery);
+  const query = commandQuery.trim().toLowerCase();
   const commands = [
     { label: "快速连接", run: () => setQuickTarget("") },
     { label: "新建主机", run: () => setHostAction({ kind: "create" }) },
@@ -79,10 +81,10 @@ export function renderSshModule(model: SshModuleModel) {
     })),
     ...settingsPages.map((page) => ({ label: settingsLabels[page], run: () => openSetting(page) })),
     ...hosts
-      .filter((host) => matchesHostSearch(host, hostSearchTerms(commandQuery)))
+      .filter((host) => matchesHostSearch(host, terms))
       .map((host) => ({ label: `连接 ${host.name}`, run: () => void connect(host), host: true })),
   ];
-  const commandResults = commands.filter((command) => "host" in command || command.label.includes(commandQuery.trim()));
+  const commandResults = commands.filter((command) => "host" in command || command.label.toLowerCase().includes(query));
   const settingsContent = renderSshSettingsContent({
     settings,
     settingsPage: model.settingsPage,

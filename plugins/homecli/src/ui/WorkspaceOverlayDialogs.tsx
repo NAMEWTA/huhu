@@ -1,3 +1,4 @@
+import { PaneRenameDialog, type PaneRename } from "./PaneRenameDialog.js";
 import { Button, Dialog, DialogPresence, Field, FormDialog } from "@huhu/ui";
 import type { ComponentProps, RefObject } from "react";
 import type { MachineStatus } from "../shared/machines.js";
@@ -24,12 +25,6 @@ type Launch = {
   props: Omit<ComponentProps<typeof LaunchMenu>, "presentation">;
 };
 type Palette = Omit<ComponentProps<typeof WorkbenchPalette>, "presentation">;
-type Renaming = {
-  name: string;
-  onName(name: string): void;
-  onSave(): void;
-  onClose(): void;
-};
 type SpaceDeletion = {
   spaceDelete: Space | undefined;
   cancelDeleteSpace: RefObject<HTMLButtonElement | null>;
@@ -61,7 +56,7 @@ type WorkspaceOverlayDialogsProps = {
   assignment: Assignment | undefined;
   deletion: SpaceDeletion;
   configuration: SpaceConfiguration;
-  renaming: Renaming | undefined;
+  renaming: PaneRename | undefined;
   launch: Launch | null;
   palette: Palette | null;
   spaceActionInvoker: RefObject<HTMLElement | null>;
@@ -286,29 +281,7 @@ export function WorkspaceOverlayDialogs({
         }
       </DialogPresence>
       <DialogPresence>
-        {(presentation) =>
-          renaming ? (
-            <Dialog
-              {...presentation}
-              title="重命名分栏"
-              onClose={renaming.onClose}
-              actions={
-                <Button variant="primary" disabled={!renaming.name.trim()} onClick={renaming.onSave}>
-                  保存
-                </Button>
-              }
-            >
-              <Field label="分栏名称">
-                <input
-                  aria-label="分栏名称"
-                  autoFocus
-                  value={renaming.name}
-                  onChange={(event) => renaming.onName(event.currentTarget.value)}
-                />
-              </Field>
-            </Dialog>
-          ) : null
-        }
+        {(presentation) => (renaming ? <PaneRenameDialog presentation={presentation} edit={renaming} /> : null)}
       </DialogPresence>
       <DialogPresence afterClose={focusPlacedPane}>
         {(presentation) =>

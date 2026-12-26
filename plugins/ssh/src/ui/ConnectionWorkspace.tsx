@@ -208,20 +208,7 @@ export function ConnectionWorkspace({
     setView(resume.view);
   }, [resume, generation]);
 
-  // 保持附属文件会话及其目录、编辑草稿的 React 所有者不变。抽屉只接收面板的 DOM 容器。
   const dock = useRef<HTMLDivElement>(null);
-  const drawerSlot = useRef<HTMLDivElement>(null);
-  const surface = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const home = dock.current;
-    const slot = drawerSlot.current;
-    const node = surface.current;
-    if (!inDrawer || !home || !slot || !node) return;
-    slot.appendChild(node);
-    return () => {
-      home.appendChild(node);
-    };
-  }, [inDrawer]);
 
   useLayoutEffect(() => {
     const root = workspace.current;
@@ -229,14 +216,26 @@ export function ConnectionWorkspace({
     const measure = () => {
       const size = root.clientWidth;
       if (!size) return;
+      const collapsing = connectionPanelLayout(size).narrow;
+      // Hand off focus before the dock moves inside the closed dialog. A terminal
+      // that already owns focus must keep it, even with multiple panes open.
+      if (collapsing && root.dataset.panel === "true" && dock.current?.contains(root.ownerDocument.activeElement)) {
+        const pane =
+          root.querySelector(".ssh-terminal-pane[data-focused=true]:not([hidden])") ??
+          root.querySelector(".ssh-terminal-pane:not([hidden])");
+        const trigger =
+          pane?.querySelector<HTMLButtonElement>(`button[aria-controls="${panelId}"]`) ??
+          root.querySelector<HTMLButtonElement>(".ssh-view-switch [role=tab][aria-selected=true]");
+        trigger?.focus({ preventScroll: true });
+      }
       setAvailable(size);
-      if (!connectionPanelLayout(size).narrow) showDrawer(false);
+      if (!collapsing) showDrawer(false);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [active]);
+  }, [active, panelId]);
 
   async function openShell(nextDirection = direction) {
     if (!connected || opening.current || panes.length >= MAX_WORKSPACE_PANES) return;
@@ -716,25 +715,19 @@ export function ConnectionWorkspace({
             </section>
           ))}
         </div>
-        <div className="ssh-panel-dock" ref={dock}>
-          <div className="ssh-panel-surface" ref={surface}>
-            {panelContent}
-          </div>
-        </div>
-        {inDrawer && (
-          <SlideDrawer
-            open={active && panelOpen}
-            title="SSH 面板"
-            side="right"
-            variant="panel"
-            panelWidth={Math.min(preferredWidth, 340)}
-            returnFocusRef={panelButton}
-            onClose={() => showDrawer(false)}
-            keepMounted
-          >
-            <div className="ssh-panel-slot" ref={drawerSlot} />
-          </SlideDrawer>
-        )}
+        <div className="ssh-panel-dock" ref={dock} />
+        <SlideDrawer
+          open={active && panelOpen}
+          title="SSH 面板"
+          side="right"
+          variant="panel"
+          panelDock={inDrawer ? null : dock}
+          panelWidth={Math.min(preferredWidth, 340)}
+          returnFocusRef={panelButton}
+          onClose={() => showDrawer(false)}
+        >
+          {panelContent}
+        </SlideDrawer>
       </div>
       <Dialog
         open={active && !!ending}

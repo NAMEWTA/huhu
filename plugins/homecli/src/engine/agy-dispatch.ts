@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   accessSync,
   constants,
@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createConnection, type Socket } from "node:net";
+import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -46,6 +46,7 @@ import {
   type TaskMcpDispatch,
   type WriteApproval,
 } from "./controlled-provider.js";
+import { signature, controlResponse, authenticate, signedFile, authentic } from "./provider-control.js";
 
 const Id = z.string().regex(/^[A-Za-z0-9._-]{1,128}$/);
 const Digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -213,26 +214,7 @@ async function checksum(file: string) {
   for await (const chunk of createReadStream(file)) hash.update(chunk);
   return hash.digest("hex");
 }
-const signature = (key: string, purpose: string, data: unknown) =>
-  createHmac("sha256", Buffer.from(key, "hex"))
-    .update(JSON.stringify([purpose, data]))
-    .digest("hex");
-const authentic = (actual: unknown, expected: string) =>
-  typeof actual === "string" &&
-  Digest.safeParse(actual).success &&
-  timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 const pipe = (secret: string) => "\\\\.\\pipe\\huhu-agy-" + signature(secret, "socket", 1);
-function signedFile<T>(control: Control, name: string, schema: z.ZodType<T>): T | null {
-  try {
-    const { data, mac } = JSON.parse(readFileSync(path.join(control.directory, name + ".json"), "utf8")) as {
-      data: unknown;
-      mac: unknown;
-    };
-    return authentic(mac, signature(control.secret, name, data)) ? schema.parse(data) : null;
-  } catch {
-    return null;
-  }
-}
 
 export class AgyDispatch implements ControlledProviderDriver {
   readonly provider = "agy";
@@ -713,62 +695,4 @@ export class AgyDispatch implements ControlledProviderDriver {
     }
     return { socket, nonce, secret };
   }
-}
-
-function controlResponse<S extends string>(
-  socket: Socket,
-  nonce: string,
-  secret: string,
-  purpose: string,
-  schema: z.ZodType<S>,
-): Promise<S | "unknown"> {
-  return new Promise((resolve) => {
-    let buffer = "";
-    const finish = (status: S | "unknown") => {
-      clearTimeout(timer);
-      socket.off("data", receive);
-      socket.off("close", closed);
-      resolve(status);
-    };
-    const closed = () => finish("unknown");
-    const receive = (chunk: string) => {
-      buffer += chunk;
-      if (buffer.length > 256) finish("unknown");
-      else if (buffer.endsWith("\n")) {
-        try {
-          const frame = JSON.parse(buffer) as { status: unknown; mac: unknown };
-          const status = schema.parse(frame.status);
-          finish(authentic(frame.mac, signature(secret, purpose, [nonce, status])) ? status : "unknown");
-        } catch {
-          finish("unknown");
-        }
-      }
-    };
-    const timer = setTimeout(() => finish("unknown"), 2_000);
-    socket.once("close", closed).on("data", receive);
-  });
-}
-
-function authenticate(socket: Socket, nonce: string, secret: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    let buffer = "";
-    const finish = (ok: boolean) => {
-      clearTimeout(timer);
-      socket.off("data", receive);
-      socket.off("close", closed);
-      resolve(ok);
-    };
-    const closed = () => finish(false);
-    const receive = (chunk: string) => {
-      buffer += chunk;
-      if (buffer.length > 65) finish(false);
-      else if (buffer.endsWith("\n")) finish(authentic(buffer.slice(0, -1), signature(secret, "ready", nonce)));
-    };
-    const timer = setTimeout(() => finish(false), 2_000);
-    socket
-      .setEncoding("utf8")
-      .once("connect", () => socket.write(nonce + "\n"))
-      .on("data", receive)
-      .once("close", closed);
-  });
 }

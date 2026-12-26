@@ -58,37 +58,32 @@ export function searchTerminal(
   query: string,
   direction: "next" | "previous",
   origin?: TerminalPosition,
-): IBufferRange | undefined {
+): (IBufferRange & { index: number; total: number }) | undefined {
   if (!query) return;
-  let fallback: IBufferRange | undefined;
-  let nearest: IBufferRange | undefined;
   const forward = direction === "next";
+  type Hit = { parts: Part[]; offset: number; index: number };
+  let fallback: Hit | undefined;
+  let nearest: Hit | undefined;
+  let total = 0;
+  // Count overlapping matches on logical lines. Keep only the candidate and
+  // wrap target, converting UTF-16 offsets to xterm cells once after the scan.
   for (let row = 0; row < buffer.length;) {
     const { parts, text, nextRow } = readLine(buffer, cols, row);
     if (nextRow <= row) break;
-    const outer = forward ? text.indexOf(query) : text.lastIndexOf(query);
-    if (outer >= 0) {
-      if (!fallback || !forward) fallback = range(parts, cols, outer, query.length);
-      if (!origin) {
-        if (forward) return fallback;
-      } else if (origin.y >= row && origin.y < nextRow) {
-        const part = parts[origin.y - row]!;
-        const offset = part.offset + part.line.translateToString(false, 0, origin.x).length;
-        if (forward || offset > 0) {
-          const found = forward ? text.indexOf(query, offset + 1) : text.lastIndexOf(query, offset - 1);
-          if (found >= 0) {
-            nearest = range(parts, cols, found, query.length);
-            if (forward) return nearest;
-          }
-        }
-      } else if (forward ? row > origin.y : nextRow <= origin.y) {
-        nearest = range(parts, cols, outer, query.length);
-        if (forward) return nearest;
-      }
+    const part = origin && parts[origin.y - row];
+    const start = part && origin ? part.offset + part.line.translateToString(false, 0, origin.x).length : undefined;
+    for (let offset = text.indexOf(query); offset !== -1; offset = text.indexOf(query, offset + 1)) {
+      total++;
+      if (!fallback || !forward) fallback = { parts, offset, index: total };
+      if (!origin || (forward && nearest)) continue;
+      const after = start !== undefined ? offset > start : row > origin.y;
+      const before = start !== undefined ? offset < start : nextRow <= origin.y;
+      if (forward ? after : before) nearest = { parts, offset, index: total };
     }
     row = nextRow;
   }
-  return nearest ?? fallback;
+  const hit = nearest ?? fallback;
+  if (hit) return { ...range(hit.parts, cols, hit.offset, query.length), index: hit.index, total };
 }
 
 export function terminalHttpUrl(value: string): string | undefined {

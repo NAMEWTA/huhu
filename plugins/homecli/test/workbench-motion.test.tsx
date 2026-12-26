@@ -4265,3 +4265,96 @@ test("工作台模态跨退出动画和重新打开保留原草稿、归还焦�
   ])
     expect(capability(cap)).toHaveLength(0);
 });
+
+test("空工作区的主操作与平台快捷键共用新建 Space 草稿，只读时不能点击创建", async () => {
+  fake.desktop = true;
+  fake.data.set("homecli.workspaces.local.list", []);
+  fake.data.set("homecli.workspaces.list", []);
+  const renderEmpty = () => mount(<HomecliModule section="" onSection={() => {}} />);
+  await renderEmpty();
+  const launch = () => outer.querySelector<HTMLButtonElement>(".homecli-workspace-empty .hu-empty-state button")!;
+  expect(launch()?.textContent).toContain("新建 Space");
+  expect(outer.querySelector(".homecli-workspace-empty kbd:last-child")?.textContent).toBe("N");
+  await click(launch());
+  const name = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作空间名称"]')!;
+  await fill(name(), "草稿");
+  await dismiss("escape");
+  await act(() =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", ctrlKey: true, shiftKey: true, cancelable: true })),
+  );
+  expect(name().value).toBe("草稿");
+  await dismiss("escape");
+  fake.data.set("vault.info", { readOnly: true });
+  await renderEmpty();
+  expect(launch().disabled).toBe(true);
+  await click(launch());
+  expect(dialog()).toBeNull();
+  expect(capability("homecli.workspaces.local.save")).toHaveLength(0);
+});
+
+test("恢复历史可取消，提交前来源失权在确认框内提示并阻止启动", async () => {
+  const entry = {
+    historyId: "history-example",
+    revision: "r1",
+    nativeSessionId: "native-example",
+    provider: "claude",
+    title: "原始提问",
+    cwd: space.root,
+    updatedAt: "2026-01-01",
+    pinned: false,
+    canResume: true,
+    canFork: true,
+  };
+  const page = { entries: [entry], nextOffset: null, skipped: 0, limitedProviders: [] };
+  const tab = vi.fn(async () => {});
+  fake.data.set("homecli.history.local.list", page);
+  await mount(<HistoryPanel space={space} writable canLaunch planLaunch={() => ({ tab })} />);
+  await click(button("查看记录 原始提问"));
+  await click(button("在原目录恢复"));
+  const confirm = () => outer.querySelector<HTMLDialogElement>('[data-testid="history-launch"][open]')!;
+  const cancel = () => [...confirm().querySelectorAll("button")].find((action) => action.textContent === "取消");
+  expect(cancel()).toBeDefined();
+  await click(cancel()!);
+  expect(confirm()).toBeNull();
+  expect(tab).not.toHaveBeenCalled();
+  await click(button("在原目录恢复"));
+  fake.data.set("homecli.history.local.list", { ...page, entries: [] });
+  const form = confirm().querySelector("form")!;
+  await act(async () => {
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(confirm()?.querySelector('[role="alert"]')?.textContent).toContain("来源文件缺失或已撤权");
+  expect(tab).not.toHaveBeenCalled();
+});
+
+test("分栏重命名能取消，提交失败保留名称和行内错误，撤权后阻止再次提交", async () => {
+  const { PaneRenameDialog } = await import("../src/ui/PaneRenameDialog.js");
+  const onClose = vi.fn();
+  const onSave = vi.fn(async (_name: string) => {
+    throw new Error("连接已失效");
+  });
+  const show = (allowed: boolean) =>
+    mount(
+      <PaneRenameDialog
+        presentation={{ open: true, onClosed: () => {} }}
+        edit={{ name: " 项目 Shell ", allowed, onName: () => {}, onSave, onClose }}
+      />,
+    );
+  await show(true);
+  const submit = () =>
+    act(async () => {
+      dialog()
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  await submit();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith("项目 Shell");
+  expect(onClose).not.toHaveBeenCalled();
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("连接已失效");
+  expect(dialog().querySelector<HTMLInputElement>('[aria-label="分栏名称"]')?.value).toBe(" 项目 Shell ");
+  await show(false);
+  await submit();
+  expect(onSave).toHaveBeenCalledOnce();
+  await click(button("取消"));
+  expect(onClose).toHaveBeenCalledOnce();
+});

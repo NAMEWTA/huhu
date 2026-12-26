@@ -58,22 +58,56 @@ export function renderSshAuxiliaryOverlays({
   setImportResult(value: { text: string; pending: boolean }): void;
   refresh(): Promise<void>;
 }) {
+  function runCommand(run: () => void) {
+    showPalette(false);
+    run();
+  }
+
   const command = (
     <DialogPresence>
       {(presentation) =>
         palette && (
-          <Dialog {...presentation} title="SSH 命令" onClose={() => showPalette(false)} dismissOnBackdrop>
+          <Dialog
+            {...presentation}
+            title="SSH 命令"
+            onClose={() => showPalette(false)}
+            dismissOnBackdrop
+            onKeyDown={(event) => {
+              if (
+                event.defaultPrevented ||
+                event.nativeEvent.isComposing ||
+                event.keyCode === 229 ||
+                event.ctrlKey ||
+                event.metaKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              const target = event.target;
+              const input = event.currentTarget.querySelector("input");
+              if (target === input && event.key === "Enter") {
+                event.preventDefault();
+                if (!event.repeat && commandResults[0]) runCommand(commandResults[0].run);
+                return;
+              }
+              if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+              const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>(".ssh-command-results button")];
+              const index = rows.findIndex((item) => item === target);
+              if (!rows.length || (target !== input && index === -1)) return;
+              event.preventDefault();
+              if (index === 0 && event.key === "ArrowUp") input?.focus();
+              else {
+                const next =
+                  event.key === "ArrowDown" ? (index + 1) % rows.length : index < 0 ? rows.length - 1 : index - 1;
+                rows[next]?.focus();
+              }
+            }}
+          >
             <SearchBox value={commandQuery} onChange={setCommandQuery} placeholder="搜索命令或主机" />
             <ul className="ssh-command-results">
               {commandResults.map(({ label, run }, index) => (
                 <li key={index}>
-                  <ContentButton
-                    variant="navigation"
-                    onClick={() => {
-                      showPalette(false);
-                      run();
-                    }}
-                  >
+                  <ContentButton variant="navigation" onClick={() => runCommand(run)}>
                     {label}
                   </ContentButton>
                 </li>
