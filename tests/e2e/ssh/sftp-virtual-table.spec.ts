@@ -4,6 +4,21 @@ import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { desktopCall, fileGoto, sshTool } from "./workbench.js";
 
+interface DirectoryTiming {
+  requestCount: number;
+  capability?: string;
+  decoded?: number;
+  commitMs?: number;
+  firstFrameMs?: number;
+  elapsedMs?: number;
+  mounted?: number;
+  visible?: number;
+  firstIndex?: number;
+  lastIndex?: number;
+  geometryVerified?: boolean;
+  bounds?: Record<string, number>;
+}
+
 test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区", async () => {
   test.setTimeout(120000);
   const password = randomUUID();
@@ -41,24 +56,19 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
     await run.getByRole("button", { name: "分栏文件" }).click();
     const files = run.getByTestId("files-panel");
     await expect(files).toBeVisible();
+    // The default layout places files below the terminal. Begin from the visible parent
+    // directory; scrolling after a response would invalidate the first-frame proof.
+    const list = files.locator(".ssh-file-list");
+    const folder = list.locator('[data-file-row-name="a20-synthetic"]').getByTestId("files-open");
+    await expect(folder).toBeVisible();
+    await list.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+    await expect(folder).toBeInViewport();
     // Observe the existing genuine renderer response after JSON decoding.
     // Only a numeric, isolated fixture timing is retained; no payload or token.
     await page.evaluate((target) => {
       const original = window.fetch;
       let started: number | undefined;
-      const state: {
-        requestCount: number;
-        capability?: string;
-        decoded?: number;
-        commitMs?: number;
-        firstFrameMs?: number;
-        elapsedMs?: number;
-        mounted?: number;
-        visible?: number;
-        firstIndex?: number;
-        lastIndex?: number;
-        geometryVerified?: boolean;
-      } = { requestCount: 0 };
+      const state: DirectoryTiming = { requestCount: 0 };
       let scheduled = false;
       const w = window as unknown as { a20Timing: typeof state; a20Restore: () => void };
       w.a20Timing = state;
@@ -79,11 +89,40 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
             const owner = row.closest<HTMLElement>(".ssh-file-list") ?? row.closest<HTMLElement>(".ssh-file-table");
             const header = table.tHead?.getBoundingClientRect();
             if (!owner || !header || !row.isConnected) return;
-            const viewport = owner.getBoundingClientRect(),
-              top = Math.max(0, viewport.top + owner.clientTop, header.bottom);
-            const bottom = Math.min(innerHeight, viewport.top + owner.clientTop + owner.clientHeight);
-            const left = Math.max(0, viewport.left),
-              right = Math.min(innerWidth, viewport.right);
+            const viewport = owner.getBoundingClientRect();
+            const outer = owner.closest<HTMLElement>(".hu-scroll.ssh-pad");
+            if (!outer) return;
+            const pad = outer.getBoundingClientRect();
+            const padTop = pad.top + outer.clientTop;
+            const padLeft = pad.left + outer.clientLeft;
+            const top = Math.max(0, padTop, viewport.top + owner.clientTop, header.bottom);
+            const bottom = Math.min(
+              innerHeight,
+              padTop + outer.clientHeight,
+              viewport.top + owner.clientTop + owner.clientHeight,
+            );
+            const left = Math.max(0, padLeft, viewport.left + owner.clientLeft);
+            const right = Math.min(
+              innerWidth,
+              padLeft + outer.clientWidth,
+              viewport.left + owner.clientLeft + owner.clientWidth,
+            );
+            const firstRow = row.getBoundingClientRect();
+            state.bounds = {
+              top,
+              bottom,
+              left,
+              right,
+              padTop,
+              padBottom: padTop + outer.clientHeight,
+              ownerTop: viewport.top,
+              ownerHeight: owner.clientHeight,
+              headerBottom: header.bottom,
+              rowTop: firstRow.top,
+              rowBottom: firstRow.bottom,
+              scrollTop: owner.scrollTop,
+              innerHeight,
+            };
             const rows = [...table.querySelectorAll<HTMLElement>('[data-testid="files-row"]')];
             const css = getComputedStyle(table);
             const gap =
@@ -177,27 +216,7 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
       await expect(first).toBeVisible();
       const rows = table.getByTestId("files-row");
       await expect.poll(() => rows.count()).toBeLessThan(80);
-      const readTiming = () =>
-        page.evaluate(
-          () =>
-            (
-              window as unknown as {
-                a20Timing: {
-                  requestCount: number;
-                  capability?: string;
-                  decoded?: number;
-                  commitMs?: number;
-                  firstFrameMs?: number;
-                  elapsedMs?: number;
-                  mounted?: number;
-                  visible?: number;
-                  firstIndex?: number;
-                  lastIndex?: number;
-                  geometryVerified?: boolean;
-                };
-              }
-            ).a20Timing,
-        );
+      const readTiming = () => page.evaluate(() => (window as unknown as { a20Timing: DirectoryTiming }).a20Timing);
       try {
         await expect.poll(async () => (await readTiming()).elapsedMs !== undefined).toBe(true);
         const t = await readTiming();
