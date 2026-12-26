@@ -338,7 +338,12 @@ test("UI09 Electron SSH 连接面板和双栏文件表可独立调宽与排序",
     await expect(track).toHaveAttribute("data-separator", "pane");
     await initialTrackSize(track, "width", 12);
     const cdp = await enableTouch(page);
-    await adjust(cdp, track, module.locator(".ssh-terminal-grid").or(panel), -1);
+    // The separator is inside the panel. Verify its neighbors on both sides,
+    // including the whole content area next to the reserved touch track.
+    const content = panel.locator(":scope > :visible:not(.ssh-panel-resizer)");
+    await expect(panel.locator(".ssh-panel-transition")).toBeVisible();
+    await expect(module.locator(".ssh-terminal-grid")).toBeVisible();
+    await adjust(cdp, track, module.locator(".ssh-terminal-grid").or(content), -1);
     await expect(track).toHaveAttribute("aria-valuenow", "404");
     expect((await panel.boundingBox())!.width).toBe(404);
     expect((await terminal.boundingBox())!.width).toBeGreaterThan(230);

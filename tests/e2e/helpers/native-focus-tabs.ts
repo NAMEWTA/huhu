@@ -36,7 +36,7 @@ export async function withNativeFocusTabs(run: (page: Page, other: Page) => Prom
   const owner = await chromium.launch({
     channel: "chromium",
     headless: true,
-    args: ["--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0"],
+    args: ["--enable-automation", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0"],
   });
   try {
     const browser = await chromium.connectOverCDP(await debugEndpoint(owner), { noDefaults: true, timeout: 15_000 });

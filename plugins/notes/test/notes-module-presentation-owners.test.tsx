@@ -362,10 +362,11 @@ test("actual new note dialog blocks a read-only submit and retains its real fold
 
 test("actual system deletion keeps the original confirmation, failed flush and write boundary", async () => {
   const Dialogs = await dialogsOwner();
-  const calls: { capability: string; input: Record<string, unknown> }[] = [];
+  type Request = { capability: string; input: Record<string, unknown>; requestId: string; idempotencyKey?: string };
+  const calls: Request[] = [];
   const result = { status: "removed", path: "old/first.md", disposition: "trash" };
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
-    const request = JSON.parse(String(init.body)) as { capability: string; input: Record<string, unknown> };
+    const request = JSON.parse(String(init.body)) as Request;
     calls.push(request);
     return Promise.resolve(Response.json({ ok: true, data: request.capability === "notes.delete" ? result : null }));
   });
@@ -382,8 +383,11 @@ test("actual system deletion keeps the original confirmation, failed flush and w
   expect(calls.filter((entry) => entry.capability === "notes.delete")).toEqual([]);
   flush.mockResolvedValue(true);
   await click(confirm);
-  expect(calls.filter((entry) => entry.capability === "notes.delete")).toEqual([
-    { capability: "notes.delete", input: { path: "old/first.md" } },
+  const deletions = calls.filter((entry) => entry.capability === "notes.delete");
+  const key = expect.stringMatching(/^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/iu);
+  expect(deletions).toEqual([
+    { capability: "notes.delete", input: { path: "old/first.md" }, requestId: key, idempotencyKey: key },
   ]);
+  expect(deletions[0]!.idempotencyKey).not.toBe(deletions[0]!.requestId);
   expect(props.onRemoved).toHaveBeenCalledWith(result);
 });

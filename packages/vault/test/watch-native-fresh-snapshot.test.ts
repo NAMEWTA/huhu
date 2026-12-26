@@ -1,4 +1,11 @@
-import { mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempDisposableSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -21,8 +28,15 @@ async function witness(mode: "fresh" | "receipt" | "coalesced") {
   const mutate = mode === "receipt";
   const coalesced = mode === "coalesced";
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-fresh-native-snapshot-"));
-  const root = realpathSync.native(dir.path);
+  // Prepare complete files outside the watch, as in watch-fresh-byte-bound.
+  // Creating and writing in the watched directory can produce two native events.
+  const incoming = path.join(dir.path, "incoming");
+  const watched = path.join(dir.path, "vault");
+  mkdirSync(incoming);
+  mkdirSync(watched);
+  const root = realpathSync.native(watched);
   const names = Array.from({ length: count }, (_, i) => `external-${String(i).padStart(3, "0")}.md`);
+  for (const name of names) writeFileSync(path.join(incoming, name), "ordinary externally created note\n");
   const absolute = new Set(names.map((name) => path.join(root, name)));
   const nativeOrder = new Set<string>();
   const nativeCounts = new Map<string, number>();
@@ -94,7 +108,7 @@ async function witness(mode: "fresh" | "receipt" | "coalesced") {
       }
       return contents;
     });
-    for (const name of names) writeFileSync(path.join(root, name), "ordinary externally created note\n");
+    for (const name of names) renameSync(path.join(incoming, name), path.join(root, name));
     if (coalesced) {
       // Wait for the first real backend delivery, then perform an ordinary
       // edit. Its second event must be visible before the first hash.
