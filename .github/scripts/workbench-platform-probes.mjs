@@ -1,52 +1,23 @@
-// Dedicated same-product real watcher baseline, then separately instrumented 2k burst. No search A/B or release.
+// Serialized non-release diagnostic. Neither standalone model timings nor instrumented product calls certify the 25ms target.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { envelope, qualifyWatch } from "./workbench-a12-watch-summary.mjs";
+
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a12-watch-burst-cost-20261225";
+const ref = "refs/heads/qa/workbench-delivery-a12-live-physical-cost-20261225";
 const b = "f7d9fd95a88d07b29976e79dd7fbd06c1000259e";
-const diagnosticSha256 = "1f2c1a4bd6e7020e8acfda7da17154424686aa6fe0637eeac8a8229222b8fcef";
-const diagnosticEngineSha256 = "73b1bb9c76029c4135d40762958c1bd6f5d47bfdc1a1b3fc50cfb9cb9b40f993";
-const probeSha256 = "68bf6ac60fc42aabea18d4c41d0dd1295fbe16e8134b0618b30513e3e10a3034";
-const driverPatches = [
-  [
-    "import fs from 'node:fs';",
-    "import fs from 'node:fs';\nimport { armWatch } from './watch-stage-probe.mjs';"
-  ],
-  [
-    "  let engine;\n  const bootStart=now();",
-    "  let engine, watchObservation;\n  const bootStart=now();"
-  ],
-  [
-    "    if (phase==='watch') await watch(engine,dir);",
-    "    if (phase==='watch') {\n      // Only this separately qualified diagnostic opts into the default-disabled\n      // history plugin, using the real production settings capabilities. The\n      // original worker stays byte-for-byte unchanged and keeps its default.\n      const readVersioning=async()=>{\n        const list=await api('plugins.list',{});\n        const row=list.find(p=>p.id==='versioning');\n        const prefs=await api('plugins.preferences.status',{});\n        requireThat(row&&prefs,'versioning-configuration-missing');\n        return {defaultEnabled:row.defaultEnabled,selectionSource:row.selectionSource,desiredEnabled:row.desiredEnabled,\n          runtimeState:row.runtimeState,preferenceState:prefs.state,preferenceRevision:prefs.revision};\n      };\n      const before=await readVersioning();\n      requireThat(before.defaultEnabled===false&&before.selectionSource==='default'&&before.desiredEnabled===false&&\n        before.runtimeState==='inactive','versioning-original-default-not-confirmed');\n      await api('plugins.setEnabled',{id:'versioning',enabled:true});\n      const after=await readVersioning();\n      requireThat(after.defaultEnabled===false&&after.selectionSource==='user'&&after.desiredEnabled===true&&\n        after.runtimeState==='active'&&after.preferenceState==='ready'&&after.preferenceRevision===before.preferenceRevision+1,\n        'versioning-diagnostic-opt-in-not-active');\n      detail('watch.historyConfiguration',{before,after,changedOutsideTiming:true,source:'production-plugin-capabilities'});\n      watchObservation=await armWatch(engine,dir,burstFile,load);\n      try { await watch(engine,dir); } finally { watchObservation.stop(detail); }\n    }"
-  ],
-  [
-    "    if (engine) await cleanup('engine',()=>engine.shutdown());",
-    "    if (engine) await cleanup('engine',()=>engine.shutdown());\n    if (watchObservation) watchObservation.afterShutdown(detail);"
-  ]
-];
-const approved = [
-  ".github/workflows/ci.yml",
-  ".github/scripts/workbench-admission.mjs",
-  ".github/scripts/workbench-owned-command.py",
-  ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-a12-watch-summary.mjs",
-  ".github/scripts/workbench-a12-watch-probe.mjs",
-].sort();
-const handoff = "cfc7c7ba3ddb0343b71a38b2c654ff1874086507";
-const handoffRef = "refs/remotes/origin/handoff/workbench-delivery-2026-12-25";
-const driverPath = ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/e2";
-const driverNames = ["browser.mjs", "editor.mjs", "engine.mjs", "external.mjs", "observations.mjs",
-  "packages.mjs", "restricted.mjs", "run.mjs", "search.mjs", "sftp-entry.mjs", "worker.mjs"];
-const driverSha256 = "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac";
-const driverBudget = { kind: "explicit-per-run", ramStartGiB: 10, ramStopGiB: 3,
-  diskStartGiB: 40, diskStopGiB: 10, diskUsedMax: 0.85, inodeUsedMax: 0.9 };
+const approved=[".github/workflows/ci.yml",".github/scripts/workbench-admission.mjs",".github/scripts/workbench-owned-command.py",".github/scripts/workbench-platform-probes.mjs",".github/scripts/physical-path-cost.mjs",".github/scripts/run-ordinary-model.mjs",".github/scripts/ordinary-live-proof.c"].sort();
+const fixed={
+  "physical-path-cost.mjs": "a542b0881cd1280ee4ccf86755ca67d7ecd9c7ca0f0506d05fb73be4e4909536",
+  "run-ordinary-model.mjs": "3179466eca607aec605bca8d84c6d4674a45135fe57c1adb97a26cf36b7d0a7c",
+  "ordinary-live-proof.c": "b2b3e19508154117e263a454be662703f8d7d0d8693b5574704aa310dcb793dd"
+};
+const seedSha="3fe4c3c9cf3f52aabd0ea3ffea1d1f433146e36e9ec09abf620e110008570fb7";
+const diskSha="6838f187c527f8a461e0232bb4f690e21b56df5aba9018e0ea5959b60935690f";
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -65,9 +36,8 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "one original default-config unmodified current 2k watcher and a separate explicitly history-enabled diagnostic; not same-config timings or terminal acceptance",
-  handoff, driverSha256,
-  product: b, diagnosticSha256, diagnosticEngineSha256, probeSha256,
+  purpose: "single current-SHA live file/root/source attribution; separate low-level regular-file cost experiment; NEVER a product acceptance",
+  product:b, probes:fixed,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
@@ -75,7 +45,7 @@ const report = {
     stopVolumeGiB: 10, maximumUsedPercent: 85, maximumInodePercent: 90, sampleIntervalMs: 4000 },
   stages: [],
 };
-let own, publicDir, product, scratch, storeBase, driver, diagnosticDriver;
+let own, publicDir, product, scratch, storeBase, driver;
 let verifiedHierarchy, previousOomCounters;
 let hardStopped = false;
 let interrupted = false;
@@ -120,20 +90,7 @@ function validate() {
   checkQa();
   parent(e.GITHUB_SHA, b);
   requirePaths(b, e.GITHUB_SHA, approved);
-  // Only the already-fetched, exact public handoff commit is eligible.
-  if (git(qa, "rev-parse", "--is-shallow-repository") !== "false" ||
-      git(qa, "cat-file", "-t", handoff) !== "commit" ||
-      git(qa, "cat-file", "-t", "f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5") !== "commit")
-    throw fail("fixed driver Git history unverified");
-  git(qa, "merge-base", "--is-ancestor", handoff, handoffRef);
-  const entries = git(qa, "ls-tree", handoff + ":" + driverPath).split("\n");
-  const expectedEntries = entries.map((row) => {
-    const match = /^100644 blob [a-f0-9]{40}\t([a-z0-9-]+\.mjs)$/.exec(row);
-    if (!match) throw fail("fixed driver tree contains an unexpected entry type");
-    return match[1];
-  });
-  if (JSON.stringify(expectedEntries) !== JSON.stringify(driverNames))
-    throw fail("fixed 11-file driver inventory differs");
+  if(git(qa,"rev-parse","--is-shallow-repository")!=="false")throw fail("full monitored source history unverified");
   report.workflowOnlyPaths = approved;
   report.ancestry = [b, e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
@@ -141,12 +98,11 @@ function validate() {
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a12-watch-burst-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a12-live-physical-cost-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
-  driver = path.join(scratch, "e2");
-  diagnosticDriver = path.join(scratch, "e2diagnostic");
+  driver = path.join(scratch,"physical-probes");
   storeBase = path.join(own, "pnpm-store");
   if (mode === "--preflight") {
     fs.mkdirSync(own, { mode: 0o700 });
@@ -181,49 +137,23 @@ function initDirectory(mode) {
   e.TEMP = scratch;
   checkProduct(null);
 }
-function checkDriver(kind = "original") {
-  const directory = kind === "diagnostic" ? diagnosticDriver : driver;
-  const list = kind === "diagnostic" ? [...driverNames, "watch-stage-probe.mjs"].sort() : driverNames;
-  const expected = kind === "diagnostic" ? diagnosticSha256 : driverSha256;
-  const names = fs.readdirSync(directory).filter((name) => name.endsWith(".mjs")).sort();
-  if (fs.realpathSync.native(directory) !== directory || JSON.stringify(names) !== JSON.stringify(list))
-    throw fail("fixed driver directory or inventory changed");
-  const hashes = Object.fromEntries(names.map((name) => {
-    const file = path.join(directory, name);
-    if (!fs.lstatSync(file).isFile() || fs.realpathSync.native(file) !== file)
-      throw fail("fixed driver file identity changed");
-    return [name, digest(fs.readFileSync(file))];
-  }));
-  if (digest(JSON.stringify(hashes)) !== expected) throw fail("fixed driver SHA-256 mismatch");
-  return hashes;
+function checkDriver() {
+  if(fs.realpathSync.native(driver)!==driver || JSON.stringify(fs.readdirSync(driver).sort())!==JSON.stringify(Object.keys(fixed).sort()))
+    throw fail("diagnostic inventory changed");
+  for(const [name,expected] of Object.entries(fixed)){
+    const file=path.join(driver,name);
+    if(!fs.lstatSync(file).isFile() || fs.realpathSync.native(file)!==file || digest(fs.readFileSync(file))!==expected)
+      throw fail("diagnostic file hash or identity differs");
+  }
 }
-function copyDriver() {
-  fs.mkdirSync(driver, { mode: 0o700 });
-  for (const name of driverNames) {
-    const bytes = execFileSync("git", ["show", handoff + ":" + driverPath + "/" + name],
-      { cwd: qa, timeout: 15_000, maxBuffer: 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
-    fs.writeFileSync(path.join(driver, name), bytes, { mode: 0o600, flag: "wx" });
+function copyDriver(){
+  fs.mkdirSync(driver,{mode:0o700});
+  for(const [name,expected] of Object.entries(fixed)){
+    const src=path.join(qa,".github/scripts",name),data=fs.readFileSync(src);
+    if(!fs.lstatSync(src).isFile() || fs.realpathSync.native(src)!==src || digest(data)!==expected)throw fail("pinned QA source differs");
+    fs.writeFileSync(path.join(driver,name),data,{flag:"wx",mode:0o600});
   }
-  const original = checkDriver();
-  report.driver = { source: handoff, files: original, sha256: driverSha256 };
-  fs.mkdirSync(diagnosticDriver, {mode:0o700});
-  for (const name of driverNames) {
-    let bytes = fs.readFileSync(path.join(driver,name));
-    if(name==="engine.mjs") {
-      let source=bytes.toString("utf8");
-      for(const [before,after]of driverPatches){if(source.split(before).length!==2)throw fail("fixed original watch observation sites differ");source=source.replace(before,()=>after);}
-      bytes=Buffer.from(source);
-      if(digest(bytes)!==diagnosticEngineSha256)throw fail("derived watch engine digest differs");
-    }
-    fs.writeFileSync(path.join(diagnosticDriver,name),bytes,{mode:0o600,flag:"wx"});
-  }
-  const probe=fs.readFileSync(path.join(qa,".github/scripts/workbench-a12-watch-probe.mjs"));
-  if(digest(probe)!==probeSha256)throw fail("watch observer digest differs");
-  fs.writeFileSync(path.join(diagnosticDriver,"watch-stage-probe.mjs"),probe,{mode:0o600,flag:"wx"});
-  const traced=checkDriver("diagnostic");
-  if(driverNames.some(n=>n!=="engine.mjs"&&original[n]!==traced[n]))throw fail("other original driver bytes changed");
-  report.diagnosticDriver={source:handoff,derivedFiles:["engine.mjs","watch-stage-probe.mjs"],files:traced,sha256:diagnosticSha256};
-
+  checkDriver();
 }
 const writePublic = (name, value) => fs.writeFileSync(path.join(publicDir, name), JSON.stringify(value, null, 2) + "\n");
 const persist = () => writePublic("summary.json", report);
@@ -383,10 +313,10 @@ function stages() {
     { name: "frozen-install", before: b, after: b,
       args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
   ];
-  for (const [kind, label, dir] of [["original","wbase",driver],["diagnostic","wdiag",diagnosticDriver]]) {
-    items.push({name:label,kind,label,dir,before:b,after:b,seconds:22*60,
-      args:["node",path.join(dir,"run.mjs"),"--root",product,"--phase","watch",
-        "--label",label,"--power","unknown","--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"]});
+  for(const [kind,name,entry] of [["live","live-physical","physical-path-cost.mjs"],["model","native-model","run-ordinary-model.mjs"]]){
+    const out=path.join(scratch,name+".json");
+    items.push({name,kind,out,before:b,after:b,seconds:12*60,
+      args:["node","--import",path.join(product,"packages/vault/node_modules/tsx/dist/loader.mjs"),path.join(driver,entry),product,scratch,out]});
   }
   return items;
 }
@@ -400,70 +330,88 @@ function configureStore(log) {
   report.dependencyStore = { owned: true, actualPathDigest: digest(actual) };
 }
 const validNumber = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0;
-function sideReport(stage) {
-  const prefix = new RegExp("^" + stage.label + "-[0-9TZ]+-[0-9a-f]{8}$");
-  const names = fs.readdirSync(stage.dir).filter((name) => prefix.test(name));
-  if (names.length !== 1) throw fail("exact fresh driver report directory is not unique");
-  const directory = path.join(stage.dir, names[0]);
-  const file = path.join(directory, "report.json");
-  if (!fs.lstatSync(directory).isDirectory() || fs.realpathSync.native(directory) !== directory ||
-      !fs.lstatSync(file).isFile() || fs.realpathSync.native(file) !== file || fs.statSync(file).size > 16 * 1024 * 1024)
-    throw fail("original report path or size unverified");
-  return fs.readFileSync(file, "utf8");
-}
-function qualifyDriver(value, kind) {
-  const st = value.stages[0];
-  if (value.checkoutHash !== digest(product) || value.lockfile !== report.lockfile ||
-      digest(JSON.stringify(value.driver)) !== (kind === "diagnostic" ? diagnosticSha256 : driverSha256) ||
-      JSON.stringify(value.resourceBudget) !== JSON.stringify(driverBudget) || value.timeoutSecondsPerWorker !== 1200 ||
-      value.host?.platform !== "linux" || value.host.arch !== "x64" || value.host.release !== os.release() ||
-      value.host.node !== process.version || value.host.sqlite !== process.versions.sqlite ||
-      value.host.cpu !== os.cpus()[0]?.model || value.host.threads !== os.cpus().length ||
-      value.host.total !== os.totalmem() || value.host.powerReported !== "unknown" || value.host.idleReported !== "shared")
-    throw fail("inner original driver environment, source or budget differs");
-  const finite = verifiedHierarchy.limits.filter((row) => typeof row.name === "string" && row.limitGiB !== null)
-    .map(({ depth, name }) => depth + ":" + name).sort();
-  const inner = [value.host.start, st.start, st.end, value.end];
-  for (const [index, row] of inner.entries()) {
-    const limits = row?.limitSamples;
-    if (!row || row.memorySource !== "MemAvailable" || row.cgroupStatus !== "partially-visible" ||
-        !Array.isArray(limits) || JSON.stringify(limits.map(({ depth, name }) => depth + ":" + name).sort()) !== JSON.stringify(finite) ||
-        limits.some((lim) => !validNumber(lim.remaining)) ||
-        !validNumber(row.available) || row.available < (index < 2 ? 10 : 3) * 1024 ** 3 ||
-        !Array.isArray(row.volumes) || row.volumes.length === 0 ||
-        row.volumes.some((v) => !validNumber(v.free) || v.free < (index < 2 ? 40 : 10) * 1024 ** 3 ||
-          !validNumber(v.usedRatio) || v.usedRatio > 0.85 || !validNumber(v.inodeRatio) || v.inodeRatio > 0.9))
-      throw fail("inner resource/finite hierarchy evidence is not covered by the verified root-only exception");
+const sourcePaths=["packages/kernel/src/knowledge-access.ts","packages/kernel/src/capabilities/vault.ts","packages/kernel/src/dispatcher.ts","packages/kernel/src/search-path-syntax.ts","packages/kernel/test/search-restricted-fixture.ts","packages/vault/src/index/search.ts","packages/vault/src/index/vault-index.ts","pnpm-lock.yaml"];
+const check=(v,message)=>{if(!v)throw fail(message);};
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const exactKeys=(o,keys)=>o&&typeof o==="object"&&!Array.isArray(o)&&eq(Object.keys(o).sort(),[...keys].sort());
+const count=(x)=>Number.isSafeInteger(x)&&x>=0;
+const checkedSha=(source)=>digest(fs.readFileSync(path.join(product,source)));
+function fileCounters(raw){
+  check(exactKeys(raw,["native","plain","lstat"]),"physical syscall families differ");
+  for(const group of Object.values(raw)){
+    check(exactKeys(group,["root","doc","other"]),"physical syscall attribution differs");
+    for(const t of Object.values(group))check(exactKeys(t,["calls","ms"])&&count(t.calls)&&validNumber(t.ms)&&(t.calls>0||t.ms===0),"physical timer invalid");
   }
-  if (!validNumber(st.minAvailable) || st.minAvailable < 3 * 1024 ** 3 ||
-      !validNumber(st.minVolumeFree) || st.minVolumeFree < 10 * 1024 ** 3)
-    throw fail("inner retained resource minimum crossed the floor");
-  return { innerCgroupStatus: "partially-visible", qualification: "full outer same-cgroup memory and OOM proof; only actual root has absent limit files",
-    hierarchy: verifiedHierarchy, minAvailableBytes: st.minAvailable, minVolumeFreeBytes: st.minVolumeFree };
+  return raw;
 }
-function observeSide(stage, record, qualify) {
-  const raw=sideReport(stage), expected=stage.kind==="diagnostic"?diagnosticSha256:driverSha256;
-  const {r,summary}=envelope(raw,stage.before,stage.kind,expected);
-  if(r.id?.startsWith(stage.label+"-")!==true)throw fail("watch result label mismatch");
-  writePublic(stage.name+"-observations.json",summary);
-  record.results={observations:stage.name+"-observations.json",counts:summary.counts,rawReportSha256:summary.rawReportSha256};
-  if(!qualify)return false;
-  const resourceProof=qualifyDriver(r,stage.kind);
-  try {
-    const watch=qualifyWatch(raw,stage.before,stage.kind,expected);
-    writePublic(stage.name+"-qualified.json",{...watch,resourceProof});
-    const {ticks:_ticks,diagnostic,...small}=watch;
-    record.result={...small,resourceProof,
-      ...(diagnostic && {attribution:{sameSynchronousFlush:diagnostic.sameSynchronousFlush,stackObservation:diagnostic.stackObservation,verifiedBytes:diagnostic.verifiedBytes,historyConfiguration:diagnostic.historyConfiguration,
-        selectedFlushes:diagnostic.selectedFlushes,capture:diagnostic.capture,after:diagnostic.after,selectedTotals:diagnostic.selectedTotals}})};
-    // The pinned current version is synchronous here. Incomplete hook coverage is not independent proof that work yielded.
-    return !diagnostic || (diagnostic.verifiedBytes && diagnostic.sameSynchronousFlush);
-  } catch {record.reason="exact watch cases, ticks, current source, lifecycle or history readback were not fully established";return false;}
+function liveResult(r){
+  check(r.version===1&&r.product===b&&r.corpusSha256===seedSha&&r.verifiedAudits===45&&r.versions?.node===process.version&&r.versions?.sqlite===process.versions.sqlite&&r.versions?.platform===process.platform&&r.versions?.arch===process.arch,"physical diagnostic identity, corpus or run count differs");
+  check(exactKeys(r.sourceSha256,sourcePaths)&&sourcePaths.every(p=>r.sourceSha256[p]===checkedSha(p)),"physical product provenance differs");
+  check(r.plan?.size===10000&&eq(r.plan.tiers,[0,1,10,50,100])&&eq(r.plan.queries,["rare","wide","miss"])&&r.plan.warmPerQuery===1&&r.plan.hotPerQuery===3&&r.plan.rows===45&&r.plan.guardVisitsPerRow===30000&&r.plan.allOriginalSourceChecks===true,"new diagnostic cohort differs");
+  check(count(r.rootDepth)&&r.rootDepth>0&&count(r.rootByteLength)&&r.rootByteLength>0&&exactKeys(r.relativeShape,["depthMin","depthMax","byteMin","byteMax"])&&Object.values(r.relativeShape).every(count),"unknown diagnostic path shape");
+  check(Array.isArray(r.rows)&&r.rows.length===45,"incomplete diagnostic rows");
+  const seen=new Set(),families=["native","plain","lstat"],buckets=["root","doc","other"];
+  const rows=r.rows.map(row=>{
+    const {pct,kind,n,visible,hits,elapsedMs,cpuUs}=row;
+    check([0,1,10,50,100].includes(pct)&&["rare","wide","miss"].includes(kind)&&[1,2,3].includes(n)&&visible===100*pct&&hits===(kind==="miss"||visible===0?0:kind==="rare"?1:5),"physical diagnostic row inputs or output count differs");
+    const key=[pct,kind,n].join(":");check(!seen.has(key),"duplicate physical row");seen.add(key);
+    check(validNumber(elapsedMs)&&elapsedMs>0&&exactKeys(cpuUs,["user","system"])&&Object.values(cpuUs).every(count),"invalid measured diagnostic wall/CPU");
+    const files=fileCounters(row.files);check(Array.isArray(row.phases)&&row.phases.length===3,"ranking and both revalidation phases missing");
+    const phases=row.phases.map((p,i)=>{
+      check(exactKeys(p,["searchCalls","allowed","denied","rejected","searchInclusiveMs","confirmedCases","confirmedInclusiveMs","files"])&&p.searchCalls===10000&&p.allowed===visible&&p.denied===10000-visible&&p.rejected===0&&p.confirmedCases===visible&&validNumber(p.searchInclusiveMs)&&validNumber(p.confirmedInclusiveMs),"fresh per-file decision or source confirmation missing");
+      const owned=fileCounters(p.files);check(owned.native.root.calls>=visible&&owned.native.doc.calls>=visible&&owned.lstat.doc.calls>=visible,"actual positive path/root/lstat not observed");
+      if(!visible)for(const family of families)for(const bkt of buckets)check(owned[family][bkt].calls===0,"denied scope unexpectedly reached physical proof");
+      return {position:i+1,...p};
+    });
+    for(const family of families)for(const bucket of buckets)
+      check(phases.reduce((sum,p)=>sum+p.files[family][bucket].calls,0)<=files[family][bucket].calls,"per-phase operation count exceeds observed total");
+    return {pct,kind,n,visible,hits,elapsedMs,cpuUs,files,phases};
+  });
+  const means=[0,1,10,50,100].map(pct=>{
+    const v=rows.filter(x=>x.pct===pct);const mean=(f)=>v.reduce((s,x)=>s+f(x),0)/v.length;
+    return {pct,samples:v.length,meanElapsedMs:mean(x=>x.elapsedMs),rootNativeMs:mean(x=>x.files.native.root.ms),docNativeMs:mean(x=>x.files.native.doc.ms),
+      lstatDocMs:mean(x=>x.files.lstat.doc.ms),sourceConfirmMs:mean(x=>x.phases.reduce((s,p)=>s+p.confirmedInclusiveMs,0))};
+  });
+  return {product:b,corpusSha256:seedSha,sourceSha256:r.sourceSha256,versions:{node:process.version,sqlite:process.versions.sqlite,platform:process.platform,arch:process.arch},
+    scope:"Actual instrumented dispatcher, 45 warm-phase samples; not acceptance. Source/guard and filesystem timings may overlap.",rootDepth:r.rootDepth,rootByteLength:r.rootByteLength,relativeShape:r.relativeShape,verifiedAudits:r.verifiedAudits,rows,means};
+}
+function modelResult(r){
+  check(r.product===b&&r.seedSha256===seedSha&&r.diskSha256===diskSha&&r.fixtureSourceSha256===checkedSha("packages/kernel/test/search-restricted-fixture.ts")&&r.modelSourceSha256===fixed["ordinary-live-proof.c"]&&r.hostPlatform===process.platform&&r.arch===process.arch&&r.node===process.version&&r.libuv===process.versions.uv&&r.kernel===os.release()&&count(r.rootDepth)&&r.rootDepth>0&&count(r.absoluteRootBytes)&&r.absoluteRootBytes>0,"native model provenance differs");
+  const meta={product:b,corpusSha256:seedSha,diskSha256:diskSha,fixtureSourceSha256:r.fixtureSourceSha256,modelSourceSha256:r.modelSourceSha256,platform:process.platform,arch:process.arch,node:process.version,libuv:process.versions.uv,kernel:os.release(),
+    compilerVersion:typeof r.compilerVersion==="string"&&/^\d+(?:\.\d+){0,3}$/.test(r.compilerVersion)?r.compilerVersion:null,rootDepth:r.rootDepth,rootByteLength:r.absoluteRootBytes};
+  if(r.status==="not-qualified"){
+    const fixedReasons=new Set(["native-compiler-or-headers-unavailable","unsupported-or-unavailable-no-link-probe","no-unambiguous-comparison","preflight-metadata-not-equal","fresh-visit-or-metadata-disagreement","native-stage-unavailable","wrong-owned-fixture","name","allocate-name","allocate"]);
+    check(Array.isArray(r.reason)&&r.reason.length===2&&fixedReasons.has(r.reason[0])&&(r.reason[1]===null||count(r.reason[1]))&&(r.code===null||Number.isInteger(r.code))&&(r.signal===null||typeof r.signal==="string"&&/^SIG[A-Z0-9]+$/.test(r.signal)),"unqualified model reason unverified");
+    return {...meta,status:"not-qualified",reason:r.reason,code:r.code,signal:r.signal};
+  }
+  const m=r.raw;check(r.status==="measured-model-only"&&m?.docs===10000&&m.preflightMatched===10000&&m.passesPerRun===3&&m.warmPerVariant===1&&m.hotPerVariant===3&&m.rowCount===32&&Array.isArray(m.rows)&&m.rows.length===32,"native model population or runs incomplete");
+  const seen=new Set(),positions=new Set();const rows=m.rows.map(row=>{
+    const {pct,n,order,warm,variant,fileLookups,rootLookups,metadataLookups,elapsedNs}=row;
+    check([1,10,50,100].includes(pct)&&[0,1,2,3].includes(n)&&[1,2].includes(order)&&warm===(n===0)&&["libc-realpath-now","kernel-no-link-now"].includes(variant)&&fileLookups===pct*300&&rootLookups===fileLookups&&metadataLookups===fileLookups&&count(elapsedNs)&&elapsedNs>0,"invalid native model row");
+    const key=[pct,n,variant].join(":"),pos=[pct,n,order].join(":");check(!seen.has(key)&&!positions.has(pos),"duplicate model sample or execution order");seen.add(key);positions.add(pos);
+    return {pct,n,order,warm,variant,fileLookups,rootLookups,metadataLookups,elapsedNs};
+  });
+  const groups=[];for(const pct of [1,10,50,100])for(const variant of ["libc-realpath-now","kernel-no-link-now"]){
+    const ms=rows.filter(x=>x.pct===pct&&!x.warm&&x.variant===variant).map(x=>x.elapsedNs/1e6).sort((a,b)=>a-b);check(ms.length===3,"missing native trial");
+    groups.push({pct,variant,minMs:ms[0],medianMs:ms[1],maxMs:ms[2],allModelSamplesWithin25:ms[2]<=25});}
+  check(eq(groups,r.groups),"native model independent recalculation differs");
+  return {...meta,status:"measured-model-only",scope:"Native regular-file model; NOT product access, openat2 portability or original 25ms qualification.",preflightMatched:m.preflightMatched,rows,groups};
+}
+function observeSide(stage,record,exitCode){
+  check(path.dirname(stage.out)===scratch&&fs.lstatSync(stage.out).isFile()&&fs.realpathSync.native(stage.out)===stage.out&&fs.statSync(stage.out).size<=4*1024*1024,"private receipt absent or not canonical");
+  const bytes=fs.readFileSync(stage.out),value=JSON.parse(bytes);
+  const result=stage.kind==="live"?liveResult(value):modelResult(value);
+  const qualified=exitCode===0&&(stage.kind==="live"||result.status==="measured-model-only");
+  const name=stage.name+"-observations.json";writePublic(name,{...result,rawPrivateSha256:digest(bytes)});
+  record.results={observations:name,rawPrivateSha256:digest(bytes),qualified,kind:stage.kind};
+  if(stage.kind==="live")record.result={source:b,rows:result.rows.length,perRowVerifiedGuardVisits:30000,means:result.means};
+  else record.result={source:b,status:result.status,groups:result.groups??null,reason:result.reason??null};
+  return qualified;
 }
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
-    kind: stage.kind ?? null, selection: stage.kind ? "real engine: 10k seed + 2k external new files" : null,
+    kind: stage.kind ?? null, selection: stage.kind==="live"?"45 real unmodified-product dispatcher samples, fresh root and file provenance":stage.kind==="model"?"32 independent native ordinary-file comparisons":null,
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -508,9 +456,8 @@ async function runStage(stage) {
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
     if (stage.kind) {
-      checkDriver(stage.kind);
-      if (fs.readdirSync(stage.dir).some((name) => name.startsWith(stage.label + "-")))
-        throw fail("unexpected prior side report");
+      checkDriver();
+      if(fs.existsSync(stage.out))throw fail("unexpected previous stage receipt");
     }
     if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
@@ -523,7 +470,8 @@ async function runStage(stage) {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
-          HUHU_QA_E2_DRIVER_DIR: stage.dir ?? driver,
+          HUHU_QA_E2_DRIVER_DIR: driver, ...(stage.kind?{NODE_ENV:"production",TSX_DISABLE_CACHE:"1",HOME:scratch,USERPROFILE:scratch,
+            XDG_CACHE_HOME:scratch,XDG_CONFIG_HOME:scratch,XDG_DATA_HOME:scratch,XDG_STATE_HOME:scratch}:{}),
         },
         detached: true,
         stdio: ["ignore", fd, fd],
@@ -577,21 +525,12 @@ async function runStage(stage) {
     checkProduct(stage.after);
     record.observedAfter = stage.after;
     if (stage.kind) {
-      checkDriver(stage.kind);
+      checkDriver();
       try {
-        const qualified = observeSide(stage, record, exit.code === 0);
-        record.status = qualified ? "passed" : "incomplete";
-        if (exit.code !== 0) {
-          record.reason = "original side returned nonzero";
-          const value = JSON.parse(sideReport(stage));
-          if (value.stopped || value.retainedScratch || value.supervisorError)
-            throw fail("original side resource, cleanup or supervision stop");
-        }
-      } catch (error) {
-        record.status = "incomplete";
-        record.reason = resourceReason(error);
-        hardStopped = true;
-      }
+        const qualified=observeSide(stage,record,exit.code);
+        record.status=qualified?"passed":"incomplete";
+        if(!qualified) {record.reason="owned observation could not be independently qualified";hardStopped=true;}
+      } catch(error){record.status="incomplete";record.reason=resourceReason(error);hardStopped=true;}
     } else {
       if (exit.code !== 0) throw fail("owned setup or git command failed");
       if (stage.name === "pnpm-version") {
@@ -625,7 +564,7 @@ async function runStage(stage) {
     clearTimeout(killTimer);
     stopCurrent = undefined;
     if (stage.kind && exited && !record.results) {
-      try { observeSide(stage, record, false); } catch { /* No trusted side report is visible. */ }
+      try { observeSide(stage,record,null); } catch { /* No trustworthy calibrated receipt is available. */ }
     }
     persist();
     console.log(stage.name, record.status, record.reason ?? "");
@@ -650,22 +589,12 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every((stage) => stage.status === "passed");
-    const plain=report.stages.find(s=>s.kind==="original")?.result;
-    const trace=report.stages.find(s=>s.kind==="diagnostic")?.result;
-    const sameInputsAndHost=!!(complete&&plain&&trace&&plain.product===b&&trace.product===b&&
-      plain.inputSha256===trace.inputSha256&&plain.seedDiskSha256===trace.seedDiskSha256&&plain.burstDiskSha256===trace.burstDiskSha256&&
-      plain.driverSha256===driverSha256&&trace.driverSha256===diagnosticSha256&&
-      JSON.stringify(plain.resourceProof.hierarchy)===JSON.stringify(trace.resourceProof.hierarchy));
-    report.watch={sameInputsAndHost,comparablePerformanceConfiguration:false,baselineUninstrumented:!!plain,attributionOnly:!!trace,
-      baselineConfiguration:plain?.configuration??null,diagnosticConfiguration:trace?.attribution?.historyConfiguration??null,byteDurability:trace?.attribution?.verifiedBytes??null,
-      synchronous:trace?.attribution?.stackObservation??null,
-      maximumEventTickIntervalMs:plain?.intervalMs?.max??null,maximumLagBeyond20Ms:plain?.lagMs?.max??null,
-      originalIntervalStrictlyBelow50Ms:plain?.absoluteIntervalUnder50Ms??null,originalLagBeyond20StrictlyBelow50Ms:plain?.maxLateBeyond20Under50Ms??null,
-      note:"20ms heartbeat measures observed interval and lag. Original remains default-config and uninstrumented; diagnostic checks actual default inactive then explicitly enables Versioning before timing; costs cannot be assigned to the original baseline."};
-    report.status=!sameInputsAndHost?"incomplete watcher evidence; see cases":!trace.attribution.verifiedBytes?"history bytes not established":
-      plain.maxLateBeyond20Under50Ms?"single real baseline met the calibrated max-lag target; standalone evidence only":"single real baseline, calibrated max-lag target unmet";
+    const live=report.stages.find(x=>x.kind==="live")?.result,model=report.stages.find(x=>x.kind==="model")?.result;
+    report.comparison={complete:!!(complete&&live?.rows===45&&model?.status==="measured-model-only"),product:b,live:live??null,model:model??null,
+      acceptance:"None. This is a diagnostic run, not the fixed uninstrumented dispatcher or a same-SHA release test."};
+    report.status=report.comparison.complete?"qualified diagnostics only; A12 product latency NOT accepted":"incomplete physical observations; see per-stage results";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
-    if (!sameInputsAndHost || !trace.attribution.verifiedBytes || !plain.maxLateBeyond20Under50Ms) process.exitCode = 1;
+    if (!report.comparison.complete) process.exitCode = 1;
   }
 } catch (error) {
   report.status = "blocked";

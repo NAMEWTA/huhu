@@ -150,19 +150,23 @@ def main():
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
     scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver not in (scratch / 'e2', scratch / 'e2diagnostic') or driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
+    if driver != scratch / "physical-probes" or driver.resolve(strict=True) != driver or not driver.is_dir():
         finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    label = "wbase" if driver.name == "e2" else "wdiag"
-    e2_command = ["node", str(entry), "--root", product, "--phase", "watch", "--label", label, "--power","unknown","--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"]
+    for name in ("physical-path-cost.mjs", "run-ordinary-model.mjs", "ordinary-live-proof.c"):
+        file = driver / name
+        if file.resolve(strict=True) != file or not file.is_file():
+            finish("setup-failed", 125, True)
+    loader = str(Path(product) / "packages/vault/node_modules/tsx/dist/loader.mjs")
+    commands = [
+        ["node", "--import", loader, str(driver / entry), product, str(scratch), str(scratch / result)]
+        for entry, result in (("physical-path-cost.mjs", "live-physical.json"), ("run-ordinary-model.mjs", "native-model.json"))
+    ]
     safe = (
         (argv == ["git", "worktree", "add", "--detach", product, "f7d9fd95a88d07b29976e79dd7fbd06c1000259e"]
          and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
         or (Path.cwd() == Path(product) and (
             argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv == e2_command
+                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in commands
         ))
     )
     if not safe:
