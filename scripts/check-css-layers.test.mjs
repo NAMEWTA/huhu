@@ -205,10 +205,11 @@ test("ordinary Notes stylesheet is a bounded ordered modules entry with the orig
     "notes-workspace-responsive.css",
     "notes-explorer-and-lists.css",
     "notes-document-density.css",
-    "notes-archive-records.css",
     "notes-toolbar-and-tree.css",
   ]);
-  for (const name of imports) {
+  const archive = "notes-archive-records.css";
+  assert.doesNotMatch(css, /notes-archive-records/);
+  for (const name of [...imports, archive]) {
     const sheet = readFileSync(new URL(name, entry), "utf8");
     assert.ok(sheet.startsWith(order + "\n@layer modules {"));
     assert.ok(sheet.split("\n").length - 1 <= 400);

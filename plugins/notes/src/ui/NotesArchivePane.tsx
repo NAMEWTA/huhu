@@ -1,3 +1,4 @@
+import "./notes-archive-records.css";
 import { ContentButton } from "@huhu/ui/controls";
 import { ARCHIVE_ROOT } from "@huhu/contracts";
 import { Folder } from "lucide-react";
@@ -9,9 +10,36 @@ import type { useNotesTabNavigation } from "./useNotesTabNavigation.js";
 import type { ArchiveNavigation } from "./archives/typeChange.js";
 import type { DialogState } from "./NotesModule.js";
 
+export { ArchivesHome } from "./archives/ArchivesHome.js";
+export { ArchiveBrowser } from "./archives/ArchiveBrowser.js";
+
 type Navigation = ReturnType<typeof useNotesTabNavigation>;
-export function renderNotesArchiveRecord(
-  archiveTab: NonNullable<Navigation["archiveTab"]>,
+type BrowserTab = Exclude<NonNullable<Navigation["archiveTab"]>, { kind: "archives-home" }>;
+
+export function archiveBrowserProps(
+  archiveTab: BrowserTab,
+  navigation: Navigation,
+  archiveNavigation: ArchiveNavigation,
+  setDialog: (next: DialogState) => void,
+) {
+  const typePath = `${ARCHIVE_ROOT}/${archiveTab.type}/`;
+  return {
+    navigation: archiveNavigation,
+    typePath,
+    activePath: archiveTab.kind === "archive-record" ? `${typePath}${archiveTab.name}/` : null,
+    onOpenArchive: navigation.openArchive,
+    onOpenHome: navigation.openArchivesHome,
+    onArchiveRemoved: (removed: string) => {
+      const gone = archiveRecordTab(archiveNavigation.vaultRef.current, removed);
+      if (gone) archiveNavigation.dispatch({ type: "close", key: tabKey(gone) });
+    },
+    onBack: () => navigation.openArchiveType(typePath),
+    record: renderNotesArchiveRecord(archiveTab, navigation, archiveNavigation, setDialog),
+  };
+}
+
+function renderNotesArchiveRecord(
+  archiveTab: BrowserTab,
   navigation: Navigation,
   archiveNavigation: ArchiveNavigation,
   setDialog: (next: DialogState) => void,

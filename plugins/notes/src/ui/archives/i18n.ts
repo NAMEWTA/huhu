@@ -65,5 +65,7 @@ export const a = {
   targetType: "目标类型",
   conflict: "文件已被修改，已重新载入最新内容。",
   loading: "载入中…",
+  loadFailed: "无法加载档案视图",
+  retry: "重试",
   notFound: "这个档案不存在。",
 } as const;
