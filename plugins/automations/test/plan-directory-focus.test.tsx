@@ -98,21 +98,23 @@ test("窄卡直接打开、替换列表后 Escape 仍回同一计划，主动转
       drawer()!.dispatchEvent(new Event("cancel", { cancelable: true }));
     });
   const beforeLeave = vi.fn(async () => true);
-  try {
-    await act(() =>
+  const render = (active: boolean, requestedPlan: { id: string } | null = null) =>
+    act(() =>
       root.render(
         <MotionProvider preference="reduced">
           <PlanDirectory
-            active
+            active={active}
             beforeLeave={beforeLeave}
             onNavigate={undefined}
             registerLeaveGuard={undefined}
             onOpenRuns={() => undefined}
-            requestedPlan={null}
+            requestedPlan={requestedPlan}
           />
         </MotionProvider>,
       ),
     );
+  try {
+    await render(true);
     await act(() => resize(390));
     const second = opener("second");
     expect(second.closest("li")).toBeTruthy();
@@ -137,6 +139,15 @@ test("窄卡直接打开、替换列表后 Escape 仍回同一计划，主动转
     await escape();
     expect(drawer()).toBeNull();
     expect(document.activeElement).toBe(more);
+
+    await open(opener("second"));
+    await render(false);
+    expect(drawer()).toBeNull();
+    await render(true, { id: "second" });
+    const heading = drawer()!.querySelector<HTMLElement>("h2[tabindex]")!;
+    heading.focus();
+    await escape();
+    expect(document.activeElement).toBe(opener("second"));
   } finally {
     await act(() => root.unmount());
     host.remove();
