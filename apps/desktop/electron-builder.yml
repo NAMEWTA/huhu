@@ -7,7 +7,6 @@ beforePack: scripts/before-pack.cjs
 afterPack: scripts/after-pack.cjs
 npmRebuild: false # 没有需要针对 Electron ABI 编译的模块（@parcel/watcher 用预编译包；ssh2 的原生加速可选）
 asarUnpack:
-  - "**/keyring.*.node"
 files:
   - out/main/**
   - out/preload/**

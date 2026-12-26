@@ -355,8 +355,13 @@ test.each(entries)(
       const exported = readText(restore.targetDir, () => true);
       for (const secret of [password, sshSecret, vaultPassphrase, safePassword, ...safeSecrets])
         expect(exported).not.toContain(secret);
-      const localPhrase = path.join(restore.targetDir, ".huhu/local/ssh/passphrase");
-      expect(existsSync(localPhrase)).toBe(false);
+      for (const privatePath of [
+        ".huhu/ssh/credentials/unlock.json",
+        ".huhu/module-credential-keys",
+        ".huhu/module-credential-values",
+      ]) {
+        expect(existsSync(path.join(restore.targetDir, privatePath))).toBe(false);
+      }
 
       seedPluginPreferences(restore.targetDir, { mail: true, safe: true, ssh: true });
       const restored = await start(restore.targetDir);

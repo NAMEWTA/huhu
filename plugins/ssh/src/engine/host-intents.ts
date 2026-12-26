@@ -13,7 +13,7 @@ export async function withIntentSeal<T>(
 ): Promise<T> {
   if (!host) throw errors.permissionDenied("SSH 本机凭据保护不可用");
   const keyId = createHash("sha256")
-    .update(JSON.stringify(["ssh-host-intents-v1", host.localVaultInstanceId]))
+    .update(JSON.stringify(["ssh-host-intents-v1", host.vault.id]))
     .digest("hex");
   const protection = host.protection;
   let key: Buffer | null = null;

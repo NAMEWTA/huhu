@@ -2,7 +2,6 @@ import { seedPluginPreferences } from "../../../../apps/engine/test/fixtures/plu
 import { CapabilityRegistry } from "@huhu/kernel";
 import { vi } from "vitest";
 import { boot as bootEngine, type RunningEngine } from "../../../../apps/engine/src/boot.js";
-import { TestProtection } from "../../../../packages/kernel/test/fixtures/credentials.js";
 import { mailOAuthCapabilityDescriptors } from "../../src/engine/index.js";
 
 export type { RunningEngine };
@@ -29,13 +28,7 @@ export function boot(
   });
   try {
     // The shared boot function declares capabilities synchronously before its first await.
-    const { desktopUserData, moduleCredentialProtection } = options;
-    return bootEngine({
-      ...options,
-      ...(desktopUserData && !moduleCredentialProtection
-        ? { moduleCredentialProtection: new TestProtection(desktopUserData) }
-        : {}),
-    });
+    return bootEngine(options);
   } finally {
     wiring.mockRestore();
   }

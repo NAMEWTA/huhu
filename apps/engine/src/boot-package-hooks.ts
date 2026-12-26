@@ -56,6 +56,11 @@ export function registerPackageHooks(
               externalFiles: portableDefinitions,
               includeFile(relative) {
                 const normalized = relative.toLowerCase();
+                if (
+                  normalized.startsWith(".huhu/module-credential-values/") ||
+                  normalized.startsWith(".huhu/module-credential-keys/")
+                )
+                  return desktop;
                 if (normalized === homecli.workspacePackagePath)
                   return relative === normalized && workspace !== undefined;
                 if (normalized.startsWith(`${homecli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);

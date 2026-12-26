@@ -3,7 +3,7 @@ import { lstatSync, realpathSync } from "node:fs";
 import type { Vault } from "@huhu/vault";
 import { z } from "zod";
 import { CredentialError, type LocalCredentialProtection } from "./protection.js";
-import { generation, identityHash, LocalVersions, purpose, readJson, type Snapshot } from "./versions.js";
+import { generation, identityHash, VaultVersions, purpose, readJson, type Snapshot } from "./versions.js";
 
 const entityIdSchema = z.string().min(1);
 const actionSchema = z.discriminatedUnion("action", [
@@ -32,7 +32,7 @@ export interface CredentialSummary {
 
 export interface CredentialOwner<T> {
   vault: Vault;
-  /** Canonical, app-private directory outside the Vault, shared by this Engine's owners. */
+  /** App-private directory for device state such as SSH proxies. Never stores credential versions. */
   localRoot: string;
   /** Assigned by the host to this local Vault instance, independently of its portable Vault ID. */
   localVaultInstanceId: string;
@@ -110,7 +110,7 @@ function loadDefinitions<T>(
 }
 
 /**
- * One private owner per plugin and open Vault. Local material is accessed only by the Vault writer.
+ * One private owner per plugin and open Vault. Credential material is accessed only by the Vault writer.
  * Callers authorize before entry and keep the writer open through use.
  */
 export class ModuleCredentials<T> {
@@ -149,7 +149,7 @@ export class ModuleCredentials<T> {
   readonly #vault: Vault;
   readonly #file: string;
   readonly #queueKey: string;
-  readonly #versions: LocalVersions;
+  readonly #versions: VaultVersions;
   readonly #definition: z.ZodType<T>;
   readonly #deriveTargets: CredentialOwner<T>["targets"];
 
@@ -160,13 +160,7 @@ export class ModuleCredentials<T> {
     const vaultRoot = realpathSync.native(this.#vault.root);
     this.#file = definitionFile(owner.pluginId);
     this.#queueKey = `${vaultRoot}/${this.#file}`;
-    this.#versions = new LocalVersions(
-      vaultRoot,
-      owner.localRoot,
-      owner.localVaultInstanceId,
-      owner.pluginId,
-      owner.protection,
-    );
+    this.#versions = new VaultVersions(this.#vault, owner.pluginId, owner.protection);
   }
 
   async #serial<R>(operation: (queue: OwnerQueue) => Promise<R>): Promise<R> {

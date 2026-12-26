@@ -4,13 +4,13 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   renameSync,
   rmdirSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import type { Vault } from "@huhu/vault";
 import { z } from "zod";
 import {
   CredentialError,
@@ -61,34 +61,38 @@ export function readJson(bytes: Buffer): unknown {
   }
 }
 
-export class LocalVersions {
-  readonly #directory: string;
+export class VaultVersions {
   readonly #scope: string;
 
   constructor(
-    vaultRoot: string,
-    localRoot: string,
-    localVaultInstanceId: string,
+    private readonly vault: Vault,
     pluginId: string,
     private readonly protection: LocalCredentialProtection,
   ) {
-    if (!path.isAbsolute(localRoot) || !localVaultInstanceId || !pluginId) throw new CredentialError("invalid-input");
-    const root = realpathSync.native(localRoot);
-    const relative = path.relative(vaultRoot, root);
-    if (!relative || (!path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`))) {
-      throw new CredentialError("invalid-input");
+    if (!vault.id || !pluginId) throw new CredentialError("invalid-input");
+    // Full imports may assign a new Vault ID. The Vault directory isolates each copy,
+    // and the random key and version IDs bind values to this plugin's own files.
+    this.#scope = identityHash("huhu/module-credentials/v1", pluginId);
+  }
+
+  #location(create = false): string {
+    const parent = this.vault.files.abs(".huhu/module-credential-values");
+    if (!existsAs(path.dirname(parent), "directory")) throw new CredentialError("corrupt");
+    if (!existsAs(parent, "directory") && create) {
+      this.vault.assertWritable();
+      mkdirSync(parent, { mode: 0o700 });
     }
-    this.#scope = identityHash("huhu/module-credentials/v1", localVaultInstanceId, pluginId);
-    this.#directory = path.join(root, this.#scope);
+    return path.join(parent, this.#scope);
   }
 
   get directory(): string {
-    return this.#directory;
+    return this.#location();
   }
 
   recordInitiallyUnbound(entries: readonly Pick<Snapshot, "entityId" | "revision">[]): void {
-    if (existsAs(this.#directory, "directory")) return;
-    const staging = `${this.#directory}.initializing`;
+    const directory = this.#location(entries.length > 0);
+    if (existsAs(directory, "directory")) return;
+    const staging = `${directory}.initializing`;
     const file = path.join(staging, unboundFile);
     // The Vault writer can discard an unpublished attempt and rebuild the proof from current definitions.
     if (existsAs(staging, "directory")) {
@@ -106,13 +110,14 @@ export class LocalVersions {
     mkdirSync(staging, { mode: 0o700 });
     writeFileSync(file, bytes, { flag: "wx", mode: 0o600, flush: true });
     if (!readFileSync(file).equals(bytes)) throw new CredentialError("corrupt");
-    // Publish the scope and its proof together before creating any local credential material.
-    renameSync(staging, this.#directory);
+    // Publish the scope and its proof together before creating any credential material.
+    renameSync(staging, directory);
   }
 
   initiallyUnbound(): ReadonlySet<string> {
-    if (!existsAs(this.#directory, "directory")) return new Set();
-    const file = path.join(this.#directory, unboundFile);
+    const directory = this.#location();
+    if (!existsAs(directory, "directory")) return new Set();
+    const file = path.join(directory, unboundFile);
     if (!existsAs(file, "file")) return new Set();
     const record = unboundSchema.safeParse(readJson(readFileSync(file)));
     if (!record.success || record.data.scope !== this.#scope) throw new CredentialError("corrupt");
@@ -120,11 +125,12 @@ export class LocalVersions {
   }
 
   #subdir(name: "snapshots" | "keys", create = false): string | null {
-    if (!existsAs(this.#directory, "directory")) {
+    const scope = this.#location(create);
+    if (!existsAs(scope, "directory")) {
       if (!create) return null;
-      mkdirSync(this.#directory, { mode: 0o700 });
+      mkdirSync(scope, { mode: 0o700 });
     }
-    const directory = path.join(this.#directory, name);
+    const directory = path.join(scope, name);
     if (!existsAs(directory, "directory")) {
       if (!create) return null;
       mkdirSync(directory, { mode: 0o700 });
@@ -185,7 +191,7 @@ export class LocalVersions {
     const key = newDataKey();
     try {
       mkdirSync(keyDir, { mode: 0o700 });
-      // Link recovery to this generated key before asking the OS to publish it.
+      // Record ownership before publishing so failed creates cannot remove a different key.
       writeFileSync(path.join(keyDir, keyFingerprintFile), keyFingerprint(key), {
         flag: "wx",
         mode: 0o600,

@@ -16,7 +16,7 @@ import {
 import { openMailAccounts, type MailAccount } from "../src/engine/accounts.js";
 import { openImapFixture } from "./fixtures/imap.js";
 
-engineTest("邮件账号在 Safe 锁定时可保存和读回，恢复后要求重新配置", async () => {
+engineTest("邮件账号在 Safe 锁定时可保存和读回，跨设备恢复后仍能认证", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-mail-native-"));
   const desktopUserData = path.join(fixture, "app-data");
   const vaultPath = path.join(fixture, "mail");
@@ -98,11 +98,20 @@ engineTest("邮件账号在 Safe 锁定时可保存和读回，恢复后要求�
       ),
     ).toBe(true);
 
-    restored = await boot({ vaultPath: restoredPath, desktopUserData });
+    const newDevice = path.join(fixture, "second-device");
+    mkdirSync(newDevice);
+    restored = await boot({ vaultPath: restoredPath, desktopUserData: newDevice });
+    await expect(
+      credentials(restored).use(
+        saved.accountId,
+        [accountPasswordPurpose],
+        async (_, keys) => keys.get(accountPasswordPurpose) === password,
+      ),
+    ).resolves.toBe(true);
     expect(await call(restored, "mail.accounts.list")).toMatchObject({
       ok: true,
       data: {
-        accounts: [{ accountId: saved.accountId, authState: { [accountPasswordPurpose]: "needs-reconfiguration" } }],
+        accounts: [{ accountId: saved.accountId, authState: { [accountPasswordPurpose]: "configured" } }],
       },
     });
   } finally {

@@ -81,6 +81,10 @@ function auth(credentials: Credentials, expected: string, entityId = "host", pur
   return credentials.use(entityId, [purpose], async (_, values) => values.get(purpose) === expected);
 }
 
+function materials(base: string, folder = "vault"): string {
+  return path.join(base, folder, ".huhu", "module-credential-values");
+}
+
 function files(directory: string, suffix: string): string[] {
   return readdirSync(directory, { recursive: true, encoding: "utf8" })
     .filter((file) => file.endsWith(suffix))
@@ -112,10 +116,12 @@ test("a copied Vault authenticates with a fresh device instance and no original 
   await expect(auth(copy, "fixture-carry")).resolves.toBe(true);
   await copy.delete("host", saved.revision);
   expect(await copy.list()).toEqual([]);
-  await expect(auth(owner(await open(), base, "source", undefined, new TestProtection(keyDir(root))), "fixture-carry")).resolves.toBe(true);
+  await expect(
+    auth(owner(await open(), base, "source", undefined, new TestProtection(keyDir(root))), "fixture-carry"),
+  ).resolves.toBe(true);
 });
 
-test("keeps a pre-existing system key after a failed create and recovery", async () => {
+test("keeps a pre-existing data key after a failed create and recovery", async () => {
   const { base, vault, backend, credentials, open, close } = await setup();
   const old = Buffer.alloc(32, 7);
   let occupied = "";
@@ -139,7 +145,7 @@ test("keeps a pre-existing system key after a failed create and recovery", async
 
 test("publishes portable definitions independently of four credential dimensions", async () => {
   const { base, root, vault, backend, open, close, credentials } = await setup();
-  const view = path.join(base, "private");
+  const view = materials(base);
   const secret = "synthetic-password-A";
   const passphrase = "synthetic-passphrase-A";
   const [first, other] = await Promise.all([
@@ -201,13 +207,14 @@ test("publishes portable definitions independently of four credential dimensions
   expect(await auth(reopened, "synthetic-neighbor", "neighbor")).toBe(true);
   expect(await auth(reopenedPlugin, "synthetic-other-plugin")).toBe(true);
   expect(await auth(copyOwner, "synthetic-other-vault")).toBe(true);
-  expect(files(view, ".bin")).toHaveLength(3);
+  expect(files(view, ".bin")).toHaveLength(2);
+  expect(files(materials(base, "copy"), ".bin")).toHaveLength(1);
   expect(backend.keys()).toHaveLength(3);
 }, 15_000);
 
 test("reclaims a copied entity's local material while its neighbor remains unbound", async () => {
   const { base, root, backend, open, close, credentials } = await setup();
-  const localRoot = path.join(base, "private");
+  const copyMaterials = materials(base, "copy");
   const first = await save(credentials, null, [replace("password", "source-first"), keep("passphrase")]);
   await save(credentials, null, [replace("password", "source-neighbor"), keep("passphrase")], "neighbor");
   const copyRoot = copyDefinitions(base, root, files(path.join(root, ".huhu", "module-credentials"), ".json"));
@@ -215,12 +222,12 @@ test("reclaims a copied entity's local material while its neighbor remains unbou
   const copied = owner(copy, base, "instance-b");
   const rebound = await save(copied, first.revision, [replace("password", "copy-first"), keep("passphrase")]);
   expect(await auth(copied, "copy-first")).toBe(true);
-  expect(files(localRoot, ".bin")).toHaveLength(3);
+  expect(files(copyMaterials, ".bin")).toHaveLength(1);
   expect(backend.keys()).toHaveLength(2);
-  const snapshot = files(localRoot, ".json").find((file) => path.basename(file) === `${rebound.revision}.json`)!;
+  const snapshot = files(copyMaterials, ".json").find((file) => path.basename(file) === `${rebound.revision}.json`)!;
   renameSync(snapshot, `${snapshot}.lost`);
   expect(await copied.recover()).toBe(false);
-  expect(files(localRoot, ".bin")).toHaveLength(3);
+  expect(files(copyMaterials, ".bin")).toHaveLength(1);
   expect(backend.keys()).toHaveLength(2);
   renameSync(`${snapshot}.lost`, snapshot);
   await close(copy);
@@ -230,8 +237,9 @@ test("reclaims a copied entity's local material while its neighbor remains unbou
   expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe(
     "needs-reconfiguration",
   );
-  const afterClear = { ciphertexts: files(localRoot, ".bin").length, keys: backend.keys().length };
-  expect({ ...afterClear, recovered: await reopened.recover() }).toEqual({ ciphertexts: 2, keys: 1, recovered: true });
+  expect(files(materials(base), ".bin")).toHaveLength(2);
+  const afterClear = { ciphertexts: files(copyMaterials, ".bin").length, keys: backend.keys().length };
+  expect({ ...afterClear, recovered: await reopened.recover() }).toEqual({ ciphertexts: 0, keys: 1, recovered: true });
   expect(await auth(credentials, "source-first")).toBe(true);
   expect(await auth(credentials, "source-neighbor", "neighbor")).toBe(true);
 }, 15_000);
@@ -255,16 +263,17 @@ test.each([
     const copyRoot = copyDefinitions(base, root, portable);
     const copiedFile = path.join(copyRoot, ".huhu", "module-credentials", path.basename(portable[0]!));
     const before = readFileSync(copiedFile);
-    const localRoot = path.join(base, "private");
-    const scope = identityHash("huhu/module-credentials/v1", "instance-b", "test.ssh");
-    const canonical = path.join(localRoot, scope);
+    const copyMaterials = materials(base, "copy");
+    const scope = identityHash("huhu/module-credentials/v1", "test.ssh");
+    const canonical = path.join(copyMaterials, scope);
     const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, first.revision], {
       encoding: "utf8",
       timeout: 10_000,
     });
     expect(child.status, child.stderr).toBe(exit);
     expect(readFileSync(copiedFile)).toEqual(before);
-    expect(files(localRoot, ".bin")).toHaveLength(2);
+    expect(files(copyMaterials, ".bin")).toHaveLength(0);
+    expect(files(materials(base), ".bin")).toHaveLength(2);
     expect(backend.keys()).toHaveLength(1);
     const publishedBeforeRetry = existsSync(canonical);
 
@@ -279,9 +288,10 @@ test.each([
     expect((await reopened.list()).find(({ entityId }) => entityId === "neighbor")?.authState.password).toBe(
       "needs-reconfiguration",
     );
-    const afterClear = { ciphertexts: files(localRoot, ".bin").length, keys: backend.keys().length };
+    expect(files(materials(base), ".bin")).toHaveLength(2);
+    const afterClear = { ciphertexts: files(copyMaterials, ".bin").length, keys: backend.keys().length };
     expect({ ...afterClear, recovered: await reopened.recover(), publishedBeforeRetry }).toEqual({
-      ciphertexts: 2,
+      ciphertexts: 0,
       keys: 1,
       recovered: true,
       publishedBeforeRetry: false,
@@ -291,7 +301,7 @@ test.each([
       scope,
       entries: [identityHash("host", first.revision), identityHash("neighbor", neighbor.revision)],
     });
-    expect(readdirSync(localRoot).filter((name) => name.startsWith(scope))).toEqual([scope]);
+    expect(readdirSync(copyMaterials).filter((name) => name.startsWith(scope))).toEqual([scope]);
     expect(await auth(credentials, "source-first")).toBe(true);
     expect(await auth(credentials, "source-neighbor", "neighbor")).toBe(true);
   },
@@ -305,8 +315,8 @@ test("defers collection when the local proof for copied revisions is invalid", a
   const copyRoot = copyDefinitions(base, root, files(path.join(root, ".huhu", "module-credentials"), ".json"));
   const copied = owner(await open(copyRoot), base, "instance-b");
   const rebound = await save(copied, first.revision, [replace("password", "copy-first"), keep("passphrase")]);
-  const localRoot = path.join(base, "private");
-  const proof = files(localRoot, ".json").find((file) => path.basename(file) === "initially-unbound.json")!;
+  const copyMaterials = materials(base, "copy");
+  const proof = files(copyMaterials, ".json").find((file) => path.basename(file) === "initially-unbound.json")!;
   const original = readFileSync(proof, "utf8");
   rmSync(proof);
   const updated = await save(copied, rebound.revision, [keep("password"), keep("passphrase")]);
@@ -317,11 +327,12 @@ test("defers collection when the local proof for copied revisions is invalid", a
   expect(await copied.recover()).toBe(false);
   writeFileSync(proof, "{");
   expect(await copied.recover()).toBe(false);
-  expect(files(localRoot, ".bin")).toHaveLength(3);
+  expect(files(copyMaterials, ".bin")).toHaveLength(1);
   expect(backend.keys()).toHaveLength(2);
   writeFileSync(proof, original);
   expect(await copied.recover()).toBe(true);
-  expect(files(localRoot, ".bin")).toHaveLength(2);
+  expect(files(copyMaterials, ".bin")).toHaveLength(0);
+  expect(files(materials(base), ".bin")).toHaveLength(2);
   expect(backend.keys()).toHaveLength(1);
 }, 15_000);
 
@@ -332,7 +343,7 @@ test("rejects a ciphertext transplant between purposes using the same local key"
     replace("passphrase", "synthetic passphrase"),
   ]);
   expect(backend.keys()).toHaveLength(1);
-  const [left, right] = files(path.join(base, "private"), ".bin");
+  const [left, right] = files(materials(base), ".bin");
   const leftBytes = readFileSync(left!);
   const rightBytes = readFileSync(right!);
   writeFileSync(right!, leftBytes);
@@ -365,7 +376,7 @@ test("serializes equal revisions and preserves the snapshot held by a suspended 
     save(credentials, first.revision, [replace("password", "new"), keep("passphrase")], "host", "other.invalid"),
     save(secondHandle, first.revision, [clear("password"), keep("passphrase")]),
   ]);
-  const held = files(path.join(base, "private"), ".bin");
+  const held = files(materials(base), ".bin");
   release();
   expect(held).toHaveLength(2);
   expect(results.map(({ status }) => status)).toEqual(["fulfilled", "rejected"]);
@@ -373,7 +384,7 @@ test("serializes equal revisions and preserves the snapshot held by a suspended 
   expect(await read).toBe(true);
   expect(await auth(credentials, "new")).toBe(true);
   expect((await credentials.list())[0]?.definition.host).toBe("other.invalid");
-  expect(files(path.join(base, "private"), ".bin")).toHaveLength(1);
+  expect(files(materials(base), ".bin")).toHaveLength(1);
 });
 
 test("keeps the committed revision on cancellation, read-only access, and write failure", async () => {
@@ -412,7 +423,7 @@ test("keeps the committed revision on cancellation, read-only access, and write 
   ).rejects.toMatchObject({ code: "cancelled" });
   expect(readFileSync(config)).toEqual(before);
   expect(await auth(credentials, "old")).toBe(true);
-  expect(files(path.join(base, "private"), ".bin")).toHaveLength(1);
+  expect(files(materials(base), ".bin")).toHaveLength(1);
   await expect(save(credentials, first.revision, [replace("password", ""), keep("passphrase")])).rejects.toMatchObject({
     code: "invalid-input",
   });
@@ -459,13 +470,13 @@ test("rejects read-only subprocess use before opening local materials while the 
   expect(message).toEqual({ code: "READ_ONLY_VAULT", reads: 0, invoked: false });
   expect(await exited).toEqual([0, null]);
   expect(cleared.authState).toEqual({ password: "unconfigured", passphrase: "unconfigured" });
-  expect(files(path.join(base, "private"), ".bin")).toHaveLength(0);
+  expect(files(materials(base), ".bin")).toHaveLength(0);
   expect(backend.keys()).toHaveLength(0);
 }, 15_000);
 
 test("distinguishes lock, denial, absence and corrupt material without replacing an old key", async () => {
   const { base, credentials, backend } = await setup();
-  const privateRoot = path.join(base, "private");
+  const privateRoot = materials(base);
   const initial = await save(credentials, null, [replace("password", "old"), keep("passphrase")]);
   await save(credentials, null, [replace("password", "neighbor"), keep("passphrase")], "neighbor");
   const before = files(privateRoot, ".bin").map((file) => [file, readFileSync(file)] as const);
@@ -522,7 +533,7 @@ test.each([
       timeout: 10_000,
     });
     expect(child.status, child.stderr).toBe(exit);
-    const privateRoot = path.join(base, "private");
+    const privateRoot = materials(base);
     expect(files(privateRoot, ".bin")).toHaveLength(before);
     expect(backend.keys()).toHaveLength(1);
     const restarted = owner(await open(), base);
@@ -545,7 +556,7 @@ test.each([
 test("defers collection when the committed reference set is uncertain", async () => {
   const { base, vault, credentials, backend } = await setup();
   const first = await save(credentials, null, [replace("password", "old"), keep("passphrase")]);
-  const localRoot = path.join(base, "private");
+  const localRoot = materials(base);
   const snapshot = files(localRoot, ".json").find((file) => path.basename(file) === `${first.revision}.json`)!;
   const original = readFileSync(snapshot);
   rmSync(snapshot);

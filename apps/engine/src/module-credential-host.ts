@@ -1,67 +1,53 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LocalProtectionError, type CredentialOwner, type LocalCredentialProtection } from "@huhu/kernel";
 import type { Vault } from "@huhu/vault";
 
-type Keyring = typeof import("@napi-rs/keyring");
-const require = createRequire(import.meta.url);
-const namespace = "HUHU.Workbench.ModuleCredentials.v1";
+/** Keys travel with a full Vault copy. Only the writer may access them. */
+class VaultCredentialProtection implements LocalCredentialProtection {
+  constructor(private readonly vault: Vault) {}
 
-class SystemCredentialProtection implements LocalCredentialProtection {
-  private keyring: Keyring | undefined;
-
-  private entry(keyId: string) {
-    this.keyring ??= require("@napi-rs/keyring") as Keyring;
-    // Linux must keep data keys across restarts. Disable keyring's in-memory keyutils fallback.
-    return new this.keyring.Entry(namespace, keyId, { linux: { store: "secret-service" } });
+  private entry(keyId: string, create = false) {
+    this.vault.assertWritable();
+    const folder = ".huhu/module-credential-keys";
+    const directory = this.vault.files.abs(folder);
+    const parent = lstatSync(path.dirname(directory));
+    const current = lstatSync(directory, { throwIfNoEntry: false });
+    if (!parent.isDirectory() || (current && !current.isDirectory())) throw new LocalProtectionError("unavailable");
+    if (!current && create) mkdirSync(directory, { mode: 0o700 });
+    const name = createHash("sha256").update(keyId).digest("hex") + ".key";
+    const file = this.vault.files.abs(folder + "/" + name);
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.size !== 32)) throw new LocalProtectionError("unavailable");
+    return { file, exists: !!stat };
   }
 
   async read(keyId: string): Promise<Buffer | null> {
-    try {
-      const secret = this.entry(keyId).getSecret();
-      if (secret === null) return null;
-      try {
-        return Buffer.from(secret);
-      } finally {
-        secret.fill(0);
-      }
-    } catch {
-      throw new LocalProtectionError("unavailable");
-    }
+    const { file, exists } = this.entry(keyId);
+    return exists ? readFileSync(file) : null;
   }
 
   async create(keyId: string, key: Buffer): Promise<void> {
-    try {
-      const entry = this.entry(keyId);
-      const existing = entry.getSecret();
-      if (existing !== null) {
-        existing.fill(0);
-        throw new LocalProtectionError("unavailable");
-      }
-      entry.setSecret(key);
-    } catch {
-      throw new LocalProtectionError("unavailable");
-    }
+    if (key.length !== 32) throw new LocalProtectionError("unavailable");
+    const { file, exists } = this.entry(keyId, true);
+    if (exists) throw new LocalProtectionError("unavailable");
+    writeFileSync(file, key, { flag: "wx", mode: 0o600, flush: true });
   }
 
   async remove(keyId: string): Promise<void> {
-    try {
-      this.entry(keyId).deleteCredential();
-    } catch {
-      throw new LocalProtectionError("unavailable");
-    }
+    const { file, exists } = this.entry(keyId);
+    if (exists) unlinkSync(file);
   }
 }
 
 export type ModuleCredentialHost = Pick<CredentialOwner<unknown>, "localRoot" | "localVaultInstanceId" | "protection">;
 
-/** App-private host configuration, available only to the Engine's trusted module assembly. */
+/** Keep device state (approvals, proxies and job receipts) separate from portable keys. */
 export function createModuleCredentialHost(
   vault: Vault,
   userData: string,
-  protection: LocalCredentialProtection = new SystemCredentialProtection(),
+  protection: LocalCredentialProtection = new VaultCredentialProtection(vault),
 ): ModuleCredentialHost | undefined {
   try {
     if (!path.isAbsolute(userData)) return undefined;
