@@ -23,7 +23,7 @@ import { type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
-import { PlanDirectoryList, usePlanCards } from "./PlanDirectoryList.js";
+import { PlanDirectoryList, planOpener, usePlanCards, usePlanFocus } from "./PlanDirectoryList.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 
@@ -80,7 +80,6 @@ export function PlanDirectory({
   const [order, setOrder] = useState(navigation.get(engine)?.order ?? "default");
   const panel = useRef<HTMLElement>(null);
   const cards = usePlanCards(panel);
-  const invoker = useRef<HTMLElement | null>(null);
   const [record, setRecord] = useState<{ planId: string; id: string } | null>(null);
   const recordBack = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
@@ -108,7 +107,7 @@ export function PlanDirectory({
   const count = [filter.managementKind, filter.actionId, filter.sourcePlugin, filter.state].filter(Boolean).length;
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
-  const fallback = useRef<HTMLInputElement>(null);
+  const { invoker, fallback, returnFocusRef, closed } = usePlanFocus(panel, engine, shownId, active && hostActive);
   const vault = useCapability<{ readOnly: boolean; name: string }>("vault.info", { view: "metadata" });
   const plugins = useCapability<PluginStatus[]>("plugins.list", {}, { enabled: active });
   function sourceTitle(plugin: string) {
@@ -160,12 +159,10 @@ export function PlanDirectory({
     panel.current.scrollTop = saved.scroll;
     const table = panel.current.querySelector<HTMLElement>(".hu-data-table-scroll");
     if (table) table.scrollTop = saved.tableScroll;
-    const row = [...panel.current.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
-      (element) => element.dataset.planId === saved.planId,
-    );
-    invoker.current = row?.querySelector<HTMLElement>('[data-testid="rule-row"]') ?? row ?? fallback.current;
-    if (!id) invoker.current?.focus({ preventScroll: true });
-  }, [active, engine, list.isPending, id]);
+    const control = planOpener(panel.current, saved.planId);
+    invoker.current = { engine, planId: saved.planId, control };
+    if (!id) (control ?? fallback.current)?.focus({ preventScroll: true });
+  }, [active, engine, list.isPending, id, invoker, fallback]);
   function select(value: string | null) {
     setRecord(null);
     setSourceError("");
@@ -175,11 +172,12 @@ export function PlanDirectory({
   useEffect(() => {
     if (!active || !requestedPlan) return;
     if (requestedPlan.id) {
+      invoker.current = null;
       setId(requestedPlan.id);
       writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
     } else setCreating("open");
     onPlanRequestHandled?.();
-  }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId]);
+  }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId, invoker]);
 
   const [search, setSearch] = useState(filter.query);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -213,14 +211,15 @@ export function PlanDirectory({
     if (query !== filter.query) timer.current = setTimeout(() => void change({ query }), 250);
   }
 
-  const selectPlan = async (value: string) => {
+  const selectPlan = async (value: string, trigger?: HTMLButtonElement) => {
+    const focused = trigger ?? panel.current?.ownerDocument.activeElement;
+    const control = focused instanceof HTMLElement && panel.current?.contains(focused) ? focused : null;
     if (beforeLeave && !(await beforeLeave())) return false;
-    if (document.activeElement instanceof HTMLElement && panel.current?.contains(document.activeElement))
-      invoker.current = document.activeElement;
+    invoker.current = { engine, planId: value, control };
     select(value);
     return true;
   };
-  const openRow = (row: Row) => void selectPlan(row.planId);
+  const openRow = (row: Row, trigger?: HTMLButtonElement) => void selectPlan(row.planId, trigger);
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
   };
@@ -393,7 +392,7 @@ export function PlanDirectory({
           variant="panel"
           side="right"
           panelWidth={420}
-          returnFocusRef={invoker}
+          returnFocusRef={returnFocusRef}
           testId="plan-pane"
           title={showingRecord ? "触发记录详情" : "计划详情"}
           closeLabel="关闭详情"
@@ -407,9 +406,7 @@ export function PlanDirectory({
             select(null);
             onPlanClosed?.();
           }}
-          onClosed={() => {
-            if (active && document.activeElement === document.body) fallback.current?.focus({ preventScroll: true });
-          }}
+          onClosed={closed}
         >
           {showingRecord && (
             <section className="automations-plan-inspector">
