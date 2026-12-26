@@ -44,7 +44,8 @@ export class OperationReceipts {
         if (!line.trim()) continue;
         const item = Entry.parse(JSON.parse(line));
         const old = this.byKey.get(item.key);
-        if (!old ? item.phase !== "accepted" : !this.transition(old, item))
+        // Both indexes must refer to the same prior entry, or both be new.
+        if (this.byId.get(item.operationId) !== old || (!old ? item.phase !== "accepted" : !this.transition(old, item)))
           throw new Error("Invalid operation transition");
         this.set(item);
       }

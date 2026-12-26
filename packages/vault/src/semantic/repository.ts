@@ -125,8 +125,7 @@ export class SemanticRepository {
     const previous = this.models.get(kind);
     // 没有监听器的独立仓储必须逐文件核对。写入决策也不依赖监听事件的到达时机。
     const revision = this.checking ? undefined : this.operations.settledRevision;
-    const strict = verify || revision === undefined;
-    if (strict && previous) previous.dirty = true;
+    if (previous && (verify || revision === undefined)) previous.dirty = true;
     const dir = this.resolveDirectory(kind);
     if (
       this.watched &&
@@ -148,10 +147,8 @@ export class SemanticRepository {
         if ((kind === "memory") !== memory || (parts.length === 2 && parts[1] === "MEMORY.md")) continue;
       }
       const file = this.files.read(rel);
-      if (!file) {
-        if (strict) throw errors.versionConflict("");
-        continue;
-      }
+      // 枚举后丢失的文件可能声明相同 ID。不能把缺项的扫描发布为完整监听代。
+      if (!file) throw errors.versionConflict("");
       const old = previous?.documents.get(rel);
       const entry = old?.version === file.version ? old : { version: file.version, value: this.parse(kind, rel, file) };
       documents.set(rel, entry);
