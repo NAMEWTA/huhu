@@ -1,6 +1,7 @@
-import { lstatSync, realpathSync } from "node:fs";
+import { closeSync, fstatSync, linkSync, lstatSync, openSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { errors, HuhuError } from "@huhu/contracts";
+import { publishByMove, renameNoReplace } from "./rename.js";
 import { filesystemIdentity } from "./identity.js";
 
 // Preserve the spelling of the published name when the caller used a case alias.
@@ -48,4 +49,52 @@ export function matchesStage(stage: Stage, target?: string): boolean {
   if (info.nlink === 1n) return true;
   const other = target && lstatSync(target, { bigint: true, throwIfNoEntry: false });
   return info.nlink === 2n && !!other && publicationIdentity(other) === stage.identity;
+}
+
+function linkUnsupported(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === "EPERM" || code === "EXDEV" || code === "ENOTSUP" || code === "EOPNOTSUPP";
+}
+
+/** NTFS may give the incoming file a recently removed name's birth time.
+ * Keep a handle on the identified stage through the move and journal the
+ * identity from that same handle. Never trust a new occupant by path. */
+export function publishCreatedFile(
+  evidence: Stage,
+  target: string,
+  rel: string,
+  exclusiveCreateMove: boolean | undefined,
+  validate: () => void,
+  check: () => void,
+  identify?: (identity: string) => void,
+) {
+  const stage = evidence.path;
+  const fd = process.platform === "win32" && identify ? openSync(stage, "r") : undefined;
+  try {
+    if (fd !== undefined) {
+      if (publicationIdentity(fstatSync(fd, { bigint: true })) !== evidence.identity) throw errors.versionConflict(rel);
+      check();
+    }
+    if (exclusiveCreateMove) renameNoReplace(stage, target, rel);
+    else if (!publishByMove(stage, target, rel)) {
+      validate();
+      try {
+        linkSync(stage, target);
+      } catch (error) {
+        check();
+        if (!linkUnsupported(error)) throw error;
+        validate();
+        renameNoReplace(stage, target, rel);
+      }
+    }
+    if (fd !== undefined) {
+      check();
+      const published = publicationIdentity(fstatSync(fd, { bigint: true }));
+      if (!published || publicationIdentity(lstatSync(target, { bigint: true })) !== published)
+        throw errors.versionConflict(rel);
+      if (published !== evidence.identity) identify?.(published);
+    }
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
 }
