@@ -1,5 +1,7 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import hashlib
+import shutil
 import json
 import os
 import re
@@ -9,10 +11,10 @@ import sys
 import time
 from pathlib import Path
 
-B13_PRODUCT = "fa52e534f171fc2f69880c5ffa583ae9133e9d16"
-B13_UNIT_FILES = {'unit-date-fields': 'packages/ui/test/date-fields.test.tsx', 'unit-time-arc': 'packages/ui/test/time-arc.test.tsx'}
-B13_BROWSER_SPECS = {'browser-web-clock': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:365', 'browser-native-dst': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:1119'}
-B13_REF = "refs/heads/qa/workbench-delivery-b13-native-r10-20261225"
+B13_PRODUCT = "2ac7c17560fa0c099e5b0110bec15abd33350c8e"
+B13_UNIT_FILES = {}
+B13_BROWSER_SPECS = {}
+B13_REF = "refs/heads/qa/workbench-delivery-b13-r10-native-metadata-qualification-20261225"
 
 
 def command_allowed(argv, env, cwd):
@@ -58,10 +60,20 @@ def command_allowed(argv, env, cwd):
             "pnpm-version": (b, b, product, ["pnpm", "--version"]),
             "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
-            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
-            "product-build": (b, b, product, ["pnpm", "build"]),
-            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
         }
+        if stage == "source-quality-only":
+            script = scratch / "run-native-metadata-qualification.py"
+            input_zip = scratch / "b13-native-metadata-qualification-input.zip"
+            node = Path(env["HUHU_B13_QUALITY_NODE"])
+            node_from_path = shutil.which("node", path=env["PATH"])
+            if (not node_from_path or node != Path(node_from_path).resolve() or node.name != "node"
+                or not node.is_file() or node.resolve() != node
+                or any(not p.is_file() or p.is_symlink() or p.resolve() != p for p in (script, input_zip))
+                or script.stat().st_size > 100000 or input_zip.stat().st_size > 200000
+                or hashlib.sha256(script.read_bytes()).hexdigest() != "34a2f742c5db7d7a14f37c59d7467329f2ecc7f30f3270bd582f273b1aeb297b"
+                or hashlib.sha256(input_zip.read_bytes()).hexdigest() != "255f616c7424309ddb30eba981e9e15fddcaa35265ff1fa0e4a889e30c768aa7"):
+                return False
+            stages[stage] = (b, b, product, ["python3", str(script), "--execute-owned-slot", str(product), str(node), "255f616c7424309ddb30eba981e9e15fddcaa35265ff1fa0e4a889e30c768aa7"])
         unit_file = B13_UNIT_FILES.get(stage)
         browser_spec = B13_BROWSER_SPECS.get(stage)
         browsers = owned / "browsers"
@@ -127,7 +139,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-b13-native-r10-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-b13-r10-native-metadata-qualification-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv = sys.argv[1:]

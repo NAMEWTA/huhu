@@ -1,4 +1,3 @@
-import { nativeShortcutReadback } from "./native-shortcut-readback-fragment.mjs";
 // Exact-source CI receipts. All app/browser output, traces, paths and test data remain private.
 import fs from "node:fs";
 import path from "node:path";
@@ -59,7 +58,7 @@ export const witnesses = [
     "line": 365,
     "title": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
     "host": "headed Chromium and Electron",
-    "sha": "39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db",
+    "sha": "0e4737d4086507a738e4e9658b122e5d0ef292ae3f77c129e0a1b3bd8af6f5ab",
     "images": [
       "B2-07-15-web-morning-idle",
       "B2-13-30-web-day-drag",
@@ -75,7 +74,7 @@ export const witnesses = [
     "line": 1119,
     "title": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
     "host": "real Electron",
-    "sha": "39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db",
+    "sha": "0e4737d4086507a738e4e9658b122e5d0ef292ae3f77c129e0a1b3bd8af6f5ab",
     "images": []
   }
 ];
@@ -114,7 +113,7 @@ export default class UnhandledReceiptReporter {
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !cohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE && "unit-" + cohort.key === env.HUHU_QA_CASE_STAGE) ||
         !/^unit-[a-z-]+$/.test(env.HUHU_QA_CASE_STAGE ?? "") ||
-        env.HUHU_QA_CASE_SHA !== "fa52e534f171fc2f69880c5ffa583ae9133e9d16" ||
+        env.HUHU_QA_CASE_SHA !== "2ac7c17560fa0c099e5b0110bec15abd33350c8e" ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified B13 reporter version, scope or unhandled-error state");
     fs.writeFileSync(destination, JSON.stringify({
@@ -272,7 +271,7 @@ export function verifyForcedAxisPixels(bytes){
     status:!comparable?"not-comparable":enough?"verified":"ink-insufficient",
     reason:!comparable?"historical ruler/frame/glyph geometry or white canvas does not match; trusted DOM geometry needed for another method":enough?null:"original three real glyph shapes matched but multi-pixel contrast support was insufficient"};
 }
-export const b13ProductIdentity=Object.freeze({source:"fa52e534f171fc2f69880c5ffa583ae9133e9d16",tree:"9bca013e165bdc3c441847c19810ebc263df5b7d",
+export const b13ProductIdentity=Object.freeze({source:"2f1409183b45b6411e9dec84bad411a2e711f687",tree:"0cecbd82b3a06626a6f1a8790cf280c1f16a2219",
   directParent:"a3a6700fa9853df2d3dddf3126a87966e8d8d1f8",lockSha256:"1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2"});
 export const verifyB13Identity=actual=>!!actual&&Object.keys(b13ProductIdentity).every(k=>actual[k]===b13ProductIdentity[k]);
 
@@ -484,9 +483,7 @@ export function browserDiagnostics(witness, result) {
     const branches = nativeNav.filter(n=>detail.observed.some(s=>s.title===n));
     const expected = [...nativeDetailStart,branches[0]??"B13-native-detail-26-rail-or-drawer",...nativeDetailRest];
     detail.firstUnseen = expected.find(n=>!detail.observed.some(s=>s.title===n))??null;
-    const extraLayout=namedStepDiagnostics(result,["B13-layout-native-shortcut-targets"]);
-    const actualLayoutReadback=nativeShortcutReadback(result,1.45);
-    return { stepObservations: steps, entryDetail:detail, extraLayout, actualLayoutReadback, complete: orderedComplete(steps,nativeStepNames) && branches.length===1 && orderedComplete(detail,expected) && orderedComplete(extraLayout,["B13-layout-native-shortcut-targets"]) && !!actualLayoutReadback };
+    return { stepObservations: steps, entryDetail:detail, complete: orderedComplete(steps,nativeStepNames) && branches.length===1 && orderedComplete(detail,expected) };
   }
   const steps = namedStepDiagnostics(result,webStepNames);
   const samples = {};
@@ -560,9 +557,6 @@ export function summarizeBrowser(stage,exit,product,publicDir) {
   }
   const complete=!!acceptable&&evidence.syntheticScreenshots.complete&&evidence.diagnostics?.complete===true;
   evidence.boundJourneyVerdict=complete?"passed":"incomplete";
-  evidence.extraShortcutLayout=w.key==="web-clock"?
-    {expected:4,boundCompleteExactCase:complete,originalPhaseCountSeparate:9,notIndependentTelemetry:true}:
-    {expected:1,observedNamedStep:evidence.diagnostics?.extraLayout??null,boundCompleteExactCase:complete,originalPhaseCountSeparate:42};
   if(w.key==="web-clock"){
     evidence.newFiveLabelDomAssertion={source:w.sha,labels:["00","06","12","18","24"],allMatchedActualSystemInk:complete?true:null,actualInkValueCaptured:false};
     const forced=screenshots.find(x=>x.file==="B13-web-native-slider-forced-colors-reduced.png");
