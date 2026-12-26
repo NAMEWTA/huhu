@@ -13,6 +13,7 @@ import {
   type ListedDirState,
 } from "../src/ui/explorer/filesDeps.js";
 import { displayHidden, showAllDisplayEntries, type DisplayHidden } from "../src/ui/explorer/displayRules.js";
+import { checkedTreePaths } from "../src/ui/explorer/tree-path-actions.js";
 import { compileDisplayIgnore } from "../src/shared/display-ignore.js";
 
 type Request = { dir: string; cursor?: string; limit: number; purpose: string; includeProtected: boolean };
@@ -293,4 +294,19 @@ test("B08 unique filtered rows and authorized ordinary rows do not mark complete
   expect(result.entries.map(({ path }) => path)).toEqual([actual.path]);
   expect(result.truncated).toBe(false);
   expect(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("1");
+});
+
+test("B09 选区中的同一路径跨页身份变化拒绝整批，旁项仍可单独核对", async () => {
+  const stable = file("keep.md", "docs");
+  const changed = file("swap.md", "docs");
+  const { deps, loaded } = pageEngine(({ cursor }) =>
+    cursor ? { entries: [{ ...changed, mtimeMs: 2 }] } : { entries: [stable, changed], nextCursor: "second" },
+  );
+  const options = { list: deps.inspectDirectory, current: () => true, allowed: () => true };
+  await expect(checkedTreePaths([stable.path, changed.path], options)).rejects.toThrow();
+  await expect(checkedTreePaths([stable.path], options)).resolves.toEqual([stable.path]);
+  expect(loaded.size).toBe(0);
+  const visible = await deps.list("docs");
+  expect(visible.truncated).toBe(true);
+  expect(visible.entries.map(({ path }) => path)).toEqual([stable.path, changed.path]);
 });

@@ -18,6 +18,7 @@ const CACHE_LIMIT = 6;
 // Only a number and the bytes survive the connection. The engine owns its
 // observer and cannot be retained by the six-entry handoff.
 const observed = new WeakSet<EngineClient>();
+const blocked = new WeakMap<EngineClient, "disabled" | "closing">();
 const recent = new Map<string, { scope: number; path: string; image: Blob }>();
 const identity = (engine: EngineClient, path: string, size: number, mtimeMs: number) =>
   JSON.stringify([engine.connectionGeneration, engine.vaultId, path, size, mtimeMs]);
@@ -47,6 +48,17 @@ function observe(engine: EngineClient) {
   observed.add(engine);
   const scope = engine.connectionGeneration;
   engine.onSessionObservation((event) => {
+    if (event?.type === "engine.closing") blocked.set(engine, "closing");
+    if (
+      event?.type === "plugin.stateChanged" &&
+      "id" in event.payload &&
+      event.payload.id === "notes" &&
+      "state" in event.payload &&
+      blocked.get(engine) !== "closing"
+    ) {
+      if (event.payload.state === "active") blocked.delete(engine);
+      else blocked.set(engine, "disabled");
+    }
     const paths = changedPaths(event);
     if (!paths?.length) return;
     for (const [key, item] of recent) if (item.scope === scope && affected(paths, item.path)) recent.delete(key);
@@ -55,7 +67,11 @@ function observe(engine: EngineClient) {
 
 export function useImageRevision(engine: EngineClient, path: string, directory = false) {
   const [revision, bump] = useReducer((n: number) => n + 1, 0);
-  const boundary = useMemo(() => new AbortController(), [engine, path, directory, revision]);
+  const boundary = useMemo(() => {
+    const controller = new AbortController();
+    if (blocked.has(engine)) controller.abort();
+    return controller;
+  }, [engine, path, directory, revision]);
   useLayoutEffect(() => {
     observe(engine);
     return engine.onSessionObservation((event) => {

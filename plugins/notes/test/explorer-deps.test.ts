@@ -318,3 +318,28 @@ test("受控根技能目录只接受当前树标记，未列子树显示下限�
   expect(counts(".agents")).toBe("1+");
   expect(counts(".agents/custom")).toBe("0+");
 });
+
+test("B07 删除第一条规则不把第二条的字面 BOM 误认作文件头", () => {
+  const text = "/旧目录/\n\uFEFF保留.md\n# 注释\n";
+  const updated = removeDisplayLine(text, 1);
+  const match = displayHidden(compileDisplayIgnore(updated));
+  expect(match("保留.md", "file")).toBe(false);
+  expect(match("\uFEFF保留.md", "file")).toBe(true);
+  expect(updated.endsWith("# 注释\n")).toBe(true);
+});
+
+test("B06 文件树只发布当前根技能投影中类型与标记匹配的行", async () => {
+  const { engine } = fakeEngine({
+    "vault.list": () => ({
+      entries: [
+        { name: "普通.md", path: ".agents/普通.md", kind: "file" },
+        { name: "错位", path: ".agents/错位", kind: "dir", protected: "agents", agentsAccess: "text" },
+        { name: "标记", path: ".agents/标记", kind: "file", protected: "agents", agentsAccess: "directory" },
+        { name: "链接", path: ".agents/链接", kind: "symlink", protected: "agents", agentsAccess: "text" },
+        { name: "通过.md", path: ".agents/通过.md", kind: "file", protected: "agents", agentsAccess: "text" },
+      ],
+    }),
+  });
+  const listing = await createFilesDeps(opts(engine)).list(".agents");
+  expect(listing.entries.map((row) => row.path)).toEqual([".agents/通过.md"]);
+});

@@ -11,9 +11,13 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 let emit: (event: { type: string; payload: unknown }) => void;
+let canSetRules = true;
 const rules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 vi.mock("@huhu/workbench", () => ({
   host: () => null,
+  useDiscoveredCapabilities: () => ({
+    data: ["notes.hidden.get", "vault.list", ...(canSetRules ? ["notes.hidden.set"] : [])].map((name) => ({ name })),
+  }),
   useWorkbenchTimeZone: () => ({ lastKnownZone: "UTC" }),
   useQueryClient: () => ({}),
   useEngineEvents: (handler: typeof emit) => {
@@ -53,6 +57,7 @@ beforeEach(async () => {
     entries: dir === ".agents" ? [skill] : [],
   }));
   openSkill.mockClear();
+  canSetRules = true;
   await act(() => root.render(<Harness />));
   await act(async () => {
     for (const dir of ["", "left", "right", "left/nested", ".agents"]) await tree.deps.list(dir);
@@ -218,4 +223,29 @@ test("打开技能时的授权检查不会取消正在展开的目录或取代�
   }
   expect(tree.loaded.get(".agents")?.entries).toEqual([]);
   expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+});
+
+test("B06 原菜单标签丢失后不可把受保护目标移交通用打开入口", async () => {
+  const ordinary = vi.spyOn(props, "onOpenFile");
+  try {
+    await send("vault.dirChanged", { path: ".agents" });
+    expect(tree.loaded.has(".agents")).toBe(false);
+    tree.explorer.onOpen({ kind: "file", path: skill.path, restricted: true });
+    expect(ordinary).not.toHaveBeenCalled();
+    expect(openSkill).not.toHaveBeenCalled();
+    tree.explorer.onOpen({ kind: "file", path: "普通.md" });
+    expect(ordinary).toHaveBeenCalledWith("普通.md", undefined);
+  } finally {
+    ordinary.mockRestore();
+  }
+});
+
+test("B07 规则写能力独立撤权时，旧菜单的隐藏动作不能继续发送", async () => {
+  const old = tree.explorer.onHide;
+  engine.call.mockClear();
+  canSetRules = false;
+  await act(() => root.render(<Harness />));
+  await act(async () => old("普通.md", "file"));
+  expect(engine.call).not.toHaveBeenCalled();
+  expect(tree.loaded.get(".agents")?.entries).toHaveLength(1);
 });

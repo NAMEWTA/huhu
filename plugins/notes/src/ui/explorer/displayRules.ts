@@ -23,7 +23,10 @@ export function appendDisplayLiteral(text: string, path: string, kind: DisplayEn
 export function removeDisplayLine(text: string, line: number): string {
   const rows = text.split("\n");
   if (!Number.isSafeInteger(line) || line < 1 || line > rows.length) throw new Error("规则已变化，请重新读取。");
-  rows.splice(line - 1, 1);
+  // A literal BOM on a later line would become the file marker if it moved
+  // to byte zero. Leave that one separator in place when deleting line one.
+  if (line === 1 && rows[1]?.startsWith("\uFEFF")) rows[0] = "";
+  else rows.splice(line - 1, 1);
   return rows.join("\n");
 }
 export function displayRuleLines(text: string) {

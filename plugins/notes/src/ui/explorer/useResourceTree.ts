@@ -4,6 +4,7 @@ import {
   host,
   queryKey,
   useQueryClient,
+  useDiscoveredCapabilities,
   type useEngine,
   useEngineEvents,
   useCapability,
@@ -74,7 +75,7 @@ export function useResourceTree(
   const [suspended, setSuspended] = useState(false);
   const pathLifetime = useRef<object | null>(null);
   const pathEpoch = useRef(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const alive = {};
     pathLifetime.current = alive;
     return () => {
@@ -150,8 +151,15 @@ export function useResourceTree(
   prefsRef.current = prefs;
   const readableRef = useRef(false);
   readableRef.current = !!prefs && !readFailed;
+  const grants = useDiscoveredCapabilities();
+  const mayWrite = (name: string) =>
+    readableRef.current &&
+    !location.isError &&
+    location.data?.readOnly === false &&
+    !grants.isError &&
+    grants.data?.some((c) => c.name === name) === true;
   const writeAllowedRef = useRef(false);
-  writeAllowedRef.current = readableRef.current && !location.isError && location.data?.readOnly === false;
+  writeAllowedRef.current = mayWrite("notes.hidden.set");
   const writingRules = useRef(false);
   const showRef = useRef(showHidden);
   showRef.current = showHidden;
@@ -208,6 +216,9 @@ export function useResourceTree(
   });
 
   const native = host();
+  const allowed = (entry: HostFsEntry) =>
+    (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
+    (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
   const hostPathActions = {
     copyFull: native != null,
     canCopyRestrictedPath: (path: string) => {
@@ -232,9 +243,6 @@ export function useResourceTree(
         pathLifetime.current === life &&
         pathEpoch.current === epoch &&
         engine.vaultId === vaultId;
-      const allowed = (entry: HostFsEntry) =>
-        (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
-        (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
       try {
         if (!paths.length || !current()) throw new Error("选区已失效。");
         let local: { root: string; platform: string } | undefined;
@@ -302,9 +310,6 @@ export function useResourceTree(
           pathLifetime.current === life &&
           pathEpoch.current === epoch &&
           engine.vaultId === vaultId;
-        const allowed = (entry: HostFsEntry) =>
-          (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
-          (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
         try {
           await checkedTreePaths([path], { list: deps.inspectDirectory, allowed, current });
           if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")
@@ -319,6 +324,8 @@ export function useResourceTree(
   const writeHidden = useCallback(
     async (next: string, expectedVersion: string) => {
       if (
+        owner.current !== engine ||
+        generation !== access.current ||
         !pathLifetime.current ||
         !writeAllowedRef.current ||
         writingRules.current ||
@@ -341,15 +348,17 @@ export function useResourceTree(
             { write: true },
           ),
         );
-        if (pathLifetime.current !== life) return false;
+        const active = () => pathLifetime.current === life && writeAllowedRef.current;
+        if (!active()) return false;
         const key = queryKey(engine.vaultId, "notes.hidden.get", {});
-        await qc.cancelQueries({ queryKey: key, exact: true });
-        if (pathLifetime.current !== life) return false;
-        qc.setQueryData(key, result);
+        const current = () => qc.getQueryData<DisplayRulePreferences>(key)?.version === expectedVersion;
+        if (current()) await qc.cancelQueries({ queryKey: key, exact: true });
+        if (!active()) return false;
+        if (current()) qc.setQueryData(key, result);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         return pathLifetime.current === life;
       } catch (e) {
-        if (pathLifetime.current === life) {
+        if (pathLifetime.current === life && writeAllowedRef.current) {
           feedback(e instanceof Error ? e.message : String(e), "error");
           void hiddenQ.refetch();
         }
@@ -358,7 +367,7 @@ export function useResourceTree(
         writingRules.current = false;
       }
     },
-    [engine, qc, feedback, hiddenQ],
+    [engine, generation, qc, feedback, hiddenQ],
   );
   const onHide = useCallback(
     async (path: string, kind: "file" | "folder") => {
@@ -382,12 +391,15 @@ export function useResourceTree(
       if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
       const listed = loadedRef.current.get(parent)?.entries.find((entry) => entry.path === t.path);
+      if (!t.path.startsWith(".agents/")) return cb.current.onOpenFile(t.path, t.restricted);
       if (
         !t.restricted ||
         (listed?.agentsAccess !== "text" && listed?.agentsAccess !== "metadata") ||
         !cb.current.onOpenAgentsFile
-      )
-        return cb.current.onOpenFile(t.path, t.restricted);
+      ) {
+        feedback("当前技能文件不可用，请刷新目录。", "error");
+        return;
+      }
       // Only a currently authorized ordinary skill file row opened by this real tree gets
       // the special viewer. Never infer a readable file from a path string.
       const lifetime = pathLifetime.current;
@@ -460,6 +472,7 @@ export function useResourceTree(
     generation,
     pathLifetime,
     writeAllowedRef,
+    mayWrite,
     loaded,
     cb,
     deps,

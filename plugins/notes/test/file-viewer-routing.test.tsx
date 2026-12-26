@@ -482,3 +482,35 @@ it("B10 abandons only the old unindexed metadata request when switching files wi
     next.resolve(ok({ entries: [] }));
   }
 });
+
+it("B06 restored .agents entries cannot fall through to ordinary binary reads without an access marker", async () => {
+  const path = ".agents/private.png";
+  handlers["vault.list"] = () => ok({ entries: [{ name: "private.png", path, kind: "file", size: 8, mtimeMs: 3 }] });
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(<UnindexedFileViewer path={path} ownsCommands />);
+  await waitFor(() =>
+    expect(container.querySelector('[data-testid="file-lookup-error"], [data-testid="file-card"]')).not.toBeNull(),
+  );
+  expect(reads()).toEqual([]);
+  expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeTruthy();
+  expect(calls.filter((c) => c.capability === "vault.list").map((c) => c.input)).toEqual([
+    { dir: ".agents", purpose: "workbench-files" },
+  ]);
+});
+
+it("B10 unindexed lookup stops on a repeated cursor instead of accepting a later stale page", async () => {
+  const path = "pics/repeat.png";
+  let page = 0;
+  handlers["vault.list"] = () =>
+    ++page <= 2
+      ? ok({ entries: [], nextCursor: "same" })
+      : ok({ entries: [{ name: "repeat.png", path, kind: "file", size: 8, mtimeMs: 3 }] });
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  await show(<UnindexedFileViewer path={path} ownsCommands />);
+  await waitFor(() =>
+    expect(container.querySelector('[data-testid="file-lookup-error"], [data-testid="file-card"]')).not.toBeNull(),
+  );
+  expect(page).toBe(2);
+  expect(reads()).toEqual([]);
+  expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeTruthy();
+});

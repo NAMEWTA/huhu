@@ -94,3 +94,46 @@ test("验证按行报告，当前版本成功保存才确认；预览只统计�
   expect(screen.getByTestId("notes-display-rules-status").textContent).toBe("已保存");
   expect(input.value).toBe("*.tmp");
 });
+
+test("旧保存成功不能盖过后来读取的规则版本，保留冲突草稿供明确取舍", async () => {
+  const pending = Promise.withResolvers<DisplayRulePreferences>();
+  const props = {
+    canWrite: true,
+    readError: false,
+    samples: fixture,
+    previewUnavailable: false,
+    onSave: () => pending.promise,
+    onReload: vi.fn(),
+  };
+  const { rerender } = render(<DisplayIgnoreEditor latest={snapshot("", "one")} {...props} />);
+  const input = screen.getByTestId("notes-display-rules-text") as HTMLTextAreaElement;
+  fireEvent.change(input, { target: { value: "*.tmp" } });
+  fireEvent.click(screen.getByTestId("notes-display-rules-save"));
+  const newer = snapshot("/另一条/", "three");
+  rerender(<DisplayIgnoreEditor latest={newer} {...props} />);
+  await act(async () => pending.resolve(snapshot("*.tmp", "two")));
+  expect(input.value).toBe("*.tmp");
+  expect(screen.getByTestId("notes-display-rules-conflict")).toBeTruthy();
+  fireEvent.click(screen.getByTestId("notes-display-rules-cancel"));
+  expect(input.value).toBe(newer.displayIgnore);
+});
+test("卸载后原请求失败不能再使用旧规则读取入口", async () => {
+  const pending = Promise.withResolvers<DisplayRulePreferences>();
+  const retry = vi.fn();
+  const { unmount } = render(
+    <DisplayIgnoreEditor
+      latest={snapshot("", "one")}
+      canWrite
+      readError={false}
+      samples={fixture}
+      previewUnavailable={false}
+      onSave={() => pending.promise}
+      onReload={retry}
+    />,
+  );
+  fireEvent.change(screen.getByTestId("notes-display-rules-text"), { target: { value: "*.tmp" } });
+  fireEvent.click(screen.getByTestId("notes-display-rules-save"));
+  unmount();
+  await act(async () => pending.reject(new Error("旧请求失败")));
+  expect(retry).not.toHaveBeenCalled();
+});

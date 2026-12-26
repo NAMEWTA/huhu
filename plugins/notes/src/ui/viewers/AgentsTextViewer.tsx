@@ -2,7 +2,7 @@ import type { WorkbenchAgentsText, WorkbenchAgentsPreview } from "@huhu/contract
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button } from "@huhu/ui";
 import { useEngine, useEngineEvents, useEngineEventStreamState, useWorkbenchTimeZone } from "@huhu/workbench";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { documentSessions } from "../documents/useDocumentSession.js";
 import { humanSize } from "./dispatch.js";
 
@@ -71,18 +71,33 @@ export function AgentsTextViewer({ path }: { path: string }) {
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<{ engine: typeof engine; path: string } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const reader = useRef<AbortController | null>(null);
+  const [stop, setStop] = useState<{ engine: typeof engine; permanent: boolean } | null>(null);
+  const blocked = stop?.engine === engine;
   useEngineEvents((event) => {
-    if (
-      event.type === "knowledge.policyChanged" ||
-      event.type === "plugin.stateChanged" ||
-      event.type === "engine.closing" ||
-      (event.type === "vault.fileChanged" && "path" in event.payload && event.payload.path === path)
+    const payload = event.payload;
+    if (event.type === "engine.closing") setStop({ engine, permanent: true });
+    else if (event.type === "plugin.stateChanged") {
+      if (!("id" in payload) || payload.id !== "notes" || !("state" in payload)) return;
+      const enabled = payload.state === "active";
+      setStop((previous) =>
+        previous?.engine === engine && previous.permanent ? previous : enabled ? null : { engine, permanent: false },
+      );
+    } else if (
+      event.type !== "knowledge.policyChanged" &&
+      !(event.type === "entity.changed" && "kind" in payload && payload.kind === "tool-access") &&
+      !(event.type === "vault.fileChanged" && "path" in payload && payload.path === path)
     )
-      setAttempt((value) => value + 1);
+      return;
+    // A fulfilled inspection can resume before React commits this event.
+    reader.current?.abort();
+    setResult(null);
+    setAttempt((value) => value + 1);
   });
-  useEffect(() => {
-    if (stream === "reconnecting") return;
+  useLayoutEffect(() => {
+    if (blocked || stream === "reconnecting") return;
     const controller = new AbortController();
+    reader.current = controller;
     const identity = { engine, path, attempt, streamRevision };
     const read = async (): Promise<Preview> => {
       const inspected = await engine.call<WorkbenchAgentsPreview>(
@@ -108,9 +123,13 @@ export function AgentsTextViewer({ path }: { path: string }) {
       .catch(() => {
         if (!controller.signal.aborted) setResult({ ...identity, kind: "error" });
       });
-    return () => controller.abort();
-  }, [engine, path, attempt, stream, streamRevision]);
+    return () => {
+      controller.abort();
+      reader.current = null;
+    };
+  }, [engine, path, attempt, stream, streamRevision, blocked]);
   const current =
+    !blocked &&
     stream !== "reconnecting" &&
     result?.engine === engine &&
     result.path === path &&
@@ -136,7 +155,11 @@ export function AgentsTextViewer({ path }: { path: string }) {
     <section className="notes-document-area" data-testid="agents-text-view">
       <header data-control-toolbar>
         <h3>{path.split("/").at(-1)}</h3>
-        <Button variant="ghost" onClick={() => setAttempt((value) => value + 1)}>
+        <Button
+          disabled={blocked || stream === "reconnecting"}
+          variant="ghost"
+          onClick={() => setAttempt((value) => value + 1)}
+        >
           刷新内容
         </Button>
       </header>
@@ -159,6 +182,8 @@ export function AgentsTextViewer({ path }: { path: string }) {
         <RasterPreview key={`${path}:${attempt}:${streamRevision}`} image={preview} />
       ) : preview?.kind === "metadata" ? (
         <MetadataPreview file={preview} />
+      ) : blocked ? (
+        <p role="status">当前技能文件不可访问。</p>
       ) : current?.kind === "error" ? (
         <p role="alert">当前技能文件不可访问或不支持读取。</p>
       ) : (
