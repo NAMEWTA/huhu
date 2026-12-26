@@ -1,8 +1,8 @@
 import { type PlanListPageSchema } from "@huhu/contracts";
 import { Badge, Card, Button, controlMotion } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
-import { useWorkbenchTimeZone } from "@huhu/workbench";
-import { type RefObject, type ReactNode, useLayoutEffect, useState } from "react";
+import { type useEngine, useWorkbenchTimeZone } from "@huhu/workbench";
+import { type RefObject, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { isConsolidation } from "./KnowledgeReceipt.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { occurrenceStateLabel } from "./OccurrenceDetail.js";
@@ -30,6 +30,47 @@ export function usePlanCards(panel: RefObject<HTMLElement | null>) {
   return cards;
 }
 
+export function planOpener(panel: HTMLElement | null, planId: string) {
+  if (!panel) return null;
+  const row = [...panel.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
+    (element) => element.dataset.planId === planId,
+  );
+  return row?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]') ?? null;
+}
+
+export function usePlanFocus(
+  panel: RefObject<HTMLElement | null>,
+  engine: ReturnType<typeof useEngine>,
+  shownId: string | null,
+  active: boolean,
+) {
+  const invoker = useRef<{ engine: typeof engine; planId: string; control: HTMLElement | null } | null>(null);
+  const fallback = useRef<HTMLInputElement>(null);
+  // Resolve at native close. The list can replace a card with a table row during the exit animation.
+  const returnFocusRef = {
+    get current() {
+      const origin = invoker.current;
+      if (!active || !origin || origin.engine !== engine || origin.planId !== shownId) return null;
+      const { control, planId } = origin;
+      if (
+        control &&
+        panel.current?.contains(control) &&
+        control.closest<HTMLElement>("[data-plan-id]")?.dataset.planId === planId &&
+        !control.matches(":disabled")
+      )
+        return control;
+      return planOpener(panel.current, planId) ?? fallback.current;
+    },
+  };
+  function closed() {
+    if (!active) return;
+    invoker.current = null;
+    const doc = panel.current?.ownerDocument;
+    if (doc && doc.activeElement === doc.body) fallback.current?.focus({ preventScroll: true });
+  }
+  return { invoker, fallback, returnFocusRef, closed };
+}
+
 export function PlanDirectoryList({
   cards,
   rows,
@@ -49,7 +90,7 @@ export function PlanDirectoryList({
   cards: boolean;
   rows: Row[];
   selectedKey: string | null;
-  onActivate: (plan: Row) => void;
+  onActivate: (plan: Row, trigger?: HTMLButtonElement) => void;
   loading: boolean;
   empty: ReactNode;
   selection?: { keys: ReadonlySet<string>; onChange(keys: ReadonlySet<string>): void };
@@ -91,7 +132,7 @@ export function PlanDirectoryList({
         data-testid="rule-row"
         aria-haspopup="dialog"
         aria-label={"打开计划 " + title}
-        onClick={() => onActivate(p)}
+        onClick={(event) => onActivate(p, event.currentTarget)}
       >
         <span>{cards ? "打开计划" : title}</span>
       </Button>
