@@ -78,6 +78,8 @@ export interface BootOptions {
   /** 当前桌面宿主的邮箱授权配置与可信浏览器入口。 */
   mailOAuth?: mail.MailOAuthRuntime;
   moveToSystemTrash?: SystemTrashPort;
+  /** Desktop-owned sibling entry. Never derive a code path from a Vault. */
+  initialIndexReader?: URL;
   lifecycle?: { mode: EngineMode; requestStop(): void };
 }
 

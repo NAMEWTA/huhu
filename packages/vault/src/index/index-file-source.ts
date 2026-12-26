@@ -18,7 +18,7 @@ import { folderNoteDir } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
 import { SnapshotIncomplete, takeSnapshot } from "../watch/snapshot.js";
 import { RootChanged, type ReadOnlyRoot } from "../identity.js";
-import type { SearchIndex, SearchSource } from "./search.js";
+import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
 
@@ -189,6 +189,21 @@ export class IndexSourceReader {
       if (!names.has(name)) return dir;
     }
     return undefined;
+  }
+
+  /** Observe a single private candidate without handing a caller the live writer. */
+  observe(rel: string, stat: BigIntStats, suppressed: ReadonlySet<string>) {
+    const notes = new Map<string, NoteMeta>();
+    const capture: { row?: { doc: SearchDoc; source: SearchSource } } = {};
+    const writer: Pick<SearchIndex, "upsert" | "withdraw"> = {
+      upsert(doc, source) {
+        if (source) capture.row = { doc, source };
+      },
+      withdraw() {},
+    };
+    if (!this.indexFile(rel, notes, writer, stat, suppressed) || !capture.row) return;
+    const note = notes.get(rel);
+    return { ...capture.row, ...(note && { note }) };
   }
 
   indexFile(

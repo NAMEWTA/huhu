@@ -33,7 +33,12 @@ export default defineConfig({
       },
       outDir: "out/main",
       rollupOptions: {
-        input: { index: "src/main/index.ts", engine: "../engine/src/main.ts", serve: "../engine/src/serve.ts" },
+        input: {
+          index: "src/main/index.ts",
+          engine: "../engine/src/main.ts",
+          serve: "../engine/src/serve.ts",
+          "index-reader": "../../packages/vault/src/index/initial-index-worker.ts",
+        },
         // 原生模块和协议库由桌面运行时加载，工作区源码编入各自入口。
         external: [
           "electron",

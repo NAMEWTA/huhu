@@ -132,6 +132,11 @@ async function main(): Promise<void> {
       idleExitMs: idle,
       signal: controller.signal,
       create: process.argv.includes("--create"),
+      ...(earlyPort &&
+        process.platform === "win32" &&
+        !process.argv.includes("--read-only") && {
+          initialIndexReader: new URL("index-reader.js", import.meta.url),
+        }),
       readOnly: process.argv.includes("--read-only"),
       ...(webAssetsDir && { webAssetsDir }),
       ...(desktopUserData && { desktopUserData }),
