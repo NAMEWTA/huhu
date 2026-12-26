@@ -9,7 +9,6 @@ import {
   DialogPresence,
   useCrossfadePaneActive,
   ActionMenu,
-  Badge,
   CrossfadeSwitch,
   Banner,
   Button,
@@ -20,7 +19,7 @@ import {
   SearchBox,
   Select,
 } from "@huhu/ui";
-import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
+import { DataTable } from "@huhu/ui/data-table";
 import { MasterDetailPane, type MasterDetailLayout } from "@huhu/ui/master-detail";
 import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
 import { Brain, Check, Clock3, Cpu, Database, Filter, Layers, MoreHorizontal, Plus, Search, Zap } from "lucide-react";
@@ -35,13 +34,12 @@ import {
   DETAIL_MASTER_WIDTH,
   KnowledgeFilter,
   KnowledgeTabs,
-  MemoryStateBadge,
-  MemoryTypeBadge,
   memoryStatus,
   memoryStates,
   memoryTypes as types,
 } from "./KnowledgeControls.js";
 import { KnowledgeAgent } from "./KnowledgeAgent.js";
+import { memoryColumns, reviewColumns } from "./KnowledgeMemoryColumns.js";
 import { BatchReview } from "./KnowledgeMemoryTableReview.js";
 import { MemoryDetails } from "./KnowledgeMemoryDetails.js";
 import {
@@ -49,61 +47,10 @@ import {
   type SourceList,
   type Source,
   message,
-  sourceFor,
-  describeSource,
   type ScopeFields,
   scopeFields,
 } from "./knowledge-memory-view-model.js";
 export { RememberMemory, type RememberDraft } from "./RememberMemory.js";
-
-type Hit = Result["hits"][number];
-
-const columns: DataTableColumn<Hit>[] = [
-  {
-    id: "title",
-    header: "内容",
-    cell: (row) => (
-      <span className="notes-kn-truncate" title={row.title}>
-        {row.snippet || row.title}
-      </span>
-    ),
-  },
-  { id: "type", header: "类型", width: 76, cell: (row) => <MemoryTypeBadge item={row} /> },
-  { id: "state", header: "状态", width: 88, cell: (row) => <MemoryStateBadge item={row} /> },
-];
-
-function reviewColumns(sources: ReadonlyMap<string, Source>): DataTableColumn<Hit>[] {
-  return [
-    { ...columns[0]!, header: "候选内容" },
-    columns[1]!,
-    {
-      id: "origin",
-      header: "来源",
-      width: 110,
-      cell: (row) => {
-        const description = describeSource(sourceFor(row, sources), row.sourceRefs.length ? "已引用" : "手动提案");
-        return (
-          <span className="notes-kn-truncate" title={description}>
-            {description}
-          </span>
-        );
-      },
-    },
-    {
-      id: "flag",
-      header: "标记",
-      width: 92,
-      cell: (row) =>
-        row.trust.epistemic === "disputed" || row.evidence.some(({ relation }) => relation === "contradicts") ? (
-          <Badge tone="warning">冲突</Badge>
-        ) : row.evidenceStatus === "verified" ? (
-          "—"
-        ) : (
-          <Badge>待核证据</Badge>
-        ),
-    },
-  ];
-}
 
 type MemoryPage = "list" | "review" | "search" | "sources" | "agent" | "core" | "skills";
 
@@ -621,7 +568,7 @@ export function KnowledgeMemoryPanel({
                                   <DataTable
                                     label={reviewing ? "待审核记忆" : "记忆列表"}
                                     rows={shown}
-                                    columns={reviewing ? reviewColumns(sourceMap) : columns}
+                                    columns={reviewing ? reviewColumns(sourceMap) : memoryColumns}
                                     rowKey={(row) => row.ref}
                                     selectedKey={selection ?? null}
                                     onOpen={(row) => select(row.ref)}

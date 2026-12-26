@@ -10,7 +10,6 @@ import {
   useStableRowGroups,
 } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
-import { ContentButton } from "@huhu/ui/controls";
 import {
   FoldVertical,
   UnfoldVertical,
@@ -26,9 +25,10 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ResourceTree, type ResourceTreeProps } from "./explorer/ResourceTree.js";
 import { n } from "./i18n.js";
+import { TagFilter, type TagFilterProps } from "./NoteTagFilter.js";
 
 const { component: MonthCalendar } = deferredUi("日记日历", () =>
   import("@huhu/ui/month-calendar").then(({ MonthCalendar }) => MonthCalendar),
@@ -51,15 +51,12 @@ const SECTIONS: Section[] = ["all", "favorites", "daily"];
 export type FileTreeCommand = { kind: "collapse" } | { kind: "locate"; path: string };
 type ArchiveTreeCommand = { kind: "collapse" | "expand" | "locate" };
 
-export interface ExplorerProps {
+export interface ExplorerProps extends TagFilterProps {
   section: Section;
   onSection(s: Section): void;
   notes: NoteRef[];
   indexEntries: ResourceTreeProps["indexEntries"];
   allCount: number;
-  tags: { tag: string; count: number }[];
-  tag: string | null;
-  onTag(t: string | null): void;
   query: string;
   onQuery(q: string): void;
   onFullText?(): void;
@@ -359,40 +356,6 @@ export function NoteExplorer(p: ExplorerProps) {
     </aside>
   );
 }
-
-// The full tag view remains explicit. In the file view the same exact tag
-// controls are mounted only while the anchored panel is open.
-const TagFilter = memo(function TagFilter(
-  p: Pick<ExplorerProps, "tags" | "tag" | "onTag"> & { focusCurrent?: boolean },
-) {
-  return (
-    <div className="notes-tag-cloud" role="group" aria-label="按标签筛选文件">
-      <ContentButton
-        variant="chip"
-        tone={p.tag === null ? "accent" : undefined}
-        aria-pressed={p.tag === null}
-        data-popover-focus={p.focusCurrent && p.tag === null ? "" : undefined}
-        onClick={() => p.onTag(null)}
-      >
-        {n.allTags}
-      </ContentButton>
-      {p.tags.map(({ tag, count }) => (
-        <ContentButton
-          key={tag}
-          variant="chip"
-          tone={p.tag === tag ? "accent" : undefined}
-          aria-pressed={p.tag === tag}
-          data-popover-focus={p.focusCurrent && p.tag === tag ? "" : undefined}
-          onClick={() => p.onTag(tag)}
-          title={`${tag} · ${count} 篇`}
-        >
-          <Hash size={12} aria-hidden />
-          <span>{tag}</span>
-        </ContentButton>
-      ))}
-    </div>
-  );
-});
 
 function TagPicker(p: Pick<ExplorerProps, "tags" | "tag" | "onTag" | "section" | "onSection">) {
   const trigger = useRef<HTMLButtonElement>(null);
