@@ -197,11 +197,6 @@
 .markdown a:hover {
   text-decoration: underline;
 }
-@media (max-width: 900px) {
-  .hu-breadcrumb > .hu-badge {
-    display: none;
-  }
-}
 .hu-settings-section {
   padding: 24px;
   margin-bottom: 24px;

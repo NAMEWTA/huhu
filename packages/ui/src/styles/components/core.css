@@ -139,9 +139,6 @@ pre {
   flex-direction: column;
   height: 100%;
 }
-.hu-breadcrumb .hu-badge {
-  padding: 0 5px;
-}
 .hu-badge {
   display: inline-flex;
   align-items: center;
