@@ -12,7 +12,7 @@ function children(file: string) {
   const targets: string[] = [];
   postcss.parse(read(file)).walkAtRules("import", (rule) => {
     const target = /^"(\.[^"]+)"/.exec(rule.params)?.[1];
-    if (target) targets.push(path.join(path.dirname(file), target));
+    if (target) targets.push(path.posix.join(path.posix.dirname(file), target));
   });
   return targets;
 }
@@ -139,7 +139,7 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
       ],
     ],
   ] as const) {
-    const prefix = path.dirname(entry);
+    const prefix = path.posix.dirname(entry);
     expect(read(entry).split("\n")[0]).toBe(order);
     const ast = postcss.parse(read(entry));
     const entryRules: string[] = [];
@@ -147,9 +147,9 @@ test("terminal workbench styles are owned by ordered feature sheets, not one ove
       entryRules.push(rule.selector);
     });
     expect(entryRules).toEqual([]);
-    expect(children(entry)).toEqual(expected.map(([file]) => path.join(prefix, file)));
+    expect(children(entry)).toEqual(expected.map(([file]) => path.posix.join(prefix, file)));
     for (const [file, marker] of expected) {
-      const css = read(path.join(prefix, file));
+      const css = read(path.posix.join(prefix, file));
       expect(css.split("\n")[0]).toBe(order);
       expect(css.trimEnd().split("\n").length, file).toBeLessThanOrEqual(400);
       const matching: string[] = [];
@@ -181,14 +181,14 @@ test("knowledge and bound-file styles retain ordered feature owners and responsi
       ".ssh-files",
     ],
   ] as const) {
-    const prefix = path.dirname(entry);
-    expect(children(entry)).toEqual(expected.map(([file]) => path.join(prefix, file)));
+    const prefix = path.posix.dirname(entry);
+    expect(children(entry)).toEqual(expected.map(([file]) => path.posix.join(prefix, file)));
     const owners: [string, string][] = [
       ...expected.map(([file, marker]): [string, string] => [file, marker]),
-      [path.basename(entry), remainingMarker],
+      [path.posix.basename(entry), remainingMarker],
     ];
     for (const [file, marker] of owners) {
-      const full = path.join(prefix, file);
+      const full = path.posix.join(prefix, file);
       const source = read(full);
       expect(source.split("\n")[0], full).toBe(order);
       expect(source.trimEnd().split("\n").length, full).toBeLessThanOrEqual(400);

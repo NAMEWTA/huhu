@@ -29,6 +29,19 @@ const loaded = (file: string) =>
 const a = "packages/workbench-app/src/access-skin.tsx",
   w = "packages/workbench-app/src/workspace-skin.ts";
 const originalApp = "packages/workbench-app/src/workbench.tsx";
+test("each imported style slot is exported by its owning package", () => {
+  const parts = [...loaded(a), ...loaded(w), ...loaded("packages/workbench-app/src/feature-skin.ts")];
+  for (const owner of ["ui", "workbench"] as const) {
+    const folder = "packages/" + owner + "/";
+    const manifest = JSON.parse(read(folder + "package.json"));
+    const selected = parts.filter((part) => part.owner === owner);
+    expect(selected.length).toBeGreaterThan(0);
+    for (const { file } of selected) {
+      const specifier = "./style-parts/" + path.posix.basename(file);
+      expect(manifest.exports[specifier], specifier).toBe("./" + file.slice(folder.length));
+    }
+  }
+});
 test("the authenticated workbench is not a runtime static import while checking a vault or web key", () => {
   for (const [file, pkg, hosted] of [
     ["apps/web/src/main.tsx", "@huhu/workbench-app", "@huhu/workbench-app/workbench-surface"],

@@ -4,7 +4,7 @@ import {
   builtinPluginMeta as meta,
   type BuiltinPluginMeta,
 } from "@huhu/contracts/builtin-plugin-meta";
-import type { PluginStatus } from "@huhu/contracts";
+import { useMailUnread } from "./use-mail-unread.js";
 import * as notes from "@huhu/plugin-notes/ui-meta";
 import * as tasks from "@huhu/plugin-tasks/ui-meta";
 import * as ledger from "@huhu/plugin-ledger/ui-meta";
@@ -15,15 +15,7 @@ import * as automations from "@huhu/plugin-automations/ui-meta";
 import * as ssh from "@huhu/plugin-ssh/ui-meta";
 import * as versioning from "@huhu/plugin-versioning/ui-meta";
 import * as mcp from "@huhu/plugin-mcp/ui-meta";
-import {
-  ContributionRegistry,
-  useCapability,
-  useEngineEvents,
-  useHasCapability,
-  type EngineClient,
-  type ModuleProps,
-  type createUiStore,
-} from "@huhu/workbench";
+import { ContributionRegistry, type EngineClient, type ModuleProps, type createUiStore } from "@huhu/workbench";
 import { Button, EmptyState } from "@huhu/ui";
 import { deferredUi } from "@huhu/ui/deferred";
 import { createElement, type ComponentType, type ReactNode } from "react";
@@ -299,28 +291,6 @@ export class BuiltinUiRegistry extends ContributionRegistry implements BuiltinUi
       },
     ));
   }
-}
-
-/** 与邮件账号栏共用同一个查询。未启动、未授权或任一账号的摘要未知时不推测未读数。 */
-function useMailUnread() {
-  const plugins = useCapability<PluginStatus[]>("plugins.list");
-  const permitted = useHasCapability("mail.accounts.list");
-  const enabled =
-    permitted && plugins.data?.some((plugin) => plugin.id === "mail" && plugin.runtimeState === "active") === true;
-  const accounts = useCapability<{ accounts: { mailbox?: { unread: number } | null }[] }>(
-    "mail.accounts.list",
-    { includeMailboxSummary: true },
-    { enabled },
-  );
-  useEngineEvents((event) => {
-    if (!enabled || event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    const { kind } = event.payload;
-    if (kind === "mail-message" || kind === "mail-mailbox" || kind === "mail-account" || kind === "mail-cache")
-      void accounts.refetch({ cancelRefetch: false });
-  });
-  const rows = accounts.data?.accounts;
-  if (!enabled || accounts.isError || !rows?.every((row) => row.mailbox)) return null;
-  return rows.reduce((total, row) => total + (row.mailbox?.unread ?? 0), 0);
 }
 
 export function builtinUiModules(

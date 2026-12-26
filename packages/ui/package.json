@@ -31,6 +31,8 @@
     "./style-parts/workbench-workspace-page-content.css": "./src/styles/style-parts/workbench-workspace-page-content.css",
     "./style-parts/workbench-control-interactions.css": "./src/styles/style-parts/workbench-control-interactions.css",
     "./style-parts/workbench-workspace-settings.css": "./src/styles/style-parts/workbench-workspace-settings.css",
+    "./style-parts/workbench-workspace-inputs.css": "./src/styles/style-parts/workbench-workspace-inputs.css",
+    "./style-parts/workbench-workspace-popovers.css": "./src/styles/style-parts/workbench-workspace-popovers.css",
     "./style-parts/workbench-overlays.css": "./src/styles/style-parts/workbench-overlays.css",
     "./style-parts/workbench-workspace-tabs.css": "./src/styles/style-parts/workbench-workspace-tabs.css",
     "./style-parts/workbench-feedback.css": "./src/styles/style-parts/workbench-feedback.css",
