@@ -125,8 +125,12 @@ test("U03 快捷新建逐项展开、中途关闭和记账取消", async () => {
     await page.keyboard.press("Tab");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(ledger).toHaveCount(0);
+    await page.getByRole("button", { name: "huhu workbench 首页", exact: true }).click();
+    const heading = page.getByTestId("home-module").getByRole("heading", { name: "首页工作室", exact: true });
+    await expect(heading).toBeVisible();
     await trigger.click();
-    await page.getByTestId("home-module").getByRole("heading", { level: 1 }).click();
+    await expect(ledger).toBeVisible();
+    await heading.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     for (const [id, label] of [
       ["ledger", "记一笔"],
