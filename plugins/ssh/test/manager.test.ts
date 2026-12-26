@@ -296,7 +296,7 @@ describe("连接与主机密钥", () => {
     expect(mgr.listShells()).toEqual([]);
     expect(hosts.list()).toEqual([]);
     expect(secretCalls).toEqual([]);
-    expect(mgr.auditList()).toEqual([]);
+    expect(await mgr.auditList()).toEqual([]);
     expect(() => readFileSync(path.join(root, "known_hosts"))).toThrow();
     const output: string[] = [];
     const terminal = mgr.attachShell(shell, {
@@ -578,7 +578,7 @@ describe("连接与主机密钥", () => {
     await expect(mgr.connect(h.id)).rejects.toMatchObject({ code: "SSH_AUTH_FAILED" });
     expect(srv.conns).toHaveLength(0);
     expect(auth).toEqual([]);
-    expect(JSON.stringify(mgr.auditList())).not.toContain("pw");
+    expect(JSON.stringify(await mgr.auditList())).not.toContain("pw");
   });
 
   test("认证失败 → SSH_AUTH_FAILED", async () => {
@@ -634,7 +634,7 @@ describe("Exec", () => {
     const { mgr, h } = await connected();
     const r = await mgr.exec(h.id, "sleep 30", { timeoutSec: 1 });
     expect(r).toMatchObject({ stopRequested: "timeout", state: "exited", exitCode: 130 });
-    const log = mgr.auditList(h.id);
+    const log = await mgr.auditList(h.id);
     expect(log.map((a) => a.action)).toEqual(expect.arrayContaining(["connect", "exec"]));
   });
   test("工作台 Exec 保留单行大输出的有界尾部，并独立解码跨块标准错误", async () => {
@@ -699,7 +699,7 @@ describe("Exec", () => {
       exitCode: null,
       stopRequested: null,
     });
-    expect(mgr.auditList(h.id)[0]).toMatchObject({ action: "exec", result: "unknown" });
+    expect((await mgr.auditList(h.id))[0]).toMatchObject({ action: "exec", result: "unknown" });
     received = false;
     const run = mgr.exec(h.id, "fixture-hold", { execId: "request-cancel" });
     await expect.poll(() => received).toBe(true);
@@ -774,7 +774,7 @@ describe("并发连接与审计", () => {
     mgr.decide(prompts[0]!.attemptId, 0, true);
     await p;
     await mgr.exec(h.id, "echo hunter2-PASSWORD");
-    expect(JSON.stringify(mgr.auditList())).not.toContain("hunter2");
+    expect(JSON.stringify(await mgr.auditList())).not.toContain("hunter2");
   });
 });
 
@@ -910,7 +910,7 @@ test("交互认证按当前尝试、跳点和轮次消费，多问 OTP 不写审
   expect(mgr.decideAuthentication(attemptId, 0, first.authPrompt.promptId, ["042913"])).toBe(false);
   expect(mgr.decideAuthentication(attemptId, 0, second.authPrompt.promptId, ["042913"])).toBe(true);
   await expect.poll(() => read()?.state).toBe("connected");
-  expect(JSON.stringify(mgr.auditList())).not.toMatch(/only-for-this-round|042913/);
+  expect(JSON.stringify(await mgr.auditList())).not.toMatch(/only-for-this-round|042913/);
 });
 
 function recordingFixture() {
