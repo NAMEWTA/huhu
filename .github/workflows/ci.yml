@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  joint-ordinary-r13:
-    name: "Joint ordinary Linux r13; exact affected user-entry witnesses and current quality"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-joint-ordinary-r13-20261225'
+  ordinary-four-owners:
+    name: "Four-owner Linux ordinary exact old/new; scoped quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -36,13 +36,13 @@ jobs:
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: joint-ordinary-r13-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/j0-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: ordinary-four-owners-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h4-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r13-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r13-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
