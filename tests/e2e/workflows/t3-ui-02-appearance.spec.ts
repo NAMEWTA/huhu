@@ -551,10 +551,13 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
       }
     });
   } finally {
-    await test.info().attach("a15-computed-materials", {
-      body: JSON.stringify(observations, null, 2),
-      contentType: "application/json",
-    });
-    await desktop.close();
+    try {
+      await test.info().attach("a15-computed-materials", {
+        body: JSON.stringify(observations, null, 2),
+        contentType: "application/json",
+      });
+    } finally {
+      await desktop.close();
+    }
   }
 });
