@@ -766,9 +766,33 @@ test("图片查看器：直接原生查看、同层信息和返回目录恢复�
       await drawer.locator(`[data-item-path="${name}"]`).click();
       await expect(drawer).toBeHidden();
     };
+    // Observe bytes at the native URL boundary. The actual image still loads through the host CSP.
+    const nativeImages = await page.evaluateHandle(() => {
+      const images = new Map<string, Blob>();
+      const create = URL.createObjectURL;
+      const revoke = URL.revokeObjectURL;
+      URL.createObjectURL = (value) => {
+        const url = create.call(URL, value);
+        if (value instanceof Blob && value.type === "image/png") images.set(url, value);
+        return url;
+      };
+      URL.revokeObjectURL = (url) => {
+        images.delete(url);
+        revoke.call(URL, url);
+      };
+      return images;
+    });
     const expectSource = async (name: string, bytes: Buffer, width: number) => {
       const coverImage = image(name).getByRole("img", { name, exact: true });
-      await expect(coverImage).toHaveAttribute("src", `data:image/png;base64,${bytes.toString("base64")}`);
+      await expect(coverImage).toHaveAttribute("src", /^blob:/);
+      await expect
+        .poll(() =>
+          coverImage.evaluate(async (img: HTMLImageElement, images) => {
+            const actual = images.get(img.src);
+            return actual ? Array.from(new Uint8Array(await actual.arrayBuffer())) : null;
+          }, nativeImages),
+        )
+        .toEqual([...bytes]);
       await expect.poll(() => coverImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(width);
     };
 
@@ -829,6 +853,7 @@ test("图片查看器：直接原生查看、同层信息和返回目录恢复�
     await expect(tile("乙.png")).toBeFocused();
     await openImageFromList("大图.png");
     await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
+    await expect.poll(() => nativeImages.evaluate((images) => images.size)).toBe(0);
 
     // 减少动效：缩略图与头图之间直接切换，焦点规则不变，没有残留的共享名称
     await page.emulateMedia({ reducedMotion: "reduce" });

@@ -2,10 +2,11 @@ import { ContentButton } from "@huhu/ui/controls";
 import { Button, FileIcon } from "@huhu/ui";
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { useEngine } from "@huhu/workbench";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FileInspector } from "./FileChrome.js";
 import { IMAGE_LIMIT, IMAGE_MIME, chooseViewer, humanSize, limitLabel } from "./dispatch.js";
-import { rememberImage } from "./image-handoff.js";
+import { useImageUrl } from "./useImageSource.js";
+import { imageBlob, rememberImage, forgetImage, recallImage, useImageRevision } from "./image-handoff.js";
 import { v } from "./strings.js";
 
 /** 缩略图只读不大的文件；更大的图保留占位，点开后走详情的同一条读取路径。 */
@@ -22,7 +23,11 @@ interface CatalogEntry {
 }
 
 type Listing = { key: string; entries: CatalogEntry[] } | { key: string; error: string };
-type Thumbnail = { src: string } | { failed: true };
+type Thumbnail = { image: Blob } | { failed: true };
+function ThumbnailImage({ image, alt, fail }: { image: Blob; alt: string; fail(): void }) {
+  const src = useImageUrl(image);
+  return src ? <img src={src} alt={alt} onError={fail} /> : null;
+}
 
 function asEntry(entry: VaultListEntry): CatalogEntry | null {
   if (entry.kind !== "file" || entry.protected) return null;
@@ -56,7 +61,8 @@ export function ImageCatalog({
   const engine = useEngine();
   const inspector = useContext(FileInspector);
   const [attempt, setAttempt] = useState(0);
-  const key = `${engine.vaultId}\u0000${dir}\u0000${attempt}`;
+  const { revision, signal: boundary } = useImageRevision(engine, dir, true);
+  const key = JSON.stringify([engine.connectionGeneration, dir, revision, attempt]);
   const [listing, setListing] = useState<Listing | null>(null);
   const [thumbnails, setThumbnails] = useState<Record<string, Thumbnail>>({});
   const root = useRef<HTMLDivElement>(null);
@@ -64,68 +70,65 @@ export function ImageCatalog({
   const entries = current && "entries" in current ? current.entries : null;
 
   useEffect(() => {
-    let alive = true;
     const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, boundary]);
     setThumbnails({});
     const read = async () => {
       const found: CatalogEntry[] = [];
       let cursor: string | undefined;
       do {
-        const page = await engine.call<VaultListOutput>("vault.list", { dir, cursor }, { signal: controller.signal });
+        const page = await engine.call<VaultListOutput>("vault.list", { dir, cursor }, { signal });
+        if (signal.aborted) return;
         for (const entry of page.entries) {
           const item = asEntry(entry);
           if (item) found.push(item);
         }
         cursor = page.nextCursor;
-      } while (alive && cursor);
-      if (alive)
+      } while (cursor);
+      if (!signal.aborted)
         setListing({
           key,
           entries: found.sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN", { numeric: true })),
         });
     };
     void read().catch((error: unknown) => {
-      if (alive) setListing({ key, error: error instanceof Error ? error.message : String(error) });
+      if (!signal.aborted) setListing({ key, error: error instanceof Error ? error.message : String(error) });
     });
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [engine, dir, key]);
+    return () => controller.abort();
+  }, [engine, dir, key, boundary]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!entries) return;
-    let alive = true;
     const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, boundary]);
     const load = async () => {
       for (const entry of entries.slice(0, THUMBNAIL_COUNT)) {
-        if (!alive) return;
+        if (signal.aborted) return;
         if (entry.tooLarge || entry.size > THUMBNAIL_LIMIT || entry.size > IMAGE_LIMIT) continue;
         const ext = entry.name.split(".").at(-1)?.toLowerCase() ?? "";
         let thumbnail: Thumbnail;
+        const previousImage = recallImage(engine, entry.path, entry.size, entry.mtimeMs);
         try {
           const { base64 } = await engine.call<{ base64: string }>(
             "vault.readBinary",
             { path: entry.path },
-            { signal: controller.signal },
+            { signal },
           );
-          const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${base64}`;
-          if (!alive) return;
-          rememberImage(engine, entry.path, entry.size, entry.mtimeMs, src);
-          thumbnail = { src };
+          if (signal.aborted) return;
+          const image = imageBlob(ext, base64);
+          rememberImage(engine, entry.path, entry.size, entry.mtimeMs, image);
+          thumbnail = { image };
         } catch {
-          if (!alive) return;
+          if (signal.aborted) return;
+          forgetImage(engine, entry.path, entry.size, entry.mtimeMs, previousImage);
           thumbnail = { failed: true };
         }
         setThumbnails((previous) => ({ ...previous, [entry.path]: thumbnail }));
       }
     };
     void load();
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [engine, entries]);
+    return () => controller.abort();
+  }, [engine, entries, boundary]);
 
   useEffect(() => {
     if (!focusPath || !entries) return;
@@ -176,11 +179,18 @@ export function ImageCatalog({
                     onOpen(entry, event.currentTarget.querySelector("img"));
                   }}
                 >
-                  {thumbnail && "src" in thumbnail ? (
-                    <img
-                      src={thumbnail.src}
+                  {thumbnail && "image" in thumbnail ? (
+                    <ThumbnailImage
+                      image={thumbnail.image}
                       alt={entry.name}
-                      onError={() => setThumbnails((previous) => ({ ...previous, [entry.path]: { failed: true } }))}
+                      fail={() => {
+                        forgetImage(engine, entry.path, entry.size, entry.mtimeMs, thumbnail.image);
+                        setThumbnails((previous) =>
+                          previous[entry.path] === thumbnail
+                            ? { ...previous, [entry.path]: { failed: true } }
+                            : previous,
+                        );
+                      }}
                     />
                   ) : (
                     <span className="notes-image-placeholder">

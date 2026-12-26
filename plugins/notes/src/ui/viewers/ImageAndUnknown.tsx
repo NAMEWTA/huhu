@@ -72,7 +72,7 @@ export function ImageView({
   const [infoExpanded, setInfoExpanded] = useState(!compact);
   const engine = useEngine();
   const vaultId = engine.vaultId;
-  const { src, error } = useImageSource(
+  const { src, error, decodeFailed, rejectImage } = useImageSource(
     path,
     ext,
     size,
@@ -83,8 +83,6 @@ export function ImageView({
   );
   const identity = `${vaultId}\u0000${path}\u0000${size}\u0000${mtimeMs}`;
   const [dimensions, setDimensions] = useState<{ key: string; src: string; width: number; height: number }>();
-  const [broken, setBroken] = useState<{ key: string; src: string } | null>(null);
-  const decodeFailed = Boolean(src) && broken?.key === identity && broken.src === src;
   const decodedDimensions =
     dimensions?.key === identity && dimensions.src === src && !decodeFailed ? dimensions : undefined;
   const surface = useRef<HTMLDivElement>(null);
@@ -239,7 +237,6 @@ export function ImageView({
   };
   const retry = () => {
     setAttempt((n) => n + 1);
-    setBroken(null);
     setDimensions(undefined);
     setOriginal(false);
   };
@@ -262,7 +259,7 @@ export function ImageView({
           </Button>
         </section>
       ) : null}
-      {catalogMounted ? (
+      {catalogMounted && active ? (
         <div ref={catalog} className="notes-image-pane">
           <ImageCatalog
             dir={dir}
@@ -333,7 +330,7 @@ export function ImageView({
                     height: currentTarget.naturalHeight,
                   })
                 }
-                onError={() => setBroken({ key: identity, src })}
+                onError={rejectImage}
               />
             ) : (
               <div

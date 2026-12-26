@@ -1,3 +1,4 @@
+import { decodeBase64 } from "./binary.js";
 import { matchesEditorFind } from "@huhu/editor/editor-find-shortcut";
 import { Button, IconButton } from "@huhu/ui";
 import { useEngine, useEngineEvents } from "@huhu/workbench";
@@ -34,13 +35,6 @@ const SCALE_BOUNDS = { min: MIN_SCALE, max: MAX_SCALE, step: SCALE_STEP };
 export const PDF_MAX_BYTES = 512 * 1024 * 1024;
 
 type RangeResult = { version: string; size: number; base64: string; length: number; eof: boolean };
-
-const decodeBase64 = (b64: string): Uint8Array => {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-};
 
 /**
  * PDF 查看器（F03）：ORCA 的 PDF.js 会话（vendor/orca/pdf）+ Huhu 自己的外壳。

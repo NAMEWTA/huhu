@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { observeImageUrls, expectPng, expectImagesReleased } from "./image-urls.js";
 import { EngineProvider, browserSessionLifetime } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
@@ -45,6 +46,7 @@ let serial = 0;
 let vault = "";
 
 beforeEach(() => {
+  observeImageUrls();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "ResizeObserver",
@@ -88,6 +90,7 @@ afterEach(async () => {
   await act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  expectImagesReleased();
 });
 
 const wrap = (node: ReactNode) => (
@@ -108,21 +111,17 @@ const wrap = (node: ReactNode) => (
 );
 const show = (node: ReactNode) => act(() => root.render(wrap(node)));
 const reads = () => calls.filter((call) => call.capability === "vault.readBinary").map((call) => call.input.path);
-async function waitFor(assert: () => void) {
+async function waitFor(assert: () => unknown) {
   await vi.waitFor(async () => {
     await act(() => delay(0));
-    assert();
+    await assert();
   });
 }
 
 it("routes an image directly to the native viewer and shows its size in the right information area", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(<FileViewer path="pics/a.png" size={2048} mtimeMs={5} ownsCommands onOpenFile={opened} />);
-  await waitFor(() =>
-    expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
-      "data:image/png;base64,AAAA",
-    ),
-  );
+  await waitFor(() => expectPng(container.querySelector('[data-testid="file-image"]')?.getAttribute("src"), "AAAA"));
   expect(container.querySelector('[data-testid="file-card"]')!.getAttribute("data-viewer")).toBe("image");
   expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect([...container.querySelectorAll("dd")].map((cell) => cell.textContent)).toContain("2.0 KiB");
@@ -186,11 +185,7 @@ it("shows only the newer image when the tab switches from one picture to another
   handlers["vault.readBinary"] = (input) => ok({ base64: input.path === "pics/a.png" ? "AAAA" : "BBBB" });
   await show(<FileViewer path="pics/a.png" size={10} mtimeMs={5} ownsCommands />);
   await show(<FileViewer path="pics/b.png" size={10} mtimeMs={5} ownsCommands />);
-  await waitFor(() =>
-    expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
-      "data:image/png;base64,BBBB",
-    ),
-  );
+  await waitFor(() => expectPng(container.querySelector('[data-testid="file-image"]')?.getAttribute("src"), "BBBB"));
   expect(container.querySelectorAll('[data-testid="file-image"]')).toHaveLength(1);
 });
 
@@ -216,11 +211,7 @@ it("opens a file the index does not know about from its real folder listing", as
     ok({ entries: [{ name: "new.png", path: "pics/new.png", kind: "file", size: 10, mtimeMs: 5 }] });
   handlers["vault.readBinary"] = () => ok({ base64: "NEWW" });
   await show(<UnindexedFileViewer path="pics/new.png" ownsCommands />);
-  await waitFor(() =>
-    expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
-      "data:image/png;base64,NEWW",
-    ),
-  );
+  await waitFor(() => expectPng(container.querySelector('[data-testid="file-image"]')?.getAttribute("src"), "NEWW"));
 });
 
 it("reports a file that vanished without reading anything", async () => {
@@ -253,11 +244,7 @@ it("B10 can retry a vanished unindexed picture from the real parent directory wi
   await act(() =>
     settle(ok({ entries: [{ name: "gone.png", path: "pics/gone.png", kind: "file", size: 10, mtimeMs: 5 }] })),
   );
-  await waitFor(() =>
-    expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
-      "data:image/png;base64,NEWW",
-    ),
-  );
+  await waitFor(() => expectPng(container.querySelector('[data-testid="file-image"]')?.getAttribute("src"), "NEWW"));
   expect(reads()).toEqual(["pics/gone.png"]);
   expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeNull();
 });
@@ -339,7 +326,7 @@ it("B10 returning to a path while another lookup is pending cannot revive earlie
 
 it("B10 closing a lookup while its explicit retry is in flight never opens the returned stale image", async () => {
   handlers["vault.list"] = () => ok({ entries: [] });
-  handlers["vault.readBinary"] = () => ok({ base64: "STALE" });
+  handlers["vault.readBinary"] = () => ok({ base64: "U1RBTEU=" });
   await show(<UnindexedFileViewer path="pics/late.png" ownsCommands />);
   await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
   let settle!: (result: Response) => void;
@@ -486,11 +473,7 @@ it("B10 abandons only the old unindexed metadata request when switching files wi
     await act(() =>
       next.resolve(ok({ entries: [{ name: "b.png", path: "new/b.png", kind: "file", size: 10, mtimeMs: 5 }] })),
     );
-    await waitFor(() =>
-      expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
-        "data:image/png;base64,NEXT",
-      ),
-    );
+    await waitFor(() => expectPng(container.querySelector('[data-testid="file-image"]')?.getAttribute("src"), "NEXT"));
     expect(nextSignal?.aborted).toBe(false);
     expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeNull();
     expect(reads()).toEqual(["new/b.png"]);
