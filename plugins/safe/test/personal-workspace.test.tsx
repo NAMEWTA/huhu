@@ -2051,6 +2051,59 @@ test.each(["未知", "成功"])("锁写%s后自动读到同代已锁，只有未
   expect(lockWrites()).toHaveLength(1);
 });
 
+test.each(["事件先到", "回执先丢", "命令失效", "再次锁定", "已经解锁"])(
+  "主页锁写丢回执只提示当次未确认，再次发令只核对新代（%s）",
+  async (order) => {
+    const feedback = vi.spyOn(ui, "showWorkbenchFeedback");
+    const session = { ...SESSION, generation: 132 };
+    const initial = { ...unlockedStatus, ...session };
+    const locked = { ...initial, locked: true, generation: 133 };
+    const receipt = deferred<void>();
+    harness.status = initial;
+    harness.lockImpl = async () => {
+      await receipt.promise;
+      throw new TypeError("回执丢失");
+    };
+    await act(() => root.render(<p>工作台</p>));
+    await runGlobalLock();
+    const original = [
+      { capability: "safe.status", input: {} },
+      { capability: "safe.lock", input: { session } },
+    ];
+    expect(harness.calls).toEqual(original);
+    harness.status = locked;
+    if (order !== "回执先丢") await manualLockEvent(133);
+    if (order === "命令失效") harness.connected = false;
+    if (order === "再次锁定") await manualLockEvent(134);
+    if (order === "已经解锁") {
+      await act(() =>
+        harness.listener?.({
+          type: "safe.unlocked",
+          vaultId: "vault-safe",
+          payload: { ...session, generation: 134 },
+        }),
+      );
+    }
+    expect(feedback).not.toHaveBeenCalled();
+    await act(() => receipt.resolve());
+    if (order === "回执先丢") await manualLockEvent(133);
+    expect(harness.calls).toEqual(original);
+    if (order !== "事件先到" && order !== "回执先丢") {
+      expect(feedback).not.toHaveBeenCalled();
+      return;
+    }
+    expect(feedback).toHaveBeenCalledOnce();
+    expect(feedback).toHaveBeenCalledWith("锁定结果尚未确认，请重新读取状态。", "error");
+    await runGlobalLock();
+    expect(harness.calls).toEqual([...original, { capability: "safe.status", input: {} }]);
+    expect(feedback).toHaveBeenCalledOnce();
+    await renderSafe();
+    expect(passwordFields()[0]?.value).toBe("");
+    expect(lockWrites()).toHaveLength(1);
+    expect(personalReads()).toHaveLength(0);
+  },
+);
+
 test("全局锁写回执丢失后卸载，主页再次发令读到新代也不补写", async () => {
   const initial = { ...unlockedStatus, generation: 130 };
   harness.status = initial;
