@@ -96,6 +96,8 @@ export interface OpRecord {
   attention?: string[];
   diagnostics?: Diagnostic[];
   retainCommitProof?: true;
+  /** 全量清理完成后，该操作不再拥有任何暂存名字。 */
+  stagingCleared?: true;
 }
 
 // A lease failure must escape the best-effort handlers for conflicting
