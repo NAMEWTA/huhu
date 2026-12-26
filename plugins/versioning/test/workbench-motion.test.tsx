@@ -1499,6 +1499,29 @@ function syncReview(mode: "sync" | "push" | "pull" = "pull") {
   };
 }
 
+test.each(["refetch", "denied"] as const)("同步预览后的状态回读在 %s 时区分短暂核对与权限失效", async (reason) => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
+  await mount("sync");
+  const pending = Promise.withResolvers<void>();
+  invalidateQueries.mockReturnValueOnce(pending.promise);
+  call.mockResolvedValueOnce(syncReview("sync"));
+  await click("sync-run");
+  fetchingReads.add("sync.status");
+  await mount("sync");
+  if (reason === "denied") {
+    failedReads.add("sync.status");
+    await mount("sync");
+    failedReads.clear();
+  }
+  fetchingReads.clear();
+  await mount("sync");
+  await act(async () => pending.resolve());
+  const confirm = container.querySelector<HTMLButtonElement>('[data-testid="sync-confirm"]');
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.preview", { mode: "sync" }, { write: true });
+  if (reason === "denied") expect(confirm).toBeNull();
+  else expect(confirm?.disabled).toBe(false);
+});
+
 test("同步与按范围推送取消或离开后不沿用上次确认", async () => {
   data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
   await mount("sync");

@@ -25,7 +25,9 @@ export function useSyncOperations(
       epoch.current++;
       if (view.getSnapshot().preview?.confirmation) view.update({ preview: null });
     };
-  }, [view, active, writable]);
+    // A write invalidates queries, temporarily disabling the controls while sync.status refreshes.
+    // Only loss of the active authorized scope invalidates the request itself.
+  }, [view, active]);
   async function doPreview(mode?: Mode) {
     if (!active || !writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown)
       return;
