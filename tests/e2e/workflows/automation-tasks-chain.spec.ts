@@ -1,10 +1,12 @@
-import { fillDate } from "../helpers/date-fields.js";
+import { calendarTrigger, expectDate, fillDate, fillTime } from "../helpers/date-fields.js";
+import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { enterMotionModule } from "../helpers/ux-motion-journeys.js";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import {
   TASK_AUTOMATION_ACTIONS,
   type Occurrence,
+  type OwnedAutomationPlan,
   type PlanDraft,
   type PlanMutationResultSchema,
   type PlanRef,
@@ -12,7 +14,7 @@ import {
 } from "../../../packages/contracts/src/index.js";
 import type { TaskAutomationReceiptView } from "../../../plugins/tasks/src/engine/automation-runs.js";
 import type { z } from "zod";
-import { openApp } from "../helpers/launch.js";
+import { openApp, openOwnedApp } from "../helpers/launch.js";
 import { caller, withTaskCodex, type Call } from "../helpers/task-codex.js";
 import { engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -200,5 +202,144 @@ test("任务提醒改期与中心同步", async () => {
     await expect(page.getByTestId("rule-detail")).toContainText("14:35");
   } finally {
     await desktop.close();
+  }
+});
+
+test("组合 3：窄屏贴边编辑同一任务提醒，跨 19:00、午夜和 DST 后从自动化回读", async () => {
+  test.setTimeout(120_000);
+  const { app, page, close } = await openOwnedApp();
+  try {
+    await engineReady(page);
+    const call = caller(page);
+    await call("settings.update", {
+      patch: { dateTime: { zone: "America/New_York" }, appearance: { motion: "reduced" } },
+    });
+    const task = await call<TaskDto>("tasks.create", { title: "远期夜班交接提醒", type: "human" });
+    const plan = saved(await createPlan(call, draft(actions.reminder, taskTarget(task), "2099-10-31T22:59:00.000Z")));
+    const { planId } = plan;
+    const expectSinglePlan = async (expectedRevision: string, utc: string) => {
+      const { plans } = await call<{ plans: PlanRef[] }>("automations.plans.list", {
+        reminderTaskId: task.id,
+        limit: 10,
+      });
+      expect(plans).toHaveLength(1);
+      expect(plans[0]).toMatchObject({ planId, revision: expectedRevision });
+      const detail = await call<OwnedAutomationPlan["detail"]>("automations.plans.read", { planId });
+      expect(detail).toMatchObject({
+        planId,
+        revision: expectedRevision,
+        actionId: actions.reminder,
+        target: taskTarget(task),
+        state: "scheduled",
+        nextAt: utc,
+        policy: { fieldValues: { "trigger.at": { safeValue: utc } } },
+      });
+    };
+
+    const native = await app.browserWindow(page);
+    await native.evaluate((win) => {
+      win.setMinimumSize(320, 568);
+      win.setContentSize(390, 568);
+    });
+    await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([390, 568]);
+    await expect(page.getByTestId("workbench-nav-button")).toBeVisible();
+    await openModuleFromDrawer(page, "任务");
+    await page.getByRole("button", { name: "打开任务 " + task.title, exact: true }).click();
+    const taskDetail = page.getByTestId("task-detail");
+    await expect(taskDetail).toHaveAttribute("data-detail-task-id", task.id);
+    await taskDetail.getByTestId("task-reminders").click();
+    const surface = page.getByRole("dialog", { name: "提醒计划", exact: true });
+    const panel = surface.getByTestId("detail-reminders");
+    const row = panel.locator(`[data-plan-id="${planId}"]`);
+    const field = panel.locator(".tasks-reminder-form > .hu-date-control");
+    const save = panel.getByRole("button", { name: "应用更改", exact: true });
+    const calendar = page.getByRole("dialog", { name: "选择提醒时间", exact: true });
+    const arc = calendar.locator(".hu-time-arc");
+    const slider = arc.getByRole("slider", { name: "时刻滑尺", exact: true });
+    const done = calendar.getByRole("button", { name: "完成", exact: true });
+    const edit = async (local: string) => {
+      await row.getByRole("button", { name: "编辑提醒", exact: true }).click();
+      await expectDate(field, local);
+      await expect(surface).toBeInViewport({ ratio: 1 });
+      for (const area of [surface, panel])
+        expect(await area.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    };
+    let revision = plan.revision;
+    const apply = async (local: string, utc: string) => {
+      await expectDate(field, local);
+      await save.click();
+      await expect(panel.locator("[data-plan-id]")).toHaveCount(1);
+      await expect(row.locator("time")).toHaveAttribute("datetime", utc);
+      await expect(row).not.toHaveAttribute("data-plan-revision", revision);
+      revision = (await row.getAttribute("data-plan-revision"))!;
+      await expectSinglePlan(revision, utc);
+    };
+
+    await test.step("从黄昏进入夜间，原计划更新为 19:00", async () => {
+      await expect(row).toHaveAttribute("data-plan-revision", revision);
+      await expectSinglePlan(revision, "2099-10-31T22:59:00.000Z");
+      await edit("2099-10-31T18:59");
+      await calendarTrigger(field).click();
+      await expect(arc).toHaveAttribute("data-phase", "evening");
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveAttribute("aria-valuetext", "19:00");
+      await expect(arc).toHaveAttribute("data-phase", "night");
+      await expect(arc.locator(".hu-arc-moon")).toHaveCount(1);
+      await done.click();
+      await apply("2099-10-31T19:00", "2099-10-31T23:00:00.000Z");
+    });
+    await test.step("末分钟不越界，显式改日到次日零点", async () => {
+      await edit("2099-10-31T19:00");
+      await calendarTrigger(field).click();
+      await slider.press("End");
+      await slider.press("ArrowRight");
+      await expect(slider).toHaveAttribute("aria-valuetext", "23:59");
+      await done.click();
+      await apply("2099-10-31T23:59", "2099-11-01T03:59:00.000Z");
+      await edit("2099-10-31T23:59");
+      await fillDate(field, "2099-11-01T00:00");
+      await apply("2099-11-01T00:00", "2099-11-01T04:00:00.000Z");
+    });
+    const later = { name: "较晚（第二次）", exact: true };
+    const second = calendar.getByRole("radio", later);
+    const utc = "2099-11-01T06:30:00.000Z";
+    await test.step("秋季回拨未消歧不写入，选择第二次 01:30 后重开", async () => {
+      await edit("2099-11-01T00:00");
+      await calendarTrigger(field).click();
+      await fillTime(arc, "01:30");
+      const choices = calendar.getByRole("radiogroup", { name: "该时刻出现两次" });
+      await expect(choices).toBeVisible();
+      await expect(second).not.toBeChecked();
+      await expect(save).toBeDisabled();
+      await expectSinglePlan(revision, "2099-11-01T04:00:00.000Z");
+      await choices
+        .locator("label")
+        .filter({ has: page.getByRole("radio", later) })
+        .click();
+      await expect(second).toBeChecked();
+      await done.click();
+      await apply("2099-11-01T01:30", utc);
+      await edit("2099-11-01T01:30");
+      await calendarTrigger(field).click();
+      await expect(second).toBeChecked();
+      await done.click();
+      await panel.getByRole("button", { name: "返回", exact: true }).click();
+    });
+    await test.step("自动化中心选中同一计划且只排期一次", async () => {
+      await expect(taskDetail).toHaveAttribute("data-detail-task-id", task.id);
+      await panel.getByRole("button", { name: "在自动化中查看", exact: true }).click();
+      const directory = page.getByTestId("plan-directory");
+      const selected = directory.locator('li[data-plan-id][aria-current="true"]');
+      await expect(selected).toHaveAttribute("data-plan-id", planId);
+      await expect(selected.locator("time")).toHaveAttribute("datetime", utc);
+      const next = page.getByTestId("rule-detail").locator(".automations-facts time");
+      await expect(next).toBeVisible();
+      await expect(next).toHaveAttribute("datetime", utc);
+      await expect(next).toContainText("01:30");
+      await expectSinglePlan(revision, utc);
+      expect(await history(call, plan)).toHaveLength(0);
+    });
+  } finally {
+    await close();
   }
 });
