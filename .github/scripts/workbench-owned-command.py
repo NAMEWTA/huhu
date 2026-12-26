@@ -1,21 +1,70 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
-import hashlib
 import json
 import os
 import signal
+import select
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+def wait_runtime_close(reap, descendants, stopped, check_membership, wait_event):
+    """This runtime root remains alive until its own adopted child set really ends.
+
+    An event-driven wait is not a cleanup waiver. ECHILD plus no reachable
+    descendants is the only successful exit; no forced signal is sent here.
+    """
+    start = time.monotonic()
+    deadline = start + 5.0
+    late = False
+    def result(state):
+        return {"state": state, "lateObserved": late,
+                "elapsedMs": round((time.monotonic() - start) * 1000, 3)}
+    while True:
+        if stopped():
+            return "stop-requested", result("interrupted")
+        if time.monotonic() >= deadline:
+            return "live-descendant", result("timeout")
+        empty = reap()
+        found = descendants()
+        if not check_membership(found):
+            return "cgroup-changed", result("membership-changed")
+        if stopped():
+            return "stop-requested", result("interrupted")
+        if time.monotonic() >= deadline:
+            return "live-descendant", result("timeout")
+        if empty and not found:
+            return None, result("naturally-closed")
+        late = True
+        # Only actual SIGCHLD / stop events can make progress. The short bound
+        # also permits an external stop-file check; time alone cannot pass.
+        wait_event(min(0.20, max(0.0, deadline - time.monotonic())))
+
+
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-1-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a19-b05-native-linux-r5-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    outer_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    runtime_inner = sys.argv[1:] == ["--runtime-close-owner"]
+    runtime_owner_receipt = Path(os.environ["HUHU_QA_REPORT_DIR"]) / "electron-runtime-owner.json"
+    runtime_owner_vars = ("HUHU_QA_RUNTIME_OWNER_PID", "HUHU_QA_RUNTIME_OWNER_RECEIPT")
+    if runtime_inner:
+        exact = Path(os.environ["RUNNER_TEMP"]).resolve() / (
+            "h9g-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"])
+        if (exact.resolve() != exact or runtime_owner_receipt.parent != exact or
+            outer_receipt != exact / "electron-runtime-supervisor.json" or
+            os.environ.get(runtime_owner_vars[0]) != str(os.getppid()) or
+            os.environ.get(runtime_owner_vars[1]) != str(runtime_owner_receipt) or
+            runtime_owner_receipt.exists() or runtime_owner_receipt.is_symlink()):
+            raise SystemExit(125)
+    elif any(os.environ.get(k) is not None for k in runtime_owner_vars):
+        raise SystemExit(125)
+    supervisor_receipt = runtime_owner_receipt if runtime_inner else outer_receipt
+    runtime_close = {"state": "not-started", "lateObserved": False, "elapsedMs": 0}
     own = os.getpid()
     reaped = 0
     child = None
@@ -30,13 +79,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        if runtime_inner:
+            value["runtimeClose"] = runtime_close
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
         try:
-            os.link(temporary, receipt, follow_symlinks=False)
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
         finally:
             temporary.unlink()
         raise SystemExit(code)
@@ -49,7 +102,7 @@ def main():
     signal.signal(signal.SIGTERM, stopped)
     signal.signal(signal.SIGINT, stopped)
     libc = ctypes.CDLL(None, use_errno=True)
-    parent = int(os.environ["HUHU_QA_SUPERVISOR_PARENT_PID"])
+    parent = int(os.environ[runtime_owner_vars[0] if runtime_inner else "HUHU_QA_SUPERVISOR_PARENT_PID"])
     if os.getppid() != parent:
         finish("interrupted-before-launch", 124, True)
     # Normal unprivileged parent/child lifecycle operations. If unavailable, do not run.
@@ -58,8 +111,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -144,105 +195,110 @@ def main():
             time.sleep(.10)
         return False
 
-    # Match every controller stage by its one private report/stop path, cwd and
-    # exact argv. No product/driver exists for the initial materialization;
-    # afterwards only the verified, canonical derived driver may be used.
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
-    env = os.environ
-    if (
-        (env.get("GITHUB_ACTIONS"), env.get("RUNNER_OS"), env.get("RUNNER_ARCH"),
-         env.get("HUHU_ADMISSION_RUNNER_LABEL")) != ("true", "Linux", "X64", "ubuntu-22.04")
-        or env.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu"
-        or not env.get("GITHUB_RUN_ID", "").isdigit() or not env.get("GITHUB_RUN_ATTEMPT", "").isdigit()
-    ):
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path = qa / ".github/scripts/workbench-joint-scope.json"
+    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
+        finish("setup-failed", 125,True)
+    scope = json.loads(scope_path.read_text())
+    revision=scope.get("productSource")
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("a19InventoryReviewed") is not True or scope.get("a19B05InventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+        finish("setup-failed",125,True)
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    run_name = "h9g-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed",125,True)
+    scratch=report_root/"s"
+    if scratch.resolve()!=scratch or not scratch.is_dir() or any(os.environ.get(k)!=str(scratch) for k in ["HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"]):
+        finish("setup-failed",125,True)
+    cache=report_root/"electron-cache"
+    home=report_root/"electron-home"
+    if any(p.resolve()!=p or not p.is_dir() for p in (cache,home)) or os.environ.get("electron_config_cache")!=str(cache) or os.environ.get("HUHU_QA_ELECTRON_HOME")!=str(home):
+        finish("setup-failed",125,True)
+    def unused(p):
+        return not p.exists() and not p.is_symlink()
+    def escape_title(value):
+        return "".join(("\\"+v if v in ".*+?^${}()|[]\\" else v) for v in value)
+    def selected_pattern(c):
+        return "--testNamePattern=(?:^|[ >])(?:"+"|".join(escape_title(t) for t in c["titles"])+")$"
+    reporter = "--reporter=" + str(qa / ".github/scripts/workbench-scoped-ordinary-report.mjs")
+    safe_test = False
+    for c in scope["cohorts"]:
+        stage="unit-"+c["key"]; out=report_root/(stage+".json"); receipt=report_root/(stage+"-vitest-receipt.json")
+        form=["pnpm","exec","vitest","run",c["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",reporter,"--outputFile.json="+str(out)]
+        if c["mode"]=="selected":form.append(selected_pattern(c))
+        if argv==form and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(p) for p in (out,receipt,supervisor_receipt)):
+            safe_test=True
+    safe_browser=False
+    for w in scope["witnesses"]:
+        stage="browser-"+w["key"];out=report_root/(stage+".json")
+        phase_ok=os.environ.get("HUHU_QA_B15_PHASE_RECEIPT") is None
+        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"]
+        if "modeTitle" in w:
+            if not (w["file"]=="knowledge/note-timeline.spec.ts" and w["modeTitle"] in ["实时预览","源码","阅读"] and w["titles"]==["文档详情原位比较草稿与提交 · "+w["modeTitle"]]):finish("setup-failed",125,True)
+            argv0 += ["--grep", escape_title(w["titles"][0])+"$"]
+        if phase_ok and argv==argv0 and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE")==str(out) and supervisor_receipt==report_root/(stage+"-supervisor.json") and unused(out) and unused(supervisor_receipt):
+            safe_browser=True
+    safe_node=any(argv==["node","--test","--test-concurrency=1","--test-reporter=tap",c["file"]] and supervisor_receipt==report_root/("node-"+c["key"]+"-supervisor.json") and unused(supervisor_receipt) for c in scope["nodeCohorts"])
+    create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
+    runtime_receipt=report_root/"electron-runtime.json"
+    runtime_script=qa/".github/scripts/workbench-electron-runtime.mjs"
+    runtime_owner_script = qa / ".github/scripts/workbench-owned-command.py"
+    runtime_wrapper = ["dbus-run-session","--","xvfb-run","-a","node",str(runtime_script),"--prepare"]
+    runtime_root = ["python3",str(runtime_owner_script),"--runtime-close-owner"]
+    runtime_receipt_owner = report_root / "electron-runtime-owner.json"
+    runtime_form = (["--runtime-close-owner"] if runtime_inner else runtime_root)
+    safe_runtime=(argv==runtime_form and runtime_owner_script.is_file() and runtime_owner_script.resolve()==runtime_owner_script and runtime_script.is_file() and runtime_script.resolve()==runtime_script and os.environ.get("HUHU_QA_RUNTIME_RECEIPT")==str(runtime_receipt) and os.environ.get("HUHU_QA_RUNTIME_SHA")==revision and outer_receipt==report_root/"electron-runtime-supervisor.json" and supervisor_receipt==(runtime_receipt_owner if runtime_inner else outer_receipt) and unused(runtime_receipt) and unused(outer_receipt) and unused(runtime_receipt_owner))
+    ordinary=[
+        ("pnpm-version",["pnpm","--version"]),
+        ("pnpm-store",["pnpm","store","path",store]),
+        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
+        ("vitest-version",["pnpm","exec","vitest","--version"]),
+        ("product-build",["pnpm","build"]),
+    ]
+    safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
+    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node or safe_runtime))
+    if not safe or (runtime_inner and not safe_runtime) or (not safe_runtime and any(os.environ.get(k) is not None for k in ("HUHU_QA_RUNTIME_RECEIPT","HUHU_QA_RUNTIME_SHA"))):
         finish("setup-failed", 125, True)
-    qa = Path(env["GITHUB_WORKSPACE"]).resolve(strict=True)
-    report_root = Path(env["RUNNER_TEMP"]).resolve(strict=True) / (
-        "huhu-a01-e1-original-clock-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"]
-    )
-    product_path = report_root / "product"
-    root = report_root / "scratch"
-    public = report_root / "public"
-    store_base = report_root / "pnpm-store"
-    new = root / "e1-calibrated"
-    if (
-        Path(env["HUHU_QA_REPORT_DIR"]) != report_root
-        or Path(env["HUHU_QA_PRODUCT_DIR"]) != product_path
-        or Path(env["HUHU_QA_SCRATCH_DIR"]) != root
-        or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
-        or Path(env["npm_config_store_dir"]) != store_base
-        or any(not p.is_dir() or p.is_symlink() or p.resolve(strict=True) != p
-               for p in (qa, report_root, root, public, store_base))
-        or (root / "e1-old").exists() or (root / "e1-old").is_symlink()
-    ):
-        finish("setup-failed", 125, True)
-    product = str(product_path)
-    store = "--store-dir=" + str(store_base)
-    witness = qa / ".github" / "scripts" / "a01-e1-clock-witness"
-    materializer = witness / "materialize-e1-clock.mjs"
-    manifest_file = witness / "driver-manifest.json"
-    def exact_file(file, digest):
-        return (file.is_file() and not file.is_symlink()
-                and file.resolve(strict=True) == file
-                and hashlib.sha256(file.read_bytes()).hexdigest() == digest)
-    if (
-        not exact_file(materializer, "a5e2de635a2db6661565e08f4150abf9ccf492378ec12e5c5b568ec46be5e769")
-        or not exact_file(manifest_file, "23bee6f0678bd16281aa074b90b1a56d6050a6dbc38f8325fcf4aefbe0cfaa2a")
-    ):
-        finish("setup-failed", 125, True)
-    manifest = json.loads(manifest_file.read_bytes())
-    if (manifest["derivedSha256"], manifest["derivedRuntimeSha256"]) != (
-        "bdc16d4656fb6dfa9d50c96e0f36255f51066b363f930ba5703295eae0802a5b",
-        "07e3c86eb91b63cb106f60204b8adad33287d11477b4b629fc2d5025f65b3467",
-    ):
-        finish("setup-failed", 125, True)
-    stages = {
-        "materialize-clock-driver": (qa, ["node", str(materializer), str(qa), str(root)]),
-        "create-product": (qa, ["git", "worktree", "add", "--detach", product,
-                                 "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"]),
-        "pnpm-version": (product_path, ["pnpm", "--version"]),
-        "pnpm-store": (product_path, ["pnpm", "store", "path", store]),
-        "frozen-install": (product_path, ["pnpm", "install", "--frozen-lockfile", store]),
-        "instrument-renderer": (product_path, ["node", "--test", "--test-reporter=tap",
-                                  "--test-concurrency=1", str(new / "renderer-build.test.mjs")]),
-        "instrument-worker": (product_path, ["node", "--test", "--test-reporter=tap",
-                                "--test-concurrency=1", str(new / "worker-response.test.mjs")]),
-        "instrument-clock": (product_path, ["node", "--test", "--test-reporter=tap",
-                               "--test-concurrency=1", str(new / "original-worker-clock.test.mjs")]),
-        "instrument-custody": (product_path, ["node", "--test", "--test-reporter=tap",
-                                 "--test-concurrency=1", str(new / "scoped-worker-custody.test.mjs")]),
-        "legacy-build": (product_path, ["pnpm", "build"]),
-        "chromium": (product_path, ["pnpm", "exec", "playwright", "install", "chromium"]),
-        "original-clock-web-notes": (product_path, ["node", str(new / "run.mjs"), "--root", product,
-          "--mode", "diagnostic", "--suite", "assets", "--host", "web", "--case", "notes", "--runs", "1",
-          "--power", "unknown", "--load", "unknown", "--hz", "unknown", "--tier", "L1"]),
-    }
-    stage = next((name for name in stages if receipt == report_root / (name + "-supervisor.json")), None)
-    if (
-        stage is None or stop != report_root / (stage + ".stop")
-        or receipt.exists() or receipt.is_symlink() or stop.is_symlink()
-        or (Path.cwd(), argv) != stages[stage]
-    ):
-        finish("setup-failed", 125, True)
-    if stage in ("materialize-clock-driver", "create-product"):
-        if product_path.exists() or product_path.is_symlink():
-            finish("setup-failed", 125, True)
-    elif not product_path.is_dir() or product_path.is_symlink() or product_path.resolve(strict=True) != product_path:
-        finish("setup-failed", 125, True)
-    if stage == "materialize-clock-driver":
-        if new.exists() or new.is_symlink():
-            finish("setup-failed", 125, True)
-    else:
-        expected = manifest["derivedFiles"]
-        if (not new.is_dir() or new.is_symlink() or new.resolve(strict=True) != new
-                or sorted(p.name for p in new.iterdir() if p.suffix == ".mjs") != sorted(expected)
-                or not all(exact_file(new / name, digest) for name, digest in expected.items())):
-            finish("setup-failed", 125, True)
-        if stage == "original-clock-web-notes" and ((new / "results").exists() or (new / "results").is_symlink()):
-            finish("setup-failed", 125, True)
-    child_env=os.environ.copy()
-    if argv==["pnpm","build"]: child_env.pop("GITHUB_SHA",None)  # build-info resolves actual detached product HEAD
-    child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,env=child_env)
+    child_env = os.environ.copy()
+    if safe_runtime and not runtime_inner:
+        child_env[runtime_owner_vars[0]] = str(own)
+        child_env[runtime_owner_vars[1]] = str(runtime_receipt_owner)
+    if runtime_inner:
+        # The pinned wrapper is the only nested entry. Do not give the runtime
+        # installer/version subcommands a reusable inner-owner admission token.
+        argv = runtime_wrapper
+        for key in runtime_owner_vars:
+            child_env.pop(key, None)
+        read_signal, write_signal = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+        previous_wakeup = signal.set_wakeup_fd(write_signal)
+        previous_chld = signal.signal(signal.SIGCHLD, lambda *_: None)
+        def wait_event(timeout):
+            if select.select([read_signal], [], [], timeout)[0]:
+                while True:
+                    try:
+                        if not os.read(read_signal, 4096):
+                            break
+                    except BlockingIOError:
+                        break
+        def member(found):
+            for pid, expected in found.items():
+                try:
+                    if identity(pid) == expected and Path(f"/proc/{pid}/cgroup").read_text() != membership:
+                        return False
+                except FileNotFoundError:
+                    pass
+            return True
+    if argv in (["pnpm", "build"],["pnpm","--filter","@huhu/web","run","build"]):
+        # Source-owned build-info normally prefers the workflow SHA. Let it independently
+        # resolve git HEAD in the already-verified detached product checkout instead.
+        child_env.pop("GITHUB_SHA", None)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
@@ -259,6 +315,9 @@ def main():
             if reason:
                 break
             time.sleep(.20)
+        if reason is None and runtime_inner:
+            reason, runtime_close = wait_runtime_close(reap, descendants,
+                lambda: stopping or stop.exists(), member, wait_event)
         if reason is None:
             empty = reap()
             if stopping or stop.exists():
@@ -278,10 +337,17 @@ def main():
     finally:
         # If a status write or another operation threw, ensure the private
         # process tree is still drained before propagating failure.
-        if not reap() or descendants():
-            if not drain():
-                finish("drain-unconfirmed", 125, False)
-            finish("late-descendant", 124, True)
+        try:
+            if not reap() or descendants():
+                if not drain():
+                    finish("drain-unconfirmed", 125, False)
+                finish("late-descendant", 124, True)
+        finally:
+            if runtime_inner:
+                signal.set_wakeup_fd(previous_wakeup)
+                signal.signal(signal.SIGCHLD, previous_chld)
+                os.close(read_signal)
+                os.close(write_signal)
 
 
 if __name__ == "__main__":
