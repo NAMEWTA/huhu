@@ -1,24 +1,24 @@
-// Scoped, disposable Linux QA; no release, no 10k performance, no final acceptance.
+// Scoped disposable Linux A15 CI. No version, release, deployment, or whole-ticket acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { cohorts, summarizeA12, unavailableA12 } from "./workbench-a12-report.mjs";
+import { cohorts, witnesses, summarizeUnit, summarizeBrowser } from "./workbench-a15-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a12-stages-20261225";
-const old = "6c8c6769eb4af0e04d7ab95610971c58167aacf6";
-const a = "7b9f59ce3aa776e408bda7600a2ec6224415156a";
-const b = "de2478550586b0e8396e98651f52a128c255b4ad";
-const origin = "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96";
+const ref = "refs/heads/qa/workbench-delivery-a15-themes-native-20261225";
+const b = "ccb734a4dbae5a91e7ff2b88c66573800d35426e";
+const base = "998c51c56c18e4960feaee4a94ce745e60cafa1c";
+const mid = "e397dd3f296d51bb6860b936f9c241b0bccac1db";
+const tree = "237cc902a2f7a3b8f82ef398d01fd0bf72f61895";
 const approved = [
   ".github/workflows/ci.yml",
   ".github/scripts/workbench-admission.mjs",
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-a12-report.mjs",
+  ".github/scripts/workbench-a15-report.mjs",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -38,8 +38,8 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "scoped A12 original witness and correctness, not performance or full acceptance",
-  origin, old, a, b,
+  purpose: "scoped A15 unit witnesses, real controls and native hosts; not whole-ticket acceptance",
+  productSource: b, productTree: tree, productBase: base,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
@@ -89,25 +89,21 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  const firstQa = "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816";
-  parent(e.GITHUB_SHA, firstQa);
-  parent(firstQa, b);
-  requirePaths(firstQa, e.GITHUB_SHA, [".github/scripts/workbench-owned-command.py", ".github/scripts/workbench-platform-probes.mjs"]);
-  parent(b, a);
-  parent(a, old);
-  parent(old, origin);
-  requirePaths(b, e.GITHUB_SHA, approved);
-  requirePaths(origin, old, [cohorts[0].file]);
-  requirePaths(old, a, ["packages/kernel/test/search-restricted-stages.ts", "packages/kernel/test/search-restricted-perf.test.ts"]);
-  requirePaths(a, b, ["packages/vault/src/index/vault-index.ts", "packages/kernel/src/capabilities/vault.ts", cohorts[4].file]);
-  report.workflowOnlyPaths = approved;
-  report.ancestry = [origin, old, a, b, firstQa, e.GITHUB_SHA];
+  parent(e.GITHUB_SHA,b);
+  parent(b,mid);
+  parent(mid,base);
+  requirePaths(b,e.GITHUB_SHA,approved);
+  requirePaths(base,mid,["packages/workbench/src/shell/shell.css"]);
+  requirePaths(mid,b,["plugins/homecli/src/ui/TerminalPreferences.tsx","plugins/homecli/test/terminal-font.test.ts"]);
+  if(git(qa,"show","-s","--format=%T",b)!==tree) throw fail("A15 source tree differs");
+  report.workflowOnlyPaths=approved;
+  report.ancestry=[base,mid,b,e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a12-stages-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a15-themes-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
@@ -138,6 +134,7 @@ function initDirectory(mode) {
   e.TMPDIR = scratch;
   e.TMP = scratch;
   e.TEMP = scratch;
+  e.PLAYWRIGHT_BROWSERS_PATH = path.join(own,"browsers");
   checkProduct(null);
 }
 const writePublic = (name, value) => fs.writeFileSync(path.join(publicDir, name), JSON.stringify(value, null, 2) + "\n");
@@ -198,29 +195,25 @@ function stages() {
       args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
     { name: "vitest-version", before: b, after: b, args: ["pnpm", "exec", "vitest", "--version"], seconds: 60 },
   ];
-  const move = (name, before, after) => items.push({
-    name, before, after, args: ["git", "switch", "--detach", after], seconds: 120,
-  });
-  const tests = (label, sha, selection, expectedRed = false) => {
-    for (const cohort of selection) {
-      const name = label + "-" + cohort.key;
-      items.push({
-        name, before: sha, after: sha, cohort, expectedRed, seconds: 5 * 60,
-        args: ["pnpm", "exec", "vitest", "run", cohort.file, "--maxWorkers=1", "--minWorkers=1",
-          "--reporter=default", "--reporter=json",
-          "--reporter=" + path.join(qa, ".github/scripts/workbench-a12-report.mjs"),
-          "--outputFile.json=" + path.join(own, name + ".json")],
-        privateReport: path.join(own, name + ".json"),
-        receiptFile: path.join(own, name + "-vitest-receipt.json"),
-      });
-    }
-  };
-  move("switch-old", b, old);
-  tests("old", old, [cohorts[0]], true);
-  move("switch-a", old, a);
-  tests("a", a, cohorts.slice(0, 4));
-  move("switch-b", a, b);
-  tests("b", b, cohorts);
+  const setup=(name,args,seconds,needs=[])=>items.push({name,args,before:b,after:b,seconds,needs});
+  setup("gen-themes",["pnpm","gen:themes"],5*60,["frozen-install"]);
+  for(const cohort of cohorts){
+    const name="unit-"+cohort.key;
+    items.push({name,before:b,after:b,seconds:8*60,cohort,needs:["frozen-install","vitest-version","gen-themes"],
+      args:["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",
+        "--reporter="+path.join(qa,".github/scripts/workbench-a15-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],
+      privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
+  }
+  setup("product-build",["pnpm","build"],45*60,["frozen-install","gen-themes"]);
+  setup("chromium",["pnpm","exec","playwright","install","chromium"],25*60,["frozen-install"]);
+  for(const witness of witnesses){
+    const name="browser-"+witness.key;
+    const args=["pnpm","e2e","tests/e2e/"+witness.file+":"+witness.line,"--workers=1","--reporter=list,json"];
+    if(witness.key!=="controls")args.unshift("dbus-run-session","--","xvfb-run","-a");
+    items.push({name,before:b,after:b,seconds:12*60,witness,
+      needs:witness.key==="controls"?["chromium","frozen-install"]:["chromium","product-build"],args,
+      privateReport:path.join(own,name+".json")});
+  }
   return items;
 }
 function configureStore(log) {
@@ -235,7 +228,7 @@ function configureStore(log) {
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
-    selection: stage.cohort?.file ?? null, expectedRed: !!stage.expectedRed,
+    selection: stage.cohort?.file ?? stage.witness?.file ?? null,
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -245,6 +238,7 @@ async function runStage(stage) {
     persist();
     return;
   }
+  if(stage.needs?.some(n=>report.stages.find(v=>v.name===n)?.status!=="passed")){record.reason="failed prerequisite";persist();return;}
   const log = path.join(own, stage.name + ".log");
   const stopFile = path.join(own, stage.name + ".stop");
   const supervisorFile = path.join(own, stage.name + "-supervisor.json");
@@ -287,6 +281,13 @@ async function runStage(stage) {
         throw fail("unexpected previous private test report or receipt");
       record.testSourceSha256 = digest(fs.readFileSync(path.join(product, stage.cohort.file)));
     }
+    if(stage.witness){
+      const file=path.join(product,"tests/e2e",stage.witness.file);
+      const ordinary=fs.readFileSync(file,"utf8");
+      if(!ordinary.split(/\r?\n/)[stage.witness.line-1]?.startsWith("test("+JSON.stringify(stage.witness.title)+",") || fs.existsSync(stage.privateReport))
+        throw fail("source lines or original browser report unverified");
+      record.testSourceSha256=digest(Buffer.from(ordinary));
+    }
     if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = samplePlatformResources(preflight);
@@ -298,6 +299,7 @@ async function runStage(stage) {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
+          ...(stage.witness && { PLAYWRIGHT_JSON_OUTPUT_FILE:stage.privateReport }),
           ...(stage.cohort && {
             HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name, HUHU_QA_CASE_SHA: stage.before,
             HUHU_QA_VITEST_RECEIPT: stage.receiptFile,
@@ -359,23 +361,17 @@ async function runStage(stage) {
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
-    if (stage.cohort) {
-      // Missing/malformed JSON cannot establish even the designated red.
-      // Continue independent cohorts only because the owned child drained,
-      // resource observations passed, and the precise product remains clean.
-      try {
-        record.tests = summarizeA12(
-          stage.privateReport, log, stage.receiptFile, product, stage.name, stage.before,
-          stage.cohort, stage.expectedRed, exit.code,
-        );
-      } catch {
-        record.tests = unavailableA12(log, stage.cohort);
-      }
-      record.status = record.tests.verdict;
-      record.reason = record.tests.reason;
-      writePublic(stage.name + "-cases.json", record.tests);
+    if (stage.cohort || stage.witness) {
+      try {record.tests=stage.cohort?summarizeUnit(stage,exit.code,log,product,b):summarizeBrowser(stage,exit.code,product);}
+      catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
+      record.status=record.tests.verdict; record.reason=record.tests.reason; writePublic(stage.name+"-cases.json",record.tests);
     } else {
-      if (exit.code !== 0) throw fail("owned setup or git command failed");
+      if (exit.code !== 0) {
+        if(["product-build","chromium"].includes(stage.name)){ record.status="failed";record.reason="original bounded build or browser install failed";return; }
+        throw fail("owned setup or git command failed");
+      }
+      if(stage.name==="gen-themes"){const f="packages/ui/src/styles/themes.generated.css";record.generatedCssSha256=digest(fs.readFileSync(path.join(product,f)));}
+      if(stage.name==="product-build"){const f=path.join(product,"apps/desktop/out/build-info.json"); const info=JSON.parse(fs.readFileSync(f,"utf8")); if(info.commit!==b || info.version!=="0.0.23")throw fail("build-info does not identify the pinned product");record.productBuild=true;}
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";
@@ -433,8 +429,8 @@ try {
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
-      report.stages.every((stage) => stage.name === "old-stages" ? stage.status === "specified-old-red-confirmed" : stage.status === "passed");
-    report.status = complete ? "specified old red and both scoped correctness cohorts verified; not performance acceptance" : "incomplete";
+      report.stages.every((stage) => stage.status === "passed");
+    report.status = complete ? "original scoped unit, native theme and layout journeys passed; not final acceptance" : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!complete) process.exitCode = 1;
   }
