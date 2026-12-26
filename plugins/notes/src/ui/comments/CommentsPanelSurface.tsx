@@ -1,4 +1,5 @@
-import { CommentsPanelHost, coreRoutes, type HostRoutes } from "@huhu/editor/rich";
+import { CommentsPanelHost } from "@huhu/editor/comments-panel";
+import { coreRoutes, type HostRoutes } from "@huhu/editor/rich";
 import { host, useEngine } from "@huhu/workbench";
 import { useMemo, useRef } from "react";
 import { docNameOf } from "./commentAdapter.js";

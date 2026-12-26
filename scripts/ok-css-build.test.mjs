@@ -17,6 +17,7 @@ const vendor = "vendor/open-knowledge/app/src/";
 test("the OK utility scan retains every local module reached by the renderer, lazy editors and harness", () => {
   const { sources } = readAuthorSources(root, [
     source + "/rich/index.ts",
+    source + "/rich/CommentsPanelHost.tsx",
     source + "/reading/index.tsx",
     source + "/host/explorer.tsx",
     editor + "/harness/main.tsx",
@@ -30,6 +31,9 @@ test("the OK utility scan retains every local module reached by the renderer, la
   const reached = [...sources.keys()].filter((file) => file.startsWith(editor + "/") && /\.[cm]?[jt]sx?$/.test(file));
   for (const name of [
     "components/FileTree.tsx",
+    "comments/CommentsPanel.tsx",
+    "comments/ThreadCard.tsx",
+    "components/handoff/AgentSplitButton.tsx",
     "editor/TiptapEditor.tsx",
     "editor/components/CodePreviewEditModal.tsx",
   ])

@@ -251,13 +251,3 @@ export function useCommentsReadOnlySync(readOnly: boolean): void;
 export function onCommentPosted(handler: () => void): () => void;
 export function onCommentThreadOpened(handler: () => void): () => void;
 export function dismissOpenCommentThread(): void;
-export interface CommentsPanelHostProps {
-  docName: string;
-  commentScope?: string;
-  routes: HostRoutes;
-  openExternal?(url: string): Promise<void>;
-  locale?: string | null;
-  readOnly?: boolean;
-  readOnlyReason?: string;
-}
-export function CommentsPanelHost(props: CommentsPanelHostProps): ReactElement;

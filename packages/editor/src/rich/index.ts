@@ -23,7 +23,6 @@ export { CompactMarkdownView, CompactMarkdownInput, type CompactPage } from "./c
 export type { ReferenceCandidate } from "./at-reference";
 // S4 评论宿主
 export {
-  CommentsPanelHost,
   commentRoutes,
   dismissOpenCommentThread,
   notifyCommentsChanged,
@@ -34,7 +33,6 @@ export {
   startComment,
   toThreadMeta,
   type CommentRouteDeps,
-  type CommentsPanelHostProps,
   type CommentsPort,
   type HuhuComment,
   type PassageInput,

@@ -1,8 +1,6 @@
-// 评论宿主入口（S4）：把 vendor 的 OK 评论 UI（面板、线程卡；选区入口 / 高亮 / 边距轨已在 TiptapEditor 内）接到 Huhu 的 `comments.*`。
+// 正文内的选区、高亮、边距轨和详情面板共用同一评论事件源与只读租约。
 // 能力经 CommentsPort 注入（packages/editor 不依赖业务模块）；路由见 host/routes/comments.ts。
 import { useLayoutEffect } from "react";
-import { CommentExternalLinkContext } from "@/comments/CommentMarkdown";
-import { CommentsPanel } from "@/comments/CommentsPanel";
 import {
   emitOpenThread,
   emitStartComment,
@@ -16,8 +14,6 @@ import {
 } from "@/comments/store";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { readOnlyLeases } from "./host-lifetime";
-import { OkRoot } from "./OkRoot";
-import type { HostRoutes } from "../host/host-fetch";
 
 export {
   commentRoutes,
@@ -66,53 +62,4 @@ export function useCommentsReadOnlySync(readOnly: boolean): void {
     if (!readOnly) return;
     return acquireReadOnly();
   }, [readOnly]);
-}
-
-export interface CommentsPanelHostProps {
-  docName: string;
-  commentScope?: string;
-  routes: HostRoutes;
-  openExternal?(url: string): Promise<void>;
-  locale?: string | null;
-  readOnly?: boolean;
-  /** 只读时显示在面板底部的原因 */
-  readOnlyReason?: string;
-}
-
-export function CommentsPanelHost({
-  docName,
-  commentScope,
-  routes,
-  openExternal,
-  locale,
-  readOnly = false,
-  readOnlyReason,
-}: CommentsPanelHostProps) {
-  return (
-    <OkRoot
-      routes={routes}
-      {...(commentScope !== undefined ? { commentScope } : {})}
-      {...(locale === undefined ? {} : { locale })}
-      style={{ height: "100%" }}
-    >
-      <CommentsReadOnly readOnly={readOnly} />
-      <div className="editor-comments-panel" data-testid="comments-panel">
-        <div className="editor-comments-list">
-          <CommentExternalLinkContext.Provider value={openExternal}>
-            <CommentsPanel docName={docName} />
-          </CommentExternalLinkContext.Provider>
-        </div>
-        {readOnly && (
-          <p className="editor-comments-readonly" data-testid="comments-readonly-reason">
-            {readOnlyReason}
-          </p>
-        )}
-      </div>
-    </OkRoot>
-  );
-}
-
-function CommentsReadOnly({ readOnly }: { readOnly: boolean }): null {
-  useCommentsReadOnlySync(readOnly);
-  return null;
 }
