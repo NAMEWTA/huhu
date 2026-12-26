@@ -114,6 +114,26 @@ test("B04 同步确认绑定同名文件字节、手工暂存、单次意图与�
   await expect(run(current)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
 });
 
+test("B04 保存后台历史不改变同步边界，主机信任记录不会跟随密码推送", async () => {
+  const { a, remote } = await twoVaults();
+  put(a.root, "Notes/draft.md", "saved");
+  put(a.root, ".huhu/history/pending/test", "pending");
+  put(a.root, ".huhu/ssh/known_hosts", "synthetic host signature");
+  const review = await a.sync.preview(undefined, undefined, undefined, { mode: "push", owner: "desktop" });
+  expect(review.skipped.map((e) => e.path)).toContain(".huhu/history/");
+  expect(review.skipped.map((e) => e.path)).toContain(".huhu/ssh/known_hosts");
+  rmSync(path.join(a.root, ".huhu/history/pending/test"));
+  put(a.root, ".huhu/history/git/objects/aa/version", "saved history");
+  const result = await a.sync.run("push", undefined, undefined, undefined, {
+    owner: "desktop",
+    id: review.confirmation!.id,
+  });
+  expect(result).toMatchObject({ committed: true, pushed: true, pulled: false });
+  expect(git(remote, "show", "main:Notes/draft.md")).toBe("saved");
+  expect(git(remote, "ls-tree", "-r", "--name-only", "main")).not.toMatch(/history|known_hosts/);
+  expect(readFileSync(path.join(a.root, ".huhu/ssh/known_hosts"), "utf8")).toBe("synthetic host signature");
+});
+
 test("B04 对端在同步确认前前移或分叉时拒绝先提交", async () => {
   const { a, b, remote } = await twoVaults();
   put(a.root, "Notes/base.md", "base");
@@ -579,7 +599,6 @@ describe("纳入范围（ACC-VS-06）", () => {
       ".huhu/vault.json",
       ".huhu/settings.json",
       ".huhu/notes/identities.json",
-      ".huhu/ssh/known_hosts",
       ".huhu/tasks/folder-tree.json",
     ])
       expect(classify(p, []).include, p).toBe(true);
@@ -591,6 +610,7 @@ describe("纳入范围（ACC-VS-06）", () => {
       ".huhu/automations/claims/k.json",
       ".huhu/tasks/dispatches/k.json",
       ".huhu/history/git/HEAD",
+      ".huhu/ssh/known_hosts",
       ".huhu/ui/state.json",
       ".huhu/safe/keyring.json",
       ".huhu/tasks/folders.json",

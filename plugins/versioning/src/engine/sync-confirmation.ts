@@ -113,6 +113,9 @@ export class SyncCandidates {
     if (mode === "pull") {
       // A pull has no candidate tree, but a same-name working change still invalidates the reviewed comparison.
       const hash = createHash("sha256");
+      for (const group of [plan.selectedSafe, plan.credentials.snapshot]) {
+        for (const [name, bytes] of group) hash.update(JSON.stringify([name, bytes.length])).update(bytes);
+      }
       for (const file of plan.files) {
         const location = path.join(this.root, file);
         const stat = lstatSync(location, { throwIfNoEntry: false });

@@ -13,6 +13,14 @@ export const SyncComparison = z.object({
   base: syncOid,
 });
 export type SyncComparison = z.infer<typeof SyncComparison>;
+export const SyncTarget = z.strictObject({
+  repositoryId: z.string(),
+  head: z.string().nullable(),
+  remote: z.string(),
+  branch: z.string(),
+  authRevision: z.uuidv4().nullable(),
+});
+export type SyncTarget = z.infer<typeof SyncTarget>;
 export const SyncMode = z.enum(["pull", "push", "sync"]);
 export type SyncMode = z.infer<typeof SyncMode>;
 export const SyncConfirmation = z.strictObject({

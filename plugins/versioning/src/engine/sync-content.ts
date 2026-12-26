@@ -74,7 +74,9 @@ export class SyncContent {
       if (credentials.omitted.has(file) || credentials.files.has(file)) continue;
       const verdict = classify(file, exclude);
       if (!verdict.include) {
-        skipped.set(file, verdict.reason);
+        // The private history repository flushes pending versions into new Git objects during preview.
+        // Its whole directory is excluded. Compare that boundary, never its volatile object names.
+        skipped.set(file.startsWith(".huhu/history/") ? ".huhu/history/" : file, verdict.reason);
         continue;
       }
       // Git can report literal POSIX filenames (including "*") outside the portable Vault namespace.

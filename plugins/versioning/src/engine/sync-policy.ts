@@ -16,7 +16,6 @@ const HUHU_INCLUDE = [
   "tasks/items/",
   "automations/task-runs/",
   "knowledge/wiki/",
-  "ssh/known_hosts",
   "automations/scripts.json",
 ]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
 
