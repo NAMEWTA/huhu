@@ -166,10 +166,22 @@ async function navigate(page: Page, id: (typeof modules)[number][0]) {
     await expect(page.getByTestId("ledger-module").getByRole("button", { name: "创建第一个账本" })).toBeVisible();
   } else if (id === "automations") {
     const plans = page.getByTestId("plan-directory");
-    for (const title of ["同步 Git 仓库", "资料库文本索引"]) {
-      await expect(plans.getByRole("button", { name: "打开计划 " + title, exact: true })).toBeVisible();
-      await expect(plans.getByRole("button", { name: "更多操作 " + title, exact: true })).toBeEnabled();
+    const ids = new Set<string>();
+    for (const [title, interval] of [
+      ["同步 Git 仓库", "每 30 秒"],
+      ["同步 Git 仓库", "每 1 分钟"],
+      ["资料库文本索引", "每 1 小时"],
+    ] as const) {
+      const opener = page.getByRole("button", { name: "打开计划 " + title, exact: true });
+      const row = plans.locator("[data-plan-id]").filter({ has: opener, hasText: interval });
+      await expect(row).toHaveCount(1);
+      await expect(row.getByTestId("rule-row")).toBeVisible();
+      await expect(row.getByRole("button", { name: "更多操作 " + title, exact: true })).toBeEnabled();
+      const id = await row.getAttribute("data-plan-id");
+      expect(id).toBeTruthy();
+      ids.add(id!);
     }
+    expect(ids.size).toBe(3);
   } else if (id === "health") {
     await expect(page.getByTestId("health-module").getByText("本机活动名额", { exact: true })).toBeVisible();
   } else if (id === "gateway") {
