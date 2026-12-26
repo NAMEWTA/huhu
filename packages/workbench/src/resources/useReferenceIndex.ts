@@ -39,10 +39,9 @@ function referenceList(entries: VaultIndexSnapshot["entries"]) {
   return list;
 }
 
-/** 引用索引：数据源是 vault.indexSnapshot，被过滤的内部目录（`.huhu/`）不出现。 */
-export function useReferenceIndex(): ReferenceIndex {
-  const tree = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
-  const { candidates, known } = referenceList(tree.data?.entries ?? emptyEntries);
+/** 复用宿主已订阅的索引。清空或替换快照时，已挂载的编辑器也能即时看到新的候选。 */
+export function useReferenceCandidates(entries: VaultIndexSnapshot["entries"] | undefined) {
+  const { candidates, known } = referenceList(entries ?? emptyEntries);
   // 编辑器的补全扩展只在文档创建时装载一次：search 必须是稳定的函数，读取最新的候选（否则目录树加载完成前打开的编辑器永远补全不出东西）
   const latest = useRef(candidates);
   latest.current = candidates;
@@ -62,14 +61,19 @@ export function useReferenceIndex(): ReferenceIndex {
     (target: string) => known.has(target.replace(/#.*$/, "")) || known.has(`${target.replace(/#.*$/, "")}/`),
     [known],
   );
+  return { search, exists, pages: candidates };
+}
+
+/** 未持有目录快照的入口自行订阅，保留加载状态与手动重试。 */
+export function useReferenceIndex(): ReferenceIndex {
+  const tree = useCapability<VaultIndexSnapshot>("vault.indexSnapshot");
+  const refs = useReferenceCandidates(tree.data?.entries);
   const refetch = tree.refetch;
   const retry = useCallback(() => {
     void refetch();
   }, [refetch]);
   return {
-    search,
-    exists,
-    pages: candidates,
+    ...refs,
     status: tree.isError ? "unavailable" : !tree.data || tree.isFetching ? "loading" : "ready",
     retry,
   };

@@ -750,6 +750,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                       {archiveReturn}
                       <NoteDocument
                         key={tab.path}
+                        notes={every.isError ? [] : (every.data ?? [])}
+                        referenceEntries={indexEntries.isError ? undefined : indexEntries.data?.entries}
                         path={tab.path}
                         favorite={current?.favorite === true}
                         inspectorOpen={inspector && detail !== null}

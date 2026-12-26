@@ -1,5 +1,4 @@
-import type { KnowledgePassage } from "@huhu/contracts";
-import type { VaultReadRangeOutput } from "@huhu/contracts";
+import type { KnowledgePassage, VaultIndexSnapshot, VaultReadRangeOutput } from "@huhu/contracts";
 import {
   OkRoot,
   RichMarkdownEditor,
@@ -23,7 +22,7 @@ import {
   useEngineEvents,
   requestOpenPath,
   captureOpenRequestSource,
-  useReferenceIndex,
+  useReferenceCandidates,
 } from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
@@ -54,6 +53,7 @@ export interface NoteEditorSurfaceProps {
   rememberedPassages?: readonly KnowledgePassage[] | undefined;
   onRevealSource(): void;
   notes: readonly SurfaceNoteRef[];
+  referenceEntries: VaultIndexSnapshot["entries"] | undefined;
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
   onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
@@ -108,7 +108,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
     );
   }, [engine.vaultId, props.path]);
   // `@` 候选：全 Vault 的文件 / 文件夹（含被“隐藏”的——隐藏只作用于文件树，A02 / A04）
-  const refs = useReferenceIndex();
+  const refs = useReferenceCandidates(props.referenceEntries);
   const notes = useRef(props.notes);
   notes.current = props.notes;
   const onOpen = useRef(props.onOpen);
@@ -350,6 +350,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
     >
       <RichMarkdownEditor
         referenceSearch={refs.search as (q: string) => readonly ReferenceCandidate[]}
+        referencePages={refs.pages}
         docName={docNameOf(props.path)}
         value={props.value}
         onChange={(text) => props.onChange(text, markdownSemanticallyUnchanged)}
