@@ -552,7 +552,10 @@ export function ToolPolicyCatalog({
                     }
                   }}
                 >
-                  <code className="hu-tool-code" title={row.title}>
+                  <code
+                    className="hu-tool-code"
+                    title={row.title === row.name ? row.name : row.name + " · " + row.title}
+                  >
                     {row.name}
                   </code>
                 </Button>
@@ -563,7 +566,9 @@ export function ToolPolicyCatalog({
               header: "来源",
               width: 135,
               cell: (row) => (
-                <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>{row.source.label}</Badge>
+                <Badge tone={row.source.kind === "external" ? "blue" : "neutral"}>
+                  <span title={row.source.label}>{row.source.label}</span>
+                </Badge>
               ),
             },
             {
