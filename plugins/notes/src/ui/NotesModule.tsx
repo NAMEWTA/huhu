@@ -1,3 +1,4 @@
+import { refreshNoteReads } from "./note-read-models.js";
 import { ContentButton } from "@huhu/ui/controls";
 import { useWebSelection } from "@huhu/workbench/web-location";
 import { useDiscoveredCapabilities } from "@huhu/workbench";
@@ -281,13 +282,17 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   }, []);
   const explorerLists = useNotesExplorerLists(explorerFilters, selected, calendarClock, settings.data?.dateTime.zone);
   const { every, dailyDates, folders } = explorerLists;
-  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+  const refresh = () => refreshNoteReads(qc, vaultId, "files");
 
   async function run<T>(capability: string, input: unknown): Promise<T | null> {
     setError(null);
     try {
       const r = await engine.call<T>(capability, input, { write: true });
-      await refresh();
+      await refreshNoteReads(
+        qc,
+        vaultId,
+        capability === "notes.setFavorite" ? "favorites" : capability === "history.checkpoint" ? "history" : "files",
+      );
       return r;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -820,7 +825,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         />
       </div>
       {renderDocumentImageOverlay(openNote, openLinked)}
-      {secondaryViews.renderRememberDialog(availableViews, refresh)}
+      {secondaryViews.renderRememberDialog(availableViews, () => refreshNoteReads(qc, vaultId, "memory"))}
       <NoteContextMenu
         menu={menu}
         onOpen={openNote}

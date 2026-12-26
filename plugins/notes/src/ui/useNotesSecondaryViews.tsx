@@ -4,11 +4,12 @@ import {
   takeAutomationSource,
   useCapability,
   useHasCapability,
+  useEngineEvents,
   type ModuleProps,
   type useEngine,
 } from "@huhu/workbench";
 import { BookOpen, Brain } from "lucide-react";
-import { useCallback, useEffect, useReducer, useState, type RefObject } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import type { RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
@@ -67,7 +68,7 @@ export function useNotesSecondaryViews(
   const reviewGranted = useHasCapability("memory.review");
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
   const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
-  const pendingMemories = usePendingMemories(canReview && knowledgeView === "memory");
+  const pendingMemories = usePendingMemories(active && paneActive && canReview && knowledgeView === "memory");
   const wikiBadges = useCapability<WikiPages>(
     "wiki.pages",
     wikiProject.trim() ? { scope: { projectId: wikiProject.trim() } } : {},
@@ -83,8 +84,17 @@ export function useNotesSecondaryViews(
   const setRememberDraft = (draft: RememberDraft | null) => {
     rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
   };
+  const rememberVersion = useRef(0);
   const [rememberPending, setRememberPending] = useState(false);
   const [rememberError, setRememberError] = useState("");
+  useEngineEvents((event) => {
+    if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
+    rememberVersion.current++;
+    rememberIntent.cancel();
+    setRememberPending(false);
+    setRememberError("");
+    commitRememberDraft((draft) => (draft?.sourcePath || draft?.sourceRef ? null : draft));
+  });
   const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
   const [searchRequest, setSearchRequest] = useState<{ vaultId: string; query: string; sequence: number }>();
@@ -105,9 +115,12 @@ export function useNotesSecondaryViews(
       setRememberDraft({ text: "" });
       return;
     }
+    const version = ++rememberVersion.current;
     setRememberPending(true);
     try {
-      if (!(await flushForComments())) {
+      const flushed = await flushForComments();
+      if (version !== rememberVersion.current) return;
+      if (!flushed) {
         setRememberError("请先处理笔记的保存问题，再记住所选内容。");
         return;
       }
@@ -116,9 +129,10 @@ export function useNotesSecondaryViews(
         setRememberDraft({ text, sourcePath: selected, selection });
       }
     } catch (failure) {
-      setRememberError(failure instanceof Error ? failure.message : String(failure));
+      if (version === rememberVersion.current)
+        setRememberError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      setRememberPending(false);
+      if (version === rememberVersion.current) setRememberPending(false);
     }
   };
   const availableViews = () => {
@@ -184,6 +198,7 @@ export function useNotesSecondaryViews(
                 writable={writable && vault.data?.readOnly === false}
                 canReview={canReview}
                 pendingCount={pendingMemories}
+                active={active && paneActive}
                 selection={memoryRef}
                 searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
                 select={setMemoryRef}

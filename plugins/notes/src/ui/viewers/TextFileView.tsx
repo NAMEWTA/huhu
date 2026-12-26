@@ -112,8 +112,18 @@ function TextEditorBody({
   const text = snap.text;
   const state = snap.state === "error" ? "dirty" : snap.state;
 
-  // 结构诊断：JSON 才有；空文件不报错
-  const diag = language === "json" && loaded && text.trim() !== "" ? diagnoseJson(text) : null;
+  // Validate only settled text. A previous document or edit must never supply the format permission.
+  const json = language === "json" && loaded && text.trim() !== "" ? text : null;
+  const [checked, setChecked] = useState<{ path: string; text: string; diagnosis: ReturnType<typeof diagnoseJson> }>();
+  useEffect(() => {
+    if (json === null) {
+      setChecked(undefined);
+      return;
+    }
+    const timer = setTimeout(() => setChecked({ path, text: json, diagnosis: diagnoseJson(json) }), 250);
+    return () => clearTimeout(timer);
+  }, [path, json]);
+  const diag = checked?.path === path && checked.text === json ? checked.diagnosis : null;
   const eol = lineSeparatorFor(detectPlainFormat(text).eol);
   const vaultReadOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly !== false;
   const encodingError = snap.flushError === unsupportedEncoding;
@@ -183,7 +193,7 @@ function TextEditorBody({
               title={v.formatHint}
               aria-label={v.format}
               data-testid="file-format-json"
-              disabled={!loaded || readOnly || diag?.ok === false}
+              disabled={!loaded || readOnly || (json !== null && !diag?.ok)}
               onClick={format}
             >
               <span className="notes-file-action-label">{v.format}</span>

@@ -1,3 +1,4 @@
+import { refreshNoteReads } from "./note-read-models.js";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { Button, Dialog, DialogPresence } from "@huhu/ui";
 import { useCapability, useEngine, useQueryClient } from "@huhu/workbench";
@@ -26,7 +27,7 @@ export function KnowledgeRestoreNotice({ writable }: { writable: boolean }) {
         { expectedDeletionEpoch: status.data!.deletionEpoch },
         { write: true },
       );
-      await cache.invalidateQueries({ queryKey: [api.vaultId] });
+      await refreshNoteReads(cache, api.vaultId, "restore");
       setConfirm(false);
     } catch (failure) {
       setError(message(failure));

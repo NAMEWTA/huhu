@@ -9,7 +9,7 @@ import {
   useCapability,
   useWorkbenchTimeZone,
 } from "@huhu/workbench";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createFilesDeps,
   folderFileCounts,
@@ -20,6 +20,7 @@ import {
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
+import { dropChangedDirectories, treeChange } from "./tree-events.js";
 import { r } from "./i18n.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
@@ -61,6 +62,16 @@ export function useResourceTree(
   feedback: ReturnType<typeof useWorkbenchFeedback>,
 ) {
   const qc = useQueryClient();
+  const owner = useRef<typeof engine | null>(engine);
+  useLayoutEffect(() => {
+    owner.current = engine;
+    return () => {
+      owner.current = null;
+    };
+  }, [engine]);
+  const access = useRef(0);
+  const [generation, setGeneration] = useState(0);
+  const [suspended, setSuspended] = useState(false);
   const pathLifetime = useRef<object | null>(null);
   const pathEpoch = useRef(0);
   useEffect(() => {
@@ -69,7 +80,7 @@ export function useResourceTree(
     return () => {
       if (pathLifetime.current === alive) pathLifetime.current = null;
     };
-  }, [engine]);
+  }, [engine, generation]);
   const { lastKnownZone } = useWorkbenchTimeZone();
   const newNotePrefix = useCallback(() => noteNamePrefix(new Date(), lastKnownZone), [lastKnownZone]);
   const chosenLocale = useKnowledgeEditorLocale();
@@ -89,7 +100,7 @@ export function useResourceTree(
       return undefined;
     }
   }, [storedText]);
-  const prefs = parsed?.success && matcher ? parsed.data : undefined;
+  const prefs = !suspended && parsed?.success && matcher ? parsed.data : undefined;
   const readFailed = hiddenQ.isError || (!!hiddenQ.data && !prefs);
   const predicate = useMemo(() => displayHidden(matcher), [matcher]);
   const ruleText = prefs?.displayIgnore;
@@ -149,24 +160,23 @@ export function useResourceTree(
   const cb = useRef(p);
   cb.current = p;
 
-  // 外部 / 内部写入都会发 entity.changed / vault.dirChanged：树重新列举
-  useEngineEvents((e) => {
-    if (e.type === "engine.closing") {
-      pathEpoch.current++;
-      setLoaded(new Map());
+  useEngineEvents((event) => {
+    const change = treeChange(event);
+    if (!change) return;
+    pathEpoch.current++;
+    if (change.type === "access") {
+      // Discard both the host's directory receipts and the child's rendered rows. Do not let
+      // an old list, skill open or clipboard request recover access after a later regrant.
+      pathLifetime.current = null;
+      readableRef.current = writeAllowedRef.current = false;
+      loadedRef.current = new Map();
+      setLoaded(loadedRef.current);
+      setGeneration(++access.current);
+      if (change.suspended !== undefined) setSuspended(change.suspended);
       return;
     }
-    if (
-      e.type === "entity.changed" ||
-      e.type === "vault.dirChanged" ||
-      e.type === "vault.fileChanged" ||
-      e.type === "knowledge.policyChanged" ||
-      e.type === "plugin.stateChanged"
-    ) {
-      pathEpoch.current++;
-      setLoaded(new Map());
-      setToken((t) => t + 1);
-    }
+    setLoaded((previous) => dropChangedDirectories(previous, change.paths));
+    setToken((t) => t + 1);
   });
   useEffect(() => {
     setLoaded(new Map());
@@ -177,6 +187,7 @@ export function useResourceTree(
     () =>
       createFilesDeps({
         engine,
+        isCurrent: () => owner.current === engine && generation === access.current && !suspended,
         isDisplayHidden: (path, kind) => hiddenRef.current(path, kind),
         getShowHidden: () => showRef.current,
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
@@ -187,7 +198,7 @@ export function useResourceTree(
         },
         getRoot: () => rootRef.current || "/",
       }),
-    [engine],
+    [engine, generation, suspended],
   );
 
   const native = host();
@@ -319,8 +330,10 @@ export function useResourceTree(
             { write: true },
           ),
         );
+        if (pathLifetime.current !== life) return false;
         const key = queryKey(engine.vaultId, "notes.hidden.get", {});
         await qc.cancelQueries({ queryKey: key, exact: true });
+        if (pathLifetime.current !== life) return false;
         qc.setQueryData(key, result);
         void qc.invalidateQueries({ queryKey: key, exact: true });
         return pathLifetime.current === life;
@@ -353,6 +366,7 @@ export function useResourceTree(
   );
   const onOpen = useCallback(
     (t: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }) => {
+      if (!pathLifetime.current || generation !== access.current || !readableRef.current) return;
       const serial = ++openSequence.current;
       if (t.kind === "folder") return cb.current.onOpenFolder(t.path);
       const parent = t.path.includes("/") ? t.path.slice(0, t.path.lastIndexOf("/")) : "";
@@ -394,12 +408,16 @@ export function useResourceTree(
           if (current()) feedback("当前技能文件不可用，请刷新目录。", "error");
         });
     },
-    [deps, feedback],
+    [deps, feedback, generation],
   );
 
   const menuItems = useCallback((path: string, kind: "file" | "folder") => {
     const isNote = kind === "file" && /\.md$/i.test(path);
-    const act = (a: "move" | "favorite" | "version") => () => cb.current.onMenuAction(a, path, kind);
+    const epoch = pathEpoch.current;
+    const act = (a: "move" | "favorite" | "version") => () => {
+      if (pathLifetime.current && epoch === pathEpoch.current && readableRef.current)
+        cb.current.onMenuAction(a, path, kind);
+    };
     return [
       { id: "move", label: r.move, onSelect: act("move") },
       ...(isNote
@@ -427,6 +445,7 @@ export function useResourceTree(
     mode,
   };
   return {
+    generation,
     pathLifetime,
     writeAllowedRef,
     loaded,

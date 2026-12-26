@@ -1,13 +1,14 @@
+import { refreshNoteReads } from "../note-read-models.js";
 import { useEngine, useQueryClient } from "@huhu/workbench";
 import { useEffect } from "react";
 
-/** 档案写操作的公共外壳：调用能力、刷新所有查询、把错误交给调用方显示。 */
+/** 档案写操作的公共外壳：调用能力、刷新档案与关联文件列表、把错误交给调用方显示。 */
 export function useArchiveCall() {
   const engine = useEngine();
   const qc = useQueryClient();
   return async <T>(capability: string, input: unknown, signal?: AbortSignal): Promise<T> => {
     const r = await engine.call<T>(capability, input, { write: true, ...(signal && { signal }) });
-    await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+    await refreshNoteReads(qc, engine.vaultId, "archives");
     return r;
   };
 }

@@ -16,6 +16,7 @@ export function ResourceTree(p: ResourceTreeProps) {
   const engine = useEngine();
   const feedback = useWorkbenchFeedback();
   const {
+    generation,
     pathLifetime,
     writeAllowedRef,
     loaded,
@@ -51,7 +52,7 @@ export function ResourceTree(p: ResourceTreeProps) {
     setNewSkill(null);
     setCreatingSkill(false);
     setNewSkillError(null);
-  }, [engine]);
+  }, [engine, generation]);
   const folder = p.selectedFolder?.replace(/\/+$/, "");
   const folderParent = folder?.includes("/") ? folder.slice(0, folder.lastIndexOf("/")) : "";
   const knownFolder =
@@ -299,6 +300,7 @@ export function ResourceTree(p: ResourceTreeProps) {
         ) : (
           <Suspense fallback={<div className="notes-resource-loading">{r.loading}</div>}>
             <OkExplorer
+              key={generation}
               {...explorer}
               treeCommand={p.treeCommand}
               visibleFilePaths={p.visibleFilePaths}

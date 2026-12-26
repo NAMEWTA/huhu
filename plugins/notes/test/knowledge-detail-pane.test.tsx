@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { encodeKnowledgeRef, type KnowledgeRef } from "@huhu/contracts";
-import { MotionProvider } from "@huhu/ui";
+import { MotionProvider, CrossfadeSwitch } from "@huhu/ui";
 import { EngineProvider } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
@@ -918,4 +918,49 @@ test("Wiki 旧页先说明已过时，只在明确要求后读取该修订和引
   expect(calls.some(({ capability }) => capability === "wiki.restore" || capability === "knowledge.jobs.queue")).toBe(
     false,
   );
+});
+
+test("离开整个记忆页后暂停审核来源翻页，返回时只接纳新一轮授权读取", async () => {
+  const old = Promise.withResolvers<Response>();
+  let reads = 0;
+  handlers["knowledge.sources.list"] = ({ cursor }) => {
+    if (cursor) return ok({ sources: [] });
+    if (++reads === 1) return old.promise;
+    return ok({
+      sources: [
+        { sourceId: "current", locator: { kind: "session", session: { machine: "新机器", provider: "native" } } },
+      ],
+    });
+  };
+  function Pages() {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button onClick={() => setOpen(!open)}>切换文档</button>
+        <CrossfadeSwitch
+          activeKey={open ? "memory" : "file"}
+          panes={[
+            { key: "memory", node: <Memory review /> },
+            { key: "file", node: <p>普通文档</p> },
+          ]}
+        />
+      </>
+    );
+  }
+  await act(async () => root.render(wrap(<Pages />, true)));
+  await waitFor(() => expect(tab("审核队列")).toBeTruthy());
+  await click(tab("审核队列"));
+  await waitFor(() => expect(reads).toBe(1));
+  await click(named("切换文档")!);
+  await act(async () => {
+    old.resolve(ok({ sources: [], nextCursor: "old-source" }));
+    await old.promise;
+  });
+  await flush();
+  expect(calls.some((c) => c.input.cursor === "old-source")).toBe(false);
+  await click(named("切换文档")!);
+  await waitFor(() =>
+    expect(container.querySelector('select[aria-label="来源机器"]')?.textContent).toContain("新机器"),
+  );
+  expect(reads).toBe(2);
 });

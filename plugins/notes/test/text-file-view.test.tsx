@@ -170,3 +170,72 @@ test("HTML 刷新撤销旧授权，迟到的签发不能替换当前 iframe", as
   unmount();
   expect(h.host.previewRevoke).toHaveBeenLastCalledWith("new");
 });
+
+test("JSON 诊断只显示停笔后的当前文本，换文档和清空不保留旧结果", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const json = (path = "a.json") => <TextFileView path={path} language="json" />;
+    h.snap.text = "{}";
+    const { rerender } = render(json());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(screen.getByTestId("file-diagnostic").textContent).toContain("语法正确");
+    h.snap.text = "{";
+    rerender(json());
+    expect(screen.queryByTestId("file-diagnostic")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(130);
+    });
+    h.snap.text = '{"a":';
+    rerender(json());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(130);
+    });
+    expect(screen.queryByTestId("file-diagnostic")).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(150);
+    });
+    expect(screen.getByTestId("file-diagnostic").textContent).toContain("语法错误");
+    h.snap.text = "[]";
+    rerender(json("b.json"));
+    expect(screen.queryByTestId("file-diagnostic")).toBeNull();
+    h.snap.text = " ";
+    rerender(json("b.json"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(screen.queryByTestId("file-diagnostic")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("长收藏列表只挂载可见批次，保留选中行、首尾和菜单操作", () => {
+  const notes = Array.from({ length: 1000 }, (_, i) => ({ path: i + ".md", title: "第" + i + "条", id: String(i) }));
+  const onOpen = vi.fn(),
+    onMenu = vi.fn();
+  const renderList = (items: typeof notes) => (
+    <NoteExplorer
+      {...({
+        section: "favorites",
+        notes: items,
+        selected: "478.md",
+        tags: [],
+        query: "",
+        onOpen,
+        onMenu,
+      } as unknown as ExplorerProps)}
+    />
+  );
+  const { rerender } = render(renderList(notes));
+  expect(screen.getAllByTestId("note-item").length).toBeLessThan(200);
+  const selected = screen.getByTitle("478.md");
+  expect(selected.getAttribute("aria-current")).toEqual("true");
+  fireEvent.click(selected);
+  expect(onOpen).toHaveBeenCalledWith("478.md");
+  fireEvent.click(screen.getByRole("button", { name: "文件操作 第999条" }));
+  expect(onMenu).toHaveBeenCalledWith(notes[999], expect.any(HTMLElement));
+  rerender(renderList(notes.slice(0, 2)));
+  expect(screen.getAllByTestId("note-item")).toHaveLength(2);
+  expect(screen.queryByTitle("478.md")).toBeNull();
+});
