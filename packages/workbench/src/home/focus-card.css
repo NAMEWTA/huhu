@@ -1,34 +1,41 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
-  .hu-focus-card .shell-card-head {
-    padding-bottom: 8px;
+  .hu-focus-card {
+    background: var(--panel);
+  }
+  .shell-focus-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    flex-shrink: 0;
+    margin-block: auto;
+    padding: 8px 16px 16px;
+    align-items: center;
+    justify-content: center;
   }
   .shell-timer-display {
+    display: grid;
+    place-items: center;
+    inline-size: max(84px, 5.25em);
+    aspect-ratio: 1;
     font-variant-numeric: tabular-nums;
-    font-size: calc(var(--font-size) * 3);
-    font-weight: 500;
-    letter-spacing: -1px;
+    font-size: max(16px, var(--font-size));
+    font-weight: var(--strong-weight);
     line-height: 1.25;
     text-align: center;
   }
-  .shell-timer-display span {
-    color: var(--faint);
-    margin: 0 2px;
+  .shell-timer-display > * {
+    grid-area: 1 / 1;
   }
-  .hu-focus-card > p {
-    font-size: var(--fs-meta);
-    color: var(--faint);
-    text-align: center;
-    margin: 5px 14px 17px;
+  .shell-timer-display svg {
+    inline-size: 100%;
+    block-size: auto;
   }
   .hu-timer-buttons {
     display: flex;
     justify-content: center;
     gap: 8px;
-    padding: 0 15px 20px;
-  }
-  .hu-focus-card {
-    background: var(--sidebar);
+    flex-wrap: wrap;
   }
 }

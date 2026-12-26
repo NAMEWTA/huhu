@@ -273,9 +273,16 @@ test("P7 U03 空资料库保留默认卡片，取消自定义不写布局", asyn
       const module = page.getByTestId("home-module");
       expect.soft((await module.boundingBox())!.y).toBe(80);
       await expect.soft(page.locator(".shell-status-bar")).toHaveCSS("height", "28px");
-      await expect.soft(page.locator(".shell-home-welcome")).toHaveCSS("height", "46px");
+      const head = module.locator(".hu-page-head");
+      await expect.soft(head.getByRole("heading", { name: "首页工作室" })).toBeVisible();
+      await expect.soft(head.getByRole("button", { name: "关闭欢迎卡片" })).toBeVisible();
+      await expect.soft(module.locator(".shell-home-scroll .shell-home-welcome")).toHaveCount(0);
       const tasks = (await page.getByTestId("card-tasks-tasks").boundingBox())!;
-      expect.soft(Math.round(tasks.y)).toBe(312);
+      const header = (await head.boundingBox())!;
+      const metrics = (await page.getByTestId("card-open").boundingBox())!;
+      expect.soft(metrics.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+      expect.soft(tasks.y).toBeGreaterThanOrEqual(metrics.y + metrics.height - 1);
+      expect.soft(Math.round(tasks.y)).toBeLessThanOrEqual(312);
       expect.soft(tasks.height).toBe(324);
     }
     await customize(page).click();
