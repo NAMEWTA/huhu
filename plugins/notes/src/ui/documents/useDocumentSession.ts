@@ -13,6 +13,7 @@ import {
 import { extensionOf } from "@huhu/ui";
 import { MARKDOWN_EXT } from "../../shared/text-encoding.js";
 import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
+import type { RichEditorPort } from "@huhu/editor/rich";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { agentsSessionEngine } from "./agents-session-engine.js";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -35,6 +36,31 @@ function bodyAccess(vaultId: string, vault: Read<VaultMetadata>, grants: Read<Gr
   if (vault?.status !== "success" || grants?.status !== "success") return "pending";
   if (vault.data?.id !== vaultId || vault.data.readOnly !== false) return "failed";
   return grants.data?.some(({ name }) => name === "notes.save") ? "ready" : "denied";
+}
+
+// 富编辑器在 render 更换 onChange，随后才在 passive effect 更新端口。
+// 只接收旧可写端口在本次同步结算中交付的原稿，异步回调仍按只读处理。
+export function useNoteEditorPort(session: DocumentSession | null, encodingUnsupported: boolean) {
+  const access = useNoteWriteAccess(session);
+  const readOnly = !!access.notice || encodingUnsupported;
+  const editor = useRef<RichEditorPort | null>(null);
+  const draining = useRef(false);
+  const writable = useRef<DocumentSession | null>(null);
+  useLayoutEffect(() => {
+    const previous = writable.current;
+    writable.current = readOnly ? null : session;
+    const port = editor.current;
+    if (!readOnly || !session || previous !== session || !port || port.readOnly) return;
+    draining.current = true;
+    try {
+      void port
+        .flush()
+        .catch((error: unknown) => session.setError(error instanceof Error ? error.message : String(error)));
+    } finally {
+      draining.current = false;
+    }
+  }, [readOnly, session]);
+  return { ...access, editor, draining, readOnly };
 }
 
 export function useNoteWriteAccess(session: DocumentSession | null) {

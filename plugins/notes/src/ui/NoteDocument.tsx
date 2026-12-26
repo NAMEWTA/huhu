@@ -7,7 +7,7 @@ import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huh
 import { Save } from "lucide-react";
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
-import { documentSessions, useDocumentSession, useNoteWriteAccess } from "./documents/useDocumentSession.js";
+import { documentSessions, useDocumentSession, useNoteEditorPort } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import { n, t } from "./i18n.js";
@@ -77,7 +77,6 @@ export function NoteDocument(props: NoteDocumentProps) {
   const ed = settings.data?.editor;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
-  const { notice, retry } = useNoteWriteAccess(session);
   const text: string | null = snap.loaded ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
   const committedState = snap.preeditOnly ? "saved" : state;
@@ -85,7 +84,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const draft = snap.draft;
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
-  const readOnly = !!notice || encodingUnsupported;
+  const { editor, draining, readOnly, notice, retry } = useNoteEditorPort(session, encodingUnsupported);
   const encodingNotice = encodingUnsupported ? (
     <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
   ) : null;
@@ -125,7 +124,6 @@ export function NoteDocument(props: NoteDocumentProps) {
     return { chars, lines };
   }, [deferredText]);
 
-  const editor = useRef<RichEditorPort | null>(null);
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
   const {
     mode,
@@ -312,7 +310,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   // 编辑器按事务批交出全文：立即进会话（保存 / 退出 flush 看到的永远是最新文本）；
   // 大纲 / 属性面板用的全文：按键路径上不同步给父组件（会让整个笔记模块重渲染），停手 300 ms 后再给
   const onChange = (next: string, equivalentMarkdown: MarkdownEquivalence) => {
-    if (readOnly || !session || next === session.currentText()) return;
+    if ((readOnly && !draining.current) || !session || next === session.currentText()) return;
     editedText.current = next;
     session.setText(next, mode === "source" ? "source" : "editor", equivalentMarkdown, editor.current ?? undefined);
     if (textTimer.current) clearTimeout(textTimer.current);
