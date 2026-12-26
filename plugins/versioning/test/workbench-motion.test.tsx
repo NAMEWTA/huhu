@@ -1502,7 +1502,7 @@ function syncReview(mode: "sync" | "push" | "pull" = "pull") {
 test.each(["refetch", "denied"] as const)("同步预览后的状态回读在 %s 时区分短暂核对与权限失效", async (reason) => {
   data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
   await mount("sync");
-  const pending = Promise.withResolvers<void>();
+  const pending = deferred<void>();
   invalidateQueries.mockReturnValueOnce(pending.promise);
   call.mockResolvedValueOnce(syncReview("sync"));
   await click("sync-run");
