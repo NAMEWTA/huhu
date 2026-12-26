@@ -231,6 +231,7 @@ export function LiveWorkspaceTerminal({
           )}
         {sessionId && !invalid && (
           <TerminalView
+            scrollbackSearch
             observe={!!agent.external || !!agent.controlled}
             writeClipboard={host()?.copyText}
             baseUrl={endpoint.baseUrl}

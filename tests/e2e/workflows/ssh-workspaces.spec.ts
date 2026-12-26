@@ -466,10 +466,19 @@ test("A06 live SSH scrollback search and terminal links use the same shell", asy
       await expect(input).toBeFocused();
       await input.fill(value);
       await input.press("Enter");
-      await expect(terminal.getByRole("status")).toHaveText("已定位匹配内容");
+      await expect(terminal.getByRole("status")).toHaveText("1/1");
       await expect(terminal.locator(".xterm-rows")).toContainText(value);
       await input.press("Escape");
     };
+    await terminal.getByRole("button", { name: "查找终端回滚" }).click();
+    const search = terminal.getByRole("searchbox", { name: "查找终端回滚" });
+    await search.fill("fixture row ");
+    await search.press("Enter");
+    await expect(terminal.getByRole("status")).toHaveText("1/90");
+    await search.press("Shift+Enter");
+    await expect(terminal.getByRole("status")).toHaveText("90/90");
+    await expect(terminal.locator(".xterm-rows")).toContainText("fixture row 89");
+    await search.press("Escape");
     await find("原终端回滚目标");
     await find(plain);
     for (const [label, href] of [

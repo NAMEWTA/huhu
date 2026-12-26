@@ -549,6 +549,13 @@ test.each([true, false])(
       const fresh = sockets[1]!;
       await act(() => fresh.onopen?.());
       expect(fresh.send).not.toHaveBeenCalledWith(new TextEncoder().encode("before"));
+      const grant = { data: JSON.stringify({ type: "mode", mode: "control", controlId: "replacement" }) };
+      await act(() => socket.onmessage?.(grant));
+      xterm.input?.("stale");
+      expect(fresh.send).not.toHaveBeenCalledWith(new TextEncoder().encode("stale"));
+      await act(() => fresh.onmessage?.(grant));
+      xterm.input?.("after");
+      expect(fresh.send).toHaveBeenLastCalledWith(new TextEncoder().encode("after"));
       expect(el.querySelector(".hu-terminal-overlay button")).toBeNull();
       await act(() => fresh.onmessage?.({ data: JSON.stringify({ type: "closed" }) }));
       expect(el.textContent).toContain("程序已结束");
