@@ -155,8 +155,12 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       await page.getByTestId("notes-display-rules-save").click();
       await expect(page.getByTestId("notes-display-rules-status")).toHaveText("已保存");
       expect((await preferences()).displayIgnore).toBe(clear ? "" : rules);
+      // A settings visit must checkpoint the manual draft before we resume the same open editor.
+      await expect.poll(() => call(page, "vault.agents.draft.get", { path: personal })).toMatchObject({ text: draft });
+      expect(read()).toBe(saved);
       await notes.click();
       await treeSettled(page);
+      await expect(viewer.getByTestId("note-draft-restore")).toHaveCount(0);
     };
     await test.step("隐藏技能与普通文件并回读规则", () => editRules(false));
     const hidden = await preferences();
