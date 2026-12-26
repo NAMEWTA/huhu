@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a12-final-window-attribution-r6-1:
-    name: A12 final-window original default 2k plus separate staged native and map attribution
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
+  a01-e1-original-clock:
+    name: A01 E1 original Web Notes worker clock witness, unchanged original metric
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-2-1-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -25,7 +25,7 @@ jobs:
           fetch-depth: 0
       - name: Real resource admission before tool setup
         run: |
-          echo "50edd9e20d1ab01128b2c0d5d9921866dc0d2033c28edaf9bad2c0daee7dba74  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+          echo "e36a89b47a5d3668f407fdbc2905dafaf8dba38e18d9c997f17c5b27c069e522  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
           node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
         with:
@@ -33,18 +33,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Exact final-window red and correctness gates; same-host original 2k then separate attributed 2k
+      - name: Single original Web Notes E1 witness, no E2 editor run
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a12-final-window-attribution-r6-1-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a12-final-window-attribution-r6-1-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a01-e1-original-clock-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a01-e1-original-clock-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-2-1-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -195,7 +195,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-final-window-attribution-20261225-r6-1'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-2-1-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
