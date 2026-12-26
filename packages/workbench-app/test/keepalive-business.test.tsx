@@ -449,8 +449,15 @@ async function checkLostLockEvent(mode: string) {
     await act(() => {
       field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
-    if (mode === "remote-revoke") {
-      await act(() => Socket.current.send("knowledge.policyChanged"));
+    if (mode !== "remote") {
+      if (mode === "remote-revoke") await act(() => Socket.current.send("knowledge.policyChanged"));
+      else {
+        const later =
+          mode === "remote-switch"
+            ? { ...event, instanceId: "22222222-2222-4222-8222-222222222222" }
+            : { ...event, generation: 3 };
+        await act(() => Socket.current.send("safe.locked", undefined, later));
+      }
       await settle();
       expect(field.isConnected).toBe(false);
       expect(password()).toBeNull();
@@ -584,7 +591,7 @@ async function checkLostLockEvent(mode: string) {
   expect(catalogReads).toBe(1);
   expect(host.textContent).not.toContain(secret);
 }
-test.each(["remote", "remote-instance", "remote-gap", "remote-revoke"])(
+test.each(["remote", "remote-instance", "remote-gap", "remote-revoke", "remote-switch", "remote-next"])(
   "A05 他端锁事件清空真实查询后只保留有依据的禁提交表单 (%s)",
   checkLostLockEvent,
 );
