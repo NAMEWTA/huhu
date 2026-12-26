@@ -108,7 +108,7 @@ async function setup() {
         sourceName="任务"
         targetName="核对采购付款"
         history={vi.fn()}
-        feedback={vi.fn()}
+        actions={{ feedback: vi.fn(), offerUndo: vi.fn() }}
         request={null}
         handled={vi.fn()}
       />
