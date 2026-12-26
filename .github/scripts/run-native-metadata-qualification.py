@@ -126,8 +126,8 @@ try:
  structure=json.loads((p/'stdout').read_text());obs=structure['observation']
  _mark("check-actual-AST")
  assert structure['typescript']=='5.9.3' and structure['originalSHA256']==sha(old_src) and structure['rawSHA256']==sha(raw) and structure['formattedSHA256']==sha(formatted)
- assert structure['normalizedRawFormattedAst'] is True and structure['unchangedOriginalNativeContract'] is True and structure['negativeControls']==8 and structure['fixtureNegativeControls']==5 and structure['originalNativeDetailExpected']==10 and structure['originalLayoutLexicalExpect']==5 and structure['noNativeRun'] is True
- assert obs['originalDirectNamed']==46 and obs['originalNative42']==42 and obs['originalDirectDetail']==3 and obs['originalNativeAssertions']==40 and obs['originalDateTimeCalls']==3 and obs['historicalDynamicDetailHelperUnchanged'] is True and obs['originalLeadingLine']==1589 and structure['oldGateLine']==480
+ assert structure['normalizedRawFormattedAst'] is True and structure['unchangedOriginalNativeContract'] is True and structure['negativeControls']==8 and structure['fixtureNegativeControls']==5 and structure['assertionClassNegativeControls']==4 and structure['originalNativeDetailExpected']==10 and structure['originalLayoutLexicalExpect']==6 and structure['originalLayoutDirectExpectations']==5 and structure['originalLayoutPollExpectations']==1 and structure['leadingAssertionNegativeControls']==3 and structure['leadingAssertionInventory']=={'original':{'direct':5,'poll':1,'total':6},'candidate':{'direct':5,'poll':1,'total':6}} and structure['noNativeRun'] is True
+ assert obs['originalDirectNamed']==46 and obs['originalNative42']==42 and obs['originalDirectDetail']==3 and obs['originalNativeAssertions']==41 and obs['originalNativeDirectExpectations']==39 and obs['originalNativePollExpectations']==2 and obs['assertionInventory']=={'original':{'direct':39,'poll':2,'total':41},'candidate':{'direct':39,'poll':2,'total':41}} and obs['originalDateTimeCalls']==3 and obs['historicalDynamicDetailHelperUnchanged'] is True and obs['originalLeadingLine']==1589 and structure['oldGateLine']==480
  assert structure['registrations']==[365,obs['registrationLine']]
  (q/'structure-receipt.json').write_text(json.dumps(structure,ensure_ascii=False,indent=2)+'\n')
  _mark("lint-source")
@@ -151,7 +151,7 @@ try:
  _mark("write-qualified-summary")
  v=dict(previousQualifiedSHA256=sha(old_src),rawSHA256=sha(raw),sourceSHA256=sha(formatted),oldGateLine=480,registrations=structure['registrations'],
         actualLockedFormat=True,actualNormalizedAST=True,actualLockedOxlint=True,unchangedOriginalNativeContract=True,noNativeRun=True,
-        actualParserCases=6,actualParserPassed=6,actualASTNegatives=8,fixtureASTNegatives=5,cleanupParserCases=8,cleanupParserPassed=8,
+        actualParserCases=6,actualParserPassed=6,actualASTNegatives=8,fixtureASTNegatives=5,assertionClassASTNegatives=4,leadingAssertionASTNegatives=3,cleanupParserCases=8,cleanupParserPassed=8,
         parserControls={'metadata':old_controls,'cleanup':cleanup_controls},structure=structure,allOwnedDrained=True,stageCount=len(receipts),
         minEffectiveRAM=min(s['effectiveAvailableBytes'] for s in samples),minDisk=min(s['volumeFreeBytes'] for s in samples),maxRSS=max(r['maxRSSBytes'] for r in receipts))
  (OUT/'metadata-qualified-summary.json').write_text(json.dumps(v,indent=2)+'\n')

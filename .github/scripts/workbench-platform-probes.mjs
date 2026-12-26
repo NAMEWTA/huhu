@@ -8,7 +8,7 @@ import { platformResources, reason as resourceReason, samplePlatformResources, q
 import { cohorts, witnesses, summarizeUnit, summarizeBrowser, verifyB13Identity } from "./workbench-b13-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-diagnostic-20261226";
+const ref = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226";
 const b = "2f1409183b45b6411e9dec84bad411a2e711f687";
 const base = "29a3f401181e7b2727962b91ea2cabcde5919eb9";
 const tree = "0cecbd82b3a06626a6f1a8790cf280c1f16a2219";
@@ -99,8 +99,8 @@ const report = {
   stages: [],
 };
 let own, publicDir, product, scratch, storeBase;
-const qualityRunnerSHA = "8493c36ff64e50c587b0f4d71fb1ae6c8ee4808fb54dc654dfc373be58c35227";
-const qualityInputSHA = "e915274f981c1474cda54704f47bb0d3a21ef6b6e0681f6f357ca2b6128afe89";
+const qualityRunnerSHA = "2ead5d36ffdeb6a4b571360792c27f6538d66ed2b8f2f2c0e359131f98d5026f";
+const qualityInputSHA = "c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726";
 const priorSpecSHA="39e1e7425fa12ce6776d7aa3920a4035463150d7e47a485589f8f046c86215db", rawSpecSHA="4d7e3d71a0d91ff48904f98cb716d9147ca0a5d4d81bf4a45352ce6730a2473b";
 const metadataTitleHashes=["2e0cdeab7e312acd6e46efe0d919b0852fffe1a8298f13c7eca607b0f05868b2", "bbcee889c9f93939776695072a51fb1063d906ccff35fbc6abb3bc620097cddb", "a7d97dc44bc69330b4294e37f72554cba8bd9425d1071884847b49fc2921accf", "e381d080029674f2144cd3c0e20e07d8e0f8ccea27ba43624ed4b6d5d6896f54", "10d9991a036916f680ad182c7149d73e6fbea8c23a98bee2dacb97f1b18d0752", "2271fed2bef3dc2d52a0324302f9a0f3eeb27f6b44dd29f51af9c93ba42e3448"];
 const cleanupTitleHashes=["c93ac5ac5d61a82cfa95556dcaabb23f79318628ffac0b9f0c47a3bfd165ae4f", "79f7deec3b96ed3e2000e16fee1bbf6c3c3a9e4c438bfa382c0e490ed581aa3b", "177c532e22547aa89023389d1e16abdee53011104ebdfe9bc38afe99a9e262d3", "14a0f949cbecc3f3a412e4da4f56156510eab834514c301f0001b22677c5a334", "1203ef88723258ac21936301b3234fc28630a5cb99d62bcc181603b2181e0e24", "c375ee7742cc7ae8fa85818bf335ed60386f1931d1aef38608e6411c40bd68e5", "7342518ab6edefc1d866e8a1136b6707f691db3ca9f6e478cecc7e8e5b7b7191", "9bdb83b640cd73951cdef4e86bdc0f5ae67307aadfdc5f910369dc9b31c244c6"];
@@ -171,6 +171,8 @@ function validate() {
   report.pairedRawSource={old:b,oldParent:t2,new:paired,newParent:t3,preservedMerge:preserved,rawTestSHA256:rawSpecSHA,onlyExistingProductDelta:css};
   const prior566="2375fc32b7c0caf6579ddd659fa40c1d76fd106c";parent(prior566,b);if(git(qa,"show","-s","--format=%T",prior566)!=="e87102a7cb6fc2f4c7ae49e7377fb535815125b5")throw fail("actual prior #566 QA identity differs");
   report.priorFailedSourceQualification={qa:prior566,source:b,stage:"source-quality-only",exit:1,drained:true,exactInnerFailureUnknown:true,officialArtifactSHA256:"12da5fc046db5d824cee1e109c05f30bf6db4e3b6fccd061eedcfdad5d6a7e0b",notAdmittedAsQualification:true};
+  const prior569="83cdf1005c33650e3d724ec0a9f92483b7168549";parent(prior569,b);if(git(qa,"show","-s","--format=%T",prior569)!=="6c3ee49d8074018fecdbc71aad0af320b5e176ea")throw fail("actual prior #569 QA identity differs");
+  report.priorAssertionInventoryFailure={qa:prior569,source:b,actualStage:"actual-locked-metadata-syntax-AST",exit:1,drained:true,sourceLine:86,sourceColumn:9,officialArtifactSHA256:"444a76738c113d7f7884d8a9d5659d915fb78d6576484dd4446db4f14b5e2f52",notAdmittedAsQualification:true};
   report.pinnedIdentity=identity;
   report.workflowOnlyPaths=approved;
   report.ancestry=[base,...chain.map(v=>v.child),e.GITHUB_SHA];
@@ -326,6 +328,27 @@ function normalizeQualityProgress(text) {
   }
   return {available:true,diagnosticOnly:true,events:rows};
 }
+// Preserve an actually produced and format-checked test source even if its
+// later structural qualification is red. These bytes are not accepted source.
+function collectFormatCandidate(record,progress){
+ if(!progress.available)return;
+ const completed=progress.events.filter(r=>r.kind==="result"&&r.name==="metadata-final-format"&&r.exit===0&&r.drained===true&&r.reason===null);
+ if(completed.length!==1)return;
+ try{
+  const names=fs.readdirSync(scratch).filter(x=>/^native-metadata-actual-[0-9]+$/.test(x));
+  if(names.length!==1)throw Error("format diagnostic root inventory");
+  const root=path.join(scratch,names[0]),qualified=path.join(root,"qualified"),file=path.join(qualified,"source-qualified.spec.ts");
+  if(!fs.lstatSync(root).isDirectory()||!fs.lstatSync(qualified).isDirectory()||fs.realpathSync.native(root)!==root||fs.realpathSync.native(qualified)!==qualified)throw Error("format diagnostic root owner");
+  const stat=fs.lstatSync(file);if(!stat.isFile()||fs.realpathSync.native(file)!==file||stat.size===0||stat.size>150000)throw Error("format diagnostic file owner");
+  const bytes=fs.readFileSync(file);
+  fs.writeFileSync(path.join(publicDir,"source-format-candidate.spec.ts"),bytes,{flag:"wx",mode:0o600});
+  writePublic("source-format-candidate.json",{source:b,pairedSource:"b3f2a2e11d9fe6cb376f2be7af022cd24e72ba16",candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,
+   rawSourceSHA256:rawSpecSHA,actualFormattedSHA256:digest(bytes),bytes:bytes.length,actualFinalFormatExit:0,actualFinalFormatDrained:true,
+   sourceOnly:true,diagnosticOnly:true,structuralQualificationNotInferred:true,nativeNotRun:true,rootExit:record.exit?.code??null});
+  record.sourceFormatCandidate=true;
+ }catch{record.sourceFormatCandidate=false;}
+}
+
 function collectQualityProgress(record) {
   let output={available:false,diagnosticOnly:true,reason:"missing"};
   const f=path.join(scratch,"source-only-progress.jsonl");
@@ -339,6 +362,7 @@ function collectQualityProgress(record) {
   output={...output,source:b,pairedSource:"b3f2a2e11d9fe6cb376f2be7af022cd24e72ba16",candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,rootExit:record.exit?.code??null,supervisorDrained:record.supervisor?.drained===true};
   writePublic("source-quality-progress.json",output);
   record.sourceQualityProgress=output.available;
+  collectFormatCandidate(record,output);
 }
 function verifyQualityProgressControls(){
   const phase={kind:"phase",name:"startup"},start={kind:"start",name:"node-version"},result={kind:"result",name:"node-version",exit:1,drained:true,reason:"unexpected-exit",childError:"AssertionError",childLine:12,childColumn:9},exc={kind:"exception",category:"RuntimeError",line:89};
@@ -373,12 +397,12 @@ function collectQuality() {
       !Array.isArray(v.registrations)||v.registrations.length!==2||v.registrations[0]!==365||v.registrations[1]!==o?.registrationLine||
       !exact(v.registrations,actualStructure.registrations)||!exact(v.structure,actualStructure)||actualStructure.typescript!=="5.9.3"||
       actualStructure.originalSHA256!==priorSpecSHA||actualStructure.rawSHA256!==rawSpecSHA||actualStructure.formattedSHA256!==digest(source)||
-      actualStructure.originalLayoutLexicalExpect!==5||actualStructure.originalNativeDetailExpected!==10||actualStructure.oldGateLine!==480||
+      actualStructure.originalLayoutLexicalExpect!==6||actualStructure.originalLayoutDirectExpectations!==5||actualStructure.originalLayoutPollExpectations!==1||actualStructure.leadingAssertionNegativeControls!==3||!exact(actualStructure.leadingAssertionInventory,{original:{direct:5,poll:1,total:6},candidate:{direct:5,poll:1,total:6}})||actualStructure.originalNativeDetailExpected!==10||actualStructure.oldGateLine!==480||actualStructure.assertionClassNegativeControls!==4||
       actualStructure.normalizedRawFormattedAst!==true||actualStructure.unchangedOriginalNativeContract!==true||actualStructure.noNativeRun!==true||
-      o?.originalDirectNamed!==46||o.originalNative42!==42||o.originalDirectDetail!==3||o.originalNativeAssertions!==40||o.originalDateTimeCalls!==3||
+      o?.originalDirectNamed!==46||o.originalNative42!==42||o.originalDirectDetail!==3||o.originalNativeAssertions!==41||o.originalNativeDirectExpectations!==39||o.originalNativePollExpectations!==2||!exact(o.assertionInventory,{original:{direct:39,poll:2,total:41},candidate:{direct:39,poll:2,total:41}})||o.originalDateTimeCalls!==3||
       o.historicalDynamicDetailHelperUnchanged!==true||o.originalLeadingLine!==1589||!Number.isSafeInteger(o.newLeadingLine)||o.newLeadingLine<1589||
       v.unchangedOriginalNativeContract!==true||v.actualNormalizedAST!==true||v.actualASTNegatives!==8||actualStructure.negativeControls!==8||
-      v.fixtureASTNegatives!==5||actualStructure.fixtureNegativeControls!==5||v.actualLockedFormat!==true||v.actualLockedOxlint!==true||
+      v.fixtureASTNegatives!==5||actualStructure.fixtureNegativeControls!==5||v.assertionClassASTNegatives!==4||v.leadingAssertionASTNegatives!==3||v.actualLockedFormat!==true||v.actualLockedOxlint!==true||
       v.actualParserCases!==6||v.actualParserPassed!==6||v.cleanupParserCases!==8||v.cleanupParserPassed!==8||v.allOwnedDrained!==true||v.noNativeRun!==true||
       !Array.isArray(stages)||stages.length!==expected.length||v.stageCount!==expected.length||
       !stages.every((s,i)=>s.stage===expected[i]&&(s.exit===0||(s.stage==="metadata-original-format"&&s.exit===1))&&!s.reason&&s.ownedGroupDrained===true&&
@@ -397,7 +421,7 @@ function collectQuality() {
   fs.writeFileSync(path.join(publicDir,"source-qualified.spec.ts"),source,{flag:"wx",mode:0o600});
   const evidence={previousQualifiedSHA256:v.previousQualifiedSHA256,rawSHA256:v.rawSHA256,sourceSHA256:digest(source),oldGateLine:v.oldGateLine,registrations:v.registrations,
     leadingAssertionLine:leading[0],actualLockedFormat:true,actualNormalizedAST:true,actualASTNegatives:8,fixtureASTNegatives:5,actualLockedOxlint:true,unchangedOriginalNativeContract:true,
-    originalNative42:42,originalNativeDetailsExpected:10,originalNativeLexicalAssertions:40,originalDateTimeCalls:3,originalLayoutExpectations:5,
+    originalNative42:42,originalNativeDetailsExpected:10,originalNativeLexicalAssertions:41,originalNativeDirectExpectations:39,originalNativePollExpectations:2,originalDateTimeCalls:3,originalLayoutExpectations:6,originalLayoutDirectExpectations:5,originalLayoutPollExpectations:1,assertionClassASTNegatives:4,leadingAssertionASTNegatives:3,
     actualParserCases:6,actualParserPassed:6,cleanupParserCases:8,cleanupParserPassed:8,parserControls:v.parserControls,actualStructure,
     noNativeRun:true,allOwnedDrained:true,previousActualArtifactSHA256:"2d90dddd08ad5af3b14c81413af5a3b364051b2b8174cb83fa1ced1faa4aeead",exactPreviousT2NotRepeated:true,
     stages:stages.map(s=>({stage:s.stage,exit:s.exit,ownedGroupDrained:s.ownedGroupDrained,maxRSSBytes:s.maxRSSBytes,

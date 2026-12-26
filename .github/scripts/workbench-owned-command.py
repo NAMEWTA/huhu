@@ -14,7 +14,7 @@ from pathlib import Path
 B13_PRODUCT = "2f1409183b45b6411e9dec84bad411a2e711f687"
 B13_UNIT_FILES = {}
 B13_BROWSER_SPECS = {}
-B13_REF = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-diagnostic-20261226"
+B13_REF = "refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-assertion-inventory-r2-20261226"
 
 
 def command_allowed(argv, env, cwd):
@@ -70,10 +70,10 @@ def command_allowed(argv, env, cwd):
                 or not node.is_file() or node.resolve() != node
                 or any(not p.is_file() or p.is_symlink() or p.resolve() != p for p in (script, input_zip))
                 or script.stat().st_size > 100000 or input_zip.stat().st_size > 200000
-                or hashlib.sha256(script.read_bytes()).hexdigest() != "8493c36ff64e50c587b0f4d71fb1ae6c8ee4808fb54dc654dfc373be58c35227"
-                or hashlib.sha256(input_zip.read_bytes()).hexdigest() != "e915274f981c1474cda54704f47bb0d3a21ef6b6e0681f6f357ca2b6128afe89"):
+                or hashlib.sha256(script.read_bytes()).hexdigest() != "2ead5d36ffdeb6a4b571360792c27f6538d66ed2b8f2f2c0e359131f98d5026f"
+                or hashlib.sha256(input_zip.read_bytes()).hexdigest() != "c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726"):
                 return False
-            stages[stage] = (b, b, product, ["python3", str(script), "--execute-owned-slot", str(product), str(node), "e915274f981c1474cda54704f47bb0d3a21ef6b6e0681f6f357ca2b6128afe89"])
+            stages[stage] = (b, b, product, ["python3", str(script), "--execute-owned-slot", str(product), str(node), "c5502326e824b14973d3cac502e6e4e50ace5f628c87543b1573c72fc4c7c726"])
         unit_file = B13_UNIT_FILES.get(stage)
         browser_spec = B13_BROWSER_SPECS.get(stage)
         browsers = owned / "browsers"
