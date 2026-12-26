@@ -79,6 +79,9 @@ export const fileTreeRowCSS = `
   [data-item-type="folder"]:not([data-item-selected="true"]) [data-huhu-folder-icon] { color: var(--info-text); }
   [data-item-selected="true"] {
     border-inline-start-color: var(--accent-strong);
+    /* Keep the ellipsis as legible as the selected filename, including short names. */
+    --truncate-marker-opacity: 100%;
+    --truncate-middle-marker-opacity: 100%;
     font-weight: 500;
   }
   [data-item-section="icon"] {
