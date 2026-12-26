@@ -52,6 +52,19 @@
     border-collapse: collapse;
     border-spacing: 0;
   }
+  /* 复用同一款可变字体的常规字形匹配，按字重轴绘制列头和文件操作。 */
+  @supports (font-variation-settings: "wght" 500) {
+    .ssh-file-table[data-file-virtual] th {
+      font-weight: 400;
+      font-variation-settings: "wght" 700;
+    }
+
+    .ssh-file-table[data-file-virtual] button.hu-btn {
+      font-weight: 400;
+      font-variation-settings: "wght" 500;
+    }
+  }
+
   .ssh-file-table .ssh-file-spacer > td {
     padding: 0;
     border: 0;
