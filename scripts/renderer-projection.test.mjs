@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { finished } from "node:stream/promises";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { platformRename } from "../packages/vault/src/rename-platform.ts";
@@ -400,6 +401,13 @@ test("a missing declared dependency leaves previously published output intact", 
   assert.ok(existsSync(path.join(f.web, "assets/worker.js")));
 });
 
+// The pinned ASAR library resolves createPackage with out.end(). Its last
+// writes can still be in flight when the next synchronous extractFile runs.
+async function writeArchive(writing) {
+  const output = await writing;
+  await finished(output, { cleanup: true });
+}
+
 async function asarFixture(t) {
   const f = fixture(t);
   projectRendererAssets(f.options);
@@ -424,7 +432,7 @@ async function asarFixture(t) {
     "out/preload/index.cjs",
   ])
     f.write(app, file, "/* fixture */");
-  await asar.createPackage(app, archive);
+  await writeArchive(asar.createPackage(app, archive));
   return { f, app, resources, archive, asar };
 }
 
@@ -432,14 +440,14 @@ test("ASAR missing the initial index reader is rejected", async (t) => {
   const { app, resources, asar } = await asarFixture(t);
   const incomplete = path.join(resources, "incomplete.asar");
   rmSync(path.join(app, "out/main/index-reader.js"));
-  await asar.createPackage(app, incomplete);
+  await writeArchive(asar.createPackage(app, incomplete));
   assert.throws(() => verifyDesktopAsar(incomplete), /Missing Desktop runtime: out\/main\/index-reader/);
 });
 
 test("ASAR renderer manifest cannot be unpacked even if the external bytes match", async (t) => {
   const { app, resources, asar } = await asarFixture(t);
   const unpacked = path.join(resources, "unpacked.asar");
-  await asar.createPackageWithOptions(app, unpacked, { unpack: RENDERER_MANIFEST });
+  await writeArchive(asar.createPackageWithOptions(app, unpacked, { unpack: RENDERER_MANIFEST }));
   assert.equal(asar.statFile(unpacked, path.join("out/renderer", RENDERER_MANIFEST)).unpacked, true);
   assert.throws(() => verifyDesktopAsar(unpacked), /Renderer asset must remain in ASAR/);
 });
@@ -469,7 +477,7 @@ test("ASAR renderer cannot borrow identical bytes from a link", async (t) => {
     stat: statSync(original),
     streamGenerator: () => createReadStream(original),
   });
-  await asar.createPackageFromStreams(linked, streams);
+  await writeArchive(asar.createPackageFromStreams(linked, streams));
   assert.deepEqual(asar.extractFile(linked, asset), readFileSync(original));
   assert.throws(() => verifyDesktopAsar(linked), /Renderer asset must remain in ASAR/);
 });
@@ -479,7 +487,7 @@ test("real ASAR and resources conform to projected byte ownership", async (t) =>
   assert.equal(verifyDesktopAsar(archive).version, "0.0.23");
   f.write(app, "out/renderer/assets/shared.js", "duplicated");
   const duplicate = path.join(resources, "duplicate.asar");
-  await asar.createPackage(app, duplicate);
+  await writeArchive(asar.createPackage(app, duplicate));
   assert.throws(() => verifyDesktopAsar(duplicate), /shared\.js|重复/);
 });
 
