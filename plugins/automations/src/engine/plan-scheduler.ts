@@ -86,7 +86,7 @@ export class PlanScheduler {
   private readonly reconciliationMs: number;
   private readonly timeoutMs: number;
   private readonly concurrency: number;
-  private timer?: { handle: ReturnType<typeof setTimeout>; at: number };
+  private timer?: { handle: ReturnType<typeof setTimeout>; at: number; regularAt: number };
 
   constructor(
     readonly plans: PlanService,
@@ -100,21 +100,26 @@ export class PlanScheduler {
 
   start(): void {
     if (this.timer || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
-    this.arm(this.heartbeatMs);
+    this.arm(performance.now() + this.heartbeatMs);
   }
 
-  private arm(delay: number) {
-    const at = performance.now() + delay;
+  private arm(at: number, regularAt = at): void {
     if (this.timer && this.timer.at <= at) return;
     if (this.timer) clearTimeout(this.timer.handle);
+    const delay = Math.max(1, Math.ceil(at - performance.now()));
     // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 唯一心跳，在领取前续约，慢动作不会拖延下一跳。
     const handle = setTimeout(() => {
       delete this.timer;
-      this.start();
+      if (this.lifetime.signal.aborted) return;
+      const now = performance.now();
+      if (now < at) return this.arm(at, regularAt);
+      // 提示只提前本次唤醒。休眠跨过多跳时，直接对齐下一次常规心跳。
+      const elapsed = now < regularAt ? 0 : Math.floor((now - regularAt) / this.heartbeatMs) + 1;
+      this.arm(regularAt + elapsed * this.heartbeatMs);
       void this.tick().catch((error: unknown) => this.options.onError?.(error));
     }, delay);
     handle.unref();
-    this.timer = { handle, at };
+    this.timer = { handle, at, regularAt };
   }
 
   stop(): void {
@@ -249,16 +254,20 @@ export class PlanScheduler {
     const actionIds = [...new Set(this.options.actionIds())];
     if (!actionIds.length) return [];
     const scope = { ...this.plans.executionScope(), actionIds };
+    const observedAt = performance.now();
     const now = this.plans.now().getTime();
     const gate = this.options.gate.view();
     const zone = this.plans.timeZone();
     if (!gate.paused) {
       const activeActions = actionIds.filter((id) => this.plans.registry.getAction(id));
-      const before = this.timer ? now + this.heartbeatMs : now;
+      const before = this.timer ? now + Math.max(0, Math.ceil(this.timer.at - observedAt)) : now;
       const due = this.plans.database.read((db) => scheduledPlans(db, scope, activeActions, zone, now, before));
       for (const row of due ?? []) {
         if (row["upcoming"] === 1) {
-          if (this.timer) this.arm(Math.max(1, Number(row["next_at_ms"]) - this.plans.now().getTime()));
+          if (this.timer) {
+            const delay = Math.max(1, Number(row["next_at_ms"]) - this.plans.now().getTime());
+            this.arm(performance.now() + delay, this.timer.regularAt);
+          }
           continue;
         }
         try {
