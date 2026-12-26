@@ -211,9 +211,7 @@ export function PlanInspector({
               controlSize="compact"
               icon={ArrowUpRight}
               aria-label={`打开来源${sourceName}`}
-              onClick={async () => {
-                if (!beforeLeave || (await beforeLeave())) source();
-              }}
+              onClick={source}
             >
               {sourceName}
             </Button>

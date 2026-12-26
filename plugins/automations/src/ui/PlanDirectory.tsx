@@ -13,10 +13,6 @@ import { DataTable } from "@huhu/ui/data-table";
 import {
   useWorkbenchTimeZone,
   readAutomationPlanLink,
-  requestAutomationSource,
-  requestOpenAgentSession,
-  captureOpenRequestSource,
-  requestOpenTask,
   useCapability,
   useEngine,
   useModuleIcons,
@@ -39,6 +35,7 @@ import { PlanInspector } from "./PlanInspector.js";
 import { stateLabel, type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
+import { usePlanSource } from "./plan-source.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 
@@ -154,10 +151,19 @@ export function PlanDirectory({
   const writable = !vault.error && vault.data?.readOnly === false;
   const canCreate = writable && actions.some((a) => a.userCreationAllowed);
   const modules = useModuleIcons();
-  const [sourceError, setSourceError] = useState("");
+
   const settingsPages = useSettingsPages();
   const hasSource = (plugin: string) =>
     !!modules[plugin] || (plugin === "versioning" && settingsPages.some((p) => p.id === plugin));
+
+  const { sourceError, setSourceError, openSource } = usePlanSource({
+    engine,
+    active: active && hostActive && !showingRecord,
+    id,
+    available: !!detail.data && !detail.error && hasSource(detail.data.source.plugin),
+    beforeLeave,
+    onNavigate,
+  });
   useLayoutEffect(() => {
     const saved = navigation.get(engine);
     if (!active || !saved || !panel.current || list.isPending) return;
@@ -185,14 +191,39 @@ export function PlanDirectory({
     } else setCreating("open");
     onPlanRequestHandled?.();
   }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId]);
-  const change = async (values: Partial<Filters>) => {
-    if (beforeLeave && !(await beforeLeave())) return false;
-    setFilter((current) => ({ ...current, ...values }));
+
+  const [search, setSearch] = useState(filter.query);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const generation = useRef(0);
+  function cancelSearch() {
+    clearTimeout(timer.current);
+    generation.current++;
+  }
+  useLayoutEffect(() => {
+    if (!active || !hostActive || id) setSearch(filter.query);
+    return cancelSearch;
+  }, [active, hostActive, id, filter.query]);
+  async function change(values: Partial<Filters>) {
+    cancelSearch();
+    const version = generation.current;
+    const allowed = !beforeLeave || (await beforeLeave());
+    if (version !== generation.current) return false;
+    if (!allowed) {
+      setSearch(filter.query);
+      return false;
+    }
+    setFilter((current) => ({ ...current, ...values, query: values.query ?? search }));
     setCursors([]);
     setSelected([]);
     select(null);
     return true;
-  };
+  }
+  function scheduleSearch(query: string) {
+    cancelSearch();
+    setSearch(query);
+    if (query !== filter.query) timer.current = setTimeout(() => void change({ query }), 250);
+  }
+
   const selectPlan = async (value: string) => {
     if (beforeLeave && !(await beforeLeave())) return false;
     if (document.activeElement instanceof HTMLElement && panel.current?.contains(document.activeElement))
@@ -204,9 +235,7 @@ export function PlanDirectory({
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
   };
-  async function openSource(plan: AutomationPlanDetail) {
-    const { plugin, object } = plan.source;
-    setSourceError("");
+  function goToSource(plan: AutomationPlanDetail) {
     const remember = () =>
       navigation.set(engine, {
         filter,
@@ -216,31 +245,7 @@ export function PlanDirectory({
         tableScroll: panel.current?.querySelector(".hu-data-table-scroll")?.scrollTop ?? 0,
         planId: plan.planId,
       });
-    if (plugin === "homecli" && object.kind === "homecli-observation" && !object.id.startsWith("[")) {
-      const current = captureOpenRequestSource(engine, "homecli");
-      if (!current()) return;
-      try {
-        const sessions = await engine.call<{ id: string; spaceId: string }[]>("homecli.sessions.list", {});
-        if (!current()) return;
-        const session = sessions.find((s) => s.id === object.id);
-        if (!session) {
-          setSourceError("原会话已不可用。");
-          return;
-        }
-        remember();
-        requestOpenAgentSession({ vaultId: engine.vaultId, spaceId: session.spaceId, sessionId: session.id });
-        onNavigate?.("homecli");
-      } catch (e) {
-        setSourceError(e instanceof Error ? e.message : "无法读取原会话。");
-      }
-      return;
-    }
-    remember();
-    if (plugin === "tasks" && object.kind === "task") requestOpenTask(object.id);
-    else requestAutomationSource(engine, plan);
-    if (plugin === "versioning") onNavigate?.("settings", "versioning");
-    else if (plugin === "ledger") onNavigate?.("ledger", "recurring");
-    else onNavigate?.(plugin === "kernel" ? "home" : plugin);
+    void openSource(plan, remember);
   }
   return (
     <section className="automations-plan-directory" data-testid="plan-directory">
@@ -258,8 +263,8 @@ export function PlanDirectory({
           label="搜索计划"
           placeholder="搜索计划"
           maxLength={256}
-          value={filter.query}
-          onChange={(query) => void change({ query })}
+          value={search}
+          onChange={scheduleSearch}
         />
         <Button
           variant="ghost"
@@ -510,7 +515,11 @@ export function PlanDirectory({
           )}
           {shownId && !showingRecord && (
             <section className="automations-plan-inspector" data-testid="rule-detail">
-              {sourceError && <p role="alert">{sourceError}</p>}
+              {sourceError && (
+                <p role="alert">
+                  {sourceError} <Button onClick={() => void detail.refetch()}>重新读取计划</Button>
+                </p>
+              )}
               {detail.error ? (
                 <p role="alert">
                   {detail.error.message}
@@ -541,7 +550,7 @@ export function PlanDirectory({
                   }}
                   source={
                     !detail.error && onNavigate && hasSource(detail.data.source.plugin)
-                      ? () => openSource(detail.data!)
+                      ? () => goToSource(detail.data!)
                       : undefined
                   }
                 />
