@@ -1,5 +1,9 @@
 # B11 · B11 修复任务正文的假缺页 · 验证进展（未签收）
 
+## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
+
+Windows 隔离桌面 tests/e2e/knowledge/note-timeline.spec.ts 的组合 3 实测同一任务正文与相关资源跳转，比较草稿并恢复选区通过。见[文档详情实测](05-note-timeline.md)。该项不单独证明撤权或跨资料库的链接隔离。
+
 原票：[同名任务](../tasks/11-task-links.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

@@ -2,6 +2,21 @@
 
 原票：[同名任务](../tasks/13-time-arc.md)。
 
+## 2026-12-26 Windows 双端实测与原型对照
+
+实测提交 d84f7b3a44f833b7e6be5757fed1ef92dd63831c。Windows x64 隔离桌面，本地打包前的桌面应用和无头 Web。先执行 pnpm build 与独立 Web 构建，再运行 pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g "B13 全天拖动"。两项通过，失败、跳过和不稳定用例均为零。此处仅签收这两项路径。
+
+[四态原型](../source/time-arc-B2.png)的时段、背景、光点、刻度和快捷时间已与下列同分钟截图逐张对照。正式控件按弹窗宽度排版，Web 为 320 × 276，桌面重开为 320 × 259。19:00 的旧实现有月牙节点，但亮光遮住了轮廓，月牙与开口对比仅 1.036。经 a2c136a48 修正，Web 19:00 和桌面重开 19:03 在实际 SVG 的同一对位置测得对比均至少为 3。强制颜色模式保留原生滑尺，焦点框可见。图片只含合成资料的控件。
+
+| 实图 | 原始 PNG 的 SHA-256 |
+| --- | --- |
+| [07:15 上午，静止](13-time-arc/B2-07-15-web-morning-idle.png) | df44950a40f09373035c2df8e06aa9f7205c246dcc33092a3fa93acae366ebaf |
+| [13:30 下午，正在拖动](13-time-arc/B2-13-30-web-day-drag.png) | 3aaba9066b949ba1c586220d12b3ddfbb1af846786d4a1929930d53067b95714 |
+| [18:00 傍晚，关闭吸附点轴取值后恢复吸附](13-time-arc/B2-18-00-web-evening-idle.png) | ce7a43b7abb195e0a6226de8313c9ac697d71a26fd28ac197a17bb430e38de22 |
+| [19:00 夜间，弧上为月牙](13-time-arc/B2-19-00-web-night-idle.png) | 0a29e221357724ecf70b7226558b352b140ae667deee22a22ec6d9c76ee1ffbe |
+| [12:00 强制颜色与降动效，原生滑尺获得焦点](13-time-arc/B13-web-native-slider-forced-colors-reduced.png) | f600a00015b11f7d05a69ad53397fc66258b055152fbfed49825a955f29f6f3d |
+| [19:03 桌面保存后重新打开](13-time-arc/B13-desktop-19-03-reopen.png) | 39f5aaea232bebbab659710a168db30d95f50daa8ac198564cc085b6b7f4d143 |
+
 ## 对象、范围与结论（历史冻结，不是最终交付）
 - 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
 - 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。

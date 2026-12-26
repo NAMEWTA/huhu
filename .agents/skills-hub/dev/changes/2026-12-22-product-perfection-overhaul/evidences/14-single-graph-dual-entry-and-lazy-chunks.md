@@ -1,5 +1,18 @@
 # A14 · 单构建图双宿主投影（阶段证据，不签整票）
 
+## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
+
+Windows 独立桌面实际执行 pnpm build、独立 Web 构建及 tests/e2e/workflows/home-route-style-first-use.spec.ts，七次入口与转场观测均取得回执。见[清单及用量](../../2026-12-22-workbench-delivery-program/source/windows-a14-d84f7b3a4.json)。每条资产保留原始字节、gzip 9、网络计数和清单归属。原生样式文字计入 CSS。区分独立打开与同一会话内累计请求。
+
+| 新进程或新页面 | JS gzip 9 | CSS 含注入 | 字体原始字节 | 预算 |
+| --- | ---: | ---: | ---: | --- |
+| 桌面无库 | 311483 | 85855 | 542320 | 通过 |
+| Web 登录 | 315170 | 88186 | 428668 | 通过 |
+| 桌面恢复首页 | 439800 | 179284 | 549820 | CSS 超限 |
+| Web 直达笔记 | 1555126 | 489802 | 612220 | JS、CSS 超限 |
+
+同次 feature-widgets-css 两条中，私有表格、分栏和图片资产归属通过。日历组合在桌面清单检查 .hu-view-content 失败，settings 与 inputs 两个输出都声明了这个选择器。acf5c39c4 在单独分支去掉冗余源，并补验 .hu-module-layout，需整合和双构建复跑。Windows 真实合成 ASAR 正向用例通过，待补包外清单、同内容链接反例及真实安装包，不用目录夹具抵扣安装包。
+
 **2026-12-25 · 原 d788 的 Linux 实际三投影与 CSS 私有归属。** [正式回执及两份官方原报告](../../2026-12-22-workbench-delivery-program/source/linux-renderer-448/README.md)。双宿主和独立 Web 构建成功，原 CSS 数据表等归属用例1/1。三图必要CSS依次209436/210881/210866字节，超120KB，完整首用/真网络未验；不据此签全票。
 
 2026-12-24 Dot Linux，用户已确认 A 原型与 39 票，但本票只完成宿主投影独立实际构建子切片。原 [A14 任务](../tasks/14-single-graph-dual-entry-and-lazy-chunks.md) 和 [总交接](../../2026-12-22-workbench-delivery-program/handoff.md) 门槛不变。

@@ -1,5 +1,9 @@
 # A16 · 16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复 · 验证进展（未签收）
 
+## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
+
+Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与 workbench-outer-scroll.spec.ts。13 个断点的页头、外壳、存储与笔记样式夹具和双端设置、健康外缘滚动均通过。前一组为 CSS 夹具，后一组为桌面和 Web 工作台，保留 16 组视口、区域尺寸、滚动与恢复数据。[原始测量](../../2026-12-22-workbench-delivery-program/source/windows-a15-a16-d84f7b3a4.json)。图形样式输出归属仍有 A14 的重复来源待复跑。
+
 原票：[同名任务](../tasks/16-css-architecture-cleanup-and-outer-scroll.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

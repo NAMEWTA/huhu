@@ -1,0 +1,595 @@
+{
+  "commit": "d84f7b3a44f833b7e6be5757fed1ef92dd63831c",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "b13-fixed",
+      "stats": {
+        "startTime": "2026-12-26T07:27:24.420Z",
+        "duration": 68033.77100000001,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "1994cc86d9a140800f92d6d49dacb1066c27775c99862807ea8f389aac44d3b2",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "be153bc2edfb6f3ed01fafc91a574a8c02b0fdc6",
+          "line": 402,
+          "name": "B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输入和两端保存回读",
+          "result": "passed",
+          "ms": 47286,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/tasks-motion-combo.spec.ts",
+          "specBlob": "be153bc2edfb6f3ed01fafc91a574a8c02b0fdc6",
+          "line": 1155,
+          "name": "B13 全天拖动与夜间月亮：原 ClockField 与 DST 日期的真实入口",
+          "result": "passed",
+          "ms": 19252,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "combo3",
+      "stats": {
+        "startTime": "2026-12-26T07:28:34.839Z",
+        "duration": 158023.956,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "49d3338b485e3dfd4d73d7f6eb664df4a96e66b893e81dc40695109a0fc7b38e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/note-timeline.spec.ts",
+          "specBlob": "6ac66fec94d8fd116c1ae0deb66e9c7b8fa2f3a7",
+          "line": 77,
+          "name": "文档详情原位比较草稿与提交 · 实时预览",
+          "result": "passed",
+          "ms": 45803,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/note-timeline.spec.ts",
+          "specBlob": "6ac66fec94d8fd116c1ae0deb66e9c7b8fa2f3a7",
+          "line": 77,
+          "name": "文档详情原位比较草稿与提交 · 源码",
+          "result": "passed",
+          "ms": 16298,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/note-timeline.spec.ts",
+          "specBlob": "6ac66fec94d8fd116c1ae0deb66e9c7b8fa2f3a7",
+          "line": 77,
+          "name": "文档详情原位比较草稿与提交 · 阅读",
+          "result": "passed",
+          "ms": 13468,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/note-timeline.spec.ts",
+          "specBlob": "6ac66fec94d8fd116c1ae0deb66e9c7b8fa2f3a7",
+          "line": 77,
+          "name": "组合 3 同一任务正文和相关资源进入同一页，比较未保存正文后返回原选区",
+          "result": "passed",
+          "ms": 56888,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "combo-time",
+      "stats": {
+        "startTime": "2026-12-26T07:31:15.370Z",
+        "duration": 38171.856,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "dc606e760e93d1c178fa3c3c10658a80a3582131c602cd78adbc8369c76dbdd3",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 208,
+          "name": "组合 3：窄屏贴边编辑同一任务提醒，跨 19:00、午夜和 DST 后从自动化回读",
+          "result": "passed",
+          "ms": 30455,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "combo-tree",
+      "stats": {
+        "startTime": "2026-12-26T07:31:55.266Z",
+        "duration": 198914.485,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "3e8db5eec7d773ee3cf983275fcb32cde34714ee6b8e704f232f934efd4574f2",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-display-scope.spec.ts",
+          "specBlob": "948dc918ed1a58b32848943a9dadbc6c0587ea77",
+          "line": 71,
+          "name": "组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变",
+          "result": "timedOut",
+          "ms": 120007,
+          "attempt": 1,
+          "error": "Test timeout of 120000ms exceeded."
+        }
+      ]
+    },
+    {
+      "label": "home22",
+      "stats": {
+        "startTime": "2026-12-26T07:35:16.543Z",
+        "duration": 322190.66,
+        "expected": 6,
+        "skipped": 3,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "cdf291005b8385454d421b7cc470d735fa100ab0cfdc6819fc03a84df374db0d",
+      "cases": [
+        {
+          "spec": "tests/e2e/agents/hc08-integrated.spec.ts",
+          "specBlob": "364c0410ff7d6c1578d9e81104363221b68db2d0",
+          "line": 384,
+          "name": "hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两台 HC 进程",
+          "result": "skipped",
+          "ms": 0,
+          "attempt": 1,
+          "reason": "双机夹具使用 Linux Unix sockets"
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-control-ownership.spec.ts",
+          "specBlob": "31f381f5a1fd1e9fd9bc95c76397eee87b8d1bbb",
+          "line": 145,
+          "name": "HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机器展开和相邻触控",
+          "result": "timedOut",
+          "ms": 120009,
+          "attempt": 1,
+          "error": "Test timeout of 120000ms exceeded."
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-control-ownership.spec.ts",
+          "specBlob": "31f381f5a1fd1e9fd9bc95c76397eee87b8d1bbb",
+          "line": 210,
+          "name": "H5 320px 历史查看、固定和设置页机器展开的实际命中",
+          "result": "passed",
+          "ms": 17760,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-control-ownership.spec.ts",
+          "specBlob": "31f381f5a1fd1e9fd9bc95c76397eee87b8d1bbb",
+          "line": 210,
+          "name": "H5 390px 历史查看、固定和设置页机器展开的实际命中",
+          "result": "passed",
+          "ms": 11425,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-terminal-canvas.spec.ts",
+          "specBlob": "1b8a06ff8f54c5a86d62809027ad7a1cb29f4f5f",
+          "line": 31,
+          "name": "#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次",
+          "result": "passed",
+          "ms": 23421,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-terminal-canvas.spec.ts",
+          "specBlob": "1b8a06ff8f54c5a86d62809027ad7a1cb29f4f5f",
+          "line": 70,
+          "name": "单分栏在窄触屏下可从更多操作选择全部方向，取消不改会话与布局",
+          "result": "passed",
+          "ms": 15364,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/agents/homecli-terminal-canvas.spec.ts",
+          "specBlob": "1b8a06ff8f54c5a86d62809027ad7a1cb29f4f5f",
+          "line": 197,
+          "name": "hc05 窄窗收起辅助栏、键盘换栏和交换后保留终端，重载找回最后焦点",
+          "result": "passed",
+          "ms": 39337,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "ec1af7b9632db88e3c7e6b836978015db436a3fa",
+          "line": 3092,
+          "name": "homecli 递归分栏在两个 Space 隔离，关闭分栏后重开保留剩余终端和比例",
+          "result": "skipped",
+          "ms": 2,
+          "attempt": 1,
+          "reason": "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC"
+        },
+        {
+          "spec": "tests/e2e/shell.spec.ts",
+          "specBlob": "ec1af7b9632db88e3c7e6b836978015db436a3fa",
+          "line": 3233,
+          "name": "homecli 跨标签移动分栏与重排标签保留实际终端",
+          "result": "skipped",
+          "ms": 1,
+          "attempt": 1,
+          "reason": "需要 Herdr Core：请设置 HUHU_HOMECLI_HC_BIN 指向宿主 HC"
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-professional-tracks.spec.ts",
+          "specBlob": "598ec7001a035aab73931b87ddc09fde593d65e4",
+          "line": 177,
+          "name": "UI09 Web HomeCLI 嵌套分屏切换指针后可触摸与键盘调节，原终端继续输入",
+          "result": "passed",
+          "ms": 30127,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "wa22",
+      "stats": {
+        "startTime": "2026-12-26T07:40:40.381Z",
+        "duration": 133057.629,
+        "expected": 8,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "e3df4caea5e19fd97d3231d891d3a30ea009fa017555bf8c8e1393e0511a9f61",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/theme-ok-tokens.spec.ts",
+          "specBlob": "d039dd4feada820cb1e0ebaa392550bb3b069c2b",
+          "line": 165,
+          "name": "F08：四主题的明暗色、紧凑与减少动效",
+          "result": "passed",
+          "ms": 27393,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/theme-ok-tokens.spec.ts",
+          "specBlob": "d039dd4feada820cb1e0ebaa392550bb3b069c2b",
+          "line": 292,
+          "name": "OP-D05：加载 OK 样式保持根变量，并在编辑器和浮层隔离控件重置",
+          "result": "passed",
+          "ms": 10231,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/a14-deferred-skin.spec.ts",
+          "specBlob": "bc70626064842c5399568e9dfc72ed82b05e3e72",
+          "line": 16,
+          "name": "A14 通知和任务仅在首次操作加载，键盘取消、触控重试和样式到达先于挂载",
+          "result": "passed",
+          "ms": 25374,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/css-cascade-ownership.spec.ts",
+          "specBlob": "87d6a653ad5ebaa94084537d3aeaa37207fd4933",
+          "line": 39,
+          "name": "A16 页头、外壳、存储和笔记的样式归属在断点两侧保持一致",
+          "result": "passed",
+          "ms": 1341,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/feature-widgets-css.spec.ts",
+          "specBlob": "c7f19d7463e77ebee9711c1d996fbfd3a2c3b26b",
+          "line": 9,
+          "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+          "result": "passed",
+          "ms": 731,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/feature-widgets-css.spec.ts",
+          "specBlob": "c7f19d7463e77ebee9711c1d996fbfd3a2c3b26b",
+          "line": 33,
+          "name": "A14 日期表单、时钟、MonthCalendar和触摸几何不进入三个真实根入口",
+          "result": "failed",
+          "ms": 73,
+          "attempt": 1,
+          "error": "Error: desktop unique shipped owner .hu-view-content"
+        },
+        {
+          "spec": "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+          "specBlob": "38d402873e312f9e4dd59629055b60dd56a03372",
+          "line": 54,
+          "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+          "result": "passed",
+          "ms": 36555,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/system-page-style-first-use.spec.ts",
+          "specBlob": "fb1f443db3801c78746d52eb6db7068cefa0de6f",
+          "line": 5,
+          "name": "A14 系统页面在实际首用时具备自己的布局，往返后仍可操作",
+          "result": "passed",
+          "ms": 11667,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/workbench-outer-scroll.spec.ts",
+          "specBlob": "159ad6c565a107af6ee49f42781235b96928dd97",
+          "line": 35,
+          "name": "A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920px视口外缘",
+          "result": "passed",
+          "ms": 15977,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u13-22",
+      "stats": {
+        "startTime": "2026-12-26T07:42:59.123Z",
+        "duration": 474434.469,
+        "expected": 13,
+        "skipped": 0,
+        "unexpected": 4,
+        "flaky": 0
+      },
+      "reportSha256": "99733c15caba093fffba54cd6db165604b70ba586d9fba8e5e076d05283f473c",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "a320aa90725d59d749c8565da46cb350278a005c",
+          "line": 11,
+          "name": "A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新打开",
+          "result": "passed",
+          "ms": 11182,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "a320aa90725d59d749c8565da46cb350278a005c",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 隐藏",
+          "result": "passed",
+          "ms": 9453,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "a320aa90725d59d749c8565da46cb350278a005c",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 恢复默认",
+          "result": "passed",
+          "ms": 10033,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "a320aa90725d59d749c8565da46cb350278a005c",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 服务端已添加但响应丢失",
+          "result": "passed",
+          "ms": 15866,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "a320aa90725d59d749c8565da46cb350278a005c",
+          "line": 155,
+          "name": "A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 SSH 与 HomeCLI 保留",
+          "result": "timedOut",
+          "ms": 73165,
+          "attempt": 1,
+          "error": "Test timeout of 60000ms exceeded."
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-terminals.spec.ts",
+          "specBlob": "a1e3ad9957c4ea40dab0a2e01cc6450941a6c059",
+          "line": 72,
+          "name": "A13 桌面四个非终端槽满员后打开第五页，HomeCLI 与 SSH 原连接仍可交互",
+          "result": "passed",
+          "ms": 17824,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 空范围",
+          "result": "passed",
+          "ms": 26995,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 本页有未保存稿",
+          "result": "passed",
+          "ms": 20214,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 另一页后写",
+          "result": "failed",
+          "ms": 29379,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 确认前",
+          "result": "passed",
+          "ms": 28944,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 等待响应",
+          "result": "passed",
+          "ms": 19747,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 保留",
+          "result": "timedOut",
+          "ms": 60012,
+          "attempt": 1,
+          "error": "Test timeout of 60000ms exceeded."
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 清除",
+          "result": "passed",
+          "ms": 18065,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 237,
+          "name": "A13 同代事件日志到期，布局原件一次不可读后手动核实恢复原稿",
+          "result": "passed",
+          "ms": 14713,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 237,
+          "name": "A13 同代事件日志到期，布局原件一次不可读后手动核实未决提交",
+          "result": "passed",
+          "ms": 16556,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notification-arrival.spec.ts",
+          "specBlob": "c3527f57e2a1a6084c860abc7b322e83ff3c6d31",
+          "line": 22,
+          "name": "A18 通知胶囊只为实时新未读轻摆，首行原生滚动与把手单向上滑互不干扰",
+          "result": "passed",
+          "ms": 15092,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notification-island.spec.ts",
+          "specBlob": "24aa63f9111e23857d146797f781ce093760ca62",
+          "line": 82,
+          "name": "顶部通知灵动岛在桌面和触屏居中，开合不写，操作后重开与刷新可回读",
+          "result": "failed",
+          "ms": 8496,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "b06-09",
+      "stats": {
+        "startTime": "2026-12-26T07:50:55.338Z",
+        "duration": 154346.852,
+        "expected": 6,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "98317e893292b8c54c0e919b2187443871092455f57b34ba43bf157aab6f86cb",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "ac9a802a94ddeba8b013c5d7cd0a053a7f304e20",
+          "line": 89,
+          "name": "B06 受控非文本：真实PNG/JPEG栅格解码，HTML与普通未知文件只显示元信息",
+          "result": "passed",
+          "ms": 11884,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 87,
+          "name": "A06/A10：三种入口显示同一限制，右键保留多选，空白菜单在根创建",
+          "result": "passed",
+          "ms": 12874,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 270,
+          "name": "B08 标签浮层与保留的树操作：不占首屏、真实纵向列表、键盘触控与逐层列举",
+          "result": "passed",
+          "ms": 11467,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 429,
+          "name": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "result": "passed",
+          "ms": 15458,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 933,
+          "name": "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位",
+          "result": "passed",
+          "ms": 11697,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 968,
+          "name": "B06 根技能目录与普通文本可复制实际授权父子选区，移走一项拒绝整批",
+          "result": "failed",
+          "ms": 8821,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/explorer-keyboard.spec.ts",
+          "specBlob": "9c3a76fd7af157622f369d1c4eb808fba333ea45",
+          "line": 1032,
+          "name": "B09 配对诊断：已稳定可命中的真实中段控制键点击与五项路径复制",
+          "result": "failed",
+          "ms": 47766,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/notes-web-display-tags.spec.ts",
+          "specBlob": "595eef3260acf6b8f4907ba5f39b0b173cf22700",
+          "line": 11,
+          "name": "B07 B08 独立 Web 标签与逐行显示规则叠加，暂显不写，恢复后重新统计可见文件",
+          "result": "passed",
+          "ms": 30627,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

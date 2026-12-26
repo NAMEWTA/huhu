@@ -1,5 +1,9 @@
 # B12 · B12 让贴边提醒浮层完整可用 · 验证进展（未签收）
 
+## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
+
+Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g "组合 3"，通过 1，失败 0，跳过 0。同计划跨 19 点、跨日与纽约回拨后由自动化中心回读。时间控件及 DST 日期另见[B13 双端与实图](13-time-arc.md)。该项不替代 Web、窄屏、贴边和键盘的全部组合。
+
 原票：[同名任务](../tasks/12-reminder-layout.md)。
 
 ## 对象、范围与结论（历史冻结，不是最终交付）

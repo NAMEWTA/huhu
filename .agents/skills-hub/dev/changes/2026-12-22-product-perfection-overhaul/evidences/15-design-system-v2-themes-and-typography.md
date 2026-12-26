@@ -1,5 +1,9 @@
 # A15 · 主题与字阶基础切片
 
+## 2026-12-26 Windows 定向复验 · d84f7b3a44f833b7e6be5757fed1ef92dd63831c
+
+Windows 独立桌面 tests/e2e/knowledge/theme-ok-tokens.spec.ts 两项通过，F08 覆盖四主题各明暗两态，每态属性、批注与树菜单三屏，残余颜色均为零。显式注入两条错误透明度的反例仍被审计捕获。OP-D05 核对编辑区域与浮层。bc6478f6a 的首次颜色失败保留。[逐态颜色和计数](../../2026-12-22-workbench-delivery-program/source/windows-a15-a16-d84f7b3a4.json)。另查出 Apple 浮动导航、命令面板和 Web 标题栏失焦时玻璃未全部回退，2c275a710 在独立分支修复，三处真实失焦及恢复仍需验证。
+
 2026-12-24 Dot Linux，独立切片，未验收、未合入。原 W2 宿主缺口仍开，A15 原 plan 的直接 A03 底座依赖及改动边界允许先作纯主题部分，不将后续 W3 视为通过。
 
 采用用户已确认 A 原型 `32a9bf4d`（默认七级 11/12/13/14/16/20/24 优先于旧设计表13.5/15/18；硬 px 和 rem 下限、较大 OS root字号、独立编辑器/终端保留）。旧 page-title/section 按真实角色原子替换无兼容别名，Tasks/Automations实际h1保留20。P7 主操作/前景配对不弱化，普通/Markdown --link 与 OK 主操作语义分离，未改vendor。3个真实无消费变量一次删除、4个有效消费保留。Modern Web Guidance 1.0.5 实际 search/retrieve 支持暗色、对比、文本缩放及材质/焦点/forced-colors回退。独立审查拒绝首稿 disabled cascade、opacity、Apple forced colors 特异性、普通链接/OK 主色耦合、硬下限、任务h1错映和旧半径断言；全部修正并补原正式浏览器 computed fixture（真实按钮/目录分页/分类栏）及既有双宿E2E，不用字符串冒充界面。原项目生成器在单槽独占隔离目录真实执行 exit0（约0.79s），CSS sha256 `7365722acf31191b6971fcbe74e29eece5ccc1a9abceee62a229f7210d4ab676`，不是手写产物。
