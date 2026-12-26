@@ -1,11 +1,52 @@
 import { type ActionDescriptor } from "@huhu/contracts";
 import { AnchoredPopover, Button, Field, Select } from "@huhu/ui";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { planSourceName } from "../shared/plan-directory.js";
 import { stateLabel } from "./plan-directory-model.js";
 
 export type Filters = { managementKind: string; actionId: string; sourcePlugin: string; state: string; query: string };
 export const empty: Filters = { managementKind: "", actionId: "", sourcePlugin: "", state: "", query: "" };
+export function usePlanSearch(
+  active: boolean,
+  id: string | null,
+  applied: string,
+  beforeLeave: (() => Promise<boolean>) | undefined,
+  commit: (filters: Partial<Filters> | null, destination: string | null) => void,
+) {
+  const [search, setSearch] = useState(applied);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const generation = useRef(0);
+  function cancelSearch() {
+    clearTimeout(timer.current);
+    generation.current++;
+  }
+  useLayoutEffect(() => {
+    if (!active || id) setSearch(applied);
+    return cancelSearch;
+  }, [active, id, applied]);
+  async function change(values: Partial<Filters>, destination: string | null = null) {
+    cancelSearch();
+    const version = generation.current;
+    const allowed = !beforeLeave || (await beforeLeave());
+    if (version !== generation.current) return false;
+    if (!allowed) {
+      setSearch(applied);
+      return false;
+    }
+    // The same guard covers applying a pending query and opening its selected row.
+    const query = values.query ?? search;
+    commit(destination && query === applied ? null : { ...values, query }, destination);
+    return true;
+  }
+  function scheduleSearch(query: string) {
+    cancelSearch();
+    setSearch(query);
+    if (query !== applied) timer.current = setTimeout(() => void change({ query }), 250);
+  }
+
+  return { search, scheduleSearch, change };
+}
+
 export function PlanFilterDialog({
   initial,
   actions,

@@ -54,9 +54,12 @@ export function usePlanActions() {
       !current ||
       current.planId !== receipt.planId ||
       current.revision !== receipt.revision ||
-      current.intent !== receipt.intent ||
-      !current.policy.allowedOperations.includes(next)
+      current.intent !== receipt.intent
     ) {
+      feedback("计划已变化，请重新查看计划", "info");
+      return;
+    }
+    if (!current.policy.allowedOperations.includes(next)) {
       feedback(message);
       return;
     }
