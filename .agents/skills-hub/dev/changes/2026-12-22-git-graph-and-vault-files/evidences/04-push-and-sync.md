@@ -21,3 +21,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/versioning/test/sync.test.ts；versioning-ux11普通同步入口。
 - 原后续缺口（历史记录，不替代已知新事实）：与A22/B03共享事务边界，合成普通本地远端，不触及用户远端。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+Windows 实机 [e67894e5a 图谱组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 重跑通过。纯推送只更新离线裸库预期引用，检查禁止路径历史、工作副本、index、账本与 MCP 默认排除、预览取消和一般冲突取消。首次超时及双机合成环境见 [B03](03-working-tree.md)。双库显式收发已在 [bed9c957b](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json) 定向通过。待同候选全部复验。

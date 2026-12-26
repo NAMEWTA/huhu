@@ -7,8 +7,8 @@
 | [A01 采集冷启动、大库热操作与交互空闲性能基线（E1–E3）](../../2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md) | 2/4 | 部分。81ed9dc1d Windows 三档冷启 6/6，L1 入口资产 5/5。热读、导入、编辑器、SFTP、检索和监听已记，长文保存与旧定位超时，20 次按键失败。待同口径成对复验。 |
 | [A02 桌面渲染器开启压缩与 Babel 编译精准过滤](../../2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md) | 4/4 | 部分。编译过滤 2/2，中文三用例及桌面、Web 构建通过。待同版确认入口与产物。 |
 | [A03 前置最小共享 UI 原语、清零过时 CSS 基线与迁出 git-history](../../2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md) | 3/3 | 已勾选，待按当前提交复核。 |
-| [A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查](../../2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md) | 4/4 | 失败。3 项实机均在关闭后取 Electron 句柄报错。51dca1675 三项生命周期反例成立，待修复后复验。 |
-| [A05 保险箱改密双框校验、移除 legacyRing、安全对象 GC 与代次清敏](../../2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md) | 4/4 | 部分。工作台丢回执提示两次实跑失败。事件先到反例已修，个人工作区与职责 104/104，待实机复验。 |
+| [A04 邮件富文本双轨发信、大信占位按需拉取与 K06 未知发信回查](../../2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md) | 4/4 | 阻塞。关闭夹具 12/12，实机 3/5。两个分栏在 mail.accounts.save 失败。新建凭据测试项返回 Win32 8，需正常隔离宿主再测。 |
+| [A05 保险箱改密双框校验、移除 legacyRing、安全对象 GC 与代次清敏](../../2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md) | 4/4 | 部分。两项真实首败均已修，工作台 16/16、个人 101/101、职责 3/3，dbb40d82c 真实 10/10。待最终同版。 |
 | [A06 知识库三视图统一内联查找、纯文本视图补齐与编辑器稳定性修复](../../2026-12-22-product-perfection-overhaul/tasks/06-notes-inline-find-plaintext-and-editor-fixes.md) | 3/3 | 部分。查找替换、跨行 CRLF、组合输入和停放恢复四项通过。后续技能草稿改动需联验。 |
 | [A07 待办任务可视化冲突对比、保存分域与按宿主隔离离线草稿](../../2026-12-22-product-perfection-overhaul/tasks/07-tasks-visual-conflict-and-host-drafts.md) | 3/3 | 部分。真实草稿重开、断线与未决写入 5/5，关系图与撤权组合原时限复跑通过。待同版终验。 |
 | [A08 账本跨页 5 秒单删撤销持有者与 Q8-A 派生读模型索引](../../2026-12-22-product-perfection-overhaul/tasks/08-ledger-cross-page-undo-and-q8a-derived-index.md) | 3/3 | 已勾选，待按当前提交复核。 |
@@ -33,8 +33,8 @@
 | [B03 在图和右栏暂存并提交](../../2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md) | 0/3 | 部分。390px 原暂存内容提交、工作区同路径保留修改和回读通过。 |
 | [B04 分清纯推送和受控同步](../../2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md) | 0/3 | 部分。e67894e5a 双机图谱、只读、部分暂存、纯推送、禁止历史与冲突取消原限复跑通过。待同版。 |
 | [B05 在原编辑器比较当前文件](../../2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md) | 0/3 | 部分。桌面 Git 三模式及同任务正文与资源组合全部 4/4，通过比较后回原选区。 |
-| [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 0/3 | 部分。树过滤三反例已修，宿主 24/24，真实技能 4/4 与随包预览全文通过。设置返回草稿待实跑。 |
-| [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 0/3 | 部分。组合 2 已确认技能隐藏后磁盘草稿存在。90e1a5460 保留仍在用的编辑缓冲，待重跑整个组合。 |
+| [B06 在文件树访问根 .agents](../../2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md) | 0/3 | 部分。eef63659a 树、预览、受控文本回读与组合 5/5。保留链接和未授权反例。待最终同版。 |
+| [B07 在插件设置维护逐行忽略规则](../../2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md) | 0/3 | 部分。eef63659a 组合 2 隐藏、暂显、清空不丢草稿，MCP 与受限检索逐步核对通过。10000 项 200 行单实例匹配已过，真实规模待验。 |
 | [B08 标签按需上浮并精简工具栏](../../2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md) | 0/3 | 部分。纵向列表、按需标签与保留操作通过。待整合候选。 |
 | [B09 复制整个选区并定位原件](../../2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md) | 0/3 | 部分。bed9c957b 五项复制和父子批量复制、移走一项拒绝整批都过，待同候选。 |
 | [B10 直接弹图并居中无预览操作](../../2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md) | 0/3 | 部分。查看器 22/23，首败 TXT/JSON 在 bed9c957b 按原时限复测通过，待同候选。 |

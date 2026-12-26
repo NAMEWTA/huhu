@@ -26,3 +26,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：Versioning原普通 Git/sync/history入口；普通导入导出；已有普通B02/B05 QA。
 - 原后续缺口（历史记录，不替代已知新事实）：先补可见普通事务、B03/B04依赖和数据包UI；不迁移特殊复现进一般验收。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+Windows e67894e5a 运行 tests/e2e/workflows/versioning-graph-integration.spec.ts 和 agents/homecli-machines.spec.ts 的同路径双机用例。[首次与单跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 双机独立通过。组合首轮在提交后 5 秒未看到详情，关闭时到 90 秒总限。同提交同用例原时限复跑约 42.75 秒通过。双亲比较和改名、两台同路径合成 Core 的 Git 只读访问与回到原选择、暂存后同路径再编辑、只提交原 index、纯推送、禁止历史拒绝、默认关闭项、范围取消和冲突取消都核对。实际 Git 只接临时裸库。另有 [bed9c957b 双库收发](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bed9c957b.json)，尚待最终同提交串联。

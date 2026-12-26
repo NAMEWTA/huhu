@@ -18,3 +18,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/vault/test/list.test.ts现有；新增真实agents-files普通入口。
 - 原后续缺口（历史记录，不替代已知新事实）：A19 Notes树单 owner，正常技能样例；防御条款另记，不构造特殊复现。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+初次随包和个人技能的目录已返回子项，但旧树将技能包内部条目全部过滤。三条新增反例均在修前失败。只为宿主授权、显示隐藏、非链接、无嵌套点段的文件树行开放例外，未改全局文档识别。f1ac428cd 的 host-files 24/24，来源重放 1594 项字节一致。Windows 运行 tests/e2e/knowledge/agents-files.spec.ts 和 agents-display-scope.spec.ts。[e67894e5a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json) 的四项直接操作通过，组合的来源断言同时碰到将离开的保存状态。[686fd6eaf](../../2026-12-22-workbench-delivery-program/source/windows-journeys-686fd6eaf.json) 补齐随包正文比对后，发现返回设置时仍打开的个人技能回到磁盘正文。eef63659a 新建双端产物后[五项 5/5](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json)，含来源只读、刷新、外改、受控栅格、个人保存重开、完整草稿和受限检索与 MCP 集合复核。仍须最终同版验收。

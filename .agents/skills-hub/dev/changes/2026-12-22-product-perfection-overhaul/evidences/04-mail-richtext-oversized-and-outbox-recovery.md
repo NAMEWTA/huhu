@@ -73,3 +73,9 @@ A04 全部交付与三轮独立审查闭环（终审 `APPROVE`），已双亲合
 ## 2026-12-25 09:18 UTC+8 · #446 原case真实回读补证
 
 原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`；CI `4826027886bee204ea8be8c355621aee7024f9a0`（[run51570193849/job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957)）。原两定向见证2/2；Mail Vitest精确24文件181/181，0skip/todo。完整native Mail23/24，唯一失败 `tests/e2e/workflows/mail.spec.ts:1805`「窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消」，13,571ms；session-flush33/35，原224、293两条组合输入恢复用例失败；均0skip/todo。实际 [官方artifact原字节与SHA、结构化case及接续说明](../../2026-12-22-workbench-delivery-program/handoff.md)。不能将局部通过作整票通过；三个原失败均需真实复现、修复、全量同候选复验。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+Windows 独立桌面，e67894e5a 双端产物加 686fd6eaf 测试。[原三条均在清退时失败](../../2026-12-22-workbench-delivery-program/source/windows-journeys-686fd6eaf.json)。关掉 Playwright 的 Electron 实例后，取 process() 已不能回读原句柄。51dca1675 增加三项反例，d725ea34e 在首次取窗口前绑定本次启动的子进程，同时保留 Linux 独立进程树检查。eef63659a 构建后 restartable-lifecycle 12/12。[五项实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json) 通过 3 项。双夹具停放重开、草稿离场失败与重试、Web 9 MiB 流式上传哈希和取消通过。邮件分栏的跨重开与迟到读取仍在 mail.accounts.save 失败。脱敏探针只记录 INTERNAL 与凭据类别。
+
+[本机接口复核](../../2026-12-22-workbench-delivery-program/source/windows-unit-25e453fa3.json) 独立桌面用桌面依赖 @napi-rs/keyring 2.1.2 在全新随机命名的测试项写 32 个公开固定字节，写前空位确认、写时 GenericFailure / Win32 8、写后仍为空。没有读取或清除已有凭据，未据此推断配额。恢复条件为本机受控的系统凭据存取、删除均成功，重做两项及整套真实验证。历史其他机器或 CI 通过不能替代。

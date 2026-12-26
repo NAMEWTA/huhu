@@ -1,0 +1,252 @@
+{
+  "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "v25-personal",
+      "stats": {
+        "startTime": "2026-12-26T09:26:24.693Z",
+        "duration": 38159.226,
+        "expected": 5,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "91757e28c4a2cb5a7fa7d94e3ae8447fcc467e568f8a346500d2358618a68b3e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-display-scope.spec.ts",
+          "specBlob": "33cde61a35049f4b613d0dbdffa0dffae9fd622d",
+          "line": 71,
+          "name": "组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变",
+          "result": "passed",
+          "ms": 13434,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 9,
+          "name": "受控访问技能目录：自建文本真实回读、随包来源只读及显式刷新",
+          "result": "passed",
+          "ms": 4777,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 45,
+          "name": "受控访问技能目录和编辑自建文本：显式建立来源、真实保存、外部修改后重开",
+          "result": "passed",
+          "ms": 5516,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 89,
+          "name": "B06 受控非文本：真实PNG/JPEG栅格解码，HTML与普通未知文件只显示元信息",
+          "result": "passed",
+          "ms": 4906,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 142,
+          "name": "B2 自建个人技能真实目录、保存重开；同目录后来新增内容只读且随包技能不变",
+          "result": "passed",
+          "ms": 7775,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "v25-safe",
+      "stats": {
+        "startTime": "2026-12-26T09:27:04.489Z",
+        "duration": 61074.316,
+        "expected": 9,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "692f5d81a995482ba9db600b73067058e899959ff4d6efda33a7772d2de34ea6",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 663,
+          "name": "A05 离场期间执行全局锁定，离场已锁时不重复写",
+          "result": "passed",
+          "ms": 5584,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 664,
+          "name": "A05 离场期间执行全局锁定，策略关闭后同代跳过才转手动锁",
+          "result": "passed",
+          "ms": 5642,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 867,
+          "name": "A05 主页全局锁前读时快返，首帧不挂个人页且原代只写一次",
+          "result": "passed",
+          "ms": 4209,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 908,
+          "name": "A05 他端锁事件后回读失败，快返首帧无旧代个人页和目录请求",
+          "result": "failed",
+          "ms": 8683,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 961,
+          "name": "A05 解锁已进入下一代时，迟到的全局锁定回执不再提示已锁",
+          "result": "passed",
+          "ms": 5478,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1010,
+          "name": "A05 手动锁回执丢失后才收到锁事件，快返再次发令只核对，追平后可另行锁定",
+          "result": "passed",
+          "ms": 5112,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1113,
+          "name": "A05 工作台锁写已送达但回执丢失，再次发令只读新代状态",
+          "result": "passed",
+          "ms": 5609,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1155,
+          "name": "A05 锁写送达前断流，同代已锁只读恢复空表单，初设和解锁仍可提交",
+          "result": "passed",
+          "ms": 5298,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1231,
+          "name": "A05 全局锁定先清空初设与解锁表单，状态回补失败只重读",
+          "result": "passed",
+          "ms": 5619,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 1322,
+          "name": "保险箱改密校验与回读，在工作台使用全局命令锁定",
+          "result": "passed",
+          "ms": 8011,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "v25-mail",
+      "stats": {
+        "startTime": "2026-12-26T09:28:07.183Z",
+        "duration": 38996.92,
+        "expected": 3,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "94b12cec7f0d85ebd0d8904b13a1730f3e2976cb2971c9dbf6c2ca067121d885",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/mail-owned-fixtures.spec.ts",
+          "specBlob": "0651aeb5689e9ba681de409e60695d3684b0ea91",
+          "line": 13,
+          "name": "Mail 同宿两个私有桌面夹具，停放及重开原 Vault 不影响另一正在工作的夹具",
+          "result": "passed",
+          "ms": 5302,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1378,
+          "name": "邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值",
+          "result": "failed",
+          "ms": 2415,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1451,
+          "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+          "result": "failed",
+          "ms": 2414,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1764,
+          "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+          "result": "passed",
+          "ms": 4127,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1878,
+          "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+          "result": "passed",
+          "ms": 11079,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "v25-otherlock",
+      "stats": {
+        "startTime": "2026-12-26T09:29:00.858Z",
+        "duration": 9694.134,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "5600ceaa89c916d68ce5720eaeceb536552a55b112c7b8768b02246a84cf8ed9",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "6520187aeb943b902b26c08ea9a4f8cf3de99ab3",
+          "line": 908,
+          "name": "A05 他端锁事件后回读失败，快返首帧无旧代个人页和目录请求",
+          "result": "failed",
+          "ms": 8798,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

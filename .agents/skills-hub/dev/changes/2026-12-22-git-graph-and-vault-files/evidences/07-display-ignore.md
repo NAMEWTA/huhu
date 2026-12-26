@@ -24,3 +24,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/service.test.ts；tests/e2e/knowledge/journey.spec.ts:292为旧hiddenPaths旅程。
 - 原后续缺口（历史记录，不替代已知新事实）：和B06共享树、B08视图，先确规范再同一真实窗口测试。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec.ts 的[组合 2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json) 通过。之前 c3f2d73f2 的反例确认草稿已写、原件不变，返回时却出现恢复按钮。90e1a5460 对仍挂载的技能编辑器保留编辑状态，离开时仍交付草稿。逐次核验隐藏、暂显、撤回暂显、清空和保存，含随包字节、原主体工具集合和受限检索。另有[定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-25e453fa3.json) 覆盖隔离 Git 对照、10000 项的 200 行规则单实例匹配及授权边界。合成投影匹配不代表真实 10000 文件宿主的延时。

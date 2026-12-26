@@ -60,3 +60,7 @@ Lead 在同一提交上执行 pnpm --config.verify-deps-before-run=false build�
 ### 组合验证仍有缺口
 
 2026-12-23。`48f850cd4` 的 13/13 结论保留。另将 A13 `c698df8ca` 试合到整合线 `6d068a5d1` 后，上述丢回执再收到锁事件的快返场景连续两次未能回到锁页。试合并已撤回，详见 [A13 组合记录](13-ws-subscribe-first-and-safe-keepalive.md#试合并与暂停)。重做 A13 整合时一起复核。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+Windows 独立桌面，tests/e2e/workflows/safe-tags.spec.ts 的 A05 与改密用例。[686fd6eaf 测试](../../2026-12-22-workbench-delivery-program/source/windows-journeys-686fd6eaf.json) 工作台手动锁写回执中断时丢失提示，连续两败。883be005a 的五种顺序中仅事件先到首败，61173f04f 只对仍有效的当次命令提示，不重写。[eef63659a](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json) 9/10，他端锁事件在状态清退后丢失禁提交空表单，原限单跑再败。7c0770198 用真实查询重置复现两项，25e453fa3 仅在同实例已确认且事件紧邻时保留空表单，换实例、跳代、再次锁定与撤权均不沿用。工作台筛选 16/16、个人工作区 101/101、职责 3/3。[dbb40d82c 重建双端实跑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-dbb40d82c.json) 10/10，覆盖手动锁、只读回查、迟到回执、他端锁后快返与改密。仍待最终候选。

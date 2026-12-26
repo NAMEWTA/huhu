@@ -1,0 +1,182 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "observations": [
+    {
+      "label": "mail25green",
+      "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "2068d9e17189b301bb7f06066797a67c4d9995ae",
+      "counts": {
+        "passed": 12
+      },
+      "sha256": "85f05ce7848cee2ea1283ec32e3f3eb46728e75f690a202ee85a7f70dcb8c28b"
+    },
+    {
+      "label": "scale25-0",
+      "file": "packages/kernel/test/agents-fresh-skill-workbench.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "dcbe91a8864d5d3f21769c4aa8d741f4ef1d1ca8",
+      "counts": {
+        "passed": 1
+      },
+      "sha256": "ab96e39c8f00efdae2c77b454920b801dfe971524f1790a3f699c7446b3f314b"
+    },
+    {
+      "label": "scale25-1",
+      "file": "packages/kernel/test/agents-owned-workbench.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "4c46c69d98208945548832396786817f466caeb0",
+      "counts": {
+        "passed": 1
+      },
+      "sha256": "379aa1529c1bd4db85f819296a6f0c2222b102804bce230f01ad858194bc6a18"
+    },
+    {
+      "label": "scale25-2",
+      "file": "packages/kernel/test/agents-preview-workbench.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "4ffbe021da9ff7c5e1d55afc10ff6ee712c5eb09",
+      "counts": {
+        "passed": 1
+      },
+      "sha256": "cb2e4f14e381cc6353653fd273026f49f91b47c12f9e5e87e1f798d69820e9d8"
+    },
+    {
+      "label": "scale25-3",
+      "file": "packages/kernel/test/agents-workbench.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "237eee8f87263f95975069b9b8d6d7c79b9278b5",
+      "counts": {
+        "passed": 1
+      },
+      "sha256": "ccd7b7a713cfd54b38004edd2a304d8fb9e7b3a5c63688f74552702695acefbd"
+    },
+    {
+      "label": "scale25-4",
+      "file": "packages/vault/test/list.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "5d55eca6d544f63c599f2767cd7463cd6530b68c",
+      "counts": {
+        "passed": 9
+      },
+      "sha256": "bf934e5463af51e10f790156c67fc1f41ebdf178fae269c59ee0450421639bc1"
+    },
+    {
+      "label": "scale25-5",
+      "file": "plugins/notes/test/agents-viewer-access.test.tsx",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "476cedd9c0a1e29eec37d678121cb8184d06dc6b",
+      "counts": {
+        "passed": 3
+      },
+      "sha256": "7f96bf335450a0022cee9ab513892a0e696548b3bfd31cbf7866bac69fffa21b"
+    },
+    {
+      "label": "scale25-6",
+      "file": "plugins/notes/test/display-ignore-ordinary-rules.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "c694c43a078c895dfd531c5481fd436b5708f068",
+      "counts": {
+        "passed": 1
+      },
+      "sha256": "bd50c9a6c333659784bae87d2934389e9aa44d6ee8814dfa73c9ad8daf2cfbb7"
+    },
+    {
+      "label": "scale25-7",
+      "file": "plugins/notes/test/display-ignore-settings.test.tsx",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "07ca23c24e67ab417f8310a10701ee0c7d772e79",
+      "counts": {
+        "passed": 4
+      },
+      "sha256": "4ee6e74f334bbe83d6c500d73b1114e3516a7257cf1cdb3948f995dc22c21dd1"
+    },
+    {
+      "label": "scale25-8",
+      "file": "plugins/notes/test/display-ignore.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "1d617a1fd2083b71c8827bd06ebf343e81a2ac77",
+      "counts": {
+        "passed": 5
+      },
+      "sha256": "61dcc912ff4ce94ddba43cf420a2c8111f0fe52f350aef9dfce26d1227c0aed5"
+    },
+    {
+      "label": "scale25-9",
+      "file": "plugins/notes/test/display-literal-actions.test.ts",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "e3ef596b3d58745b8a05412d74058f6b3b9131eb",
+      "counts": {
+        "passed": 2
+      },
+      "sha256": "5c47275e0911efc50e5c143a3f779bc8d734a3cba0aca9a94ce82f7ddfc89e5a"
+    },
+    {
+      "label": "rem25-0",
+      "file": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "commit": "25e453fa32986e6c99439dde2dd50996cc8cc1a8",
+      "blob": "f5e6924e9e203ad2d38aebb4a685683bf41641fc",
+      "counts": {
+        "passed": 16,
+        "skipped": 58
+      },
+      "sha256": "0bbc2a5a163314e488f1bb18360975f1181fec03fb82e151be771c31b5d012aa",
+      "selection": "A05"
+    },
+    {
+      "label": "rem25-1",
+      "file": "plugins/safe/test/personal-workspace.test.tsx",
+      "commit": "25e453fa32986e6c99439dde2dd50996cc8cc1a8",
+      "blob": "59db8653ba94cbf9a9d8ff117e2ba71d288a864e",
+      "counts": {
+        "passed": 101
+      },
+      "sha256": "a83e30b287460c784ee36552350ed26ab06929b0b0474e430dc0a0f43e4a43b1"
+    },
+    {
+      "label": "rem25-2",
+      "file": "plugins/safe/test/ui-responsibility.test.ts",
+      "commit": "25e453fa32986e6c99439dde2dd50996cc8cc1a8",
+      "blob": "4db22f83d23b78c9bcd90aad1213aae2f11df4e3",
+      "counts": {
+        "passed": 3
+      },
+      "sha256": "277a82b95f5fd1b9b49ade598fa11e3af04219e9969261f855cea31f7ac0833e"
+    }
+  ],
+  "regressions": [
+    {
+      "label": "red25-remote",
+      "file": "packages/workbench-app/test/keepalive-business.test.tsx",
+      "commit": "eef63659afcb2b51dba588a05335dfe7cb221453",
+      "blob": "12e2a15058a8ea76df5086d39668ac312fc329fb",
+      "counts": {
+        "failed": 2,
+        "passed": 2,
+        "skipped": 68
+      },
+      "sha256": "dee0afb03c667870d104eb4ff5970007a4dd799871293737ff67e9f6639008bc",
+      "testOverride": "7c07701989a3b38942d6d57ef328a63436cdf726",
+      "selection": "A05 他端锁事件清空真实查询"
+    }
+  ],
+  "credentialHost": {
+    "product": "eef63659afcb2b51dba588a05335dfe7cb221453",
+    "probeSha256": "fcf2f745ff3a069e2549395118f7147eeb876ddcb3c6c21bb6685dc1ad01acd8",
+    "logSha256": "7a9633716a9da89d0f175d379ee7de6053cd78845e8fa22785eb183c746295b4",
+    "evidence": {
+      "platform": "win32",
+      "node": "v24.21.0",
+      "step": "write",
+      "initialEmpty": true,
+      "wrote": false,
+      "same": false,
+      "removed": false,
+      "failure": "GenericFailure",
+      "win32": "8",
+      "emptyAfterAttempt": true
+    },
+    "statement": "Win32 独立桌面，使用 apps/desktop 安装的 @napi-rs/keyring 2.1.2，随机隔离的合成项与公开 32 字节固定样本。初始为空，写入失败，结束仍为空。没有枚举或改动已有凭据。只诊断宿主接口可用性，不从错误码推断库容量或归因全部故障。"
+  }
+}

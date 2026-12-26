@@ -22,3 +22,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：普通 SSH FileTable/FilesPanel 与 tests/e2e/ssh/client-files.spec.ts；HomeCLI普通工作区与现有SFTP E2。
 - 原后续缺口（历史记录，不替代已知新事实）：独立Terminal/SFTP owner；性能走同输入专门E2；无需运行特殊安全复现。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 实机与故障复核
+
+[Windows 对照](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bf55d3a90.json) 的 SSH 分隔条触控可用，原 404 断言与实际默认 350 不符。4927f0662 补初值与每步核对。e67894e5a 在独立桌面运行 tests/e2e/workflows/ui09-professional-tracks.spec.ts 的 SSH 连接面板用例，[实测九组记录](../../2026-12-22-workbench-delivery-program/source/windows-a20-e67894e5a.json) 覆盖面板、列边缘及邻区。拖动 32，ArrowRight -16，最后为 366。[两处维护入口更新](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b5af551d7.json)与 HomeCLI 双机分别见前项和[双机与图谱](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json)。同机 Git 目录归属单测首次 5 秒超时后原时限单跑 2257 ms 通过。待同候选完整复验。
