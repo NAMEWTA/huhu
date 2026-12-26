@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import { CrossfadeSwitch } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useResourceTree, type ResourceTreeProps } from "../src/ui/explorer/useResourceTree.js";
@@ -12,7 +13,8 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 };
 let emit: (event: { type: string; payload: unknown }) => void;
 let canSetRules = true;
-const rules = { kind: "displayRules", displayIgnore: "", version: "v1" };
+const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
+let rules = initialRules;
 vi.mock("@huhu/workbench", () => ({
   host: () => null,
   useDiscoveredCapabilities: () => ({
@@ -44,9 +46,21 @@ const props: ResourceTreeProps = {
   isFavorite: () => false,
 };
 let tree: ReturnType<typeof useResourceTree>;
-function Harness() {
+function Tree() {
   tree = useResourceTree(props, engine as unknown as Parameters<typeof useResourceTree>[1], vi.fn());
   return null;
+}
+function Harness({ hidden = false }: { hidden?: boolean }) {
+  return (
+    <CrossfadeSwitch
+      mode="instant"
+      activeKey={hidden ? "settings" : "notes"}
+      panes={[
+        { key: "notes", node: <Tree /> },
+        { key: "settings", node: null },
+      ]}
+    />
+  );
 }
 let root: ReturnType<typeof createRoot>;
 const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protected: "agents", agentsAccess: "text" };
@@ -58,6 +72,7 @@ beforeEach(async () => {
   }));
   openSkill.mockClear();
   canSetRules = true;
+  rules = initialRules;
   await act(() => root.render(<Harness />));
   await act(async () => {
     for (const dir of ["", "left", "right", "left/nested", ".agents"]) await tree.deps.list(dir);
@@ -68,6 +83,84 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
+
+test("B07 在设置保存时先收到不带路径的变更，再收到规则，返回已展开树只校准一次", async () => {
+  const { deps, explorer } = tree;
+  const changed = vi.fn();
+  const stop = explorer.watchDirectories(changed);
+  await act(() => root.render(<Harness hidden />));
+  await send("entity.changed", { kind: "note", id: "", op: "updated" });
+  expect(tree.loaded.size).toBe(0);
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+  expect(changed).not.toHaveBeenCalled();
+  rules = { ...rules, displayIgnore: "*.txt", version: "v2" };
+  await act(() => root.render(<Harness hidden />));
+  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
+  await act(() => root.render(<Harness />));
+  expect(tree.deps).toBe(deps);
+  expect(tree.deps.isDisplayHidden("left/secret.txt", "file")).toBe(true);
+  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
+  expect(changed).not.toHaveBeenCalled();
+  await act(() => root.render(<Harness hidden />));
+  await act(() => root.render(<Harness />));
+  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken + 1);
+  expect(changed).not.toHaveBeenCalled();
+  stop();
+});
+
+test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未知路径仍覆盖全树", async () => {
+  const { explorer } = tree;
+  const invalidated: string[][] = [];
+  const stop = explorer.watchDirectories((affected) =>
+    invalidated.push(["", "left", "left/nested", "right", ".agents"].filter(affected)),
+  );
+  const stale = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(stale.promise);
+  const listing = tree.deps.list("left");
+  await act(() => root.render(<Harness hidden />));
+  await send("vault.fileChanged", { path: "left/a.md", change: "deleted" });
+  await send("vault.fileChanged", { path: "left/b.md", change: "created" });
+  expect(tree.loaded.has("left")).toBe(false);
+  expect(tree.loaded.has("right")).toBe(true);
+  stale.resolve({ entries: [], nextCursor: "stale" });
+  await expect(listing).rejects.toThrow();
+  expect(engine.call).toHaveBeenCalledOnce();
+  expect(invalidated).toEqual([]);
+  await act(() => root.render(<Harness />));
+  expect(invalidated).toEqual([["left"]]);
+  await act(() => root.render(<Harness hidden />));
+  await send("entity.changed", { kind: "note", op: "updated", id: "opaque" });
+  expect(invalidated).toHaveLength(1);
+  await act(() => root.render(<Harness />));
+  expect(invalidated).toEqual([["left"], ["", "left", "left/nested", "right", ".agents"]]);
+  expect(tree.explorer.refreshToken).toBe(explorer.refreshToken);
+  stop();
+});
+
+test("隐藏期间撤权再授权，旧目录回执和延后重列不能跨代复用", async () => {
+  const { explorer, deps, generation } = tree;
+  const changed = vi.fn();
+  const stop = explorer.watchDirectories(changed);
+  await act(() => root.render(<Harness hidden />));
+  await send("vault.dirChanged", { path: "left" });
+  await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+  expect(tree.loaded.size).toBe(0);
+  await send("plugin.stateChanged", { id: "notes", state: "active" });
+  const current = vi.fn();
+  const stopCurrent = tree.explorer.watchDirectories(current);
+  await act(() => root.render(<Harness />));
+  expect(tree.generation).toBeGreaterThan(generation);
+  expect(changed).not.toHaveBeenCalled();
+  expect(current).not.toHaveBeenCalled();
+  await expect(deps.list(".agents")).rejects.toThrow();
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+  await act(async () => {
+    await tree.deps.list(".agents");
+  });
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(true);
+  stopCurrent();
+  stop();
+});
 
 test("任务、批注、无关插件与带索引回执的自动保存不触发文件树重列", async () => {
   const { loaded, explorer } = tree;
