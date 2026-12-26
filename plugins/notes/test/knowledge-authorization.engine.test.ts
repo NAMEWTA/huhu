@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { durableWait } from "./fixtures/durable-wait.js";
 import { rmSync } from "node:fs";
 import { ExposureStore, KnowledgeAccessGate, toolResourceIds } from "@huhu/kernel";
-import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
+import { KNOWLEDGE_BASE, type KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
@@ -13,7 +13,31 @@ import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { knowledgeAccessState, knowledgeAccessResourceStep } from "../src/engine/knowledge/access.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
-import { PUBLICATION_PATH } from "../src/engine/knowledge/publication.js";
+import { KNOWLEDGE_DIR, PUBLICATION_PATH } from "../src/engine/knowledge/publication.js";
+
+test("治理目录不存在时省去下层探测，下一次检查仍能发现未发布的凭据", () => {
+  const f = knowledgeFixture();
+  const abs = vi.spyOn(f.files, "abs");
+  const pending = vi.spyOn(f.catalog.writer, "pendingPaths");
+  const commits = `${KNOWLEDGE_DIR}/commits`;
+  const state = () => knowledgeAccessState(f.files, f.catalog.writer, true);
+  try {
+    expect(state().active).toBe(false);
+    expect(abs).toHaveBeenCalledWith(PUBLICATION_PATH);
+    expect(abs).toHaveBeenCalledWith(KNOWLEDGE_BASE);
+    expect(abs).not.toHaveBeenCalledWith(commits);
+    pending.mockReturnValueOnce(["Docs/hidden.md"]);
+    expect(state()).toMatchObject({ active: true, paths: [{ path: "Docs/hidden.md", state: "pending" }] });
+    f.put(`${commits}/proof.json`, "{}");
+    expect(state).toThrow("知识发布凭据不可用");
+    expect(abs).toHaveBeenCalledWith(commits);
+    expect(pending).toHaveBeenCalledTimes(3);
+  } finally {
+    abs.mockRestore();
+    pending.mockRestore();
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
 
 test(
   "Engine protects a published source across Notes stop and damaged policy state",
