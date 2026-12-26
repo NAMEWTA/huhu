@@ -23,6 +23,9 @@ const harness = vi.hoisted(() => ({
   revision: "r1",
   pauseRevision: "pause-r2",
   paused: false,
+  allowResume: true,
+  delayPause: false,
+  loadingPlan: false,
   release: undefined as undefined | (() => void),
   feedback: vi.fn<
     (
@@ -83,6 +86,17 @@ const occurrence = {
 };
 const plans = [plan("plan-1", "晨间提醒"), plan("plan-2", "周报整理")];
 
+function planView(row: (typeof plans)[number]) {
+  if (!harness.paused || row.planId !== "plan-1") return row;
+  return {
+    ...row,
+    revision: harness.pauseRevision,
+    intent: "paused",
+    state: "paused",
+    policy: { ...row.policy, allowedOperations: harness.allowResume ? ["resume", "delete"] : ["delete"] },
+  };
+}
+
 vi.mock("@huhu/ui", async (load) => ({
   ...(await load<typeof import("@huhu/ui")>()),
   useWorkbenchFeedback: () => harness.feedback,
@@ -113,7 +127,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         });
       }
       if (capability === "automations.plans.read") {
-        const selected = plans.find(({ planId }) => planId === (input as { planId: string }).planId);
+        const selected = plans.map(planView).find(({ planId }) => planId === (input as { planId: string }).planId);
         if (selected?.planId === "plan-2" && harness.focusRead !== "changed")
           return Promise.resolve(
             harness.focusRead === "revoked"
@@ -222,10 +236,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         case "automations.plans.list":
           harness.searchInputs.push((input as { query?: string }).query ?? "");
           return result({
-            plans,
+            plans: plans.map(planView),
             sources: ["automations", "kernel"],
             nextCursor: null,
-            permissions: plans.map((row) => ({
+            permissions: plans.map(planView).map((row) => ({
               planId: row.planId,
               revision: row.revision,
               allowedOperations: row.planId === "plan-1" ? row.policy.allowedOperations : [],
@@ -233,17 +247,12 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           });
         case "automations.plans.read": {
           if (input?.planId && options?.enabled !== false) harness.planReads.push(input.planId);
-          const selected = plans.find(({ planId }) => planId === input?.planId);
+          if (harness.loadingPlan) return { ...result(undefined), isPending: true };
+          const selected = plans.map(planView).find(({ planId }) => planId === input?.planId);
           return result(
             selected
               ? {
                   ...selected,
-                  ...(harness.paused &&
-                    selected.planId === "plan-1" && {
-                      revision: harness.pauseRevision,
-                      intent: "paused",
-                      state: "paused",
-                    }),
                   ...(harness.hasHistory && {
                     lastOccurrence: {
                       occurrenceId: "original-occurrence",
@@ -306,11 +315,15 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
           error: { kind: "field-validation", fields: [{ path: "params.note", message: "请调整补充说明" }] },
         });
       if (capability === "automations.plans.pause") {
-        harness.paused = true;
-        return Promise.resolve({
-          outcome: "completed",
-          plan: { ...plans[0], revision: harness.pauseRevision, intent: "paused" },
-        });
+        function finish() {
+          harness.paused = true;
+          return { outcome: "completed", plan: { ...plans[0], revision: harness.pauseRevision, intent: "paused" } };
+        }
+        if (harness.delayPause)
+          return new Promise((resolve) => {
+            harness.release = () => resolve(finish());
+          });
+        return Promise.resolve(finish());
       }
       return new Promise(
         (resolve) =>
@@ -409,6 +422,9 @@ beforeEach(() => {
   harness.revision = "r1";
   harness.pauseRevision = "pause-r2";
   harness.paused = false;
+  harness.allowResume = true;
+  harness.delayPause = false;
+  harness.loadingPlan = false;
   harness.release = undefined;
   harness.feedback.mockClear();
   window.history.replaceState(null, "", "/");
@@ -1047,6 +1063,49 @@ test.each(["onAutoClose", "onDismiss"] as const)("详情暂停后 %s 收起撤�
   expect(detailButton("撤销")).toBeUndefined();
   await act(async () => toast!.action!.onClick());
   expect(harness.calls.filter((call) => call.capability === "automations.plans.resume")).toHaveLength(0);
+});
+
+test("详情暂停缺少恢复权限时只报告已暂停，删除权限不代表可恢复", async () => {
+  harness.allowResume = false;
+  expect(await pauseInsidePlan()).toBeUndefined();
+  expect(detailButton("撤销")).toBeUndefined();
+  expect(detailButton("删除计划")).toBeDefined();
+  expect(harness.feedback.mock.calls.map(([message]) => message)).toContain("计划已暂停");
+});
+
+test("行内暂停落在旧目录卸载后，不把旧撤销交给重开的目录", async () => {
+  harness.delayPause = true;
+  await mountDirectory();
+  await click(host.querySelector('button[aria-label="暂停计划 晨间提醒"]'));
+  expect(harness.release).toBeDefined();
+  await act(() => root.render(null));
+  await mountDirectory();
+  await act(async () => harness.release!());
+  expect(harness.paused).toBe(true);
+  expect(harness.feedback).not.toHaveBeenCalled();
+});
+
+test("旧目录发出的撤销动作在卸载后不再写入原资料库", async () => {
+  const toast = await pauseInsidePlan();
+  expect(toast?.action).toBeDefined();
+  await act(() => root.render(null));
+  await mountDirectory();
+  await act(async () => toast!.action!.onClick());
+  expect(harness.calls.filter((c) => c.capability === "automations.plans.resume")).toHaveLength(0);
+});
+
+test("菜单请求仍在读详情时关掉，重开同一计划不弹旧确认", async () => {
+  harness.loadingPlan = true;
+  await mountDirectory();
+  await click(host.querySelector('button[aria-label="更多操作 晨间提醒"]'));
+  await click([...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent === "暂停"));
+  expect(planDrawer()?.textContent).toContain("正在读取计划");
+  await click(planDrawer()!.querySelector('[aria-label="关闭详情"]'));
+  expect(planDrawer()).toBeNull();
+  harness.loadingPlan = false;
+  await click(rowOf("晨间提醒"));
+  expect(detailButton("暂停")).toBeDefined();
+  expect(document.querySelector('dialog[open]:not([data-testid="plan-pane"])')).toBeNull();
 });
 
 test("详情暂停未取得新修订时不发出撤销", async () => {
