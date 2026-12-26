@@ -1293,3 +1293,28 @@ test("时区切换取消当前 Vault 的旧查询，刷新打开的账本与设�
     qc.clear();
   }
 });
+
+test("账本外部写入只重读相应账本和目录，插件停用时所有账本重新核实", async () => {
+  const qc = new QueryClient();
+  try {
+    const index = queryKey("vault-a", "ledger.books.list");
+    const records = (bookId: string, vault = "vault-a") => queryKey(vault, "ledger.records.list", { bookId });
+    const report = queryKey("vault-a", "ledger.reports.query", { bookId: "a" });
+    const otherVault = records("a", "vault-b");
+    for (const key of [index, records("a"), report, records("b"), otherVault]) qc.setQueryData(key, {});
+    await invalidateForEvent(qc, "vault-a", {
+      type: "entity.changed",
+      payload: { kind: "ledger", id: "a", op: "updated" },
+    });
+    for (const key of [index, records("a"), report]) expect(qc.getQueryState(key)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(records("b"))?.isInvalidated).toBe(false);
+    await invalidateForEvent(qc, "vault-a", {
+      type: "plugin.stateChanged",
+      payload: { id: "ledger", state: "disabled" },
+    });
+    expect(qc.getQueryState(records("b"))?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(otherVault)?.isInvalidated).toBe(false);
+  } finally {
+    qc.clear();
+  }
+});

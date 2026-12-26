@@ -1102,3 +1102,54 @@ test("closed advanced record filters do not enumerate the dictionary; opening sh
     harness.recordDictionary = previous;
   }
 });
+
+test("上千行预览按虚拟窗口渲染，确认包含窗口外的选中行且排除待处理行", async () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => row("row-" + i, i + 2, "账单" + i));
+  harness.preview = {
+    ...preview(),
+    rows: [...rows, { ...row("pending", 1002, "待核对"), state: "pending" }],
+    counts: { ...preview().counts, ready: 1000, pending: 1 },
+  };
+  await toReview();
+  const table = activePanel()?.querySelector('[data-virtual="true"] table');
+  expect(table?.getAttribute("aria-rowcount")).toBe("1002");
+  expect(table?.querySelectorAll('input[type="checkbox"]').length).toBeLessThan(100);
+  await click(button("确认导入"));
+  await vi.waitFor(() =>
+    expect(harness.calls.at(-1)).toMatchObject({
+      capability: "ledger.imports.confirm",
+      input: { selectedRowIds: rows.map(({ rowId }) => rowId) },
+    }),
+  );
+});
+test("总览三项都为空时保留一条指引和三种操作", async () => {
+  const onSection = vi.fn(),
+    onCycle = vi.fn();
+  await act(() =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <Overview
+          book={{
+            id: "b1",
+            name: "个人账本",
+            status: "active",
+            defaultCurrency: "CNY",
+            revision: "1",
+            schemaVersion: 1,
+          }}
+          readOnly={false}
+          openResource={vi.fn()}
+          onSection={onSection}
+          onCycle={onCycle}
+        />
+      </MotionProvider>,
+    ),
+  );
+  const guide = host.querySelector('[aria-label="预算与期次指引"]');
+  for (const label of ["查看本月预算", "查看固定收支", "查看贷款补记"]) {
+    expect(guide?.contains(button(label)!)).toBe(true);
+    await click(button(label));
+  }
+  expect(onSection).toHaveBeenCalledWith("budgets");
+  expect(onCycle.mock.calls).toEqual([["fixed"], ["loan"]]);
+});
