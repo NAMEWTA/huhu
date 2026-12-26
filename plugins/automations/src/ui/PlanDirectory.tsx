@@ -1,17 +1,6 @@
 import { type ActionDescriptor, type PluginStatus, type PlanListPageSchema } from "@huhu/contracts";
+import { Button, SlideDrawer, SearchBox, Select, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
 import {
-  Badge,
-  Button,
-  SlideDrawer,
-  SearchBox,
-  Select,
-  controlMotion,
-  useRetainedValue,
-  useWorkbenchFeedback,
-} from "@huhu/ui";
-import { DataTable } from "@huhu/ui/data-table";
-import {
-  useWorkbenchTimeZone,
   readAutomationPlanLink,
   useCapability,
   useEngine,
@@ -24,18 +13,17 @@ import { useAutomationPlanTargetName, type AutomationPlanDetail } from "@huhu/wo
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ListFilter, Plus } from "lucide-react";
 import { z } from "zod";
-import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { PlanBatch } from "./PlanBatch.js";
 import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { planSourceName } from "../shared/plan-directory.js";
-import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
+import { OccurrenceDetail } from "./OccurrenceDetail.js";
 import { PlanInspector } from "./PlanInspector.js";
-import { stateLabel, type OperationRequest } from "./plan-directory-model.js";
+import { type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
+import { PlanDirectoryList } from "./PlanDirectoryList.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 
@@ -86,7 +74,7 @@ export function PlanDirectory({
   onPlanClosed?(): void;
 }) {
   const engine = useEngine();
-  const { zone } = useWorkbenchTimeZone();
+
   const [filter, setFilter] = useState(navigation.get(engine)?.filter ?? empty);
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
   const [order, setOrder] = useState(navigation.get(engine)?.order ?? "default");
@@ -171,10 +159,10 @@ export function PlanDirectory({
     panel.current.scrollTop = saved.scroll;
     const table = panel.current.querySelector<HTMLElement>(".hu-data-table-scroll");
     if (table) table.scrollTop = saved.tableScroll;
-    const row = [...panel.current.querySelectorAll<HTMLElement>("tr[data-plan-id]")].find(
+    const row = [...panel.current.querySelectorAll<HTMLElement>("[data-plan-id]")].find(
       (element) => element.dataset.planId === saved.planId,
     );
-    invoker.current = row ?? fallback.current;
+    invoker.current = row?.querySelector<HTMLElement>('[data-testid="rule-row"]') ?? row ?? fallback.current;
     if (!id) invoker.current?.focus({ preventScroll: true });
   }, [active, engine, list.isPending, id]);
   function select(value: string | null) {
@@ -323,8 +311,15 @@ export function PlanDirectory({
               <PlanBatch rows={selected} clear={() => setSelected([])} beforeLeave={beforeLeave} />
             </div>
           )}
-          <DataTable
-            label="计划列表"
+          <PlanDirectoryList
+            panel={panel}
+            active={active}
+            paused={paused}
+            vaultName={vault.data?.name}
+            detailId={detail.data?.planId}
+            targetName={targetName}
+            sourceTitle={sourceTitle}
+
             rows={rows}
             {...(selecting &&
               writable && {
@@ -333,8 +328,7 @@ export function PlanDirectory({
                   onChange: (keys: ReadonlySet<string>) => setSelected(rows.filter((row) => keys.has(row.planId))),
                 },
               })}
-            rowKey={(p) => p.planId}
-            rowAttrs={(p) => ({ "data-plan-id": p.planId })}
+
             selectedKey={id}
             onActivate={openRow}
             loading={list.isPending}
@@ -349,90 +343,7 @@ export function PlanDirectory({
                 "尚无计划"
               )
             }
-            columns={[
-              {
-                id: "title",
-                header: "计划",
 
-                cell: (p) => {
-                  const vaultName = p.target.kind === "vault" ? vault.data?.name : undefined;
-                  const rowTarget = p.planId === detail.data?.planId ? targetName : vaultName;
-                  const title = rowTarget && rowTarget !== p.title ? `${p.title} · ${rowTarget}` : p.title;
-                  return (
-                    <>
-                      <Button
-                        variant="ghost"
-                        layout="item"
-                        data-testid="rule-row"
-                        aria-haspopup="dialog"
-                        aria-label={`打开计划 ${title}`}
-                        onClick={() => void selectPlan(p.planId)}
-                      >
-                        {title}
-                      </Button>
-                      <small className="automations-directory-source">
-                        {sourceTitle(p.source.plugin)} · {p.managementKind === "builtin" ? "内置计划" : "用户计划"}
-                      </small>
-                    </>
-                  );
-                },
-              },
-              {
-                id: "schedule",
-                header: "触发方式与下次时间",
-                cell: (p) => {
-                  const next = p.nextAt && formatVaultInstant(p.nextAt, zone);
-                  const once = next && p.scheduleSummary === `一次性 · ${next}`;
-                  return (
-                    <div className="automations-directory-schedule">
-                      <span>{once ? "一次性" : p.scheduleSummary}</span>
-                      {p.nextAt && (
-                        <time dateTime={p.nextAt}>
-                          {paused ? "原排期 " : isConsolidation(p) ? "下次检查 " : ""}
-                          {next}
-                        </time>
-                      )}
-                    </div>
-                  );
-                },
-              },
-              {
-                id: "state",
-                header: "状态与最近结果",
-                cell: (p) => (
-                  <>
-                    <span className={controlMotion.fadeIn} key={p.state + String(paused)}>
-                      <Badge
-                        tone={
-                          p.state === "scheduled" && !paused ? "success" : p.state === "blocked" ? "warning" : "neutral"
-                        }
-                      >
-                        {paused && p.state === "scheduled" ? "全局暂停" : stateLabel[p.state]}
-                      </Badge>
-                    </span>
-                    <span>
-                      {" "}
-                      ·{" "}
-                      {p.lastOccurrence ? (
-                        isConsolidation(p) && active ? (
-                          <KnowledgeReceipt
-                            compact
-                            planId={p.planId}
-                            occurrenceId={p.lastOccurrence.occurrenceId}
-                            state={p.lastOccurrence.state}
-                          />
-                        ) : (
-                          occurrenceStateLabel[p.lastOccurrence.state]
-                        )
-                      ) : (
-                        "尚未运行"
-                      )}
-                    </span>
-                  </>
-                ),
-              },
-            ]}
-            rowActionsWidth={88}
             rowActions={(row) => (
               <PlanRowActions
                 feedback={feedback}

@@ -156,9 +156,6 @@
     overflow: auto;
     overflow-wrap: anywhere;
   }
-  .automations-plan-list-panel {
-    container: plan-list / inline-size;
-  }
   .automations-plan-list-panel col:nth-last-child(3) {
     width: min(40%, 17rem);
   }
@@ -205,46 +202,33 @@
     font-variant-numeric: tabular-nums;
     white-space: normal;
   }
-  @container plan-list (inline-size < 550px) {
-    .automations-plan-list-panel colgroup {
-      display: none;
-    }
-    .automations-plan-list-panel .hu-data-table thead:not(:focus-within) {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-    .automations-plan-list-panel tr[data-plan-id] {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: var(--space-1) var(--space-2);
-      padding: var(--space-2);
-      border-block-end: 1px solid var(--line);
-    }
-    .automations-plan-list-panel tr[data-plan-id] > td {
-      grid-column: 1;
-      height: auto;
-      padding: 0;
-      box-shadow: none;
-    }
-    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-action-cell {
-      grid-column: 2;
-      grid-row: 1 / 4;
-      align-self: start;
-    }
-    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-check {
-      grid-column: 2;
-      grid-row: 1;
-    }
-    .automations-plan-list-panel tr[data-plan-id] > .hu-data-table-check ~ .hu-data-table-action-cell {
-      grid-row: 2 / 4;
-    }
-    .automations-plan-list-panel .hu-data-table,
-    .automations-plan-list-panel .hu-data-table tbody {
-      display: block;
-    }
+  .automations-plan-cards {
+    display: grid;
+    gap: var(--space-2);
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-1);
+    margin: 0;
+    list-style: none;
+  }
+  .automations-plan-cards .hu-card-head h3 {
+    flex: 1;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .automations-plan-cards .hu-card-body {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .automations-card-select {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    gap: var(--space-2);
+  }
+  .automations-plan-list-panel td .automations-directory-source {
+    padding-inline-start: var(--space-2);
   }
   .automations-plan-inspector {
     padding: var(--space-4) var(--space-4) 0;
