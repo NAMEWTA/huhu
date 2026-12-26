@@ -6,7 +6,7 @@ import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
-import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import { documentSessions, useDocumentSession, useNoteEditorPort } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
@@ -126,7 +126,7 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
   const {
-    mode,
+    mode: selectedMode,
     setMode,
     changeMode: changeEditorMode,
     requestMode: requestEditorMode,
@@ -136,6 +136,17 @@ export function NoteDocument(props: NoteDocumentProps) {
     admit: admitNoteMode,
     prepare: prepareModeChange,
   });
+  // 热预载可在正文到达的同一帧挂载编辑器。首次大快照不能先建富文本池。
+  const [initialized, setInitialized] = useState<DocumentSession | null>(null);
+  const firstSnapshot = !!session && snap.loaded && initialized !== session;
+  const sourceFirst = firstSnapshot && selectedMode === "live" && snap.text.length > LARGE_DOC_CHARS;
+  const mode = sourceFirst ? "source" : selectedMode;
+  useLayoutEffect(() => {
+    if (!firstSnapshot) return;
+    setInitialized(session);
+    if (sourceFirst) setMode("source");
+  }, [firstSnapshot, session, sourceFirst, setMode]);
+
   const comparison = useConflictComparison(session, path, mode, snap);
   const closeComparison = comparison.close;
   const changeMode = useCallback(
@@ -212,17 +223,12 @@ export function NoteDocument(props: NoteDocumentProps) {
   );
   const detachDrainer = useRef<(() => void) | undefined>(undefined);
 
-  // 超大文档默认源码模式（每次载入）；非编辑器来源的文本变化（载入 / 合并 / 恢复草稿）立即交给父组件
-  const loadedOnce = useRef<DocumentSession | null>(null);
+  // 非编辑器来源的文本变化（载入 / 合并 / 恢复草稿）立即交给父组件
   useEffect(() => {
     if (!session || !snap.loaded) return;
-    if (loadedOnce.current !== session) {
-      loadedOnce.current = session;
-      if (snap.text.length > LARGE_DOC_CHARS) setMode((m) => (m === "live" ? "source" : m));
-    }
     if (snap.text !== editedText.current) pushText(snap.text);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pushText 只用 ref 与稳定的 onText
-  }, [session, snap.loaded, snap.text, setMode]);
+  }, [session, snap.loaded, snap.text]);
 
   const save = useCallback(() => !readOnly && session?.flush(), [readOnly, session]);
   const flushForComments = useCallback(
