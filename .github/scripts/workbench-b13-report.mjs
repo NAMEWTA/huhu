@@ -95,6 +95,7 @@ export default class UnhandledReceiptReporter {
       errors: errors.length,
       fileVerified: files.length === 1 && files[0].filepath === expected,
     };
+    this.recordHook("finished",this.finished);
     this.writeIfComplete();
   }
 
@@ -103,7 +104,24 @@ export default class UnhandledReceiptReporter {
         !["passed", "failed", "interrupted"].includes(state))
       throw new Error("missing or duplicate B13 onTestRunEnd observations");
     this.ended = { moduleCount: modules.length, errors: errors.length, state };
+    this.recordHook("ended",this.ended);
     this.writeIfComplete();
+  }
+
+  recordHook(hook,observation) {
+    const env=process.env;
+    const stage=env.HUHU_QA_CASE_STAGE, file=env.HUHU_QA_CASE_FILE;
+    const root=env.HUHU_QA_REPORT_DIR;
+    // The diagnostic marker must not resurrect an invalid prior source or
+    // write to an arbitrary caller path. It is not a substitute for the
+    // final receipt or actual JSON result and can uniquely exist without it.
+    if(!["finished","ended"].includes(hook)||env.HUHU_QA_CASE_SHA!==b13ProductIdentity.source||
+      !cohorts.some(c=>c.file===file&&"unit-"+c.key===stage)||
+      typeof root!=="string"||!path.isAbsolute(root)||env.HUHU_QA_VITEST_RECEIPT!==path.join(root,stage+"-vitest-receipt.json")||
+      fs.realpathSync.native(root)!==root||!fs.lstatSync(root).isDirectory())return;
+    fs.writeFileSync(path.join(root,stage+"-hook-"+hook+".json"),JSON.stringify({
+      protocol:1,sha:b13ProductIdentity.source,stage,file,hook,observation
+    })+"\n",{flag:"wx",mode:0o600});
   }
 
   writeIfComplete() {
@@ -115,7 +133,7 @@ export default class UnhandledReceiptReporter {
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !cohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE && "unit-" + cohort.key === env.HUHU_QA_CASE_STAGE) ||
         !/^unit-[a-z-]+$/.test(env.HUHU_QA_CASE_STAGE ?? "") ||
-        env.HUHU_QA_CASE_SHA !== "fa52e534f171fc2f69880c5ffa583ae9133e9d16" ||
+        env.HUHU_QA_CASE_SHA !== b13ProductIdentity.source ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified B13 reporter version, scope or unhandled-error state");
     fs.writeFileSync(destination, JSON.stringify({

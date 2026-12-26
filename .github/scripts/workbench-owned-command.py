@@ -11,8 +11,8 @@ from pathlib import Path
 
 B13_PRODUCT = "fe0c94ccde145060d04be987678c9ab2fb8d9753"
 B13_UNIT_FILES = {'unit-date-fields': 'packages/ui/test/date-fields.test.tsx', 'unit-time-arc': 'packages/ui/test/time-arc.test.tsx'}
-B13_BROWSER_SPECS = {'browser-web-clock': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:365', 'browser-native-dst': 'tests/e2e/workflows/tasks-motion-combo.spec.ts:1119'}
-B13_REF = "refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226"
+B13_BROWSER_SPECS = {}
+B13_REF = "refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226"
 
 
 def command_allowed(argv, env, cwd):
@@ -61,8 +61,7 @@ def command_allowed(argv, env, cwd):
             "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
             "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
-            "product-build": (b, b, product, ["pnpm", "build"]),
-            "chromium": (b, b, product, ["pnpm", "exec", "playwright", "install", "chromium"]),
+            "reporter-controls": (b,b,product,["node",str(qa/".github/scripts/workbench-b13-reporter-lifecycle-controls.mjs")]),
         }
         unit_file = B13_UNIT_FILES.get(stage)
         browser_spec = B13_BROWSER_SPECS.get(stage)
@@ -81,7 +80,7 @@ def command_allowed(argv, env, cwd):
                 or reporter_file.resolve() != reporter_file
                 or not (product / unit_file).is_file()
                 or (product / unit_file).resolve() != product / unit_file
-                or any(p.exists() or p.is_symlink() for p in (output, receipt))
+                or any(p.exists() or p.is_symlink() for p in (output, receipt, owned/(stage+"-hook-finished.json"), owned/(stage+"-hook-ended.json")))
                 or len({output, receipt, supervisor, stop}) != 4
             ):
                 return False
@@ -129,7 +128,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv = sys.argv[1:]

@@ -8,7 +8,7 @@ import { platformResources, reason as resourceReason, samplePlatformResources, q
 import { cohorts, witnesses, summarizeUnit, summarizeBrowser, verifyB13Identity } from "./workbench-b13-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-b13-native-owned-r11-20261226";
+const ref = "refs/heads/qa/workbench-delivery-b13-ordinary-reporter-r1-20261226";
 const b = "fe0c94ccde145060d04be987678c9ab2fb8d9753";
 const base = "29a3f401181e7b2727962b91ea2cabcde5919eb9";
 const tree = "6dcf4a629a2fec8b4f8d4d2983d5e09eb0260c4d";
@@ -62,7 +62,7 @@ const chain = [
     ]
   }
 ];
-const approved = [".github/scripts/cleanup-readback-controls.test.mjs",".github/scripts/cleanup-readback-fragment.mjs",".github/scripts/native-shortcut-readback-controls.test.mjs",".github/scripts/native-shortcut-readback-fragment.mjs",".github/scripts/owned-layout-journey-controls.test.mjs",".github/scripts/owned-layout-journey.mjs",".github/scripts/workbench-admission.mjs",".github/scripts/workbench-b13-old-layout-command.py",".github/scripts/workbench-b13-old-layout-probes.mjs",".github/scripts/workbench-b13-old-layout-report.mjs",".github/scripts/workbench-b13-report.mjs",".github/scripts/workbench-owned-command.py",".github/scripts/workbench-platform-probes.mjs",".github/workflows/ci.yml"].sort();
+const approved = [".github/scripts/cleanup-readback-fragment.mjs", ".github/scripts/native-shortcut-readback-fragment.mjs", ".github/scripts/owned-layout-journey.mjs", ".github/scripts/workbench-admission.mjs", ".github/scripts/workbench-b13-report.mjs", ".github/scripts/workbench-b13-reporter-lifecycle-controls.mjs", ".github/scripts/workbench-owned-command.py", ".github/scripts/workbench-platform-probes.mjs", ".github/workflows/ci.yml"].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -81,13 +81,14 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "scoped B13 units, real Chromium/Electron journeys and selected synthetic screenshots; no final acceptance",
+  purpose: "B13 #578 two ordinary suites only after reporter identity correction; no new browser, build or release",
   productSource: b, productTree: tree, productBase: base,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
   thresholds: { completeHierarchyMinGiB:6, completeVolumeMinGiB:6, completeSampleMs:1000, maxCompleteGapMs:1500, startMemoryGiB: 10, startVolumeGiB: 40, stopMemoryGiB: 3, consecutiveLow: 2,
     stopVolumeGiB: 10, maximumUsedPercent: 85, maximumInodePercent: 90, sampleIntervalMs: 4000 },
+  historicalNative578:{run:"51832880933",qa:"38ce6e51ea424198ff705c4b99c170367d89ee5e",oldZipSHA256:"c7bdff6fc45ac5b1c84477fdb88ef69b076116d0b4dc6a8e007fd8e814527af9",newZipSHA256:"b11c4ceebf96af9934284fa18156c9899e0567ef76613689508651934e2a6b93",nativeRerun:false},
   stages: [],
 };
 let own, publicDir, product, scratch, storeBase;
@@ -246,32 +247,20 @@ function readReceipt(file, exit) {
     reaped: value.reaped, drained: value.drained };
 }
 function stages() {
-  const items = [
-    { name: "create-product", before: null, after: b, args: ["git", "worktree", "add", "--detach", product, b],
-      seconds: 120 },
-    { name: "pnpm-version", before: b, after: b, args: ["pnpm", "--version"], seconds: 60 },
-    { name: "pnpm-store", before: b, after: b, args: ["pnpm", "store", "path", "--store-dir=" + storeBase], seconds: 60 },
-    { name: "frozen-install", before: b, after: b,
-      args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
-    { name: "vitest-version", before: b, after: b, args: ["pnpm", "exec", "vitest", "--version"], seconds: 60 },
+  const items=[
+    {name:"create-product",before:null,after:b,args:["git","worktree","add","--detach",product,b],seconds:120},
+    {name:"pnpm-version",before:b,after:b,args:["pnpm","--version"],seconds:60},
+    {name:"pnpm-store",before:b,after:b,args:["pnpm","store","path","--store-dir="+storeBase],seconds:60},
+    {name:"frozen-install",before:b,after:b,args:["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],seconds:40*60},
+    {name:"vitest-version",before:b,after:b,args:["pnpm","exec","vitest","--version"],seconds:60},
+    {name:"reporter-controls",before:b,after:b,args:["node",path.join(qa,".github/scripts/workbench-b13-reporter-lifecycle-controls.mjs")],seconds:120,needs:["frozen-install","vitest-version"]},
   ];
-  const setup=(name,args,seconds,needs=[])=>items.push({name,args,before:b,after:b,seconds,needs});
   for(const cohort of cohorts){
     const name="unit-"+cohort.key;
-    items.push({name,before:b,after:b,seconds:8*60,cohort,needs:["frozen-install","vitest-version"],
+    items.push({name,before:b,after:b,seconds:8*60,cohort,needs:["frozen-install","vitest-version","reporter-controls"],
       args:["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",
         "--reporter="+path.join(qa,".github/scripts/workbench-b13-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],
       privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
-  }
-  setup("product-build",["pnpm","build"],45*60,["frozen-install"]);
-  setup("chromium",["pnpm","exec","playwright","install","chromium"],25*60,["frozen-install"]);
-  for(const witness of witnesses){
-    const name="browser-"+witness.key;
-    const args=["pnpm","e2e","tests/e2e/"+witness.file+":"+witness.line,"--workers=1","--reporter=list,json"];
-    args.unshift("dbus-run-session","--","xvfb-run","-a");
-    items.push({name,before:b,after:b,seconds:12*60,witness,
-      needs:["chromium","product-build"],args,
-      privateReport:path.join(own,name+".json")});
   }
   return items;
 }
@@ -284,6 +273,62 @@ function configureStore(log) {
   e.HUHU_QA_PNPM_STORE_PATH = actual;
   report.dependencyStore = { owned: true, actualPathDigest: digest(actual) };
 }
+function ordinaryDiagnostic(stage,log,exit) {
+  const c=stage.cohort;
+  function ownedFile(file,limit,decode=false){
+    try{
+      const s=fs.lstatSync(file);
+      if(!s.isFile()||s.isSymbolicLink()||fs.realpathSync.native(file)!==file||s.size>limit)
+        return {public:{present:true,canonicalBounded:false},value:null};
+      const bytes=fs.readFileSync(file);
+      let value=null;
+      if(decode)try{value=JSON.parse(bytes.toString("utf8"));}catch{/* presence, not a parsed receipt */}
+      return {public:{present:true,canonicalBounded:true,bytes:bytes.length,SHA256:digest(bytes),...(decode&&{parsed:value!==null})},value};
+    }catch(error){
+      return {public:{present:error?.code==="ENOENT"?false:null,canonicalBounded:false},value:null};
+    }
+  }
+  const json=ownedFile(stage.privateReport,24*1024*1024);
+  const receipt=ownedFile(stage.receiptFile,64*1024,true);
+  const finished=ownedFile(path.join(own,stage.name+"-hook-finished.json"),4096,true);
+  const ended=ownedFile(path.join(own,stage.name+"-hook-ended.json"),4096,true);
+  const keys=(v,n)=>v!==null&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===n.length&&n.every(k=>Object.hasOwn(v,k));
+  const count=n=>Number.isSafeInteger(n)&&n>=0&&n<=1000000;
+  function verifiedHook(v,hook){
+    if(!keys(v,["protocol","sha","stage","file","hook","observation"])||v.protocol!==1||v.sha!==b||v.stage!==stage.name||v.file!==c.file||v.hook!==hook)return null;
+    const a=v.observation;
+    if(hook==="finished"&&keys(a,["fileCount","errors","fileVerified"])&&count(a.fileCount)&&count(a.errors)&&typeof a.fileVerified==="boolean")return a;
+    if(hook==="ended"&&keys(a,["moduleCount","errors","state"])&&count(a.moduleCount)&&count(a.errors)&&["passed","failed","interrupted"].includes(a.state))return a;
+    return null;
+  }
+  const a=verifiedHook(finished.value,"finished"),z=verifiedHook(ended.value,"ended");
+  const matchingHooks=!!a&&!!z&&receipt.value?.sha===b&&receipt.value?.stage===stage.name&&receipt.value?.file===c.file&&
+    JSON.stringify(a)===JSON.stringify(receipt.value?.finished)&&JSON.stringify(z)===JSON.stringify(receipt.value?.ended);
+  let logInfo={available:false,combinedStdoutStderr:true};
+  try{
+    const stat=fs.lstatSync(log);
+    if(stat.isFile()&&fs.realpathSync.native(log)===log&&stat.size<=12*1024*1024){
+      const raw=fs.readFileSync(log);const lines=raw.toString("utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").split(/\r?\n/u);
+      const categories={
+        reporterScope:0,duplicateHook:0,unhandledError:0,missingDependency:0,timeout:0,heap:0,assertion:0
+      };
+      for(const line of lines){
+        if(/unverified B13 reporter version, scope or unhandled-error state/.test(line))categories.reporterScope++;
+        if(/missing or duplicate B13 (?:onFinished|onTestRunEnd)|duplicate B13 reporter initialization/.test(line))categories.duplicateHook++;
+        if(/Unhandled Errors|Unhandled Rejection|Uncaught Exception|Unhandled Reporter Error|Vitest caught \d+ unhandled error/i.test(line))categories.unhandledError++;
+        if(/Cannot find module|ERR_MODULE_NOT_FOUND|Failed to load url/i.test(line))categories.missingDependency++;
+        if(/TimeoutError|timed out|test timeout/i.test(line))categories.timeout++;
+        if(/FATAL ERROR:.*(?:heap out of memory|Reached heap limit|Ineffective mark-compacts)/i.test(line))categories.heap++;
+        if(/AssertionError|expect\(/i.test(line))categories.assertion++;
+      }
+      logInfo={available:true,combinedStdoutStderr:true,bytes:raw.length,SHA256:digest(raw),categories};
+    }
+  }catch{/* no text or paths exported */}
+  return {source:b,sourceFile:c.file,sourceSHA256:c.sha,reporterSHA256:digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-b13-report.mjs"))),
+    actualExit:exit,privateJson:json.public,privateReceipt:receipt.public,finishedMarker:finished.public,endedMarker:ended.public,
+    hooks:{finished:a,ended:z},matchingHooks,log:logInfo,note:"absence is unknown observation, not zero errors or product pass"};
+}
+
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
@@ -329,6 +374,12 @@ async function runStage(stage) {
   };
   try {
     checkProduct(stage.before);
+    if(stage.cohort){
+      const source=path.join(product,stage.cohort.file);
+      if(fs.realpathSync.native(source)!==source||!fs.lstatSync(source).isFile()||digest(fs.readFileSync(source))!==stage.cohort.sha)throw fail("exact ordinary source bytes differ");
+      record.sourceSHA256=stage.cohort.sha;
+      record.reporterSHA256=digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-b13-report.mjs")));
+    }
     if (stage.before && report.lockfile &&
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
@@ -455,16 +506,33 @@ async function runStage(stage) {
     checkProduct(stage.after);
     record.observedAfter = stage.after;
     record.observedTree = tree;
-    if (stage.cohort || stage.witness) {
-      try {record.tests=stage.cohort?summarizeUnit(stage,exit.code,log,product,b):summarizeBrowser(stage,exit.code,product,publicDir);}
-      catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
-      record.status=record.tests.verdict; record.reason=record.tests.reason; writePublic(stage.name+"-cases.json",record.tests);
+    if (stage.cohort) {
+      record.unitDiagnostic=ordinaryDiagnostic(stage,log,exit);
+      if(!record.unitDiagnostic.log.available){
+        record.tests={verdict:"incomplete",reason:"owned combined test log unavailable or exceeds bounded observation"};
+      }else{
+        try {record.tests=summarizeUnit(stage,exit.code,log,product,b);}
+        catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
+      }
+      if(!record.unitDiagnostic.matchingHooks&&record.tests.verdict==="passed"){
+        record.tests.verdict="incomplete";record.tests.reason="matching independent end-hook markers missing or inconsistent";
+      }
+      record.status=record.tests.verdict;record.reason=record.tests.reason;
+      writePublic(stage.name+"-cases.json",record.tests);
+      writePublic(stage.name+"-bounded-diagnostic.json",record.unitDiagnostic);
     } else {
       if (exit.code !== 0) {
         if(["product-build","chromium"].includes(stage.name)){ record.status="failed";record.reason="original bounded build or browser install failed";return; }
         throw fail("owned setup or git command failed");
       }
       if(stage.name==="product-build"){const f=path.join(product,"apps/desktop/out/build-info.json"); const info=JSON.parse(fs.readFileSync(f,"utf8")); if(info.commit!==b || info.version!=="0.0.23")throw fail("build-info does not identify the pinned product");record.productBuild=true;}
+      if(stage.name==="reporter-controls"){
+        const x=JSON.parse(fs.readFileSync(log,"utf8"));
+        const reporterSHA256=digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-b13-report.mjs")));
+        if(x.count!==12||x.oldRejected!==2||x.wrongRejected!==2||x.validPassed!==2||x.validFailed!==2||x.oneHookOnly!==2||x.duplicatesRejected!==2||
+          x.oldSHA256!=="a5478cf5f185ea08eac5b3437776c85cef12f1d06a8dee1acadd4a129802f6c3"||x.newSHA256!==reporterSHA256||x.source!==b||x.qualification!==false)throw fail("exact actual ordinary reporter lifecycle control failed");
+        record.reporterLifecycleControls=x;writePublic("reporter-lifecycle-controls.json",x);
+      }
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";
@@ -502,6 +570,10 @@ async function runStage(stage) {
     clearTimeout(timer);
     clearTimeout(killTimer);
     stopCurrent = undefined;
+    if(stage.cohort&&!record.unitDiagnostic&&exited&&fs.existsSync(log)){
+      try {record.unitDiagnostic={...ordinaryDiagnostic(stage,log,exit??null),provisional:true};writePublic(stage.name+"-bounded-diagnostic.json",record.unitDiagnostic);}
+      catch{/* absent marker remains unknown; no artifact or test qualified */}
+    }
     persist();
     console.log(stage.name, record.status, record.reason ?? "");
   }
@@ -524,11 +596,10 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const originalComplete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every((stage) => stage.status === "passed");
-    const raster=report.stages.find(stage=>stage.name==="browser-web-clock")?.tests?.forcedAxisRaster;
-    report.originalBoundJourneysAndUnitsComplete=originalComplete;
-    report.physicalAxisRasterStatus=raster?.status??"not-observed";
-    const complete=originalComplete&&raster?.status==="verified";
-    report.status = complete ? "B13 scoped unit and native journey evidence plus matched physical axis raster collected; final acceptance remains separate" : "incomplete";
+    report.originalOrdinary28Complete=originalComplete;
+    report.nativeRerun=false;
+    const complete=originalComplete;
+    report.status=complete?"B13 original ordinary 24+4 and exact reporter controls qualified; no new native or final acceptance":"incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!complete) process.exitCode = 1;
   }
