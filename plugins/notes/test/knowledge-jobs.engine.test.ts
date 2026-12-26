@@ -189,6 +189,17 @@ test("knowledge runs a paused builtin, cancels in-flight jobs and keeps a delete
       .poll(async () => (await call<Job>("knowledge.jobs.read", { jobId: second.runId })).state)
       .toBe("cancelled");
 
+    const pair = { planId: plan.planId, occurrenceId: first.occurrenceId };
+    const otherPair = { planId: plan.planId, occurrenceId: second.occurrenceId };
+    const mismatched = { ...pair, planId: randomUUID() };
+    expect(await call("knowledge.jobs.list", { pairs: [mismatched] })).toEqual({ jobs: [] });
+    const listed = await call<{ jobs: Job[] }>("knowledge.jobs.list", { pairs: [pair, pair, otherPair, mismatched] });
+    expect(listed.jobs.map((row) => row.occurrenceId).sort()).toEqual([first.occurrenceId, second.occurrenceId].sort());
+    expect(listed.jobs.every((row) => row.planId === plan.planId)).toBe(true);
+    for (const bad of [{ pairs: [] }, { pairs: Array(31).fill(pair) }, { pairs: [pair], cursor: "mix" }]) {
+      expect(await invoke("knowledge.jobs.list", bad)).toMatchObject({ ok: false, error: { code: "INVALID_INPUT" } });
+    }
+
     requestClosed = false;
     const enabled = await change("resume", ref(updated));
     const third = await call<Run>("knowledge.jobs.run", input, "m07a-pause-manual");

@@ -10,6 +10,10 @@ const harness = vi.hoisted(() => ({
   readOnly: false,
   planReads: [] as string[],
   historyFixture: false,
+  receipts: false,
+  receiptPage: "a",
+  knowledgeAllowed: true,
+  jobReads: 0,
   focusRead: "changed" as "same" | "changed" | "revoked",
   searchInputs: [] as string[],
   panelWidth: 1000,
@@ -88,6 +92,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     },
     call: (capability: string, input: unknown) => {
       harness.calls.push({ capability, input });
+      if (capability === "knowledge.jobs.list") {
+        const pairs = (input as { pairs: { planId: string; occurrenceId: string }[] }).pairs;
+        return Promise.resolve({
+          jobs: pairs.map(({ planId, occurrenceId }) => ({
+            planId: occurrenceId.endsWith("-2") ? "foreign" : planId,
+            occurrenceId,
+            jobId: occurrenceId,
+            stage: "consolidate",
+            state: "no-op",
+            reason: "no-material",
+          })),
+        });
+      }
       if (capability === "automations.plans.read") {
         const selected = plans.find(({ planId }) => planId === (input as { planId: string }).planId);
         if (selected?.planId === "plan-2" && harness.focusRead !== "changed")
@@ -128,7 +145,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     }),
     WorkbenchTimeZoneStatus: () => null,
     useModuleIcons: () => ({ kernel: true }),
-    useHasCapability: () => true,
+    useHasCapability: (name: string) => name !== "knowledge.jobs.read" || harness.knowledgeAllowed,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
     useCapability: (name: string, input?: { planId?: string | null }, options?: { enabled?: boolean }) => {
@@ -163,7 +180,20 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
             });
           }
           return result(occurrence);
+        case "knowledge.jobs.read":
+          if (options?.enabled !== false) harness.jobReads++;
+          return result(undefined);
         case "automations.plans.history":
+          if (harness.receipts)
+            return result({
+              occurrences: [1, 2].map((n) => ({
+                ...occurrence.occurrence,
+                state: "no-change",
+                occurrenceId: harness.receiptPage + "-" + n,
+              })),
+              nextCursor: null,
+              planTitles: [{ planId: "plan-1", title: "当前整理", knowledgeConsolidation: true }],
+            });
           return result({
             occurrences: harness.historyFixture
               ? [
@@ -328,6 +358,10 @@ beforeEach(() => {
   harness.calls = [];
   harness.planReads = [];
   harness.historyFixture = false;
+  harness.receipts = false;
+  harness.receiptPage = "a";
+  harness.knowledgeAllowed = true;
+  harness.jobReads = 0;
   harness.focusRead = "changed";
   harness.searchInputs = [];
   harness.panelWidth = 1000;
@@ -1324,4 +1358,42 @@ test("桌面审批可拒绝已核对的命令，旧修订禁用决策且拒绝�
   ]);
   expect(host.textContent).toContain("本机已拒绝此命令");
   expect(reject()).toBeUndefined();
+});
+
+test("同页整理回执仅一次查询精确计划与发生配对，拒绝错配并在撤权时清空", async () => {
+  harness.receipts = true;
+  const { OccurrenceHistory } = await import("../src/ui/OccurrenceHistory.js");
+  const render = () =>
+    act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <OccurrenceHistory active planId={null} openPlan={() => {}} back={() => {}} onNavigate={() => {}} />
+        </MotionProvider>,
+      ),
+    );
+  for (const page of ["a", "b"]) {
+    harness.receiptPage = page;
+    harness.calls = [];
+    await render();
+    expect(harness.calls).toEqual([
+      {
+        capability: "knowledge.jobs.list",
+        input: {
+          pairs: [
+            { planId: "plan-1", occurrenceId: page + "-1" },
+            { planId: "plan-1", occurrenceId: page + "-2" },
+          ],
+        },
+      },
+    ]);
+    expect(host.querySelector('[data-occurrence-id="' + page + '-1"]')?.textContent).toContain("无变化 · 暂无材料");
+    expect(host.querySelector('[data-occurrence-id="' + page + '-2"]')?.textContent).toContain("无法核对本次整理回执");
+  }
+  harness.calls = [];
+  harness.knowledgeAllowed = false;
+  await render();
+  expect(host.textContent).not.toContain("暂无材料");
+  expect(host.textContent).toContain("整理回执不可访问");
+  expect(harness.calls).toEqual([]);
+  expect(harness.jobReads).toBe(0);
 });
