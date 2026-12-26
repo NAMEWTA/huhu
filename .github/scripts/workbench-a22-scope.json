@@ -1,7 +1,7 @@
 {
   "status": "BOUND-REVIEWED",
   "qualityInventoryReviewed": true,
-  "branch": "qa/workbench-delivery-a22-native-scope-r1-20261225",
+  "branch": "qa/workbench-delivery-a22-native-scope-r2-20261225",
   "referenceProduct": "9b4340a22e69a0ef2b96a79ba801f9b1fcfe4ca7",
   "productSource": "22572cd4ad1ac3a2b8510fcbdefb0b7d5797d00c",
   "productTree": "a58fc2f6f7e8a897bab8b443a52af59f0143190d",

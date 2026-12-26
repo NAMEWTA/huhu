@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a22-native-scope-r1-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a22-native-scope-r2-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     if sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_OS") != "Linux" or os.environ.get("RUNNER_ARCH") != "X64" or os.environ.get("HUHU_ADMISSION_RUNNER_LABEL") != "ubuntu-22.04" or os.environ.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu":
@@ -159,7 +159,7 @@ def main():
         finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "huhu-a22-native-scope-r1-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    run_name = "huhu-a22-native-scope-r2-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
     exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
     if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
         finish("setup-failed",125,True)

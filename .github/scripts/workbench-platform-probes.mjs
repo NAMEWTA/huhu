@@ -5,12 +5,19 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { bound, selectedGroups, summarizeStage } from "./workbench-a22-run.mjs";
+import {
+  bound,
+  selectedGroups,
+  summarizeStage,
+  preflightLayoutReceipt,
+  assertPreflightLayout,
+  safeGuardLine,
+} from "./workbench-a22-run.mjs";
 const e = process.env,
   win = process.platform === "win32",
   platform = win ? "win32" : "linux";
 const label = win ? "windows-2022" : "ubuntu-22.04";
-const ref = "refs/heads/qa/workbench-delivery-a22-native-scope-r1-20261225";
+const ref = "refs/heads/qa/workbench-delivery-a22-native-scope-r2-20261225";
 const b = bound.productSource,
   tree = bound.productTree,
   sourceTips = bound.sourceTips,
@@ -182,22 +189,31 @@ function validate() {
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a22-native-scope-r1-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a22-native-scope-r2-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
-  scratch = path.join(own, "scratch");
+  scratch = path.join(own, mode === "--preflight" ? "preflight-scratch" : "scratch");
   storeBase = path.join(own, "pnpm-store");
   if (mode === "--preflight") {
     fs.mkdirSync(own, { mode: 0o700 });
     fs.mkdirSync(publicDir, { mode: 0o700 });
+    fs.mkdirSync(scratch, { mode: 0o700 });
   }
   for (const directory of [own, publicDir]) {
     if (!fs.lstatSync(directory).isDirectory() || fs.realpathSync.native(directory) !== directory)
       throw fail("owned output directory is not canonical");
   }
   if (mode === "--run") {
-    if (fs.readdirSync(own).some((entry) => entry !== "public"))
-      throw fail("stale private data in owned run directory");
+    // The preflight may have created native helper temporary files. Keep
+    // its exact directory private and unused, rather than permitting arbitrary
+    // entries or deleting anything. The run obtains a separate fresh scratch.
+    const preflightEntries = fs.readdirSync(own);
+    if (
+      preflightEntries.length !== 2 ||
+      !preflightEntries.includes("public") ||
+      !preflightEntries.includes("preflight-scratch")
+    )
+      throw fail("unexpected preflight root entries");
     const prior = JSON.parse(fs.readFileSync(path.join(publicDir, "summary.json"), "utf8"));
     if (
       prior.candidate !== e.GITHUB_SHA ||
@@ -206,6 +222,8 @@ function initDirectory(mode) {
       prior.status !== "initial admission passed; not verification"
     )
       throw fail("initial admission record unverified for this run");
+    assertPreflightLayout(own, prior.preflightLayout);
+    report.preflightScratchRetained = true;
     fs.mkdirSync(scratch, { mode: 0o700 });
     fs.mkdirSync(storeBase, { mode: 0o700 });
   }
@@ -519,8 +537,23 @@ async function runStage(stage) {
       !Number.isInteger(exit?.code) ||
       exit.code >= 124 ||
       record.supervisor?.outcome !== "child-exit"
-    )
+    ) {
+      // Do not promote an abnormal exit. A single allowlisted fixed diagnostic
+      // from the exact owned runner clarifies a setup failure without logs.
+      if (
+        exit?.code === 125 &&
+        record.supervisor?.outcome === "child-exit" &&
+        record.supervisor?.drained === true &&
+        fs.statSync(log).size <= 64 * 1024 * 1024
+      ) {
+        const reason = safeGuardLine(fs.readFileSync(log, "utf8"));
+        if (reason) {
+          record.guardFailure = reason;
+          throw fail("A22 fixed runner admission: " + reason);
+        }
+      }
       throw fail("owned stage abnormal exit or supervision loss");
+    }
     // Even a true assertion failure requires the exact complete product
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
@@ -604,6 +637,7 @@ try {
     writePublic("runner-periodic-probe.json", sample);
     if (performance.now() - at > 5000 || !initialFloor(sample))
       throw fail("periodic initial resource floor unverified");
+    report.preflightLayout = preflightLayoutReceipt(own);
     report.status = "initial admission passed; not verification";
   } else {
     if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");

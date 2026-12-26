@@ -11,11 +11,11 @@ function StorageReceipt([string]$outcome,[int]$code,[Nullable[int]]$rootCode,[bo
   } finally { $stream.Dispose() }
 }
 try {
-  if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -ine 'NAMEWTA/huhu' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-a22-native-scope-r1-20261225' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:HUHU_ADMISSION_RUNNER_LABEL -cne 'windows-2022') { throw 'unexpected hosted A22 guard context' }
+  if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -ine 'NAMEWTA/huhu' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-a22-native-scope-r2-20261225' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:HUHU_ADMISSION_RUNNER_LABEL -cne 'windows-2022') { throw 'unexpected hosted A22 guard context' }
   if ($env:GITHUB_RUN_ID -notmatch '^\d+$' -or $env:GITHUB_RUN_ATTEMPT -notmatch '^\d+$') { throw 'invalid run identity' }
   $qa = (Resolve-Path -LiteralPath $env:GITHUB_WORKSPACE).Path
   $runner = (Resolve-Path -LiteralPath $env:RUNNER_TEMP).Path
-  $root = Join-Path $runner ('huhu-a22-native-scope-r1-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
+  $root = Join-Path $runner ('huhu-a22-native-scope-r2-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
   $product = Join-Path $root 'product'
   $store = Join-Path $root 'pnpm-store'
   if ($env:HUHU_QA_REPORT_DIR -ine $root -or $env:HUHU_QA_PRODUCT_DIR -ine $product -or $env:npm_config_store_dir -ine $store) { throw 'invalid private run paths' }

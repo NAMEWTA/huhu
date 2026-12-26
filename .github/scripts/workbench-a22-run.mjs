@@ -64,31 +64,71 @@ function exactContext() {
     e.HUHU_QA_REPORT_DIR !==
       path.join(
         fs.realpathSync.native(e.RUNNER_TEMP),
-        "huhu-a22-native-scope-r1-" + e.GITHUB_RUN_ID + "-" + e.GITHUB_RUN_ATTEMPT,
+        "huhu-a22-native-scope-r2-" + e.GITHUB_RUN_ID + "-" + e.GITHUB_RUN_ATTEMPT,
       ) ||
     product !== path.join(e.HUHU_QA_REPORT_DIR, "product")
   )
     throw Error("A22 exact host, product and owned run binding invalid");
   return { e, h, root: e.HUHU_QA_REPORT_DIR, product };
 }
+/**
+ * Use only the audited exact file paths. Full-tree stdout exceeded the default
+ * Node subprocess buffer in official #508 before Vitest was ever started.
+ * The list and byte bound below remain independently checked.
+ */
+export function frozenInventory(git, revision, sources) {
+  if (
+    !/^[a-f0-9]{40}$/.test(revision) ||
+    !Array.isArray(sources) ||
+    !sources.length ||
+    new Set(sources).size !== sources.length ||
+    sources.some(
+      (p) =>
+        typeof p !== "string" ||
+        !/^[A-Za-z0-9_./-]+$/.test(p) ||
+        p.startsWith("/") ||
+        p.split("/").some((part) => part === ".." || part === "." || part === ""),
+    )
+  )
+    throw Error("A22 invalid frozen path inventory");
+  const output = git("--literal-pathspecs", "ls-tree", "-r", "-z", revision, "--", ...sources);
+  if (!Buffer.isBuffer(output) || output.length > 256 * 1024)
+    throw Error("A22 frozen Git inventory exceeds byte limit");
+  const tree = new Map(
+    output
+      .toString()
+      .split("\0")
+      .filter(Boolean)
+      .map((row) => {
+        const [prefix, file] = row.split("\t");
+        const [mode, kind, oid] = prefix.split(" ");
+        if (!file || kind !== "blob" || !["100644", "100755"].includes(mode) || !/^[a-f0-9]{40}$/.test(oid ?? ""))
+          throw Error("A22 invalid frozen tree entry");
+        return [file, oid];
+      }),
+  );
+  if (tree.size !== sources.length || !sources.every((p) => tree.has(p)))
+    throw Error("A22 missing or extra frozen tree entry");
+  return tree;
+}
 function exactSource(product) {
-  const git = (...args) => execFileSync("git", args, { cwd: product, stdio: ["ignore", "pipe", "pipe"] });
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: product,
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 15000,
+      maxBuffer: 256 * 1024,
+    });
   if (
     git("rev-parse", "HEAD").toString().trim() !== bound.productSource ||
     git("rev-parse", "HEAD^{tree}").toString().trim() !== bound.productTree ||
     git("rev-parse", "--show-object-format").toString().trim() !== "sha1"
   )
     throw Error("A22 exact detached source differs");
-  const tree = new Map(
-    git("ls-tree", "-r", "-z", "HEAD")
-      .toString()
-      .split("\0")
-      .filter(Boolean)
-      .map((row) => {
-        const [prefix, file] = row.split("\t");
-        return [file, prefix.split(" ")[2]];
-      }),
-  );
+  const tree = frozenInventory(git, bound.productSource, [
+    ...Object.keys(bound.sourceBlobs),
+    ...Object.keys(bound.e2eAdditions),
+  ]);
   for (const [file, expected] of Object.entries(bound.sourceBlobs)) {
     if (tree.get(file) !== expected || blob(fs.readFileSync(path.join(product, file))) !== expected)
       throw Error("frozen A22 source differs");
@@ -98,6 +138,62 @@ function exactSource(product) {
     if (hash(bytes) !== expected || blob(bytes) !== tree.get(file))
       throw Error("exact explicit-scope E2E source not committed");
   }
+}
+function directoryIdentity(directory) {
+  const stat = fs.lstatSync(directory, { bigint: true });
+  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync.native(directory) !== directory)
+    throw Error("A22 preflight directory is not canonical");
+  return hash([stat.dev, stat.ino, stat.birthtimeNs].map(String).join(":"));
+}
+export function preflightLayoutReceipt(own) {
+  const expected = ["public", "preflight-scratch"];
+  if (!equal(fs.readdirSync(own), expected)) throw Error("A22 unexpected preflight root entries");
+  return Object.fromEntries(expected.map((name) => [name, directoryIdentity(path.join(own, name))]));
+}
+export function assertPreflightLayout(own, prior) {
+  const actual = preflightLayoutReceipt(own);
+  if (
+    !prior ||
+    !equal(Object.keys(prior), Object.keys(actual)) ||
+    !Object.entries(actual).every(([key, value]) => prior[key] === value)
+  )
+    throw Error("A22 preflight directory identity differs");
+}
+const guardReasonCodes = Object.freeze({
+  "A22 exact host, product and owned run binding invalid": "host-product-context",
+  "A22 exact detached source differs": "product-head-tree",
+  "A22 invalid frozen path inventory": "frozen-path-inventory",
+  "A22 frozen Git inventory exceeds byte limit": "git-inventory-output-limit",
+  "A22 invalid frozen tree entry": "git-inventory-entry",
+  "A22 missing or extra frozen tree entry": "git-inventory-membership",
+  "frozen A22 source differs": "frozen-source-bytes",
+  "exact explicit-scope E2E source not committed": "frozen-native-spec-bytes",
+  "installed native runners unverified": "runner-version",
+  "native desktop and CLI build source unverified": "native-build-source",
+  "unexpected chromium context": "chromium-stage-context",
+  "unexpected keyring context": "keyring-stage-context",
+  "unexpected A22 fixed group": "fixed-group-context",
+  "stale A22 private output": "stale-group-output",
+  "A22 preflight directory is not canonical": "preflight-directory-type",
+  "A22 unexpected preflight root entries": "preflight-root-entries",
+  "A22 preflight directory identity differs": "preflight-directory-identity",
+});
+const safeCodes = new Set([
+  ...Object.values(guardReasonCodes),
+  "git-inventory-output-limit",
+  "missing-fixed-path",
+  "access-fixed-path",
+  "guard-unclassified",
+]);
+export function guardFailureCode(error) {
+  if (error?.code === "ENOBUFS") return "git-inventory-output-limit";
+  if (error?.code === "ENOENT") return "missing-fixed-path";
+  if (["EACCES", "EPERM"].includes(error?.code)) return "access-fixed-path";
+  return Object.hasOwn(guardReasonCodes, error?.message) ? guardReasonCodes[error.message] : "guard-unclassified";
+}
+export function safeGuardLine(log) {
+  const matches = [...log.matchAll(/^A22 guard blocked: ([a-z-]+)\r?$/gm)].map((x) => x[1]);
+  return matches.length === 1 && safeCodes.has(matches[0]) ? matches[0] : null;
 }
 function installed(product) {
   const v = JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version;
@@ -584,7 +680,7 @@ export function summarizeStage(stage, exit, product, sha, h) {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(self))
   try {
     runCli();
-  } catch {
-    console.error("A22 bounded fixed runner admission or official report failed");
+  } catch (error) {
+    console.error("A22 guard blocked: " + guardFailureCode(error));
     process.exitCode = 125;
   }
