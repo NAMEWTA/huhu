@@ -19,6 +19,7 @@ export function ResourceTree(p: ResourceTreeProps) {
     generation,
     pathLifetime,
     writeAllowedRef,
+    mayWrite,
     loaded,
     cb,
     deps,
@@ -66,13 +67,13 @@ export function ResourceTree(p: ResourceTreeProps) {
     !!knownFolder &&
     !!personalFolder &&
     engine.endpoint.host.kind === "desktop" &&
-    writeAllowedRef.current &&
+    mayWrite("vault.agents.createText") &&
     !!p.onOpenAgentsFile;
   const offerCreateSkill =
     !!knownFolder &&
     folder === ".agents/skills" &&
     engine.endpoint.host.kind === "desktop" &&
-    writeAllowedRef.current &&
+    mayWrite("vault.agents.createSkill") &&
     !!p.onOpenAgentsFile;
   const submitSkill = async () => {
     const draft = newSkill;

@@ -185,9 +185,12 @@ export function createFilesDeps(o: FilesDepsOptions) {
               continue;
             }
           }
-          const visible =
-            (entry.protected === "agents" && !!entry.agentsAccess) ||
-            (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")));
+          const agents = entry.path === ".agents" || entry.path.startsWith(".agents/");
+          const visible = agents
+            ? entry.protected === "agents" &&
+              ((entry.kind === "dir" && entry.agentsAccess === "directory") ||
+                (entry.kind === "file" && (entry.agentsAccess === "text" || entry.agentsAccess === "metadata")))
+            : !entry.protected && !entry.agentsAccess && (entry.kind !== "dir" || !entry.name.startsWith("."));
           // Keep the path identity, but never retain metadata from an earlier
           // visible receipt if this one fails the existing projection.
           entriesByPath.set(entry.path, visible ? toFs(entry) : null);
