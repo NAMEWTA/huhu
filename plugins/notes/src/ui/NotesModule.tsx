@@ -16,16 +16,7 @@ import {
 } from "@huhu/ui";
 import { ARCHIVE_ROOT, isKnowledgeWikiPath, type EventPayload, type Settings } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import {
-  host,
-  onOpenRequest,
-  takeOpenRequest,
-  useCapability,
-  useEngine,
-  useEngineEvents,
-  useQueryClient,
-  type ModuleProps,
-} from "@huhu/workbench";
+import { host, useCapability, useEngine, useEngineEvents, useQueryClient, type ModuleProps } from "@huhu/workbench";
 import { FileText, Folder, Plus } from "lucide-react";
 import {
   lazy,
@@ -53,6 +44,8 @@ import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import {
+  chooseNoteSection,
+  useNotesOpenRequests,
   renderNotesExplorer,
   useNotesExplorerFilters,
   useNotesExplorerLists,
@@ -159,6 +152,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const completeSourceLocation = useCallback(() => setSourceLocation(undefined), []);
   useEngineEvents((event) => {
     if (event.type === "knowledge.policyChanged") {
+      setTag(null);
       invalidateHistory();
       setSearchRequest(undefined);
       setMemoryRef(undefined);
@@ -551,31 +545,21 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     }
   };
 
-  const everyRef = useRef(every.data);
-  everyRef.current = every.data;
-  // 其他模块（例如任务里的 [[路径]]）请求打开某个路径：文件直接打开，文件夹在文件树里展开并定位
-  useEffect(() => {
-    const take = () => {
-      const r = takeOpenRequest();
-      if (!r) return;
-      if (r.kind === "knowledge-search") {
-        if (r.vaultId === vaultRef.current) {
-          setSearchRequest((previous) => ({
-            vaultId: r.vaultId,
-            query: r.query,
-            sequence: (previous?.sequence ?? 0) + 1,
-          }));
-          setMemoryRef(undefined);
-          setKnowledgeView("memory");
-        }
-        return;
-      }
-      openRequestedPath(r.path, r.folder, everyRef.current);
-    };
-    take();
-    return onOpenRequest(take);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useNotesOpenRequests(
+    engine,
+    active && paneActive && knowledgeView === "files" ? selected : null,
+    (path, folder) => openRequestedPath(path, folder, every.data),
+    (query) => {
+      setSearchRequest((previous) => ({ vaultId, query, sequence: (previous?.sequence ?? 0) + 1 }));
+      setMemoryRef(undefined);
+      setKnowledgeView("memory");
+    },
+    (target) => {
+      showDocuments();
+      chooseNoteSection(explorerFilters, dispatch, clearTreeRequest, "tags", target);
+      setBrowse(narrow);
+    },
+  );
 
   const availableViews = secondaryViews.availableViews();
   const secondaryStatus = secondaryViews.renderStatus(onNavigate);

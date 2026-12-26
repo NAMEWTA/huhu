@@ -4,6 +4,7 @@
  */
 export type OpenRequest =
   | { kind: "path"; path: string; folder: boolean }
+  | { kind: "knowledge-tag"; vaultId: string; tag: string }
   | { kind: "knowledge-search"; vaultId: string; query: string };
 
 type OpenRequestDestination = "notes" | "tasks" | "mail" | "homecli";
@@ -31,8 +32,10 @@ const currentReceivers = <T>(receivers: ReadonlySet<Receiver<T>>) =>
 // These are delivery/navigation intents only. Never discard persisted data,
 // a mounted editor, a draft, a receipt, or a durable route at a source fence.
 function discardDestination(destination: OpenRequestDestination) {
-  if (destination === "notes") pending = null;
-  else if (destination === "tasks") pendingTask = null;
+  if (destination === "notes") {
+    pending = null;
+    visits = [];
+  } else if (destination === "tasks") pendingTask = null;
   else if (destination === "mail") pendingMailDelivery = null;
   else pendingAgentSession = null;
 }
@@ -84,6 +87,18 @@ export function captureOpenRequestSource(owner: object, destination: OpenRequest
   return captureTransientIntentSource(owner, destination).canDeliver;
 }
 
+// These are session-only identities, never persisted or used as authority.
+let visits: string[] = [];
+export function rememberNoteVisit(owner: object, path: string) {
+  if (requestScope?.owner !== owner || !destinationAllowed("notes")) return;
+  visits = [path, ...visits.filter((item) => item !== path)].slice(0, 8);
+}
+export function recentlyVisitedNotes(owner: object): readonly string[] {
+  return requestScope?.owner === owner && destinationAllowed("notes") ? visits : [];
+}
+export function requestKnowledgeTag(vaultId: string, tag: string) {
+  open({ kind: "knowledge-tag", vaultId, tag });
+}
 let pending: OpenRequest | null = null;
 const listeners = new Set<Receiver<(request: OpenRequest) => void>>();
 
