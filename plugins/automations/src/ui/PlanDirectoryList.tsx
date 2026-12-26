@@ -10,8 +10,28 @@ import { usePageKnowledgeReceipts } from "./page-knowledge-receipts.js";
 import { stateLabel } from "./plan-directory-model.js";
 
 type Row = (typeof PlanListPageSchema._output)["plans"][number];
+// Run on the panel owner. A child layout effect fires before the parent ref attaches.
+export function usePlanCards(panel: RefObject<HTMLElement | null>) {
+  const [cards, setCards] = useState(false);
+  useLayoutEffect(() => {
+    const node = panel.current;
+    if (!node) return;
+    function update(width: number) {
+      if (width > 0) setCards(width < 550);
+    }
+    update(node.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [panel]);
+  return cards;
+}
+
 export function PlanDirectoryList({
-  panel,
+  cards,
   rows,
   selectedKey,
   onActivate,
@@ -26,7 +46,7 @@ export function PlanDirectoryList({
   targetName,
   sourceTitle,
 }: {
-  panel: RefObject<HTMLElement | null>;
+  cards: boolean;
   rows: Row[];
   selectedKey: string | null;
   onActivate: (plan: Row) => void;
@@ -49,22 +69,7 @@ export function PlanDirectoryList({
     ),
     active,
   );
-  const [cards, setCards] = useState(false);
   const { zone } = useWorkbenchTimeZone();
-  useLayoutEffect(() => {
-    const node = panel.current;
-    if (!node) return;
-    function update(width: number) {
-      if (width > 0) setCards(width < 550);
-    }
-    update(node.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) update(entry.contentRect.width);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [panel]);
   function titleFor(p: Row) {
     const name = p.planId === detailId ? targetName : p.target.kind === "vault" ? vaultName : undefined;
     return name && name !== p.title ? p.title + " · " + name : p.title;

@@ -23,7 +23,7 @@ import { type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
-import { PlanDirectoryList } from "./PlanDirectoryList.js";
+import { PlanDirectoryList, usePlanCards } from "./PlanDirectoryList.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 
@@ -79,6 +79,7 @@ export function PlanDirectory({
   const [cursors, setCursors] = useState<string[]>(navigation.get(engine)?.cursors ?? []);
   const [order, setOrder] = useState(navigation.get(engine)?.order ?? "default");
   const panel = useRef<HTMLElement>(null);
+  const cards = usePlanCards(panel);
   const invoker = useRef<HTMLElement | null>(null);
   const [record, setRecord] = useState<{ planId: string; id: string } | null>(null);
   const recordBack = useRef<HTMLButtonElement>(null);
@@ -312,14 +313,13 @@ export function PlanDirectory({
             </div>
           )}
           <PlanDirectoryList
-            panel={panel}
+            cards={cards}
             active={active && hostActive}
             paused={paused}
             vaultName={vault.data?.name}
             detailId={detail.data?.planId}
             targetName={targetName}
             sourceTitle={sourceTitle}
-
             rows={rows}
             {...(selecting &&
               writable && {
