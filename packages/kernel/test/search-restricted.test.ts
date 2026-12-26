@@ -441,6 +441,54 @@ test("入库源不可见项变化不影响当前主体，移走和同域链接�
   }
 });
 
+test("受限检索逐次核对祖先目录链接，撤回后不再复用旧命中和评分", async () => {
+  using dir = workspace();
+  await using f = await fixture(dir.path);
+  const first = f.docs[0]!;
+  const file = path.join(dir.path, first.path);
+  const folder = path.dirname(file);
+  const parked = path.join(dir.path, path.posix.dirname(f.docs[50]!.path), "moved");
+  const guard = f.gate.guard(cli);
+  const visible = f.docs.slice(0, 50);
+  const rest = visible.slice(1);
+  const check = async (docs: typeof visible) => {
+    // 第二篇始终可见，用它的单命中分值核对参与 BM25 的文档数。
+    for (const term of [rare, f.docs[1]!.marker]) verify(await f.call("cli", term), expected(docs, term));
+  };
+  expect(guard.searchIdentity(first.path)).toMatchObject({ realRelative: first.path });
+  await check(visible);
+
+  // 保留原件与索引，只将第一篇的父目录移入另一授权范围，再从原处链接过去。
+  renameSync(folder, parked);
+  symlinkSync(parked, folder, process.platform === "win32" ? "junction" : "dir");
+  try {
+    expect(lstatSync(folder).isSymbolicLink()).toBe(true);
+    expect(lstatSync(file).isFile()).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe(first.body);
+    expect(guard.allowPath(first.path)).toBe(false);
+    expect(guard.searchIdentity(first.path)).toBe(false);
+    await check(rest);
+  } finally {
+    unlinkSync(folder);
+    renameSync(parked, folder);
+  }
+  expect(guard.searchIdentity(first.path)).toMatchObject({ realRelative: first.path });
+  await check(visible);
+
+  const state = policy(50);
+  f.config.state = {
+    ...state,
+    revision: 2,
+    paths: state.paths.map((rule) =>
+      rule.path === path.posix.dirname(first.path) ? { ...rule, state: "withdrawn" } : rule,
+    ),
+  };
+  expect(f.gate.guard(cli).searchIdentity(first.path)).toBe(false);
+  await check(rest);
+  f.config.state = { ...policy(50), revision: 3 };
+  await check(visible);
+});
+
 test.each(["cli", "http"] as const)("S3 %s 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复", async (entry) => {
   using dir = workspace();
   await using f = await fixture(dir.path);
