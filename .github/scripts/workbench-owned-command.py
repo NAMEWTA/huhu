@@ -39,9 +39,20 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
+def expected_commands(qa, own_dir):
+    assets = str(qa / ".github" / "scripts" / "workbench-a14-assets-summary.mjs")
+    templates = {'install': ['install', '--frozen-lockfile'], 'source-qualification': ['exec', 'node', '@qa-assets', '--source-qualification'], 'owner-projection-qualification': ['exec', 'node', '@qa-assets', '--owner-projection-qualification'], 'r28-property-demand-owner': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-app', 'src/vendor/open-knowledge/app/src/components/hosted-property-row-demand.dom.test.tsx', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r28-property-demand-owner.json'], 'r27-r28-legacy-property-navigation': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-app', 'src/vendor/open-knowledge/app/src/components/PropertyPanel.test.tsx', 'src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/FrontmatterRow.enum.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/AddPropertyRow.add-property-focus.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/PropertyWidgets.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/PropertyWidgets.test.ts', 'src/vendor/open-knowledge/app/src/components/PropertyDisclosure.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/properties-collapsed-store.dom.test.tsx', 'src/vendor/open-knowledge/app/src/components/properties-collapsed-store.test.ts', 'src/vendor/open-knowledge/app/src/comments/property-anchor-click.dom.test.tsx', 'src/vendor/open-knowledge/app/src/editor/SourceEditor.dom.test.tsx', 'src/vendor/open-knowledge/app/src/editor/source-editor-navigation.test.ts', 'src/vendor/open-knowledge/app/src/components/OutlinePanel.query-semantics.test.ts', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r27-r28-legacy-property-navigation.json'], 'r28-property-anchor-node': ['--filter', '@huhu/editor', 'exec', 'vitest', 'run', '-c', 'vitest.vendor.config.ts', '--project', 'ok-node', 'src/vendor/open-knowledge/app/src/comments/property-anchor-click.test.ts', '--maxWorkers=1', '--minWorkers=1', '--reporter=default', '--reporter=json', '@output:r28-property-anchor-node.json'], 'quality-typecheck': ['typecheck'], 'quality-format-full': ['format:check']}
+    return {name: [assets if arg == "@qa-assets" else
+                    "--outputFile.json=" + str(own_dir / arg.removeprefix("@output:")) if arg.startswith("@output:")
+                    else arg for arg in args] for name, args in templates.items()}
+
+def command_allowed(argv, qa, own_dir):
+    return any(argv == args for args in expected_commands(qa, own_dir).values())
+
+
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     run = os.environ["GITHUB_RUN_ID"]
@@ -51,11 +62,11 @@ def main():
     own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h13-" + run + "-" + attempt)
     product = own_dir / "product"
     qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
-    pin = "bfc462ddd638179fb8c11e4a82ac285941d62a3d"
+    pin = "ad0cd1a7f82963f7c1d8f14cc969197c6865f101"
     def git(where, *args):
         return subprocess.check_output(["git", "-C", str(where), *args], text=True, timeout=15).strip()
     if (Path.cwd().resolve(strict=True) != product or product.resolve(strict=True) != product or
-            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "5bb59e3238a79f14a7b4ee2dda36429c642891c0" or
+            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "9a4669bf576c7a4bb60d110feaf98ddc861e5451" or
             git(qa, "rev-parse", "HEAD") != os.environ["GITHUB_SHA"] or git(qa, "show", "-s", "--format=%P", "HEAD") != pin or
             git(product, "rev-parse", "--path-format=absolute", "--git-common-dir") != str(qa / ".git")):
         raise SystemExit(125)
@@ -68,6 +79,8 @@ def main():
         scratch_stat.st_uid != os.geteuid() or (scratch_stat.st_mode & 0o777) != 0o700 or
         len(os.fsencode(scratch / "b000000" / "r")) + 45 > 103 or
         any(os.environ.get(k) != str(scratch) for k in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
+        raise SystemExit(125)
+    if not command_allowed(sys.argv[1:], qa, own_dir):
         raise SystemExit(125)
     command_env = os.environ.copy()
     if sys.argv[1:] in (["build"], ["--filter", "@huhu/web", "run", "build"]):

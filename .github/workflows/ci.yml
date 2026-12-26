@@ -11,8 +11,8 @@ concurrency:
 
 jobs:
   a14-quality:
-    name: A14 exact product, three projections, four cold entries, three Home reveals and Notes first use
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
+    name: A14 precommit source and owner qualification (not product acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     env:
@@ -28,31 +28,56 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --strict --check <<'HUHU_A14_BOUND_SCRIPTS'
-          e88b457cd8a1e803462e7199f16246f6a6399f23724bf0a851606c9c926c3040  .github/scripts/workbench-a14-assets-summary.mjs
-          5fd56b985d9ca9ebdfa0260aa1d65d24fa8e0a97ead9d58f2968cc66c8e6b313  .github/scripts/workbench-admission.mjs
-          e5bbc0377e04d58b6174847ea5c1ad99d7458e63e321e9e3f9eee7d1f9d73b67  .github/scripts/workbench-owned-command.py
-          b89dfe08655b0ac7c690418d9d24ddeb50e33f48718b0ff3650f05aa33fff967  .github/scripts/workbench-platform-probes.mjs
+          3e119e956fb1e6b88ab60fbb39e6bc2a65467a898f7989d9f887bd2ed32861b8  .github/scripts/workbench-a14-assets-summary.mjs
+          b0dc6acb1a18b14aa60da20fe9a79822cf7ec0f4df0af5e599d77c4cec3f51ec  .github/scripts/workbench-admission.mjs
+          b691aac14dd899956e18733028c42dbe0b0c0278cdebdc5bf8617a314dd84eda  .github/scripts/workbench-owned-command.py
+          f08a143db4ac94033b3aec0afb3f1fe02fd323565a714ff1ce597ecfd07ead46  .github/scripts/workbench-platform-probes.mjs
           HUHU_A14_BOUND_SCRIPTS
           node .github/scripts/workbench-platform-probes.mjs --preflight
           node --check .github/scripts/workbench-a14-assets-summary.mjs
+          node --check .github/scripts/workbench-platform-probes.mjs
+          node --check .github/scripts/workbench-admission.mjs
+          python3 - <<'HUHU_OWNER_COMMAND_CONTROLS'
+          import json, os, runpy
+          from pathlib import Path
+          qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+          own = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h13-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"])
+          m = runpy.run_path(str(qa / ".github/scripts/workbench-owned-command.py"), run_name="owner_contract")
+          expected = m["expected_commands"](qa, own)
+          allowed = m["command_allowed"]
+          positives = [{"stage": name, "accepted": allowed(args, qa, own)} for name, args in expected.items()]
+          negatives = []
+          for name, args in expected.items():
+              for kind, trial in [("extra-arg", args + ["--passWithNoTests"]), ("missing-last", args[:-1]), ("wrong-first", ["unauthorized"] + args[1:])]:
+                  negatives.append({"stage": name, "kind": kind, "rejected": not allowed(trial, qa, own)})
+          for mode in ["--budgets", "--source-inventory", "--renderer", "--lint-set"]:
+              trial = ["exec", "node", str(qa / ".github/scripts/workbench-a14-assets-summary.mjs"), mode]
+              negatives.append({"stage": "unrequested-mode", "kind": mode, "rejected": not allowed(trial, qa, own)})
+          assert len(positives) == 8 and len(negatives) == 28
+          assert all(x["accepted"] for x in positives) and all(x["rejected"] for x in negatives)
+          dest = own / "public" / "owner-command-controls.json"
+          with dest.open("x") as f:
+              json.dump({"scope": "pure exact command controls only; no child launched", "positives": positives, "negatives": negatives}, f)
+              f.write("\n")
+          HUHU_OWNER_COMMAND_CONTROLS
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial product quality, builds, actual entries and returns (not release or A24)
+      - name: Serial canonical candidate, old/new scoped graph, actual owner tests and strict source type checks
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a14-quality-r13-${{ github.sha }}-ubuntu-22.04
+          name: a14-r27-r28-precommit-${{ github.sha }}-ubuntu-22.04
           path: ${{ runner.temp }}/h13-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: error
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -203,7 +228,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

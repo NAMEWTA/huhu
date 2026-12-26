@@ -15,7 +15,7 @@ import {
 } from "../../packages/contracts/src/renderer-assets.ts";
 import { listRendererFiles } from "../../scripts/renderer-projection.mjs";
 
-const product = "bfc462ddd638179fb8c11e4a82ac285941d62a3d";
+const product = "ad0cd1a7f82963f7c1d8f14cc969197c6865f101";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
 const candidate = process.env.GITHUB_SHA;
 const qaRoot = fs.realpathSync.native(process.env.GITHUB_WORKSPACE);
@@ -24,13 +24,14 @@ const runRoot = path.join(
   "h13-" + process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT,
 );
 assert.match(candidate ?? "", /^[a-f0-9]{40}$/);
-assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225");
+assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226");
 assert.equal(git("-C", qaRoot, "rev-parse", "HEAD"), candidate);
 assert.equal(git("-C", qaRoot, "show", "-s", "--format=%P", "HEAD"), product);
 assert.equal(fs.realpathSync.native(process.cwd()), path.join(runRoot, "product"));
 assert.equal(git("rev-parse", "HEAD"), product);
-assert.equal(git("show", "-s", "--format=%T", "HEAD"), "5bb59e3238a79f14a7b4ee2dda36429c642891c0");
+assert.equal(git("show", "-s", "--format=%T", "HEAD"), "9a4669bf576c7a4bb60d110feaf98ddc861e5451");
 assert.equal(process.env.HUHU_QA_PUBLIC_DIR, path.join(runRoot, "public"));
+assert(["--source-qualification", "--owner-projection-qualification", "--lint-set"].includes(process.argv[2]), "precommit owner qualification forbids full renderer or browser modes");
 const output = process.env.HUHU_QA_PUBLIC_DIR;
 assert(output && path.isAbsolute(output), "missing absolute owned evidence directory");
 assert.equal(fs.realpathSync.native(output), output);
@@ -64,10 +65,14 @@ if (process.argv[2] === "--source-qualification") {
     "scripts/ok-css-build.mjs",
     "scripts/ui-author-vendor.test.mjs",
     "tests/e2e/workflows/notes-source-mode-first-use.spec.ts",
+    "packages/editor/src/rich/RichMarkdownEditor.tsx",
+    "packages/editor/src/rich/index.ts",
+    "packages/editor/test/editor-navigation-event-ownership.test.ts",
+    "packages/editor/test/hosted-property-row-demand-ownership.test.ts",
   ];
   const okRoot = "packages/editor/src/vendor/open-knowledge";
   const orcaRoot = "plugins/notes/src/vendor/orca/pdf";
-  const oldSupplier = "c33471e01bdcbe307ce84d62d1ce1b27adc70122";
+  const oldSupplier = "bfc462ddd638179fb8c11e4a82ac285941d62a3d";
   const safe = (name) =>
     typeof name === "string" && !path.isAbsolute(name) && name.split("/").every(
       (part) => part && part !== "." && part !== ".." && part !== ".git" && !part.includes("\\") && !part.includes("\0"),
@@ -83,7 +88,8 @@ if (process.argv[2] === "--source-qualification") {
   }
   function reportExit(reason, passed) {
     fs.writeFileSync(path.join(output, "source-qualification.json"), JSON.stringify({
-      scope: "exact source qualification only; not builds or user journeys",
+      scope: "canonical candidate output generation only; no product acceptance, builds or user journeys",
+      precommitOnly: true, immutableSourceAccepted: false,
       product, candidate, expectedProductTree: git("show", "-s", "--format=%T", "HEAD"),
       checks, stages, formatBefore: before, formatAfter: after, changedFormat,
       changedCanonical, passed, reason,
@@ -102,16 +108,32 @@ if (process.argv[2] === "--source-qualification") {
   // config, helper, redirects, submodule, tags, or moving refs are inherited.
   function upstreamGit(dir, args, env, input = undefined, timeout = 120000) {
     const started = performance.now();
-    const result = spawnSync("git", [
+    // Never give a string input with the output encoding sentinel "buffer".
+    // The spawn API converts string stdin using that encoding on some Node
+    // releases, before a Git process exists. Always transport bytes explicitly
+    // and leave output encoding at its default Buffer.
+    const stdin = input === undefined ? undefined : Buffer.isBuffer(input) ? input : Buffer.from(input, "utf8");
+    let result;
+    try {
+      result = spawnSync("git", [
       "-c", "credential.helper=", "-c", "http.extraHeader=", "-c", "http.followRedirects=false",
        "-c", "gc.auto=0", "-c", "maintenance.auto=false",
       ...(args[0] === "fetch" && args.includes("--stdin") ? ["-c", "fetch.negotiationAlgorithm=noop"] : []),
       "-C", dir, ...args,
-    ], { input, env, timeout, maxBuffer: cap, encoding: "buffer" });
+      ], { input: stdin, env, timeout, maxBuffer: cap });
+    } catch (error) {
+      const value = error && typeof error === "object" ? error : {};
+      const known = new Set(["ERR_UNKNOWN_ENCODING", "ERR_INVALID_ARG_TYPE", "ERR_OUT_OF_RANGE", "ERR_INVALID_ARG_VALUE"]);
+      stages.push({ id: "fixed-upstream-" + args[0], actualExit: null,
+        elapsedMs: Math.round(performance.now() - started), stdinBytes: stdin?.length ?? 0,
+        spawnThrown: known.has(value.code) ? value.code : value instanceof TypeError ? "TypeError" : value instanceof RangeError ? "RangeError" : "other" });
+      throw new Error("fixed upstream launch failed");
+    }
     const stdout = result.stdout ?? Buffer.alloc(0);
     const stderr = result.stderr ?? Buffer.alloc(0);
     stages.push({ id: "fixed-upstream-" + args[0], actualExit: result.status,
-      elapsedMs: Math.round(performance.now() - started),
+      elapsedMs: Math.round(performance.now() - started), stdinBytes: stdin?.length ?? 0,
+      normalProcessExit: !result.error && !result.signal && Number.isInteger(result.status),
       stdoutSha256: digest(stdout), stderrSha256: digest(stderr) });
     assert(!result.error && !result.signal && result.status === 0);
     return stdout;
@@ -154,7 +176,12 @@ if (process.argv[2] === "--source-qualification") {
     const catalog = gunzipSync(state(metaFiles[2])).toString("utf8").trimEnd().split("\n").map((line) => JSON.parse(line));
     assert.equal(catalog.length, pins.length);
     const pinDirs = {};
-    checks.pinnedCatalog = pins.map((spec, index) => {
+    checks.pinnedCatalog = [];
+    pins.forEach((spec, index) => {
+      // Retain completed and partial fixed-pin evidence if a later operation
+      // fails. No pin is silently counted as complete.
+      const proof = { name: spec.name, pin: spec.pin, expectedTree: spec.tree, complete: false };
+      checks.pinnedCatalog.push(proof);
       active = "fixed-" + spec.name + "-source-fetch";
       const dir = path.join(pinsRoot, spec.name + ".git");
       fs.mkdirSync(dir, { mode: 0o700 });
@@ -169,7 +196,11 @@ if (process.argv[2] === "--source-qualification") {
       run(["symbolic-ref", "HEAD", "refs/heads/pinned"]);
       assert.equal(run(["for-each-ref", "--format=%(refname) %(objectname)"]).toString("utf8").trim(),
         "refs/heads/pinned " + spec.pin);
-      assert.equal(run(["rev-parse", "HEAD^{tree}"]).toString("utf8").trim(), spec.tree);
+      active = "fixed-" + spec.name + "-pinned-tree";
+      const actualTree = run(["rev-parse", "HEAD^{tree}"]).toString("utf8").trim();
+      proof.fixedTreeMatches = actualTree === spec.tree;
+      assert.equal(actualTree, spec.tree);
+      active = "fixed-" + spec.name + "-complete-ordered-catalog";
       const rows = run(["ls-tree", "-rz", spec.pin]).toString("utf8").split("\0").filter(Boolean).map((row) => {
         const [meta, file] = row.split("\t");
         return [file, meta.split(" ")[2]];
@@ -181,6 +212,10 @@ if (process.argv[2] === "--source-qualification") {
       assert.equal(allTreeRows.length, spec.expectedEntries);
       const treeIds = new Set([spec.tree, ...allTreeRows.map((row) => row.split("\t")[0].split(" "))
         .filter(([, kind]) => kind === "tree").map(([, , oid]) => oid)]);
+      proof.catalog = { expectedFiles: spec.expectedFiles, observedFiles: rows.length,
+        expectedDirectoryEntries: spec.expectedEntries, observedDirectoryEntries: allTreeRows.length,
+        orderedPathAndBlobPairsExact: true, expectedUniqueTrees: treeIds.size };
+      active = "fixed-" + spec.name + "-projection-contract";
       const objectMap = new Map(rows);
       const ledger = json(spec.ledger);
       assert.equal(ledger.upstreamCommit, spec.pin);
@@ -192,28 +227,58 @@ if (process.argv[2] === "--source-qualification") {
       }
       const ids = [...new Set(projected.map((row) => row.blob))];
       const wanted = new Set(ids);
-      function verifyLocalObjects(allowedBlobs) {
-        const observed = run(["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"],
-          offlineEnv).toString("utf8").trimEnd().split("\n").filter(Boolean).map((line) => line.split(" "));
-        assert.deepEqual(observed.filter(([, kind]) => kind === "commit").map(([ident]) => ident), [spec.pin]);
-        for (const [ident, kind] of observed) assert(
-          (kind === "tree" && treeIds.has(ident)) || (kind === "commit" && ident === spec.pin) ||
-            (kind === "blob" && allowedBlobs.has(ident)), "unrequested upstream object",
-        );
-        return observed.filter(([, kind]) => kind === "blob").length;
+      proof.projected = { sourcePaths: projected.length, uniqueBlobIds: ids.length };
+      proof.localObjectCensuses = [];
+      proof.projectionStatus = [];
+      function verifyLocalObjects(allowedBlobs, phase) {
+        active = "fixed-" + spec.name + "-" + phase + "-local-object-census";
+        const rows = run(["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"],
+          offlineEnv).toString("utf8").trimEnd().split("\n").filter(Boolean);
+        const known = new Set(["tree", "commit", "blob", "tag"]);
+        const valid = [];
+        let malformed = 0;
+        for (const line of rows) {
+          const [oid, type, ...extra] = line.split(" ");
+          if (extra.length || !/^[a-f0-9]{40}$/u.test(oid) || !known.has(type)) { malformed++; continue; }
+          valid.push([oid, type]);
+        }
+        const commits = valid.filter(([, kind]) => kind === "commit").map(([oid]) => oid);
+        const observedTrees = new Set(valid.filter(([, kind]) => kind === "tree").map(([oid]) => oid));
+        const observedBlobs = new Set(valid.filter(([, kind]) => kind === "blob").map(([oid]) => oid));
+        const unexpected = valid.filter(([oid, kind]) => !(
+          (kind === "tree" && treeIds.has(oid)) || (kind === "commit" && oid === spec.pin) ||
+            (kind === "blob" && allowedBlobs.has(oid))
+        ));
+        const duplicateCount = valid.length - new Set(valid.map(([oid]) => oid)).size;
+        const missingTrees = [...treeIds].filter((oid) => !observedTrees.has(oid)).length;
+        const missingBlobs = [...allowedBlobs].filter((oid) => !observedBlobs.has(oid)).length;
+        proof.localObjectCensuses.push({ phase, expectedCommitCount: 1, observedCommitCount: commits.length,
+          fixedCommitObserved: commits.includes(spec.pin), expectedTrees: treeIds.size, observedTrees: observedTrees.size,
+          missingTrees, expectedBlobs: allowedBlobs.size, observedBlobs: observedBlobs.size, missingBlobs,
+          malformed, duplicateCount, unexpectedCount: unexpected.length,
+          unexpectedSample: unexpected.slice(0, 8).map(([oid, type]) => ({ oid, type })) });
+        assert.equal(malformed, 0);
+        assert.equal(duplicateCount, 0);
+        assert.deepEqual(commits, [spec.pin]);
+        assert.equal(unexpected.length, 0);
+        assert.equal(missingTrees, 0);
+        assert.equal(missingBlobs, 0);
+        return observedBlobs.size;
       }
-      const initialBlobCount = verifyLocalObjects(new Set());
+      const initialBlobCount = verifyLocalObjects(new Set(), "initial");
       assert.equal(initialBlobCount, 0);
-      const checkObjects = () => {
+      const checkObjects = (phase) => {
+        active = "fixed-" + spec.name + "-" + phase + "-projected-batch-status";
         const result = run(["cat-file", "--batch-check=%(objectname) %(objecttype)"], offlineEnv,
-          ids.join("\n") + "\n").toString("utf8").trimEnd().split("\n");
+          Buffer.from(ids.join("\n") + "\n", "utf8")).toString("utf8").trimEnd().split("\n");
+        const malformed = result.filter((row, i) => ![ids[i] + " blob", ids[i] + " missing"].includes(row)).length;
+        proof.projectionStatus.push({ phase, expectedRows: ids.length, observedRows: result.length, malformed,
+          missing: malformed || result.length !== ids.length ? null : result.filter((row) => row.endsWith(" missing")).length });
         assert.equal(result.length, ids.length);
-        return ids.filter((ident, j) => {
-          assert([ident + " blob", ident + " missing"].includes(result[j]));
-          return result[j] === ident + " missing";
-        });
+        assert.equal(malformed, 0);
+        return ids.filter((ident, j) => result[j] === ident + " missing");
       };
-      const missing = checkObjects();
+      const missing = checkObjects("initial");
       let batches = 0;
       active = "fixed-" + spec.name + "-projected-blob-prefetch";
       for (let from = 0; from < missing.length; from += 256) {
@@ -221,13 +286,14 @@ if (process.argv[2] === "--source-qualification") {
         // never the entire upstream tree's blob set or automatic per-blob fetch.
         run(["fetch", "--filter=blob:none", "--no-tags", "--no-recurse-submodules",
           "--no-write-fetch-head", "--stdin", "origin"], networkEnv,
-          missing.slice(from, from + 256).join("\n") + "\n");
+          Buffer.from(missing.slice(from, from + 256).join("\n") + "\n", "utf8"));
         batches++;
       }
-      assert.deepEqual(checkObjects(), []);
-      const finalBlobCount = verifyLocalObjects(wanted);
+      assert.deepEqual(checkObjects("final"), []);
+      const finalBlobCount = verifyLocalObjects(wanted, "final");
       assert.equal(finalBlobCount, wanted.size);
-      const content = run(["cat-file", "--batch"], offlineEnv, ids.join("\n") + "\n");
+      active = "fixed-" + spec.name + "-projected-content";
+      const content = run(["cat-file", "--batch"], offlineEnv, Buffer.from(ids.join("\n") + "\n", "utf8"));
       let offset = 0;
       for (const ident of ids) {
         const newline = content.indexOf(10, offset);
@@ -245,10 +311,10 @@ if (process.argv[2] === "--source-qualification") {
       assert.equal(run(["for-each-ref", "--format=%(refname) %(objectname)"]).toString("utf8").trim(),
         "refs/heads/pinned " + spec.pin);
       pinDirs[spec.name] = dir;
-      return { pin: spec.pin, tree: spec.tree, files: spec.expectedFiles, directoryEntries: spec.expectedEntries,
-        orderedPathAndBlobPairsExact: true, projected: projected.length, uniqueProjected: ids.length,
+      Object.assign(proof, { tree: spec.tree, files: spec.expectedFiles, directoryEntries: spec.expectedEntries,
+        orderedPathAndBlobPairsExact: true, uniqueProjected: ids.length,
         initiallyMissing: missing.length, initialBlobCount, finalBlobCount, fetchedBatches: batches,
-        offlineProjectedObjectBytesVerified: true };
+        offlineProjectedObjectBytesVerified: true, complete: true });
     });
     active = "exact-shadow-materialization";
     fs.mkdirSync(shadow, { mode: 0o700 });
@@ -268,8 +334,8 @@ if (process.argv[2] === "--source-qualification") {
       file.startsWith(okRoot + "/") || file.startsWith(orcaRoot + "/") ||
       file.startsWith("docs/upstream/ok-parity/") || file.startsWith("patches/") || direct.has(file),
     );
-    assert.equal(selected.length, 1637);
-    assert.equal(selected.filter(({ file }) => file.startsWith(okRoot + "/")).length, 1582);
+    assert.equal(selected.length, 1651);
+    assert.equal(selected.filter(({ file }) => file.startsWith(okRoot + "/")).length, 1592);
     assert.equal(selected.filter(({ file }) => file.startsWith(orcaRoot + "/")).length, 13);
     assert([...direct].every((file) => selected.some((row) => row.file === file)));
     // Exact content-addressed materialization. No glob-selected user files,
@@ -325,10 +391,10 @@ if (process.argv[2] === "--source-qualification") {
     const version = child("locked-formatter-version", formatter, ["--version"], process.cwd());
     assert(/(?:^|\s)0\.78\.0(?:\s|$)/u.test(version));
     for (const file of formatFiles) before[file] = digest(state(file));
-    child("format-eight-source-shadow", formatter, formatFiles, shadow);
+    child("format-twelve-source-shadow", formatter, formatFiles, shadow);
     child("generate-original-ok-css-shadow", process.execPath, ["scripts/ok-css-build.mjs"], shadow);
     child("format-generated-css-shadow", formatter, ["packages/editor/src/ok/ok-globals.css"], shadow);
-    child("check-eight-source-shadow", formatter, ["--check", ...formatFiles], shadow);
+    child("check-twelve-source-shadow", formatter, ["--check", ...formatFiles], shadow);
     for (const file of formatFiles) {
       const bytes = readName(shadow, file);
       after[file] = digest(bytes);
@@ -337,35 +403,37 @@ if (process.argv[2] === "--source-qualification") {
         writeCandidate(file, bytes);
       }
     }
-    // The same integrated vendor with the former A23 replay files must remain
-    // genuinely stale. Do NOT change the product to recreate a red check.
+    // This is deliberately a precommit source tree: actual vendor bytes have
+    // changed, but its committed reader metadata is still the exact bfc ledger.
+    // Count the real tracked vendor set, not a fabricated newer metadata map.
     const old = JSON.parse(bytesAt(oldSupplier, metaFiles[0]).toString("utf8"));
-    const next = json(metaFiles[0]);
     const oldMap = new Map(old.files.map((row) => [row.target, row.sha256]));
-    const newMap = new Map(next.files.map((row) => [row.target, row.sha256]));
-    const expectedStale = [...new Set([...oldMap.keys(), ...newMap.keys()])]
-      .filter((name) => oldMap.get(name) !== newMap.get(name)).sort();
-    assert.equal(expectedStale.length, 13);
-    for (const file of metaFiles) shadowSet(file, bytesAt(oldSupplier, file));
+    const actualMap = new Map(selected.filter(({ file }) => file.startsWith(okRoot + "/"))
+      .map(({ file }) => [file.slice(okRoot.length + 1), digest(state(file))]));
+    const expectedStale = [...new Set([...oldMap.keys(), ...actualMap.keys()])]
+      .filter((name) => oldMap.get(name) !== actualMap.get(name)).sort();
+    assert.deepEqual(expectedStale, ["PATCHES.md", "app/src/components/DeferredPropertyPanel.tsx", "app/src/components/FrontmatterRow.tsx", "app/src/components/LinksPanel.tsx", "app/src/components/OutlinePanel.tsx", "app/src/components/ProblemsPanel.tsx", "app/src/components/PropertyAddFooter.tsx", "app/src/components/PropertyPanel.tsx", "app/src/components/PropertyPanelController.tsx", "app/src/components/PropertyPanelRows.tsx", "app/src/components/PropertyWidgets.tsx", "app/src/components/ReadonlyPropertyPanel.tsx", "app/src/components/ReadonlyPropertyPanelController.tsx", "app/src/components/ReadonlyPropertyRows.tsx", "app/src/components/hosted-property-row-demand.dom.test.tsx", "app/src/components/property-rows-contract.ts", "app/src/components/property-value-model.ts", "app/src/editor/SourceEditor.tsx", "app/src/editor/TiptapEditor.tsx", "app/src/editor/extensions/markdown-lint-decorations.ts", "app/src/editor/navigation-event-contract.ts", "app/src/editor/source-editor-navigation.ts"]);
+    for (const file of metaFiles) {
+      assert(state(file).equals(bytesAt(oldSupplier, file)));
+      shadowSet(file, state(file));
+    }
     const script = ["scripts/ok-patches.mjs"];
-    const stale = child("old-a23-metadata-refused", process.execPath, [...script, "--replay"], shadow, 1);
+    const stale = child("committed-bfc-metadata-refused", process.execPath, [...script, "--replay"], shadow, 1);
     const marker = "Error: 闭包清单与 vendor 不符：\n";
     assert(stale.includes(marker));
     assert.deepEqual(stale.split(marker)[1].split("\n    at ", 1)[0].trimEnd().split("\n").sort(), expectedStale);
     checks.oldStalePaths = expectedStale;
-    for (const file of metaFiles) shadowSet(file, state(file));
+    checks.committedOkReaderRejected = true;
+    // The untouched independent ORCA supplier remains valid in the precommit
+    // product. The source's stale OK ledger cannot be represented as passed.
+    child("committed-replay-orca", process.execPath, [...script, "--replay", "--orca"], process.cwd());
     const rawExpected = [
-      "9711721cdb08a088b9b89f64f17012a59907c0e60e32f9319e4ea6fa431e90a7",
-      "5d1dfebcf07e559a84b5f948de56a86d2f77eb3099cec9e4c300585666bbb25c",
-      "bbb52484b4c86f87c97c9d50df426f9250dfe3339801ed34b5b558fedd38ca13",
+      "2c8b4a32cc5584b6d33f2c45800c598247925fb2ee37063b3ec7a57ff57ea911",
+      "6070ee4821a5ea34e195ec86c83ee51273bb130e78059269aa09081f5a751292",
+      "c168ec292649b35dbab492813bcc6ef523c9f9a5be260d459b87b3cec1cf2db6",
     ];
-    // Validate actual committed reader before any refresh, then preserve both
-    // original deterministic regeneration passes from the same source shadow.
-    for (const [id, flags] of [
-      ["committed-replay-ok", ["--replay"]], ["committed-check-catalog", ["--check-catalog"]],
-      ["committed-check-directories", ["--check-vendor-directories"]], ["committed-check-ledger", ["--check"]],
-      ["committed-replay-orca", ["--replay", "--orca"]],
-    ]) child(id, process.execPath, [...script, ...flags], process.cwd());
+    // Generate once for this exact source and verify a second deterministic
+    // pass on the same shadow. Never test a modified product checkout.
     let first, firstRaw;
     function verifyGeneratedFiles(id) {
       const values = metaFiles.map((file) => readName(shadow, file));
@@ -390,7 +458,7 @@ if (process.argv[2] === "--source-qualification") {
         const value = JSON.parse(result);
         assert.deepEqual(Object.keys(value).sort(), ["added", "modified", "removed", "stale", "testsModified", "unregistered"]);
         const counts = Object.fromEntries(Object.entries(value).map(([name, rows]) => [name, rows.length]));
-        assert.deepEqual(counts, { modified: 194, testsModified: 49, removed: 12, added: 408, unregistered: 0, stale: 0 });
+        assert.deepEqual(counts, { modified: 196, testsModified: 49, removed: 12, added: 418, unregistered: 0, stale: 0 });
         assert(value.testsModified.includes("core/src/markdown/fixtures/perf/generate.ts"));
         checks.actualG02 = counts;
       }
@@ -399,7 +467,7 @@ if (process.argv[2] === "--source-qualification") {
     const values = verifyGeneratedFiles("complete");
     const rawMatches = JSON.stringify(firstRaw) === JSON.stringify(rawExpected);
     checks.supplier = { expectedRawDigests: rawExpected, actualRawDigests: firstRaw, rawMatches,
-      deterministicPhysicalDigests: first, allOriginalElevenSteps: true };
+      deterministicPhysicalDigests: first, canonicalShadowReaderStepsComplete: true, staleCommittedOkReaderNotAccepted: true };
     for (const [index, file] of metaFiles.entries()) {
       if (!values[index].equals(state(file))) {
         changedCanonical.push(file);
@@ -438,12 +506,146 @@ if (process.argv[2] === "--source-qualification") {
     // No real product build may run against a different/mutated source.
     assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
     active = "source-identity-final";
-    reportExit(!rawMatches || changedFormat.length || changedCanonical.length
-      ? "exact candidate source/metadata delta retained; product acceptance not run"
-      : "immutable source/reader/format/metadata exact; product stages authorized to proceed",
-    rawMatches && !changedFormat.length && !changedCanonical.length);
+    checks.candidateGenerationQualified = rawMatches;
+    assert.equal(changedCanonical.length, 3, "precommit source is expected to carry the old complete supplier");
+    reportExit(rawMatches
+      ? "canonical candidate delta retained; immutable source NOT accepted; only narrow source-owner qualification allowed"
+      : "canonical raw mismatch; exact allowed delta retained, no qualification",
+    rawMatches);
   } catch {
     reportExit("source qualification failed at " + active, false);
+  }
+}
+
+
+if (process.argv[2] === "--owner-projection-qualification") {
+  // Both negative trials use the actual tests-first commits, not a fabricated
+  // reverted product. Both positives use the same immutable product commit.
+  // These scoped Vite graphs are not complete renderer builds or byte budgets.
+  const plans = [{"id":"navigation","old":"3b724abe7989beea5826b6cfdc2a59f9d0fa5c3c","test":"packages/editor/test/editor-navigation-event-ownership.test.ts","name":"closed ordinary and source editor navigation does not ship either hidden upstream presentation owner","paths":["packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts","packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldErrorTokens":["outline","problems","events"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"c23e6c3fb43e24ed03e1da01623d2b393ebe6689","sha256":"c2a0bf3c86d6ca271e66772946eebb5bce5c5dfb617c0c15d626c6c97788b1e5"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"c7eb1e313918ff7a270b81a9f9e8cd8bf0d94eae","sha256":"6808c1685c463435920bdfc5e2a1e52aa3918342765a9d1196531d0a73ccda35"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"9bc7bdaba5e932fabdcd7d61b486c419c21677e7","sha256":"7ab5200c044edaea9f9e692e512fc9b7b679e07c223163b0fac13c3d7de36405"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"8c2ccba0fe7ee9d7fa0e2f964d6b0c97a878ba69","sha256":"e0699e46c46c99e30ed7b6fc28148ad08176a930bfc67d8465ffc505c212597e"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"53033d819f9950799439615fafe197dd69c40f3b","sha256":"4e309973d8590617a69844f022cd3a59b52840c5cb867b2e085dc3cd5dda297f"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"8397f0dbeecb993529366620a6f6f3de0aa2b209","sha256":"b13c50451957b314d6f8698e11453e5df583127f6808f6bee7bb436497dd29cf"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"581f6e0da4a51a64dfcc256c47f27f977fda1173","sha256":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"e8c4a0faf3469c8ff7a29de0cabd0e96791ad9a3","sha256":"49832497bfa3aa9c97095c5974911744880b42fabaaa2d394ef1542b2246f6ba"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"dba38d829f33c3cfd22b29941466057928cc674f","sha256":"42f297c3deb8504560e6b0acaca130c32076bf492de382d27c39373c257cba34"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"26ae10e6d29f9ce20d5ade8d1374ee406178985e","sha256":"f124a46f6d9871e9d65524c45bc3a71b89451d2b8acd012087057095de79fe77"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"a468980b8f57858ea22be882c9bdbd3d162d1ea6","sha256":"7a59f31879a7e4a2cd8455e4558acf8365dd9bc10aeed182e46b38321c021b95"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"2e81ff2d980c380c5f89613e39c33200e3ee0286","sha256":"434c1d81efb676615acccb4eb092d2bd705cea9706b4ff3d051d8790d2d41f84"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"e86d233159e08f32d05db77c49d45c1bcd7fb136","sha256":"9ed37eacbe0124026ea0043a24df4a137e47523e9bbbfbd754b262e7437b55ce"},"packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts":{"blob":"a4004686369f5b47050d9e1300bdde6b2d4893a9","sha256":"33983c7cd829ee86d9d1c6d89e9137e7f17a6411183df8f2d965cfabdf47703a"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"581f6e0da4a51a64dfcc256c47f27f977fda1173","sha256":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"oldTree":"5dfc2cb189f43948e4c3a83749b08fef92e8e998"},{"id":"property-rows","old":"68148cfc0ef9ab749572d3f6d68b0341f53e767d","test":"packages/editor/test/hosted-property-row-demand-ownership.test.ts","name":"hosted rich entry leaves actual property rows for property use, including the public readonly export","paths":["packages/editor/src/rich/index.ts","packages/editor/src/rich/RichMarkdownEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx","packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx"],"oldErrorTokens":["row","widget"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"584bb01eed0d32b3ea5365aef6fd5e2fd8bd82c3","sha256":"8d6f02bd419143cc8775e4e40578c3aa91ac8dc71d1e2072e0fd0566229f3846"},"packages/editor/src/rich/index.ts":{"blob":"c2f73d8ebd6f9ef33cbd9ccad6c80312957305b3","sha256":"c587b9c6c70e76f02a23aa5568b747605dd564ca9f50833b0241f3ad7c1849f7"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"a2dbd21c3af3a90be862d0eab62f1bff9852ccbb","sha256":"d74bd209c2d6b55c3e721101320ffb0b48a0ff09209e8322bf02772573fce9dd"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"38dc9c5bd70684d3294e502791801e6e4de744f3","sha256":"79d3995a0c87b696e4cd8dc575a729bb3608c82230d12ed96fdb559d974a966c"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"3ec5325f9a0c63dcb0f2730395e848cb258bd5f1","sha256":"fc73f9923adbeceebb87695f0d7716f006f7a99abeda51410527499b198769ab"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"183ac32d6c8c123c25ae0c3cc36453c4bc819595","sha256":"d952016c430ce1170a58e840695364466f944d6eda9332e0dd6a2a1c234f6d7b"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"86bca5e5c667b181955ca10f09d3ec3083325aea","sha256":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"1f1186ad21bbca08d01b90972c29270d867e0a4e","sha256":"2bc4dec94b6ad7f18321f2d2dc39684ed22e23a6a719c5f4c14b14bc1202cb74"},"packages/editor/src/rich/index.ts":{"blob":"6c556111bf72db0eca0d6edbf34a3c5e0797b51c","sha256":"55b6880a731576f11d4008523c224fa91bfefdfee0cb21080fefa5c5b9109ad2"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx":{"blob":"7594b7af314f98e243c3f11f162c3ae6268b8c8e","sha256":"282334d298c5a1314210f99b0a9c0a5bcdcc3159c77fb8d620da22734d1c7705"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"57ce9ad281a18495c20fe51fa0d0a5cf7927e0d5","sha256":"12ac0364459cd95f2e965693dae91df49e6e7b570e8f2b2020b2e3a01d9a46f7"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx":{"blob":"1cdf314bd93cc2149b22a6cd902bc970a5beadc2","sha256":"d812e34bfe46e7f2f694aff1d88008279c5efbb5ff51fcd03621f368b3f3b212"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"7c2e7cfefaa390f73e09bccdad0ce707ab623ae4","sha256":"f49fa30d8a2e53588b1b7d6574c4b8f33415620446949642f7774fa99ceb923d"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx":{"blob":"729315d762928a34f8c9d522627a989cd1643abe","sha256":"30f71632330644f5ca13746d0e4814d4881ff712160309adf1fbf977e7b3fad0"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx":{"blob":"2bdb8cfdd6eecaddca6034bd98777b1d3d00cfeb","sha256":"8bd1973936de8b38c60d43a27a8be27f4cc5250e3e61f96f4c6c81d1096e6f89"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"9a30c88cc20e1332a738cbab0bb35f7bc15fa8fe","sha256":"baa88d683e26996ff83559e58b444e899516a144fc1d37839e3be07dce160d46"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"6495fda8deaa62752a87652d6898f4eeaf35d372","sha256":"5b8fc28d8fc63eb1e1403d75665f78aa833d70854150b452cb57c9c34ebdba3a"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx":{"blob":"0fd09d09b50521497fcabd0bf98ad67ed1fc3d08","sha256":"073e7f462630ba208e0582aa7f5ee803360bdf15f9973d5c4f5fa1ce0c8afcf9"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx":{"blob":"5cfa109839d143be7788f8846b7a1241683b913a","sha256":"e087c6f151650e521c366923a3a54c0e94944cdc081ec190a7f7642c25be5076"},"packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts":{"blob":"02c7955f0560e56f23b851fd84049097979a6ead","sha256":"f98c3b86a9d6a2ed59e1f6445e986ad48d66c4369a76b95938de2d8f334a7b54"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"86bca5e5c667b181955ca10f09d3ec3083325aea","sha256":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8"}},"oldTree":"8d89e46cce2222f29475a77b856709d5161481a9"}];
+  const proof = [];
+  let active = "owner-projection-preflight";
+  const ownerRoot = path.join(runRoot, "owner-projection");
+  const productNodeModules = path.join(process.cwd(), "node_modules");
+  const digest = rendererDigest;
+  const lock = fs.readFileSync("pnpm-lock.yaml");
+  const lockHash = digest(lock);
+  function report(passed) {
+    fs.writeFileSync(path.join(output, "owner-projection-qualification.json"), JSON.stringify({
+      product, candidate, scope: "actual tests-first negative and actual same-product scoped Vite positive",
+      nativeFirstUse: false, fullRendererBuild: false, productAccepted: false,
+      passed, active, lockHash, proof,
+    }, null, 2) + "\n", { flag: "wx" });
+    process.exit(passed ? 0 : 1);
+  }
+  function bytesAt(commit, file, expected) {
+    assert(!path.isAbsolute(file) && file.split("/").every(p => p && p !== "." && p !== ".." && p !== ".git"));
+    const value = execFileSync("git", ["show", commit + ":" + file], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
+    assert.equal(createHash("sha1").update("blob " + value.length + "\0").update(value).digest("hex"), expected.blob);
+    assert.equal(digest(value), expected.sha256);
+    return value;
+  }
+  try {
+    assert.equal(fs.realpathSync.native(productNodeModules), productNodeModules);
+    assert(fs.lstatSync(productNodeModules).isDirectory());
+    assert.equal(json(path.join(productNodeModules, "vite/package.json")).version, "8.3.7");
+    assert.equal(json(path.join(productNodeModules, "vitest/package.json")).version, "3.2.7");
+    assert.equal(json(path.join(productNodeModules, "typescript/package.json")).version, "5.9.3");
+    fs.mkdirSync(ownerRoot, { mode: 0o700 });
+    for (const plan of plans) {
+      assert.equal(git("show", "-s", "--format=%T", plan.old), plan.oldTree);
+      git("merge-base", "--is-ancestor", plan.old, product);
+      for (const trial of ["old", "new"]) {
+        active = plan.id + "-" + trial;
+        const commit = trial === "old" ? plan.old : product;
+        const expected = trial === "old" ? plan.exactOldEntries : plan.exactNewEntries;
+        assert.equal(digest(execFileSync("git", ["show", commit + ":pnpm-lock.yaml"], { maxBuffer: 8 * 1024 * 1024 })), lockHash);
+        const dir = path.join(ownerRoot, active);
+        fs.mkdirSync(dir, { mode: 0o700 });
+        const paths = ["package.json", "packages/editor/package.json", "packages/editor/test/fixtures/vite-ownership-output.mjs", plan.test, ...plan.paths];
+        const absent = paths.filter(name => !expected[name]);
+        assert.deepEqual(absent.sort(), (trial === "old" ? [...plan.oldMissing] : []).sort());
+        const actualRows = execFileSync("git", ["ls-tree", "-rz", commit, "--", ...paths], { maxBuffer: 2 * 1024 * 1024 })
+          .toString("utf8").split("\0").filter(Boolean).map(line => {
+            const [meta, name] = line.split("\t");
+            const [mode, kind, oid] = meta.split(" ");
+            assert.equal(mode, "100644"); assert.equal(kind, "blob");
+            assert.equal(oid, expected[name]?.blob);
+            return name;
+          });
+        assert.deepEqual(actualRows.sort(), Object.keys(expected).sort());
+        for (const [name, identity] of Object.entries(expected)) {
+          const dst = path.join(dir, name);
+          fs.mkdirSync(path.dirname(dst), { recursive: true, mode: 0o700 });
+          fs.writeFileSync(dst, bytesAt(commit, name, identity), { flag: "wx", mode: 0o600 });
+        }
+        // The same lock-installed read-only dependency closure serves each
+        // independent graph. Vite/runner caches belong only to this trial.
+        fs.symlinkSync(productNodeModules, path.join(dir, "node_modules"), "dir");
+        const config = path.join(dir, "owner-qualification.config.mjs");
+        const reportFile = path.join(dir, "vitest.json");
+        fs.writeFileSync(config, "export default " + JSON.stringify({
+          cacheDir: path.join(dir, ".owner-cache"),
+          test: { include: [plan.test], environment: "node", maxWorkers: 1, minWorkers: 1, watch: false },
+        }) + ";\n", { flag: "wx", mode: 0o600 });
+        const started = performance.now();
+        const child = spawnSync(process.execPath, [
+          path.join(productNodeModules, "vitest/vitest.mjs"), "run", plan.test,
+          "--config", config, "--root", dir, "--maxWorkers=1", "--minWorkers=1",
+          "--reporter=default", "--reporter=json", "--outputFile.json=" + reportFile,
+        ], { cwd: dir, env: { ...process.env, NO_COLOR: "1", CI: "true" },
+          timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
+        const item = {
+          id: active, commit, tree: git("show", "-s", "--format=%T", commit),
+          sourceFiles: actualRows.length, absentExact: absent,
+          expectedExit: trial === "old" ? 1 : 0, actualExit: child.status,
+          processExited: !child.error && !child.signal && Number.isInteger(child.status),
+          elapsedMs: Math.round(performance.now() - started),
+          stdoutSha256: digest(child.stdout ?? Buffer.alloc(0)), stderrSha256: digest(child.stderr ?? Buffer.alloc(0)),
+        };
+        proof.push(item);
+        assert(item.processExited);
+        assert(fs.lstatSync(reportFile).isFile());
+        const raw = fs.readFileSync(reportFile);
+        assert(raw.length <= 2 * 1024 * 1024);
+        item.reportSha256 = digest(raw);
+        const observed = JSON.parse(raw.toString("utf8"));
+        assert.equal(observed.testResults.length, 1);
+        const found = observed.testResults[0];
+        assert.equal(path.isAbsolute(found.name) ? path.resolve(found.name) : path.resolve(dir, found.name), path.join(dir, plan.test));
+        assert.equal(found.assertionResults.length, 1);
+        const assertion = found.assertionResults[0];
+        assert.equal(assertion.fullName, plan.name);
+        item.caseName = assertion.fullName;
+        item.caseStatus = assertion.status;
+        item.counts = { total: observed.numTotalTests, passed: observed.numPassedTests, failed: observed.numFailedTests,
+          pending: observed.numPendingTests, todo: observed.numTodoTests };
+        assert.equal(item.actualExit, item.expectedExit);
+        assert.equal(observed.numTotalTests, 1);
+        assert.equal(observed.numPendingTests, 0);
+        assert.equal(observed.numTodoTests ?? 0, 0);
+        assert.equal(observed.numFailedTests, trial === "old" ? 1 : 0);
+        assert.equal(observed.numPassedTests, trial === "old" ? 0 : 1);
+        if (trial === "old") {
+          // A parser/module/fixture failure does not count as a true red
+          // ownership test. Require the actual assertion's observed graph fields.
+          const messages = assertion.failureMessages.join("\n");
+          item.observedGraphTokens = plan.oldErrorTokens.filter(token => messages.includes(token));
+          item.ownershipAssertionMatched = /AssertionError|expected[\s\S]+to (?:deeply )?equal/u.test(messages) &&
+            item.observedGraphTokens.length === plan.oldErrorTokens.length;
+          assert.equal(assertion.status, "failed");
+          assert(item.ownershipAssertionMatched);
+        } else {
+          assert.equal(assertion.status, "passed");
+          assert.equal(assertion.failureMessages.length, 0);
+        }
+      }
+    }
+    assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
+    active = "exact-all-four-scoped-projections";
+    report(true);
+  } catch {
+    report(false);
   }
 }
 
