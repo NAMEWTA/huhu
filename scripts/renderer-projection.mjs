@@ -149,20 +149,34 @@ function verifyDirectory(file, expected) {
 
 function projectionMover({ platform = process.platform, rename = platformRename() } = {}) {
   const delays = [25, 50, 100, 200, 400];
-  return (from, to, expected) => {
+  // Windows can still have freshly copied files open after the backup has
+  // moved. Allow two more attempts only for installing our finished stage.
+  const installDelays = [...delays, 800, 1600];
+  return (from, to, expected, install = false) => {
+    const started = performance.now();
+    const waits = install ? installDelays : delays;
     for (let attempt = 0; ; attempt++) {
       verifyDirectory(from, expected);
       if (directoryAt(to)) throw new Error(`Renderer destination occupied: ${from} -> ${to}`);
       const code = rename(from, to);
       if (code === 0) return;
       // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
-      if (platform !== "win32" || ![5, 32, 33].includes(code) || attempt >= delays.length)
-        throw Object.assign(new Error(`Renderer rename failed (${platform} ${code}): ${from} -> ${to}`), {
-          code,
-          path: from,
-          dest: to,
-        });
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+      if (platform !== "win32" || ![5, 32, 33].includes(code) || attempt >= waits.length) {
+        const attempts = attempt + 1;
+        const elapsed = Math.round(performance.now() - started);
+        throw Object.assign(
+          new Error(
+            `Renderer rename failed (${platform} ${code}, ${attempts} attempts, ${elapsed} ms): ${from} -> ${to}`,
+          ),
+          {
+            code,
+            attempts,
+            path: from,
+            dest: to,
+          },
+        );
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waits[attempt]);
     }
   };
 }
@@ -263,7 +277,7 @@ export function projectRendererAssets(options, system) {
         move(state.destination, state.previous, state.original);
         state.moved = true;
       }
-      move(state.temporary, state.destination, state.staged);
+      move(state.temporary, state.destination, state.staged, true);
       state.installed = true;
     }
     for (const state of stages) verifyDirectory(state.destination, state.staged);
