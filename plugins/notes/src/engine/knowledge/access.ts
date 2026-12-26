@@ -82,10 +82,13 @@ export function knowledgeAccessState(
     .pendingPaths()
     .map((path) => ({ path, scope: {}, purposes: [], state: "pending" }));
   if (authority.kind === "unpublished") {
-    if (files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
+    // Publication and pending intents were read on this visit. Only a live
+    // missing parent rules out its descendants. Never retain that observation.
+    const present = !!lstatSync(files.abs(KNOWLEDGE_BASE), { throwIfNoEntry: false });
+    if (present && files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
     let empty: KnowledgeSnapshot | undefined;
     return {
-      active: pending.length > 0 || files.exists(KNOWLEDGE_BASE),
+      active: pending.length > 0 || present,
       available: true,
       roots: [],
       paths: pending,
