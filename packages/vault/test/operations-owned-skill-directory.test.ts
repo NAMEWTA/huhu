@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -37,6 +37,44 @@ async function fixture() {
   };
   return { root, vault, log, stage, target, pointer, steps, close };
 }
+
+test("复制已完成技能安装的资料库，已清理的名字不在新目录重新核销", async () => {
+  const f = await fixture();
+  const copy = mkdtempSync(path.join(tmpdir(), "huhu-settled-copy-"));
+  try {
+    const receipt = await f.log.run("settled-copy", "fixture-owned-skill", f.steps, {
+      retainCommitProof: true,
+      exclusiveCreateMove: true,
+      beforeOwnedDirectoryPublish: () => {
+        expect(existsSync(path.join(f.root, f.stage, "SKILL.md"))).toBe(true);
+      },
+    });
+    expect(receipt.state).toBe("committed");
+    expect(receipt.diagnostics).toBeUndefined();
+    await f.vault.close();
+    cpSync(f.root, copy, { recursive: true });
+    const vault = await Vault.open(copy);
+    try {
+      const log = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
+      const file = path.join(copy, f.target, "SKILL.md");
+      const claimed = path.join(path.dirname(file), path.basename(receipt.steps[0]!.creationStage!));
+      writeFileSync(claimed, "other owner", { flag: "wx" });
+      expect(log.recover()).toEqual([]);
+      const saved = log.load(receipt.opId);
+      expect(saved).toMatchObject({ state: "committed", retainCommitProof: true, stagingCleared: true });
+      expect(log.purgeRetained(new Set([f.pointer]))).toBe(0);
+      expect(log.load(receipt.opId)).toEqual(saved);
+      expect(saved?.diagnostics).toBeUndefined();
+      expect(readFileSync(claimed, "utf8")).toBe("other owner");
+      expect(readFileSync(file, "utf8")).toBe("fixture");
+    } finally {
+      await vault.close();
+    }
+  } finally {
+    await f.close();
+    rmSync(copy, { recursive: true, force: true });
+  }
+});
 
 test("全新个人技能目录以真正无覆盖目录移动提交，提交后普通新增文件不被认作该来源", async () => {
   const f = await fixture();
