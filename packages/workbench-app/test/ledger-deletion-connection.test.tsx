@@ -218,7 +218,14 @@ function hidden(page = "home") {
   const visible = element(page === "home" ? "home-module" : "fixture-notes");
   expect(visible).not.toBeNull();
   expect(visible!.closest('[inert],[hidden],[aria-hidden="true"]')).toBeNull();
-  expect(document.querySelector(".hu-breadcrumb")?.textContent).toBe(page === "home" ? "工作台" : "知识库");
+  const title = page === "home" ? "工作台" : "知识库";
+  const tab = element("workbench-tabs")?.querySelector('[role="tab"][aria-selected="true"]');
+  expect(tab?.getAttribute("aria-label")).toBe(title);
+  expect(tab?.getAttribute("data-strip-tab")).toBe(page);
+  expect(element("window-titlebar")?.querySelector("[data-phone-tabs]")?.textContent).toBe(title);
+  const panel = visible!.closest('.shell-page-surface[role="tabpanel"]');
+  expect(panel?.getAttribute("aria-labelledby")).toBe(tab?.id);
+  expect(visible!.closest('.shell-page-surface > [data-layer="active"]')?.getAttribute("data-pane")).toBe(page);
 }
 async function remove(c: Endpoint, page = "home") {
   await click(element("rail-module-ledger"));
