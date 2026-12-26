@@ -23,6 +23,7 @@ import {
   PlanPreviewSave,
 } from "@huhu/workbench/automation-plan-fields";
 import { useDraftDismissal } from "@huhu/workbench";
+import { TaskPickerField, useSelectedTask } from "./TaskPickerField.js";
 import { TaskReminderFields, useReminderSchedule } from "./TaskReminderEditor.js";
 import { t } from "./i18n.js";
 import { describeCron } from "../shared/schedule-summary.js";
@@ -53,6 +54,7 @@ export function NewPlanDialog({
   registerLeaveGuard: ModuleProps["registerLeaveGuard"];
 }) {
   const actionLabel = useId();
+  const { vaultId: draftVault } = useEngine();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const [id, setId] = useState(actions.find((action) => action.userCreationAllowed)?.actionId ?? "");
   const [template, setTemplate] = useState<number>();
@@ -175,7 +177,7 @@ export function NewPlanDialog({
         {actionPicker}
         {action ? (
           <DraftFields
-            key={action.actionId + ":" + template}
+            key={draftVault + ":" + action.actionId + ":" + template}
             writable={!vault.error && vault.data?.readOnly === false}
             locked={pending || saving}
             action={action}
@@ -226,11 +228,7 @@ function DraftFields({
   const [selected, setSelected] = useState(target.kind === "vault" ? vaultId : "");
   const [values, setValues] = useState<Record<string, unknown>>({ "trigger.kind": action.triggers[0], ...initial });
   const [intent, setIntent] = useState<PlanDraft["intent"]>("paused");
-  const tasks = useCapability<{ id: string; title: string; status: string; readOnly: boolean }[]>(
-    "tasks.list",
-    {},
-    { enabled: action.selectors.some((s) => s.kind === "task") },
-  );
+  const chosenTask = useSelectedTask(selected, target.kind === "task", reminder);
   const mail = useCapability<{
     drafts: { draftId: string; revision: string; subject: string; sender: string; recipientSummary: string }[];
   }>("mail.drafts.automationChoices", {}, { enabled: target.kind === "mail-draft" });
@@ -243,7 +241,7 @@ function DraftFields({
   const sessions = useCapability<{ id: string; name: string }[]>("homecli.sessions.list", {}, { enabled: observe });
   const objects = useCapability<HcObservationOption[]>("homecli.sessions.observationTargets", {}, { enabled: observe });
   const selectors = [
-    ...(action.selectors.some((s) => s.kind === "task") ? [tasks] : []),
+    ...(target.kind === "task" && selected ? [chosenTask.query] : []),
     ...(target.kind === "mail-draft" ? [mail] : []),
     ...(target.kind === "space" ? [spaces] : []),
     ...(observe ? [sessions, objects] : []),
@@ -294,9 +292,7 @@ function DraftFields({
   const waitingForZone = usesZone && !zone;
   const choices =
     target.kind === "task"
-      ? (tasks.data
-          ?.filter((task) => !reminder || (!task.readOnly && task.status !== "completed"))
-          .map((task) => ({ id: task.id, label: task.title })) ?? [])
+      ? null
       : target.kind === "mail-draft"
         ? (mail.data?.drafts.map((d) => ({ id: d.draftId, label: d.subject || "未填写主题" })) ?? [])
         : target.kind === "space"
@@ -316,7 +312,9 @@ function DraftFields({
                 })),
               ]
             : null;
-  const missingTarget = !selected.trim() || (choices !== null && !choices.some(({ id }) => selected === id));
+  const missingTarget =
+    !selected.trim() ||
+    (target.kind === "task" ? !chosenTask.task : choices !== null && !choices.some(({ id }) => selected === id));
   const valid = draft.success && missing.length === 0 && !missingTarget && !selectionError;
   function showErrors(errors: Record<string, string>) {
     if (options.some(({ path }) => errors[path])) setOptionsOpen(true);
@@ -355,29 +353,24 @@ function DraftFields({
     if (target.kind === "mail-draft" && ["params.draftId", "params.confirmedRevision"].includes(f.path)) return null;
     if (f.kind === "object" && action.selectors.some((s) => s.selectorId === f.selectorId && s.kind === "task")) {
       return (
-        <label key={f.path} data-plan-field={f.path}>
-          <span id={fieldsId + f.path}>{f.label}</span>
-          <Select
+        <div className="hu-field" key={f.path} data-plan-field={f.path}>
+          <span className="hu-field-label" id={fieldsId + f.path}>
+            {f.label}
+          </span>
+          <TaskPickerField
             disabled={locked}
-            aria-invalid={!!fieldErrors[f.path]}
-            aria-describedby={fieldErrors[f.path] ? fieldsId + f.path + "-error" : undefined}
-            aria-labelledby={fieldsId + f.path}
+            labelId={fieldsId + f.path}
+            label={f.label}
+            {...(fieldErrors[f.path] && { errorId: fieldsId + f.path + "-error" })}
             value={(values[f.path] as { id: string } | undefined)?.id ?? ""}
-            onChange={(e) => change(f, { kind: "task", id: e.currentTarget.value })}
-          >
-            <option value="">请选择任务</option>
-            {tasks.data?.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.title}
-              </option>
-            ))}
-          </Select>
+            onChange={(id) => change(f, id ? { kind: "task", id } : undefined)}
+          />
           {fieldErrors[f.path] && (
             <span className="hu-field-error" id={fieldsId + f.path + "-error"}>
               {fieldErrors[f.path]}
             </span>
           )}
-        </label>
+        </div>
       );
     }
     return (
@@ -406,60 +399,83 @@ function DraftFields({
     <div ref={form} className="hu-form-columns" onChange={markChanged}>
       <div className="hu-form-grid">
         <div className="hu-form-primary">
-          <label data-plan-field="target">
-            <span id={fieldsId + "-target"}>{target.label}</span>
-            {choices ? (
-              <Select
-                disabled={locked}
-                aria-invalid={!!fieldErrors["target"]}
-                aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined}
-                aria-labelledby={fieldsId + "-target"}
-                value={selected}
-                onChange={(e) => setSelected(e.currentTarget.value)}
-              >
-                <option value="">请选择</option>
-                {choices.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
-            ) : target.kind === "vault" ? (
-              <span>当前资料库</span>
-            ) : (
-              <input
-                disabled={locked}
-                value={selected}
-                aria-invalid={!!fieldErrors["target"]}
-                aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined}
-                onChange={(e) => setSelected(e.currentTarget.value)}
-              />
-            )}
-            {fieldErrors["target"] && (
-              <span id={fieldsId + "-target-error"} className="hu-field-error">
-                {fieldErrors["target"]}
+          {target.kind === "task" ? (
+            <div className="hu-field" data-plan-field="target">
+              <span className="hu-field-label" id={fieldsId + "-target"}>
+                {target.label}
               </span>
-            )}
-          </label>
-          {(selectionError || (choices && (choices.length === 0 || (selected && missingTarget)))) && (
-            <div role={selectionError ? "alert" : "status"}>
-              <p>
-                {selectionError?.message ??
-                  (loadingTargets
-                    ? "正在读取目标…"
-                    : selected
-                      ? "原目标不可用，请重新选择。"
-                      : "暂无可选目标，请先在来源模块准备目标。")}
-              </p>
-              <Button
-                variant="ghost"
-                disabled={locked || loadingTargets}
-                onClick={() => selectors.forEach((query) => void query.refetch())}
-              >
-                重新读取目标
-              </Button>
+              <TaskPickerField
+                disabled={locked}
+                labelId={fieldsId + "-target"}
+                label={target.label}
+                reminderOnly={reminder}
+                value={selected}
+                onChange={setSelected}
+                {...(fieldErrors["target"] && { errorId: fieldsId + "-target-error" })}
+              />
+              {fieldErrors["target"] && (
+                <span id={fieldsId + "-target-error"} className="hu-field-error">
+                  {fieldErrors["target"]}
+                </span>
+              )}
             </div>
+          ) : (
+            <label data-plan-field="target">
+              <span id={fieldsId + "-target"}>{target.label}</span>
+              {choices ? (
+                <Select
+                  disabled={locked}
+                  aria-invalid={!!fieldErrors["target"]}
+                  aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined}
+                  aria-labelledby={fieldsId + "-target"}
+                  value={selected}
+                  onChange={(e) => setSelected(e.currentTarget.value)}
+                >
+                  <option value="">请选择</option>
+                  {choices.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </Select>
+              ) : target.kind === "vault" ? (
+                <span>当前资料库</span>
+              ) : (
+                <input
+                  disabled={locked}
+                  value={selected}
+                  aria-invalid={!!fieldErrors["target"]}
+                  aria-describedby={fieldErrors["target"] ? fieldsId + "-target-error" : undefined}
+                  onChange={(e) => setSelected(e.currentTarget.value)}
+                />
+              )}
+              {fieldErrors["target"] && (
+                <span id={fieldsId + "-target-error"} className="hu-field-error">
+                  {fieldErrors["target"]}
+                </span>
+              )}
+            </label>
           )}
+          {target.kind !== "task" &&
+            (selectionError || (choices && (choices.length === 0 || (selected && missingTarget)))) && (
+              <div role={selectionError ? "alert" : "status"}>
+                <p>
+                  {selectionError?.message ??
+                    (loadingTargets
+                      ? "正在读取目标…"
+                      : selected
+                        ? "原目标不可用，请重新选择。"
+                        : "暂无可选目标，请先在来源模块准备目标。")}
+                </p>
+                <Button
+                  variant="ghost"
+                  disabled={locked || loadingTargets}
+                  onClick={() => selectors.forEach((query) => void query.refetch())}
+                >
+                  重新读取目标
+                </Button>
+              </div>
+            )}
           {chosen && (
             <p>
               已保存的草稿 · {chosen.sender} · {chosen.recipientSummary}

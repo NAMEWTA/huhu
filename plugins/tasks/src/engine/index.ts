@@ -101,6 +101,7 @@ import { TaskQuestionView, TaskReceiptInbox } from "./receipt-inbox.js";
 import { GitHubDeliveries, resultDeliveryDescriptors, TaskMailDeliveries } from "./result-delivery.js";
 import { ResponseActor } from "./response-actor.js";
 import { agentDispatchBlocker, TasksService } from "./service.js";
+import { TaskPicker, taskPickerDescriptor } from "./task-picker.js";
 
 export { TasksService } from "./service.js";
 export { taskSyncValidation } from "./task-sync-validation.js";
@@ -142,6 +143,7 @@ const count = z.int().nonnegative();
 const capacity = z.object({ limit: count.nullable(), occupied: count.nullable() });
 
 export const taskToolDescriptors = {
+  picker: taskPickerDescriptor,
   ...githubSourceDescriptors,
   ...draftDescriptors,
   ...resultDeliveryDescriptors,
@@ -1405,6 +1407,12 @@ export function apply(ctx: Context, api: HuhuApi, opts: TasksOptions = {}): void
       }),
     ),
   );
+  const picker = new TaskPicker(() => svc.dependencies.listEntities(), {
+    vaultId: api.vault.vaultId,
+    root: api.vault.files.root,
+    readOnly: api.vault.files.readOnly,
+  });
+  api.defineCapability(bindCapability(taskToolDescriptors.picker, (caller, input) => picker.page(caller, input)));
   api.defineCapability(bindCapability(taskToolDescriptors.foldersList, () => svc.folderTree()));
   const fence = (context: CapabilityContext) => () => {
     context.signal.throwIfAborted();

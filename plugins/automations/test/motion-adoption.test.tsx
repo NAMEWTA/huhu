@@ -189,7 +189,16 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         case "vault.info":
           return result({ readOnly: harness.readOnly });
         case "tasks.read":
-          return result({ title: "来源真实标题" });
+          return result(
+            (input as { id?: string } | undefined)?.id === "t1"
+              ? { id: "t1", title: "核对采购", status: "open", readOnly: false }
+              : { title: "来源真实标题" },
+          );
+        case "tasks.picker":
+          return result({
+            choices: [{ id: "t1", title: "核对采购", status: "open", readOnly: false }],
+            nextCursor: null,
+          });
         case "tasks.list":
           return result([{ id: "t1", title: "核对采购" }]);
         default:
