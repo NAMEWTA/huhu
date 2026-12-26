@@ -35,22 +35,11 @@ const compilerFiles = Object.fromEntries(["tsc.js", "_tsc.js", "typescript.js"].
 const reporterHeapLimitBytes = getHeapStatistics().heap_size_limit;
 const ownerProject = mode === "owner" || mode === "owner-graph";
 const isGraph = mode === "graph" || mode === "owner-graph";
-const project = mode==="homecli-engine"?"plugins/homecli/tsconfig.engine.json":ownerProject?"packages/workbench-app/tsconfig.json":"tsconfig.json";
+const project = ownerProject ? "packages/workbench-app/tsconfig.json" : "tsconfig.json";
 const compileCwd = ownerProject ? path.join(root,"packages/workbench-app") : root;
 const args = ownerProject
   ? ["--noEmit", "--pretty", "false", "-p", "tsconfig.json", ...binding.modeDefinitions[mode]]
-  : ["--noEmit", "--pretty", "false", "--project", path.join(root, project), ...binding.modeDefinitions[mode]];
-const homecliMembership=mode==="homecli-engine"?(()=>{
-  const compiler=require("typescript");
-  const config=path.join(root,project);
-  const raw=compiler.readConfigFile(config,compiler.sys.readFile);
-  if(raw.error)return {configurationReadable:false,errorCount:1,required:{},strict:{}};
-  const parsed=compiler.parseJsonConfigFileContent(raw.config,compiler.sys,path.dirname(config),{},config);
-  const listed=new Set(parsed.fileNames.map(f=>path.relative(root,f).split(path.sep).join("/")));
-  const strict=Object.fromEntries(["strict","noUncheckedIndexedAccess","exactOptionalPropertyTypes","noImplicitOverride","noEmit","allowJs","checkJs"].map(k=>[k,parsed.options[k]===true]));
-  strict.noCheckForbidden=parsed.options.noCheck!==true;
-  return {configurationReadable:true,errorCount:parsed.errors.length,rootFiles:listed.size,required:Object.fromEntries(binding.homecliRequiredPaths.map(f=>[f,listed.has(f)])),strict};
-})():null;
+  : ["--noEmit", "--pretty", "false", "--project", path.join(root, "tsconfig.json"), ...binding.modeDefinitions[mode]];
 const tracked = new Set(
   execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })
     .split("\0").filter(Boolean),
@@ -59,7 +48,7 @@ const rows = new Set();
 const diagnostics = new Map();
 const diagnosticRows=[];
 let diagnosticRow=null;
-function closeDiagnostic(){if(diagnosticRow){if(diagnosticRows.length<1024)diagnosticRows.push(diagnosticRow);else counters.diagnosticRowsOmitted++;diagnosticRow=null;}}
+function closeDiagnostic(){if(diagnosticRow){diagnosticRows.push(diagnosticRow);diagnosticRow=null;}}
 function recordDiagnostic(line,code){
   closeDiagnostic();
   const match=/^(.*)\((\d+),(\d+)\): error TS\d+:/.exec(line);
@@ -82,7 +71,6 @@ const counters = {
   graphGeneratedOrDependencyFiles: 0,
   graphUnexpectedLines: 0,
   cappedLineCount: 0,
-  diagnosticRowsOmitted: 0,
 };
 const extended = {};
 const numericStat = /^(Files|Lines of Library|Lines of Definitions|Lines of TypeScript|Lines of JavaScript|Lines of JSON|Lines of Other|Identifiers|Symbols|Types|Instantiations|Memory used|Assignability cache size|Identity cache size|Subtype cache size|Strict subtype cache size|I\/O Read time|Parse time|ResolveModule time|ResolveTypeReference time|ResolveLibrary time|Program time|Bind time|Check time|Emit time|Total time|printTime):\s*([0-9]+(?:\.[0-9]+)?(?:K|s)?)\s*$/;
@@ -193,8 +181,7 @@ const result = {
   product: head,
   tree,
   project,
-  exactOriginalFlags: mode === "plain" || mode === "homecli-engine",
-  homecliMembership,
+  exactOriginalFlags: mode === "plain",
   additionalFlags: binding.modeDefinitions[mode],
   node: process.versions.node,
   compiler: ts.version,

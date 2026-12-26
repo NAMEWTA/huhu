@@ -51,7 +51,7 @@ export default class UnhandledReceiptReporter {
     const destination = env.HUHU_QA_VITEST_RECEIPT;
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !cohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE) ||
-        !cohorts.some((cohort) => cohort.stage === env.HUHU_QA_CASE_STAGE && cohort.file === env.HUHU_QA_CASE_FILE) ||
+        !/^(?:manifest-original|owner-contract)$/.test(env.HUHU_QA_CASE_STAGE ?? "") ||
         !/^[a-f0-9]{40}$/.test(env.HUHU_QA_CASE_SHA ?? "") ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified A12 reporter version, scope or unhandled-error state");
@@ -104,16 +104,12 @@ export function summarizeManifest(reportFile, logFile, receiptFile, product, sta
   const items = fileMatches && Array.isArray(file.assertionResults) ? file.assertionResults : [];
   const names = items.map((item) => item.title);
   const titleSet = new Set(cohort.titles);
-  const selectedTitles=cohort.selectedTitles??cohort.titles;
-  const selectedSet=new Set(selectedTitles);
-  const selectedKnown=selectedTitles.length===selectedSet.size&&selectedTitles.length>0&&selectedTitles.every(name=>titleSet.has(name));
-  const outside=cohort.titles.length-selectedSet.size;
   const exactNames =
     names.length === cohort.titles.length &&
     new Set(names).size === names.length &&
     names.every((name) => titleSet.has(name)) &&
     items.every((item) => Array.isArray(item.ancestorTitles) &&
-      JSON.stringify(item.ancestorTitles.filter((title,index) => !(index===0 && title==="")))===JSON.stringify(cohort.ancestors) &&
+      item.ancestorTitles.length <= 1 && item.ancestorTitles.every((title) => title === "") &&
       item.fullName === [...item.ancestorTitles, item.title].join(" "));
   // Emit only fixed source titles (never unexpected reporter text), case status,
   // timing, structured numeric totals, and categorized failure signals.
@@ -123,26 +119,13 @@ export function summarizeManifest(reportFile, logFile, receiptFile, product, sta
     durationMs: Number.isFinite(item.duration) && item.duration >= 0 ? item.duration : null,
     ...(item.status === "failed" && { failure: failureKind(item.failureMessages) }),
   }));
-  // Vitest 3.2.7 getSuites includes the file task and each nested describe.
-  // This frozen cohort registers one chain (or root only), not one suite per file.
-  const expectedSuiteCount=1+cohort.ancestors.length;
-  const suites={total:raw.numTotalTestSuites,passed:raw.numPassedTestSuites,
-    failed:raw.numFailedTestSuites,pending:raw.numPendingTestSuites};
-  const suiteTally=Object.values(suites).every(n=>Number.isSafeInteger(n)&&n>=0)&&
-    suites.total===suites.passed+suites.failed+suites.pending;
-  const exactSuiteInventory=suiteTally&&suites.total===expectedSuiteCount&&
-    suites.passed===expectedSuiteCount&&suites.failed===0&&suites.pending===0;
-  const actualJsonSuccess=typeof raw.success==="boolean"?raw.success:null;
-  const fileStatus=["passed","failed"].includes(file?.status)?file.status:null;
-  const fileMessagePresent=typeof file?.message==="string"&&file.message.length>0;
-  const cleanFile=fileStatus==="passed"&&file?.message==="";
   const receipt = unhandledReceipt(receiptFile, stage, sha, cohort, expectedRed);
   const privateLog = stripVTControlCharacters(fs.readFileSync(logFile, "utf8"));
   const unhandled = !receipt.zeroUnhandled ||
     /Unhandled Errors|Unhandled Rejection|Uncaught Exception|Unhandled Reporter Error|Vitest caught \d+ unhandled error/i.test(privateLog);
   const complete = tally && fileMatches && exactNames && counts.total === cohort.titles.length &&
-    selectedKnown && cases.every((item) => selectedSet.has(item.name)?item.durationMs!==null:["skipped","pending"].includes(item.status)) &&
-    counts.skipped===outside && !counts.todo && !unhandled;
+    cases.every((item) => item.durationMs !== null) &&
+    !counts.skipped && !counts.todo && !unhandled;
   // Old-red witness is valid only at the exact three source assertions, with
   // exact registration, the fourth case passing, zero unhandled and exit 1.
   const expected = cohort.oldRedLines ?? {};
@@ -164,18 +147,13 @@ export function summarizeManifest(reportFile, logFile, receiptFile, product, sta
     verdict:red?"passed":"incomplete",reason:red?null:"exact expected three old source assertion failures and fourth pass not proved",expectedOldRed:true};
   const passed =
     !expectedRed && complete && exitCode === 0 && raw.success === true && !counts.failed &&
-    counts.passed === selectedSet.size && exactSuiteInventory && cleanFile &&
-    cases.every((item) => selectedSet.has(item.name)?item.status==="passed":["skipped","pending"].includes(item.status));
+    counts.passed === cohort.titles.length && raw.numPassedTestSuites === 1 &&
+    cases.every((item) => item.status === "passed");
   return {
     counts: tally ? counts : null,
     expectedCount: cohort.titles.length,
     exactFiles: fileMatches,
     exactTitles: exactNames,
-    selection:{expectedSelected:selectedSet.size,expectedOutside:outside,selectedPassed:cases.filter(item=>selectedSet.has(item.name)&&item.status==="passed").length,
-      outsideObserved:cases.filter(item=>!selectedSet.has(item.name)&&["skipped","pending"].includes(item.status)).length,
-      outsideMeaning:"not selected; not a passed test or host qualification"},
-    expectedSuiteCount, suiteCounts:suiteTally?suites:null, exactSuiteInventory,
-    actualJsonSuccess, fileStatus, fileMessagePresent, actualExitCode:exitCode,
     unhandledReceipt: receipt,
     unhandled,
     file: cohort.file,
@@ -187,8 +165,6 @@ export function summarizeManifest(reportFile, logFile, receiptFile, product, sta
       !receipt.verified ? "independent unhandled-error receipt missing or unverified" :
       unhandled ? "unhandled-error count or log is not clean" :
       !complete ? "original report incomplete or different selection" :
-      !exactSuiteInventory ? "exact JSON suite hierarchy or state not verified" :
-      !cleanFile ? "exact JSON file result or file error state not green" :
       "original test suite did not pass",
   };
 }

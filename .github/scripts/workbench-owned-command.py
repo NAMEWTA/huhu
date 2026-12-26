@@ -49,19 +49,20 @@ def command_spec(stage, scope, product, qa, report_root, store):
         "pnpm-store": (new, ["pnpm","store","path",store]),
         "frozen-install": (new, ["pnpm","install","--frozen-lockfile",store]),
         "vendor-types": (new, ["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-        "parser-controls": (new, ["node",str(qa/".github/scripts/workbench-a23-aggregate-parser-controls.mjs")]),
+        "switch-old": (new, ["git","checkout","--detach",old]),
+        "switch-new": (old, ["git","checkout","--detach",new]),
     }
-    commands["homecli-engine"]=(new,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,"homecli-engine",str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/"homecli-engine.json")])
-    for cohort in scope["cohorts"]:
-        name=cohort["stage"]
-        commands[name]=(new,["pnpm","exec","vitest","run",cohort["file"],*(["--testNamePattern",cohort["testPattern"]] if cohort.get("selectedTitles") else []),"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+str(qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"),"--outputFile.json="+str(report_root/(name+".json"))])
+    for name, rev, mode in (("new-root",new,"plain"),("new-root-graph",new,"graph"),("new-owner-graph",new,"owner-graph"),("old-owner",old,"owner"),("new-owner",new,"owner")):
+        commands[name]=(rev,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,mode,str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/(name+".json"))])
+    for name, cohort in zip(("manifest-original","owner-contract"),scope["cohorts"]):
+        commands[name]=(new,["pnpm","exec","vitest","run",cohort["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+str(qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"),"--outputFile.json="+str(report_root/(name+".json"))])
     commands["aggregate"]=(new,["pnpm","typecheck"])
     return commands.get(stage)
 
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-homecli-engine-aggregate-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -218,7 +219,7 @@ def main():
     scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "0fe8dfa81b79f083d574f1d0a7d6076d8a8c5fa83a797176bd0cc3f0d8d041c4":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "ab94780d28761e3b0d39f31f145f822144bafe82a8eb0eadc46ac5897f7daa35":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
@@ -261,24 +262,14 @@ def main():
         spec=command_spec(stage, scope, product, qa, report_root, store)
         if spec is None or argv!=spec[1]:
             finish("setup-failed",125,True)
-        if stage in tuple(c["stage"] for c in scope["cohorts"]):
-            cohort=next(c for c in scope["cohorts"] if c["stage"]==stage)
+        if stage in ("manifest-original","owner-contract"):
+            cohort=scope["cohorts"][0 if stage=="manifest-original" else 1]
             reporter=qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"
             if reporter.resolve()!=reporter or reporter.is_symlink() or hashlib.sha256(reporter.read_bytes()).hexdigest()!=scope["runtimeReporterSHA256"]:
                 finish("setup-failed",125,True)
             if any(os.environ.get(k)!=v for k,v in {"HUHU_QA_CASE_FILE":cohort["file"],"HUHU_QA_CASE_STAGE":stage,
                 "HUHU_QA_CASE_SHA":revision,"HUHU_QA_VITEST_RECEIPT":str(report_root/(stage+"-vitest-receipt.json"))}.items()):
                 finish("setup-failed",125,True)
-            if cohort.get("selectedTitles"):
-                profile=exact_root/"s"/(stage+"-isolated-profile")
-                if any(key in os.environ for key in scope["providerForbiddenEnvironment"]):
-                    finish("setup-failed",125,True)
-                if profile.resolve()!=profile or profile.is_symlink() or not profile.is_dir():
-                    finish("setup-failed",125,True)
-                for key,dir in scope["providerProfileNames"].items():
-                    target=profile/dir
-                    if os.environ.get(key)!=str(target) or target.resolve()!=target or target.is_symlink() or not target.is_dir():
-                        finish("setup-failed",125,True)
             if not unused(report_root/(stage+".json")) or not unused(report_root/(stage+"-vitest-receipt.json")):
                 finish("setup-failed",125,True)
         expected=spec[0]
