@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { initGraphRepository, seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
+import {
+  graphGitOverrides,
+  initGraphRepository,
+  runGraphGit,
+  seedCommitGraph,
+} from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
@@ -12,37 +16,9 @@ import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 // in the bare object database, without cloning or switching the user's checkout.
 function offlinePeer(directory: string) {
   const remote = join(directory, "peer.git");
-  const empty = join(directory, "empty-config");
   mkdirSync(remote);
-  writeFileSync(empty, "");
-  const env: NodeJS.ProcessEnv = {
-    GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: empty,
-    GIT_CONFIG_COUNT: "0",
-    GIT_CONFIG_PARAMETERS: undefined,
-    GIT_ALLOW_PROTOCOL: "file",
-    GIT_TERMINAL_PROMPT: "0",
-    GIT_DIR: undefined,
-    GIT_WORK_TREE: undefined,
-    GIT_COMMON_DIR: undefined,
-    GIT_INDEX_FILE: undefined,
-    GIT_OBJECT_DIRECTORY: undefined,
-    GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
-  };
-  const run = (args: string[], input?: string) =>
-    execFileSync("git", ["-c", "core.symlinks=false", "-C", remote, ...args], {
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-      ...(input === undefined ? {} : { input }),
-      env: {
-        ...process.env,
-        ...env,
-        GIT_AUTHOR_NAME: "Graph fixture",
-        GIT_AUTHOR_EMAIL: "graph@example.invalid",
-        GIT_COMMITTER_NAME: "Graph fixture",
-        GIT_COMMITTER_EMAIL: "graph@example.invalid",
-      },
-    }).trimEnd();
+  const env = graphGitOverrides(directory);
+  const run = (args: string[], input?: string) => runGraphGit(remote, args, input);
   const git = (...args: string[]) => run(args);
   git("init", "--bare", "-q", "--initial-branch=main", "--template=");
   const refs = () => git("for-each-ref", "--format=%(objectname) %(refname)");
@@ -51,7 +27,18 @@ function offlinePeer(directory: string) {
     const blob = run(["hash-object", "-w", "--stdin"], value + "\n");
     const listing = git("ls-tree", parent).replace(`${old}\t${file}`, `${blob}\t${file}`);
     const tree = run(["mktree"], listing + "\n");
-    const next = git("commit-tree", tree, "-p", parent, "-m", "另一端修改同一行");
+    const next = git(
+      "-c",
+      "user.name=Graph fixture",
+      "-c",
+      "user.email=graph@example.invalid",
+      "commit-tree",
+      tree,
+      "-p",
+      parent,
+      "-m",
+      "另一端修改同一行",
+    );
     git("update-ref", "refs/heads/main", next, parent);
     expect(git("show", "main:" + file)).toBe(value);
     return next;

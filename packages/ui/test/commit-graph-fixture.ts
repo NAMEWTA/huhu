@@ -1,11 +1,60 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, renameSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { lstatSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { gitHistoryEnvironment } from "@huhu/contracts/git-history";
+
+// openOwnedApp merges overrides onto its parent environment before removing
+// undefined values. Clear every inherited spelling, including Windows variants.
+export function graphGitOverrides(root: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of Object.keys(process.env))
+    if (/^(?:GIT_|HUHU_GIT_|GCM_|XDG_CONFIG_HOME$)/iu.test(key)) env[key] = undefined;
+  return {
+    ...env,
+    XDG_CONFIG_HOME: root,
+    GIT_CEILING_DIRECTORIES: dirname(realpathSync.native(root)),
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_ATTR_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null", // Git for Windows also accepts this spelling.
+    GIT_CONFIG_COUNT: "0",
+    GIT_ALLOW_PROTOCOL: "file",
+    GIT_TERMINAL_PROMPT: "0",
+  };
+}
+
+function graphCommand(root: string, args: string[], input?: string) {
+  return {
+    args: ["-c", "core.symlinks=false", "-C", root, "-c", "core.hooksPath=/dev/null", ...args],
+    options: {
+      encoding: "utf8" as const,
+      windowsHide: true,
+      env: { ...process.env, ...graphGitOverrides(root) },
+      ...(input === undefined ? {} : { input }),
+    },
+  };
+}
+
+export function runGraphGit(root: string, args: string[], input?: string) {
+  const command = graphCommand(root, args, input);
+  return execFileSync("git", command.args, { ...command.options, stdio: "pipe" }).trimEnd();
+}
+
+export function graphHistoryReader(root: string) {
+  return async (args: string[], input?: string) => {
+    const command = graphCommand(root, args, input);
+    const result = spawnSync("git", command.args, {
+      ...command.options,
+      env: { ...command.options.env, ...gitHistoryEnvironment },
+    });
+    return { code: result.status, stdout: result.stdout, stderr: result.stderr };
+  };
+}
 
 /** U09/U14 share one topology. Supply a fresh test vault with no checkout or user files. */
 export function initGraphRepository(root: string) {
-  if (existsSync(join(root, ".git"))) throw new Error("图谱样例需要独立的空白测试目录。");
-  const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" }).trim();
+  if (!lstatSync(root).isDirectory() || lstatSync(join(root, ".git"), { throwIfNoEntry: false }))
+    throw new Error("图谱样例需要独立的空白测试目录。");
+  const git = (...args: string[]) => runGraphGit(root, args).trimStart();
   git("init", "-q", "-b", "main", "--template=");
   git("config", "user.name", "Git Graph Fixture");
   git("config", "user.email", "graph@example.invalid");
@@ -74,5 +123,5 @@ export function seedLargeCommitGraph(root: string, count: number) {
     );
   }
   commands.push("done", "");
-  execFileSync("git", ["-C", root, "fast-import", "--quiet"], { input: commands.join("\n"), encoding: "utf8" });
+  runGraphGit(root, ["fast-import", "--quiet"], commands.join("\n"));
 }

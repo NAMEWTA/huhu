@@ -1,10 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { gitHistoryEnvironment, gitHistoryRequest, readGitHistory } from "@huhu/contracts/git-history";
-import { initGraphRepository } from "./commit-graph-fixture.js";
+import { gitHistoryRequest, readGitHistory } from "@huhu/contracts/git-history";
+import { graphHistoryReader, initGraphRepository } from "./commit-graph-fixture.js";
 
 test("同一双父提交分别读取真实第一父和第二父的文件清单与正文，浏览不改变仓库", async () => {
   const root = mkdtempSync(join(tmpdir(), "huhu-parent-comparison-"));
@@ -35,13 +34,7 @@ test("同一双父提交分别读取真实第一父和第二父的文件清单�
       texts: ["common.md", "main.md", "side.md"].map((path) => readFileSync(join(root, path), "utf8")),
     });
     const before = snapshot();
-    const run = async (args: string[]) => {
-      const result = spawnSync("git", ["-C", root, ...args], {
-        encoding: "utf8",
-        env: { ...process.env, ...gitHistoryEnvironment },
-      });
-      return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-    };
+    const run = graphHistoryReader(root);
     const read = (input: unknown) => readGitHistory(run, gitHistoryRequest.parse(input), () => true);
     await expect(read({ kind: "commit", id: head })).resolves.toMatchObject({
       commit: { id: head, parents: [main, side] },
@@ -106,13 +99,7 @@ test("真实提交比较在预览上限内外保留文本版本与超限版本�
       bytes: readFileSync(join(root, name)),
     });
     const before = snapshot();
-    const run = async (args: string[]) => {
-      const result = spawnSync("git", ["-C", root, ...args], {
-        encoding: "utf8",
-        env: { ...process.env, ...gitHistoryEnvironment },
-      });
-      return { code: result.status, stdout: result.stdout, stderr: result.stderr };
-    };
+    const run = graphHistoryReader(root);
     const read = (input: unknown) => readGitHistory(run, gitHistoryRequest.parse(input), () => true);
     await expect(read({ kind: "commit", id: head })).resolves.toMatchObject({
       parent,
