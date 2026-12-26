@@ -45,7 +45,6 @@ export type {
   MonitorConnection,
   ShellInfo,
 } from "./manager-types.js";
-export { keyTypeOf } from "./connection-hop.js";
 
 const auditOwner = (vaultInstance: string, owner: string) =>
   createHash("sha256")

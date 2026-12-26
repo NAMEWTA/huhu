@@ -43,7 +43,7 @@ import {
   type VersioningAuth,
 } from "./remote-auth.js";
 
-export { classify, type Verdict } from "./sync-policy.js";
+export { classify } from "./sync-policy.js";
 export type { KnowledgeSyncPolicy } from "./sync-content.js";
 export { DEFAULT_SYNC, SyncConfigSchema, SyncConfigPatch, type SyncConfig } from "./sync-config-store.js";
 export { POSIX_ASKPASS } from "./sync-transport.js";

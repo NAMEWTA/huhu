@@ -17,8 +17,8 @@ export function sourceOverlays(): SourceCode["sourceOverlayTools"] {
 export function preloadSourceMode(): Promise<void> {
   if (!request) {
     request = import("./SourceEditorFrame").then(
-      (module) => {
-        code = module;
+      ({ SourceEditorFrame, sourceOverlayTools }) => {
+        code = { SourceEditorFrame, sourceOverlayTools };
       },
       (cause: unknown) => {
         request = undefined;

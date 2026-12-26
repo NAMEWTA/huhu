@@ -62,14 +62,12 @@ import { registerCachedMessageMutations } from "./message-cache-mutations.js";
 // Existing importers retain the same public schemas, descriptor objects and
 // read functions. No wrapper or second registry/cache instance is introduced.
 export {
-  mailLatestMessageDescriptor,
   mailMessageSourceDescriptor,
   mailRefreshDescriptor,
   messageCacheDescriptors,
   type MailCacheUsage,
 } from "./message-cache-descriptors.js";
 export {
-  cachedSummary,
   gmailSummary,
   graphSummary,
   imapSummary,
@@ -80,7 +78,6 @@ export {
 } from "./message-cache-record.js";
 export {
   accountMailboxSummaries,
-  cachedMailboxMessages,
   cachedMessageLocations,
   readMailboxMetadata,
   readMailboxSearch,

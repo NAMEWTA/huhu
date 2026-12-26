@@ -14,7 +14,6 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
-        "scripts/renderer-projection.d.mts",
         "skills/*/assets/**/*.mjs",
         "tests/fixtures/*.cjs",
         "tests/fixtures/automation-action/extension/main.mjs",
@@ -38,7 +37,10 @@
     },
     "apps/desktop": {
       "ignoreDependencies": ["@napi-rs/keyring", "@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"],
-      "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts"]
+      "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts", "src/renderer/main.tsx"]
+    },
+    "apps/web": {
+      "entry": ["test/fixtures/a15-controls/main.tsx"]
     },
     "apps/server": {
       "ignoreDependencies": ["@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"]
@@ -68,7 +70,12 @@
       "ignoreBinaries": ["taskkill.exe"]
     },
     "packages/editor": {
-      "entry": ["src/host/core-barrel.ts", "src/host/hocuspocus-server.ts", "src/host/next-themes-shim.tsx"],
+      "entry": [
+        "src/host/core-barrel.ts",
+        "src/host/hocuspocus-server.ts",
+        "src/host/next-themes-shim.tsx",
+        "src/math/katex-renderer.mjs"
+      ],
       "ignoreDependencies": ["vite-tsconfig-paths", "y-indexeddb"],
       "paths": {
         "@/*": ["src/vendor/open-knowledge/app/src/*"],

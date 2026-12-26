@@ -13,13 +13,12 @@ export type {
   SessionEngine,
   SessionDraft,
   BrowserNoteDraft,
-  TextFormat,
   SessionSnapshot,
   SessionOptions,
   SessionConnection,
   MarkdownEquivalence,
 } from "./session-model.js";
-export { AUTOSAVE_MS, detectTextFormat, documentKindOf } from "./session-model.js";
+export { detectTextFormat, documentKindOf } from "./session-model.js";
 /**
  * 一个打开文件的唯一写盘 / 冲突 / 草稿 / flush 权威（design §3.1，OP-D03）。
  * 与 React 无关：UI 通过 subscribe + getSnapshot 订阅；引擎调用经 `SessionEngine` 注入，便于单测。
