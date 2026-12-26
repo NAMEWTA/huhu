@@ -2,7 +2,13 @@ import { lstatSync, mkdirSync, mkdtempDisposableSync, realpathSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
+import { normalizeRelPath } from "../src/paths.js";
 import { VaultIndex, type FileChange } from "../src/index.js";
+
+vi.mock("../src/paths.js", async (original) => {
+  const paths = await original<typeof import("../src/paths.js")>();
+  return { ...paths, normalizeRelPath: vi.fn(paths.normalizeRelPath) };
+});
 
 // Count actual native calls only; this wrapper executes the original real fs functions and result.
 vi.mock("node:fs", async (original) => {
@@ -36,12 +42,23 @@ async function witness(rawSpelling: boolean) {
     native.mockClear();
     stats.mockClear();
     relative.mockClear();
-    const before = vi.fn();
+    const syntax = vi.mocked(normalizeRelPath);
+    const before = vi.fn(() => {
+      syntax.mockClear();
+    });
     try {
       const pending = index.prepareWatchChanges(changes, () => true, before);
       if (!pending) throw new Error("普通新建批次未进入私有准备");
       await pending;
       expect(before).toHaveBeenCalledOnce();
+      // No regrouping work in the final synchronous FTS commit. A later
+      // guard must still be able to exclude exactly this parent.
+      const names = new Set(changes.map(({ path }) => path));
+      const regrouped = syntax.mock.calls.filter(([name]) => names.has(name));
+      const allow = vi.fn(() => true);
+      expect(index.query("confirmed", { allow, denyParent: (parent) => parent === "new" }).hits).toEqual([]);
+      expect(allow.mock.calls).toEqual([["seed.md"]]);
+      expect(regrouped).toHaveLength(0);
       expect(index.query("confirmed", { limit: 100 }).hits).toHaveLength(paths.length);
       expect(index.entry(changes.at(-1)!.path)).toBeDefined();
       const nativePaths = native.mock.calls.map(([arg]) => arg);
