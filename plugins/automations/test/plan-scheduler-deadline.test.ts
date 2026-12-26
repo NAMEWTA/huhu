@@ -106,9 +106,12 @@ test("空闲时维持原心跳，近邻计划独立到期，慢动作不推迟�
   const env = await open();
   const early = await env.create(once(2150));
   const later = await env.create(once(2450), second);
-  const held = Promise.withResolvers<void>();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   env.callbacks.execute.mockImplementationOnce(async (_input, { occurrence }) => {
-    await held.promise;
+    await held;
     return completedReceipt(occurrence);
   });
   const ticks = vi.spyOn(env.runtime, "tick");
@@ -124,7 +127,7 @@ test("空闲时维持原心跳，近邻计划独立到期，慢动作不推迟�
     await vi.advanceTimersByTimeAsync(1);
     expect(await env.history(later.planId)).toMatchObject([{ state: "completed" }]);
     expect(env.callbacks.execute).toHaveBeenCalledTimes(2);
-    held.resolve();
+    release();
     await vi.advanceTimersByTimeAsync(549);
     expect(await env.history(early.planId)).toMatchObject([{ state: "completed" }]);
     expect(ticks).toHaveBeenCalledTimes(4);
@@ -139,7 +142,7 @@ test("空闲时维持原心跳，近邻计划独立到期，慢动作不推迟�
     expect(vi.getTimerCount()).toBe(0);
     expect(env.failures).toEqual([]);
   } finally {
-    held.resolve();
+    release();
     env.runtime.stop();
     vi.useRealTimers();
     vi.restoreAllMocks();

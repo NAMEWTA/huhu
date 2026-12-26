@@ -88,7 +88,14 @@ test("新建计划使用真实远程查询的有界页，选中跨页保留、�
       async (_url, init) => {
         const { capability, input } = JSON.parse(String(init?.body));
         const query = typeof input?.query === "string" ? input.query : "";
-        calls.push({ capability, query, cursor: input?.cursor, limit: input?.limit, signal: init?.signal, vault });
+        calls.push({
+          capability,
+          query,
+          cursor: input?.cursor,
+          limit: input?.limit,
+          signal: init?.signal ?? null,
+          vault,
+        });
         let data: unknown;
         if (capability === "vault.info") data = { readOnly: false, name: vault };
         else if (capability === "settings.get") data = { dateTime: { zone: "UTC" } };

@@ -283,6 +283,31 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
 
 vi.mock("../../../packages/workbench/src/engine-client/react.js", async (original) => {
   const actual = await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>();
+  // Submission state belongs to one Engine session across re-renders.
+  const engine = {
+    vaultId: "vault-auto",
+    call: (capability: string, input: unknown) => {
+      harness.calls.push({ capability, input });
+      if (capability === "automations.plans.createUser")
+        return Promise.resolve({
+          outcome: "not-accepted",
+          error: { kind: "field-validation", fields: [{ path: "params.note", message: "请调整补充说明" }] },
+        });
+      if (capability === "automations.plans.pause")
+        return Promise.resolve({
+          outcome: "completed",
+          plan: { ...plans[0], revision: "pause-r2", intent: "paused" },
+        });
+      return new Promise(
+        (resolve) =>
+          (harness.release = () =>
+            resolve({
+              outcome: "completed",
+              plan: capability === "automations.plans.delete" ? { ...plans[0], state: "retired" } : plans[0],
+            })),
+      );
+    },
+  };
   return {
     ...actual,
     useCapability: (name: string) => ({
@@ -308,30 +333,7 @@ vi.mock("../../../packages/workbench/src/engine-client/react.js", async (origina
       refetch: async () => undefined,
     }),
     useQueryClient: () => ({ invalidateQueries: async () => undefined }),
-    useEngine: () => ({
-      vaultId: "vault-auto",
-      call: (capability: string, input: unknown) => {
-        harness.calls.push({ capability, input });
-        if (capability === "automations.plans.createUser")
-          return Promise.resolve({
-            outcome: "not-accepted",
-            error: { kind: "field-validation", fields: [{ path: "params.note", message: "请调整补充说明" }] },
-          });
-        if (capability === "automations.plans.pause")
-          return Promise.resolve({
-            outcome: "completed",
-            plan: { ...plans[0], revision: "pause-r2", intent: "paused" },
-          });
-        return new Promise(
-          (resolve) =>
-            (harness.release = () =>
-              resolve({
-                outcome: "completed",
-                plan: capability === "automations.plans.delete" ? { ...plans[0], state: "retired" } : plans[0],
-              })),
-        );
-      },
-    }),
+    useEngine: () => engine,
   };
 });
 
@@ -510,7 +512,12 @@ test("删除确认的初始焦点在取消上，且说明删除的是哪个计�
   });
   expect(harness.calls.filter((c) => c.capability === "automations.plans.delete")).toHaveLength(1);
   expect(dialog.getAttribute("aria-busy")).toBe("true");
+  expect(button("取消").disabled).toBe(true);
+  await act(async () => submit.click());
+  expect(harness.calls.filter((c) => c.capability === "automations.plans.delete")).toHaveLength(1);
+  expect(dialog.getAttribute("aria-busy")).toBe("true");
   await act(async () => harness.release?.());
+  expect(dialog.hasAttribute("open")).toBe(false);
 });
 
 test.each([
