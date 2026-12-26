@@ -33,34 +33,13 @@ assert(path.relative(root, compilerDir).startsWith("node_modules" + path.sep));
 const compilerFiles = Object.fromEntries(["tsc.js", "_tsc.js", "typescript.js"].map((name) =>
   [name, sha(fs.readFileSync(path.join(compilerDir, name)))]));
 const reporterHeapLimitBytes = getHeapStatistics().heap_size_limit;
-const ownerProject = mode === "owner" || mode === "owner-graph";
-const isGraph = mode === "graph" || mode === "owner-graph";
-const project = ownerProject ? "packages/workbench-app/tsconfig.json" : "tsconfig.json";
-const compileCwd = ownerProject ? path.join(root,"packages/workbench-app") : root;
-const args = ownerProject
-  ? ["--noEmit", "--pretty", "false", "-p", "tsconfig.json", ...binding.modeDefinitions[mode]]
-  : ["--noEmit", "--pretty", "false", "--project", path.join(root, "tsconfig.json"), ...binding.modeDefinitions[mode]];
+const args = ["--noEmit", "--pretty", "false", "--project", path.join(root, "tsconfig.json"), ...binding.modeDefinitions[mode]];
 const tracked = new Set(
   execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 })
     .split("\0").filter(Boolean),
 );
 const rows = new Set();
 const diagnostics = new Map();
-const diagnosticRows=[];
-let diagnosticRow=null;
-function closeDiagnostic(){if(diagnosticRow){diagnosticRows.push(diagnosticRow);diagnosticRow=null;}}
-function recordDiagnostic(line,code){
-  closeDiagnostic();
-  const match=/^(.*)\((\d+),(\d+)\): error TS\d+:/.exec(line);
-  const candidate=match?path.relative(root,path.resolve(compileCwd,match[1])).split(path.sep).join("/"):null;
-  diagnosticRow={file:candidate&&tracked.has(candidate)?candidate:null,line:match?Number(match[2]):null,column:match?Number(match[3]):null,code,
-    registryMention:false,contractRegistryMention:false};
-}
-function addDiagnosticText(line){
-  if(!diagnosticRow)return;
-  diagnosticRow.registryMention ||= /\bBuiltinUiRegistry\b/.test(line);
-  diagnosticRow.contractRegistryMention ||= /\bBuiltinUiManifestRegistry\b/.test(line);
-}
 const counters = {
   heapFatal: 0,
   workerOutOfMemory: 0,
@@ -88,14 +67,12 @@ function inspectLine(line, stream) {
   if (diagnostic) {
     const tag = "TS" + diagnostic[1];
     diagnostics.set(tag, (diagnostics.get(tag) ?? 0) + 1);
-    recordDiagnostic(line,tag);
   }
-  addDiagnosticText(line);
   if (mode === "extended") {
     const stat = numericStat.exec(line.trim());
     if (stat) extended[stat[1]] = stat[2];
   }
-  if (!isGraph || stream !== "stdout" || diagnostic) return;
+  if (mode !== "graph" || stream !== "stdout" || diagnostic) return;
   const filename = line.trim();
   if (!filename) return;
   if (!path.isAbsolute(filename)) {
@@ -140,7 +117,7 @@ function observer(stream, name) {
 }
 const now = performance.now();
 const child = spawn(process.execPath, [tsc, ...args], {
-  cwd: compileCwd,
+  cwd: root,
   shell: false,
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -155,7 +132,6 @@ const exit = await new Promise((resolve) => {
 });
 const elapsedMs = performance.now() - now;
 const streams = { stdout: stdout(), stderr: stderr() };
-closeDiagnostic();
 const byOwner = {};
 for (const file of rows) {
   const m = /^((?:apps|packages|plugins|vendor)\/[^/]+)\//.exec(file);
@@ -180,7 +156,6 @@ const result = {
   mode,
   product: head,
   tree,
-  project,
   exactOriginalFlags: mode === "plain",
   additionalFlags: binding.modeDefinitions[mode],
   node: process.versions.node,
@@ -196,13 +171,12 @@ const result = {
   cause: actualCause,
   markers: counters,
   diagnosticsByCode: Object.fromEntries([...diagnostics].sort()),
-  diagnosticRows,
   extended,
-  graph: isGraph ? {
+  graph: mode === "graph" ? {
     complete: exit.code === 0 && exit.signal === null && !launchError && diagnostics.size === 0 &&
       counters.cappedLineCount === 0 && counters.graphUnexpectedLines === 0 &&
-      binding.requiredTrackedGraphMembers[mode].every((name) => rows.has(name)),
-    requiredTrackedMembersObserved: Object.fromEntries(binding.requiredTrackedGraphMembers[mode].map((name) => [name, rows.has(name)])),
+      binding.requiredTrackedGraphMembers.every((name) => rows.has(name)),
+    requiredTrackedMembersObserved: Object.fromEntries(binding.requiredTrackedGraphMembers.map((name) => [name, rows.has(name)])),
     trackedListed: rows.size,
     byOwner,
     trackedRepoRelative: [...rows].sort(),

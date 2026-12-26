@@ -49,19 +49,17 @@ def command_spec(stage, scope, product, qa, report_root, store):
         "pnpm-store": (new, ["pnpm","store","path",store]),
         "frozen-install": (new, ["pnpm","install","--frozen-lockfile",store]),
         "vendor-types": (new, ["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-        "parser-controls": (new, ["node",str(qa/".github/scripts/workbench-a23-aggregate-parser-controls.mjs")]),
+        "switch-old": (new, ["git","checkout","--detach",old]),
+        "switch-new": (old, ["git","checkout","--detach",new]),
     }
-    commands["new-root"]=(new,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,"plain",str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/"new-root.json")])
-    for cohort in scope["cohorts"]:
-        name=cohort["stage"]
-        commands[name]=(new,["pnpm","exec","vitest","run",cohort["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+str(qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"),"--outputFile.json="+str(report_root/(name+".json"))])
-    commands["aggregate"]=(new,["pnpm","typecheck"])
+    for name, rev, mode in (("new-plain",new,"plain"),("new-graph",new,"graph"),("old-graph",old,"graph"),("new-extended",new,"extended")):
+        commands[name]=(rev,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,mode,str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/(name+".json"))])
     return commands.get(stage)
 
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-root-cause-graph-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -218,13 +216,13 @@ def main():
     scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "b4faa24ce29a54ce9bf3ef1e9dcbaeebb93a05dd49fd8f3a66985ee487a7b722":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "57db0c450695c84d0e4cf9fb1be552cf1aada95720eda58026f2a768128c8c31":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
     if "ELECTRON_RENDERER_URL" in os.environ:
         finish("setup-failed",125,True)
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualificationOnly") is not True or scope.get("qaRef") != os.environ.get("GITHUB_REF") or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualificationOnly") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
         finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
@@ -261,16 +259,6 @@ def main():
         spec=command_spec(stage, scope, product, qa, report_root, store)
         if spec is None or argv!=spec[1]:
             finish("setup-failed",125,True)
-        if stage in tuple(c["stage"] for c in scope["cohorts"]):
-            cohort=next(c for c in scope["cohorts"] if c["stage"]==stage)
-            reporter=qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"
-            if reporter.resolve()!=reporter or reporter.is_symlink() or hashlib.sha256(reporter.read_bytes()).hexdigest()!=scope["runtimeReporterSHA256"]:
-                finish("setup-failed",125,True)
-            if any(os.environ.get(k)!=v for k,v in {"HUHU_QA_CASE_FILE":cohort["file"],"HUHU_QA_CASE_STAGE":stage,
-                "HUHU_QA_CASE_SHA":revision,"HUHU_QA_VITEST_RECEIPT":str(report_root/(stage+"-vitest-receipt.json"))}.items()):
-                finish("setup-failed",125,True)
-            if not unused(report_root/(stage+".json")) or not unused(report_root/(stage+"-vitest-receipt.json")):
-                finish("setup-failed",125,True)
         expected=spec[0]
         if expected is None:
             if Path.cwd()!=qa or not unused(Path(product)) or len(records)!=1:
