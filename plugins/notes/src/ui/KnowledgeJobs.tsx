@@ -111,6 +111,7 @@ export function KnowledgeJobs({ openAutomations, writable }: { openAutomations?(
       void refresh();
   });
   const [edit, setEdit] = useState(false);
+  if (edit && !writable) setEdit(false);
   const [historyAnchor, setHistoryAnchor] = useState<HTMLButtonElement | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [busy, setBusy] = useState(false);

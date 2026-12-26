@@ -9,7 +9,7 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Button, ChoiceSwitch, Field, FormDialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { useWorkbenchTimeZone, useEngine } from "@huhu/workbench";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { memoryTypes as types } from "./KnowledgeControls.js";
 import { type Result, message } from "./knowledge-memory-view-model.js";
 
@@ -51,7 +51,17 @@ export function RememberMemory({
   const invalidDate = !!(start && end && start >= end);
   const timeUnavailable = !zone && !!(start || end);
 
+  const active = useRef<symbol | null>(null);
+  useLayoutEffect(() => {
+    active.current = Symbol();
+    return () => {
+      active.current = null;
+    };
+  }, [engine, draft]);
+
   async function submit() {
+    const owner = active.current;
+    if (!owner) return;
     if (!open || busy || !statement.trim() || invalidDate || timeUnavailable) return;
     setBusy(true);
     setError(null);
@@ -59,6 +69,7 @@ export function RememberMemory({
       const sourceRefs = draft.sourceRef ? [draft.sourceRef] : [];
       if (draft.sourcePath && !sourceRefs.length) {
         const raw = await engine.call<Result>("knowledge.search", { query: draft.sourcePath, view: "raw", limit: 1 });
+        if (active.current !== owner) return;
         const ref = raw.hits.find((hit) => hit.path === draft.sourcePath)?.ref;
         if (!ref) throw new Error("找不到当前来源修订，请先保存原文后再试");
         sourceRefs.push(ref);
@@ -77,13 +88,14 @@ export function RememberMemory({
         },
         { write: true },
       );
+      if (active.current !== owner) return;
       if (!result.ref) throw new Error("未收到已保存的记忆引用");
       savedReference.current = result.ref;
       setOpen(false);
     } catch (failure) {
-      setError(message(failure));
+      if (active.current === owner) setError(message(failure));
     } finally {
-      setBusy(false);
+      if (active.current === owner) setBusy(false);
     }
   }
 
