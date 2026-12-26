@@ -550,7 +550,7 @@ export function platformResources() {
 /** Periodic check: re-resolve every role and match its preflight device/parent.
  * Windows full Get-Volume -FilePath mapping is done at each stage admission.
  * Sample the actual mapped native volume IDs in a single call during the stage. */
-export function samplePlatformResources(preflight) {
+export function samplePlatformResources(preflight, completeQualityMemory = false) {
   const win = process.platform === "win32";
   const baseline = new Map();
   for (const volume of preflight.volumes.observed)
@@ -559,6 +559,7 @@ export function samplePlatformResources(preflight) {
   let native = null;
   let available;
   let oomCounters;
+  let qualityMemory;
   if (win) {
     native = windows(
       "$o=Get-CimInstance Win32_OperatingSystem;" +
@@ -590,6 +591,13 @@ export function samplePlatformResources(preflight) {
       throw admissionError("runtime Linux memory hierarchy unverified");
     available = current.available;
     oomCounters = current.oomCounters;
+    if (completeQualityMemory) qualityMemory = {
+      effectiveBytes: String(current.available),
+      hostAvailableGiB: current.detail.hostAvailableGiB,
+      namespaceVerified: current.detail.namespace?.verified === true,
+      scope: current.detail.cgroupScope,
+      cgroups: current.detail.cgroups,
+    };
   }
   const checked = [];
   for (const [role, input] of resourcePaths()) {
@@ -626,6 +634,7 @@ export function samplePlatformResources(preflight) {
       role,
       volume: saved.volume.volumeId,
       freeGiB: gib(usage.free),
+      ...(completeQualityMemory ? { freeBytes: String(usage.free) } : {}),
       usedPercent: Math.max(percent(usage.used), nativeUsed ? percent(nativeUsed) : 0),
       inode: inodeNA ? "N/A (NTFS)" : usage.inode ? percent(usage.inode) : "unverified",
       qualified,
@@ -637,7 +646,32 @@ export function samplePlatformResources(preflight) {
     oomCounters,
     volumes: checked,
     diskQualified: checked.every((x) => x.qualified),
+    ...(completeQualityMemory ? { qualityMemory } : {}),
   };
+}
+
+export function qualityResourceDecision(sample) {
+  const memory=sample?.qualityMemory;
+  const floor=6n*GiB;
+  const digits=(v)=>typeof v==="string"&&/^\d+$/.test(v);
+  if(!memory||memory.namespaceVerified!==true||memory.scope!=="verified process membership through mounted hierarchy root"||
+    !digits(memory.effectiveBytes)||!Number.isFinite(memory.hostAvailableGiB)||!Array.isArray(memory.cgroups)||memory.cgroups.length===0)
+    return "unverified-complete-memory-chain";
+  if(BigInt(memory.effectiveBytes)<floor||memory.hostAvailableGiB<6||
+     !Number.isFinite(sample.availableGiB)||sample.availableGiB<6)return "memory-below-6GiB";
+  for(const row of memory.cgroups){
+    if(row?.status==="visible-root-no-limit-files"||row?.status==="memory-controller-not-enabled-by-visible-parent")continue;
+    if(row?.version!==2||!Number.isSafeInteger(row.depth)||!["memory.high","memory.max"].includes(row.name)||
+      !(row.limitGiB===null||Number.isFinite(row.limitGiB))||!(row.remainingGiB===null||Number.isFinite(row.remainingGiB))||
+      !Number.isFinite(row.usedGiB)||(row.limitGiB===null)!==(row.remainingGiB===null))
+      return "unverified-complete-memory-chain";
+    if(row.remainingGiB!==null&&row.remainingGiB<6)return "memory-below-6GiB";
+  }
+  if(!Array.isArray(sample.volumes)||sample.volumes.length===0||sample.volumes.some(v=>!digits(v.freeBytes)||
+     !Number.isFinite(v.usedPercent)||!Number.isFinite(v.inode)))return "unverified-volume";
+  if(sample.volumes.some(v=>BigInt(v.freeBytes)<floor))return "volume-below-6GiB";
+  if(sample.volumes.some(v=>v.usedPercent>85||v.inode>90)||!sample.diskQualified)return "volume-or-inode-hard-limit";
+  return null;
 }
 
 function admissionMain() {

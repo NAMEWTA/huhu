@@ -10,102 +10,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a20-source-qualification:
-    name: A20 fixed-source admission and actual short controls (no product or browser)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a20-sftp-r8-header-owner-20261225'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    env:
-      HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
-      NODE_OPTIONS: --max-old-space-size=4096
-      HUHU_A20_QUALIFICATION_JOB: source
-    outputs:
-      qualified_sha: ${{ steps.source_controls.outputs.qualified_sha }}
-      qualified_product: ${{ steps.source_controls.outputs.qualified_product }}
-      qualified_tree: ${{ steps.source_controls.outputs.qualified_tree }}
-      qualified_cases: ${{ steps.source_controls.outputs.qualified_cases }}
-      qualified_digest: ${{ steps.source_controls.outputs.qualified_digest }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Verify every reviewed scoped QA script
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "1544241492bce3b24ccd74ea4bff234bb4f120fb3da82937ccadd3e18d94e392  .github/scripts/workbench-a20-header-pair-boundaries.mjs" | sha256sum -c -
-          echo "b3f5ee15512990e894805c59019c8f7203cc3c6aab628e222923e8c2ae194866  .github/scripts/workbench-a20-header-pair-boundaries.test.mjs" | sha256sum -c -
-          echo "151336627a7fdee861af4625ff2f7661cae36b181f4df32dc7cf0720fcd12667  .github/scripts/workbench-a20-preflight-js.mjs" | sha256sum -c -
-          echo "64018435021001e9973e4c9ba975cb363b8e2d511490b2d43d169352a40c43f6  .github/scripts/workbench-a20-preflight-py.py" | sha256sum -c -
-          echo "0a3b773f939615cb6d721c8270daf70adf3a70c886bd5ad24f504edbdb803ebb  .github/scripts/workbench-a20-preflight-runner.mjs" | sha256sum -c -
-          echo "ac1caed541c17b0d4e21e050b7368f06d56111e07cdfe3ca618ff290b8db252b  .github/scripts/workbench-a20-report.mjs" | sha256sum -c -
-          echo "dfbc8f9ef014a4c612a37307d535f2c9b6c480d11da6aa5c814da803d8485118  .github/scripts/workbench-a20-sftp-diagnostic-browser.mjs" | sha256sum -c -
-          echo "8ebd0fb4e2c4e6b83168620f9dc6eca2c3c75db991970aadc0379ab4272505c8  .github/scripts/workbench-a20-sftp-diagnostic-entry.mjs" | sha256sum -c -
-          echo "0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b  .github/scripts/workbench-a20-sftp-entry.mjs" | sha256sum -c -
-          echo "9f800ac89a810b73f123b841cb668888566525f2a09e2d8ad01555903a778c75  .github/scripts/workbench-a20-sftp-paired-browser.mjs" | sha256sum -c -
-          echo "938bc253c7e1f4c200d3555da58d6cf5ed26bbfe44f4495cbd817dc8f3083f77  .github/scripts/workbench-a20-sftp-paired-entry.mjs" | sha256sum -c -
-          echo "ab8032000597105a00783736e4220b87fa89520e210171e38fab5d11a9ddd97d  .github/scripts/workbench-a20-sftp-paired-run.mjs" | sha256sum -c -
-          echo "d1c441a34966b7d58a6b9aaf5956cf23b14edaf05b108a2d961b6bec2ace6f9f  .github/scripts/workbench-a20-sftp-paired-summary.mjs" | sha256sum -c -
-          echo "f142f5f4a14dd751987c04ab7356e25083e18da336621fc0b2b48e87b5daddd8  .github/scripts/workbench-a20-sftp-segment-summary.mjs" | sha256sum -c -
-          echo "28ee0edf86b2f29787dc78bc490e8eb77b4121afe6a41f6ff8ed721dd2cb927f  .github/scripts/workbench-admission.mjs" | sha256sum -c -
-          echo "7cf76e52d569fb0e08887a6584f1e74cae3b59995210c5d628d22d73b4bcd096  .github/scripts/workbench-owned-command.py" | sha256sum -c -
-          echo "00dd4ad253866c1c777b87df034fccec9b4dee1fb07b25927406590d1c22c598  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-      - name: Actual isolated five boundary and positive negative source controls
-        id: source_controls
-        run: node .github/scripts/workbench-a20-preflight-runner.mjs
-      - if: always() && !cancelled()
-        uses: actions/upload-artifact@v4
-        with:
-          name: a20-source-qualification-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/s6-${{ github.run_id }}-${{ github.run_attempt }}/public
-          retention-days: 14
-          if-no-files-found: ignore
-
-  a20-sftp:
-    needs: [a20-source-qualification]
-    name: Scoped A20 original E2 SFTP, exact units and isolated native journey (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a20-sftp-r8-header-owner-20261225' && needs.a20-source-qualification.result == 'success'
+  b13-native:
+    name: Scoped B13 R11 owned Native fixture source quality (no native or final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-guard-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
-      HUHU_A20_QUALIFICATION_JOB: main
-      HUHU_A20_PREFLIGHT_SHA: ${{ needs.a20-source-qualification.outputs.qualified_sha }}
-      HUHU_A20_PREFLIGHT_PRODUCT: ${{ needs.a20-source-qualification.outputs.qualified_product }}
-      HUHU_A20_PREFLIGHT_TREE: ${{ needs.a20-source-qualification.outputs.qualified_tree }}
-      HUHU_A20_PREFLIGHT_CASES: ${{ needs.a20-source-qualification.outputs.qualified_cases }}
-      HUHU_A20_PREFLIGHT_DIGEST: ${{ needs.a20-source-qualification.outputs.qualified_digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify every reviewed scoped QA script
+      - name: Verify the exact six disposable QA inputs
         shell: bash
         run: |
           set -euo pipefail
-          echo "1544241492bce3b24ccd74ea4bff234bb4f120fb3da82937ccadd3e18d94e392  .github/scripts/workbench-a20-header-pair-boundaries.mjs" | sha256sum -c -
-          echo "b3f5ee15512990e894805c59019c8f7203cc3c6aab628e222923e8c2ae194866  .github/scripts/workbench-a20-header-pair-boundaries.test.mjs" | sha256sum -c -
-          echo "151336627a7fdee861af4625ff2f7661cae36b181f4df32dc7cf0720fcd12667  .github/scripts/workbench-a20-preflight-js.mjs" | sha256sum -c -
-          echo "64018435021001e9973e4c9ba975cb363b8e2d511490b2d43d169352a40c43f6  .github/scripts/workbench-a20-preflight-py.py" | sha256sum -c -
-          echo "0a3b773f939615cb6d721c8270daf70adf3a70c886bd5ad24f504edbdb803ebb  .github/scripts/workbench-a20-preflight-runner.mjs" | sha256sum -c -
-          echo "ac1caed541c17b0d4e21e050b7368f06d56111e07cdfe3ca618ff290b8db252b  .github/scripts/workbench-a20-report.mjs" | sha256sum -c -
-          echo "dfbc8f9ef014a4c612a37307d535f2c9b6c480d11da6aa5c814da803d8485118  .github/scripts/workbench-a20-sftp-diagnostic-browser.mjs" | sha256sum -c -
-          echo "8ebd0fb4e2c4e6b83168620f9dc6eca2c3c75db991970aadc0379ab4272505c8  .github/scripts/workbench-a20-sftp-diagnostic-entry.mjs" | sha256sum -c -
-          echo "0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b  .github/scripts/workbench-a20-sftp-entry.mjs" | sha256sum -c -
-          echo "9f800ac89a810b73f123b841cb668888566525f2a09e2d8ad01555903a778c75  .github/scripts/workbench-a20-sftp-paired-browser.mjs" | sha256sum -c -
-          echo "938bc253c7e1f4c200d3555da58d6cf5ed26bbfe44f4495cbd817dc8f3083f77  .github/scripts/workbench-a20-sftp-paired-entry.mjs" | sha256sum -c -
-          echo "ab8032000597105a00783736e4220b87fa89520e210171e38fab5d11a9ddd97d  .github/scripts/workbench-a20-sftp-paired-run.mjs" | sha256sum -c -
-          echo "d1c441a34966b7d58a6b9aaf5956cf23b14edaf05b108a2d961b6bec2ace6f9f  .github/scripts/workbench-a20-sftp-paired-summary.mjs" | sha256sum -c -
-          echo "f142f5f4a14dd751987c04ab7356e25083e18da336621fc0b2b48e87b5daddd8  .github/scripts/workbench-a20-sftp-segment-summary.mjs" | sha256sum -c -
-          echo "28ee0edf86b2f29787dc78bc490e8eb77b4121afe6a41f6ff8ed721dd2cb927f  .github/scripts/workbench-admission.mjs" | sha256sum -c -
-          echo "7cf76e52d569fb0e08887a6584f1e74cae3b59995210c5d628d22d73b4bcd096  .github/scripts/workbench-owned-command.py" | sha256sum -c -
-          echo "00dd4ad253866c1c777b87df034fccec9b4dee1fb07b25927406590d1c22c598  .github/scripts/workbench-platform-probes.mjs" | sha256sum -c -
+          sha256sum -c <<'B13_HASHES'
+          77363718648af548bb616ebd90db2b28291a16844635be30df77d4844fabed5c  .github/scripts/b13-native-metadata-qualification-input.zip
+          ff793d28a28c2167355b3ec7375e9b71f7c5df8fc8895fd55f753a50491120db  .github/scripts/run-native-metadata-qualification.py
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          26da92e673b21f7371a55da874ecff67fb25bccb57c46cde90d1375347602041  .github/scripts/workbench-b13-report.mjs
+          2216b398686956cc076de826adadd1d478309e62036accd01490d349b6019015  .github/scripts/workbench-owned-command.py
+          56ff86da4f74f6ec1c9ac17de67e0dc93b47b37c1e7f9a01ee7f4f124ac71dbf  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
       - name: Real resource admission before tool setup
         run: node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
@@ -114,18 +43,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial A20 original units and five primary samples, diagnostics, real loopback, then header qualification
+      - name: Actual synthetic full-chain low-resource decision controls
+        run: node .github/scripts/workbench-platform-probes.mjs --quality-resource-controls
+      - name: Serial exact R11 format, syntax AST, lint, six metadata and eight cleanup parser cases
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a20-sftp-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/s6-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: b13-r11-owned-native-source-quality-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-b13-native-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r8-header-owner-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-guard-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -276,7 +207,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r8-header-owner-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r11-owned-native-source-guard-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
