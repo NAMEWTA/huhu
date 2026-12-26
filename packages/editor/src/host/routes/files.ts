@@ -26,7 +26,7 @@ export interface HostListResult {
 
 export interface FilesRouteDeps {
   /** 列一层（vault.list）。 */
-  list(dir: string): Promise<HostListResult>;
+  list(dir: string, signal?: AbortSignal): Promise<HostListResult>;
   /** 全部可作页面的 Markdown 文件（不受隐藏影响）；用于 PageList / 非 showAll 的 /api/documents。 */
   listDocumentPaths?(): Promise<HostFsEntry[]>;
   /** 当前隐藏规则；仅叠加在树视图。 */
@@ -170,7 +170,7 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
           })),
       }),
     }),
-    "GET /api/documents": async ({ url }) => {
+    "GET /api/documents": async ({ url, signal }) => {
       const showAll = url.searchParams.get("showAll") === "true";
       if (!showAll) {
         const all = await listMarkdownPaths();
@@ -178,7 +178,8 @@ export function filesRoutes(deps: FilesRouteDeps): HostRoutes {
         return { documents: all.map(toDocumentEntry) };
       }
       const dir = url.searchParams.get("dir") ?? "";
-      const { entries, truncated } = await deps.list(dir);
+      const { entries, truncated } = await deps.list(dir, signal);
+      signal?.throwIfAborted();
       remember(entries);
       const showHidden = deps.showHidden();
       return {

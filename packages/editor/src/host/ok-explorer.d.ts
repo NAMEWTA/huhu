@@ -22,7 +22,7 @@ export interface HostFsEntry {
 }
 
 export interface FilesRouteDeps {
-  list(dir: string): Promise<{ entries: HostFsEntry[]; truncated?: boolean }>;
+  list(dir: string, signal?: AbortSignal): Promise<{ entries: HostFsEntry[]; truncated?: boolean }>;
   listDocumentPaths?(): Promise<HostFsEntry[]>;
   isDisplayHidden(path: string, kind: HostFsEntry["kind"]): boolean;
   showHidden(): boolean;
@@ -57,6 +57,7 @@ export interface OkExplorerProps {
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
   locale?: "en" | "zh-Hans" | null;
   refreshToken?: number;
+  watchDirectories?: import("./tree-refresh.js").WatchDirectories;
   mode?: "light" | "dark";
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
   activePath?: string | null;

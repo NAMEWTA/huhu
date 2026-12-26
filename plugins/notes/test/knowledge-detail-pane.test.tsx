@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { encodeKnowledgeRef, type KnowledgeRef } from "@huhu/contracts";
+import { BatchReview } from "../src/ui/KnowledgeMemoryTableReview.js";
+import { encodeKnowledgeRef, type KnowledgeReadItem, type KnowledgeRef } from "@huhu/contracts";
 import { MotionProvider, CrossfadeSwitch } from "@huhu/ui";
 import { EngineProvider } from "@huhu/workbench";
 import { createRequire } from "node:module";
@@ -963,4 +964,47 @@ test("离开整个记忆页后暂停审核来源翻页，返回时只接纳新�
     expect(container.querySelector('select[aria-label="来源机器"]')?.textContent).toContain("新机器"),
   );
   expect(reads).toBe(2);
+});
+
+test.each(["knowledge.read", "memory.review"])("批量审阅在 %s 未决时关闭，旧结果不再触发后续读写", async (delayed) => {
+  const rows = [REF, OTHER].map((ref) => ({
+    ...memory(ref, "候选"),
+    trust: { status: "candidate", epistemic: "inferred" },
+  })) as unknown as KnowledgeReadItem[];
+  const receipt = Promise.withResolvers<Response>();
+  const completed = vi.fn();
+  handlers["knowledge.read"] = () => ok(rows[0]);
+  handlers["memory.review"] = () => ok({});
+  handlers[delayed] = () => receipt.promise;
+  const close = vi.fn();
+  let revoke!: () => void;
+  function Review() {
+    const [open, setOpen] = useState(true);
+    revoke = () => setOpen(false);
+    if (!open && delayed === "memory.review") return null;
+    return (
+      <BatchReview
+        presentation={{ open, onClosed: vi.fn() }}
+        action="accept"
+        rows={rows}
+        close={close}
+        completed={completed}
+      />
+    );
+  }
+  const fixture = wrap(<Review />, true);
+  await act(async () => root.render(fixture));
+  await waitFor(() => expect(named("确认接纳")).toBeTruthy());
+  await click(named("确认接纳")!);
+  await waitFor(() => expect(calls.some((c) => c.capability === delayed)).toBe(true));
+  await act(async () => revoke());
+  await act(async () => {
+    receipt.resolve(ok(delayed === "knowledge.read" ? rows[0] : {}));
+    await delay(0);
+  });
+  expect(
+    calls.filter((c) => c.capability === "knowledge.read" || c.capability === "memory.review").map((c) => c.capability),
+  ).toEqual(delayed === "knowledge.read" ? ["knowledge.read"] : ["knowledge.read", "memory.review"]);
+  expect(close).not.toHaveBeenCalled();
+  expect(completed).not.toHaveBeenCalled();
 });

@@ -1,5 +1,4 @@
 import { NoteIndexDeltaSchema, type HuhuEvent } from "@huhu/contracts";
-import type { ListedDirState } from "./filesDeps.js";
 
 type TreeChange = { type: "access"; suspended?: boolean } | { type: "structure"; paths: string[] };
 
@@ -29,13 +28,8 @@ export function treeChange(event: Pick<HuhuEvent, "type" | "payload">): TreeChan
   return { type: "structure", paths: p.from ? [p.from, p.path] : [p.path] };
 }
 
-export function dropChangedDirectories(previous: Map<string, ListedDirState>, paths: readonly string[]) {
-  if (!paths.length || paths.includes("")) return new Map<string, ListedDirState>();
-  const next = new Map(previous);
-  for (const path of paths) {
-    const slash = path.lastIndexOf("/");
-    next.delete(slash < 0 ? "" : path.slice(0, slash));
-    for (const dir of next.keys()) if (dir === path || dir.startsWith(path + "/")) next.delete(dir);
-  }
-  return next;
+export function changedDirectories(paths: readonly string[]) {
+  if (!paths.length || paths.includes("")) return () => true;
+  const parents = new Set(paths.map((path) => path.slice(0, Math.max(0, path.lastIndexOf("/")))));
+  return (dir: string) => parents.has(dir) || paths.some((path) => dir === path || dir.startsWith(path + "/"));
 }
