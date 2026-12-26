@@ -15,13 +15,7 @@ import {
 } from "@huhu/contracts/git-history";
 import type { CapabilityContext } from "@huhu/kernel";
 import { errors, HuhuError } from "@huhu/contracts";
-import {
-  AUTOMATION_DATABASE_FILES,
-  isAutomationDatabasePath,
-  isVaultLocalPath,
-  LOCAL_VAULT_DIR,
-  normalizeRelPath,
-} from "@huhu/vault";
+import { normalizeRelPath } from "@huhu/vault";
 import { readDocumentCommits } from "./document-commits.js";
 import type { FileHistory } from "./history.js";
 import { GitRunner, gitSignal, gitInstalled } from "./git.js";
@@ -37,9 +31,12 @@ import {
   allowToolPath,
   assertToolPath,
   DEFAULT_GITIGNORE,
-  localExclusions,
+  diffExclusions,
+  isPrivateGitPath,
+  stagePathspecs,
   toolReadOptions,
   toolRepositoryIdentity,
+  visibleGitStatus,
 } from "./repository-access.js";
 export { allowToolPath, assertToolPath, DEFAULT_GITIGNORE } from "./repository-access.js";
 
@@ -174,7 +171,7 @@ export class VaultGit {
     }
     return {
       branch,
-      files: files.filter(({ path, from }) => !isVaultLocalPath(path) && !(from && isVaultLocalPath(from))),
+      files: files.filter(visibleGitStatus),
     };
   }
 
@@ -316,7 +313,7 @@ export class VaultGit {
     this.assertRepo();
     if (opts.commit !== undefined && !/^[0-9a-f]{40,64}$/.test(opts.commit)) throw errors.invalidInput("提交 id 无效");
     const p = opts.path !== undefined ? normalizeRelPath(opts.path) : undefined;
-    if (p && isVaultLocalPath(p)) throw errors.permissionDenied(p);
+    if (p && isPrivateGitPath(p)) throw errors.permissionDenied(p);
     const flags = [
       "--no-color",
       ...(opts.tool || opts.stablePreview ? ["--no-ext-diff", "--no-textconv"] : []),
@@ -330,7 +327,7 @@ export class VaultGit {
         ["-c", "diff.autoRefreshIndex=false", "diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
     return (
       await this.git.run(
-        [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
+        [...args, "--", ...(p ? [":(top,literal)" + p] : []), ...diffExclusions],
         {
           ...(opts.tool ? toolReadOptions : {}),
           ...gitSignal(opts.signal),
@@ -342,32 +339,16 @@ export class VaultGit {
 
   async stage(paths: string[]): Promise<void> {
     this.assertRepo();
-    const selected = paths
-      .map(normalizeRelPath)
-      .filter((relative) => !isAutomationDatabasePath(relative) && !isVaultLocalPath(relative));
-    // With only exclude pathspecs Git would stage everything else in the repository.
+    const selected = stagePathspecs(paths);
     if (selected.length === 0) return;
-    // Git can report an ignored .huhu directory for an unrelated explicit add when an exclusion points inside it.
-    const coversLocalDatabase = selected.some((relative) =>
-      AUTOMATION_DATABASE_FILES.some((file) => file.startsWith(`${relative.toLowerCase()}/`)),
-    );
-    await this.git.run(
-      [
-        "add",
-        "-A",
-        "--",
-        ...selected.map((relative) => `:(top,literal)${relative}`),
-        ...(coversLocalDatabase ? localExclusions : []),
-      ],
-      {
-        env: {
-          GIT_LITERAL_PATHSPECS: "0",
-          GIT_GLOB_PATHSPECS: "0",
-          GIT_NOGLOB_PATHSPECS: "0",
-          GIT_ICASE_PATHSPECS: "0",
-        },
+    await this.git.run(["add", "-A", "--", ...selected], {
+      env: {
+        GIT_LITERAL_PATHSPECS: "0",
+        GIT_GLOB_PATHSPECS: "0",
+        GIT_NOGLOB_PATHSPECS: "0",
+        GIT_ICASE_PATHSPECS: "0",
       },
-    );
+    });
   }
 
   unstageApproved(paths: string[], expected: WorkbenchRepositoryBaseline, check: () => void, signal?: AbortSignal) {
@@ -417,7 +398,8 @@ export class VaultGit {
     );
     if (!staged) throw errors.invalidInput("暂存区没有变更");
     const changes = await this.git.run(["diff", "--cached", "--name-only", "--no-renames", "-z"]);
-    if (changes.stdout.split("\0").some(isVaultLocalPath)) throw errors.permissionDenied(LOCAL_VAULT_DIR);
+    const forbidden = changes.stdout.split("\0").find(isPrivateGitPath);
+    if (forbidden) throw errors.permissionDenied(forbidden);
     // 用 -F - 从 stdin 读说明：说明以 - 开头也不会被当成选项
     await this.git.run(
       [

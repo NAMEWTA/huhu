@@ -1,7 +1,8 @@
 import { lstatSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
-import { filesystemIdentity, isVaultLocalPath, normalizeRelPath } from "@huhu/vault";
+import { filesystemIdentity, normalizeRelPath } from "@huhu/vault";
+import { isPrivateGitPath } from "./repository-access.js";
 import { type GitRunner, gitSignal } from "./git.js";
 import { workbenchBaselineChanged as changed, workbenchIndexDigest } from "./workbench-baseline.js";
 
@@ -167,7 +168,7 @@ export async function verifiedPaths(git: GitRunner, expectedHead: string, signal
   if (
     !staged.length ||
     staged.length > 10000 ||
-    staged.some((name) => isVaultLocalPath(name) || normalizeRelPath(name) !== name)
+    staged.some((name) => isPrivateGitPath(name) || normalizeRelPath(name) !== name)
   )
     throw supported();
   const entries = paths((await git.run(["ls-files", "-v", "--stage", "-z"], gitSignal(signal))).stdout);
