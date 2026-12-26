@@ -16,7 +16,15 @@ export const reason = (error) =>
     ? error.code
     : Number.isInteger(error?.status)
       ? "native-command-exit-" + error.status
-      : "unverified-probe");
+      : error instanceof ReferenceError
+        ? "guard-reference-error"
+        : error instanceof TypeError
+          ? "guard-type-error"
+          : error instanceof RangeError
+            ? "guard-range-error"
+            : error instanceof SyntaxError
+              ? "guard-syntax-error"
+              : "unverified-probe");
 const uint = (value) => {
   const text = String(value ?? "");
   if (!/^\d+$/.test(text)) throw admissionError("unverified numeric resource field");
@@ -186,8 +194,7 @@ function linuxMemory(platformProbe = false) {
           if (!present.some(Boolean)) {
             if (depth === groups.length - 1) {
               // Root cgroup has no memory.high/max; descendants can still have limits.
-              samples.push({ version: 2, depth, status: "visible-root-no-limit-files",
-                absent: [...names, ...(!exists(currentFile) ? ["memory.current"] : [])] });
+              samples.push({ version: 2, depth, status: "visible-root-no-limit-files" });
               continue;
             }
             const parentControl = read(path.join(groups[depth + 1], "cgroup.subtree_control")).split(/\s+/u);
@@ -316,9 +323,15 @@ function nearestDirectory(input) {
 function resourcePaths() {
   const e = process.env;
   const home = os.homedir();
-  const workspace = e.GITHUB_WORKSPACE;
+  // Keep both distinct physical workspaces and every real build/cache path in the guard.
+  const qa = e.GITHUB_WORKSPACE;
+  const workspace =
+    e.GITHUB_REF === "refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225" && e.HUHU_QA_REPORT_DIR
+      ? path.join(e.HUHU_QA_REPORT_DIR, "product")
+      : qa;
   const actual = [
     ["workspace", workspace],
+    ["qa-checkout", qa],
     ["home", home],
     ["os-temp", os.tmpdir()],
     ["runner-temp", e.RUNNER_TEMP],
@@ -330,6 +343,7 @@ function resourcePaths() {
     "USERPROFILE",
     "APPDATA",
     "LOCALAPPDATA",
+    "HUHU_QA_SCRATCH_DIR",
     "TMPDIR",
     "TMP",
     "TEMP",
@@ -408,12 +422,11 @@ function resourcePaths() {
       );
   }
   if (e.PNPM_HOME) add("pnpm-home-store", e.PNPM_HOME, "store");
-  if (e.HUHU_QA_PRODUCT_DIR) {
-    actual.push(["probe-product-worktree", e.HUHU_QA_PRODUCT_DIR]);
-    add("probe-product-dependencies", e.HUHU_QA_PRODUCT_DIR, "node_modules");
-  }
-  if (e.HUHU_QA_SCRATCH_DIR) actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
   if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
+  if(e.HUHU_QA_A14_PW_STAGE){
+    if(!["feature-widgets-css","system-page-first-use","home-route-first-use","notes-math-first-use","notes-knowledge-first-use","notes-source-mode-first-use","notes-locale-first-use"].includes(e.HUHU_QA_A14_PW_STAGE))throw admissionError("unknown Playwright stage resource role");
+    add("a14-stage-test-results",workspace,"test-results",e.HUHU_QA_A14_PW_STAGE);
+  }
   if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
   if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
   return actual;
@@ -525,8 +538,10 @@ function volumes() {
   };
 }
 
-export function platformResources() {
+export function platformResources(mark = () => {}) {
+  mark("admission-memory");
   const observed = memory(true);
+  mark("admission-volumes");
   const disks = volumes();
   return {
     memory: {
@@ -558,7 +573,6 @@ export function samplePlatformResources(preflight) {
   let native = null;
   let available;
   let oomCounters;
-  let linuxHierarchy;
   if (win) {
     native = windows(
       "$o=Get-CimInstance Win32_OperatingSystem;" +
@@ -590,7 +604,6 @@ export function samplePlatformResources(preflight) {
       throw admissionError("runtime Linux memory hierarchy unverified");
     available = current.available;
     oomCounters = current.oomCounters;
-    linuxHierarchy = current.detail;
   }
   const checked = [];
   for (const [role, input] of resourcePaths()) {
@@ -604,7 +617,7 @@ export function samplePlatformResources(preflight) {
       path.isAbsolute(relative) ||
       String(fs.statSync(real, { bigint: true }).dev) !== saved.row.device
     )
-      throw admissionError("a relevant write volume or canonical parent changed");
+      throw Object.assign(admissionError("a relevant write volume or canonical parent changed"),{admissionRole:role});
     const usage = fileUsage(real);
     let nativeUsed = null;
     let inodeNA = false;
@@ -636,7 +649,6 @@ export function samplePlatformResources(preflight) {
   return {
     availableGiB: gib(available),
     oomCounters,
-    ...(linuxHierarchy && { linuxHierarchy }),
     volumes: checked,
     diskQualified: checked.every((x) => x.qualified),
   };

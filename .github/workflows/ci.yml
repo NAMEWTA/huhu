@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a12-format-supplier:
-    name: "A12 exact two-file formatter supplier only"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
+  a14-quality:
+    name: A14 exact product, three projections, four cold entries, three Home reveals and Notes first use
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -23,41 +23,36 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Exact QA script bytes and syntax checks
+      - name: Real resource admission before tool setup
         shell: bash
         run: |
           set -euo pipefail
-          sha256sum -c - <<'CHECKSUMS'
-          758dff97005e4742b90275ce2cc61450e20765eaa80db27c7b1b70556a777fb8  .github/scripts/workbench-admission.mjs
-          01a96bf01413868f04b11a39409d9b84a1b7ec6219dd6b59413be0dee0572803  .github/scripts/workbench-a12-format-scope.json
-          f50f43ca5cb8906df6c6b260d554fb712f588f935d7708503ee993bd5efe2d6c  .github/scripts/workbench-a12-format-controller.mjs
-          d233fe18eaafe69411a15eddeed5cc9533fa22c76ec94feee2e1571fc6dfa08a  .github/scripts/workbench-a12-format-guard.py
-          0170421638e870160f39a70b48baff6db855503e43acdc018ef9b53c8326587a  .github/scripts/workbench-a12-format-supplier.mjs
-          CHECKSUMS
-          node --check .github/scripts/workbench-admission.mjs
-          node --check .github/scripts/workbench-a12-format-controller.mjs
-          node --check .github/scripts/workbench-a12-format-supplier.mjs
-          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-a12-format-guard.py").read_text())'
-      - name: Real resource admission before tool setup
-        run: node .github/scripts/workbench-a12-format-controller.mjs --preflight
+          sha256sum --strict --check <<'HUHU_A14_BOUND_SCRIPTS'
+          e88b457cd8a1e803462e7199f16246f6a6399f23724bf0a851606c9c926c3040  .github/scripts/workbench-a14-assets-summary.mjs
+          5fd56b985d9ca9ebdfa0260aa1d65d24fa8e0a97ead9d58f2968cc66c8e6b313  .github/scripts/workbench-admission.mjs
+          e5bbc0377e04d58b6174847ea5c1ad99d7458e63e321e9e3f9eee7d1f9d73b67  .github/scripts/workbench-owned-command.py
+          b89dfe08655b0ac7c690418d9d24ddeb50e33f48718b0ff3650f05aa33fff967  .github/scripts/workbench-platform-probes.mjs
+          HUHU_A14_BOUND_SCRIPTS
+          node .github/scripts/workbench-platform-probes.mjs --preflight
+          node --check .github/scripts/workbench-a14-assets-summary.mjs
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24.24.0'
-      - name: Actual serial fixed stage commands
-        run: node .github/scripts/workbench-a12-format-controller.mjs --run
+          node-version-file: .node-version
+      - name: Serial product quality, builds, actual entries and returns (not release or A24)
+        run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a12-format-supplier-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a12-format-supplier-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a14-quality-r13-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h13-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -208,7 +203,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-matched-format-supplier-20261226'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r13-source-reader-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
