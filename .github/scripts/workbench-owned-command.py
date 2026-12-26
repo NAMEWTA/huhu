@@ -41,10 +41,10 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-FOUR_REF='refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
+FOUR_REF='refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225'
 FOUR_OLD='ada2f957157ec2b453057ffb3d6004abd622fb54'
-FOUR_NEW='213b9a3c57c477e684f42ebe28b16316f5480b45'
-FOUR_SCOPE='67817a417e6fd99575272da308b1dbe62028891cd6dd85f9c65ed8e7037d75f1'
+FOUR_NEW='9b1a4119737212362cedbeb3165f8ebc5565af3a'
+FOUR_SCOPE='dc4058376725d4e16aaecc8169e81669e41e2b895728e88a94de24d89ba9c4ee'
 
 def command_allowed(argv, env, cwd):
     """Validate exactly the controller's one owned stage, before any child can start."""
@@ -98,14 +98,13 @@ def command_allowed(argv, env, cwd):
             "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
             "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
-            "switch-old": (b, old, product, ["git", "switch", "--detach", old]),
-            "switch-new": (old, b, product, ["git", "switch", "--detach", b]),
+            "format-source-proof": (b,b,product,["node",str(qa / scope["formatSourceProof"]["file"])]),
         }
         for q in scope["phaseOne"]:
             stages[q["name"]]=("","",qa,q["args"])
         for q in scope["qualityCommands"]:
             stages[q["name"]]=(b,b,product,q["args"])
-        matches=[(sha,c) for label,sha in (("old",old),("new",b)) for c in scope["cohorts"] if stage==label+"-"+c["key"]]
+        matches=[(sha,c) for label,sha in (("new",b),) for c in scope["cohorts"] if stage==label+"-"+c["key"]]
         if len(matches)>1:return False
         case_sha,cohort=matches[0] if matches else (None,None)
         if case_sha:
@@ -132,6 +131,13 @@ def command_allowed(argv, env, cwd):
             ])
         elif any(key in env for key in case_keys):
             return False
+        if stage == "format-source-proof":
+            checker = qa / scope["formatSourceProof"]["file"]
+            result = owned / "format-source-proof-result.json"
+            if (checker.is_symlink() or checker.resolve()!=checker or not checker.is_file()
+                or hashlib.sha256(checker.read_bytes()).hexdigest()!=scope["formatSourceProof"]["sha256"]
+                or result.exists() or result.is_symlink()):
+                return False
         if stage not in stages:
             return False
         before, after, expected_cwd, expected_argv = stages[stage]
@@ -155,7 +161,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv=sys.argv[1:]

@@ -5,14 +5,15 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { bound, cohorts, summarizeUnit, qualityDiagnostics, verifyControlTapText } from "./workbench-scoped-ordinary-report.mjs";
+import { bound, cohorts, summarizeUnit, qualityDiagnostics, verifyControlTapText, qualifyHistoricalOld } from "./workbench-scoped-ordinary-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225";
+const ref = "refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225";
 const old = "ada2f957157ec2b453057ffb3d6004abd622fb54";
-const b = "213b9a3c57c477e684f42ebe28b16316f5480b45";
+const b = "9b1a4119737212362cedbeb3165f8ebc5565af3a";
+const prior = "213b9a3c57c477e684f42ebe28b16316f5480b45";
 const origin = "c63e6204d6f1df169d263eb97dc3bd438d88f520";
-const scopeHash = "67817a417e6fd99575272da308b1dbe62028891cd6dd85f9c65ed8e7037d75f1";
+const scopeHash = "dc4058376725d4e16aaecc8169e81669e41e2b895728e88a94de24d89ba9c4ee";
 const verifiedNames = new Set(bound.qualityCommands.map(q=>q.name));
 const approved = [
   ".github/workflows/ci.yml",
@@ -22,6 +23,7 @@ const approved = [
   ".github/scripts/workbench-scoped-ordinary-report.mjs",
   ".github/scripts/workbench-joint-scope.json",
   ".github/scripts/workbench-four-owners-controls.test.mjs",
+  ".github/scripts/workbench-four-format-proof.mjs",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -41,13 +43,14 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "four owners ordinary exact old/new comparison; not native or final acceptance",
+  purpose: "four owners: official historical #557 old custody; real new-only comparison and format proof; not native or final acceptance",
   origin, old, b, scopeHash, productTree:bound.productTree, oldTree:bound.oldTree, partitions:bound.partitions, expectedCounts:bound.expectedCounts,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
   thresholds: { startMemoryGiB: 10, startVolumeGiB: 40, stopMemoryGiB: 3, consecutiveLow: 2,
     stopVolumeGiB: 10, maximumUsedPercent: 85, maximumInodePercent: 90, sampleIntervalMs: 4000 },
+  actualOldExecutedThisRun: false,
   stages: [],
 };
 let own, publicDir, product, scratch, storeBase;
@@ -98,12 +101,33 @@ function validate() {
     bound.status!=="BOUND-REVIEWED-STATIC"||bound.productSource!==b||bound.oldSource!==old||bound.origin!==origin||
     bound.branch!==ref.slice("refs/heads/".length)||bound.cohorts.length!==14||bound.cohorts.some(c=>c.mode!=="full"||c.count!==c.cases.length||c.count!==c.titles.length)||
     new Set(bound.cohorts.map(c=>c.file)).size!==14||cohorts.reduce((n,c)=>n+c.count,0)!==298||
-    bound.qualityCommands.length!==10||bound.phaseOne.length!==4||bound.controlTitles.length!==70||bound.nodeCohorts.length||bound.witnesses.length||
+    bound.qualityCommands.length!==10||bound.phaseOne.length!==5||bound.controlTitles.length!==78||bound.nodeCohorts.length||bound.witnesses.length||
     bound.controlFile.file!==".github/scripts/workbench-four-owners-controls.test.mjs"||digest(fs.readFileSync(path.join(qa,bound.controlFile.file)))!==bound.controlFile.sha256)
     throw fail("unverified exact four-owner manifest");
   requirePaths(b,e.GITHUB_SHA,approved);
   requirePaths(origin,old,bound.testDelta);
-  requirePaths(old,b,bound.productDelta);
+  if(bound.priorProductSource!==prior||bound.productParents.length!==1||bound.productParents[0]!==prior||
+     bound.formatOnlyPaths.length!==2||bound.currentExecution.stageCount!==35||
+     bound.formatSourceProof.file!==".github/scripts/workbench-four-format-proof.mjs"||
+     digest(fs.readFileSync(path.join(qa,bound.formatSourceProof.file)))!==bound.formatSourceProof.sha256)
+    throw fail("unverified format-only source binding");
+  requirePaths(old,prior,bound.productDelta);
+  parent(b,prior);
+  requirePaths(prior,b,bound.formatOnlyPaths);
+  if(git(qa,"show","-s","--format=%T",prior)!==bound.priorProductTree||
+     JSON.stringify(git(qa,"show","-s","--format=%P",prior).split(" "))!==JSON.stringify(bound.priorProductParents))
+    throw fail("prior official product identity differs");
+  const objectBytes=(sha,file)=>execFileSync("git",["show",sha+":"+file],{cwd:qa,timeout:15000,maxBuffer:2*1024*1024,stdio:["ignore","pipe","pipe"]});
+  for(const c of cohorts) {
+    if(digest(objectBytes(b,c.file))!==c.hash||digest(objectBytes(old,c.file))!==c.oldHash)throw fail("old/new test object binding differs");
+  }
+  for(const p of bound.formatSourceProof.pairs) {
+    if(digest(objectBytes(prior,p.file))!==p.beforeSha256||digest(objectBytes(b,p.file))!==p.afterSha256)
+      throw fail("exact format source pair differs");
+  }
+  const historical=qualifyHistoricalOld(bound.historicalOld,Object.fromEntries(cohorts.map(c=>[c.key,digest(objectBytes(old,c.file))])));
+  if(!historical)throw fail("historical official old-side custody unqualified");
+  report.historicalOld=historical;
   if(git(qa,"show","-s","--format=%T",old)!==bound.oldTree||
     git(qa,"show","-s","--format=%T",b)!==bound.productTree||
     JSON.stringify(git(qa,"show","-s","--format=%P",old).split(" "))!==JSON.stringify(bound.oldParents)||
@@ -115,10 +139,10 @@ function validate() {
   }
   for(const tip of bound.sourceTips)git(qa,"merge-base","--is-ancestor",tip,b);
   for(const [file,expected] of Object.entries(bound.fixedInputs)){
-    for(const sha of [origin,old,b])if(git(qa,"rev-parse",sha+":"+file)!==expected.blob)throw fail("same-lock fixed input differs");
+    for(const sha of [origin,old,prior,b])if(git(qa,"rev-parse",sha+":"+file)!==expected.blob)throw fail("same-lock fixed input differs");
   }
   report.workflowOnlyPaths = approved;
-  report.ancestry = [origin, old, b, e.GITHUB_SHA];
+  report.ancestry = [origin, old, prior, b, e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
@@ -230,9 +254,9 @@ function stages() {
     { name:"frozen-install",before:b,after:b,args:["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],seconds:40*60 },
     { name:"vitest-version",before:b,after:b,args:["pnpm","exec","vitest","--version"],seconds:60 }
   ];
+  items.push({ name:"format-source-proof",before:b,after:b,args:["node",path.join(qa,bound.formatSourceProof.file)],seconds:120,sourceProof:true });
   const vendor = bound.qualityCommands.find(q=>q.name==="vendor-types");
   items.push({ ...vendor,before:b,after:b,quality:true });
-  const move=(name,before,after)=>items.push({name,before,after,args:["git","switch","--detach",after],seconds:120});
   const tests=(label,sha)=>{for(const cohort of cohorts){
     const name=label+"-"+cohort.key;
     items.push({name,before:sha,after:sha,cohort,expectedRed:label==="old"&&cohort.cases.some(c=>c.oldExpected==="failed"),seconds:12*60,
@@ -240,13 +264,50 @@ function stages() {
         "--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],
       privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
   }};
-  move("switch-old",b,old);
-  tests("old",old);
-  move("switch-new",old,b);
   tests("new",b);
   for(const q of bound.qualityCommands.filter(x=>x.name!=="vendor-types"))items.push({...q,before:b,after:b,quality:true});
   return items;
 }
+function qualifiedFormatProof(v) {
+  const f=bound.formatSourceProof, sha=(x)=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!exactKeys(v,["protocol","source","previousSource","typescript","controls","files","qualified"])||
+    v.protocol!==1||v.source!==b||v.previousSource!==prior||v.qualified!==true||
+    !same(v.typescript,{version:f.typescript.version,...f.typescript.hashes})||
+    !Array.isArray(v.controls)||!same(v.controls,f.controlNames.map(name=>({name,passed:true})))||
+    !Array.isArray(v.files)||!same(v.files.map(x=>x.file),f.pairs.map(x=>x.file)))return null;
+  const compare=(s,kind)=>{
+    const common=["valid","astEqual","commentsEqual","pass","beforeAstSha256","afterAstSha256",
+      "beforeTokenSha256","afterTokenSha256","beforeCommentsSha256","afterCommentsSha256",
+      "beforeParserDiagnostics","afterParserDiagnostics","beforeScannerDiagnostics","afterScannerDiagnostics"];
+    if(!exactKeys(s,[...common,...(kind==="source"?["exactComma"]:["tokenEqual","oneComma"])])||
+      s.pass!==true||s.valid!==true||s.astEqual!==true||s.commentsEqual!==true||
+      [s.beforeParserDiagnostics,s.afterParserDiagnostics,s.beforeScannerDiagnostics,s.afterScannerDiagnostics].some(x=>x!==0)||
+      ![s.beforeAstSha256,s.afterAstSha256,s.beforeTokenSha256,s.afterTokenSha256,s.beforeCommentsSha256,s.afterCommentsSha256].every(sha)||
+      s.beforeAstSha256!==s.afterAstSha256||s.beforeCommentsSha256!==s.afterCommentsSha256)return false;
+    return kind==="source"?s.exactComma===true&&s.beforeTokenSha256!==s.afterTokenSha256:
+      typeof s.tokenEqual==="boolean"&&typeof s.oneComma==="boolean"&&(Number(s.tokenEqual)+Number(s.oneComma)===1)&&
+      s.tokenEqual===(s.beforeTokenSha256===s.afterTokenSha256);
+  };
+  for(const p of f.pairs){
+    const row=v.files.find(r=>r.file===p.file);
+    if(!exactKeys(row,["file","beforeSha256","afterSha256","source","emit"])||
+      row.beforeSha256!==p.beforeSha256||row.afterSha256!==p.afterSha256||!compare(row.source,"source"))return null;
+    const e=row.emit,d=e?.difference;
+    if(!exactKeys(e,["compilerOptionsSha256","baseConfigSha256","projectConfigSha256","beforeDiagnostics","afterDiagnostics","beforeSha256","afterSha256","difference","semantic"])||
+      e.baseConfigSha256!==f.baseConfigSha256||e.projectConfigSha256!==p.configSha256||e.beforeDiagnostics!==0||e.afterDiagnostics!==0||
+      ![e.compilerOptionsSha256,e.beforeSha256,e.afterSha256].every(sha)||!compare(e.semantic,"emit")||
+      !exactKeys(d,["equal","beforeBytes","afterBytes","prefixBytes","suffixBytes","beforeDifferenceBytes","afterDifferenceBytes","beforeDifferenceSha256","afterDifferenceSha256"])||
+      ![d.beforeBytes,d.afterBytes,d.prefixBytes,d.suffixBytes,d.beforeDifferenceBytes,d.afterDifferenceBytes].every(x=>Number.isSafeInteger(x)&&x>=0&&x<8*1024*1024)||
+      d.beforeBytes!==d.prefixBytes+d.suffixBytes+d.beforeDifferenceBytes||d.afterBytes!==d.prefixBytes+d.suffixBytes+d.afterDifferenceBytes||
+      ![d.beforeDifferenceSha256,d.afterDifferenceSha256].every(sha)||typeof d.equal!=="boolean"||
+      d.equal!==(e.beforeSha256===e.afterSha256)||d.equal!==(d.beforeDifferenceBytes===0&&d.afterDifferenceBytes===0))return null;
+  }
+  // All nested values are now exact known keys, fixed booleans, bounded numbers,
+  // fixed identifiers or hex digests. No raw compiler or source text is exported.
+  return v;
+}
+
 function configureStore(log) {
   const actual = fs.readFileSync(log, "utf8").trim();
   const relative = path.relative(storeBase, actual);
@@ -317,6 +378,7 @@ async function runStage(stage) {
       if (record.testSourceSha256 !== stage.cohort.hash)
         throw fail("exact test source bytes differ from the pinned witness");
     }
+    if(stage.sourceProof&&fs.existsSync(path.join(own,"format-source-proof-result.json")))throw fail("stale format proof");
     if (!stage.args.every(safeToken)&&!(stage.quality&&bound.qualityCommands.some(q=>q.name===stage.name&&JSON.stringify(q.args)===JSON.stringify(stage.args)))) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = samplePlatformResources(preflight);
@@ -390,6 +452,37 @@ async function runStage(stage) {
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
+    if(stage.sourceProof){
+      const proofFile=path.join(own,"format-source-proof-result.json");
+      const failureProof=(kind,value)=> {
+        const reasons=["context","source-file-identity","source-identity","lock-identity","typescript-location","typescript-fingerprint","typescript-version","parser-controls","pair-source","pair-rule","pair-utf8","source-ast-or-token-difference","tsconfig-identity","tsconfig-parse","tsconfig-conversion","emitted-ast-or-token-difference","pair-completeness"];
+        const pairs=bound.formatSourceProof.pairs.map(p=> {
+          const row=Array.isArray(value?.files)?value.files.find(r=>r?.file===p.file):null;
+          const boolean=(v)=>typeof v==="boolean"?v:null;
+          const number=(v)=>Number.isSafeInteger(v)&&v>=0&&v<=100000?v:null;
+          return {file:p.file,sourceSeen:!!row,sourceAstEqual:boolean(row?.source?.astEqual),sourceComma:boolean(row?.source?.exactComma),
+            sourceBeforeDiagnostics:number(row?.source?.beforeParserDiagnostics),sourceAfterDiagnostics:number(row?.source?.afterParserDiagnostics),
+            sourceBeforeScannerDiagnostics:number(row?.source?.beforeScannerDiagnostics),sourceAfterScannerDiagnostics:number(row?.source?.afterScannerDiagnostics),
+            emitSeen:!!row?.emit,emitBeforeDiagnostics:number(row?.emit?.beforeDiagnostics),emitAfterDiagnostics:number(row?.emit?.afterDiagnostics),
+            emitAstEqual:boolean(row?.emit?.semantic?.astEqual)};
+        });
+        const result={qualified:false,kind,reason:reasons.includes(value?.failure)?value.failure:null,pairs,
+          controls:bound.formatSourceProof.controlNames.map(name=>({name,passed:Array.isArray(value?.controls)?value.controls.find(c=>c?.name===name)?.passed===true:null}))};
+        record.sourceProof=result;writePublic("format-source-proof.json",result);
+      };
+      if(!fs.existsSync(proofFile)){failureProof("receipt-missing",null);throw fail("actual locked TypeScript source proof failed");}
+      const info=fs.lstatSync(proofFile);
+      if(!info.isFile()||fs.realpathSync.native(proofFile)!==proofFile||info.size>65536){
+        failureProof("receipt-file-unqualified",null);throw fail("unqualified proof receipt file");
+      }
+      let value;try{value=JSON.parse(fs.readFileSync(proofFile,"utf8"));}catch{failureProof("receipt-json-unqualified",null);throw fail("unreadable format proof receipt");}
+      if(exit.code!==0){failureProof("proof-command-nonzero",value);throw fail("actual locked TypeScript source proof failed");}
+      const qualified=qualifiedFormatProof(value);
+      if(!qualified){failureProof("receipt-content-unqualified",value);throw fail("actual locked TypeScript source/emit receipt unqualified");}
+      record.sourceProof=qualified;
+      writePublic("format-source-proof.json",qualified);
+      record.status="passed";return;
+    }
     if(stage.phaseOne){
       if(exit.code!==0)throw fail("mandatory phase-one command failed");
       if(stage.name==="controls"){
@@ -478,10 +571,10 @@ try {
     if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
-    const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
+    const complete = !hardStopped && !interrupted && report.stages.length === 35 && report.stages.length === stages().length &&
       report.stages.every(stage=>stage.expectedRed?stage.status==="specified-old-red-confirmed":stage.status==="passed");
-    report.status = complete ? "four-owner expected old assertions and exact new ordinary scopes/quality verified; no native or final acceptance" : "incomplete";
-    report.partitionReceipts=Object.fromEntries(Object.entries(bound.partitions).map(([name,p])=>[name,Object.fromEntries(["old","new"].map(side=>[side,{
+    report.status = complete ? "official historical #557 old custody and this-run new-only four-owner exact ordinary scopes/format/quality verified; no native or final acceptance" : "incomplete";
+    report.partitionReceipts=Object.fromEntries(Object.entries(bound.partitions).map(([name,p])=>[name,Object.fromEntries(["new"].map(side=>[side,{
       registeredExpected:p.registered,
       stages:p.keys.map(key=>{const row=report.stages.find(r=>r.name===side+"-"+key);return {key,status:row?.status??"not run",counts:row?.tests?.counts??null,exactInventory:row?.tests?.exactInventory??false,zeroUnhandled:row?.tests?.zeroUnhandled??false};})
     }]))]));

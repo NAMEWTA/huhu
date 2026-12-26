@@ -11,8 +11,8 @@ concurrency:
 
 jobs:
   ordinary-four-owners:
-    name: "Four-owner Linux ordinary exact old/new; scoped quality"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
+    name: "Four-owner Linux new-only + historical old custody; scoped quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial original ordinary scopes; no release
+      - name: Serial new-only original scopes and source proof; no release
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
@@ -42,7 +42,7 @@ jobs:
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-ordinary-four-owners-format-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

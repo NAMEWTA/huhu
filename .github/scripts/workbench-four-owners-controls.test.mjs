@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
-import Reporter,{bound,cohorts,summarizeUnit,verifyControlTapText} from "./workbench-scoped-ordinary-report.mjs";
+import Reporter,{bound,cohorts,summarizeUnit,verifyControlTapText,qualifyHistoricalOld} from "./workbench-scoped-ordinary-report.mjs";
 const here=path.dirname(fileURLToPath(import.meta.url));
 const qa=path.resolve(here,"../..");
 const scratch=process.env.HUHU_QA_SCRATCH_DIR;
@@ -130,3 +130,21 @@ test("TAP rejects duplicate, skip, altered identity and missing total",()=>{
  const raw="TAP version 13\n# Subtest: sample\nok 1 - sample\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1\n";
  for(const x of [raw.replace("ok 1 - sample","ok 1 - sample # SKIP"),raw.replace("ok 1 - sample","ok 1 - other"),raw.replace("# tests 1","# tests 1\n# tests 1"),raw.replace("# fail 0\n",""),raw.replace("1..1","1..2")])assert.equal(verifyControlTapText(x,["sample"],0).ok,false);
 });
+
+// Historical-case controls check the true reporter's custody function, not the
+// product and not a simulated hosted acceptance.
+const observedOld=Object.fromEntries(cohorts.map(c=>[c.key,c.oldHash]));
+const testHistorical=(edit,hashEdit=()=>{})=>{
+ const v=structuredClone(bound.historicalOld), hashes={...observedOld};edit(v);hashEdit(hashes);
+ return qualifyHistoricalOld(v,hashes);
+};
+test("historical exact official 298 registrations 295 pass three specified red",()=>{
+ const v=testHistorical(()=>{});assert.equal(v?.qualified,true);assert.deepEqual(v.counts,{registered:298,passed:295,failed:3,skipped:0});assert.equal(v.actualExecutedThisRun,0);
+});
+test("historical rejects incorrect archive identity",()=>assert.equal(testHistorical(v=>v.archiveSha256="0".repeat(64)),null));
+test("historical rejects absent cohort",()=>assert.equal(testHistorical(v=>v.stages.pop()),null));
+test("historical rejects changed current old object bytes",()=>assert.equal(testHistorical(()=>{},h=>h["history-pager"]="0".repeat(64)),null));
+test("historical rejects changed case status",()=>assert.equal(testHistorical(v=>v.stages[0].cases[0].status="failed"),null));
+test("historical rejects wrong designated assertion line",()=>assert.equal(testHistorical(v=>v.stages.flatMap(x=>x.cases).find(x=>x.status==="failed").failure.sourceLine++),null));
+test("historical rejects skip replacing pass",()=>assert.equal(testHistorical(v=>v.stages[0].cases[0].status="skipped"),null));
+test("historical rejects duplicate case identity",()=>assert.equal(testHistorical(v=>v.stages[0].cases[1]=v.stages[0].cases[0]),null));

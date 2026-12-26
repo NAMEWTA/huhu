@@ -206,3 +206,47 @@ const ok=code===0&&valid&&version===1&&plan===1&&duration===1&&cursor===names.le
   seen.every(Boolean)&&Object.entries(expectedCounts).every(([key,value])=>count(key)===value);
  return {ok,count:count("tests"),passed:count("pass"),failed:count("fail"),skipped:count("skipped"),scope:"synthetic QA reporter controls; never product evidence"};
 }
+
+// Historical official evidence only. A historical old classification is never
+// a this-run stage or a substitute for the fourteen actual current cohorts.
+export function qualifyHistoricalOld(value, observedHashes) {
+  try {
+    if(value.run!=="51817434152"||value.attempt!=="1"||value.qa!=="03691318925d490d56265275a70305ef6f1d056e"||
+      value.artifactId!=="17861360969"||value.archiveSha256!=="9b94f752d6e61638005bc22c085b6cc4282f55a127eae920668bc6d265338b61"||
+      value.priorScopeSha256!=="67817a417e6fd99575272da308b1dbe62028891cd6dd85f9c65ed8e7037d75f1"||
+      !/^[a-f0-9]{64}$/.test(value.summarySha256)||value.source!==bound.oldSource||value.tree!==bound.oldTree||
+      value.priorProduct!==bound.priorProductSource||value.overall!=="incomplete"||
+      !exactInventory(value.stages.map(x=>x.key),cohorts.map(x=>x.key))||
+      !exactInventory(Object.keys(observedHashes),cohorts.map(x=>x.key)))return null;
+    const totals={registered:0,passed:0,failed:0,skipped:0};
+    const stages=[];
+    for(const c of cohorts){
+      const v=value.stages.find(row=>row.key===c.key);
+      const reds=c.cases.filter(x=>x.oldExpected==="failed").length,code=reds?1:0;
+      if(v.file!==c.file||v.testSourceSha256!==c.oldHash||observedHashes[c.key]!==c.oldHash||
+        !/^[a-f0-9]{64}$/.test(v.caseReportSha256)||v.observedAfter!==bound.oldSource||
+        v.status!==(reds?"specified-old-red-confirmed":"passed")||v.exitCode!==code||
+        v.supervisor?.outcome!=="child-exit"||v.supervisor.rootExitCode!==code||v.supervisor.exitCode!==code||
+        v.supervisor.drained!==true||v.supervisor.survivors!==null||!Number.isSafeInteger(v.supervisor.reaped)||v.supervisor.reaped<0||
+        v.exactFile!==true||v.exactInventory!==true||v.zeroUnhandled!==true||
+        v.counts?.total!==c.count||v.counts.passed!==c.count-reds||v.counts.failed!==reds||v.counts.skippedOrOther!==0||
+        !exactInventory(v.cases.map(x=>x.titleId),c.cases.map(x=>x.titleId))||
+        !exactInventory(v.cases.map(x=>x.id),c.cases.map(x=>x.fullNameId)))return null;
+      for(const r of v.cases){
+        const e=c.cases.find(x=>x.titleId===r.titleId);
+        if(!e||r.id!==e.fullNameId||r.sameTitle!==true||r.status!==e.oldExpected||
+          (r.status==="failed"?(r.failure?.kind!=="assertion"||r.failure.expectedAssertion!==true||
+             r.failure.sourceLine!==e.expectedOldAssertion.line):("failure" in r)))return null;
+      }
+      totals.registered+=c.count;totals.passed+=c.count-reds;totals.failed+=reds;
+      stages.push({key:c.key,file:c.file,testSourceSha256:c.oldHash,caseReportSha256:v.caseReportSha256,
+        historicalStatus:v.status,counts:v.counts,actualExecutedThisRun:0});
+    }
+    if(totals.registered!==298||totals.passed!==295||totals.failed!==3||totals.skipped!==0||
+      Object.keys(totals).some(k=>value.counts[k]!==totals[k]||bound.expectedCounts.old[k]!==totals[k]))return null;
+    return {qualified:true,classification:"official historical custody; overall run incomplete; no old process executed here",
+      source:value.source,tree:value.tree,priorProduct:value.priorProduct,run:value.run,attempt:value.attempt,qa:value.qa,
+      artifactId:value.artifactId,archiveSha256:value.archiveSha256,summarySha256:value.summarySha256,
+      priorScopeSha256:value.priorScopeSha256,counts:totals,actualExecutedThisRun:0,stages};
+  } catch {return null;}
+}
