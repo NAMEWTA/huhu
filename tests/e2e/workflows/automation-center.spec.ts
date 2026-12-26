@@ -801,6 +801,7 @@ test("计划改期后核对原触发记录", async () => {
     await detail.getByRole("button", { name: "暂停", exact: true }).click();
     await page.getByRole("button", { name: "确认暂停" }).click();
     await expect.poll(read).toMatchObject({ intent: "paused", nextAt: null });
+    await expect(detail.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
     await detail.getByRole("button", { name: "删除计划", exact: true }).click();
     const cancel = page.getByRole("dialog", { name: "删除计划" }).getByRole("button", { name: "取消" });
     await expect(cancel).toBeFocused();
@@ -982,7 +983,16 @@ test("AW6 AU16 AU17 获邀 Web 在任务来源管理原提醒，停用来源时�
     await detail.getByRole("button", { name: "暂停", exact: true }).click();
     await web.getByRole("button", { name: "确认暂停" }).click();
     await expect.poll(read).toMatchObject({ planId, intent: "paused", nextAt: null });
-    await expect(detail.getByRole("button", { name: "撤销", exact: true })).toBeVisible();
+    await expect(detail.getByRole("button", { name: "暂停", exact: true })).toHaveCount(0);
+    await expect(detail.getByRole("button", { name: "撤销", exact: true })).toHaveCount(0);
+    await expect(web.locator("[data-sonner-toast]").filter({ hasText: "计划已暂停" })).toBeVisible();
+    await expect(
+      web
+        .locator("[data-sonner-toast]")
+        .filter({ hasText: "计划已暂停" })
+        .locator("button")
+        .filter({ hasText: "撤销" }),
+    ).toHaveCount(0);
 
     await call(desktop, "plugins.setEnabled", { id: "tasks", enabled: true });
     await expect(detail.getByRole("button", { name: "打开来源任务" })).toBeVisible();
