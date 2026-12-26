@@ -8,7 +8,8 @@ import "./viewers.css";
 import { chooseViewer, humanSize } from "./dispatch.js";
 import { FileInspector, FileRevealVault, FileToolbar } from "./FileChrome.js";
 import { HtmlView } from "./HtmlPreview.js";
-import { ImageView, UnknownView, type ImageOpenIntent } from "./ImageAndUnknown.js";
+import { ImageView, UnknownView } from "./ImageAndUnknown.js";
+import type { ImageOpenIntent } from "./image-origin.js";
 import { TextFileView } from "./TextFileView.js";
 import { v } from "./strings.js";
 

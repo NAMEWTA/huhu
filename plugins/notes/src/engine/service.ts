@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
-  accessSync,
-  constants,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -29,11 +26,8 @@ import {
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
-  directoryIdentity,
   folderNoteDir,
-  isModuleDocument,
   normalizeRelPath,
-  protectedKindOf,
   parseFrontmatter,
   readAsset,
   resolveReadableAsset,
@@ -59,17 +53,17 @@ import type { DisplayLiteralEntry } from "../shared/display-literals.js";
 import { rewriteLinks } from "./links-rewrite.js";
 import type { NoteTemplate } from "@huhu/contracts";
 import { renderTemplate, validateName } from "../shared/templates.js";
-
-import {
-  HTML_LIMIT,
-  legacyTextEncodings,
-  NO_EXT_TEXT_PROBE_LIMIT,
-  textViewerLimit,
-  unsupportedEncoding,
-  type LegacyTextEncoding,
-} from "../shared/text-encoding.js";
+import { HTML_LIMIT, textViewerLimit, unsupportedEncoding, type LegacyTextEncoding } from "../shared/text-encoding.js";
 import { assertUnlinkedPath } from "./vault-path.js";
-import { decodeUtf8, requireUtf8, textEncodingOf } from "./text-encoding.js";
+import { decodeUtf8, requireUtf8 } from "./text-encoding.js";
+import { encodingFile, decodedEncoding } from "./encoding-conversion.js";
+import {
+  assertValidSegments,
+  assertUnprotectedDestination,
+  filesUnder,
+  findCaseInsensitive,
+  referenceLocation,
+} from "./note-paths.js";
 
 export interface NotesDeps {
   files: VaultFiles;
@@ -208,9 +202,9 @@ export class NotesService {
   async createFolder(rel: string): Promise<void> {
     this.d.files.assertWritable();
     const norm = normalizeRelPath(rel);
-    this.assertValidSegments(norm);
-    this.assertUnprotectedDestination(norm);
-    if (this.findCaseInsensitive(norm)) throw errors.nameConflict(norm);
+    assertValidSegments(norm);
+    assertUnprotectedDestination(this.d.files, norm);
+    if (findCaseInsensitive(this.d.files, norm)) throw errors.nameConflict(norm);
     mkdirSync(this.d.files.abs(norm), { recursive: true });
     const list = new Set(this.folders());
     list.add(norm);
@@ -219,67 +213,15 @@ export class NotesService {
     });
   }
 
-  // ---- 辅助 ----
-  private assertValidSegments(rel: string): void {
-    for (const seg of rel.split("/")) {
-      const err = validateName(seg);
-      if (err) throw errors.invalidInput(err);
-    }
-  }
-  private assertUnprotectedDestination(rel: string): void {
-    if (hasProtectedSegment(rel)) throw errors.permissionDenied(rel);
-    if (archiveSegments(rel)?.length) return assertUnlinkedPath(this.d.files, rel);
-    let probe = rel;
-    while (probe !== ".") {
-      const absolute = this.d.files.abs(probe);
-      if (existsSync(absolute)) {
-        resolveReadableAsset(this.d.files.root, probe);
-        return;
-      }
-      probe = path.dirname(probe);
-    }
-  }
-
-  /** 磁盘目录的真实后代，按相对路径列出，不跟随子目录链接。 */
-  private filesUnder(
-    rel: string,
-    options: { includeDirectories?: boolean; validate?: (child: string, symlink: boolean) => void } = {},
-  ): string[] {
-    const abs = this.d.files.abs(rel);
-    if (!existsSync(abs) || !statSync(abs).isDirectory()) return [];
-    const out: string[] = [];
-    const walk = (dirRel: string): void => {
-      for (const e of readdirSync(this.d.files.abs(dirRel), { withFileTypes: true })) {
-        const child = `${dirRel}/${e.name}`;
-        options.validate?.(child, e.isSymbolicLink());
-        if (e.isDirectory()) {
-          if (options.includeDirectories !== false) out.push(child);
-          walk(child);
-        } else out.push(child);
-      }
-    };
-    walk(rel);
-    return out;
-  }
   private allFiles(): string[] {
     return this.d.index
       .entries()
       .filter((e) => e.type === "file")
       .map((e) => e.path);
   }
-  /** 大小写不敏感地查找已存在条目（文件或目录）。 */
-  private findCaseInsensitive(rel: string): string | null {
-    const lower = rel.toLowerCase();
-    const parent = path.dirname(rel) === "." ? "" : path.dirname(rel);
-    const dir = parent ? this.d.files.abs(parent) : this.d.files.root;
-    if (!existsSync(dir)) return null;
-    const hit = readdirSync(dir).find((n) => (parent ? `${parent}/${n}` : n).toLowerCase() === lower);
-    return hit ? (parent ? `${parent}/${hit}` : hit) : null;
-  }
-
   // ---- 新建、复制 ----
   private creationPathTaken(rel: string): boolean {
-    return this.pendingCreations.has(rel.toLowerCase()) || this.findCaseInsensitive(rel) !== null;
+    return this.pendingCreations.has(rel.toLowerCase()) || findCaseInsensitive(this.d.files, rel) !== null;
   }
 
   private async writeNewNote(
@@ -303,38 +245,8 @@ export class NotesService {
     }
   }
 
-  /** Dedicated task-reference creation only. Neither the index nor a
-   * projected file list proves absence. Never infer a different extension,
-   * implicitly create a missing parent, or assign an existing entry. */
-  private referenceLocation(relative: string) {
-    try {
-      this.d.files.assertWritable();
-      const rel = normalizeRelPath(relative);
-      if (
-        rel !== relative ||
-        !rel.endsWith(".md") ||
-        protectedKindOf(rel) ||
-        isModuleDocument(rel) ||
-        rel.split("/").some((segment) => segment.startsWith(".") || segment.trim() !== segment || validateName(segment))
-      )
-        return;
-      const name = path.basename(rel, ".md");
-      if (name.trim() !== name || validateName(name)) return;
-      const folder = path.dirname(rel) === "." ? "" : path.dirname(rel);
-      assertUnlinkedPath(this.d.files, rel);
-      const parent = folder ? this.d.files.abs(folder) : this.d.files.root;
-      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) return;
-      accessSync(parent, constants.W_OK);
-      return { path: rel, folder, name, parentIdentity: directoryIdentity(parent) };
-    } catch {
-      // Missing, unsupported or unprovable parent permissions/identity must
-      // never be presented as permission to create.
-      return;
-    }
-  }
-
   inspectReferenceCreation(relative: string) {
-    const location = this.referenceLocation(relative);
+    const location = referenceLocation(this.d.files, relative);
     if (!location) return;
     try {
       if (
@@ -354,12 +266,12 @@ export class NotesService {
     if (!location || location.parentIdentity !== parentIdentity) return;
     const beforeCommit = () => {
       authorize();
-      const actual = this.referenceLocation(relative);
+      const actual = referenceLocation(this.d.files, relative);
       if (!actual || actual.parentIdentity !== parentIdentity) throw errors.permissionDenied("引用笔记父目录已变化");
       // The new-note queue now owns its own pending marker. Reconfirm the
       // *physical* absent name; do not mistake our marker for a competing file.
       if (
-        this.findCaseInsensitive(relative) !== null ||
+        findCaseInsensitive(this.d.files, relative) !== null ||
         lstatSync(this.d.files.abs(relative), { throwIfNoEntry: false })
       )
         throw errors.nameConflict("引用目标已有同名条目");
@@ -430,9 +342,9 @@ export class NotesService {
     if (nameErr) throw errors.invalidInput(nameErr);
     const base = input.name.replace(/\.md$/i, "").trim();
     const folder = input.folder ? normalizeRelPath(input.folder) : "";
-    if (folder) this.assertValidSegments(folder);
+    if (folder) assertValidSegments(folder);
     const rel = `${folder ? `${folder}/` : ""}${base}.md`;
-    this.assertUnprotectedDestination(rel);
+    assertUnprotectedDestination(this.d.files, rel);
     const templatePath = input.templatePath === undefined ? undefined : normalizeRelPath(input.templatePath);
     if (templatePath !== undefined && (input.template !== undefined || !isLocalTemplate(templatePath))) {
       throw errors.invalidInput("请选择一个内置模板或 Vault 本地模板");
@@ -467,15 +379,15 @@ export class NotesService {
       const noteDir = path.dirname(normalizeRelPath(input.notePath));
       dir = `${noteDir === "." ? "" : `${noteDir}/`}${ATTACH_DIR}`;
     } else dir = ATTACH_DIR;
-    if (dir) this.assertValidSegments(dir);
+    if (dir) assertValidSegments(dir);
     if (hasProtectedSegment(dir)) throw errors.invalidInput("不能把附件写进受保护目录");
     const at = (n: string) => (dir ? `${dir}/${n}` : n);
     const wanted = at(name);
-    this.assertUnprotectedDestination(wanted);
-    const existing = this.findCaseInsensitive(wanted);
+    assertUnprotectedDestination(this.d.files, wanted);
+    const existing = findCaseInsensitive(this.d.files, wanted);
     if (existing && this.d.files.currentVersion(existing) === versionOf(input.bytes))
       return { path: existing, size: input.bytes.byteLength, deduped: true };
-    const final = uniqueName(name, (n) => this.findCaseInsensitive(at(n)) !== null);
+    const final = uniqueName(name, (n) => findCaseInsensitive(this.d.files, at(n)) !== null);
     const rel = at(final);
     await this.d.ops.run(`attach-${randomUUID()}`, "attach", [
       { action: "write", path: rel, bytes: input.bytes, expectedVersion: null },
@@ -515,7 +427,7 @@ export class NotesService {
     dest: string,
     validate?: (child: string) => void,
   ): Promise<{ path: string; id: string; paths: string[] }> {
-    const children = this.filesUnder(rel, validate && { validate });
+    const children = filesUnder(this.d.files, rel, validate && { validate });
     const copies = hostPath.join(this.d.stateDir, "notes", "copies");
     mkdirSync(copies, { recursive: true });
     const staging = mkdtempSync(hostPath.join(copies, "copy-"));
@@ -607,11 +519,11 @@ export class NotesService {
     const fromArchive = archiveSegments(from);
     if (fromArchive) assertUnlinkedPath(this.d.files, from);
     const source = fromArchive?.length ? this.d.files.abs(from) : resolveReadableAsset(this.d.files.root, from);
-    this.assertUnprotectedDestination(to);
+    assertUnprotectedDestination(this.d.files, to);
     const isDir = lstatSync(this.d.files.abs(from)).isDirectory();
     if (isDir && (to === from || to.startsWith(`${from}/`))) throw errors.invalidInput("不能把文件夹移入自身或其后代");
     const caseOnly = from.toLowerCase() === to.toLowerCase();
-    const existing = this.findCaseInsensitive(to);
+    const existing = findCaseInsensitive(this.d.files, to);
     if (existing && (!caseOnly || existing !== from)) throw errors.nameConflict(to);
 
     const under = (p: string) => p.startsWith(`${from}/`);
@@ -639,7 +551,7 @@ export class NotesService {
     };
     if (lstatSync(this.d.files.abs(from)).isSymbolicLink()) checkLink(from);
     const actualFiles = isDir
-      ? this.filesUnder(from, {
+      ? filesUnder(this.d.files, from, {
           includeDirectories: false,
           validate: (child, symlink) => {
             if (hasProtectedSegment(child)) throw errors.permissionDenied(child);
@@ -696,7 +608,7 @@ export class NotesService {
       dedupeWrites(steps),
     );
     const moved = isDir
-      ? this.filesUnder(to, { includeDirectories: false }).map((p) => [from + p.slice(to.length), p] as const)
+      ? filesUnder(this.d.files, to, { includeDirectories: false }).map((p) => [from + p.slice(to.length), p] as const)
       : ([[from, to]] as const);
     this.d.index.refreshPaths([...new Set([...moves.keys(), ...moved.flat(), ...rewritten])]);
     const remapped = Object.fromEntries(moved.length ? moved : [[from, to]]);
@@ -840,56 +752,13 @@ export class NotesService {
     return { path: rel, text, version: limit === null ? f.version : versionOf(f.bytes) };
   }
 
-  private encodingFile(rel: string) {
-    const limit = textViewerLimit(rel);
-    if (limit === null) throw errors.invalidInput("只能探测受支持的文本文件");
-    const { bytes } = readAsset(this.d.files.root, rel, 0, limit, undefined, limit);
-    const state = textEncodingOf(bytes);
-    const encodings =
-      state === "encoding"
-        ? legacyTextEncodings
-        : state === "binary" && limit !== NO_EXT_TEXT_PROBE_LIMIT
-          ? (["utf-16le", "utf-16be"] as const)
-          : [];
-    return { bytes, state, encodings, version: versionOf(bytes), limit };
-  }
-
   inspectEncoding(rel: string) {
-    const { state, encodings, version } = this.encodingFile(normalizeRelPath(rel));
+    const { state, encodings, version } = encodingFile(this.d.files, normalizeRelPath(rel));
     return { state, encodings: [...encodings], version };
   }
 
-  private decodedEncoding(rel: string, encoding: LegacyTextEncoding, expectedVersion: string) {
-    const file = this.encodingFile(rel);
-    if (file.version !== expectedVersion) throw errors.versionConflict(file.version);
-    if (!file.encodings.some((candidate) => candidate === encoding))
-      throw errors.invalidInput("此文件无需转换编码或不支持所选编码");
-    const [first, second] = file.bytes;
-    if (
-      (first === 0xff && second === 0xfe && encoding !== "utf-16le") ||
-      (first === 0xfe && second === 0xff && encoding !== "utf-16be")
-    ) {
-      throw errors.invalidInput("所选编码与文件的 UTF-16 BOM 不符");
-    }
-    let text: string;
-    try {
-      text = new TextDecoder(encoding, { fatal: true }).decode(file.bytes);
-    } catch {
-      throw errors.invalidInput("无法按所选编码无损解码文件");
-    }
-    for (let i = 0; i < text.length; i++) {
-      const code = text.charCodeAt(i);
-      if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0c && code !== 0x0d) {
-        throw errors.invalidInput("解码结果包含二进制内容，请检查所选编码");
-      }
-    }
-    const converted = Buffer.from(text);
-    if (converted.length > file.limit) throw errors.invalidInput("转换后的 UTF-8 文本超过此文件类型的容量上限");
-    return { ...file, converted, text };
-  }
-
   previewEncoding(rel: string, encoding: LegacyTextEncoding, version: string): { text: string; truncated: boolean } {
-    const { text } = this.decodedEncoding(normalizeRelPath(rel), encoding, version);
+    const { text } = decodedEncoding(this.d.files, normalizeRelPath(rel), encoding, version);
     return { text: text.slice(0, 4000), truncated: text.length > 4000 };
   }
 
@@ -900,7 +769,7 @@ export class NotesService {
   ): Promise<{ version: string }> {
     const norm = normalizeRelPath(rel);
     this.d.files.assertWritable();
-    const { bytes, converted, limit } = this.decodedEncoding(norm, encoding, expectedVersion);
+    const { bytes, converted, limit } = decodedEncoding(this.d.files, norm, encoding, expectedVersion);
     const version = this.d.files.replaceRecoverably(norm, bytes, converted, limit, this.d.stateDir);
     this.d.index.refreshPaths([norm]);
     return { version };

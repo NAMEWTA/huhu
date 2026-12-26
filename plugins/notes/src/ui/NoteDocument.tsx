@@ -1,21 +1,10 @@
 import type { EditorAssetOpenOrigin, EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select } from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
-import {
-  ChevronRight,
-  MessageSquarePlus,
-  Download,
-  MoreHorizontal,
-  PanelRight,
-  Redo2,
-  Save,
-  Search,
-  Star,
-  Undo2,
-} from "lucide-react";
+import { Save } from "lucide-react";
 import {
   Suspense,
   lazy,
@@ -31,12 +20,12 @@ import {
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import { documentSessions, useDocumentSession } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
-import type { NoteMenuAction } from "./NoteContextMenu.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import { n, t } from "./i18n.js";
 import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { EncodingConversion } from "./viewers/EncodingConversion.js";
 import { useSourceMemories } from "./SourceMemories.js";
+import { NoteDocumentToolbar, type NoteToolbarProps, type Mode } from "./NoteDocumentToolbar.js";
 
 /** 新编辑器闭包（OK 编辑器 + Tailwind 作用域样式）按需加载，不进首屏（design §12 懒加载）。 */
 const loadEditorSurface = () => import("./documents/NoteEditorSurface.js");
@@ -51,18 +40,11 @@ export function preloadEditorSurface(): void {
 const LARGE_DOC_CHARS = 256 * 1024;
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict";
-export interface NoteDocumentProps {
-  path: string;
-  favorite: boolean;
-  inspectorOpen: boolean;
-  inspectorId: string;
+export interface NoteDocumentProps extends NoteToolbarProps {
   detail: ReactNode;
-  onToggleInspector(trigger: HTMLButtonElement): void;
-  onToggleFavorite(): void;
   onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onClose(): void;
-  onMenu(anchor: HTMLElement, actions: readonly NoteMenuAction[]): void;
   onText(text: string): void;
   onSelectionChange(): void;
   sourceLocation: { quote: string } | undefined;
@@ -70,12 +52,8 @@ export interface NoteDocumentProps {
   /** 批注提交前，父级用它将选区对应的正文落盘。 */
   registerFlush(fn: (() => Promise<boolean>) | null): void;
   registerEditor(h: RichEditorPort | null): void;
-  onAddComment: (() => void) | undefined;
 }
 
-/** 视图模式：富文本（实时预览）/ 源码 / 阅读；三者共用同一份 Y.Text 与同一个会话。 */
-type Mode = "live" | "source" | "preview";
-const MODES: Mode[] = ["live", "preview", "source"];
 const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", preview: "read" };
 function admitNoteMode(next: Mode): Promise<void> | undefined {
   if (next === "source") return loadEditorSurface().then((surface) => surface.preloadSourceMode());
@@ -202,7 +180,6 @@ export function NoteDocument(props: NoteDocumentProps) {
     undefined,
   );
   const [locationError, setLocationError] = useState<string>();
-  const find = () => editor.current?.openFind?.();
   useEffect(() => {
     if (!sourceLocation || text === null) return;
     setLocationError(undefined);
@@ -362,106 +339,20 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   if (text === null)
     return encodingNotice ?? (flushError ? <Banner tone="danger">{flushError}</Banner> : <NoteLoading />);
-  const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "根目录";
-  const filename = path.split("/").at(-1) ?? path;
   const reading = mode === "preview";
-  const undo = () => editor.current?.undo();
-  const redo = () => editor.current?.redo();
-  const exportMarkdown = () => {
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([session?.currentText() ?? ""], { type: "text/markdown" }));
-    link.download = filename;
-    const url = link.href;
-    try {
-      link.click();
-    } finally {
-      // The browser can start consuming the download after the click returns.
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    }
-  };
-  const undoDisabled = readOnly || !canUndo || reading;
-  const redoDisabled = readOnly || !canRedo || reading;
-  const secondaryActions = [
-    { label: "查找文字", run: find },
-    {
-      label: "选择附件",
-      disabled: readOnly || reading || mode === "source",
-      run: () => editor.current?.pickAttachment?.(),
-    },
-    { label: n.undoEdit, disabled: undoDisabled, run: undo },
-    { label: n.redoEdit, disabled: redoDisabled, run: redo },
-    { label: n.exportMd, run: exportMarkdown },
-  ];
-
   return (
     <section className={`notes-document-area notes-doc-container ${controlMotion.fadeIn}`} data-testid="note-document">
       {/* 单行工具栏按文档容器宽度收纳，详情面板仅覆盖编辑区。 */}
-      <div className="notes-document-toolbar" data-testid="note-toolbar">
-        <div className="row hu-flex-fill">
-          <span className="notes-breadcrumb" title={folder}>
-            {folder}
-          </span>
-          <ChevronRight size={12} aria-hidden />
-          <span className="notes-filename" title={path}>
-            {filename}
-          </span>
-        </div>
-        <div className="row notes-toolbar-optional">
-          {/* 格式化由 OK 编辑器自带的气泡菜单与 `/` 命令提供（design §3.4）；这里只保留撤销 / 重做 */}
-          <IconButton icon={Search} label="查找文字" onClick={find} />
-          <IconButton icon={Undo2} label={n.undoEdit} disabled={undoDisabled} onClick={undo} />
-          <IconButton icon={Redo2} label={n.redoEdit} disabled={redoDisabled} onClick={redo} />
-          <IconButton icon={Download} label={n.exportMd} onClick={exportMarkdown} />
-        </div>
-        <div className="notes-toolbar-modes">
-          <Segmented<Mode>
-            label="编辑模式"
-            value={mode}
-            onChange={changeMode}
-            options={MODES.map((m) => ({ value: m, label: n.modes[m] }))}
-          />
-        </div>
-        <div className="notes-toolbar-mode-select">
-          <Select
-            controlSize="compact"
-            aria-label="编辑模式"
-            title={n.modes[mode]}
-            value={mode}
-            onChange={(event) => changeMode(event.currentTarget.value as Mode)}
-          >
-            {MODES.map((option) => (
-              <option key={option} value={option}>
-                {option === "live" ? n.compactLiveMode : n.modes[option]}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <IconButton
-          icon={MessageSquarePlus}
-          label={n.addComment}
-          disabled={reading || readOnly || !props.onAddComment}
-          onClick={props.onAddComment}
-        />
-        <IconButton
-          icon={Star}
-          label={props.favorite ? n.unstar : n.star}
-          aria-pressed={props.favorite}
-          onClick={props.onToggleFavorite}
-        />
-        <IconButton
-          icon={PanelRight}
-          label={n.inspector}
-          aria-expanded={props.inspectorOpen}
-          aria-controls={props.inspectorOpen ? props.inspectorId : undefined}
-          onClick={(event) => props.onToggleInspector(event.currentTarget)}
-        />
-        <IconButton
-          icon={MoreHorizontal}
-          label={n.noteActions}
-          aria-haspopup="menu"
-          onClick={(e) => (e.stopPropagation(), props.onMenu(e.currentTarget, secondaryActions))}
-        />
-      </div>
+      <NoteDocumentToolbar
+        props={props}
+        mode={mode}
+        changeMode={changeMode}
+        editor={editor}
+        currentText={() => session?.currentText() ?? ""}
+        readOnly={readOnly}
+        canUndo={canUndo}
+        canRedo={canRedo}
+      />
       {state === "conflict" || snap.writeUnconfirmed ? (
         <Banner
           data-testid="note-save-conflict"
@@ -503,7 +394,9 @@ export function NoteDocument(props: NoteDocumentProps) {
                   </>
                 ) : null}
                 {state === "conflict" ? (
-                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
+                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void load())}>
+                    {t.reload}
+                  </Button>
                 ) : null}
               </>
             )
@@ -535,7 +428,11 @@ export function NoteDocument(props: NoteDocumentProps) {
           tone="blue"
           action={
             <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => (comparison.close(), session?.restoreDraft())}>
+              <Button
+                variant="primary"
+                data-testid="note-draft-restore"
+                onClick={() => (comparison.close(), session?.restoreDraft())}
+              >
                 {n.restoreDraft}
               </Button>
               <Button onClick={() => (comparison.close(), session?.discardDraft())}>{n.discardDraft}</Button>
