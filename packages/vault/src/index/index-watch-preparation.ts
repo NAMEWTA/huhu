@@ -1,7 +1,13 @@
 import { lstatSync, realpathSync, type BigIntStats } from "node:fs";
 import path from "node:path";
 import { regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
-import type { Changes, IndexProjection, PreparedCreation, PreparedCreationProjection, TreeEntry } from "./index-projection.js";
+import type {
+  Changes,
+  IndexProjection,
+  PreparedCreation,
+  PreparedCreationProjection,
+  TreeEntry,
+} from "./index-projection.js";
 import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
 
 // An individual synchronous observation still cannot guarantee a host's I/O
@@ -13,6 +19,9 @@ export const WATCH_STAGE_MAX_ROWS = 4096;
 // The base maps can be much larger than the watcher batch. Copy them in
 // private bounded turns, before the final native confirmation transaction.
 const WATCH_STAGE_PROJECTION_ROWS = 512;
+
+type StagedCreation = PreparedCreation & { readonly requestedPath: string };
+type StagedProjection = Omit<PreparedCreationProjection, "rows"> & { rows: StagedCreation[] };
 
 /** Only privately prepares rows for the one existing SearchIndex and
  * structural projection. The actual writer and stage-current checks remain
@@ -33,7 +42,7 @@ export class IndexWatchPreparation {
     let started = performance.now();
     let rows = 0;
     let bytes = 0;
-    const prepared: PreparedCreation[] = [];
+    const prepared: StagedCreation[] = [];
     for (const { path: relative } of changes) {
       if (!current()) return;
       // No remote, large, special, ignored or already registered path takes
@@ -56,7 +65,11 @@ export class IndexWatchPreparation {
       if (!this.reader.indexFile(relative, notes, capture, stat, suppressed()) || !observation.row) return;
       const row = observation.row;
       const note = notes.get(relative);
-      prepared.push({ ...row, doc: owner.prepareDocument(row.doc, row.source), stat, ...(note && { note }) });
+      // Format only the immutable requested spelling in this bounded turn.
+      // Resolve both physical paths anew during final confirmation.
+      const doc = owner.prepareDocument(row.doc, row.source);
+      const requestedPath = path.join(this.reader.root, doc.path);
+      prepared.push({ doc, source: row.source, requestedPath, stat, ...(note && { note }) });
       if (++rows >= WATCH_STAGE_ROWS || performance.now() - started >= WATCH_STAGE_BUDGET_MS) {
         await new Promise<void>((resolve) => setImmediate(resolve));
         started = performance.now();
@@ -73,10 +86,10 @@ export class IndexWatchPreparation {
    * in this work. Final per-file confirmation and allocation of all added
    * entries still happen in their original atomically published transaction. */
   async stageCreationProjection(
-    rows: PreparedCreation[],
+    rows: StagedCreation[],
     current: () => boolean,
     healthy: () => boolean,
-  ): Promise<PreparedCreationProjection | undefined> {
+  ): Promise<StagedProjection | undefined> {
     const sourceTree = this.projection.tree;
     const sourceNotes = this.projection.notes;
     const sourceFailures = this.projection.failedPaths;
@@ -120,7 +133,7 @@ export class IndexWatchPreparation {
   /** Confirm precisely the original file → root → directory entry → source
    * sequence, in the original row order. Never publish or reuse a physical
    * observation as permission. */
-  confirmPreparedCreationRows(rows: PreparedCreation[]): boolean {
+  confirmPreparedCreationRows(rows: StagedCreation[]): boolean {
     // At the final ordinary, single-threaded commit boundary every path
     // is freshly checked. Same strong identity is an existing index
     // proof; on weak filesystems read the complete bytes and compare SHA
@@ -132,7 +145,7 @@ export class IndexWatchPreparation {
         // Same native identity boundary as the live search guard: both
         // full physical paths are read afresh for THIS file, followed by
         // its current ordinary directory entry. No parent/root cache.
-        const absolute = path.join(this.reader.root, row.doc.path);
+        const absolute = row.requestedPath;
         const file = realpathSync.native(absolute);
         const root = realpathSync.native(this.reader.root);
         // Both native observations are still fresh for this row. Staging
