@@ -306,3 +306,12 @@ t1hq/report01 核对 D6，同一 CDP 时钟的父发起 3558.529 ms、子完成 
 | 原2000文件外改 | 11通过，回读完整 fullReadback=true | old-watch-20261224T065238199Z-cf9c4b01 |
 
 五份 complete 原报告 analyzer errors为空；package analyzer 非零，明确 `run` 与 `cancel/package.cancel`（旧同步不适用），prepare/import原数据、回读仍有实证。合计594成功、0执行失败、1按原适用性跳过，仅旧侧，**不作提速判断、不勾E2最终资格**。原长文 editor/SFTP浏览器场景尚未运行：普通系统 chromium 指向不存在的 binary，项目 Playwright 1.65.0 锁定 Chromium v1254 的官方 CDN 下载在本机授权命令中反复403 Site Unavailable，39.09s exit1；原 A13/HC 宿主具备普通合成 AF_UNIX listen EPERM 的直接证据。需要可执行 Chromium 与真正目标宿主/合格非发布CI重采缺项，不能用静态文件解析或mock假冒D8/E1/E3。当前已恢复正常 main lock，未修改用户资料。最终候选的全部旧/新配对及同提交终验仍待。
+
+## 2026-12-26 · Windows 补充实测
+
+旧端 v0.0.23，81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1，Windows x64 / Node 24.21.0，电源与刷新率未知，共享负载。独立桌面和合成库。各组单独保留驱动和结果摘要。单轮观察不作 p95 结论，不推断新旧差异。
+
+- [E1 与 E3](../../2026-12-22-workbench-delivery-program/source/windows-e13-81ed9dc1d.json) 运行 E13 的 cold、assets、interactions、idle 正式模式。200、2001、10000 篇各一轮空白与恢复均成功，恢复 ready 分别 7495.238、13027.688、10714.545 ms。L3 首次未启动另存。检索就绪、实际编辑保存、热重连、后台和内存见逐阶段记录。L1 适用入口 5/5。桌面和 Web 各一轮 16 个动作，两个整轮 INP 分别 112 和 64 ms。单动作首次反馈与稳定结果分列。
+- E3 桌面 60 秒窗口首轮无工作、脏稿、活动终端有效，各自请求数 0、24、117，进程树稳态工作集约 768、834、817 MiB。首轮 OAuth 等待态出现 2 次内存采样异常，计划到期虽在 51 秒观察到 1 条记录却未通过回执断言，断开后重新握手成功但匹配事件超时。失败窗口不计有效。Web 六态及配对复验仍待。
+- E2 的 [reads、restricted、package、editor、sftp](../../2026-12-22-workbench-delivery-program/source/windows-e2-reads-81ed9dc1d.json) 在固定 10000 篇笔记、2000 个任务、50000 字节正文规模执行。热笔记、任务读取各 30/30，p95 16.899 和 1530.654 ms。长文保存回读超时，20 次按键失败，旧定位超时。5 次 SFTP 首屏 p95 为 1778.5 ms。导入结果与旧端不适用的取消单列。
+- [dispatcher 与 watch](../../2026-12-22-workbench-delivery-program/source/windows-e2-dispatch-81ed9dc1d.json) 含撤权共 255/255 与 11/11。按每档 40 次取升序第 38 项，0/1/10/50/100% 可见 p95 分别为 69.835/148.771/413.579/1538.632/2363.728 ms。2000 文件观测最差定时延迟 1883.969 ms。没有把工具调用混入应用读取。两侧须在同机以相同动作、规模和划界分别复验。

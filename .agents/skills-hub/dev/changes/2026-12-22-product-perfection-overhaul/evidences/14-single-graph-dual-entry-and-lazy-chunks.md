@@ -40,3 +40,16 @@ Windows 独立桌面实际执行 pnpm build、独立 Web 构建及 tests/e2e/wor
 2026-12-25 实际恢复原全66文件并原样提交 `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`。此为独立叶保全而非A14通过。原完整三提交、父和tree经独立bare Git恢复实证，跨电脑通过[接续包](../../2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/README.md)恢复原SHA，不用旧分支覆盖。原57dd artifact raw CSS227553/228998 >120KB，JS gzip约497/496KB，勿误报新测量。恢复后按原节点真实build、Web standalone、实际graph、type/quality及E1四真实首用。后续date-controls仅在目前切片真实过后叠，A15/A16需逐hunk适配，原型/字体/其他门禁保持。
 
 09:18 官方已实际正常推送并回读 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103)，原d788/tree/父均未重写；保全提交无CI运行，仍非签收。
+
+## 2026-12-26 · Windows 补充实测
+
+b5af551d7 通过 pnpm build 与 pnpm --filter @huhu/web run build。独立桌面执行 tests/e2e/workflows/home-route-style-first-use.spec.ts 的 A14 用例，通过入口实取断言，[七条路径](../../2026-12-22-workbench-delivery-program/source/windows-a14-b5af551d7.json) 中无库与 Web 登录符合两项预算，恢复 Home 的 CSS 与直达笔记的 CSS、JS 超限。下表 CSS 含注入，JS 使用 gzip 9。转场累计与独立进入分开。可用性时点及字节不等于解析耗时，剩余解析与禁用项归因须保留。
+
+| 宿主和入口 | CSS B | JS B | 字体 B |
+| --- | ---: | ---: | ---: |
+| 桌面无库 | 85896 | 311601 | 542320 |
+| 桌面恢复 Home | 179597 | 439961 | 549820 |
+| Web 登录 | 88227 | 315284 | 428668 |
+| Web 直达笔记 | 477849 | 1541697 | 612220 |
+
+档案样式按需拆分后，Web 首轮三个请求失败。[cf1aff59b 复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cf1aff59b.json) 仍未重试。实际 error 事件后可存在有效 sheet，8c37360f3 改为捕获真实 load/error。独立运行 notes-archive-styles、notes-archive-gate 和 notes-feature-ownership 三个 Vitest 文件 8/8，浏览器断网重试须在新构建通过。
