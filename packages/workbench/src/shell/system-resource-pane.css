@@ -41,34 +41,6 @@
   .hu-page-gutter > .hu-panel-frame > table {
     min-width: 580px;
   }
-  .shell-system-layout .hu-resource-pane {
-    width: 222px;
-    flex-basis: 222px;
-  }
-  @media (max-width: 1250px) {
-    .shell-system-layout .hu-resource-pane {
-      width: 200px;
-      flex-basis: 200px;
-    }
-  }
-  @media (max-width: 1000px) {
-    .shell-system-layout .hu-resource-pane {
-      width: 176px;
-      flex-basis: 176px;
-    }
-  }
-  @media (max-width: 760px) {
-    .shell-system-layout .hu-resource-pane {
-      width: 150px;
-      flex-basis: 150px;
-    }
-  }
-  @media (max-width: 520px) {
-    .shell-system-layout .hu-resource-pane {
-      width: 125px;
-      flex-basis: 125px;
-    }
-  }
   @media (max-width: 520px) {
     .shell-system-resource-list {
       padding-left: 4px;

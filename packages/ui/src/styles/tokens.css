@@ -7,6 +7,10 @@
   --terminal-font: var(--font-code);
   --font-size: 14px;
 
+  /* 与主题无关的中性墨色：阴影、遮罩用黑，实色块上的白字用白（主题 token 里没有的纯黑纯白只在这里定义） */
+  --shadow-ink: #000;
+  --on-solid: #fff;
+
   /* 在主题根解析 Huhu 的颜色，供会重新定义同名 token 的 OK 子树继承。 */
   --huhu-ok-muted-text: var(--muted);
   --huhu-ok-accent: var(--accent);
@@ -210,10 +214,4 @@
   :root {
     --page-gutter: 20px;
   }
-}
-
-/* 与主题无关的中性墨色：阴影、遮罩用黑，实色块上的白字用白（主题 token 里没有的纯黑纯白只在这里定义） */
-:root {
-  --shadow-ink: #000;
-  --on-solid: #fff;
 }

@@ -5,18 +5,14 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--fs-label);
+    font-size: var(--fs-list);
     color: var(--muted);
-    padding: 6px 18px;
+    padding: 7px 20px;
     width: 100%;
     text-align: left;
+    min-height: 34px;
   }
   .shell-habit-row:last-child {
     padding-bottom: 17px;
-  }
-  .shell-habit-row {
-    font-size: var(--fs-list);
-    min-height: 34px;
-    padding: 7px 20px;
   }
 }

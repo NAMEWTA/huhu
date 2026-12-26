@@ -13,16 +13,13 @@
     gap: 2px;
   }
   .shell-nav-module-description {
-    font-size: var(--fs-label);
+    font-size: var(--fs-meta);
     color: var(--faint);
-    line-height: 1.8;
+    line-height: 1.65;
     padding: 0 8px;
   }
   .hu-module-nav-hidden .shell-system-layout > .hu-resource-pane {
     display: none;
-  }
-  .shell-main-body {
-    min-width: 0;
   }
   .shell-system-layout .hu-resource-pane {
     width: 244px;
@@ -39,15 +36,5 @@
       width: 220px;
       flex-basis: 220px;
     }
-  }
-  @media (max-width: 780px) {
-    .shell-system-layout .hu-resource-pane {
-      width: 198px;
-      flex-basis: 198px;
-    }
-  }
-  .shell-nav-module-description {
-    font-size: var(--fs-meta);
-    line-height: 1.65;
   }
 }
