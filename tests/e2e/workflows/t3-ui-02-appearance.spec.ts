@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { engineReady, waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 import { openApp, rmTree, stopVaultCore, withPluginChoices } from "../helpers/launch.js";
+import { withNativeFocusTabs } from "../helpers/native-focus-tabs.js";
 
 async function openAppearance(page: Page) {
   const settings = page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true });
@@ -516,18 +517,12 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
       }
     }
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "A15 主题材料");
-    // Full headless Chromium has real tabs. Disable Playwright's per-page
-    // focus override and verify the browser's own focus, not just our marker.
-    const browser = await chromium.launch({ channel: "chromium" });
-    try {
-      const context = await browser.newContext({ viewport: { width: 1440, height: 930 } });
-      const other = await context.newPage();
-      const page = await context.newPage();
-      const session = await context.newCDPSession(page);
-      await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+    await withNativeFocusTabs(async (page, other) => {
+      const session = await page.context().newCDPSession(page);
       await page.bringToFront();
       await connectWebWorkbench(page, access.link);
       await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+      await expect.poll(() => other.evaluate(() => document.hasFocus())).toBe(false);
       for (const theme of ["claude", "apple", "notion", "vercel"]) {
         for (const mode of ["light", "dark"] as const) {
           await choose(page, theme, mode);
@@ -539,9 +534,11 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
           if (theme !== "apple") continue;
           await other.bringToFront();
           await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+          await expect.poll(() => other.evaluate(() => document.hasFocus())).toBe(true);
           await inspect(page, theme, mode, false, false);
           await page.bringToFront();
           await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+          await expect.poll(() => other.evaluate(() => document.hasFocus())).toBe(false);
           await inspect(page, theme, mode, false, true);
           await session.send("Emulation.setEmulatedMedia", {
             features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
@@ -552,9 +549,7 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
           await closeGlass(page);
         }
       }
-    } finally {
-      await browser.close();
-    }
+    });
   } finally {
     await test.info().attach("a15-computed-materials", {
       body: JSON.stringify(observations, null, 2),
