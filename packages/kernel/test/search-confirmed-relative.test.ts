@@ -25,6 +25,7 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
     const stats = vi.mocked(lstatSync);
     const relative = vi.spyOn(path, "relative");
     const docs = f.docs.map((doc) => ({ relative: doc.path, absolute: path.join(root, doc.path) }));
+    const join = vi.spyOn(path, "join");
     native.mockClear();
     stats.mockClear();
     relative.mockClear();
@@ -50,9 +51,15 @@ test("获准普通索引路径三次真实身份检查只消除已证明相同�
       expect(stats.mock.calls.filter(([, options]) => options?.bigint)).toHaveLength(3 * docs.length);
       const expectedFiles = new Set(docs.map(({ absolute }) => absolute));
       const relativeCalls = relative.mock.calls.filter(([from, to]) => from === root && expectedFiles.has(to));
+      const sourcePaths = new Set(docs.map((doc) => doc.relative));
+      const joined = join.mock.calls.filter(([from, to]) => from === root && to !== undefined && sourcePaths.has(to));
+      // Only an already normalized local absolute root qualifies for direct joining.
+      const local = path.sep === "/" || /^[a-z]:\\/i.test(root);
+      expect(joined).toHaveLength(local ? 0 : 3 * docs.length);
       // Non-POSIX retains the actual original resolver.
       expect(relativeCalls).toHaveLength(path.sep === "/" ? 0 : 3 * docs.length);
     } finally {
+      join.mockRestore();
       relative.mockRestore();
     }
   } finally {
@@ -103,12 +110,12 @@ test("普通目录末尾分隔符导致真实根与输入不同，仍逐次使�
   }
 });
 
-test("三档获准合成语料仍由真实 Dispatcher 提供原 BM25 分数、同分顺序和截断", async () => {
+test("五档可见合成语料仍由真实 Dispatcher 提供原 BM25 分数、同分顺序和截断", async () => {
   using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-confirmed-relative-ranking-"));
   const root = realpathSync.native(dir.path);
   await using f = await fixture(root);
   try {
-    for (const visible of [1, 50, 100]) {
+    for (const visible of [0, 1, 10, 50, 100]) {
       f.config.state = policy(visible);
       for (const query of [rare, wide]) {
         verify(await f.call("cli", query), expected(f.docs.slice(0, visible), query));
