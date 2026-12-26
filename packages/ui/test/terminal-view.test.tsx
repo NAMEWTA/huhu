@@ -61,11 +61,11 @@ function terminalFixture() {
   const sockets: Socket[] = [];
   class Socket {
     static readonly OPEN = 1;
-    readonly readyState = 1;
+    readyState = 1;
     readonly send = vi.fn();
     readonly close = vi.fn();
     onopen?: () => void;
-    onclose?: () => void;
+    onclose?: (event?: Pick<CloseEvent, "code" | "reason">) => void;
     onmessage?: (event: { data: string | ArrayBufferLike }) => void;
     constructor() {
       sockets.push(this);
@@ -380,3 +380,64 @@ test("ordinary terminal key notifications require a committed receiver for the c
     await close();
   }
 });
+
+test.each([
+  {
+    name: "HomeCLI",
+    acknowledgeOutput: false,
+    code: 1013,
+    reason: "Terminal input not accepted before attach",
+    rejected: true,
+  },
+  {
+    name: "ordinary disconnect",
+    acknowledgeOutput: false,
+    code: 1011,
+    reason: "Core transport disconnected",
+    rejected: false,
+  },
+  { name: "unrelated retry", acknowledgeOutput: false, code: 1013, reason: "another reason", rejected: false },
+  {
+    name: "SSH",
+    acknowledgeOutput: true,
+    code: 1013,
+    reason: "Terminal input not accepted before attach",
+    rejected: false,
+  },
+])(
+  "$name distinguishes unattached input rejection from a normal disconnect",
+  async ({ acknowledgeOutput, code, reason, rejected }) => {
+    const { el, sockets, render, fit, close } = terminalFixture();
+    const exit = vi.fn();
+    try {
+      await render({ acknowledgeOutput, onExit: exit });
+      await fit();
+      const socket = sockets[0]!;
+      await act(() => socket.onopen?.());
+      xterm.input?.("sent before disconnect");
+      expect(socket.send).toHaveBeenCalledWith(new TextEncoder().encode("sent before disconnect"));
+      await act(() => {
+        socket.readyState = 3;
+        socket.onclose?.(new CloseEvent("close", { code, reason }));
+      });
+      const overlay = el.querySelector(".hu-terminal-overlay");
+      expect(overlay?.textContent).toBe(
+        rejected ? "终端尚未附着，本次连接中待发送的输入未提交。重新附着后请手动输入。" : "连接已断开",
+      );
+      if (rejected) expect(overlay?.getAttribute("role")).toBe("status");
+      expect(exit).toHaveBeenCalledExactlyOnceWith("lost");
+      expect(sockets).toHaveLength(1);
+      expect(socket.send).not.toHaveBeenCalledWith(new TextEncoder().encode("not replayed"));
+      xterm.input?.("not replayed");
+      expect(socket.send).not.toHaveBeenCalledWith(new TextEncoder().encode("not replayed"));
+      await render({ acknowledgeOutput, onExit: exit, sessionId: "new-attachment" });
+      await fit();
+      expect(sockets).toHaveLength(2);
+      expect(el.textContent).not.toContain("本次连接中待发送的输入未提交");
+      expect(sockets[1]?.send).not.toHaveBeenCalledWith(new TextEncoder().encode("not replayed"));
+      expect(sockets[1]?.send).not.toHaveBeenCalledWith(new TextEncoder().encode("sent before disconnect"));
+    } finally {
+      await close();
+    }
+  },
+);
