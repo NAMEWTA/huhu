@@ -61,12 +61,25 @@ function readPrivate(name) {
   return JSON.parse(fs.readFileSync(name,"utf8"));
 }
 // Publish only a normalized category and matching source lines, never log/stack/input text.
-function failure(data, file) {
+function failure(data, file, product) {
   const raw=stripVTControlCharacters(typeof data==="string"?data:JSON.stringify(data??[]));
   const esc=file.replace(/[.*+?^\${}()|[\]\\]/g,"\\$&");
   const match=new RegExp(esc+":(\\d+):(\\d+)").exec(raw.replaceAll("\\\\","/"));
   const kind=/TimeoutError|timed out|test timeout/i.test(raw)?"timeout":/Cannot find module|ERR_MODULE_NOT_FOUND|Failed to load url/i.test(raw)?"missing-module":/AssertionError|expect\(/i.test(raw)?"assertion":/Error: executable doesn't exist|Executable doesn't exist/i.test(raw)?"missing-browser":"other";
-  return {kind, sourceLine:match?Number(match[1]):null};
+  const category=/Cannot read properties of (?:null|undefined)|Cannot convert undefined or null/i.test(raw)?"null-or-undefined-access":/\bReferenceError\b/.test(raw)?"reference-error":/\bTypeError\b/.test(raw)?"type-error":/\bRangeError\b/.test(raw)?"range-error":/expected.*reject|promise.*resolved instead of rejecting/i.test(raw)?"expected-rejection-mismatch":kind;
+  const symbol=/\(reading ['"]([A-Za-z_$][A-Za-z0-9_$]*)['"]\)/.exec(raw)?.[1]??null;
+  const sourceLine=match?Number(match[1]):null;
+  let sourceSymbols=[];
+  if(product&&sourceLine&&/^[A-Za-z0-9_@./-]+$/.test(file)&&!file.includes("..")){
+    try {
+      const f=path.join(product,file);
+      if(fs.realpathSync.native(f)===f){
+        const line=fs.readFileSync(f,"utf8").split(/\r?\n/)[sourceLine-1]??"";
+        sourceSymbols=fixedSymbols.filter(token=>new RegExp("(^|[^A-Za-z0-9_$])"+token+"([^A-Za-z0-9_$]|$)").test(line));
+      }
+    }catch{}
+  }
+  return {kind,category,sourceLine,...(symbol&&fixedSymbols.includes(symbol)?{symbol}:{}),...(sourceSymbols.length?{sourceSymbols}:{})};
 }
 export function summarizeUnit(stage,exit,log,product,sha) {
   const c=stage.cohort, json=readPrivate(stage.privateReport), receipt=readPrivate(stage.receiptFile), files=json.testResults??[];
@@ -75,7 +88,7 @@ export function summarizeUnit(stage,exit,log,product,sha) {
   const states=["passed","failed","pending","skipped","todo","disabled"];
   const cases=(Array.isArray(results)?results:[]).map((v)=>({
     id:hash(v.fullName??v.title??""), status:states.includes(v.status)?v.status:"unknown",
-    ...(v.status==="failed"?{failure:failure(v.failureMessages,c.file)}:{}),
+    ...(v.status==="failed"?{failure:failure(v.failureMessages,c.file,product)}:{}),
   }));
   const unhandled=receipt.protocol===1&&receipt.version==="3.2.7"&&receipt.stage===stage.name&&receipt.sha===sha&&
     receipt.file===c.file&&receipt.finished?.fileCount===1&&receipt.finished.fileVerified===true&&receipt.ended?.moduleCount===1&&
@@ -135,7 +148,7 @@ export function summarizeBrowser(stage,exit,product){
   const t=s.tests?.length===1?s.tests[0]:null,result=t?.results?.length===1?t.results[0]:null;
   const state=["passed","failed","timedOut","skipped","interrupted"].includes(result?.status)?result.status:null;
   if(!t||!result||t.projectName!==""||t.projectId!==""||t.expectedStatus!=="passed"||t.status!=="expected"||state!=="passed"||result.retry!==0||result.error||!Array.isArray(result.errors)||result.errors.length||s.ok!==true)qualified=false;
-  const row={title:w.titles.includes(s.title)?s.title:null,tests:t?1:0,attempts:t?.results?.length??0,state,...(result?.errors?.length?{failure:failure(result.errors,w.file)}:{})};
+  const row={title:w.titles.includes(s.title)?s.title:null,tests:t?1:0,attempts:t?.results?.length??0,state,...(result?.errors?.length?{failure:failure(result.errors,"tests/e2e/"+w.file,product)}:{})};
   if(w.key==="reminders-narrow"){
    const names=["B12-empty-right-narrow","B12-form-narrow","B12-long-list-bottom"];
    const shots=names.map(n=>{const found=(result?.attachments??[]).filter(a=>a.name===n&&a.contentType==="image/png");return {name:n,receipt:found.length===1?checkPng(product,found[0]):null};});
@@ -145,4 +158,123 @@ export function summarizeBrowser(stage,exit,product){
   return row;
  });
  return {verdict:qualified?"passed":"incomplete",reason:qualified?null:"original ordinary browser entry or zero-skip inventory not fully verified",file:w.file,line:w.line,host:w.host,exactInventory:exact,expectedCount,observed:specs.length,cases};
+}
+
+// Output is source identity and controlled categories only. No command text, message, fixture, log or absolute path.
+const qualityKinds = new Set(["typecheck","lint","format","product-build","web-build"]);
+const fixedErrorTypes = ["ERR_MODULE_NOT_FOUND","ERR_PACKAGE_PATH_NOT_EXPORTED","MODULE_NOT_FOUND","ERR_UNKNOWN_FILE_EXTENSION","ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL","ELIFECYCLE","TS6059"];
+const fixedSymbols = ["open","close","dialog","expect","activeElement","querySelector","querySelectorAll","readFileSync","setDisplayRules","displayPreferences","rejects","toThrow","VERSION_CONFLICT","consume","canRead","length","value","undefined","null"];
+export function qualityDiagnostics(stage, log, product, trackedFiles) {
+  if (!qualityKinds.has(stage)) throw Error("unknown quality diagnostic stage");
+  const tracked = new Set(trackedFiles);
+  const byName=new Map();
+  for(const f of tracked){const name=path.posix.basename(f);const rows=byName.get(name)??[];rows.push(f);byName.set(name,rows);}
+  const size = fs.statSync(log).size;
+  const cap = 12 * 1024 * 1024;
+  let bytes;
+  if (size <= cap) bytes=fs.readFileSync(log);
+  else {
+    const fd=fs.openSync(log,"r");
+    try {
+      const first=Buffer.alloc(cap/2),last=Buffer.alloc(cap/2);
+      fs.readSync(fd,first,0,first.length,0);fs.readSync(fd,last,0,last.length,size-last.length);
+      bytes=Buffer.concat([first,Buffer.from("\n"),last]);
+    } finally { fs.closeSync(fd); }
+  }
+  const lines=stripVTControlCharacters(bytes.toString("utf8")).split(/\r?\n/);
+  const packageNames=new Set();
+  const packages=[];
+  for(const p of tracked){
+    if(p!=="package.json"&&!p.endsWith("/package.json"))continue;
+    try {
+      const data=JSON.parse(fs.readFileSync(path.join(product,p),"utf8"));
+      const name=data.name;
+      if(typeof name==="string"&&/^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(name)){
+        packageNames.add(name);packages.push({base:p==="package.json"?"":path.posix.dirname(p),name});
+      }
+      for(const key of ["dependencies","devDependencies","peerDependencies","optionalDependencies"]){
+        for(const n of Object.keys(data[key]??{}))if(/^(@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(n))packageNames.add(n);
+      }
+    }catch{}
+  }
+  const result=[],seen=new Set();
+  const max=100;
+  function add(row) {
+    if(!row.file && !row.code && !row.package && !row.requestedRepoPath && !row.kind)return;
+    const clean=Object.fromEntries(Object.entries(row).filter(([,v])=>v!==null&&v!==undefined&&v!==""));
+    const key=JSON.stringify(clean);
+    if(seen.has(key)||result.length>=max)return;
+    seen.add(key);result.push(clean);
+  }
+  function trackedPath(raw,workspace) {
+    if(typeof raw!=="string"||raw.length>600)return null;
+    let value=raw.replaceAll("\\","/");
+    if(value.startsWith(product.replaceAll("\\","/")+"/"))value=value.slice(product.length+1);
+    else if(value.startsWith("/")||/^[A-Za-z]:/.test(value))return null;
+    value=path.posix.normalize(value);
+    if(!/^[A-Za-z0-9_@./-]+$/.test(value)||value.startsWith("../")||value.includes("/../"))return null;
+    if(tracked.has(value))return value;
+    if(workspace) {
+      const candidate=path.posix.normalize(workspace+"/"+value);
+      if(tracked.has(candidate))return candidate;
+    }
+    const suffix=(byName.get(path.posix.basename(value))??[]).filter(p=>p.endsWith("/"+value));
+    return suffix.length===1?suffix[0]:null;
+  }
+  function owner(file){
+    if(!file)return null;
+    return packages.filter(p=>!p.base||file.startsWith(p.base+"/")).sort((a,b)=>b.base.length-a.base.length)[0]?.name??null;
+  }
+  function requestModule(spec,file){
+    if(typeof spec!=="string"||spec.length>240||!/^[A-Za-z0-9_@./-]+$/.test(spec))return {};
+    if(spec.startsWith("./")||spec.startsWith("../")){
+      if(!file)return {};
+      const resolved=path.posix.normalize(path.posix.dirname(file)+"/"+spec);
+      if(resolved.startsWith("../")||resolved.startsWith("/")||resolved.includes("/../"))return {};
+      // A missing target is reportable only when the exact legal relative import is in the pinned tracked importer.
+      try {
+        const importer=fs.readFileSync(path.join(product,file),"utf8");
+        if(!importer.includes(JSON.stringify(spec))&&!importer.includes("'"+spec+"'"))return {};
+        return {requestedRepoPath:resolved,package:owner(file)};
+      }catch{return {};}
+    }
+    const parts=spec.split("/");
+    const name=spec.startsWith("@")?parts.slice(0,2).join("/"):parts[0];
+    return packageNames.has(name)?{package:name}:{};
+  }
+  const lineNumber=(n)=>{const v=Number(n);return Number.isSafeInteger(v)&&v>0&&v<=1000000?v:null;};
+  const pathPattern=/(?:[A-Za-z]:)?\/?(?:[A-Za-z0-9_@.-]+\/)*[A-Za-z0-9_@.-]+\.(?:[cm]?[jt]sx?|css|json|md|mjs|cjs|yaml|yml)(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))?/g;
+  let previous=null, styleFile=null;
+  for(let i=0;i<lines.length;i++){
+    const text=lines[i];
+    const work=/^((?:apps|packages|plugins)\/[a-zA-Z0-9_.-]+)\s+(?:typecheck|build|lint):/.exec(text)?.[1]??null;
+    const ts=/\bTS[0-9]{4,5}\b/.exec(text)?.[0]??null;
+    const lint= /\b(eslint|typescript-eslint|oxc|react|jsx-a11y|import|unicorn|jsdoc|vitest|nextjs)\(([a-z0-9-]{1,60})\)/.exec(text);
+    const explicit=fixedErrorTypes.find(code=>text.includes(code))??null;
+    const unresolved=/Could not resolve\s+["']([^"']+)["']\s+from\s+["']([^"']+)["']|Failed to resolve import\s+["']([^"']+)["']\s+from\s+["']([^"']+)["']|Cannot find (?:module|package)\s+["']([^"']+)["']/i.exec(text);
+    const kind=ts?"typescript-error":lint?"lint-rule":unresolved?"module-resolution":explicit?"tool-error-code":/\b(?:SyntaxError|RollupError|TransformError|ParseError)\b/.test(text)?"syntax-or-transform":/\b(?:error|failed)\b|[×✖]/i.test(text)?"tool-error":null;
+    const code=ts??(lint?lint[1]+"("+lint[2]+")":explicit);
+    if(kind)previous={kind,code,index:i,workspace:work};
+    const current=(kind?{kind,code,index:i,workspace:work}:previous&&i-previous.index<=8?previous:null);
+    const matches=[...text.matchAll(pathPattern)];
+    const paths=matches.map(m=>{const loc=/(?:\:\d+(?:\:\d+)?|\(\d+,\d+\))$/.exec(m[0]);const file=trackedPath(loc?m[0].slice(0,loc.index):m[0],work??current?.workspace);return {file,line:lineNumber(m[1]??m[3]),column:lineNumber(m[2]??m[4])};}).filter(row=>row.file);
+    if(stage==="lint"){
+      const bare=text.trim();
+      if(paths.length===1&&(bare===paths[0].file||trackedPath(bare,work)===paths[0].file))styleFile=paths[0].file;
+      const style=/^\s*(\d+):(\d+)\s+[✖×]\s+.*?\s+([a-z][a-z0-9/]*(?:-[a-z0-9]+)+)\s*$/.exec(text);
+      if(style&&styleFile)add({kind:"stylelint",code:style[3],file:styleFile,line:lineNumber(style[1]),column:lineNumber(style[2]),package:owner(styleFile)});
+    }
+    if(unresolved){
+      const spec=unresolved[1]??unresolved[3]??unresolved[5],from=unresolved[2]??unresolved[4];
+      const file=trackedPath(from,work)??paths[0]?.file??null;
+      add({kind:"module-resolution",code,file,...requestModule(spec,file),line:paths.find(p=>p.file===file)?.line??null});
+    }
+    for(const row of paths){
+      if(stage==="format")add({kind:"formatting",file:row.file});
+      else if(current)add({kind:current.kind,code:current.code,...row,package:owner(row.file)});
+    }
+    if(code&&!paths.length)add({kind:kind??"tool-error-code",code});
+  }
+  if(!result.length)add({kind:"tool-exited-with-no-safe-source-location"});
+  return {logBytes:size,scanTruncated:size>cap,limitedRows:result.length===max,diagnostics:result};
 }

@@ -5,10 +5,10 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { bound, cohorts, nodeCohorts, witnesses, summarizeUnit, summarizeNode, summarizeBrowser } from "./workbench-scoped-ordinary-report.mjs";
+import { bound, cohorts, nodeCohorts, witnesses, summarizeUnit, summarizeNode, summarizeBrowser, qualityDiagnostics } from "./workbench-scoped-ordinary-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-joint-ordinary-20261225";
+const ref = "refs/heads/qa/workbench-delivery-joint-ordinary-triage-20261225";
 const b=bound.productSource,tree=bound.productTree,sourceTips=bound.sourceTips,productParents=bound.productParents;
 const escapeTitle=(s)=>[...s].map(c=>" .*+?^${}()|[]".slice(1).includes(c)||c===String.fromCharCode(92)?String.fromCharCode(92)+c:c).join("");
 const selectedPattern=c=>"--testNamePattern=(?:^|[ >])(?:"+c.titles.map(escapeTitle).join("|")+")$";
@@ -104,7 +104,7 @@ function validate() {
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-joint-ordinary-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-joint-ordinary-triage-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
@@ -201,7 +201,6 @@ function stages() {
   add("lint",b,b,["pnpm","lint"],15*60,["frozen-install"]);
   add("typecheck",b,b,["pnpm","typecheck"],30*60,["frozen-install"]);
   add("format",b,b,["pnpm","format:check"],10*60,["frozen-install"]);
-  add("chromium",b,b,["pnpm","exec","playwright","install","chromium"],25*60,["frozen-install"]);
   add("vitest-version",b,b,["pnpm","exec","vitest","--version"],60,["frozen-install"]);
   for(const c of cohorts){const name="unit-"+c.key;
     add(name,b,b,["pnpm","exec","vitest","run",c.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",
@@ -210,7 +209,6 @@ function stages() {
   for(const c of nodeCohorts)add("node-"+c.key,b,b,["node","--test","--test-concurrency=1","--test-reporter=tap",c.file],300,["frozen-install"],{node:c});
   add("product-build",b,b,["pnpm","build"],45*60,["frozen-install"]);
   add("web-build",b,b,["pnpm","--filter","@huhu/web","run","build"],25*60,["frozen-install"]);
-  for(const w of witnesses)browser(w);
   return items;
 }
 function configureStore(log) {
@@ -367,7 +365,13 @@ async function runStage(stage) {
       writePublic(stage.name+"-cases.json",record.tests);
     } else {
       if (exit.code !== 0) {
-        if(["product-build","web-build","chromium","lint","typecheck","format"].includes(stage.name)){ record.status="failed";record.reason="original bounded "+stage.name+" exited nonzero";return; }
+        if(["product-build","web-build","lint","typecheck","format"].includes(stage.name)){
+          record.status="failed";record.reason="original bounded "+stage.name+" exited nonzero";
+          try {record.quality=qualityDiagnostics(stage.name,log,product,git(product,"ls-files","-z").split("\u0000").filter(Boolean));}
+          catch {record.quality={diagnostics:[{kind:"private-diagnostics-unavailable"}]};}
+          writePublic(stage.name+"-diagnostics.json",record.quality);
+          return;
+        }
         throw fail("owned setup or git command failed");
       }
       if(stage.name==="product-build"){const f=path.join(product,"apps/desktop/out/build-info.json"); const info=JSON.parse(fs.readFileSync(f,"utf8")); if(info.commit!==stage.after || info.version!==bound.version)throw fail("build-info does not identify the pinned product");record.productBuild=true;record.desktopBuildInfo={commit:info.commit,version:info.version};}
@@ -430,7 +434,7 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every((stage) => stage.status==="passed");
-    report.status = complete ? "joint exact selected ordinary scopes, full quality and both builds passed; not A24 or whole-ticket acceptance" : "incomplete";
+    report.status = complete ? "triage rechecks passed on the original exact SHA; #483 historical result remains red; not whole-ticket acceptance" : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!complete) process.exitCode = 1;
   }

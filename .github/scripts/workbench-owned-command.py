@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-joint-ordinary-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-joint-ordinary-triage-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -157,7 +157,7 @@ def main():
         finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "huhu-joint-ordinary-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    run_name = "huhu-joint-ordinary-triage-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
     exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
     if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
         finish("setup-failed",125,True)
@@ -190,7 +190,6 @@ def main():
         ("vitest-version",["pnpm","exec","vitest","--version"]),
         ("lint",["pnpm","lint"]),("typecheck",["pnpm","typecheck"]),("format",["pnpm","format:check"]),
         ("product-build",["pnpm","build"]),("web-build",["pnpm","--filter","@huhu/web","run","build"]),
-        ("chromium",["pnpm","exec","playwright","install","chromium"]),
     ]
     safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
     safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node))
