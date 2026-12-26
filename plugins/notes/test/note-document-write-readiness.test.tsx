@@ -1,24 +1,52 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { RichEditorPort } from "@huhu/editor/rich";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NoteDocument, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
+import { TextFileView } from "../src/ui/viewers/TextFileView.js";
 import { documentSessions, DocumentSessionConnection } from "../src/ui/documents/useDocumentSession.js";
 import type { NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurface.js";
 
 // Real document, session, timer and write queue. Only the editor surface and
 // the workbench observations are supplied by the test.
+let bridge: { pending: string | null } | undefined;
 vi.mock("../src/ui/documents/NoteEditorSurface.js", () => ({
   preloadSourceMode: async () => {},
-  default: ({ readOnly, value, onChange, mode }: NoteEditorSurfaceProps) => (
-    <textarea
-      aria-label="正文"
-      data-mode={mode}
-      value={value}
-      readOnly={readOnly}
-      onChange={(e) => onChange(e.currentTarget.value, () => false)}
-    />
-  ),
+  default: function Surface({ readOnly, value, onChange, mode, onPort }: NoteEditorSurfaceProps) {
+    // RichMarkdownEditor renders the new callback before swapping the port in a passive effect.
+    const latest = useRef(onChange);
+    latest.current = onChange;
+    useEffect(() => {
+      if (!bridge) return;
+      onPort({
+        readOnly,
+        canUndo: () => false,
+        canRedo: () => false,
+        isComposing: () => false,
+        onCompositionSettled: () => () => {},
+        flush: async () => {
+          if (bridge?.pending) {
+            const text = bridge.pending;
+            bridge.pending = null;
+            latest.current(text, () => false);
+          }
+        },
+      } as RichEditorPort);
+      return () => onPort(null);
+    }, [readOnly, onPort]);
+    return (
+      <textarea
+        aria-label="正文"
+        data-mode={mode}
+        value={value}
+        readOnly={readOnly}
+        onChange={(e) => onChange(e.currentTarget.value, () => false)}
+      />
+    );
+  },
 }));
+vi.mock("../src/ui/viewers/FileChrome.js", () => ({ FileToolbar: ({ children }: { children: ReactNode }) => children }));
 vi.mock("../src/ui/SourceMemories.js", () => ({ useSourceMemories: () => ({}) }));
 
 const vaultId = "synthetic-vault";
@@ -59,6 +87,7 @@ vi.mock("@huhu/workbench", async (original) => ({
   useCapability: (name: string, input: unknown) => {
     if (name === "settings.get") return success({ editor: { autosave } });
     if (name === "notes.list") return success([]);
+    if (name === "notes.textEncoding") return success({ state: "ok", encodings: [], version: "v1" });
     return { ...(cache.get(key(name, input)) ?? pending), refetch: retry };
   },
   useDiscoveredCapabilities: () => ({
@@ -94,6 +123,7 @@ beforeEach(() => {
   cache.clear();
   engine = { ...engine, connectionGeneration: 1 };
   autosave = false;
+  bridge = undefined;
   draft = null;
   retry.mockReset();
   cache.set(vaultKey, success(metadata));
@@ -277,6 +307,62 @@ test("首次待定时可切到只读源码，保存状态通知中撤权不提�
   } finally {
     await release();
   }
+});
+
+test("撤权时同步收下富编辑桥内的末字，只保留撤权前原稿，关闭不写正文", async () => {
+  bridge = { pending: null };
+  const update = await renderDocument();
+  bridge.pending = "原文末字";
+  expect(session().currentText()).toBe("原文");
+  cache.set(grantsKey(1), success([]));
+  update();
+  expect(editor().readOnly).toBe(true);
+  expect(session().currentText()).toBe("原文末字");
+  fireEvent.change(editor(), { target: { value: "只读后新输入" } });
+  expect(session().currentText()).toBe("原文末字");
+  cleanup();
+  await waitFor(() => expect(documentSessions.get(vaultId, props.path)).toBeUndefined());
+  expect(writes()).toEqual([]);
+  expect(call.mock.calls.filter(([name]) => name === "notes.draft.save")).toEqual([
+    ["notes.draft.save", expect.objectContaining({ text: "原文末字", baseVersion: "v1" }), expect.anything()],
+  ]);
+});
+
+test.each(["mdx", "markdown"])("%s 文本视图撤权时变只读，重试后按原版本恢复保存", async (ext) => {
+  props.path += "." + ext;
+  autosave = ext === "markdown";
+  const show = () => <TextFileView path={props.path} language="text" />;
+  const view = render(show());
+  const editable = () => view.container.querySelector(".cm-content")?.getAttribute("contenteditable");
+  await waitFor(() => expect(editable()).toBe("true"));
+  const original = session();
+  vi.useFakeTimers();
+  act(() => original.setText("未保存正文", "plain"));
+  cache.set(grantsKey(1), failure(granted));
+  view.rerender(show());
+  expect(editable()).toBe("false");
+  expect(screen.getByText(/无法确认编辑权限/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(retry).toHaveBeenCalledOnce();
+  cache.set(grantsKey(1), success([]));
+  view.rerender(show());
+  expect(screen.getByText(/没有保存笔记的权限/)).toBeTruthy();
+  if (!autosave) expect((screen.getByTestId("note-save") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(screen.getByTestId("file-text-view"), { key: "s", ctrlKey: true });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(writes()).toEqual([]);
+  expect(session().currentText()).toBe("未保存正文");
+  cache.set(grantsKey(1), success(granted));
+  view.rerender(show());
+  expect(session()).toBe(original);
+  expect(editable()).toBe("true");
+  await act(async () => {
+    if (!autosave) fireEvent.click(screen.getByTestId("note-save"));
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(writes()).toEqual([expect.objectContaining({ text: "未保存正文", expectedVersion: "v1" })]);
 });
 
 test("当前查询暂不可用时，关闭仍保留草稿，不冒充保存成功或确定撤权", async () => {
