@@ -414,8 +414,6 @@ function resourcePaths() {
     if (process.platform === "linux") actual.push(["native-ipc-temp", "/tmp"]);
   }
   if (e.HUHU_QA_SCRATCH_DIR) actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
-  if (e.electron_config_cache) actual.push(["probe-owned-electron-cache", e.electron_config_cache]);
-  if (e.HUHU_QA_ELECTRON_HOME) actual.push(["probe-owned-electron-home", e.HUHU_QA_ELECTRON_HOME]);
   if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
   if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
   if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
