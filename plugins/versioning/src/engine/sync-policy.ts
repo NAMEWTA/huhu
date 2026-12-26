@@ -1,4 +1,5 @@
 import path from "node:path";
+import { sshCredentialPaths } from "@huhu/kernel";
 import { CREATION_STAGE_PREFIX, isVaultLocalPath } from "@huhu/vault";
 import { isSafePath } from "./safe-git.js";
 
@@ -11,9 +12,7 @@ const HUHU_INCLUDE = [
   "home/",
   "homecli/spaces/",
   "tasks/folder-tree.json",
-  "ssh/hosts/index.json",
-  "ssh/credentials/key.json",
-  "ssh/credentials/unlock.json",
+  ...sshCredentialPaths.map((file) => file.slice(".huhu/".length)),
   "tasks/items/",
   "automations/task-runs/",
   "knowledge/wiki/",

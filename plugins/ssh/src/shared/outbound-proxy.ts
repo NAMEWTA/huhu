@@ -1,12 +1,9 @@
+import { sshCredentialPolicy } from "@huhu/contracts";
 import { z } from "zod";
 
 const ProxyId = z.uuidv4();
-export const OutboundProxyPolicy = z.discriminatedUnion("mode", [
-  z.strictObject({ mode: z.literal("inherit") }),
-  z.strictObject({ mode: z.literal("direct") }),
-  z.strictObject({ mode: z.literal("profile"), profileId: ProxyId }),
-]);
-export type OutboundProxyPolicy = z.infer<typeof OutboundProxyPolicy>;
+export const OutboundProxyPolicy = sshCredentialPolicy.OutboundProxyPolicy;
+export type OutboundProxyPolicy = sshCredentialPolicy.OutboundProxyPolicy;
 
 export const ProxyDefinition = z.strictObject({
   name: z.string().trim().min(1).max(120),

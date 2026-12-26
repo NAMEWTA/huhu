@@ -121,7 +121,13 @@ export class VaultSync {
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
     this.transport = new SyncTransport(root, this.git, this.credentials, this.knowledgeSync);
     this.safeGit = new SafeGit(this.git, snapshots);
-    this.content = new SyncContent(root, this.git, this.safeGit, () => this.knowledgeSync?.());
+    this.content = new SyncContent(
+      root,
+      this.git,
+      this.safeGit,
+      () => this.knowledgeSync?.(),
+      () => this.readConfig().config.exclude,
+    );
     this.configStore = new SyncConfigStore(root, planConfig);
     this.pushHeadOwner = new SyncPushHead({
       root,
@@ -658,7 +664,7 @@ export class VaultSync {
       const commit = (await this.git.run(["commit-tree", tree, ...parent, "-m", message], { env })).stdout.trim();
       // 带旧值校验：同步期间用户自己做了提交时不会被覆盖
       policy?.assertCurrent();
-      if (!credentials.rule) assertCredentialSnapshot(this.root, credentials.snapshot);
+      assertCredentialSnapshot(this.root, credentials.captured);
       await this.git.run(["update-ref", "-m", "huhu sync", "HEAD", commit, oldHead ?? "0".repeat(commit.length)]);
       // 用户自己的 index 与新的 HEAD 对齐：只重置用户没有手动暂存过的路径，用户暂存的内容保留
       const safePaths = safeChanged ? [...previousSafe.keys(), ...selectedSafe.keys()] : [];

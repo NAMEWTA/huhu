@@ -22,6 +22,7 @@ export * from "./capabilities/health.js";
 export * from "./gateway-tokens.js";
 export * from "./mcp.js";
 export * from "./event-log.js";
+export { sshCredentialStorage, sshCredentialPaths, validateSshCredentialGroup } from "./credentials/ssh.js";
 export { definitionFile as credentialDefinitionFile } from "./credentials/definitions.js";
 export {
   credentialSnapshot,

@@ -1,23 +1,10 @@
 import { CapabilityIntentKeySchema } from "@huhu/contracts";
+import { sshCredentialStorage } from "@huhu/kernel";
 import { z } from "zod";
 import { AuthKind, Purpose } from "../shared/host-auth.js";
 import { SshKeyId } from "../shared/key-library.js";
-import { OutboundProxyPolicy } from "../shared/outbound-proxy.js";
 
-export const SshHostProfile = z.object({
-  name: z.string(),
-  host: z.string(),
-  port: z.int().min(1).max(65535).default(22),
-  user: z.string(),
-  jumpHostIds: z.array(z.string()).max(1).default([]),
-  routeDisabled: z.literal(true).optional(),
-  viaShell: z.literal(true).optional(),
-  outboundProxy: OutboundProxyPolicy.optional(),
-  tags: z.array(z.string()).default([]),
-  connectTimeoutSec: z.number().min(1).max(300).optional(),
-  keepaliveIntervalSec: z.int().min(0).max(3600).optional(),
-  keepaliveCountMax: z.int().min(0).max(1000).optional(),
-});
+export const { SshHostProfile, OwnedHostId, HostDefinition } = sshCredentialStorage;
 export type SshHostProfile = z.infer<typeof SshHostProfile>;
 
 const CredentialPatch = z.discriminatedUnion("action", [
@@ -31,7 +18,6 @@ const CredentialPatch = z.discriminatedUnion("action", [
   z.strictObject({ purpose: Purpose, action: z.literal("clear") }),
 ]);
 
-export const OwnedHostId = z.string().regex(/^host-owned-[a-f0-9]{32}$/);
 export const SshRouteRevision = z.string().regex(/^[0-9a-f]{64}$/);
 export const HostMutationBinding = z.strictObject({
   routeRevision: SshRouteRevision,
@@ -47,13 +33,6 @@ const CredentialState = z.enum([
 ]);
 const AuthState = z.record(z.string(), CredentialState);
 
-export const HostDefinition = z.strictObject({
-  ...SshHostProfile.shape,
-  format: z.literal(1),
-  configId: z.uuidv4(),
-  authKind: AuthKind,
-  keyId: SshKeyId.optional(),
-});
 export type HostDefinition = z.infer<typeof HostDefinition>;
 export const ConfigureHost = z.strictObject({
   ...SshHostProfile.shape,
