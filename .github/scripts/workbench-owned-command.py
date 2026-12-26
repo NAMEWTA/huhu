@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-w12-platform-probes", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a01-legacy-web-editor-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -54,6 +54,8 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
+    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
+        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -138,7 +140,24 @@ def main():
             time.sleep(.10)
         return False
 
-    child = subprocess.Popen(["pnpm", *sys.argv[1:]], stdin=subprocess.DEVNULL)
+    # The QA controller supplies fixed token arrays, never a shell. Permit only
+    # the single owned product worktree and the pinned detached revisions.
+    argv = sys.argv[1:]
+    product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    store="--store-dir="+os.environ["npm_config_store_dir"]
+    root=Path(os.environ["HUHU_QA_SCRATCH_DIR"]); e1=root/"e13-assets-d7"; e2=root/"e2"
+    for d in (e1,e2):
+        if not d.is_dir() or d.resolve(strict=True)!=d: finish("setup-failed",125,True)
+    allowed=[["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","build"],["pnpm","exec","playwright","install","chromium"],
+        ["node","--test","--test-reporter=tap","--test-concurrency=1",str(e1/"renderer-build.test.mjs")],["node","--test","--test-reporter=tap","--test-concurrency=1",str(e2/"web-build-fingerprint.test.mjs")],
+        ["node",str(e1/"run.mjs"),"--root",product,"--mode","diagnostic","--suite","assets","--host","web","--case","notes","--runs","1","--power","unknown","--load","unknown","--hz","unknown","--tier","L1"],
+        ["node",str(e2/"run.mjs"),"--root",product,"--phase","editor","--label","a01editor","--power","unknown","--idle","shared","--timeout-sec","1800","--resource-budget","10,3,40,10"]]
+    safe=(Path.cwd()==Path(product) and argv in allowed) or (argv==["git","worktree","add","--detach",product,"81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"] and Path.cwd()==Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+    if not safe:
+        finish("setup-failed", 125, True)
+    child_env=os.environ.copy()
+    if argv==["pnpm","build"]: child_env.pop("GITHUB_SHA",None)  # build-info resolves actual detached product HEAD
+    child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,env=child_env)
     reason = None
     try:
         while child.poll() is None:

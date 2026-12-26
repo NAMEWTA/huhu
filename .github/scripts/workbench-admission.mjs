@@ -186,7 +186,8 @@ function linuxMemory(platformProbe = false) {
           if (!present.some(Boolean)) {
             if (depth === groups.length - 1) {
               // Root cgroup has no memory.high/max; descendants can still have limits.
-              samples.push({ version: 2, depth, status: "visible-root-no-limit-files" });
+              samples.push({ version: 2, depth, status: "visible-root-no-limit-files",
+                absent: [...names, ...(!exists(currentFile) ? ["memory.current"] : [])] });
               continue;
             }
             const parentControl = read(path.join(groups[depth + 1], "cgroup.subtree_control")).split(/\s+/u);
@@ -357,9 +358,12 @@ function resourcePaths() {
   const add = (role, ...parts) => actual.push([role, path.join(...parts)]);
   for (const directory of [
     "node_modules",
+    "apps/cli/dist",
     "apps/desktop/out",
+    "apps/desktop/dist",
     "apps/desktop/release",
     "apps/web/dist",
+    "apps/web/out",
     "apps/server/out",
     "apps/server/dist",
     "test-results",
@@ -404,6 +408,16 @@ function resourcePaths() {
       );
   }
   if (e.PNPM_HOME) add("pnpm-home-store", e.PNPM_HOME, "store");
+  if (e.HUHU_QA_PRODUCT_DIR) {
+    actual.push(["probe-product-worktree", e.HUHU_QA_PRODUCT_DIR]);
+    add("probe-product-dependencies", e.HUHU_QA_PRODUCT_DIR, "node_modules");
+    for (const directory of ["apps/cli/dist","apps/desktop/out","apps/web/dist","test-results"]) add("probe-product:"+directory,e.HUHU_QA_PRODUCT_DIR,directory);
+    if(process.platform==="linux")actual.push(["native-ipc-temp","/tmp"]);
+  }
+  if (e.HUHU_QA_SCRATCH_DIR) {
+    actual.push(["probe-private-fixtures", e.HUHU_QA_SCRATCH_DIR]);
+    for (const sub of ["e13-assets-d7","e13-assets-d7/scratch","e13-assets-d7/results","e2"]) add("probe-calibration:"+sub,e.HUHU_QA_SCRATCH_DIR,sub);
+  }
   if (e.HUHU_QA_PNPM_STORE_PATH) actual.push(["pnpm-actual-store", e.HUHU_QA_PNPM_STORE_PATH]);
   if (e.HUHU_QA_REPORT_DIR) actual.push(["probe-report-root", e.HUHU_QA_REPORT_DIR]);
   if (e.HUHU_QA_PUBLIC_DIR) actual.push(["probe-public-artifact", e.HUHU_QA_PUBLIC_DIR]);
@@ -549,6 +563,7 @@ export function samplePlatformResources(preflight) {
   let native = null;
   let available;
   let oomCounters;
+  let linuxHierarchy;
   if (win) {
     native = windows(
       "$o=Get-CimInstance Win32_OperatingSystem;" +
@@ -580,6 +595,7 @@ export function samplePlatformResources(preflight) {
       throw admissionError("runtime Linux memory hierarchy unverified");
     available = current.available;
     oomCounters = current.oomCounters;
+    linuxHierarchy = current.detail;
   }
   const checked = [];
   for (const [role, input] of resourcePaths()) {
@@ -625,6 +641,7 @@ export function samplePlatformResources(preflight) {
   return {
     availableGiB: gib(available),
     oomCounters,
+    ...(linuxHierarchy && { linuxHierarchy }),
     volumes: checked,
     diskQualified: checked.every((x) => x.qualified),
   };
