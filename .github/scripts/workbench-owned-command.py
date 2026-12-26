@@ -10,7 +10,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-original-default-2k-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a01-e1-original-clock-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -34,10 +34,7 @@ def main():
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        try:
-            os.link(temporary, receipt, follow_symlinks=False)
-        finally:
-            temporary.unlink()
+        os.replace(temporary, receipt)
         raise SystemExit(code)
     stopping = False
 
@@ -147,27 +144,23 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver not in (scratch / 'e2', scratch / 'e2diagnostic') or driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
-        finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    label = "wbase" if driver.name == "e2" else "wdiag"
-    e2_command = ["node", str(entry), "--root", product, "--phase", "watch", "--label", label, "--power","unknown","--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"]
-    safe = (
-        (argv == ["git", "worktree", "add", "--detach", product, "f7d9fd95a88d07b29976e79dd7fbd06c1000259e"]
-         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
-        or (Path.cwd() == Path(product) and (
-            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv == e2_command
-        ))
-    )
+    store="--store-dir="+os.environ["npm_config_store_dir"]
+    root=Path(os.environ["HUHU_QA_SCRATCH_DIR"]); old=root/"e1-old"; new=root/"e1-calibrated"
+    for folder in (old,new):
+        if not folder.is_dir() or folder.resolve(strict=True)!=folder: finish("setup-failed",125,True)
+    allowed=[["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","build"],["pnpm","exec","playwright","install","chromium"]]
+    bound={"instrument-renderer":["node","--test","--test-reporter=tap","--test-concurrency=1",str(new/"renderer-build.test.mjs")],"instrument-worker":["node","--test","--test-reporter=tap","--test-concurrency=1",str(new/"worker-response.test.mjs")]}
+    for name,folder in (("prior-instrument-web-notes",old),("calibrated-instrument-web-notes",new)):
+        bound[name]=["node",str(folder/"run.mjs"),"--root",product,"--mode","diagnostic","--suite","assets","--host","web","--case","notes","--runs","1","--power","unknown","--load","unknown","--hz","unknown","--tier","L1"]
+    report_root=Path(os.environ["HUHU_QA_REPORT_DIR"])
+    for name,argv_allowed in bound.items():
+        if receipt==report_root/(name+"-supervisor.json"):allowed.append(argv_allowed)
+    safe=(Path.cwd()==Path(product) and argv in allowed) or (argv==["git","worktree","add","--detach",product,"81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"] and Path.cwd()==Path(os.environ["GITHUB_WORKSPACE"]).resolve())
     if not safe:
         finish("setup-failed", 125, True)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    child_env=os.environ.copy()
+    if argv==["pnpm","build"]: child_env.pop("GITHUB_SHA",None)  # build-info resolves actual detached product HEAD
+    child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,env=child_env)
     reason = None
     try:
         while child.poll() is None:
