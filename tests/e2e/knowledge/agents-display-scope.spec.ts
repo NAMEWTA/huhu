@@ -70,18 +70,19 @@ async function observeAccess(page: Page) {
 
 test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变", async () => {
   test.setTimeout(120_000);
-  const { page, vault, close } = await openOwnedApp(
-    {},
-    withPluginChoices({ notes: true, mcp: true }, (root) => {
-      mkdirSync(join(root, "Restricted"));
-      for (const file of [allowed, restricted]) writeFileSync(join(root, file), query + "\n");
-    }),
-  );
+  const { page, vault, close } = await test.step("启动独立资料库并写入公私两组索引样本", () =>
+    openOwnedApp(
+      {},
+      withPluginChoices({ notes: true, mcp: true }, (root) => {
+        mkdirSync(join(root, "Restricted"));
+        for (const file of [allowed, restricted]) writeFileSync(join(root, file), query + "\n");
+      }),
+    ));
   try {
-    await engineReady(page);
+    await test.step("等待引擎就绪", () => engineReady(page));
     await call(page, "settings.update", { patch: { editor: { autosave: false } } });
-    const observe = await observeAccess(page);
-    const before = await observe();
+    const observe = await test.step("设置限制并建立同一 MCP 会话", () => observeAccess(page));
+    const before = await test.step("记录初始检索、索引和工具集合", observe);
     const managed = ".agents/skills/huhu-guide/SKILL.md";
     const original = readFileSync(join(vault, managed));
     const personal = ".agents/skills/自建/SKILL.md";
@@ -89,35 +90,41 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
     const draft = saved + " 待保存的修订";
     const read = () => readFileSync(join(vault, personal), "utf8");
     const notes = page.getByRole("button", { name: "知识库", exact: true }).first();
-    await notes.click();
-    await treeSettled(page);
+    await test.step("打开知识库并等待目录稳定", async () => {
+      await notes.click();
+      await treeSettled(page);
+    });
     const tree = page.getByTestId("notes-resource-tree");
     const row = (path: string) => tree.locator(`[data-item-path="${path}"]`);
-    await row(".agents/").click();
-    await row(".agents/skills/").click();
     const viewer = page.getByTestId("agents-text-view");
-    await tree.getByTestId("agents-create-skill").click();
-    const dialog = page.getByRole("dialog", { name: "新建个人技能" });
-    await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
-    await dialog.getByRole("button", { name: "创建", exact: true }).click();
     const editor = viewer.locator(".cm-content[contenteditable=true]");
-    await editor.click();
-    await page.keyboard.insertText(saved);
-    await editor.press("ControlOrMeta+s");
-    await expect.poll(read).toBe(saved);
-    await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
-    await row(".agents/skills/huhu-guide/").click();
-    await row(managed).click();
-    await expect(viewer.getByRole("status")).toHaveText("随包维护 · 只读");
-    await expect(viewer.getByTestId("note-save")).toHaveCount(0);
-    await expect(viewer.locator(".cm-content")).toHaveCount(0);
-    const created = row(".agents/skills/自建/");
-    await expect(created).toHaveAttribute("aria-expanded", /^(true|false)$/);
-    if ((await created.getAttribute("aria-expanded")) === "false") await created.click();
-    await row(personal).click();
-    await expect(editor).toHaveText(saved);
-    await editor.press("ControlOrMeta+End");
-    await page.keyboard.insertText(draft.slice(saved.length));
+    await test.step("创建个人技能并核对首次保存", async () => {
+      await row(".agents/").click();
+      await row(".agents/skills/").click();
+      await tree.getByTestId("agents-create-skill").click();
+      const dialog = page.getByRole("dialog", { name: "新建个人技能" });
+      await expect(dialog.getByRole("textbox", { name: "目录名" })).toHaveValue("自建");
+      await dialog.getByRole("button", { name: "创建", exact: true }).click();
+      await editor.click();
+      await page.keyboard.insertText(saved);
+      await editor.press("ControlOrMeta+s");
+      await expect.poll(read).toBe(saved);
+      await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
+    });
+    await test.step("核对随包来源只读，重开个人技能并保留新草稿", async () => {
+      await row(".agents/skills/huhu-guide/").click();
+      await row(managed).click();
+      await expect(viewer.getByRole("status")).toHaveText("随包维护 · 只读");
+      await expect(viewer.getByTestId("note-save")).toHaveCount(0);
+      await expect(viewer.locator(".cm-content")).toHaveCount(0);
+      const created = row(".agents/skills/自建/");
+      await expect(created).toHaveAttribute("aria-expanded", /^(true|false)$/);
+      if ((await created.getAttribute("aria-expanded")) === "false") await created.click();
+      await row(personal).click();
+      await expect(editor).toHaveText(saved);
+      await editor.press("ControlOrMeta+End");
+      await page.keyboard.insertText(draft.slice(saved.length));
+    });
     const checkDraft = async () => {
       await expect(editor).toBeVisible();
       await expect(editor).toHaveText(draft);
@@ -126,7 +133,7 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       expect(readFileSync(join(vault, managed)).equals(original)).toBe(true);
       expect(await observe()).toEqual(before);
     };
-    await checkDraft();
+    await test.step("草稿未落盘，原件和权限保持不变", checkDraft);
 
     const rules = "/.agents/\n/" + allowed;
     const preferences = () => call<DisplayRulePreferences>(page, "notes.hidden.get", {});
@@ -143,30 +150,32 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       await notes.click();
       await treeSettled(page);
     };
-    await editRules(false);
+    await test.step("隐藏技能与普通文件并回读规则", () => editRules(false));
     const hidden = await preferences();
     const toggle = tree.getByTestId("notes-hidden-toggle");
     await expect(toggle).toBeVisible();
     await expect(row(allowed)).toHaveCount(0);
     await expect(row(".agents/")).toHaveCount(0);
-    await checkDraft();
+    await test.step("隐藏后核对草稿与授权", checkDraft);
     await toggle.click();
     await expect(row(allowed)).toBeVisible();
     await expect(row(".agents/")).toBeVisible();
-    await checkDraft();
+    await test.step("临时显示后核对草稿与授权", checkDraft);
     expect(await preferences()).toEqual(hidden);
     await toggle.click();
     await expect(row(allowed)).toHaveCount(0);
-    await editRules(true);
+    await test.step("清空隐藏规则并回读", () => editRules(true));
     await expect(toggle).toHaveCount(0);
     await expect(row(allowed)).toBeVisible();
     await expect(row(".agents/")).toBeVisible();
-    await checkDraft();
-    await viewer.getByTestId("note-save").click();
-    await expect.poll(read).toBe(draft);
-    await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
-    expect(await observe()).toEqual(before);
-    expect(readFileSync(join(vault, managed)).equals(original)).toBe(true);
+    await test.step("清空规则后核对草稿与授权", checkDraft);
+    await test.step("提交并回读个人技能，确认随包原件和授权未变", async () => {
+      await viewer.getByTestId("note-save").click();
+      await expect.poll(read).toBe(draft);
+      await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
+      expect(await observe()).toEqual(before);
+      expect(readFileSync(join(vault, managed)).equals(original)).toBe(true);
+    });
   } finally {
     await close();
   }
