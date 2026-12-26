@@ -18,9 +18,10 @@ import { AutomaticRunControl } from "./AutomaticRunControl.js";
 import { NewPlanDialog } from "./NewPlanDialog.js";
 import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
-import { usePlanDrawer, usePlanActions } from "./plan-undo.js";
+import { usePlanActions } from "./plan-undo.js";
+import { usePlanDrawer } from "./plan-drawer.js";
 import { PlanInspector } from "./PlanInspector.js";
-import { sortPlanPage, type OperationRequest } from "./plan-directory-model.js";
+import { sortPlanPage } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
@@ -79,10 +80,6 @@ export function PlanDirectory({
   const [creating, setCreating] = useState<"open" | "closing" | null>(null);
   const created = useRef<string | null>(null);
   const [filterOpen, setFilterOpen] = useState<"open" | "closing" | null>(null);
-  const [operation, setOperation] = useState<OperationRequest | null>(null);
-  useLayoutEffect(() => {
-    if (operation && (!active || !hostActive || operation.id !== id)) setOperation(null);
-  }, [active, hostActive, operation, id]);
   const shownId = useRetainedValue(id);
   const showingRecord = record && record.planId === id ? record : null;
   useLayoutEffect(() => {
@@ -92,7 +89,6 @@ export function PlanDirectory({
     }
   }, [showingRecord]);
   const actionsForPlan = usePlanActions();
-  const clearOperation = () => setOperation(null);
   const count = [filter.managementKind, filter.actionId, filter.sourcePlugin, filter.state].filter(Boolean).length;
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
@@ -153,22 +149,33 @@ export function PlanDirectory({
     if (!id) (control ?? fallback.current)?.focus({ preventScroll: true });
   }, [active, engine, list.isPending, id, invoker, fallback]);
   function select(value: string | null) {
-    setOperation(null);
+    setRequest(null);
     setRecord(null);
     setSourceError("");
     setId(value);
     writeAutomationPlanLink(engine.vaultId, value);
   }
+  const { setRequest, ...drawer } = usePlanDrawer(
+    engine,
+    id,
+    active && hostActive && !showingRecord,
+    beforeLeave,
+    () => {
+      select(null);
+      onPlanClosed?.();
+    },
+    closed,
+  );
   useEffect(() => {
     if (!active || !requestedPlan) return;
-    setOperation(null);
+    setRequest(null);
     if (requestedPlan.id) {
       invoker.current = null;
       setId(requestedPlan.id);
       writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
     } else setCreating("open");
     onPlanRequestHandled?.();
-  }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId, invoker]);
+  }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId, invoker, setRequest]);
 
   const [search, setSearch] = useState(filter.query);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -210,17 +217,6 @@ export function PlanDirectory({
     select(value);
     return true;
   };
-  const drawer = usePlanDrawer(
-    engine,
-    id,
-    active && hostActive && !showingRecord,
-    beforeLeave,
-    () => {
-      select(null);
-      onPlanClosed?.();
-    },
-    closed,
-  );
   const openRow = (row: Row, trigger?: HTMLButtonElement) => void selectPlan(row.planId, trigger);
   const reload = async () => {
     await Promise.all([list.refetch(), detail.refetch()]);
@@ -357,7 +353,7 @@ export function PlanDirectory({
                   if (await selectPlan(row.planId)) onOpenRuns(row.planId);
                 }}
                 operate={async (request, anchor) => {
-                  if (await selectPlan(row.planId, anchor)) setOperation(request);
+                  if (await selectPlan(row.planId, anchor)) setRequest(request);
                 }}
               />
             )}
@@ -444,8 +440,8 @@ export function PlanDirectory({
                   targetName={targetName}
                   writable={writable && !detail.error}
                   actions={actionsForPlan}
-                  request={operation?.id === id ? operation : null}
-                  handled={clearOperation}
+                  request={drawer.request}
+                  handled={drawer.handled}
                   closeAfterAction={drawer.close}
                   reload={reload}
                   history={async () => {
