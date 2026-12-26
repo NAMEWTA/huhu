@@ -1,6 +1,13 @@
+import { createHash } from "node:crypto";
 import { HuhuError } from "@huhu/contracts";
 import type { HerdrCore } from "@huhu/herdr-client";
-import { registerPackageCapabilities, type CapabilityRegistry, type PluginManager } from "@huhu/kernel";
+import {
+  credentialSnapshot,
+  isCredentialFile,
+  registerPackageCapabilities,
+  type CapabilityRegistry,
+  type PluginManager,
+} from "@huhu/kernel";
 import type { KnowledgeWriter } from "@huhu/plugin-notes/engine";
 import type { Vault } from "@huhu/vault";
 import { builtinEngineRegistry as builtins, type BuiltinEngineContext } from "./builtin-engine-registry.js";
@@ -37,7 +44,11 @@ export function registerPackageHooks(
             await knowledgeWriter.settled();
             signal.throwIfAborted();
             const mailSelection = mail.mailPackageSelection(vault.files);
-            const definitions = [mail.mailAccountPackageFile(vault.files), ...ssh.sshPortablePackageFiles(vault.files)];
+            const credentials = desktop ? credentialSnapshot(vault.files) : undefined;
+            const definitions = [
+              mail.mailAccountPackageFile(vault.files),
+              ...ssh.sshPortablePackageFiles(vault.files, desktop),
+            ];
             const portableDefinitions = new Set(definitions.map(({ path }) => path));
             const knowledgeSelection = notes.knowledgePackageSelection(
               vault.files,
@@ -56,11 +67,7 @@ export function registerPackageHooks(
               externalFiles: portableDefinitions,
               includeFile(relative) {
                 const normalized = relative.toLowerCase();
-                if (
-                  normalized.startsWith(".huhu/module-credential-values/") ||
-                  normalized.startsWith(".huhu/module-credential-keys/")
-                )
-                  return desktop;
+                if (isCredentialFile(relative)) return credentials?.has(relative) ?? portableDefinitions.has(relative);
                 if (normalized === homecli.workspacePackagePath)
                   return relative === normalized && workspace !== undefined;
                 if (normalized.startsWith(`${homecli.workspaceSpaceDirectory}/`)) return spaceCatalog.has(relative);
@@ -73,6 +80,18 @@ export function registerPackageHooks(
               },
               verifyFiles(files) {
                 const written = new Map(files.map(({ path, sha256 }) => [path, sha256]));
+                if (credentials) {
+                  const current = credentialSnapshot(vault.files);
+                  if (
+                    current.size !== credentials.size ||
+                    [...credentials].some(
+                      ([path, bytes]) =>
+                        !current.get(path)?.equals(bytes) ||
+                        written.get(path) !== createHash("sha256").update(bytes).digest("hex"),
+                    )
+                  )
+                    throw new HuhuError("VERSION_CONFLICT", "备份期间模块凭据已变化，请重新导出", { retryable: true });
+                }
                 for (const [path, expected] of workspace?.spaceFiles ?? []) {
                   if (written.get(path) !== expected)
                     throw new HuhuError("VERSION_CONFLICT", "备份期间工作区已变化，请重新导出", { retryable: true });

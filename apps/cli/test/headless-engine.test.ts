@@ -64,8 +64,6 @@ test.skipIf(!secretService).each([false, true])(
     });
     let desktop: RunningEngine | undefined;
     let descriptor: string | undefined;
-    const keys: string[] = [];
-    let protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] | undefined;
     const desktopCall = async <T>(capability: string, input: unknown = {}) => {
       const reply = await desktop!.dispatcher.call("desktop", {
         capability,
@@ -104,13 +102,6 @@ test.skipIf(!secretService).each([false, true])(
       seedPluginPreferences(vaultPath, { ssh: true, safe: locked });
       desktop = await boot({ vaultPath, create: true, desktopUserData: userData });
       descriptor = desktop.descriptorPath;
-      protection = desktop.moduleCredentialHost?.protection;
-      assert(protection);
-      const create = protection.create.bind(protection);
-      vi.spyOn(protection, "create").mockImplementation(async (id, value) => {
-        await create(id, value);
-        keys.push(id);
-      });
       if (locked) {
         await desktopCall("safe.setup", { password: "fixture-only-safe-password" });
         await desktopCall("safe.lock");
@@ -251,7 +242,6 @@ test.skipIf(!secretService).each([false, true])(
         if (pid !== process.pid) process.kill(pid, "SIGTERM");
         await vi.waitFor(() => expect(existsSync(descriptor!)).toBe(false), { timeout: 5000 });
       }
-      for (const id of keys) await protection?.remove(id);
       await ssh.close();
       rmSync(root, { recursive: true, force: true });
     }

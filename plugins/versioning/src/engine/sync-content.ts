@@ -1,6 +1,8 @@
 import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
+import { isCredentialFile } from "@huhu/kernel";
+import { planCredentials, validateCredentialTree } from "./sync-credentials.js";
 import { resolveInVault } from "@huhu/vault";
 import { gitCancelled, type GitRunner } from "./git.js";
 import { gitTree, isSafePath, safeTree, type SafeGit } from "./safe-git.js";
@@ -45,6 +47,7 @@ export class SyncContent {
     const snapshot = this.safeGit.capture();
     const tree = await gitTree(this.git, head);
     const previousSafe = safeTree(tree);
+    const credentials = await planCredentials(this.root, tree, this.safeGit, exclude);
     const safeRule = [...snapshot.keys()]
       .map((file) => matchingExclude(file, exclude))
       .find((rule) => rule !== undefined);
@@ -60,6 +63,10 @@ export class SyncContent {
     const skipped = new Map<string, string>();
     for (const file of await this.changedPaths()) {
       if (snapshot.has(file)) continue;
+      if (credentials.files.has(file)) {
+        if (credentials.rule) skipped.set(file, "排除规则命中模块凭据，跳过整组");
+        continue;
+      }
       const verdict = classify(file, exclude);
       if (!verdict.include) {
         skipped.set(file, verdict.reason);
@@ -92,7 +99,7 @@ export class SyncContent {
     const pruned: string[] = [];
     const included = new Set(files);
     for (const [file, entry] of tree) {
-      if (isSafePath(file)) continue;
+      if (isSafePath(file) || isCredentialFile(file)) continue;
       const base = classify(file, []);
       const configured = classify(file, exclude);
       const reason = !base.include
@@ -109,18 +116,21 @@ export class SyncContent {
     policy?.assertCurrent();
     return {
       files,
-      push: [...files, ...(safeChanged ? snapshot.keys() : [])],
+      credentials,
+      push: [...files, ...(safeChanged ? snapshot.keys() : []), ...(credentials.changed ? credentials.files : [])],
       skipped: [...skipped].map(([path, reason]) => ({ path, reason })),
       previousSafe,
       selectedSafe: keepSafe ? snapshot : new Map<string, Buffer>(),
       safeChanged,
       pruned,
-      blocked,
+      blocked: blocked ?? credentials.blocked,
     };
   }
 
   verifyAllowed(tree: Awaited<ReturnType<typeof gitTree>>): void {
-    const forbidden = [...tree.keys()].find((file) => !isSafePath(file) && !classify(file, []).include);
+    const forbidden = [...tree.keys()].find(
+      (file) => !isSafePath(file) && !isCredentialFile(file) && !classify(file, []).include,
+    );
     if (forbidden) throw errors.invalidInput("待推送的 Git 树含同步白名单外的资料，请检查本地提交和暂存区");
   }
 
@@ -157,9 +167,10 @@ export class SyncContent {
   }
 
   async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
+    const after = await gitTree(this.git, tree);
+    await validateCredentialTree(this.git, after, []);
     if (!policy) return;
     const before = await gitTree(this.git, base);
-    const after = await gitTree(this.git, tree);
     for (const file of new Set([...before.keys(), ...after.keys()])) {
       const prior = before.get(file),
         next = after.get(file);
@@ -186,6 +197,7 @@ export class SyncContent {
       if (signal.aborted) throw gitCancelled();
       const tree = await gitTree(this.git, oid);
       this.verifyAllowed(tree);
+      await validateCredentialTree(this.git, tree, exclude);
       if (strictExclude && [...tree.keys()].some((file) => matchingExclude(file, exclude)))
         throw errors.invalidInput("待推送的 Git 历史含排除范围内的文件，不能只推送其中一部分");
       await this.verifyKnowledgeTree(tree, policy, exclude, checked);

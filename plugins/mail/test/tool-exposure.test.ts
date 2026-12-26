@@ -384,7 +384,7 @@ test.each(entries)(
         ok: false,
         error: { code: "SSH_AUTH_FAILED", details: { reason: "vault-phrase-invalid" } },
       });
-      expect(existsSync(localPhrase)).toBe(false);
+      expect(existsSync(path.join(restore.targetDir, ".huhu/ssh/credentials/unlock.json"))).toBe(false);
       unwrap(await reopened("ssh.hosts.unlock", { vaultPassphrase }));
       expect(unwrap(await reopened("ssh.hosts.list"))).toMatchObject([
         { id: hostId, configured: true, authState: { password: "configured" } },
