@@ -1,6 +1,6 @@
 import { DOMAIN_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import { Badge, Button, Dialog, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
-import { useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
+import { captureTransientIntentSource, useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import {
   AutomationPlanFields,
   usePlanSubmission,
@@ -205,7 +205,7 @@ export function PlanInspector({
         </dd>
         <dt>来源</dt>
         <dd>
-          {source && !unavailable ? (
+          {source && !unavailable && captureTransientIntentSource(engine, plan.source.plugin).canDeliver() ? (
             <Button
               variant="ghost"
               controlSize="compact"
