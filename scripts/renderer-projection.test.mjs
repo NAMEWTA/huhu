@@ -122,6 +122,65 @@ test("Windows temporarily locks both a live renderer and a staged publication", 
   assert.deepEqual(readdirSync(f.root).sort(), ["graph", "packed", "renderer", "web"]);
 });
 
+test("a Windows stage locked through six install calls can still publish", (t) => {
+  const f = previouslyPublished(t);
+  let installs = 0;
+  simulateWindows(f, (from, to) => {
+    if (to === f.web && from.startsWith(to + ".stage-") && ++installs <= 6) return 5;
+  });
+  assert.equal(installs, 7);
+  assert.ok(loadRendererManifest(f.web, "web").files["assets/web.js"]);
+  assert.deepEqual(readdirSync(f.root).sort(), ["graph", "packed", "renderer", "web"]);
+});
+
+test("a persistent Windows stage lock reports bounded attempts and restores every original", (t) => {
+  const f = previouslyPublished(t);
+  let installs = 0;
+  assert.throws(
+    () =>
+      simulateWindows(f, (from, to) => {
+        if (to !== f.desktop || !from.startsWith(to + ".stage-")) return;
+        installs++;
+        return 5;
+      }),
+    (error) => {
+      assert.equal(error.code, 5);
+      assert.equal(error.dest, f.desktop);
+      assert.equal(error.attempts, installs);
+      assert.match(error.message, /8 attempts, [0-9]+ ms/);
+      return true;
+    },
+  );
+  assert.equal(installs, 8);
+  for (const dir of [f.web, f.desktop, f.packedDesktop]) assertOriginal(dir);
+  assert.deepEqual(readdirSync(f.root).sort(), ["graph", "packed", "renderer", "web"]);
+});
+
+test("a new owner claiming the live name during an extended Windows install keeps it", (t) => {
+  const f = previouslyPublished(t);
+  let installs = 0;
+  let backup;
+  assert.throws(
+    () =>
+      simulateWindows(f, (from, to) => {
+        if (from === f.web) backup = to;
+        if (to !== f.web || !from.startsWith(to + ".stage-")) return;
+        if (++installs === 6) mkdirSync(to);
+        return 5;
+      }),
+    (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.match(error.cause.message, /destination occupied/);
+      return true;
+    },
+  );
+  assert.equal(installs, 6);
+  assert.deepEqual(readdirSync(f.web), []);
+  assertOriginal(backup, f.web);
+  assertOriginal(f.desktop);
+  assertOriginal(f.packedDesktop);
+});
+
 test("a permanent install error survives a temporarily locked Windows restore", (t) => {
   const f = previouslyPublished(t);
   let publish = 0;
