@@ -53,7 +53,7 @@ const plan = {
   target,
   presentation,
   selection,
-  credentialBackend: "secret-service",
+  credentialBackend: "vault",
   asset,
   executable: { path: executable, sha256: receipt.executable.sha256 },
   asarSha256: receipt.asar.sha256,
@@ -116,8 +116,7 @@ if (selection === "credentials") {
   );
   env.HUHU_CODEX_DISPATCH_BIN = provider;
 }
-// The original credential/SSH journeys run against a new D-Bus and actual
-// native keyring. No developer environment and no legacy full-process census.
+// Keep display and D-Bus isolation independent of the synthetic Vault credentials.
 execFileSync(
   "/usr/bin/dbus-run-session",
   [
@@ -126,7 +125,6 @@ execFileSync(
     "-c",
     [
       "set -euo pipefail",
-      'printf "%s" "huhu-isolated-acceptance" | gnome-keyring-daemon --unlock --components=secrets >/dev/null',
       'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"',
       'if [ "$HUHU_RELEASE_SELECTION" = stock ]; then',
       '  exec xvfb-run -a "$HUHU_RELEASE_NODE" "$HUHU_RELEASE_PLAYWRIGHT" test -c playwright.packaged.config.ts --workers=1 --forbid-only --reporter=list,json --output="$HUHU_RELEASE_RESULTS" --grep-invert "CLI 与 HTTP MCP"',
@@ -165,7 +163,7 @@ const result = {
   assetSha256: asset.sha256,
   executableSha256: receipt.executable.sha256,
   asarSha256: receipt.asar.sha256,
-  backend: "temporary-dbus-secret-service",
+  backend: "vault",
   exactOriginalReporter: true,
   passed: cases.length,
   skipped: 0,

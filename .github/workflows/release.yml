@@ -54,14 +54,14 @@ jobs:
       - run: node scripts/checksums.mjs apps/desktop/release ${{ matrix.target }}
       - name: 核对实际发行 ASAR、extraResources、包文件和版本提交
         run: node scripts/verify-release-packaging.mjs ${{ matrix.target }}
-      - name: 准备 Linux 私有浏览器、Secret Service 和固定 Codex
+      - name: 准备 Linux 私有浏览器、独立 D-Bus 和固定 Codex
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/release-chromium"
           pnpm exec playwright install --with-deps chromium
-          sudo apt-get install -y --no-install-recommends gnome-keyring dbus-x11
+          sudo apt-get install -y --no-install-recommends dbus-x11
           dir="$RUNNER_TEMP/release-codex-0.170.0"
           mkdir -m 700 "$dir"
           curl --disable -fsSL https://github.com/openai/codex/releases/download/rust-v0.170.0/codex-x86_64-unknown-linux-musl.tar.gz -o "$dir/codex.tar.gz"
@@ -87,7 +87,7 @@ jobs:
         run: node scripts/run-release-credentials.mjs
         env:
           HUHU_RELEASE_OWNED_SELECTION: stock
-      - name: 独立 macOS 或 Windows 原生凭据旅程（一次性托管）
+      - name: 独立 macOS 或 Windows 资料库凭据旅程（一次性托管）
         if: runner.os != 'Linux'
         run: node scripts/run-release-credentials.mjs
         env:

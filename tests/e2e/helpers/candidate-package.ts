@@ -142,7 +142,7 @@ export async function confirmCandidate(app: ElectronApplication, page: Page) {
   return { ...expected, running };
 }
 
-/** Only display, tooling and the caller's isolated Secret Service cross into a fixture. */
+/** Only display, tooling and the caller's isolated D-Bus session cross into a fixture. */
 export function candidateEnvironment(): Record<string, string> {
   const env: Record<string, string> = {};
   const keys = [

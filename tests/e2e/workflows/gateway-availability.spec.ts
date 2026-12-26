@@ -92,15 +92,16 @@ test("停用 MCP 后状态栏进入插件中心，网关只提供 CLI、服务�
     await expect(page.getByTestId("mcp-tools")).toHaveCount(0);
     const gateway = page.getByTestId("gateway-module");
     for (const [tab, heading] of [
-      ["CLI", "CLI 命令行"],
+      ["CLI", "命令行（huhu）"],
       ["服务端", "浏览器访问"],
       ["桌面宿主", "本机工作台"],
     ] as const) {
       await page.getByRole("tab", { name: tab, exact: true }).click();
       const overview = gateway.locator(".hu-gateway-overview").filter({
-        has: page.getByRole("heading", { name: heading, exact: true }),
+        has: page.getByRole("heading", { name: heading, level: 2, exact: true }),
       });
       await expect(overview).toBeVisible();
+      await expect(overview.locator(":scope > .row")).toBeVisible();
       await expect(overview.locator(":scope > .row > .hu-badge")).toHaveCount(0);
     }
     await page.getByRole("tab", { name: "CLI", exact: true }).click();

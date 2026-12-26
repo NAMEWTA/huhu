@@ -8,7 +8,6 @@ import path from "node:path";
 
 export type PackagedTarget = "linux-x64" | "darwin-arm64" | "win32-x64";
 export type Presentation = "unpacked" | "appimage" | "installed";
-export type CredentialBackend = "none" | "secret-service" | "temporary-keychain" | "credential-manager";
 interface Asset {
   path: string;
   sha256: string;
@@ -26,7 +25,7 @@ export interface OwnedPackagedPlan {
   version: string;
   target: PackagedTarget;
   presentation: Presentation;
-  credentialBackend: CredentialBackend;
+  credentialBackend: "vault";
   selection: "stock" | "credentials";
   asset: Asset;
   executable: { path: string | null; sha256: string };
@@ -129,12 +128,7 @@ export function parseOwnedPackagedPlan(value: unknown, ctx: OwnedPackagedContext
   if (presentation === "appimage")
     assert.equal(value.selection, "credentials", "AppImage candidate scope is the original credential journey");
   assert.ok(presentation !== "appimage" || target === "linux-x64", "AppImage only supports Linux x64");
-  const backend =
-    target === "linux-x64" ? "secret-service" : target === "darwin-arm64" ? "temporary-keychain" : "credential-manager";
-  assert.ok(
-    value.credentialBackend === "none" || value.credentialBackend === backend,
-    "credential backend differs from actual host",
-  );
+  assert.equal(value.credentialBackend, "vault", "packaged credentials must use the selected Vault");
   assert.ok(
     exactKeys(value.asset, ["path", "sha256"]) && typeof value.asset.path === "string" && sha(value.asset.sha256),
     "invalid release asset",
@@ -250,11 +244,6 @@ export async function readOwnedPackagedPlan(
   const context = { checkout, root, runnerTemp, commit, version, platform: process.platform, arch: process.arch };
   const plan = parseOwnedPackagedPlan(JSON.parse(readFileSync(file, "utf8")), context);
   assert.equal(env.HUHU_PACKAGED_OWNED_SELECTION, plan.selection);
-  assert.notEqual(
-    plan.credentialBackend,
-    "none",
-    "ordinary SSH and credential journeys require a real isolated backend",
-  );
   assert.equal(await ownedFileDigest(plan.asset.path), plan.asset.sha256, "actual release asset digest differs");
   if (plan.presentation === "appimage") {
     assert.equal(env.HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE, "1");
@@ -275,14 +264,14 @@ export async function readOwnedPackagedPlan(
     );
     if (plan.installation) canonical(plan.installation.root);
   }
-  if (plan.credentialBackend === "secret-service") assertOwnedSecretService(env);
+  if (plan.target === "linux-x64") assertOwnedSessionBus(env);
   return { plan, context };
 }
 
-export function assertOwnedSecretService(env: NodeJS.ProcessEnv) {
+export function assertOwnedSessionBus(env: NodeJS.ProcessEnv) {
   assert.ok(
     env.DBUS_SESSION_BUS_ADDRESS && env.HUHU_ACCEPTANCE_DBUS_ADDRESS === env.DBUS_SESSION_BUS_ADDRESS,
-    "isolated actual Secret Service session not established",
+    "isolated D-Bus session not established",
   );
 }
 

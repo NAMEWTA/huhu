@@ -138,7 +138,7 @@ const modules = [
   ["safe", "保险箱", "safe-setup"],
   ["automations", "自动化", "plan-directory"],
   ["versioning", "版本历史", "file-history"],
-  ["ssh", "远程连接", "ssh-directory-search"],
+  ["ssh", "远程连接", "ssh-module"],
   ["homecli", "HomeCLI", "space-new"],
   ["health", "健康中心", "health-overall"],
   ["gateway", "能力网关", "cli-state"],
@@ -182,6 +182,12 @@ async function navigate(page: Page, id: (typeof modules)[number][0]) {
       ids.add(id!);
     }
     expect(ids.size).toBe(3);
+  } else if (id === "ssh") {
+    const ssh = page.getByTestId("ssh-module");
+    const search = ssh.getByRole("textbox", { name: "搜索主机、地址、备注", exact: true });
+    await expect(search).toBeVisible();
+    await expect(search).toBeEditable();
+    await expect(ssh.getByText("新建一台主机，或用快速连接试连。", { exact: true })).toBeVisible();
   } else if (id === "health") {
     await expect(page.getByTestId("health-module").getByText("本机活动名额", { exact: true })).toBeVisible();
   } else if (id === "gateway") {
