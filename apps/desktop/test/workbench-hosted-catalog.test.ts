@@ -40,7 +40,7 @@ test("the hosted real compiler links only the selected full dictionary while sta
   const plugins = (await Promise.all(options.plugins ?? []))
     .flat(2)
     .filter((p): p is Plugin => !!p && typeof p === "object" && "name" in p);
-  const { legacy, hosted } = await compareHostedCatalogRuntime({
+  const { legacy, hosted, official } = await compareHostedCatalogRuntime({
     build,
     root,
     editorRoot,
@@ -72,4 +72,11 @@ test("the hosted real compiler links only the selected full dictionary while sta
   expect(legacy.selectedChinese - hosted.selectedChinese).toBeGreaterThan(40_000);
   // A budget on this isolated owner is not the full Notes budget. Keep cold English near its legacy envelope as well.
   expect(hosted.selectedEnglish).toBeLessThanOrEqual(legacy.selectedEnglish + 2048);
+  // Compare identical hosted entries with and without the build transform. Each step records
+  // the language, count and ordered digests of all keys and compiled values, including ICU arrays.
+  expect(hosted.scenarios).toEqual(official.scenarios);
+  expect(hosted.englishFiles).toBe(official.englishFiles);
+  expect(hosted.chineseFiles).toBe(official.chineseFiles);
+  expect(official.selectedChinese - hosted.selectedChinese).toBeGreaterThan(4096);
+  expect(official.selectedEnglish - hosted.selectedEnglish).toBeGreaterThan(4096);
 }, 30_000);
