@@ -86,6 +86,11 @@ test("A17 独立 Web 深链登录、断连恢复与返回原目标，主动重�
           ),
         ),
       ).toBe(true);
+      offline = false;
+      await login();
+      await expect(editor).not.toContainText("本页末稿");
+      await web.getByTestId("note-draft-restore").click();
+      await expect(editor).toContainText("本页末稿");
     } finally {
       await browser.close();
     }

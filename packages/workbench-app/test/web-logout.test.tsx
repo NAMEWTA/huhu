@@ -18,6 +18,7 @@ import { DocumentSession } from "../../../plugins/notes/src/ui/documents/Documen
 import { browserNoteDraft } from "../../../plugins/notes/src/ui/documents/browser-note-draft.js";
 import { browserDraftEntries, switchBrowserDraftScope } from "@huhu/workbench";
 import { BrowserRoot } from "../../../apps/web/src/main.js";
+import { PreviousDrafts } from "../../../apps/web/src/session-screen.js";
 import type { BrowserEndpoint } from "../../../apps/web/src/web-host.js";
 
 let cache: ReturnType<typeof useQueryClient>;
@@ -638,4 +639,26 @@ test("A17 Web 断开不丢编辑树，主动重登先核实草稿，失败时可
   expect(browserSessionLifetime(endpoint)?.signal.aborted).toBe(true);
   expect(document.querySelector("#web-key")).toBeTruthy();
   expect(request).not.toHaveBeenCalled();
+});
+
+test("A17 换身份放弃上一会话草稿时存储失败可重试，不展示旧稿内容", async () => {
+  const { click } = await mountLogout(false);
+  const frame = document.body.appendChild(document.createElement("div"));
+  const extra = createRoot(frame);
+  const discard = vi.fn().mockImplementationOnce(() => {
+    throw new Error("敏感上一会话草稿");
+  });
+  const keep = vi.fn();
+  try {
+    await act(() => extra.render(<PreviousDrafts open keep={keep} discard={discard} />));
+    await click("放弃上一会话草稿");
+    expect(document.body.textContent).toContain("无法清除上一会话的全部草稿");
+    expect(document.body.textContent).not.toContain("敏感上一会话草稿");
+    expect(keep).not.toHaveBeenCalled();
+    await click("放弃上一会话草稿");
+    expect(discard).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(() => extra.unmount());
+    frame.remove();
+  }
 });
