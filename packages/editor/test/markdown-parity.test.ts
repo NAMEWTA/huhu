@@ -1,3 +1,4 @@
+import { getSchema } from "@tiptap/core";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { sharedExtensions } from "../src/vendor/open-knowledge/core/src/extensions/shared";
@@ -9,6 +10,7 @@ import {
 } from "../src/vendor/open-knowledge/core/src/markdown/html-to-mdast";
 import { MarkdownManager } from "../src/vendor/open-knowledge/core/src/markdown";
 
+const schema = getSchema(sharedExtensions);
 const markdown = new MarkdownManager({ extensions: sharedExtensions });
 
 describe("Markdown 保真", () => {
@@ -89,7 +91,7 @@ describe("B01 Markdown 解析与序列化", () => {
   ])("%s 生成指定节点或标记并保留源形式", (_name, source, type) => {
     const document = markdown.parse(source);
     const nodes: string[] = [];
-    markdown.schema.nodeFromJSON(document).descendants((node) => {
+    schema.nodeFromJSON(document).descendants((node) => {
       nodes.push(node.type.name, ...node.marks.map((mark) => mark.type.name));
     });
     expect(nodes).toContain(type);

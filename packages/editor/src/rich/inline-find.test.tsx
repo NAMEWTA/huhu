@@ -47,10 +47,10 @@ test.each([
 ] as const)("内联查找 %s 只读库 %s，跨行、组合态、回焦和撤销", async (mode: EditorViewMode, readOnly: boolean) => {
   const name = "find-" + mode + readOnly;
   const value = mode === "source" ? "甲\r\n乙 甲\r\n乙\r\n" : "甲\r\n\r\n乙 甲\r\n\r\n乙\r\n";
-  let port: RichEditorPort | null = null;
+  const port: { current: RichEditorPort | null } = { current: null };
   const updates = vi.fn();
   const onPort = (current: RichEditorPort | null) => {
-    port = current;
+    port.current = current;
   };
   function Note() {
     const [body, setBody] = useState(value);
@@ -81,11 +81,11 @@ test.each([
   const dom = target()!;
   if (!readOnly && mode !== "read") {
     fireEvent.compositionStart(dom);
-    expect(port?.isComposing()).toBe(true);
+    expect(port.current?.isComposing()).toBe(true);
     fireEvent.keyDown(dom, { ctrlKey: true, key: "f", isComposing: true });
     expect(container.querySelector("[role=search]")).toBeNull();
     fireEvent.compositionEnd(dom);
-    await waitFor(() => expect(port?.isComposing()).toBe(false));
+    await waitFor(() => expect(port.current?.isComposing()).toBe(false));
   }
   fireEvent.keyDown(dom, { ctrlKey: true, key: "f" });
   const bar = getByTestId("find-replace-bar");
@@ -116,12 +116,12 @@ test.each([
     fireEvent.click(button);
     await waitFor(() => expect(updates).toHaveBeenCalledWith(expect.stringContaining("合并")));
     expect(updates.mock.calls.at(-1)![0]).not.toMatch(/(?<!\r)\n/);
-    await act(async () => port?.undo());
+    await act(async () => port.current?.undo());
     await waitFor(() => expect(count()).toBe("1 / 2"));
     fireEvent.click([...bar.querySelectorAll("button")].find((el) => el.textContent === "Replace all matches")!);
     await waitFor(() => expect(count()).toBe("0 / 0"));
     expect(updates.mock.calls.at(-1)![0]).toContain("合并 合并");
-    await act(async () => port?.undo());
+    await act(async () => port.current?.undo());
     await waitFor(() => expect(count()).toBe("1 / 2"));
     expect(updates.mock.calls.at(-1)![0]).toBe(value);
   } else {

@@ -18,7 +18,7 @@ export default defineConfig({
     react(),
     mathRendererAssets(__dirname),
     offlineEmojiAssets(),
-    babel({ plugins: ["@lingui/babel-plugin-lingui-macro"], presets: [] } as never),
+    babel({ plugins: ["@lingui/babel-plugin-lingui-macro"], presets: [] }),
     lingui(),
     editorCatalogKeyspace(__dirname),
     tailwindcss(),
