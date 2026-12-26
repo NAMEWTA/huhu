@@ -1,5 +1,6 @@
 """Dedicated subreaper for the exact Linux hosted QA run; no elevation or global kill."""
 import ctypes
+import hashlib
 import json
 import os
 import signal
@@ -10,7 +11,7 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-original-default-2k-r2-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a01-e1-original-clock-r2-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -143,31 +144,103 @@ def main():
             time.sleep(.10)
         return False
 
-    # The QA controller supplies fixed token arrays, never a shell. Permit only
-    # the single owned product worktree and the pinned detached revisions.
+    # Match every controller stage by its one private report/stop path, cwd and
+    # exact argv. No product/driver exists for the initial materialization;
+    # afterwards only the verified, canonical derived driver may be used.
     argv = sys.argv[1:]
-    product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver != scratch / 'e2' or driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
+    env = os.environ
+    if (
+        (env.get("GITHUB_ACTIONS"), env.get("RUNNER_OS"), env.get("RUNNER_ARCH"),
+         env.get("HUHU_ADMISSION_RUNNER_LABEL")) != ("true", "Linux", "X64", "ubuntu-22.04")
+        or env.get("GITHUB_REPOSITORY", "").lower() != "namewta/huhu"
+        or not env.get("GITHUB_RUN_ID", "").isdigit() or not env.get("GITHUB_RUN_ATTEMPT", "").isdigit()
+    ):
         finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    label = "wbase"
-    e2_command = ["node", str(entry), "--root", product, "--phase", "watch", "--label", label, "--power","unknown","--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"]
-    safe = (
-        (argv == ["git", "worktree", "add", "--detach", product, "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8"]
-         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
-        or (Path.cwd() == Path(product) and (
-            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv == e2_command
-        ))
+    qa = Path(env["GITHUB_WORKSPACE"]).resolve(strict=True)
+    report_root = Path(env["RUNNER_TEMP"]).resolve(strict=True) / (
+        "huhu-a01-e1-original-clock-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"]
     )
-    if not safe:
+    product_path = report_root / "product"
+    root = report_root / "scratch"
+    public = report_root / "public"
+    store_base = report_root / "pnpm-store"
+    new = root / "e1-calibrated"
+    if (
+        Path(env["HUHU_QA_REPORT_DIR"]) != report_root
+        or Path(env["HUHU_QA_PRODUCT_DIR"]) != product_path
+        or Path(env["HUHU_QA_SCRATCH_DIR"]) != root
+        or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
+        or Path(env["npm_config_store_dir"]) != store_base
+        or any(not p.is_dir() or p.is_symlink() or p.resolve(strict=True) != p
+               for p in (qa, report_root, root, public, store_base))
+        or (root / "e1-old").exists() or (root / "e1-old").is_symlink()
+    ):
         finish("setup-failed", 125, True)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    product = str(product_path)
+    store = "--store-dir=" + str(store_base)
+    witness = qa / ".github" / "scripts" / "a01-e1-clock-witness"
+    materializer = witness / "materialize-e1-clock.mjs"
+    manifest_file = witness / "driver-manifest.json"
+    def exact_file(file, digest):
+        return (file.is_file() and not file.is_symlink()
+                and file.resolve(strict=True) == file
+                and hashlib.sha256(file.read_bytes()).hexdigest() == digest)
+    if (
+        not exact_file(materializer, "049ceca8da05b4e26cc142cfcfac3abbde2c61d2adf4b4d281f3855b2336114b")
+        or not exact_file(manifest_file, "38e84c07a04b89ca9eaf9f1ced7f1885abe665bd8eee01a5ef6e749aa2ad3bdb")
+    ):
+        finish("setup-failed", 125, True)
+    manifest = json.loads(manifest_file.read_bytes())
+    if (manifest["derivedSha256"], manifest["derivedRuntimeSha256"]) != (
+        "42184abdf6c4894cff2d81bff34ad0fb59ff86c04e8f60c2ebd860cdfcdfd785",
+        "54e483e92ca99be5aa1e1a6f696215ce5bc2cf1cbb8b70938e5b559e198b06d0",
+    ):
+        finish("setup-failed", 125, True)
+    stages = {
+        "materialize-clock-driver": (qa, ["node", str(materializer), str(qa), str(root)]),
+        "create-product": (qa, ["git", "worktree", "add", "--detach", product,
+                                 "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"]),
+        "pnpm-version": (product_path, ["pnpm", "--version"]),
+        "pnpm-store": (product_path, ["pnpm", "store", "path", store]),
+        "frozen-install": (product_path, ["pnpm", "install", "--frozen-lockfile", store]),
+        "instrument-renderer": (product_path, ["node", "--test", "--test-reporter=tap",
+                                  "--test-concurrency=1", str(new / "renderer-build.test.mjs")]),
+        "instrument-worker": (product_path, ["node", "--test", "--test-reporter=tap",
+                                "--test-concurrency=1", str(new / "worker-response.test.mjs")]),
+        "instrument-clock": (product_path, ["node", "--test", "--test-reporter=tap",
+                               "--test-concurrency=1", str(new / "original-worker-clock.test.mjs")]),
+        "legacy-build": (product_path, ["pnpm", "build"]),
+        "chromium": (product_path, ["pnpm", "exec", "playwright", "install", "chromium"]),
+        "original-clock-web-notes": (product_path, ["node", str(new / "run.mjs"), "--root", product,
+          "--mode", "diagnostic", "--suite", "assets", "--host", "web", "--case", "notes", "--runs", "1",
+          "--power", "unknown", "--load", "unknown", "--hz", "unknown", "--tier", "L1"]),
+    }
+    stage = next((name for name in stages if receipt == report_root / (name + "-supervisor.json")), None)
+    if (
+        stage is None or stop != report_root / (stage + ".stop")
+        or receipt.exists() or receipt.is_symlink() or stop.is_symlink()
+        or (Path.cwd(), argv) != stages[stage]
+    ):
+        finish("setup-failed", 125, True)
+    if stage in ("materialize-clock-driver", "create-product"):
+        if product_path.exists() or product_path.is_symlink():
+            finish("setup-failed", 125, True)
+    elif not product_path.is_dir() or product_path.is_symlink() or product_path.resolve(strict=True) != product_path:
+        finish("setup-failed", 125, True)
+    if stage == "materialize-clock-driver":
+        if new.exists() or new.is_symlink():
+            finish("setup-failed", 125, True)
+    else:
+        expected = manifest["derivedFiles"]
+        if (not new.is_dir() or new.is_symlink() or new.resolve(strict=True) != new
+                or sorted(p.name for p in new.iterdir() if p.suffix == ".mjs") != sorted(expected)
+                or not all(exact_file(new / name, digest) for name, digest in expected.items())):
+            finish("setup-failed", 125, True)
+        if stage == "original-clock-web-notes" and ((new / "results").exists() or (new / "results").is_symlink()):
+            finish("setup-failed", 125, True)
+    child_env=os.environ.copy()
+    if argv==["pnpm","build"]: child_env.pop("GITHUB_SHA",None)  # build-info resolves actual detached product HEAD
+    child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,env=child_env)
     reason = None
     try:
         while child.poll() is None:
