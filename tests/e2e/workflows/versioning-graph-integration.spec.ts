@@ -9,7 +9,9 @@ import {
   runGraphGit,
   seedCommitGraph,
 } from "../../../packages/ui/test/commit-graph-fixture.js";
+import { startHcTargetWorkspaces } from "../../../plugins/homecli/test/fixtures/hc-target-workspaces.js";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { inspectMachineGraphs } from "../helpers/versioning-graph-machines.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 // Only the workbench talks to this remote. Prepare its competing edit directly
@@ -57,11 +59,13 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
   let ids!: ReturnType<typeof seedCommitGraph>;
   const directory = mkdtempSync(join(tmpdir(), "huhu-graph-scope-"));
   let app: Awaited<ReturnType<typeof openOwnedApp>> | undefined;
+  let core: Awaited<ReturnType<typeof startHcTargetWorkspaces>> | undefined;
   try {
     const peer = offlinePeer(directory);
+    core = await startHcTargetWorkspaces();
     app = await openOwnedApp(
-      peer.env,
-      withPluginChoices({ versioning: true, ledger: true, mcp: true }, (root) => {
+      { ...peer.env, HUHU_HOMECLI_CORE_ENDPOINT: core.endpoint, HUHU_HOMECLI_CORE_SESSION: "graph-fixture" },
+      withPluginChoices({ versioning: true, homecli: true, ledger: true, mcp: true }, (root) => {
         git = initGraphRepository(root);
         git("config", "core.autocrlf", "false");
         ids = seedCommitGraph(root, git);
@@ -139,6 +143,18 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await preview.getByRole("tab", { name: "文件内容" }).click();
     await expect(preview.getByText(ids.head.slice(0, 12), { exact: true })).toBeVisible();
     await expect(preview.locator("pre")).toHaveText(git("show", ids.head + ":" + file));
+
+    await inspectMachineGraphs(page, core, ids.head);
+    await expect(row(ids.head)).toHaveAttribute("aria-pressed", "true");
+    await expect(parent).toHaveValue(ids.main);
+    await expect(entry(file)).toHaveAttribute("title", "old.md → renamed.md");
+    await expect(entry(file)).toHaveAttribute("aria-selected", "true");
+    await preview.getByRole("tab", { name: "文件内容", exact: true }).click();
+    await expect(preview.getByText(ids.head.slice(0, 12), { exact: true })).toBeVisible();
+    await expect(preview.locator("pre")).toHaveText(git("show", ids.head + ":" + file));
+    await expect(worktree).toHaveAccessibleName(/^打开工作区变更 未暂存 [1-9]\d* · 暂存 0$/);
+    expect(snapshot()).toEqual(before);
+    expect(peer.refs()).toBe("");
     await worktree.click();
     await expect(graph).toHaveCount(0);
     expect(snapshot()).toEqual(before);
@@ -321,7 +337,11 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     try {
       await app?.close();
     } finally {
-      rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      try {
+        await core?.close();
+      } finally {
+        rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      }
     }
   }
 });
