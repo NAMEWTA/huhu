@@ -1,18 +1,41 @@
 import { execFileSync } from "node:child_process";
 import type { CapabilityContext } from "@huhu/kernel";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
 import { VaultSync } from "../src/engine/sync.js";
 import { ScopeSendJournal } from "../src/engine/sync-scope-journal.js";
+import { withPrivateScopeRepository } from "../src/engine/sync-scope-snapshot.js";
 import { ScopeRestorePointerJournal } from "../src/engine/sync-scope-restore-journal.js";
 import { DEFAULT_SYNC_SCOPE, MCP_PORTABLE_SYNC_PATH } from "../src/shared/sync-scope.js";
 import { SCOPE_MANIFEST_PATH } from "../src/shared/sync-scope-confirmation.js";
 
 const dirs: string[] = [];
+// Fail only the final removal of the private projection, after Git has already
+// accepted the push. All subprocesses, remote reads and journal writes are real.
+const removal = vi.hoisted(() => ({ fault: undefined as ((directory: string) => void) | undefined }));
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  const before = (file: unknown) => {
+    if (typeof file === "string" && /^huhu-explicit-scope-[a-zA-Z0-9]{6}$/.test(path.basename(file)))
+      removal.fault?.(file);
+  };
+  return {
+    ...fs,
+    rmSync(...args: Parameters<typeof fs.rmSync>) {
+      before(args[0]);
+      fs.rmSync(...args);
+    },
+    rmdirSync(...args: Parameters<typeof fs.rmdirSync>) {
+      before(args[0]);
+      fs.rmdirSync(...args);
+    },
+  };
+});
 afterEach(() => {
+  removal.fault = undefined;
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   vi.unstubAllEnvs();
 });
@@ -247,6 +270,76 @@ test("普通取消、暂存区更新与权限撤回均使旧确认不能发送�
   expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
   expect(f.sync.scopeReceipt(owner)).toBeNull();
   f.sync.dispose();
+});
+
+test.each(["短暂占用", "持续拒绝", "退避时失权"] as const)(
+  "专用快照发送后清理%s，只写一次并按同一候选回读",
+  async (fault) => {
+    const f = fixture();
+    const before = f.fingerprint();
+    const confirmation = await f.sync.prepareScopeSend(await f.sync.previewScope(selection), undefined, permit, owner);
+    const runner = vi.spyOn(GitRunner.prototype, "run");
+    let attempts = 0;
+    let directory = "";
+    const check = () => {
+      if (attempts && fault === "退避时失权") throw new Error("fixture scope revoked");
+    };
+    removal.fault = (file) => {
+      directory ||= file;
+      if (file !== directory) throw new Error("不应创建另一个发送仓库");
+      if (++attempts === 1 || fault === "持续拒绝")
+        throw Object.assign(new Error("fixture: private Git directory in use"), { code: "EPERM" });
+    };
+    try {
+      const receipt = await f.sync.sendApprovedScope(confirmation.id, undefined, check, owner);
+      removal.fault = undefined;
+      expect(receipt).toMatchObject({
+        id: confirmation.id,
+        ref: confirmation.ref,
+        phase: fault === "短暂占用" ? "confirmed" : "unknown",
+      });
+      expect(attempts).toBeGreaterThan(1);
+      expect(existsSync(directory)).toBe(fault === "持续拒绝");
+      expect(f.git(f.peer, "rev-parse", confirmation.ref)).toBe(receipt.candidate);
+      expect(f.sync.scopeReceipt(owner)).toEqual(receipt);
+      await expect(f.sync.sendApprovedScope(confirmation.id, undefined, permit, owner)).rejects.toThrow();
+      expect(await f.sync.readBackScopeSend(undefined, permit, owner)).toEqual({ ...receipt, phase: "confirmed" });
+      expect(runner.mock.calls.filter(([args]) => args.includes("push"))).toHaveLength(1);
+      expect(f.captured()).toBe(1);
+      expect(f.fingerprint()).toEqual(before);
+    } finally {
+      runner.mockRestore();
+      if (directory && existsSync(directory)) dirs.push(directory);
+      f.sync.dispose();
+    }
+  },
+);
+
+test.each(["清理前", "清理退避中"])("专用快照%s替换临时根，清理不删除替身", async (when) => {
+  let replacement = "";
+  await expect(
+    withPrivateScopeRepository(new AbortController().signal, async (git) => {
+      const root = path.normalize((await git.run(["rev-parse", "--absolute-git-dir"])).stdout.trimEnd());
+      if (!/^huhu-explicit-scope-[a-zA-Z0-9]{6}$/.test(path.basename(root))) throw new Error("临时目录不符");
+      const replace = () => {
+        const saved = root + "-saved";
+        renameSync(root, saved);
+        dirs.push(saved);
+        mkdirSync(root);
+        dirs.push(root);
+        replacement = path.join(root, "config");
+        writeFileSync(replacement, "replacement");
+      };
+      if (when === "清理前") replace();
+      else
+        removal.fault = () => {
+          removal.fault = undefined;
+          replace();
+          throw Object.assign(new Error("fixture: directory busy"), { code: "EBUSY" });
+        };
+    }),
+  ).rejects.toThrow();
+  expect(readFileSync(replacement, "utf8")).toBe("replacement");
 });
 
 test("实际目标服务拒绝专用ref时不退到heads、不自动重发；本机unknown经再次打开只能核对原意图", async () => {
