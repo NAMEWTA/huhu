@@ -43,6 +43,7 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     await new VaultGit(source).init();
     git("-C", source, "checkout", "-q", "-B", "main");
     git("init", "-q", "--initial-branch=main", target);
+    git("-C", target, "config", "core.autocrlf", "true");
     for (const id of ["mail", "mcp", "versioning"]) {
       await owner(before, id).save({
         entityId: "account",
@@ -60,7 +61,14 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     expect(sent).not.toContain(extra);
     expect(sent.filter((file) => file.endsWith(".key"))).toHaveLength(1);
     expect(sent.filter((file) => file.endsWith(".bin"))).toHaveLength(1);
+    const attributes = path.join(target, ".git", "info", "attributes");
+    writeFileSync(attributes, "*.bin text eol=crlf\n");
+    await expect(b.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    rmSync(attributes);
     await b.run("pull");
+    const checkout = git("-C", target, "rev-parse", "HEAD");
+    await b.run("push");
+    expect(git("-C", target, "rev-parse", "HEAD")).toBe(checkout);
     const after = await Vault.open(target);
     opened.push(after);
     await expect(
@@ -82,8 +90,38 @@ test("普通 Git 传递当前版本的凭据，跳过孤立键、Git 登录与 M
     const damaged = path.join(base, "damaged");
     git("clone", "-q", "-b", "main", "--no-local", remote, damaged);
     git("-C", damaged, "rm", "-q", "--", key);
-    git("-C", damaged, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "-qm", "lost one key");
+    git(
+      "-C",
+      damaged,
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "lost one key",
+    );
     b.update({ remote: damaged, branch: "main", mode: "full" });
+    await expect(b.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect(git("-C", target, "rev-parse", "HEAD")).toBe(published);
+    await expect(
+      owner(after, "mail").use("account", ["password"], async (_, values) => values.get("password") === password),
+    ).resolves.toBe(true);
+    git("-C", damaged, "restore", "--source", "HEAD^", "--staged", "--worktree", "--", key);
+    const value = sent.find((file) => file.endsWith(".bin"))!;
+    writeFileSync(path.join(damaged, value), Buffer.alloc(0));
+    git("-C", damaged, "add", "--", value);
+    git(
+      "-C",
+      damaged,
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=test@example.invalid",
+      "commit",
+      "-qm",
+      "truncated credential",
+    );
     await expect(b.run("pull")).rejects.toMatchObject({ code: "INVALID_INPUT" });
     expect(git("-C", target, "rev-parse", "HEAD")).toBe(published);
     await expect(

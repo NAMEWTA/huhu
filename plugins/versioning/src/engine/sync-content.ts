@@ -2,7 +2,12 @@ import { lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { errors } from "@huhu/contracts";
 import { isCredentialFile } from "@huhu/kernel";
-import { planCredentials, validateCredentialTree } from "./sync-credentials.js";
+import {
+  assertCredentialRecords,
+  credentialTree,
+  planCredentials,
+  validateCredentialTree,
+} from "./sync-credentials.js";
 import { resolveInVault } from "@huhu/vault";
 import { gitCancelled, type GitRunner } from "./git.js";
 import { gitTree, isSafePath, safeTree, type SafeGit } from "./safe-git.js";
@@ -117,6 +122,7 @@ export class SyncContent {
     return {
       files,
       credentials,
+      exclude,
       push: [...files, ...(safeChanged ? snapshot.keys() : []), ...(credentials.changed ? credentials.files : [])],
       skipped: [...skipped].map(([path, reason]) => ({ path, reason })),
       previousSafe,
@@ -125,6 +131,35 @@ export class SyncContent {
       pruned,
       blocked: blocked ?? credentials.blocked,
     };
+  }
+
+  async stageCandidate(
+    oldHead: string | null,
+    plan: Awaited<ReturnType<SyncContent["planIncluded"]>>,
+    env: NodeJS.ProcessEnv,
+    policy: KnowledgeSyncPolicy | undefined,
+  ): Promise<string | null> {
+    const { files, previousSafe, selectedSafe, safeChanged, pruned, credentials, exclude } = plan;
+    if (oldHead) await this.git.run(["read-tree", oldHead], { env });
+    if (files.length) await this.git.run(["add", "-A", "--", ...files], { env });
+    if (pruned.length)
+      await this.git.run(["update-index", "--force-remove", "-z", "--stdin"], {
+        env,
+        input: `${pruned.join("\0")}\0`,
+      });
+    if (safeChanged) await this.safeGit.stage(previousSafe, selectedSafe, env);
+    if (credentials.changed) await this.safeGit.stage(credentials.previous, credentials.snapshot, env);
+    const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
+    if (oldHead && tree === (await this.git.run(["rev-parse", `${oldHead}^{tree}`])).stdout.trim()) return null;
+    const candidate = await gitTree(this.git, tree);
+    this.verifyAllowed(candidate);
+    if (!credentials.rule && !(await this.safeGit.matches(credentialTree(candidate), credentials.snapshot)))
+      throw errors.invalidInput("Git 候选中的模块凭据与当前快照不一致");
+    await this.verifyKnowledgeTree(candidate, policy, exclude);
+    if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe)))
+      throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
+    await this.safeGit.validate(safeTree(candidate));
+    return tree;
   }
 
   verifyAllowed(tree: Awaited<ReturnType<typeof gitTree>>): void {
@@ -169,8 +204,12 @@ export class SyncContent {
   async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
     const after = await gitTree(this.git, tree);
     await validateCredentialTree(this.git, after, []);
-    if (!policy) return;
+    const credentials = credentialTree(after);
+    if (credentials.size) await this.safeGit.verifyCheckout(tree, [...credentials.keys()], "模块凭据");
+    if (!base && !policy) return;
     const before = await gitTree(this.git, base);
+    assertCredentialRecords(before, credentials);
+    if (!policy) return;
     for (const file of new Set([...before.keys(), ...after.keys()])) {
       const prior = before.get(file),
         next = after.get(file);

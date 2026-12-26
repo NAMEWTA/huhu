@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { closeSync, fstatSync, lstatSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { errors, HuhuError } from "@huhu/contracts";
+import { HuhuError } from "@huhu/contracts";
 import { CredentialError, credentialCipher, type HuhuApi } from "@huhu/kernel";
 
 type Files = HuhuApi["vault"]["files"];
@@ -72,7 +72,9 @@ const unlockRecord = z.strictObject({
 // The copy can unlock itself. Bind its random data key to this exact envelope;
 // never persist the user's passphrase or derive a key from a device or Vault ID.
 function proof(item: Envelope, key: Buffer) {
-  return createHmac("sha256", key).update(JSON.stringify(["huhu/ssh/unlock/v1", item.id, item.checksum])).digest("hex");
+  return createHmac("sha256", key)
+    .update(JSON.stringify(["huhu/ssh/unlock/v1", item.id, item.checksum]))
+    .digest("hex");
 }
 
 export function readUnlock(files: Files, item: Envelope | undefined) {

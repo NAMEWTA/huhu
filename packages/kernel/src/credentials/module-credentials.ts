@@ -1,11 +1,20 @@
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import type { Vault } from "@huhu/vault";
 import { z } from "zod";
 import { CredentialError, type LocalCredentialProtection } from "./protection.js";
-import { generation, identityHash, VaultVersions, purpose, readJson, type Snapshot } from "./versions.js";
+import { generation, identityHash, VaultVersions, purpose, type Snapshot } from "./versions.js";
 
-const entityIdSchema = z.string().min(1);
+import {
+  assertUnique,
+  definitionFile,
+  entityIdSchema,
+  loadDefinitions,
+  parse,
+  type Definition,
+  type DefinitionFiles,
+} from "./definitions.js";
+
 const actionSchema = z.discriminatedUnion("action", [
   z.strictObject({ purpose, action: z.literal("keep") }),
   z.strictObject({ purpose, action: z.literal("clear") }),
@@ -44,13 +53,6 @@ export interface CredentialOwner<T> {
   targets(definition: T): Readonly<Record<string, string>>;
 }
 
-interface Definition<T> {
-  entityId: string;
-  revision: string;
-  definition: T;
-  configured: string[];
-}
-
 type DefinitionRevision = { entityId: string; expectedRevision: string };
 type PortableDefinition<T> = Readonly<Pick<Definition<T>, "entityId" | "definition">>;
 
@@ -65,54 +67,6 @@ interface OwnerQueue {
 }
 
 const queues = new Map<string, OwnerQueue>();
-
-function parse<T>(schema: z.ZodType<T>, input: unknown, code: "invalid-input" | "corrupt"): T {
-  const result = schema.safeParse(input);
-  if (!result.success) throw new CredentialError(code);
-  return result.data;
-}
-
-function assertUnique(values: readonly string[], code: "invalid-input" | "corrupt"): void {
-  if (new Set(values).size !== values.length) throw new CredentialError(code);
-}
-
-const definitionFile = (pluginId: string) => `.huhu/module-credentials/${identityHash(pluginId)}.json`;
-type DefinitionFiles = Pick<Vault["files"], "abs" | "read">;
-
-function loadDefinitions<T>(
-  files: DefinitionFiles,
-  path: string,
-  definition: z.ZodType<T>,
-  onBytes?: (bytes: Buffer) => void,
-): { entries: Definition<T>[]; version: string | null } {
-  const stats = lstatSync(files.abs(path), { throwIfNoEntry: false });
-  if (stats && !stats.isFile()) throw new CredentialError("corrupt");
-  const file = files.read(path);
-  if (file === null) return { entries: [], version: null };
-  const entries = parseDefinitions(file.bytes, definition);
-  onBytes?.(file.bytes);
-  return { entries, version: file.version };
-}
-
-export function parseDefinitions<T>(bytes: Buffer, definition: z.ZodType<T>): Definition<T>[] {
-  const schema = z.strictObject({
-    format: z.literal(1),
-    entries: z.array(
-      z.strictObject({ entityId: entityIdSchema, revision: generation, definition, configured: z.array(purpose) }),
-    ),
-  });
-  const { entries } = parse(schema, readJson(bytes), "corrupt");
-  assertUnique(
-    entries.map((entry) => entry.entityId),
-    "corrupt",
-  );
-  assertUnique(
-    entries.map((entry) => entry.revision),
-    "corrupt",
-  );
-  for (const entry of entries) assertUnique(entry.configured, "corrupt");
-  return entries;
-}
 
 /**
  * One private owner per plugin and open Vault. Credential material is accessed only by the Vault writer.
@@ -486,7 +440,7 @@ export class ModuleCredentials<T> {
           },
         }),
       };
-      await this.#vault.files.write(this.#file, Buffer.from(JSON.stringify({ format: 1, entries }) + "\n"), options);
+      await this.#vault.files.write(this.#file, Buffer.from(JSON.stringify({ format: 1, entries })), options);
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (code === "VERSION_CONFLICT" || code === "NAME_CONFLICT" || code === "NOT_FOUND")

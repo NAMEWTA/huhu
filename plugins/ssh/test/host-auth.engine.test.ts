@@ -38,10 +38,16 @@ async function start(
   desktopUserData: string,
   create = false,
   choices: Readonly<Record<string, boolean>> = {},
+  useVaultStore = false,
 ) {
   const protection = new TestProtection(desktopUserData);
   if (create) seedPluginPreferences(vaultPath, { ssh: true, ...choices });
-  const engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection: protection, create });
+  const engine = await boot({
+    vaultPath,
+    desktopUserData,
+    ...(!useVaultStore && { moduleCredentialProtection: protection }),
+    create,
+  });
   const client = new EngineClient({
     baseUrl: `http://127.0.0.1:${engine.port}`,
     host: { kind: "desktop", token: engine.rendererToken },
@@ -51,14 +57,14 @@ async function start(
   return { engine, client, protection };
 }
 
-async function fixture(choices?: Readonly<Record<string, boolean>>) {
+async function fixture(choices?: Readonly<Record<string, boolean>>, useVaultStore = false) {
   const root = mkdtempSync(path.join(tmpdir(), "huhu-ssh-owner-"));
   roots.push(root);
   const vaultPath = path.join(root, "vault");
   const userData = path.join(root, "user-data");
   mkdirSync(vaultPath);
   mkdirSync(userData);
-  return { ...(await start(vaultPath, userData, true, choices)), root, vaultPath, userData };
+  return { ...(await start(vaultPath, userData, true, choices, useVaultStore)), root, vaultPath, userData };
 }
 
 async function server(options: Parameters<typeof startFakeSsh>[0]) {
@@ -512,7 +518,7 @@ engineTest("SFTP 拒绝仅绑定主机的旧请求，绑定原文件会话后可
 engineTest(
   "SSH 完整备份换设备自动解锁，分享副本需独立口令且无需本机凭据后端",
   async () => {
-    const live = await fixture({ safe: true });
+    const live = await fixture({ safe: true }, true);
     const secret = randomUUID();
     const remote = await server({ password: secret });
     const profile = {
@@ -600,7 +606,6 @@ engineTest(
       { write: true },
     );
 
-    live.protection.unavailable = "unavailable";
     const keyPassphrase = randomUUID();
     const keyPair = makePuttyKey(2, keyPassphrase);
     const keyRemote = await server({ publicKey: keyPair.publicKey });
@@ -642,8 +647,7 @@ engineTest(
       expect(existsSync(path.join(targetDir, unlockFile))).toBe(purpose === "backup");
       const device = path.join(live.root, purpose + "-device");
       mkdirSync(device);
-      const copy = await start(targetDir, device);
-      copy.protection.unavailable = "unavailable";
+      const copy = await start(targetDir, device, false, {}, true);
       expect(copy.engine.vault.id).not.toBe(live.engine.vault.id);
       const available = purpose === "backup";
       expect(await copy.client.call("ssh.keys.list")).toMatchObject([{ id: key.id, referenced: true, available }]);
@@ -674,7 +678,7 @@ engineTest(
     expect(await connect(restored.client, restored.engine, saved.hostId)).toBe("OK");
     await restored.engine.shutdown();
     await live.engine.shutdown();
-    const reopened = await start(live.vaultPath, live.userData);
+    const reopened = await start(live.vaultPath, live.userData, false, {}, true);
     expect(await reopened.client.call("ssh.hosts.list")).toContainEqual(
       expect.objectContaining({ id: saved.hostId, revision: saved.revision, keepaliveIntervalSec: 0 }),
     );

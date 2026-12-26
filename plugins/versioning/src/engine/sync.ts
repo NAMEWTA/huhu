@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
-import { assertCredentialSnapshot, credentialTree } from "./sync-credentials.js";
+import { assertCredentialSnapshot } from "./sync-credentials.js";
 import type { CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
@@ -634,8 +634,8 @@ export class VaultSync {
     policy: KnowledgeSyncPolicy | undefined,
   ): Promise<{ head: string | null; committed: boolean }> {
     const oldHead = await this.head();
-    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked, credentials } =
-      await this.content.planIncluded(oldHead, exclude, policy);
+    const plan = await this.content.planIncluded(oldHead, exclude, policy);
+    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked, credentials } = plan;
     if (blocked) throw errors.invalidInput(blocked);
     if (!files.length && !safeChanged && !credentials.changed && !pruned.length)
       return { head: oldHead, committed: false };
@@ -652,26 +652,8 @@ export class VaultSync {
       GIT_COMMITTER_EMAIL: this.identity.email,
     };
     try {
-      if (oldHead) await this.git.run(["read-tree", oldHead], { env });
-      if (files.length) await this.git.run(["add", "-A", "--", ...files], { env });
-      if (pruned.length)
-        await this.git.run(["update-index", "--force-remove", "-z", "--stdin"], {
-          env,
-          input: `${pruned.join("\0")}\0`,
-        });
-      if (safeChanged) await this.safeGit.stage(previousSafe, selectedSafe, env);
-      if (credentials.changed) await this.safeGit.stage(credentials.previous, credentials.snapshot, env);
-      const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
-      if (oldHead && tree === (await this.git.run(["rev-parse", `${oldHead}^{tree}`])).stdout.trim())
-        return { head: oldHead, committed: false };
-      const candidate = await gitTree(this.git, tree);
-      this.content.verifyAllowed(candidate);
-      if (!credentials.rule && !(await this.safeGit.matches(credentialTree(candidate), credentials.snapshot)))
-        throw errors.invalidInput("Git 候选中的模块凭据与当前快照不一致");
-      await this.content.verifyKnowledgeTree(candidate, policy, exclude);
-      if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe)))
-        throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
-      await this.safeGit.validate(safeTree(candidate));
+      const tree = await this.content.stageCandidate(oldHead, plan, env, policy);
+      if (!tree) return { head: oldHead, committed: false };
       const parent = oldHead ? ["-p", oldHead] : [];
       const commit = (await this.git.run(["commit-tree", tree, ...parent, "-m", message], { env })).stdout.trim();
       // 带旧值校验：同步期间用户自己做了提交时不会被覆盖

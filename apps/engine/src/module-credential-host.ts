@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync,
 import path from "node:path";
 import {
   credentialKeyPath,
+  decodeCredentialKey,
   LocalProtectionError,
   type CredentialOwner,
   type LocalCredentialProtection,
@@ -23,20 +24,20 @@ class VaultCredentialProtection implements LocalCredentialProtection {
     if (!current && create) mkdirSync(directory, { mode: 0o700 });
     const file = this.vault.files.abs(credentialKeyPath(keyId));
     const stat = lstatSync(file, { throwIfNoEntry: false });
-    if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.size !== 32)) throw new LocalProtectionError("unavailable");
+    if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new LocalProtectionError("unavailable");
     return { file, exists: !!stat };
   }
 
   async read(keyId: string): Promise<Buffer | null> {
     const { file, exists } = this.entry(keyId);
-    return exists ? readFileSync(file) : null;
+    return exists ? decodeCredentialKey(readFileSync(file)) : null;
   }
 
   async create(keyId: string, key: Buffer): Promise<void> {
     if (key.length !== 32) throw new LocalProtectionError("unavailable");
     const { file, exists } = this.entry(keyId, true);
     if (exists) throw new LocalProtectionError("unavailable");
-    writeFileSync(file, key, { flag: "wx", mode: 0o600, flush: true });
+    writeFileSync(file, key.toString("base64"), { flag: "wx", mode: 0o600, flush: true });
   }
 
   async remove(keyId: string): Promise<void> {

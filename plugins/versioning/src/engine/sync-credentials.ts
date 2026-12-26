@@ -1,5 +1,5 @@
 import { errors } from "@huhu/contracts";
-import { credentialSnapshot, isCredentialFile } from "@huhu/kernel";
+import { credentialDefinitionFile, credentialSnapshot, isCredentialFile } from "@huhu/kernel";
 import { VaultFiles } from "@huhu/vault";
 import type { GitRunner } from "./git.js";
 import type { gitTree, SafeGit } from "./safe-git.js";
@@ -8,13 +8,28 @@ import { matchingExclude } from "./sync-policy.js";
 type Tree = Awaited<ReturnType<typeof gitTree>>;
 
 // MCP declarations have their own opt-in redaction policy. Git's own login never goes to its remote.
-const owners = ["mail", "mail.ai", "ssh.keys", "ssh.proxy", "knowledge-model"] as const;
-const capture = (root: string) => credentialSnapshot(new VaultFiles(root, undefined, true), owners);
+export const credentialOwners = ["mail", "mail.ai", "ssh.keys", "ssh.proxy", "knowledge-model"] as const;
+function capture(root: string) {
+  try {
+    return credentialSnapshot(new VaultFiles(root, undefined, true), credentialOwners);
+  } catch {
+    throw errors.invalidInput("资料库模块凭据不完整，请恢复资料或重新配置");
+  }
+}
+
+export function assertCredentialRecords(previous: Tree, next: ReadonlyMap<string, unknown>) {
+  for (const owner of credentialOwners) {
+    const path = credentialDefinitionFile(owner);
+    // Intentional removal publishes a new definition, even for the last account.
+    if (previous.has(path) && !next.has(path)) throw errors.invalidInput("缺少已同步的模块凭据定义，请先恢复");
+  }
+}
 export const credentialTree = (tree: Tree) => new Map([...tree].filter(([file]) => isCredentialFile(file)));
 
 export async function planCredentials(root: string, tree: Tree, blobs: SafeGit, exclude: readonly string[]) {
   const previous = credentialTree(tree);
   const snapshot = capture(root);
+  assertCredentialRecords(previous, snapshot);
   const rule = [...snapshot.keys(), ...previous.keys()].map((file) => matchingExclude(file, exclude)).find(Boolean);
   const blocked = rule && previous.size ? "排除规则会拆分已同步的模块凭据，请核对同步范围" : undefined;
   const changed = !rule && !(await blobs.matches(previous, snapshot));
@@ -39,7 +54,7 @@ export async function validateCredentialTree(git: GitRunner, tree: Tree, exclude
     data.set(file, await git.runBuffer(["cat-file", "blob", entry.oid]));
   }
   try {
-    if (credentialSnapshot(data, owners).size === entries.size) return;
+    if (credentialSnapshot(data, credentialOwners).size === entries.size) return;
   } catch {
     // Both malformed and unreferenced files invalidate the entire credential set.
   }
