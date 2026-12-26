@@ -3,9 +3,10 @@ import { Badge, Card, Button, controlMotion } from "@huhu/ui";
 import { DataTable } from "@huhu/ui/data-table";
 import { useWorkbenchTimeZone } from "@huhu/workbench";
 import { type RefObject, type ReactNode, useLayoutEffect, useState } from "react";
-import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
+import { isConsolidation } from "./KnowledgeReceipt.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { occurrenceStateLabel } from "./OccurrenceDetail.js";
+import { usePageKnowledgeReceipts } from "./page-knowledge-receipts.js";
 import { stateLabel } from "./plan-directory-model.js";
 
 type Row = (typeof PlanListPageSchema._output)["plans"][number];
@@ -40,6 +41,14 @@ export function PlanDirectoryList({
   targetName: string;
   sourceTitle(plugin: string): string;
 }) {
+  const receipt = usePageKnowledgeReceipts(
+    rows.flatMap((p) =>
+      isConsolidation(p) && p.lastOccurrence
+        ? [{ planId: p.planId, occurrenceId: p.lastOccurrence.occurrenceId, state: p.lastOccurrence.state }]
+        : [],
+    ),
+    active,
+  );
   const [cards, setCards] = useState(false);
   const { zone } = useWorkbenchTimeZone();
   useLayoutEffect(() => {
@@ -109,20 +118,11 @@ export function PlanDirectoryList({
         <span>
           {" "}
           ·{" "}
-          {p.lastOccurrence ? (
-            isConsolidation(p) && active ? (
-              <KnowledgeReceipt
-                compact
-                planId={p.planId}
-                occurrenceId={p.lastOccurrence.occurrenceId}
-                state={p.lastOccurrence.state}
-              />
-            ) : (
-              occurrenceStateLabel[p.lastOccurrence.state]
-            )
-          ) : (
-            "尚未运行"
-          )}
+          {p.lastOccurrence
+            ? isConsolidation(p) && active
+              ? receipt(p.planId, p.lastOccurrence.occurrenceId)
+              : occurrenceStateLabel[p.lastOccurrence.state]
+            : "尚未运行"}
         </span>
       </>
     );

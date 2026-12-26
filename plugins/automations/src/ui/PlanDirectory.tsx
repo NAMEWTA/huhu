@@ -313,7 +313,7 @@ export function PlanDirectory({
           )}
           <PlanDirectoryList
             panel={panel}
-            active={active}
+            active={active && hostActive}
             paused={paused}
             vaultName={vault.data?.name}
             detailId={detail.data?.planId}

@@ -5,11 +5,12 @@ import { useCapability, useWorkbenchTimeZone, type ModuleProps } from "@huhu/wor
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { KnowledgeReceipt } from "./KnowledgeReceipt.js";
+import { usePageKnowledgeReceipts } from "./page-knowledge-receipts.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 
 interface OccurrenceHistoryProps {
   active: boolean;
+  hostActive?: boolean;
   planId: string | null;
   showAll?(): void;
   openPlan(planId: string): void;
@@ -19,6 +20,7 @@ interface OccurrenceHistoryProps {
 }
 export function OccurrenceHistory({
   active,
+  hostActive = true,
   planId,
   showAll,
   openPlan,
@@ -60,6 +62,13 @@ export function OccurrenceHistory({
     (row) => (!planId || row.plan.planId === planId) && (!runs || row.phase !== "claimed"),
   );
   const planTitles = new Map((page.error ? [] : (page.data?.planTitles ?? [])).map((entry) => [entry.planId, entry]));
+  const consolidated = (row: Occurrence) => planTitles.get(row.plan.planId)?.knowledgeConsolidation === true;
+  const receipt = usePageKnowledgeReceipts(
+    rows
+      .filter(consolidated)
+      .map((row) => ({ planId: row.plan.planId, occurrenceId: row.occurrenceId, state: row.state })),
+    active && hostActive,
+  );
   const sources = new Set(rows.map((row) => row.plan.planId));
   if (source) sources.add(source);
   const matched = rows.filter(
@@ -209,12 +218,8 @@ export function OccurrenceHistory({
           {
             id: "state",
             header: "结果",
-            cell: (row) => (
-              <OccurrenceResult
-                row={row}
-                consolidation={active && planTitles.get(row.plan.planId)?.knowledgeConsolidation === true}
-              />
-            ),
+            cell: (row) =>
+              consolidated(row) ? receipt(row.plan.planId, row.occurrenceId) : occurrenceStateLabel[row.state],
           },
         ]}
         rowActions={(row) => (
@@ -281,15 +286,6 @@ export function OccurrenceHistory({
       )}
     </section>
   );
-}
-
-function OccurrenceResult({ row, consolidation }: { row: Occurrence; consolidation: boolean }) {
-  if (consolidation) {
-    // Preserve the existing subject-authorized knowledge capability. The
-    // page flag categorizes a plan; it does not authorize its receipt.
-    return <KnowledgeReceipt compact planId={row.plan.planId} occurrenceId={row.occurrenceId} state={row.state} />;
-  }
-  return <>{occurrenceStateLabel[row.state]}</>;
 }
 
 const occurredAt = (row: Occurrence) =>
