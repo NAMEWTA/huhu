@@ -69,6 +69,22 @@ export class IndexPublication {
     return corpus.reconcileCleanup();
   }
 
+  /** Settle only the corpus transaction owned by this rebuild. Published
+   * changes must be reconciled even if the persistent cache couldn't commit. */
+  finishRebuild(started: boolean, published: boolean, first: boolean, removed: Set<string>) {
+    const corpus = this.lifecycle.corpus();
+    const persisted =
+      started && corpus?.rebuilding && corpus.finish(published, published && this.projection.failedPaths.size === 0);
+    corpus?.settleLive(published, (p) => this.mutations.search().sourceOf(p));
+    if (published && corpus) {
+      if (this.requested && (!persisted || !this.projection.failedPaths.size))
+        corpus.recordPersistence(null, !!persisted);
+      if (first && this.requested && !persisted) corpus.requestPurge(null);
+      corpus.requestPurge(removed);
+      if (persisted && removed.size) this.reconcileCleanup();
+    }
+  }
+
   freshCreationBatch(changes: Changes): boolean {
     return (
       changes.length >= WATCH_STAGE_ROWS &&

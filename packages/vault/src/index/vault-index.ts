@@ -4,9 +4,9 @@ import type { ReadOnlyRoot } from "../identity.js";
 import type { VaultFiles } from "../write.js";
 import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
-import { IndexSourceReader, type NoteMeta, type SearchAccess } from "./index-file-source.js";
+import { IndexSourceReader, type SearchAccess } from "./index-file-source.js";
 import { IndexProjection, type Changes, type ProjectionMutationPort, type TreeEntry } from "./index-projection.js";
-import { InitialIndexReaders } from "./initial-index-readers.js";
+import { InitialIndexReaders, IndexBuildRows } from "./initial-index-readers.js";
 import { IndexWatchPreparation } from "./index-watch-preparation.js";
 import type { WatchPreparationRenewal } from "../watch/preparation-fence.js";
 import {
@@ -143,11 +143,8 @@ export class VaultIndex {
     this.projection.tree = this.projection.treeFrom(snap);
     this.projection.sortedPaths = undefined;
     this.projection.revision++;
-    const building = (this.building = this.rebuildContent(
-      [...snap.keys()],
-      signal,
-      snapshot ? initialReader : undefined,
-    ));
+    const reader = snapshot && initialReader;
+    const building = (this.building = this.rebuildContent([...snap.keys()], signal, reader));
     try {
       if (!(await building) || this.closed) return false;
       if (binding && (!binding.current() || binding.revision !== revision)) return false;
@@ -241,30 +238,12 @@ export class VaultIndex {
     this._indexing = true;
     this.cancelRequested = false;
     this.projection.dirty.clear();
-    const nextNotes = new Map<string, NoteMeta>();
-    const nextFailures = new Set<string>();
+    const rows = new IndexBuildRows(this.source, nextSearch, suppressed);
     try {
-      const local = (p: string) => {
-        if (!this.source.indexFile(p, nextNotes, nextSearch, undefined, suppressed)) nextFailures.add(p);
-      };
-      if (
-        initialReader &&
-        first &&
-        !this.binding &&
-        started &&
-        requested?.size === 0 &&
-        !this.publication.withdrawn.size
-      ) {
-        // Before the first publication there are no queryable rows. Restrict
-        // this to a writable shared startup snapshot without any exclusions.
+      const fresh = started && first && !this.binding && !this.publication.withdrawn.size;
+      if (initialReader && fresh && requested?.size === 0) {
         const readers = (this.initialReaders = new InitialIndexReaders());
-        const complete = await readers.run(initialReader, this.root, paths, signal, local, (row) => {
-          if (row.kind === "ready") {
-            if (row.note) nextNotes.set(row.path, row.note);
-            nextSearch.upsert(row.doc, row.source);
-          } else if (row.kind === "failed") nextFailures.add(row.path);
-          else local(row.path);
-        });
+        const complete = await readers.run(initialReader, this.root, paths, signal, rows.local, rows.accept);
         if (!complete || requested !== this.publication.requested) return false;
       } else {
         if (!this.built && paths.length < 50) await new Promise<void>((resolve) => setImmediate(resolve));
@@ -272,23 +251,23 @@ export class VaultIndex {
         for (const p of paths) {
           if (++i % 50 === 0) await new Promise((r) => setImmediate(r));
           if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
-          local(p);
+          rows.local(p);
         }
       }
       if (this.cancelRequested || signal?.aborted || (this.binding && !this.binding.current())) return false;
       if (ready && requested && requested === this.publication.requested) {
         for (const p of this.publication.withdrawn) {
-          if (!requested.has(p) && !nextFailures.has(p)) this.publication.withdrawn.delete(p);
+          if (!requested.has(p) && !rows.failures.has(p)) this.publication.withdrawn.delete(p);
         }
       }
-      this.projection.notes = nextNotes;
+      this.projection.notes = rows.notes;
       const old = this.search;
       this.search = nextSearch;
       this.retire(old);
       this.built = true;
       this.awaitingFirstBuild = false;
       this.searchCleared = false;
-      this.projection.failedPaths = nextFailures;
+      this.projection.failedPaths = rows.failures;
       this._indexing = false;
       const touched = [...this.projection.dirty];
       this.projection.dirty.clear();
@@ -298,18 +277,7 @@ export class VaultIndex {
       this._indexing = false;
       this.initialReaders = undefined;
       const published = this.search === nextSearch;
-      const persisted =
-        started &&
-        this.corpus?.rebuilding &&
-        this.corpus.finish(published, published && this.projection.failedPaths.size === 0);
-      this.corpus?.settleLive(published, (p) => this.search.sourceOf(p));
-      if (published && this.corpus) {
-        if (this.publication.requested && (!persisted || !this.projection.failedPaths.size))
-          this.corpus.recordPersistence(null, !!persisted);
-        if (first && this.publication.requested && !persisted) this.corpus.requestPurge(null);
-        this.corpus.requestPurge(removed);
-        if (persisted && removed.size) this.publication.reconcileCleanup();
-      }
+      this.publication.finishRebuild(!!started, published, first, removed);
       if (this.search !== nextSearch) nextSearch.close(); // 取消或出错：没被换入的新索引要释放（已换入的是当前索引，不能关）
     }
   }
