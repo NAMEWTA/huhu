@@ -16,6 +16,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { platformRename } from "../packages/vault/src/rename-platform.ts";
 import { projectRendererAssets, rendererGraphModuleSource } from "./renderer-projection.mjs";
 import { verifyDesktopAsar, verifyServerDirectory, verifyServerArchive } from "./check-asar-contents.mjs";
 import { RENDERER_MANIFEST, loadRendererManifest } from "../packages/contracts/src/renderer-assets.ts";
@@ -200,6 +201,27 @@ test("rollback leaves replacement directories alone, including an empty name cla
   assert.equal(readFileSync(path.join(f.web, "other"), "utf8"), "new owner");
   for (const dir of [f.web, f.packedDesktop]) assertOriginal(backups.get(dir), dir);
   assertOriginal(f.desktop);
+});
+
+test("the native move cannot replace an empty directory claimed after the last check", (t) => {
+  const f = previouslyPublished(t);
+  const rename = platformRename();
+  let backup;
+  assert.throws(
+    () =>
+      projectRendererAssets(f.options, {
+        rename(from, to) {
+          if (from === f.web) backup = to;
+          if (to === f.web && from.startsWith(to + ".stage-")) mkdirSync(to);
+          return rename(from, to);
+        },
+      }),
+    AggregateError,
+  );
+  assert.deepEqual(readdirSync(f.web), []);
+  assertOriginal(backup, f.web);
+  assertOriginal(f.desktop);
+  assertOriginal(f.packedDesktop);
 });
 
 test("one emitted-graph fixture yields complete independent hosts, unique packaged bytes and no stale assets", (t) => {

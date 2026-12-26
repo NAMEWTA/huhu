@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import {
   cpSync,
-  existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -20,6 +19,7 @@ import {
   rendererRequestName,
   validRendererAssetName,
 } from "../packages/contracts/src/renderer-assets.ts";
+import { platformRename } from "../packages/vault/src/rename-platform.ts";
 
 // These exact IDs are Vite/Rolldown's generated runtime modules, not source
 // files relative to the host build cwd. Keep every other virtual/non-file ID
@@ -128,21 +128,106 @@ function projection({ graphRoot, graph, entries, runtimeAssets }, host) {
   return files;
 }
 
+// Never use a replacing rename, even after an absence check: an empty directory can
+// be claimed before the system call. Recheck ownership on every Windows retry.
+function directoryAt(file) {
+  const entry = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+  if (entry && (!entry.isDirectory() || !entry.ino)) throw new Error(`Invalid renderer directory: ${file}`);
+  return entry;
+}
+
+function verifyDirectory(file, expected) {
+  const current = directoryAt(file);
+  if (
+    !current ||
+    current.dev !== expected.dev ||
+    current.ino !== expected.ino ||
+    current.birthtimeNs !== expected.birthtimeNs
+  )
+    throw new Error(`Renderer directory missing or replaced: ${file}`);
+}
+
+function projectionMover({ platform = process.platform, rename = platformRename() } = {}) {
+  const delays = [25, 50, 100, 200, 400];
+  return (from, to, expected) => {
+    for (let attempt = 0; ; attempt++) {
+      verifyDirectory(from, expected);
+      if (directoryAt(to)) throw new Error(`Renderer destination occupied: ${from} -> ${to}`);
+      const code = rename(from, to);
+      if (code === 0) return;
+      // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+      if (platform !== "win32" || ![5, 32, 33].includes(code) || attempt >= delays.length)
+        throw Object.assign(new Error(`Renderer rename failed (${platform} ${code}): ${from} -> ${to}`), {
+          code,
+          path: from,
+          dest: to,
+        });
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delays[attempt]);
+    }
+  };
+}
+
+function finishProjections(stages, move, errors) {
+  const rollback = errors.length > 0;
+  const retained = [];
+  for (const state of stages.reverse()) {
+    const { destination, temporary, previous, staged, original, moved, installed } = state;
+    try {
+      if (rollback) {
+        // Withdraw only our own publication. Never recursively delete a live name.
+        if (installed && directoryAt(destination)) {
+          if (moved) verifyDirectory(previous, original);
+          move(destination, temporary, staged);
+        }
+        if (moved) move(previous, destination, original);
+      } else if (moved) {
+        verifyDirectory(destination, staged);
+        verifyDirectory(previous, original);
+        rmSync(previous, { recursive: true });
+      }
+    } catch (error) {
+      errors.push(error);
+      if (rollback && moved) retained.push(previous);
+    }
+    if (rollback) {
+      try {
+        if (directoryAt(temporary)) {
+          verifyDirectory(temporary, staged);
+          rmSync(temporary, { recursive: true });
+        }
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length) {
+    const details = errors.map((error) => (error instanceof Error ? error.message : String(error)));
+    for (const file of retained) details.push(`Check renderer backup: ${file}`);
+    throw new AggregateError(errors, `Renderer projection errors:\n${details.join("\n")}`, { cause: errors[0] });
+  }
+}
+
 /** Stage every complete projection before moving either live output. Roll back any failed move. */
-export function projectRendererAssets(options) {
+export function projectRendererAssets(options, system) {
   const { graphRoot, desktop, web, packedDesktop, entries } = options;
   const d = entries.desktop ? projection(options, "desktop") : undefined;
   const w = projection(options, "web");
   if (d && (!desktop || !packedDesktop)) throw new Error("Missing desktop projection destination");
   const shared = new Set(d ? [...d.keys()].filter((file) => w.has(file)) : []);
   const stageId = randomUUID();
+  const move = projectionMover(system);
   const stages = [];
+  const errors = [];
   const stage = (destination, host, selected, packaged = false) => {
     const temporary = `${destination}.stage-${stageId}`;
     const previous = `${destination}.old-${stageId}`;
     mkdirSync(path.dirname(destination), { recursive: true });
+    const original = directoryAt(destination);
     mkdirSync(temporary);
-    const state = { destination, temporary, previous, moved: false, installed: false };
+    const staged = directoryAt(temporary);
+    if (!staged) throw new Error(`Missing renderer stage: ${temporary}`);
+    const state = { destination, temporary, previous, original, staged, moved: false, installed: false };
     stages.push(state);
     const files = {};
     for (const [file, item] of [...selected.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
@@ -174,21 +259,16 @@ export function projectRendererAssets(options) {
           throw new Error(`Shared renderer bytes differ: ${file}`);
     }
     for (const state of stages) {
-      if (existsSync(state.destination)) {
-        renameSync(state.destination, state.previous);
+      if (state.original) {
+        move(state.destination, state.previous, state.original);
         state.moved = true;
       }
-      renameSync(state.temporary, state.destination);
+      move(state.temporary, state.destination, state.staged);
       state.installed = true;
     }
+    for (const state of stages) verifyDirectory(state.destination, state.staged);
   } catch (error) {
-    for (const state of stages.reverse()) {
-      if (state.installed) rmSync(state.destination, { recursive: true, force: true });
-      if (state.moved) renameSync(state.previous, state.destination);
-    }
-    throw error;
-  } finally {
-    for (const state of stages) rmSync(state.temporary, { recursive: true, force: true });
+    errors.push(error);
   }
-  for (const state of stages) if (state.moved) rmSync(state.previous, { recursive: true, force: true });
+  finishProjections(stages, move, errors);
 }
