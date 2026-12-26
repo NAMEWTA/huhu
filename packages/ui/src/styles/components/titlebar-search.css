@@ -42,7 +42,12 @@ dialog.hu-modal[data-dialog-layout="command-palette"] {
 }
 @supports (backdrop-filter: blur(1px)) {
   @media (forced-colors: none) {
-    dialog.hu-modal[data-dialog-layout="command-palette"] {
+    :root:not([data-theme="apple"]) dialog.hu-modal[data-dialog-layout="command-palette"] {
+      background: var(--chrome, var(--elevated));
+    }
+  }
+  @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+    :root[data-theme="apple"] [data-window-focused="true"] dialog.hu-modal[data-dialog-layout="command-palette"] {
       background: var(--chrome-glass, var(--elevated));
       backdrop-filter: var(--chrome-backdrop, none);
     }

@@ -47,8 +47,11 @@
     }
   }
   @supports (backdrop-filter: blur(1px)) {
-    @media (forced-colors: none) {
-      :root[data-theme="apple"] .hu-app[data-rail="icons"] > .rail[data-expanded] .shell-rail-track {
+    @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+      :root[data-theme="apple"]
+        .hu-app[data-rail="icons"]:has(> [data-window-focused="true"])
+        > .rail[data-expanded]
+        .shell-rail-track {
         background: var(--chrome-glass);
         backdrop-filter: var(--chrome-backdrop);
       }

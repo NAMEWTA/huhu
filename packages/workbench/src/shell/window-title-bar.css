@@ -15,8 +15,8 @@
     background: var(--chrome);
   }
   @supports (backdrop-filter: blur(1px)) {
-    @media (forced-colors: none) {
-      :root[data-theme="apple"] .shell-window-titlebar:not([data-window-focused="false"]) {
+    @media (forced-colors: none) and (not (prefers-reduced-transparency: reduce)) {
+      :root[data-theme="apple"] .shell-window-titlebar[data-window-focused="true"] {
         background: var(--chrome-glass);
         backdrop-filter: var(--chrome-backdrop);
       }
