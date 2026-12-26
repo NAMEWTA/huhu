@@ -43,7 +43,30 @@ vi.mock("@xterm/xterm", () => ({
     onSelectionChange() {
       return { dispose() {} };
     }
-    clearSelection() {}
+    private selection?: { start: { x: number; y: number } } | undefined;
+    buffer = {
+      active: {
+        length: 2,
+        getLine(row: number) {
+          const line = ["aaa", "aa"][row];
+          if (!line) return;
+          return {
+            translateToString: (_trim: boolean, from: number, to: number) => line.slice(from, to),
+            getCell: (column: number) => ({ getWidth: () => 1, getChars: () => line[column] ?? "" }),
+          };
+        },
+      },
+    };
+    getSelectionPosition() {
+      return this.selection;
+    }
+    select(x: number, y: number) {
+      this.selection = { start: { x, y } };
+    }
+    scrollToLine() {}
+    clearSelection() {
+      this.selection = undefined;
+    }
     attachCustomKeyEventHandler() {}
     dispose = xterm.dispose;
   },
@@ -420,7 +443,7 @@ test.each([
         socket.readyState = 3;
         socket.onclose?.(new CloseEvent("close", { code, reason }));
       });
-      const overlay = el.querySelector(".hu-terminal-overlay");
+      const overlay = el.querySelector('.hu-terminal-overlay [role="status"]');
       expect(overlay?.textContent).toBe(
         rejected ? "终端尚未附着，本次连接中待发送的输入未提交。重新附着后请手动输入。" : "连接已断开",
       );
@@ -436,6 +459,100 @@ test.each([
       expect(el.textContent).not.toContain("本次连接中待发送的输入未提交");
       expect(sockets[1]?.send).not.toHaveBeenCalledWith(new TextEncoder().encode("not replayed"));
       expect(sockets[1]?.send).not.toHaveBeenCalledWith(new TextEncoder().encode("sent before disconnect"));
+    } finally {
+      await close();
+    }
+  },
+);
+
+test("scrollback counts overlapping hits, wraps both ways and ignores IME navigation without sending keys", async () => {
+  const { el, sockets, render, fit, close } = terminalFixture();
+  try {
+    await render();
+    await fit();
+    await act(() => el.querySelector<HTMLButtonElement>('button[aria-label="查找终端回滚"]')!.click());
+    const form = el.querySelector("form")!;
+    const input = form.querySelector("input")!;
+    const status = form.querySelector('[role="status"]')!;
+    function change(value: string) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    const next = () =>
+      act(() => {
+        form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      });
+    const back = (isComposing = false) =>
+      act(() => {
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter", shiftKey: true, isComposing }),
+        );
+      });
+    await act(() => change("aa"));
+    await next();
+    expect(status.textContent).toBe("1/3");
+    await back(true);
+    expect(status.textContent).toBe("1/3");
+    await back();
+    expect(status.textContent).toBe("3/3");
+    await next();
+    await next();
+    expect(status.textContent).toBe("2/3");
+    await act(() => change("absent"));
+    expect(status.textContent).toBe("");
+    await next();
+    expect(status.textContent).toContain("无匹配");
+    expect(input.classList.contains("hu-entry-input")).toBe(true);
+    expect(form.querySelectorAll("button.hu-btn, button.hu-icon-btn")).toHaveLength(3);
+    expect(sockets).toHaveLength(1);
+    expect(sockets[0]!.send).not.toHaveBeenCalled();
+  } finally {
+    await close();
+  }
+});
+
+test("the observer badge shares the top search strip, clear of the bottom TUI row", async () => {
+  const { el, render, fit, close } = terminalFixture();
+  try {
+    await render({ observe: true });
+    await fit();
+    const observer = el.querySelector<HTMLElement>('[data-testid="terminal-observer"]')!;
+    expect(observer.textContent).toContain("不能输入");
+    expect(observer.closest(".hu-terminal-search")).not.toBeNull();
+    expect(observer.style.position).toBe("static");
+    expect(observer.style.pointerEvents).toBe("none");
+  } finally {
+    await close();
+  }
+});
+
+test.each([true, false])(
+  "a lost attachment only retries explicitly and never replays input (SSH=%s)",
+  async (acknowledgeOutput) => {
+    const { el, sockets, render, fit, close } = terminalFixture();
+    try {
+      await render({ acknowledgeOutput });
+      await fit();
+      const socket = sockets[0]!;
+      await act(() => socket.onopen?.());
+      xterm.input?.("before");
+      await act(() => {
+        socket.readyState = 3;
+        socket.onclose?.(new CloseEvent("close"));
+      });
+      const reconnect = el.querySelector<HTMLButtonElement>(".hu-terminal-overlay button")!;
+      expect(reconnect?.textContent).toBe("重新连接");
+      expect(sockets).toHaveLength(1);
+      await act(() => reconnect.click());
+      await fit();
+      expect(sockets).toHaveLength(2);
+      const fresh = sockets[1]!;
+      await act(() => fresh.onopen?.());
+      expect(fresh.send).not.toHaveBeenCalledWith(new TextEncoder().encode("before"));
+      expect(el.querySelector(".hu-terminal-overlay button")).toBeNull();
+      await act(() => fresh.onmessage?.({ data: JSON.stringify({ type: "closed" }) }));
+      expect(el.textContent).toContain("程序已结束");
+      expect(el.querySelector(".hu-terminal-overlay button")).toBeNull();
     } finally {
       await close();
     }
