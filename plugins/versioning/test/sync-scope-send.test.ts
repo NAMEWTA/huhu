@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
+import { GitRunner } from "../src/engine/git.js";
 import { VaultSync } from "../src/engine/sync.js";
 import { ScopeSendJournal } from "../src/engine/sync-scope-journal.js";
 import { ScopeRestorePointerJournal } from "../src/engine/sync-scope-restore-journal.js";
@@ -249,7 +250,30 @@ test("实际VaultSync显式接收入口复用当前绑定目标，只抽选中�
   });
   expect(f.sources.ledgerBackup).not.toHaveBeenCalled();
   expect(JSON.stringify(reader)).not.toContain("detached body projection fixture");
-  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, "other-device")).rejects.toThrow();
+  const rejectBeforeGit = async (subject: string) => {
+    const observed = vi.spyOn(GitRunner.prototype, "run");
+    try {
+      const denied = new Error("访问已撤销");
+      await expect(
+        f.sync.prepareScopeReceiveBook(
+          reader.id,
+          book,
+          undefined,
+          () => {
+            throw denied;
+          },
+          subject,
+        ),
+      ).rejects.toBe(denied);
+      await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, subject)).rejects.toThrow(
+        "显式读取预览已失效",
+      );
+      expect(observed).not.toHaveBeenCalled();
+    } finally {
+      observed.mockRestore();
+    }
+  };
+  await rejectBeforeGit("other-device");
   expect(await f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner)).toEqual({
     fileName: "fixture.zip",
     base64: "dGVzdA==",
@@ -260,7 +284,7 @@ test("实际VaultSync显式接收入口复用当前绑定目标，只抽选中�
   expect(chosen).toBe(book);
   expect(attachments).toBe(false);
   await f.sync.cancelScopeReceive(reader.id, owner);
-  await expect(f.sync.prepareScopeReceiveBook(reader.id, book, undefined, permit, owner)).rejects.toThrow();
+  await rejectBeforeGit(owner);
   expect(f.fingerprint()).toEqual(before);
   expect(f.git(f.peer, "rev-parse", "refs/heads/main")).toBe(f.main);
   const prior = await f.sync.previewScopeReceive(undefined, permit, owner);

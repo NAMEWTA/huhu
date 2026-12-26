@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { GitRunner } from "../src/engine/git.js";
+import { workbenchIndexLayout } from "../src/engine/workbench-baseline.js";
 import { VaultGit } from "../src/engine/repo.js";
 import { errors } from "@huhu/contracts";
 
@@ -575,3 +576,68 @@ test("普通 Git 读取未提供取消令牌时不传空属性，提供时保留
     observed.mockRestore();
   }
 }, 30_000);
+
+const locationArgs = [
+  "rev-parse",
+  "--path-format=absolute",
+  "--show-toplevel",
+  "--absolute-git-dir",
+  "--git-common-dir",
+  "--git-path",
+  "index",
+];
+test("普通 Git 前后两轮各一次读取四个真实目录，独立确认共享 index 并传递同一取消信号", async () => {
+  const f = approvedCommitFixture();
+  const locations = [["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"], ["--git-path", "index"]].map(
+    (args) => f.git("rev-parse", "--path-format=absolute", ...args),
+  );
+  const runner = new GitRunner({ workTree: f.root });
+  const actual = await runner.run(locationArgs);
+  expect(actual.stdout.split(/\r?\n/u)).toEqual([...locations, ""]);
+  const observed = vi.spyOn(GitRunner.prototype, "run");
+  const signal = new AbortController().signal;
+  try {
+    const baseline = await new VaultGit(f.root).workbenchBaseline(signal);
+    expect(baseline.head).toBe(f.git("rev-parse", "--verify", "HEAD"));
+    expect(baseline.index).toBe(f.digest());
+    const paths = observed.mock.calls.filter(
+      ([args]) => args.includes("--path-format=absolute") || args.includes("--shared-index-path"),
+    );
+    expect(paths.map(([args]) => args)).toEqual([
+      locationArgs,
+      ["rev-parse", "--shared-index-path"],
+      locationArgs,
+      ["rev-parse", "--shared-index-path"],
+    ]);
+    for (const [, opts] of paths) expect(opts?.signal).toBe(signal);
+  } finally {
+    observed.mockRestore();
+  }
+}, 30_000);
+
+test("组合输出包含换行时按原参数无损重读，两个观测的内容不同则拒绝", async () => {
+  const f = fixture();
+  const gitdir = path.join(f.root, ".git");
+  const index = path.join(gitdir, "with\nnewline");
+  const runner = new GitRunner({ workTree: f.root });
+  let changed = false;
+  const observed = vi.spyOn(runner, "run").mockImplementation(async (args) => {
+    let stdout: string;
+    if (args.includes("--shared-index-path")) stdout = "";
+    else if (args.includes("--show-toplevel") && args.includes("--git-path"))
+      stdout = [f.root, gitdir, gitdir, index, ""].join("\n");
+    else if (args.includes("--show-toplevel")) stdout = f.root + "\n";
+    else if (args.includes("--git-path")) stdout = (changed ? path.join(gitdir, "other") : index) + "\n";
+    else stdout = gitdir + "\n";
+    return { stdout, code: 0, stderr: "" };
+  });
+  try {
+    const layout = await workbenchIndexLayout(f.root, runner);
+    expect(layout.indexPath).toBe(path.join(layout.gitdirPath, "with\nnewline"));
+    expect(observed.mock.calls.filter(([args]) => args.includes("--path-format=absolute"))).toHaveLength(5);
+    changed = true;
+    await expect(workbenchIndexLayout(f.root, runner)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  } finally {
+    observed.mockRestore();
+  }
+});
