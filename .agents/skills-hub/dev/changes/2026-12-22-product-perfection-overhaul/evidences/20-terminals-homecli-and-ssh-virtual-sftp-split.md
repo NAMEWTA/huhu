@@ -26,3 +26,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 [Windows 对照](../../2026-12-22-workbench-delivery-program/source/windows-journeys-bf55d3a90.json) 的 SSH 分隔条触控可用，原 404 断言与实际默认 350 不符。4927f0662 补初值与每步核对。e67894e5a 在独立桌面运行 tests/e2e/workflows/ui09-professional-tracks.spec.ts 的 SSH 连接面板用例，[实测九组记录](../../2026-12-22-workbench-delivery-program/source/windows-a20-e67894e5a.json) 覆盖面板、列边缘及邻区。拖动 32，ArrowRight -16，最后为 366。[两处维护入口更新](../../2026-12-22-workbench-delivery-program/source/windows-journeys-b5af551d7.json)与 HomeCLI 双机分别见前项和[双机与图谱](../../2026-12-22-workbench-delivery-program/source/windows-journeys-e67894e5a.json)。同机 Git 目录归属单测首次 5 秒超时后原时限单跑 2257 ms 通过。待同候选完整复验。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[SFTP 独立远端表格](../../2026-12-22-workbench-delivery-program/source/windows-sftp-cad96c923.json) Windows 无头 Chromium，旧版 81ed9dc1d 和 cad96c923 都固定 600px、5000 项、6 列。新端原入口打包失败，改当前菜单后又因锁定字体缺失失败。接入随包字体后 60vh 将视口压成 480px，5 次全判失败。仅修正独立测试视口回原尺寸，原覆盖断言不变。5/5 成功，每次 335 个窗口全序覆盖，28 行挂载、21 行可见。首屏 p95 61.3 ms 仍超 50 ms。真实宿主网络与单独组件分列。 分段诊断显示首次设置滚动位置等待 27.6–41.7 ms。仅在临时入口省略新挂载自滚动区归零，等待转移至首次布局测量，未改产品。又发现强制合并 CSS 会同时加载 Noto 回退表，按生产分包只挂入口静态依赖后，每轮实查 101 个 Noto 字体面，五轮逐项全序通过，首屏 p95 70.4 ms，2/5 在 50 ms 以内。

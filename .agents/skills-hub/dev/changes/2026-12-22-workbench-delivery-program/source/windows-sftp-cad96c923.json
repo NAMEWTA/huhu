@@ -1,0 +1,1930 @@
+{
+  "platform": "Windows x64，无头 Chromium，合成目录在内存中响应。无 SFTP 网络会话。",
+  "metric": "请求挂载至首个含可操作行的双帧，验证覆盖 5000 项、首中末行及回首行。每轮全新上下文，按五次成功取第 5 个。独立表格与完整 SSH 工作区分列。",
+  "attempts": [
+    "原版本已核实。",
+    "当前版本失去 FloatingMenu 入口，打包失败。",
+    "对齐当前行菜单后，仍因无法找到锁定 Noto 清单失败。",
+    "注册随包字体后，真实虚拟表上限 60vh，实际 480 而非固定的 600，5 次首屏均判失败。",
+    "仅在等高夹具将 max-block-size 固定回 600px，保持产品样式和所有判断不动。使用当前行菜单与工作台注册字体。",
+    "实测强制合并所有 CSS 会重复注册 Noto。再以生产分包规则只随入口加载静态依赖的 CSS，每轮必须取得 101 个 Noto 字体面，仍逐项验证 5000 项。"
+  ],
+  "entryChange": "--- old-entry\n+++ current-entry\n@@ -3,8 +3,9 @@\n import { createRoot } from 'react-dom/client';\n import { EngineProvider, useWorkbenchTimeZone } from '@huhu/workbench';\n import { FileTable } from '../../../plugins/ssh/src/ui/FileTable.tsx';\n-import { FloatingMenu } from '../../../plugins/ssh/src/ui/FloatingMenu.tsx';\n+import { fileRowMenu } from '../../../plugins/ssh/src/ui/file-row-menu.ts';\n import { FileEntry } from '../../../plugins/ssh/src/shared/files.ts';\n+import { installWorkbenchUiFonts } from '@huhu/ui/noto-fonts';\n import '@huhu/ui/styles.css';\n import '@huhu/workbench/shell.css';\n import '../../../plugins/ssh/src/ui/ssh.css';\n@@ -21,12 +22,13 @@\n // not compact, no split-pane fit, no queued transfers. No live commands.\n const unavailable=()=>{throw new Error('Unexpected remote action');};\n const selection={names:[],disabled:false,toggle:unavailable,setAll:unavailable,clear:unavailable};\n-const actions=entry=>h(FloatingMenu,{label:'操作 '+entry.name,disabled:false,rowAction:'on-interaction',\n-  entries:[{label:'编辑',run:unavailable},{label:'下载',run:unavailable},'separator',\n-    {label:'属性',run:unavailable},{label:'重命名',run:unavailable},'separator',\n-    {label:'删除',danger:true,run:unavailable}]});\n+const menuActions=entry=>fileRowMenu(entry,{\n+  desktop:false, cwd:'/', ready:true, queuedTransfers:false,\n+  editEntry:unavailable, downloadEntry:unavailable, setError:unavailable, setCopyEntry:unavailable,\n+  setPropertyPath:unavailable, setField:unavailable, setPending:unavailable,\n+});\n const style=document.createElement('style');\n-style.textContent='#root .ssh-file-table {height: 600px; width: min(100%, 1180px); overflow: auto;}';\n+style.textContent='#root .ssh-file-table {height: 600px; max-block-size: 600px; width: min(100%, 1180px); overflow: auto;}';\n document.head.append(style);\n \n const fileNumber=row=>{\n@@ -156,7 +158,8 @@\n     };\n     return ()=>{window.showDirectory=undefined;};\n   },[zone,mount]);\n-  return mount ? h(FileTable,{entries,caption:'远端目录项目',onOpen:unavailable,selection,actions,\n+  return mount ? h(FileTable,{entries,caption:'远端目录项目',onOpen:unavailable,selection,menuActions,menuScope:JSON.stringify(['fixture','/']),\n     current:null,disabled:false,compact:false,fit:false}) : null;\n }\n+if(await installWorkbenchUiFonts()==='system') throw new Error('Bundled fonts required');\n createRoot(document.getElementById('root')).render(h(EngineProvider,{endpoint},h(TableFixture)));\n",
+  "observations": [
+    {
+      "id": "win-base24-20261226T081844328Z-9c917e2f",
+      "revision": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "d85b42c51e85fcf81870cd21061ea8512d3998ae72c1f94116c5395ec755b980",
+      "reportSha256": "913eef681e8be90ed7d51558a24c19f1681c31a603a7774333b70a588dab9be1",
+      "results": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 8943.39,
+            "p50": 8943.39,
+            "p95": 8943.39,
+            "max": 8943.39
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 134.13940000000184,
+            "p50": 156.00830000000133,
+            "p95": 167.69920000000093,
+            "max": 167.69920000000093
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 1642.1000000238419,
+            "p50": 1725,
+            "p95": 1778.5,
+            "max": 1778.5
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        }
+      },
+      "frames": [
+        {
+          "i": 0,
+          "commitMs": 623.2000000476837,
+          "frameMs": 1725,
+          "count": 5000,
+          "rows": 5000,
+          "visible": true,
+          "height": 600,
+          "mounted": 5000,
+          "firstIndex": 0,
+          "lastIndex": 18,
+          "visibleRows": 19,
+          "scrollHeight": 150038,
+          "zone": "UTC"
+        },
+        {
+          "i": 1,
+          "commitMs": 528,
+          "frameMs": 1764,
+          "count": 5000,
+          "rows": 5000,
+          "visible": true,
+          "height": 600,
+          "mounted": 5000,
+          "firstIndex": 0,
+          "lastIndex": 18,
+          "visibleRows": 19,
+          "scrollHeight": 150038,
+          "zone": "UTC"
+        },
+        {
+          "i": 2,
+          "commitMs": 483.2999999523163,
+          "frameMs": 1642.1000000238419,
+          "count": 5000,
+          "rows": 5000,
+          "visible": true,
+          "height": 600,
+          "mounted": 5000,
+          "firstIndex": 0,
+          "lastIndex": 18,
+          "visibleRows": 19,
+          "scrollHeight": 150038,
+          "zone": "UTC"
+        },
+        {
+          "i": 3,
+          "commitMs": 540.1000000238419,
+          "frameMs": 1778.5,
+          "count": 5000,
+          "rows": 5000,
+          "visible": true,
+          "height": 600,
+          "mounted": 5000,
+          "firstIndex": 0,
+          "lastIndex": 18,
+          "visibleRows": 19,
+          "scrollHeight": 150038,
+          "zone": "UTC"
+        },
+        {
+          "i": 4,
+          "commitMs": 540,
+          "frameMs": 1709.1000000238419,
+          "count": 5000,
+          "rows": 5000,
+          "visible": true,
+          "height": 600,
+          "mounted": 5000,
+          "firstIndex": 0,
+          "lastIndex": 18,
+          "visibleRows": 19,
+          "scrollHeight": 150038,
+          "zone": "UTC"
+        }
+      ],
+      "verification": [
+        {
+          "i": 0,
+          "mounted": 5000,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": true,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 4,
+          "allVisible": true
+        },
+        {
+          "i": 1,
+          "mounted": 5000,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": true,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 4,
+          "allVisible": true
+        },
+        {
+          "i": 2,
+          "mounted": 5000,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": true,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 4,
+          "allVisible": true
+        },
+        {
+          "i": 3,
+          "mounted": 5000,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": true,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 4,
+          "allVisible": true
+        },
+        {
+          "i": 4,
+          "mounted": 5000,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": true,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 4,
+          "allVisible": true
+        }
+      ]
+    },
+    {
+      "id": "win-hot26-20261226T102826104Z-5c94b076",
+      "revision": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "90a30a18c57932589a98f0540662ace665982334d81cafd27eb4df6fd7d2dd84",
+      "reportSha256": "221df1d0435db4d47284a3a882a30c130a5662dab887899bbf62a59545f24f5a",
+      "results": {
+        "ok": 0,
+        "failed": 1,
+        "timeout": 0,
+        "skipped": 10
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 1,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 5
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 5
+        }
+      },
+      "frames": [],
+      "verification": []
+    },
+    {
+      "id": "win-sftp26-20261226T103812271Z-beacb559",
+      "revision": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "eda89550106f88034119248e6b44dc86daf8790c42ef110f35943ab9fd72c798",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "630144689363a3a6136a15fa9fbb96b52a3aeeda0b368e0e0e828f6d32997dec",
+      "reportSha256": "c8582a35ab5ecb35f027eb9bf7e93231e2a1f825666b7cf9eddeb27d3684c838",
+      "results": {
+        "ok": 0,
+        "failed": 1,
+        "timeout": 0,
+        "skipped": 10
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 1,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 5
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 5
+        }
+      },
+      "frames": [],
+      "verification": []
+    },
+    {
+      "id": "win-sftpb26-20261226T104220090Z-4a8cd6ff",
+      "revision": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "3006862d8620d1c2b0653f0c5963b36547404c82c30483195aa6a028cd67ad39",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "8ca0af674100b7a7ac0e81179989d2df2c4708e13120dac7995d0b9a5cbbe97b",
+      "reportSha256": "9b4096c16725ff7ecac6fb61718035f0b50e8e1064f6ca558da0a32582c0147b",
+      "results": {
+        "ok": 6,
+        "failed": 5,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2592.7983,
+            "p50": 2592.7983,
+            "p95": 2592.7983,
+            "max": 2592.7983
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 188.2524999999996,
+            "p50": 206.0689000000002,
+            "p95": 242.8676999999998,
+            "max": 242.8676999999998
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 5,
+          "timeout": 0,
+          "skipped": 0
+        }
+      },
+      "frames": [
+        {
+          "i": 0,
+          "commitMs": 68.60000002384186,
+          "frameMs": 85.5,
+          "count": 5000,
+          "rows": 24,
+          "visible": false,
+          "height": 480,
+          "mounted": 24,
+          "firstIndex": 0,
+          "lastIndex": 15,
+          "visibleRows": 16,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 1,
+          "commitMs": 66.60000002384186,
+          "frameMs": 81.90000009536743,
+          "count": 5000,
+          "rows": 24,
+          "visible": false,
+          "height": 480,
+          "mounted": 24,
+          "firstIndex": 0,
+          "lastIndex": 15,
+          "visibleRows": 16,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 2,
+          "commitMs": 66,
+          "frameMs": 85.40000009536743,
+          "count": 5000,
+          "rows": 24,
+          "visible": false,
+          "height": 480,
+          "mounted": 24,
+          "firstIndex": 0,
+          "lastIndex": 15,
+          "visibleRows": 16,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 3,
+          "commitMs": 66,
+          "frameMs": 81.29999995231628,
+          "count": 5000,
+          "rows": 24,
+          "visible": false,
+          "height": 480,
+          "mounted": 24,
+          "firstIndex": 0,
+          "lastIndex": 15,
+          "visibleRows": 16,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 4,
+          "commitMs": 64.39999997615814,
+          "frameMs": 80.30000007152557,
+          "count": 5000,
+          "rows": 24,
+          "visible": false,
+          "height": 480,
+          "mounted": 24,
+          "firstIndex": 0,
+          "lastIndex": 15,
+          "visibleRows": 16,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        }
+      ],
+      "verification": []
+    },
+    {
+      "id": "win-sftpc26-20261226T104452471Z-4b9a26d5",
+      "revision": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "driver": {
+        "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "937b375c11554e8bb42b214a1c999a47f575b3eff4192571fdc7c84c26530442",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "fe8790630ff4717cd965267ab042a7c49aa6309961c5cdf83594617dab9bf3c0",
+      "reportSha256": "facda3cf5b386723c80d22a29e3f5f9946d13ea745988e954ac71516cbe11158",
+      "results": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2708.0504,
+            "p50": 2708.0504,
+            "p95": 2708.0504,
+            "max": 2708.0504
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 143.8822,
+            "p50": 166.61929999999847,
+            "p95": 207.67689999999993,
+            "max": 207.67689999999993
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 50.40000009536743,
+            "p50": 56.39999997615814,
+            "p95": 61.299999952316284,
+            "max": 61.299999952316284
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        }
+      },
+      "frames": [
+        {
+          "i": 0,
+          "commitMs": 49.39999997615814,
+          "frameMs": 61.299999952316284,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 1,
+          "commitMs": 44.09999990463257,
+          "frameMs": 55.299999952316284,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 2,
+          "commitMs": 40.200000047683716,
+          "frameMs": 50.40000009536743,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 3,
+          "commitMs": 49.799999952316284,
+          "frameMs": 59.200000047683716,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 4,
+          "commitMs": 46.09999990463257,
+          "frameMs": 56.39999997615814,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        }
+      ],
+      "verification": [
+        {
+          "i": 0,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 1,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 2,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 3,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 4,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        }
+      ]
+    },
+    {
+      "id": "win-sftpd27-20261226T110239696Z-f00a1ac9",
+      "revision": "cad96c923684271d66421e8a4fb3536244c568ff",
+      "driver": {
+        "browser.mjs": "420db2e24cd7d507e71377640b33670445b97c2375b91c746be74d1532c13da6",
+        "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+        "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+        "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+        "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+        "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+        "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+        "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+        "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+        "sftp-entry.mjs": "937b375c11554e8bb42b214a1c999a47f575b3eff4192571fdc7c84c26530442",
+        "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+      },
+      "eventsSha256": "612538350dbfbe2d5ec3aa7646c6b5b656dcb1dfea932e2ac4139bc91c52c603",
+      "reportSha256": "e4267046716537fbb0f4bc162fb898245da8aead3a34c607c5651587d8b6690d",
+      "results": {
+        "ok": 11,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0
+      },
+      "series": {
+        "sftp.prepareBundle": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2541.6945,
+            "p50": 2541.6945,
+            "p95": 2541.6945,
+            "max": 2541.6945
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.context": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 143.0538000000015,
+            "p50": 159.1752000000015,
+            "p95": 209.54369999999972,
+            "max": 209.54369999999972
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        },
+        "sftp.firstScreen": {
+          "attempts": 5,
+          "success": 5,
+          "ms": {
+            "n": 5,
+            "min": 45.700000047683716,
+            "p50": 54.10000002384186,
+            "p95": 70.39999997615814,
+            "max": 70.39999997615814
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0
+        }
+      },
+      "frames": [
+        {
+          "i": 0,
+          "commitMs": 52,
+          "frameMs": 70.39999997615814,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 1,
+          "commitMs": 45.39999997615814,
+          "frameMs": 54.10000002384186,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 2,
+          "commitMs": 38.299999952316284,
+          "frameMs": 48.10000002384186,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 3,
+          "commitMs": 35.200000047683716,
+          "frameMs": 45.700000047683716,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        },
+        {
+          "i": 4,
+          "commitMs": 54.299999952316284,
+          "frameMs": 64.5,
+          "count": 5000,
+          "rows": 28,
+          "visible": true,
+          "height": 600,
+          "mounted": 28,
+          "firstIndex": 0,
+          "lastIndex": 20,
+          "visibleRows": 21,
+          "scrollHeight": 140032,
+          "zone": "UTC"
+        }
+      ],
+      "verification": [
+        {
+          "i": 0,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 1,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 2,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 3,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        },
+        {
+          "i": 4,
+          "mounted": 28,
+          "coverage": 5000,
+          "ordered": true,
+          "fullMount": false,
+          "firstVerified": true,
+          "lastVerified": true,
+          "middleVerified": true,
+          "backVerified": true,
+          "ranges": 335,
+          "allVisible": true
+        }
+      ],
+      "fonts": [
+        {
+          "total": 107,
+          "noto": 101
+        },
+        {
+          "total": 107,
+          "noto": 101
+        },
+        {
+          "total": 107,
+          "noto": 101
+        },
+        {
+          "total": 107,
+          "noto": 101
+        },
+        {
+          "total": 107,
+          "noto": 101
+        }
+      ]
+    }
+  ],
+  "splitChange": "--- all-styles\n+++ entry-styles\n@@ -48,16 +48,28 @@\n     plugins:[{name:'e2-table-entry',enforce:'pre',resolveId:id=>id==='e2-table'?virtual:null,\n       load:id=>id===virtual?entry:null},...options.plugins],\n     build:{write:false,outDir:path.join(scratch,'bundle'),emptyOutDir:false,copyPublicDir:false,\n-      cssCodeSplit:false,modulePreload:false,rolldownOptions:{input:'e2-table'}}});\n+      cssCodeSplit:true,modulePreload:false,rolldownOptions:{input:'e2-table'}}});\n   const files=new Map();\n   let js;\n-  const styles=[];\n+  const styles=[], chunks=new Map();\n   for (const asset of [app].flat().flatMap(item=>item.output)) {\n     const name='/'+asset.fileName;\n     if (asset.type==='chunk' && asset.isEntry) js=name;\n-    if (name.endsWith('.css')) styles.push(name);\n+    if (asset.type==='chunk') chunks.set(asset.fileName,asset);\n     files.set(name,Buffer.from(asset.type==='chunk'?asset.code:asset.source));\n   }\n+  // Match the real entry. The font loader conditionally imports the fallback\n+  // sheet, so attaching every emitted asset registers the same faces twice.\n+  const seenChunks=new Set();\n+  function collect(file) {\n+    if (seenChunks.has(file)) return;\n+    seenChunks.add(file);\n+    const chunk=chunks.get(file);\n+    requireThat(!!chunk, 'missing-entry-dependency');\n+    for(const dep of chunk.imports) collect(dep);\n+    for(const css of chunk.viteMetadata.importedCss) if(!styles.includes('/'+css)) styles.push('/'+css);\n+  }\n+  collect(js.slice(1));\n   requireThat(js && styles.length,'fixture-bundle');\n   const html='<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">'+\n     styles.map(url=>'<link rel=\"stylesheet\" href=\"'+url+'\">').join('')+\n@@ -87,7 +99,11 @@\n         await measure('sftp.context',{i},()=>bounded(45000,async()=>{\n           await page.goto(origin,{waitUntil:'domcontentloaded',timeout:20000});\n           await page.waitForFunction(()=>typeof window.showDirectory==='function',null,{timeout:20000});\n-          await page.evaluate(()=>document.fonts.ready.then(()=>true));\n+          const fonts=await page.evaluate(()=>document.fonts.ready.then(()=>({\n+            total:document.fonts.size, noto:[...document.fonts].filter(f=>f.family.includes('Noto Sans SC')).length\n+          })));\n+          detail('sftp.fonts',fonts);\n+          requireThat(fonts.noto===101,'noto-count');\n         },'sftp-setup'),check);\n         await measure('sftp.firstScreen',{i,entries:5000,columns:6,fixture:'remote-standard'},()=>bounded(35000,async()=>{\n           await page.evaluate(()=>window.showDirectory());\n",
+  "diagnostics": [
+    {
+      "id": "win-sftpdiag27-20261226T105608086Z-d660394c",
+      "scope": "仅诊断，在独立 Vite 入口加标记。第二组仅对新挂载、自有滚动的首屏省略归零，不改产品。",
+      "digest": "f1b645ab469a332d3416bc988e62ae49718119e7ef2e24c14d9abf07fe1aa3d2",
+      "stages": [
+        [
+          [
+            "show",
+            173.29999995231628
+          ],
+          [
+            "begin",
+            174.10000002384186
+          ],
+          [
+            "sort-begin",
+            174.69999992847443
+          ],
+          [
+            "sort-end",
+            175.79999995231628
+          ],
+          [
+            "body-end",
+            176
+          ],
+          [
+            "reset",
+            181.5
+          ],
+          [
+            "reset-end",
+            223.19999992847443
+          ],
+          [
+            "measure",
+            223.5
+          ],
+          [
+            "measured",
+            223.5
+          ],
+          [
+            "commit",
+            223.69999992847443
+          ],
+          [
+            "begin",
+            223.89999997615814
+          ],
+          [
+            "sort-begin",
+            224.10000002384186
+          ],
+          [
+            "sort-end",
+            224.10000002384186
+          ],
+          [
+            "body-end",
+            224.29999995231628
+          ],
+          [
+            "reset",
+            230.89999997615814
+          ],
+          [
+            "reset-end",
+            230.89999997615814
+          ],
+          [
+            "commit",
+            230.89999997615814
+          ],
+          [
+            "measure",
+            240.60000002384186
+          ],
+          [
+            "measured",
+            240.60000002384186
+          ],
+          [
+            "begin",
+            242.19999992847443
+          ],
+          [
+            "sort-begin",
+            242.39999997615814
+          ],
+          [
+            "sort-end",
+            242.39999997615814
+          ],
+          [
+            "body-end",
+            242.39999997615814
+          ]
+        ],
+        [
+          [
+            "show",
+            140.70000004768372
+          ],
+          [
+            "begin",
+            141.5
+          ],
+          [
+            "sort-begin",
+            142
+          ],
+          [
+            "sort-end",
+            143.10000002384186
+          ],
+          [
+            "body-end",
+            143.20000004768372
+          ],
+          [
+            "reset",
+            149
+          ],
+          [
+            "reset-end",
+            176.70000004768372
+          ],
+          [
+            "measure",
+            176.79999995231628
+          ],
+          [
+            "measured",
+            176.79999995231628
+          ],
+          [
+            "commit",
+            176.89999997615814
+          ],
+          [
+            "begin",
+            177.20000004768372
+          ],
+          [
+            "sort-begin",
+            177.29999995231628
+          ],
+          [
+            "sort-end",
+            177.29999995231628
+          ],
+          [
+            "body-end",
+            177.29999995231628
+          ],
+          [
+            "reset",
+            181.70000004768372
+          ],
+          [
+            "reset-end",
+            181.70000004768372
+          ],
+          [
+            "commit",
+            181.70000004768372
+          ],
+          [
+            "measure",
+            188.89999997615814
+          ],
+          [
+            "measured",
+            189
+          ],
+          [
+            "begin",
+            190.5
+          ],
+          [
+            "sort-begin",
+            190.60000002384186
+          ],
+          [
+            "sort-end",
+            190.60000002384186
+          ],
+          [
+            "body-end",
+            190.60000002384186
+          ]
+        ],
+        [
+          [
+            "show",
+            152.89999997615814
+          ],
+          [
+            "begin",
+            153.69999992847443
+          ],
+          [
+            "sort-begin",
+            154.19999992847443
+          ],
+          [
+            "sort-end",
+            155.29999995231628
+          ],
+          [
+            "body-end",
+            155.39999997615814
+          ],
+          [
+            "reset",
+            159
+          ],
+          [
+            "reset-end",
+            187.39999997615814
+          ],
+          [
+            "measure",
+            187.5
+          ],
+          [
+            "measured",
+            187.60000002384186
+          ],
+          [
+            "commit",
+            187.60000002384186
+          ],
+          [
+            "begin",
+            187.79999995231628
+          ],
+          [
+            "sort-begin",
+            188
+          ],
+          [
+            "sort-end",
+            188
+          ],
+          [
+            "body-end",
+            188
+          ],
+          [
+            "reset",
+            192.69999992847443
+          ],
+          [
+            "reset-end",
+            192.69999992847443
+          ],
+          [
+            "commit",
+            192.69999992847443
+          ],
+          [
+            "measure",
+            203.5
+          ],
+          [
+            "measured",
+            203.5
+          ],
+          [
+            "begin",
+            207.89999997615814
+          ],
+          [
+            "sort-begin",
+            208.19999992847443
+          ],
+          [
+            "sort-end",
+            208.29999995231628
+          ],
+          [
+            "body-end",
+            208.39999997615814
+          ]
+        ],
+        [
+          [
+            "show",
+            151.20000004768372
+          ],
+          [
+            "begin",
+            151.80000007152557
+          ],
+          [
+            "sort-begin",
+            152.30000007152557
+          ],
+          [
+            "sort-end",
+            153.30000007152557
+          ],
+          [
+            "body-end",
+            153.5
+          ],
+          [
+            "reset",
+            162.20000004768372
+          ],
+          [
+            "reset-end",
+            195.10000002384186
+          ],
+          [
+            "measure",
+            195.40000009536743
+          ],
+          [
+            "measured",
+            195.5
+          ],
+          [
+            "commit",
+            195.60000002384186
+          ],
+          [
+            "begin",
+            196
+          ],
+          [
+            "sort-begin",
+            196.40000009536743
+          ],
+          [
+            "sort-end",
+            196.40000009536743
+          ],
+          [
+            "body-end",
+            196.5
+          ],
+          [
+            "reset",
+            203.60000002384186
+          ],
+          [
+            "reset-end",
+            203.60000002384186
+          ],
+          [
+            "commit",
+            203.60000002384186
+          ],
+          [
+            "measure",
+            214.90000009536743
+          ],
+          [
+            "measured",
+            215
+          ],
+          [
+            "begin",
+            216.40000009536743
+          ],
+          [
+            "sort-begin",
+            216.5
+          ],
+          [
+            "sort-end",
+            216.60000002384186
+          ],
+          [
+            "body-end",
+            216.60000002384186
+          ]
+        ],
+        [
+          [
+            "show",
+            148.89999997615814
+          ],
+          [
+            "begin",
+            149.69999992847443
+          ],
+          [
+            "sort-begin",
+            150.19999992847443
+          ],
+          [
+            "sort-end",
+            151.19999992847443
+          ],
+          [
+            "body-end",
+            151.5
+          ],
+          [
+            "reset",
+            154.89999997615814
+          ],
+          [
+            "reset-end",
+            182.5
+          ],
+          [
+            "measure",
+            182.59999990463257
+          ],
+          [
+            "measured",
+            182.69999992847443
+          ],
+          [
+            "commit",
+            182.79999995231628
+          ],
+          [
+            "begin",
+            183.09999990463257
+          ],
+          [
+            "sort-begin",
+            183.19999992847443
+          ],
+          [
+            "sort-end",
+            183.19999992847443
+          ],
+          [
+            "body-end",
+            183.29999995231628
+          ],
+          [
+            "reset",
+            188
+          ],
+          [
+            "reset-end",
+            188
+          ],
+          [
+            "commit",
+            188
+          ],
+          [
+            "measure",
+            198
+          ],
+          [
+            "measured",
+            198
+          ],
+          [
+            "begin",
+            200
+          ],
+          [
+            "sort-begin",
+            200.19999992847443
+          ],
+          [
+            "sort-end",
+            200.19999992847443
+          ],
+          [
+            "body-end",
+            200.19999992847443
+          ]
+        ]
+      ],
+      "fontSets": []
+    },
+    {
+      "id": "win-sftpreset27-20261226T110116973Z-2ae25008",
+      "scope": "仅诊断，在独立 Vite 入口加标记。第二组仅对新挂载、自有滚动的首屏省略归零，不改产品。",
+      "digest": "a8b0ef6f1fb91150dcda40ad966e372bc7db08c71559b108212dde42e653b6b5",
+      "stages": [
+        [
+          [
+            "show",
+            153.5
+          ],
+          [
+            "begin",
+            154.30000007152557
+          ],
+          [
+            "sort-begin",
+            154.90000009536743
+          ],
+          [
+            "sort-end",
+            155.90000009536743
+          ],
+          [
+            "body-end",
+            156
+          ],
+          [
+            "reset",
+            159.90000009536743
+          ],
+          [
+            "reset-end",
+            159.90000009536743
+          ],
+          [
+            "measure",
+            160
+          ],
+          [
+            "measured",
+            190.80000007152557
+          ],
+          [
+            "commit",
+            190.90000009536743
+          ],
+          [
+            "begin",
+            191.10000002384186
+          ],
+          [
+            "sort-begin",
+            191.30000007152557
+          ],
+          [
+            "sort-end",
+            191.30000007152557
+          ],
+          [
+            "body-end",
+            191.30000007152557
+          ],
+          [
+            "reset",
+            198.30000007152557
+          ],
+          [
+            "reset-end",
+            198.30000007152557
+          ],
+          [
+            "commit",
+            198.30000007152557
+          ],
+          [
+            "measure",
+            208.70000004768372
+          ],
+          [
+            "measured",
+            208.80000007152557
+          ],
+          [
+            "begin",
+            210.70000004768372
+          ],
+          [
+            "sort-begin",
+            210.80000007152557
+          ],
+          [
+            "sort-end",
+            210.80000007152557
+          ],
+          [
+            "body-end",
+            210.80000007152557
+          ]
+        ],
+        [
+          [
+            "show",
+            149
+          ],
+          [
+            "begin",
+            149.69999992847443
+          ],
+          [
+            "sort-begin",
+            150.09999990463257
+          ],
+          [
+            "sort-end",
+            151.09999990463257
+          ],
+          [
+            "body-end",
+            151.29999995231628
+          ],
+          [
+            "reset",
+            154.59999990463257
+          ],
+          [
+            "reset-end",
+            154.59999990463257
+          ],
+          [
+            "measure",
+            154.79999995231628
+          ],
+          [
+            "measured",
+            181.29999995231628
+          ],
+          [
+            "commit",
+            181.39999997615814
+          ],
+          [
+            "begin",
+            181.59999990463257
+          ],
+          [
+            "sort-begin",
+            181.79999995231628
+          ],
+          [
+            "sort-end",
+            181.79999995231628
+          ],
+          [
+            "body-end",
+            181.79999995231628
+          ],
+          [
+            "reset",
+            186.29999995231628
+          ],
+          [
+            "reset-end",
+            186.29999995231628
+          ],
+          [
+            "commit",
+            186.29999995231628
+          ],
+          [
+            "measure",
+            197.29999995231628
+          ],
+          [
+            "measured",
+            197.29999995231628
+          ],
+          [
+            "begin",
+            198.59999990463257
+          ],
+          [
+            "sort-begin",
+            198.79999995231628
+          ],
+          [
+            "sort-end",
+            198.79999995231628
+          ],
+          [
+            "body-end",
+            198.79999995231628
+          ]
+        ],
+        [
+          [
+            "show",
+            164.5
+          ],
+          [
+            "begin",
+            165.40000009536743
+          ],
+          [
+            "sort-begin",
+            165.90000009536743
+          ],
+          [
+            "sort-end",
+            167
+          ],
+          [
+            "body-end",
+            167.20000004768372
+          ],
+          [
+            "reset",
+            171.10000002384186
+          ],
+          [
+            "reset-end",
+            171.10000002384186
+          ],
+          [
+            "measure",
+            171.10000002384186
+          ],
+          [
+            "measured",
+            208.20000004768372
+          ],
+          [
+            "commit",
+            208.40000009536743
+          ],
+          [
+            "begin",
+            208.70000004768372
+          ],
+          [
+            "sort-begin",
+            208.90000009536743
+          ],
+          [
+            "sort-end",
+            208.90000009536743
+          ],
+          [
+            "body-end",
+            209.10000002384186
+          ],
+          [
+            "reset",
+            219.60000002384186
+          ],
+          [
+            "reset-end",
+            219.60000002384186
+          ],
+          [
+            "commit",
+            219.60000002384186
+          ],
+          [
+            "measure",
+            232.60000002384186
+          ],
+          [
+            "measured",
+            232.70000004768372
+          ],
+          [
+            "begin",
+            235.20000004768372
+          ],
+          [
+            "sort-begin",
+            235.40000009536743
+          ],
+          [
+            "sort-end",
+            235.40000009536743
+          ],
+          [
+            "body-end",
+            235.5
+          ]
+        ],
+        [
+          [
+            "show",
+            141.79999995231628
+          ],
+          [
+            "begin",
+            142.59999990463257
+          ],
+          [
+            "sort-begin",
+            143.09999990463257
+          ],
+          [
+            "sort-end",
+            144.29999995231628
+          ],
+          [
+            "body-end",
+            144.39999997615814
+          ],
+          [
+            "reset",
+            147.89999997615814
+          ],
+          [
+            "reset-end",
+            147.89999997615814
+          ],
+          [
+            "measure",
+            148
+          ],
+          [
+            "measured",
+            183.59999990463257
+          ],
+          [
+            "commit",
+            183.69999992847443
+          ],
+          [
+            "begin",
+            184
+          ],
+          [
+            "sort-begin",
+            184.09999990463257
+          ],
+          [
+            "sort-end",
+            184.09999990463257
+          ],
+          [
+            "body-end",
+            184.29999995231628
+          ],
+          [
+            "reset",
+            190
+          ],
+          [
+            "reset-end",
+            190
+          ],
+          [
+            "commit",
+            190
+          ],
+          [
+            "measure",
+            201.69999992847443
+          ],
+          [
+            "measured",
+            201.69999992847443
+          ],
+          [
+            "begin",
+            206.09999990463257
+          ],
+          [
+            "sort-begin",
+            206.19999992847443
+          ],
+          [
+            "sort-end",
+            206.19999992847443
+          ],
+          [
+            "body-end",
+            206.19999992847443
+          ]
+        ],
+        [
+          [
+            "show",
+            178.10000002384186
+          ],
+          [
+            "begin",
+            178.79999995231628
+          ],
+          [
+            "sort-begin",
+            179.29999995231628
+          ],
+          [
+            "sort-end",
+            180.29999995231628
+          ],
+          [
+            "body-end",
+            180.5
+          ],
+          [
+            "reset",
+            184.10000002384186
+          ],
+          [
+            "reset-end",
+            184.10000002384186
+          ],
+          [
+            "measure",
+            184.10000002384186
+          ],
+          [
+            "measured",
+            214.10000002384186
+          ],
+          [
+            "commit",
+            214.20000004768372
+          ],
+          [
+            "begin",
+            214.39999997615814
+          ],
+          [
+            "sort-begin",
+            214.5
+          ],
+          [
+            "sort-end",
+            214.5
+          ],
+          [
+            "body-end",
+            214.60000002384186
+          ],
+          [
+            "reset",
+            220
+          ],
+          [
+            "reset-end",
+            220
+          ],
+          [
+            "commit",
+            220
+          ],
+          [
+            "measure",
+            226.70000004768372
+          ],
+          [
+            "measured",
+            226.70000004768372
+          ],
+          [
+            "begin",
+            228.60000002384186
+          ],
+          [
+            "sort-begin",
+            228.70000004768372
+          ],
+          [
+            "sort-end",
+            228.70000004768372
+          ],
+          [
+            "body-end",
+            228.79999995231628
+          ]
+        ]
+      ],
+      "fontSets": [
+        208,
+        208,
+        208,
+        208,
+        208
+      ]
+    }
+  ]
+}

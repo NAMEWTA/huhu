@@ -49,3 +49,7 @@
 尚有原目标8处 >950 LF，不许用仅切文件或脚本声明签行数及职责门。已检查 NotesModule 的 inspectorActive/outlineVisible 和 NoteInspector links open&&active+Crossfade读取门；结构存在不等于原生隐藏停取/外改复位全部实证。单独真实入口应验证文档详情隐藏→正常事件→重新开启、跨文档迟到/连接恢复，另原三视图与#532原五条旅程在最终同源复验。
 
 Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由当页20项与 action catalog 合成，从而漏跨页、已关闭或只退休来源。拟独立真实 tests-first+产品候选：沿本主体 plans.list 同Vault权限的 opt-in 全来源摘要，旧普通/外部行为不扩，独立真实筛选激活数、已失效项、弹层实际生命周期、真实计划变更和大库 SQLite EXPLAIN/重复读；尚未实际运行，不记入#532或任何已签收。其余原票 M04/M05/K10 轻暂停+撤销、计划上游失权和终端审批的宿主验收互不替代。最终依本票三项全部原证同SHA及A24再签，现未达成。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[Web 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-cad96c923.json) 90 秒等正文请求超时，20 键均未执行，无保存。旧 89 秒观察亦超时。[分派器分段](../../2026-12-22-workbench-delivery-program/source/windows-e2-diagnostics-cad96c923.json) 10,000 项列表含目标。vault.info 两次各 26.6 和 24.3 秒，notes.list 20.1 秒，vault.indexSnapshot 29.4 秒，时段有重叠。下一步复核工作台名称和可写性查询不触发无关统计，外部默认契约与实际统计入口保持。

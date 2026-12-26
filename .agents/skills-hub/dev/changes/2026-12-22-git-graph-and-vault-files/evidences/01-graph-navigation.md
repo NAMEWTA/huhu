@@ -39,3 +39,7 @@
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [图谱行数回归](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 首次在 100 条提交时挂满 100 行。e4039df34 复用现有虚拟化依赖和等高行，保留首尾、焦点和选中邻接行、原表头及全量拓扑。图谱选择、调整、拓扑及双父真实仓库共 18/18，其中万条视口测试使用模拟布局。放大字号、深页命中和两端宿主仍须实际运行。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[真实桌面 1001 项](../../2026-12-22-workbench-delivery-program/source/windows-graph-viewport-cad96c923.json) 11 次分页按 Git 核对全部原始 OID 和父序，20 次位置核验，最多 24 行。18px 字号、125% 缩放、三父边、跳至最后一条、390px 搜索和键盘回焦通过。[成本取证与首败](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-cad96c923.json) 1001 项完整，10000 项第 23 个热样本后恢复全部分支时等待 100 项超过 5 秒。[原时限复验](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-retry-cad96c923.json) 10000 项完整。各冷 1、预热 1、热 30，进入和续页热 p95 两档分别 1268.5/669.915 ms、1441.1/753.711 ms，挂载峰值均 25。各轮引用、索引和目标文件前后相同。成本取证只覆盖前两页。100 页深度另验。

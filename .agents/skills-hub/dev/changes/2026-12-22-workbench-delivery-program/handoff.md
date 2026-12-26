@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 19:04 三档冷启与万条图谱首败重测
+
+同一产品 cad96c923，Windows [实机](source/windows-journeys-cad96c923.json)、[性能](source/windows-e13-cad96c923.json)、[诊断](source/windows-e2-diagnostics-cad96c923.json) 已保全。184 个登记分支头中 178 在整合线，99 个启动保留头全在。下一步合并 UI09 邮件与触控、图谱百页、目录采样与恢复、资料库元数据五条父支，复验红测和实机。当前 main、origin/main 仍为 e39ebed98。交互首步、原生凭据、长文、检索、监听、首开、资源及 SFTP 预算均未关闭。没有推送、升版、打标签或发行。
+
 ## 2026-12-26 18:12 首页与账本复测、真实目录及图谱缺口
 
 截至 7593335c6，177 个已登记分支头均在整合线内，含启动保留的 99 个。main 与 origin/main 仍为 e39ebed98。双端旧版空闲六态已补齐，[旧版长文](source/windows-e2-editor-81ed9dc1d.json) 回读超时不计输入。Windows [存储、目录和账本](source/windows-journeys-cae23bc33.json)、[快捷入口原限复测](source/windows-journeys-1722d505b.json)、[分波和门禁](source/windows-unit-067bc9379.json) 已登记。下一步按相同产品构建复验图谱、首用样式、目录失败恢复及新版性能。图谱深页分支还在开发。凭据写入 Win32 8、A12 和 A14 预算未解除。未推送、升版、打标签或发行，开发期不用 Actions。

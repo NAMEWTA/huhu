@@ -31,3 +31,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [本机门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 首次发现日历日与圆形提交在基础和任务样式中各有一条重复。067bc9379 将最小尺寸放回任务控件，日历日保留 36px 下限并服从 44px 触控密度。重复 0/登记 0，类 1773、历史例外 55，归属登记 33，control-feedback 14/14。尚需双构建及真实粗指针复验。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[Windows 复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-cad96c923.json) 6 个文件 35 项通过，样式类与归属通过，重复 0。cad96c923 双宿主构建成功，桌面编辑器样式冲突 0，含 1920 和断点的真实层叠检查通过。[触控与按需入口](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cad96c923.json) 限于实际运行场景，完整 UI09 另验。

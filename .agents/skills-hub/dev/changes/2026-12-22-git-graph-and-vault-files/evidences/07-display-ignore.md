@@ -32,3 +32,7 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
 
 [Windows 真实目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 初版实测按 5 页各 2000 个普通文件核对全树路径，200 行规则与独立 Git 结果一致。展开、保存、刷新、重开、清空分别 10000、5200、5200、5200、10000 项，整个观察窗口的峰值挂载行为 41、40、40、40、41。时长含 Playwright 检查，单轮不作 p95。刷新相同内容无法排除沿用旧树，d79524125 已补末页中断及手动恢复，待复测。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[首次失败](../../2026-12-22-workbench-delivery-program/source/windows-display-failure-cad96c923.json) cad96c923 桌面，一万文件、200 条规则，初次五页成功。保存返回时有六次请求，第一条 net::ERR_ABORTED，另一条重复首查，第六条在断言时尚未结束。保留失败，未通过的后续末页注入、重试和重开须重跑。初步定位保存后的无路径结构通知和显示规则回填两次触发。原始回执与失效不得省略。

@@ -38,3 +38,7 @@ A02 全部交付目标达成，已双亲合入 `feat/workbench-delivery-integrat
 ### 整合实跑复核
 
 Windows 独立桌面 `tests/e2e/knowledge/i18n-zh-hans.spec.ts` 的 H03 三例，初次两过一败。核对编辑器、菜单、树、详情及全部斜杠命令，语言切换空态修正后复跑保留未保存草稿的用例通过。分别见主检出 A 临时目录 w1-alignment-01、w1-alignment-02 和整合修正 `e4ea3132a`。首次资产直接引用的文件大小与 A14 要求的实际获取、编译时间分别记录，不以此推断首次可操作提速。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[Windows 构建与门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-cad96c923.json) 在 cad96c923 双宿主生成成功。保留原构建告警。实际请求和原始体积见 [A14](../../2026-12-22-workbench-delivery-program/source/windows-a14-cad96c923.json)。

@@ -53,3 +53,7 @@ b5af551d7 通过 pnpm build 与 pnpm --filter @huhu/web run build。独立桌面
 | Web 直达笔记 | 477849 | 1541697 | 612220 |
 
 档案样式按需拆分后，Web 首轮三个请求失败。[cf1aff59b 复验](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cf1aff59b.json) 仍未重试。实际 error 事件后可存在有效 sheet，8c37360f3 改为捕获真实 load/error。独立运行 notes-archive-styles、notes-archive-gate 和 notes-feature-ownership 三个 Vitest 文件 8/8，浏览器断网重试须在新构建通过。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cad96c923.json)。[同次资源附件](../../2026-12-22-workbench-delivery-program/source/windows-a14-cad96c923.json) 桌面无库/恢复首页、Web 登录/直达笔记实际 CSS（原始字节含注入）分别 85727/175470、88058/475782，JS gzip 分别 311601/440234、315286/1542873。恢复首页 CSS 与直达笔记 CSS、JS 超出目标。连续转场另计，保留字体与每项资源名、字节和来源。两宿构建与样式检查通过，仍缺预算收敛与最终制品确认。

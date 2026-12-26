@@ -35,3 +35,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：commit-history-parent-comparison、commit-graph、commit-graph-selection；普通versioning-ux11真Desktop/Web与U01。
 - 原后续缺口（历史记录，不替代已知新事实）：与B01合流后按最终SHA真实入口，旧 fe4 QA不冒充f017。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
+
+[Windows 实际桌面两种规模](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-cad96c923.json) 核对从文件按钮按下至首行差异可命中，文件名含中文和空格。首轮 10000 项在范围复位失败，[不变时限重跑](../../2026-12-22-workbench-delivery-program/source/windows-graph-cost-retry-cad96c923.json) 通过。两档各 30 热样本，文件操作 p95 分别 414.4 和 429.6 ms，每次仅一条文件读取。未宣称相对提速。
