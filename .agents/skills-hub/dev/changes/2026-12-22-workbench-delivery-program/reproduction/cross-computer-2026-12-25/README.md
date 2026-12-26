@@ -1,5 +1,7 @@
 # 2026-12-25 跨电脑接续包（仅接续，不是验收）
 
+原始 bundle 和 ZIP 的[固定提交及哈希](../../source/receipt-files.tsv)可从主线祖先取回。先按[原件取证方法](../../handoff.md)提取到仓库外或忽略的临时目录，下文的交接目录仅指提取位置。
+
 生成时刻：2026-12-25 09:14 UTC+8，09:18 更新实证与远端ref。用户要求将当前可恢复成果持久化到本 Change / GitHub，便于另一电脑接手。此目录不包含真实用户资料、凭据、完整工作机快照、依赖缓存、原始调试日志或构建制品。保留至原整批验收、复盘、清理阶段；现在不得删除其他 reproduction。
 
 ## 文件和校验
@@ -30,7 +32,7 @@ git rev-parse fix/a14-feature-widget-css^{tree}
 4. 其余原本地叶在 `branch-map.tsv` 中有具体远端见证。先 `git cat-file -e <sha>^{commit}`、用 `git merge-base --is-ancestor <sha> origin/<recover_from>`；需要时 `git branch <local_ref> <sha>`（仅当不存在）。原双亲证明不可改写。取得新的远端进展后按原票语义合并。
 5. 核验 zip（`sha256sum` 或 macOS `shasum -a 256`），在新的独立临时工作目录解压。索引记录每个候选的基准提示、原字节、分组和当前不验收。**不允许批量 apply ZIP、覆盖整个文件、替换新主线文档、在旧票基础从main重做**。每票先读原 spec/task/证据，核目标hunk和实际前置，通过 `git apply --check` 仅检查拟应用的一个patch；tests-only真实红，再产品绿，依原门禁做实际宿主/组合。没有标明确切基准的早期候选必须先用旧上下文真实核对，不猜 SHA。
 
-- 官方 #446 脱敏结构化验收产物 [artifact17762591325](windows-native-v2-51570193849-artifact17762591325.zip)：65,178 bytes，SHA-256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`。完整21个 JSON/JSONL 成员原字节保存，CRC/结构/敏感模式检查通过，无原始日志、用户资料或构建产物。详情见 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 与下方接续说明。两旧见证2/2、Mail Vitest24文件181/181；原native Mail23/24，原session-flush33/35，均0跳过。三个实际失败：mail.spec.ts:1805 流式上传9 MiB附件；session-flush.spec.ts:224、293 组合输入恢复/磁盘新版保护。先用确切产品523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c、CI4826027886bee204ea8be8c355621aee7024f9a0读原case文件、复现定位再修，不重跑旧被取消run；不可据此签整票。
+- 官方 #446 脱敏结构化验收产物 [artifact17762591325](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)：65,178 bytes，SHA-256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`。完整21个 JSON/JSONL 成员原字节保存，CRC/结构/敏感模式检查通过，无原始日志、用户资料或构建产物。详情见 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 与下方接续说明。两旧见证2/2、Mail Vitest24文件181/181；原native Mail23/24，原session-flush33/35，均0跳过。三个实际失败：mail.spec.ts:1805 流式上传9 MiB附件；session-flush.spec.ts:224、293 组合输入恢复/磁盘新版保护。先用确切产品523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c、CI4826027886bee204ea8be8c355621aee7024f9a0读原case文件、复现定位再修，不重跑旧被取消run；不可据此签整票。
 
 ## 重点候选的接续顺序
 

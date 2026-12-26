@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-26 继续开发 · 首轮整合
+
+本地 `integrate/workbench-completion-20261226` 从 `e39ebed98` 出发。`aac04684a` 保存接手时已存在的 README 变化。`f99ded285` 合入 `f6c734c72` 及其历史，共覆盖接手表中 60 个待合远端头。此处仅指本地整合，推送与同候选签收仍待完成。以[逐项记录](source/delivery-20261226.md)跟踪分支、首败及复验。
+
+### 原件取证方法
+
+原 `evidence/` 中的报告和来源清单已整理到 `source/`。28 个旧作业 ZIP 和 3 个交接归档的原件可从 `e39ebed9837c907720598d0b2973623c03ff6b5c` 取得，见[原路径、大小、SHA-256 及 Git 对象](source/receipt-files.tsv)。这个提交已在远端主线历史中。提取时用 `git archive --format=tar --output=<临时目录中的文件> e39ebed9837c907720598d0b2973623c03ff6b5c -- <本编排目录>/<表内原路径>`，在独立临时目录解包，按表核对散列后再使用。避免在旧版 PowerShell 用文本管道写二进制。临时脚本仍在 `reproduction/`，整批复验取证完成后按计划清理。
+
 ## 2026-12-26 Windows 本机接手
 
 从最新 `main` 开始，先看[可复制的目标](README.md)、[本机核对与定向测试](evidence.md)和[完整分支表](source/branches-20261226.tsv)。[整合检查点 0238d3195](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1) 已推送并回读。原 Mac、云端交接、A12、A13 及本地同步分支均已在主线。无需按旧交接重建这些分支。本地只留主检出与 `main`，远端保留 `main`、73 条修复线和 26 条 QA 线。版本仍是 `0.0.23`。
@@ -15,7 +23,7 @@
 
 ### 开发进度与验收差距
 
-A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](evidence/scope-matrix-e179-05a0-r2/summary.md)在当时的统一候选上没有签收任何一票，后续的定向结果也未组成同一版本的 A24 终验。下列结果来自不同提交，不能累加为整批通过率。
+A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](source/scope-matrix-e179-05a0-r2/summary.md)在当时的统一候选上没有签收任何一票，后续的定向结果也未组成同一版本的 A24 终验。下列结果来自不同提交，不能累加为整批通过率。
 
 - A04 [#584](https://github.com/NAMEWTA/huhu/actions/runs/51837225163) 普通邮件测试 211/211，仍有格式问题。B13 [#578](https://github.com/NAMEWTA/huhu/actions/runs/51832880933) 已跑 Electron 与 Web 旅程，[#582](https://github.com/NAMEWTA/huhu/actions/runs/51835931124) 同产品普通用例 28/28。
 - A12 [#581](https://github.com/NAMEWTA/huhu/actions/runs/51834445140) 五档仅一档观测达到 25 ms，配对不合格。2,000 项监听零漏重，最大心跳间隔约 164 ms，超过 50 ms。A14 [#546](https://github.com/NAMEWTA/huhu/actions/runs/51800530390) 四个冷入口仅两个达标，[#585](https://github.com/NAMEWTA/huhu/actions/runs/51838173950) 的 R29 校验仍失败。
@@ -27,35 +35,35 @@ A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](evidence/scope-m
 
 ## 2026-12-25 22:54 UTC+8 · A14 #546：四个实测冷入口中两个达标，仍不签收
 
-[原始 Linux CI #546](https://github.com/NAMEWTA/huhu/actions/runs/51800530390) 的产品为 99e07842，非当前开发整合。安装、完整格式和 lint、双构建、原 497 个具名用例与新增一例均过；另有 R21 141/141、R23 6/6、档案 50/50，不能把重叠用例累加。四冷入口 CSS（含注入原字节）/JS（gzip9）：无库 114874/303553，登录 116416/306749，恢复首页 193620/429927，直达知识库 547208/1601064 字节。前两项同时达到 120000/600000；恢复首页 CSS 超标，直达知识库两项均超。三种返回首页的增量均在限额内，不能替代冷入口。整仓 TS 停在 Ledger，独立继续检查观察到 13 处诊断。原 11 个入口用例实际 5 过、2 失败、4 未运行，其中有一项是三投影结构检验；首个公式/属性聚合用例失败、属性迟到测试超时，原看护在根进程非零后发现一个存活 Xvfb 并已排空。末端合并预算步骤未运行，七入口的独立真实测量仍有原件。见[本次原始资格与永久归档](evidence/ci-546/official-result.json)；未签 A24，main 未更新、未发行。
+[原始 Linux CI #546](https://github.com/NAMEWTA/huhu/actions/runs/51800530390) 的产品为 99e07842，非当前开发整合。安装、完整格式和 lint、双构建、原 497 个具名用例与新增一例均过；另有 R21 141/141、R23 6/6、档案 50/50，不能把重叠用例累加。四冷入口 CSS（含注入原字节）/JS（gzip9）：无库 114874/303553，登录 116416/306749，恢复首页 193620/429927，直达知识库 547208/1601064 字节。前两项同时达到 120000/600000；恢复首页 CSS 超标，直达知识库两项均超。三种返回首页的增量均在限额内，不能替代冷入口。整仓 TS 停在 Ledger，独立继续检查观察到 13 处诊断。原 11 个入口用例实际 5 过、2 失败、4 未运行，其中有一项是三投影结构检验；首个公式/属性聚合用例失败、属性迟到测试超时，原看护在根进程非零后发现一个存活 Xvfb 并已排空。末端合并预算步骤未运行，七入口的独立真实测量仍有原件。见[本次原始资格与永久归档](source/ci-546/official-result.json)；未签 A24，main 未更新、未发行。
 
 ## 2026-12-25 22:20 UTC+8 · A14 #545：检查器的树与所验提交不符，七个入口没有新测量
 
-[官方 #545](https://github.com/NAMEWTA/huhu/actions/runs/51798555155) 核对的产品为 99e07842，QA 1bc67829。仓库身份、资源准入通过，起跑约 14.245GiB 可用内存、85GiB 可用盘，无 OOM 变化。Linux 监督器同时要求正确提交与另一个提交的 Git 树，在实际安装子进程启动前即退出 125：安装阶段失败，余 21 阶段未运行。没有运行原 497 项、11 个真实 GUI，不能产生新的 CSS/JS 预算结论。保持原产品、原资源和功能门，修正 QA 绑定并增补真实调用对照，不用孤立构建替代首屏。[逐阶段原收据和六件原 ZIP 的固定位置](evidence/ci-545/official-result.json)。未推 main 或发行。
+[官方 #545](https://github.com/NAMEWTA/huhu/actions/runs/51798555155) 核对的产品为 99e07842，QA 1bc67829。仓库身份、资源准入通过，起跑约 14.245GiB 可用内存、85GiB 可用盘，无 OOM 变化。Linux 监督器同时要求正确提交与另一个提交的 Git 树，在实际安装子进程启动前即退出 125：安装阶段失败，余 21 阶段未运行。没有运行原 497 项、11 个真实 GUI，不能产生新的 CSS/JS 预算结论。保持原产品、原资源和功能门，修正 QA 绑定并增补真实调用对照，不用孤立构建替代首屏。[逐阶段原收据和六件原 ZIP 的固定位置](source/ci-545/official-result.json)。未推 main 或发行。
 
 ## 2026-12-25 22:08 UTC+8 · 原八旅程及三项独立通过；#544 仍卡全仓 TypeScript
 
 [官方 #544](https://github.com/NAMEWTA/huhu/actions/runs/51795913465)，开发源 2e132a5f，QA 22215275。41 阶段 40 通过、1 失败。19 组原登记 166/166；原八个 Linux 真实浏览器旅程 8/8，B09 原跨窗多选/复制通过，其独立稳定命中见证 1/1；另 A23 Electron/Web 媒体控件 2/2。同一 Linux 主机上的两种渲染端不是两个操作系统。核心手势真实，但本轮一次通过不能反推 #541 的偶发问题永久消失。
 
-普通 lint、格式及桌面/Web 构建通过，全仓串行类型检查首停 Ledger 测试夹具第 186 行 TS2554；后续包不冒称绿。整次官方仍失败。[各分区、原始手势/独立诊断、类型错误及119项原ZIP的固定回执](evidence/ci-544/official-result.json)。不代表 A24、各平台真实安装或发布；原包只留于固定祖先，最终删引用前须由远端 main 可达并在新 clone 逐字核读。
+普通 lint、格式及桌面/Web 构建通过，全仓串行类型检查首停 Ledger 测试夹具第 186 行 TS2554；后续包不冒称绿。整次官方仍失败。[各分区、原始手势/独立诊断、类型错误及119项原ZIP的固定回执](source/ci-544/official-result.json)。不代表 A24、各平台真实安装或发布；原包只留于固定祖先，最终删引用前须由远端 main 可达并在新 clone 逐字核读。
 
 ## 2026-12-25 21:45 UTC+8 · A12 #543：同宿原始 10k 配对，四档性能仍红
 
 [官方 #543](https://github.com/NAMEWTA/huhu/actions/runs/51793461763)，A 81ed9dc1、B 51bb708c、QA d0a052f9。原驱动、同宿独立安装、11/11 阶段运行完成，两侧 255/255，无失败/超时/跳过；B 的三条真实相对路径/身份用例全部通过，每侧 249 次磁盘审计。原五档 hot p95 (0/1/10/50/100%)：A 43.602/71.279/175.714/577.830/1072.189ms，B 0.795/28.111/163.841/737.531/1454.495ms；B 只有 0% 通过 25ms，高两档慢于同宿基线。单对不等于最终五对或平台/发行验证，A24 仍 0/39。
 
-[逐档和各查询类型的回执、固定原始 ZIP](evidence/ci-543/official-result.json)。30 个 CRC 和官方 SHA-256 核验；原件留在祖先归档而非 live Change，删末次引用前必须从最终远程 main 及全新 clone 读回。
+[逐档和各查询类型的回执、固定原始 ZIP](source/ci-543/official-result.json)。30 个 CRC 和官方 SHA-256 核验；原件留在祖先归档而非 live Change，删末次引用前必须从最终远程 main 及全新 clone 读回。
 
 ## 2026-12-25 21:25 UTC+8 · A20 原门 #542 仍未达
 
 [官方 Linux #542](https://github.com/NAMEWTA/huhu/actions/runs/51790741670)，源 40dd0e33／QA 6722f470。8 组原登记 57/57，原生 Electron 真实合成回环 SFTP 一次调用返回 5,000 项，独立提交 16.0ms、双帧 38.5ms。原五次同条件/335 范围完整，实际双帧 **69.5、64.7、58.4、59.2、80.2ms，均超过 50ms**。独立分段 commit/first RAF/second RAF 中位数 32.1/13.3/12.8ms；同树仅交换设备偏好模块的五对 commit 均减少 0.8–4.2ms，双帧有一对增加 7.2ms，所以不证明整个版本更快，也不替代原门。18 阶段通过、1 不完整，整次 run failure；没有重试。
 
-[逐项官方回执、53 项原 ZIP 的固定归档链接](evidence/ci-542/official-result.json)。开发线后续 8181de86 不等于这个产品源，A24 仍 0/39。归档提交删除末次任务引用前必须由最终真实远端 main 可达且在全新 clone 读取。
+[逐项官方回执、53 项原 ZIP 的固定归档链接](source/ci-542/official-result.json)。开发线后续 8181de86 不等于这个产品源，A24 仍 0/39。归档提交删除末次任务引用前必须由最终真实远端 main 可达且在全新 clone 读取。
 
 ## 2026-12-25 21:00 UTC+8 · #541 终态（不得据此发布）
 
 [#541 真实 Linux](https://github.com/NAMEWTA/huhu/actions/runs/51787923308) 在产品 5d43eeeb、QA a0a0c26d 上结束为失败：19 组普通 **166/166**，实际原始 GUI **7/8**（零重试），38 阶段为 36 通过、1 失败、1 不完整。B10 两条原附件旅程均已通过；B09 中段修改键多选在真实 Electron 的原断言（691 行）失败。实际首个 pointerdown 以前视口已经上移 182px；仅凭这段时序不能认定根因。lint、format、产品及 Web build 通过。串行全仓类型检查首停 @huhu/kernel，仅该失败阶段报两个诊断；后序工程尚未证明。
 
-[逐组正式回执、原 ZIP 固定提交与两处准确诊断](evidence/ci-541/official-result.json)。原 ZIP 未放入活动 Change 树；发行清理前必须证该固定归档提交可从最终真实远端 main 到达并能在全新 clone 读取。开发后续 647a83f9 与 40dd0e33 不等于本次产品父。A24 仍是 0/39。
+[逐组正式回执、原 ZIP 固定提交与两处准确诊断](source/ci-541/official-result.json)。原 ZIP 未放入活动 Change 树；发行清理前必须证该固定归档提交可从最终真实远端 main 到达并能在全新 clone 读取。开发后续 647a83f9 与 40dd0e33 不等于本次产品父。A24 仍是 0/39。
 
 ## 2026-12-25 20:55 UTC+8 · 交接增量（不是最终签收）
 
@@ -65,7 +73,7 @@ A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](evidence/scope-m
 - 两个固定源码供应在 R21 独立双父上的 11 个原始步骤符合预期；四件可重建，Open Knowledge 和 ORCA 的 Git 文件表均闭合逆→正→逆。**不能当作首屏/整页预算达标**，也不等于晚合入的 96256dd3 已重新全测。
 - PluginCenter 旧/新行为各 14/14，真实工作台 TS/锁定 lint 通过。根从 1127 行降到 375，六个辅助各 32–267 行。共享 KeyValueGrid 详情及真宿主仍未签，不能写整票通过。
 
-[按真实 SHA、双父、原包、散列及未验范围复查](evidence/ci-541/candidate-custody.json)。以下是有日期的历史断点。
+[按真实 SHA、双父、原包、散列及未验范围复查](source/ci-541/candidate-custody.json)。以下是有日期的历史断点。
 
 ## 2026-12-25 20:38 UTC+8 · 先读：三个 Change 的真实交接状态
 
@@ -73,41 +81,41 @@ A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](evidence/scope-m
 
 | 事项 | 已在真实入口证实 | 不能据此签收 |
 | --- | --- | --- |
-| A01 原基线 | [#540](https://github.com/NAMEWTA/huhu/actions/runs/51783867597) 12 阶段真执行；11 通过，原 Web Notes 一次保存，API 与磁盘一致。[三次原始时钟对照](evidence/ci-540/three-original-worker-clock-observations.json) | 原 worker 结束时间仍为空，E1 无合格原测量；20 个仪器控制不是产品结果。 |
-| A12 watcher | [#539](https://github.com/NAMEWTA/huhu/actions/runs/51783076649) 当前 63/63；2,000/2,000 完整索引回读，无漏无重。[原采样与独立诊断](evidence/ci-539/original-and-diagnostic-watcher.json) | 原最大间隔 155.920ms，扣去标称 20ms 后 135.920ms；两项都须严格 <50ms。诊断计时和受限搜索分开。 |
-| A14 / A23 / B10 | [CSS 归属与作者检查](evidence/ordinary-native-slices/64fe-physical-css-ownership-and-ui-author.json)：作者检查零问题、60/60、CSS 原 5/5；三投影同为 101,510B，仅 CSS 投影。[B03/B10 实际作用域](evidence/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：B10 同一已挂载表面在两侧各 81/81，真实 vendor 与 host 项目退出 0。 | #534 原四冷入口 CSS 120,386 / 190,989 / 121,928 / 544,577B，全部超 120,000B；新的投影不等于实际冷首用。普通编辑器类型项目仍有 6 个归属诊断，B10 原桌面回归未签。 |
-| A20 | [#537 原五样本与同树配对](evidence/ci-537/original-and-same-source-window-frame-boundaries.json)：SFTP 功能与独立原生旅程通过。 | 原五轮 0/5 ≤50ms，p95 76.5ms。配对不是两套完整 revision，也不是物理显示证据。 |
-| A22 / B03 | [#538 双宿标题交叉核对](evidence/ci-538/a22-failures-two-host-custody.json)：Linux 644 过/3 失败/21 跳，Windows 483/9/2。Linux scope 2/2，Windows 0/2。B03 新确认/取消分支完整普通 67/67。 | 共享 3 个失败标题，但 Git 在不同步骤；Windows 独有 6 题。不以测试标题推导根因，不把新普通 67/67 认作双宿回签。 |
-| A23 规模 | [固定 A11 源码阈值与实际红门](evidence/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：独立 checker 源叶 `d32126e1`；在 `815ce5c2` 精确比较完整 1,575 个文件，39 个 >950、另 79 项独立阈值/棘轮违例，118 项。 | 该工具尚未登记到普通 main CI。须对冻结产品、不可变 A11 和真实前一主线 SHA 复验，不按本机第一父随意重设基线。 |
+| A01 原基线 | [#540](https://github.com/NAMEWTA/huhu/actions/runs/51783867597) 12 阶段真执行；11 通过，原 Web Notes 一次保存，API 与磁盘一致。[三次原始时钟对照](source/ci-540/three-original-worker-clock-observations.json) | 原 worker 结束时间仍为空，E1 无合格原测量；20 个仪器控制不是产品结果。 |
+| A12 watcher | [#539](https://github.com/NAMEWTA/huhu/actions/runs/51783076649) 当前 63/63；2,000/2,000 完整索引回读，无漏无重。[原采样与独立诊断](source/ci-539/original-and-diagnostic-watcher.json) | 原最大间隔 155.920ms，扣去标称 20ms 后 135.920ms；两项都须严格 <50ms。诊断计时和受限搜索分开。 |
+| A14 / A23 / B10 | [CSS 归属与作者检查](source/ordinary-native-slices/64fe-physical-css-ownership-and-ui-author.json)：作者检查零问题、60/60、CSS 原 5/5；三投影同为 101,510B，仅 CSS 投影。[B03/B10 实际作用域](source/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：B10 同一已挂载表面在两侧各 81/81，真实 vendor 与 host 项目退出 0。 | #534 原四冷入口 CSS 120,386 / 190,989 / 121,928 / 544,577B，全部超 120,000B；新的投影不等于实际冷首用。普通编辑器类型项目仍有 6 个归属诊断，B10 原桌面回归未签。 |
+| A20 | [#537 原五样本与同树配对](source/ci-537/original-and-same-source-window-frame-boundaries.json)：SFTP 功能与独立原生旅程通过。 | 原五轮 0/5 ≤50ms，p95 76.5ms。配对不是两套完整 revision，也不是物理显示证据。 |
+| A22 / B03 | [#538 双宿标题交叉核对](source/ci-538/a22-failures-two-host-custody.json)：Linux 644 过/3 失败/21 跳，Windows 483/9/2。Linux scope 2/2，Windows 0/2。B03 新确认/取消分支完整普通 67/67。 | 共享 3 个失败标题，但 Git 在不同步骤；Windows 独有 6 题。不以测试标题推导根因，不把新普通 67/67 认作双宿回签。 |
+| A23 规模 | [固定 A11 源码阈值与实际红门](source/ordinary-native-slices/eea70cbd-b03-b10-and-independent-a23-gate.json)：独立 checker 源叶 `d32126e1`；在 `815ce5c2` 精确比较完整 1,575 个文件，39 个 >950、另 79 项独立阈值/棘轮违例，118 项。 | 该工具尚未登记到普通 main CI。须对冻结产品、不可变 A11 和真实前一主线 SHA 复验，不按本机第一父随意重设基线。 |
 
 接下来依次实测明确修复，冻结同一产品候选完成 A24/39 票；再按 [Program](program.md) 的两次主线推送及对应普通 CI、复盘和清理、版本化主线及其 CI、正式 patch 发行与五份下载后哈希回读执行。开发或 QA 引用不是清理名单；先证保留的原提交均从最终真实远端 main 可达。下文为历次检查点，不能覆盖此处或更晚的实测。
 
-[中途提交/双父保全清单](evidence/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
+[中途提交/双父保全清单](source/branch-preservation-register/README.md) 是回收分支前的可复核基线，不是可删除名单。
 
-[Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
+[Linux #480–482 原件](source/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
 
-[Linux #478–479：真实入口预算与历史仪器](evidence/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
+[Linux #478–479：真实入口预算与历史仪器](source/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
 
-[Linux #476–477、原件和三十九票审计快照](evidence/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
+[Linux #476–477、原件和三十九票审计快照](source/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
 
-新收据 [Linux #471、472、473、475](evidence/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
+新收据 [Linux #471、472、473、475](source/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
 
-Linux [#467–470 原始回执和各自边界](evidence/linux-467-470/README.md)：A12 有界重试已复核；A22 逐条清点不完整；B13 真实捕获与 DST 未过且早晨读数与原型不同；A14 结构 CSS 仍超标、真实入口尚无合格收据。没有最终 A24、主线或发行签收。
+Linux [#467–470 原始回执和各自边界](source/linux-467-470/README.md)：A12 有界重试已复核；A22 逐条清点不完整；B13 真实捕获与 DST 未过且早晨读数与原型不同；A14 结构 CSS 仍超标、真实入口尚无合格收据。没有最终 A24、主线或发行签收。
 
-Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+Windows #456 和 Linux #463–465 的[正式原件与范围](source/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
 
 ## 最新已归档证据 · Linux #455–462
 
-[原始收据、指标及哪些没有运行](evidence/linux-455-462/README.md)。#459 三端 CSS 仍超标；#462 仅确认 Linux 同一文件旧红/新绿。Windows #456、各开发分支和同 SHA A24 独立核对；main/发行未由这些验证推进。
+[原始收据、指标及哪些没有运行](source/linux-455-462/README.md)。#459 三端 CSS 仍超标；#462 仅确认 Linux 同一文件旧红/新绿。Windows #456、各开发分支和同 SHA A24 独立核对；main/发行未由这些验证推进。
 
 ## 前一轮正式结果 · A12 与 A14
 
-[#452–454 原始收据与未达门槛](evidence/linux-452-454/README.md)。A14 定向测试和生产图通过，三款投影必要 CSS 仍为 195,785 至 197,230 字节，三项质量检查失败。A12 统计反例和限定功能验证通过，原 10k 同机各 255 次调用均成功，但五档热 p95 全超 25 ms。两票与整批均未签收。独立主线文档提交 `c2bc84803` 需在最终合并时保留；它不是本批交付。
+[#452–454 原始收据与未达门槛](source/linux-452-454/README.md)。A14 定向测试和生产图通过，三款投影必要 CSS 仍为 195,785 至 197,230 字节，三项质量检查失败。A12 统计反例和限定功能验证通过，原 10k 同机各 255 次调用均成功，但五档热 p95 全超 25 ms。两票与整批均未签收。独立主线文档提交 `c2bc84803` 需在最终合并时保留；它不是本批交付。
 
 ## 当前验证优先级 · 2026-12-25 接续
 
-- Windows [#449 完整正式回执与四个原生/单元用例表](evidence/windows-native-full-449/README.md)：2/2、23/24、181/182、33/35，0 skip。此前 9 MiB 两种中断和派发前真取消已通过；新首败为合成桌面 OAuth、IMAP 缓存用例、实际 IME 组合阶段两断言。OAuth 修复叶 [90f964658](https://github.com/NAMEWTA/huhu/commit/90f9646580546be46584c86c1213a41994038d20) 仍待同源复验。
-- A12 [#450 回执监督失败正式结果](evidence/linux-a12-witness-450/README.md)：旧反例未认证、A/B 未运行，不能计入性能或功能通过。先修监督回执，按原功能门槛复验。
+- Windows [#449 完整正式回执与四个原生/单元用例表](source/windows-native-full-449/README.md)：2/2、23/24、181/182、33/35，0 skip。此前 9 MiB 两种中断和派发前真取消已通过；新首败为合成桌面 OAuth、IMAP 缓存用例、实际 IME 组合阶段两断言。OAuth 修复叶 [90f964658](https://github.com/NAMEWTA/huhu/commit/90f9646580546be46584c86c1213a41994038d20) 仍待同源复验。
+- A12 [#450 回执监督失败正式结果](source/linux-a12-witness-450/README.md)：旧反例未认证、A/B 未运行，不能计入性能或功能通过。先修监督回执，按原功能门槛复验。
 - A14 已保全独立产品叶 [fc768a97b](https://github.com/NAMEWTA/huhu/commit/fc768a97b8115a5ec7a77fc828f012cf2797a347)（唯一父 d7889f244，48 个文件、原有六个组件样式 100 条规则静态零遗漏）。[精确同源码非发行 CI](https://github.com/NAMEWTA/huhu/actions/runs/51706635728) 包装 408b5a085；以回执终态签各项，不能把静态审阅当作实际 CSS 预算或真实用户首可用通过。
 
 **当前有效范围（2026-12-25 09:56 UTC+8）**：恢复全部 39 票。完成本文两次开发/收尾主线推送及相应 CI 后，用户要求从正式 `main` 作一次 patch（+0.0.1）正式发行；再安全回收本批 worktree 及已经证明由 `main` 包含的其余分支，最终只留 `main`。未通过之前仍禁止发行，不部署、不预览；三份 Change 保留原目录。旧回执内“不发行”指原阶段或历史授权，不是新终点。以 [program](program.md)、[spec](spec.md) 和 [handoff](handoff.md) 最新条款为准。
@@ -123,18 +131,18 @@ Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-45
 | --- | --- | --- |
 | A04/A13 共同产品 `qa/workbench-delivery-w12` / dddf248c6 | [修复叶 bdb38da11](https://github.com/NAMEWTA/huhu/tree/bdb38da116d58b340109bf50f53df9a6d21a0763)，依次 e163f4053 → 6a81e1cd3 → bdb38da11 | 分别修真上传中断的两个后端结果、四槽实淘汰后IME、未发POST时的真取消；三次独立推送，不以跳CI算通过。[#449](https://github.com/NAMEWTA/huhu/actions/runs/51704153455) 绑定CI 8c35939be，唯一父bdb38da11；完整复验按实际终态更新。 |
 | A12 原叶 `feat/a12-restricted-search-and-read-models` / c9ffe5f1b | [修复叶 de2478550](https://github.com/NAMEWTA/huhu/tree/de2478550586b0e8396e98651f52a128c255b4ad)，依次 6c8c6769e → 7b9f59ce3 → de2478550 | 独立加入旧量尺的复用语句反例；按调用计量实际执行；最后才优化产品中同次已核验文件键的重复构造。三个检查点均非性能通过，仍需同宿主的小正反例以及原端到端每比例p95、真实外改至全量回读。 |
-| A14 原叶 `fix/a14-feature-widget-css` / d7889f244 | [#448](https://github.com/NAMEWTA/huhu/actions/runs/51703912341)，CI-only 7955a9137 单父d7889f244 | Linux三产物和私有CSS归属通过；必要CSS在三个投影均超120KB。[正式结果](evidence/linux-renderer-448/README.md)。 |
-| #447 原错误实验与交接 | 原产品523fa320b → CI 8f0d2ac2f；[原回执](evidence/windows-native-original-447/README.md) | 0/3；精确首败用于后续修正，不能给绿。 |
+| A14 原叶 `fix/a14-feature-widget-css` / d7889f244 | [#448](https://github.com/NAMEWTA/huhu/actions/runs/51703912341)，CI-only 7955a9137 单父d7889f244 | Linux三产物和私有CSS归属通过；必要CSS在三个投影均超120KB。[正式结果](source/linux-renderer-448/README.md)。 |
+| #447 原错误实验与交接 | 原产品523fa320b → CI 8f0d2ac2f；[原回执](source/windows-native-original-447/README.md) | 0/3；精确首败用于后续修正，不能给绿。 |
 
 修复与验证叶未提前合主线；生产候选不含用户现有主检出改动。分支未通过对应签收及同源组合验证之前不改 main，不执行两次最终推送、收尾删除、打标签、发行或部署。没有用仓库里的历史绿色替代当前39票终验。
 
-**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
+**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](source/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
 
 ## 2026-12-25 09:18 UTC+8 · 原SHA远端保全与#446最终实证
 
 最新接续优先于下方历史记录。实际通过 GitHub 正常非强制推送并回读原 [fix/a14-feature-widget-css](https://github.com/NAMEWTA/huhu/tree/d7889f244c45f0e81d02344efd393dc1488a7103) ：原始 commit `d7889f244c45f0e81d02344efd393dc1488a7103`，tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，唯一父 `a14878971a8c81d9dfd2d6ffc8f23842160e6a40`，官方 Actions 查此SHA为0；这是未验收保存提交，不算通过。原 [branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv) 的29/29真实本地开发分支原SHA全部精确可恢复，13个实际远端refs覆盖了所有原始祖先；29组有序parents及实际祖先关系已逐一再核验。两实际worktree均可依原分支获取，无需旧电脑。接收者从[恢复说明](reproduction/cross-computer-2026-12-25/README.md)进入，原 bundle 仍作为独立精确恢复的备份。
 
-官方 [Windows-only #446](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 是 CI `4826027886bee204ea8be8c355621aee7024f9a0`，唯一父且原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`；Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957) 失败，另4jobs skipped。已经从官方 [artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325) 真下载、校验，并在 [本Change保留官方脱敏结构化验收原字节](reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。65,178 bytes，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，21个仅JSON/JSONL成员校验CRC、JSON结构及敏感模式；不含原始日志、用户资料、构建产物。避免此前官方artifact到期导致接续失证。
+官方 [Windows-only #446](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) 是 CI `4826027886bee204ea8be8c355621aee7024f9a0`，唯一父且原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`；Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957) 失败，另4jobs skipped。已经从官方 [artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325) 真下载、校验，并在 [本Change保留官方脱敏结构化验收原字节](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。65,178 bytes，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，21个仅JSON/JSONL成员校验CRC、JSON结构及敏感模式；不含原始日志、用户资料、构建产物。避免此前官方artifact到期导致接续失证。
 
 | 门禁 | 实际原case结果 |
 |---|---|
@@ -156,7 +164,7 @@ Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-45
 
 用户本次优先要求将现有成果 commit/push、把跨电脑持久化材料放入本 Change 和将尚不具备合入资格的 worktree 保全远端，而不是继续扩张实施/重复全套。原39票硬门槛与禁止升版、标签、发行、部署、归档不变；仍不得提前清理 reproduction。已实际恢复原云工作机，昨日 A14 52已改+14未跟踪源码文件全部仍在，确认tracked diff SHA256 `2dc9c6b15ada885843a8393cc38ffda259f751c5242d60048eff18266e36fe10` 与停点一致，逐个核定路径后将66文件完整提交原 `fix/a14-feature-widget-css` 叶 `d7889f244c45f0e81d02344efd393dc1488a7103`（tree `2d068a7ecef69b83dd80f2058f68cc956992ca6b`，未验收 `[skip ci]`）。两实际检出源均已提交、无源未跟踪；一检出是本次专用 `handoff/workbench-delivery-2026-12-25`（原A14叶真实保留），另一为历史独立积分树 `qa/workbench-delivery-a04-native-v2` `4826027886bee204ea8be8c355621aee7024f9a0`，保留现有开发资料；接手电脑可自己创建独立worktree，无需旧机器或旧目录。原云可用盘约16 GiB，今天没有重跑构建/产品测试；下一电脑依据根AGENTS及environment现实资源重新准入。Mac若使用仍只限用户明确指定路径隔离范围，不读取其他资料或做系统安装。
 
-**跨电脑入口：** [恢复说明](reproduction/cross-computer-2026-12-25/README.md)，[原 A14 精确 Git bundle](reproduction/cross-computer-2026-12-25/a14-feature-widget-css.bundle)，[候选归档](reproduction/cross-computer-2026-12-25/candidate-patches.zip)，[逐原件内容/基准/依赖索引](reproduction/cross-computer-2026-12-25/candidate-index.json)，[实际29本地分支及有序parents/远端祖先映射](reproduction/cross-computer-2026-12-25/branch-map.tsv)。独立bare恢复已实证 A14 原3提交、原tree完整（唯一prereq57dd，未重写）；100份实际仍需接续的patch/协议/指纹逐byte校验，无选定件缺失，不带源快照、用户数据、凭据、依赖、原始日志或临时build。旧已被合入/替代的A13、A04等patch不重复保存。候选ZIP不允许整体apply，逐票独立核基准与真实行为。若原A14直接远端ref已建立核对SHA/tree后直接fetch，否则按README bundle原样恢复；不可用伪造SHA替代。当前交接以QA `dddf248c6b0f49e29af0f9d894647ee6f8485486` 为底，不用旧分支文档覆盖新交接。
+**跨电脑入口：** [恢复说明](reproduction/cross-computer-2026-12-25/README.md)，[原 A14 精确 Git bundle](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/a14-feature-widget-css.bundle)，[候选归档](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/candidate-patches.zip)，[逐原件内容/基准/依赖索引](reproduction/cross-computer-2026-12-25/candidate-index.json)，[实际29本地分支及有序parents/远端祖先映射](reproduction/cross-computer-2026-12-25/branch-map.tsv)。独立bare恢复已实证 A14 原3提交、原tree完整（唯一prereq57dd，未重写）；100份实际仍需接续的patch/协议/指纹逐byte校验，无选定件缺失，不带源快照、用户数据、凭据、依赖、原始日志或临时build。旧已被合入/替代的A13、A04等patch不重复保存。候选ZIP不允许整体apply，逐票独立核基准与真实行为。若原A14直接远端ref已建立核对SHA/tree后直接fetch，否则按README bundle原样恢复；不可用伪造SHA替代。当前交接以QA `dddf248c6b0f49e29af0f9d894647ee6f8485486` 为底，不用旧分支文档覆盖新交接。
 
 **A04 新实证 #446（替代昨日「待触发」状态）：** 被取消的原候选 v1 [51569180500](https://github.com/NAMEWTA/huhu/actions/runs/51569180500) `996da363c...`：意外同时运行未单独资源准入的Linux vendor；Win前置13.43 GiB过，其 owned-command 初始context还仅允许旧w12 ref，install exit125，build/Chromium/2/24/全Mail/session均未运行；全run实际取消。已修正独有v2 [51570193849](https://github.com/NAMEWTA/huhu/actions/runs/51570193849) `4826027886bee204ea8be8c355621aee7024f9a0` 唯一父原产品 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`（仅3批准CI/guard文件变化）；独有实际Windows [job159386735957](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/job/159386735957) 失败。实际资源准入/依赖/生产build/Chromium通过；两个原始 A04 Windows 定向见证 **2/2通过**；原Mail全Vitest project **24文件通过**；完整 native mail.spec.ts、完整 native session-flush 各实际 exit1 失败，不能用定向、单元或旧源证据冒充。其余4个job均实际skipped。官方脱敏 [artifact17762591325](https://github.com/NAMEWTA/huhu/actions/runs/51570193849/artifacts/17762591325)，65,178 bytes，SHA256 `2238fbd56622f47b875785d4324ccbd8f13ae51da39245b548fe1fddb243cf16`，有效期至2027-01-07 11:08:41 UTC。若未保存到本交接，接收者先官方权限下载、校验SHA、读取 `summary.json` 及case结构结果，列真实失败title/line/count；当前只核实阶段状态，不虚构case细目。禁止重跑已取消旧run假装新证据。原A04/A13产品 scoped 本地237/237与精确523fa build通过仍有效，仅限其源/范围；新完整native失败不签A04或A13。
 
@@ -423,7 +431,7 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 
 ### 联合普通路径 Linux #483（冻结 f542d45a；不是 A24）
 
-[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)已终止为失败。[原始回执及逐组清单](evidence/linux-483/receipt.json)记录 22 个 Vitest 组完整命名清单 145 项，其中 142 通过、3 失败，所选用例 0 跳过、0 未处理异常；单独 Node 清单 52/52。三个真实失败位于 ImageView、看板草案及显示规则服务。两次原构建以及 lint/类型/格式均非零；因此 16 个浏览器阶段内的 17 项真实宿主见证全部未执行，不能算通过。被刻意排除的其他用例不计入分母。产品原始双父、17 个来源祖先和正常规则均未调整。下一门是根因复现与修复后同源实跑；不是全票签收或发版许可。
+[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)已终止为失败。[原始回执及逐组清单](source/linux-483/receipt.json)记录 22 个 Vitest 组完整命名清单 145 项，其中 142 通过、3 失败，所选用例 0 跳过、0 未处理异常；单独 Node 清单 52/52。三个真实失败位于 ImageView、看板草案及显示规则服务。两次原构建以及 lint/类型/格式均非零；因此 16 个浏览器阶段内的 17 项真实宿主见证全部未执行，不能算通过。被刻意排除的其他用例不计入分母。产品原始双父、17 个来源祖先和正常规则均未调整。下一门是根因复现与修复后同源实跑；不是全票签收或发版许可。
 
 ### Linux #484–485：真失败分层与定向修复验证（非整批验收）
 
@@ -494,15 +502,15 @@ git branch feat/workbench-delivery-integration ae7394dfe7c4cb29b522cbe0c2bb17a52
 
 ### #508：A22 原生验收起跑失败
 
-在同一产品 22572cd4 上，Linux 的冻结安装等 4 步通过，版本探测以 125 退出；Windows 在预检目录检查处中止。两平台均未运行任何产品用例，不属于 A22/A24 签收。[官方运行 #508](https://github.com/NAMEWTA/huhu/actions/runs/51738743578) ｜ [双平台精简回执与原件校验值](evidence/a22-508/native-preflight.json)。本回执没有日志、环境明细或路径；原始运行产物由 Actions 限时保留。修正后 [#509](https://github.com/NAMEWTA/huhu/actions/runs/51739811721) 独立计数。
+在同一产品 22572cd4 上，Linux 的冻结安装等 4 步通过，版本探测以 125 退出；Windows 在预检目录检查处中止。两平台均未运行任何产品用例，不属于 A22/A24 签收。[官方运行 #508](https://github.com/NAMEWTA/huhu/actions/runs/51738743578) ｜ [双平台精简回执与原件校验值](source/a22-508/native-preflight.json)。本回执没有日志、环境明细或路径；原始运行产物由 Actions 限时保留。修正后 [#509](https://github.com/NAMEWTA/huhu/actions/runs/51739811721) 独立计数。
 
 ### A19、A20、A23：隔离开发回归，不等于终签
 
-A19 外部入口和专用样式原目标 0/2，修复后原两文件 126/126；独立详情会话原目标 0/1，修复后原任务文件 126/126。A20 实际 SFTP 日期计算的旧目标失败，修复后组件/合同 8/8；未将此计作滚动 p95。A23 仅单个 Safe engine 项目用原 TypeScript 5.9.3 完成语义编译、六个产品根文件、零诊断；未运行凭据，也不等于整仓编译或签收。[源 SHA、筛选数及原报告指纹](evidence/mac-development-regressions/source-bound-ordinary.json)。
+A19 外部入口和专用样式原目标 0/2，修复后原两文件 126/126；独立详情会话原目标 0/1，修复后原任务文件 126/126。A20 实际 SFTP 日期计算的旧目标失败，修复后组件/合同 8/8；未将此计作滚动 p95。A23 仅单个 Safe engine 项目用原 TypeScript 5.9.3 完成语义编译、六个产品根文件、零诊断；未运行凭据，也不等于整仓编译或签收。[源 SHA、筛选数及原报告指纹](source/mac-development-regressions/source-bound-ordinary.json)。
 
 ### 原生 A22 #509 与联合 R6 #510（均未完整通过）
 
-[两次官方回执的允许字段、源 SHA、启动/跳过与逐阶段统计](evidence/ci-509-510/scoped-readback.json)。#509 Linux 两项作用域旅程失败、版本阶段无病例回执、账本/MCP 未运行；Windows 作用域 0/2、版本 5/7、账本 29/35、MCP 11 通过/1 原允许跳过/1 失败。两平台各 75 项整文件未运行，不按平台跳过。#510 原 63 项普通测试全部通过；六 GUI 为 2 过、2 红、1 监督超时无逐例回执、1 未运行，三项普通质量门仍未通过。
+[两次官方回执的允许字段、源 SHA、启动/跳过与逐阶段统计](source/ci-509-510/scoped-readback.json)。#509 Linux 两项作用域旅程失败、版本阶段无病例回执、账本/MCP 未运行；Windows 作用域 0/2、版本 5/7、账本 29/35、MCP 11 通过/1 原允许跳过/1 失败。两平台各 75 项整文件未运行，不按平台跳过。#510 原 63 项普通测试全部通过；六 GUI 为 2 过、2 红、1 监督超时无逐例回执、1 未运行，三项普通质量门仍未通过。
 
 原始官方 [#509](https://github.com/NAMEWTA/huhu/actions/runs/51739811721) 和 [#510](https://github.com/NAMEWTA/huhu/actions/runs/51742551114) 只使用校验过的附件，不将原日志、ZIP 或运行环境数据加入仓库。
 
@@ -512,50 +520,50 @@ A19 外部入口和专用样式原目标 0/2，修复后原两文件 126/126；�
 - [#512](https://github.com/NAMEWTA/huhu/actions/runs/51744197443)：Linux 45 过、1 失败、5 原 Windows 专用跳过；Windows 50 过、1 失败。两宿主确认真热日志回滚与提交后重开，新增非热日志用例在现有详情 DTO 校验处中断。不能据此确认后续动作，硬中止完整证明各 8/11。
 - [#513](https://github.com/NAMEWTA/huhu/actions/runs/51744945585)：28 项精确选中，26 过、2 个真实几何断言失败；160 项在范围外。构建命令正常退出，但 QA 后检未通过；独立从构建源确认 preload 名称应为 index.cjs，原日志未给出第一个缺失文件名。两个原生窗口旅程均未执行。
 
-[来源提交、原件指纹、固定允许统计字段](evidence/ci-511-513/scoped-readback.json)。以上均为非发行探针；普通 main CI、39 票和 A24 不是这些凭证的结论。
+[来源提交、原件指纹、固定允许统计字段](source/ci-511-513/scoped-readback.json)。以上均为非发行探针；普通 main CI、39 票和 A24 不是这些凭证的结论。
 
 ### #514：Windows 本轮存储宿主通过，Linux 邮件阶段没有逐项回执
 
-同一产品 9a0eea923 的 Linux 和 Windows 都实证了计划库三种边界：已溢写的热日志回滚、已提交事务重开、未溢写的非热日志后由真实所有者写入并再次重开。Windows 在 87 项登记中选 51 项，51 过、0 跳过，11/11 强制中止、邮件 2/2、Windows 文件占用 5/5。Linux 已观测 44 项全部通过，仅有 9/11 强制中止证明；邮件阶段的监督器遇到未按约定退出的子进程，退出 124，无邮件逐项结果；后续文件占用组未运行，并非本轮观测到 5 个跳过。普通 CI 未运行，整轮仍失败。[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51745976230)｜[两个原件指纹和固定允许统计](evidence/ci-514/scoped-readback.json)。
+同一产品 9a0eea923 的 Linux 和 Windows 都实证了计划库三种边界：已溢写的热日志回滚、已提交事务重开、未溢写的非热日志后由真实所有者写入并再次重开。Windows 在 87 项登记中选 51 项，51 过、0 跳过，11/11 强制中止、邮件 2/2、Windows 文件占用 5/5。Linux 已观测 44 项全部通过，仅有 9/11 强制中止证明；邮件阶段的监督器遇到未按约定退出的子进程，退出 124，无邮件逐项结果；后续文件占用组未运行，并非本轮观测到 5 个跳过。普通 CI 未运行，整轮仍失败。[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51745976230)｜[两个原件指纹和固定允许统计](source/ci-514/scoped-readback.json)。
 
 ### #515–#516：真实 10k 读取重新配对；任务轨道与文档历史普通项通过，GUI 未运行
 
-- [#515 原运行](https://github.com/NAMEWTA/huhu/actions/runs/51748367582)：同一 10,000 笔记／2,000 任务、原 75 次读取在两个版本各 75/75，无失败、超时、跳过或缺证。热单项 p95：笔记 4.563 → 4.666ms，任务 3.102 → 2.921ms。资源采用本批临时准入；不包括受限检索、监听及最终 A12 / A24。原件没有热读逐笔磁盘字节。[固定摘要](evidence/ci-515/scoped-readback.json)
-- [#516 原运行](https://github.com/NAMEWTA/huhu/actions/runs/51749706635)：Linux 主机短套接字实际 97/103 字节；原计划普通项 A19 28/28、B05 150/150，10 个报告选中 178 项全部通过，整文件外项目另记。构建子进程退出 0 并排空；核查器误查未投影的 HTML 路径而令构建阶段失败，五个原生旅程一个也未执行。将复核真实嵌套图入口和发布到运行目录的清单/内容；本次不可据此认领原生流程。[固定摘要](evidence/ci-516/scoped-readback.json)
+- [#515 原运行](https://github.com/NAMEWTA/huhu/actions/runs/51748367582)：同一 10,000 笔记／2,000 任务、原 75 次读取在两个版本各 75/75，无失败、超时、跳过或缺证。热单项 p95：笔记 4.563 → 4.666ms，任务 3.102 → 2.921ms。资源采用本批临时准入；不包括受限检索、监听及最终 A12 / A24。原件没有热读逐笔磁盘字节。[固定摘要](source/ci-515/scoped-readback.json)
+- [#516 原运行](https://github.com/NAMEWTA/huhu/actions/runs/51749706635)：Linux 主机短套接字实际 97/103 字节；原计划普通项 A19 28/28、B05 150/150，10 个报告选中 178 项全部通过，整文件外项目另记。构建子进程退出 0 并排空；核查器误查未投影的 HTML 路径而令构建阶段失败，五个原生旅程一个也未执行。将复核真实嵌套图入口和发布到运行目录的清单/内容；本次不可据此认领原生流程。[固定摘要](source/ci-516/scoped-readback.json)
 
 ### #517：同一产品的两台真实桌面均完成原生阶段，整体仍红
 
 [官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51750625657)的 QA 2a00a4d7 对应产品 f07aceb6（tree a30334cb），不等于普通 main CI 或 A24。Linux 18/18、Windows 17/17 阶段均启动，无前置失败导致的未执行；两宿的原生组均实跑，不能将 Vite 构建成功算作旅程通过。
 
-- [Linux 原件固定归一回执](evidence/ci-517/linux-readback.json)：593 项登记，566 过、6 红、21 项原规则跳过。Scope 0/2、版本历史 7/7、账本 34/35、MCP 12/13；记录到真实文件包比较的两项普通失败。
-- [Windows 原件固定归一回执](evidence/ci-517/windows-readback.json)：403 项登记，395 过、6 红、2 项原规则跳过。普通 focus 123/125、package 82/82（清单计数不符，阶段仍红）、导航 82/82；Scope 0/2、版本历史 7/7、账本 34/35、MCP 11 过/1 红/1 原平台跳过。
+- [Linux 原件固定归一回执](source/ci-517/linux-readback.json)：593 项登记，566 过、6 红、21 项原规则跳过。Scope 0/2、版本历史 7/7、账本 34/35、MCP 12/13；记录到真实文件包比较的两项普通失败。
+- [Windows 原件固定归一回执](source/ci-517/windows-readback.json)：403 项登记，395 过、6 红、2 项原规则跳过。普通 focus 123/125、package 82/82（清单计数不符，阶段仍红）、导航 82/82；Scope 0/2、版本历史 7/7、账本 34/35、MCP 11 过/1 红/1 原平台跳过。
 - 全程原资源门保持；两台所列红色进程正常报告失败并排空，无原截图。不推断 Windows 两项选择性接收及 MCP 提示失败的根因；测试清单漂移与产品行为分开核验。
 - 后续开发已保全双父整合 f8b6d082（A20 文件表/操作菜单质量、B13 月弧样式、B06 普通笔记和个人技能同会话来回）。A22 正常包进度在原相同来源上实证原 5 秒因测试对两份 2MiB 缓冲逐元素深比较超时；改为完整二进制比较并加入同长末字节差异，真实两例通过，不代表双宿正式重跑。
 - 下一个[联合 R7](https://github.com/NAMEWTA/huhu/actions/runs/51755602280)固定不同产品 e8c1d58f 与 QA 7730f053，独立检查 96 项专项及 7 个真实入口；此处没有预先认领结果。当前三项 Change 同一最终产品尚未正式验收、未推 main、未发版。
 
 ### #518、#519：正式非发布复验，仍有两类明确失败
 
-- [联合 #518](https://github.com/NAMEWTA/huhu/actions/runs/51755602280)（产品 e8c1d58f、QA 7730f053）：26 个阶段均启动，Desktop、独立 Web 生产构建/嵌套入口/运行时投影成功；目标 96 个普通检查有 92 个实际通过，4 个未被工作区发现不能记过，另有 58 个不在选择范围。7 个真实 GUI 全部执行，5 过、2 红。B10 原图始终连接，桌面关闭图片后内容滚动从 1439 到 62，原图偏移超过 2px；B03 原生 Git index 字节不变断言失败，原件不足以认定三个交互时点中的哪一个。格式通过，lint 和有界串行类型检查均失败。[失败和通过的逐项收据](evidence/ci-518/scoped-readback.json)。
-- [A12 #519](https://github.com/NAMEWTA/huhu/actions/runs/51756578340)（产品 9f08e5c5、QA 1cf62800）：原两个精确红例具备实证，新版本 50/50 功能通过。未插桩原始 2,000 文件负载全部唯一到达并经索引回读，最大心跳迟滞 158.86ms、最大绝对间隔 178.86ms；带归因独立复验分别为 173.42/193.42ms，不能替代原驱动，两套均未过 50ms 门槛。[原/诊断单列、输入及结果摘要](evidence/ci-519/scoped-readback.json)。
+- [联合 #518](https://github.com/NAMEWTA/huhu/actions/runs/51755602280)（产品 e8c1d58f、QA 7730f053）：26 个阶段均启动，Desktop、独立 Web 生产构建/嵌套入口/运行时投影成功；目标 96 个普通检查有 92 个实际通过，4 个未被工作区发现不能记过，另有 58 个不在选择范围。7 个真实 GUI 全部执行，5 过、2 红。B10 原图始终连接，桌面关闭图片后内容滚动从 1439 到 62，原图偏移超过 2px；B03 原生 Git index 字节不变断言失败，原件不足以认定三个交互时点中的哪一个。格式通过，lint 和有界串行类型检查均失败。[失败和通过的逐项收据](source/ci-518/scoped-readback.json)。
+- [A12 #519](https://github.com/NAMEWTA/huhu/actions/runs/51756578340)（产品 9f08e5c5、QA 1cf62800）：原两个精确红例具备实证，新版本 50/50 功能通过。未插桩原始 2,000 文件负载全部唯一到达并经索引回读，最大心跳迟滞 158.86ms、最大绝对间隔 178.86ms；带归因独立复验分别为 173.42/193.42ms，不能替代原驱动，两套均未过 50ms 门槛。[原/诊断单列、输入及结果摘要](source/ci-519/scoped-readback.json)。
 - 开发隔离整合另至 119871b5，保全 A22 同引擎授权视图重开（同一来源旧 8/9→新 9/9）及 A23 四条测试注册/有界质量修正，后者需后续正式复核。上述不同 SHA 各自证明相应局部，不等于普通 main CI、39票同 SHA 或公开发行。
 
 ### #520：178/178 普通项再次通过；真实任务和笔记界面本次没有启动
 
-[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51757715578) QA b3327c3c 仍以 19a9719d 为产品。十组 178/178（A19 28、B05 150）通过；生产构建返回 0 并排空，生成的图和运行时投影已核实，修复了 #516 的前一层误判。首个日期任务 GUI 在下一层原生运行时检查记录 ENOENT；没生成测试源码标识、子进程退出结果或任何用例报告。随后另一任务与 Rich/Source/Read 三个原旅程均未运行。原件不能判定具体哪一个路径缺失，不将本轮当成 GUI 产品缺陷或通过。[固定归一登记](evidence/ci-520/scoped-readback.json)。
+[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51757715578) QA b3327c3c 仍以 19a9719d 为产品。十组 178/178（A19 28、B05 150）通过；生产构建返回 0 并排空，生成的图和运行时投影已核实，修复了 #516 的前一层误判。首个日期任务 GUI 在下一层原生运行时检查记录 ENOENT；没生成测试源码标识、子进程退出结果或任何用例报告。随后另一任务与 Rich/Source/Read 三个原旅程均未运行。原件不能判定具体哪一个路径缺失，不将本轮当成 GUI 产品缺陷或通过。[固定归一登记](source/ci-520/scoped-readback.json)。
 
 B03/B10 两项普通工作流缺陷已保全到双父开发整合 fc53b56e。B03 修正普通 Git 预览在只还原工作区后写回 index stat 字节，B10 修正仍在同一真实笔记意图的图片退出焦点与滚动。普通专项只证明本身；仍以原 7 条桌面真实旅程、全量质量与最终同 SHA 验收为准。A12 受限检索 [#521](https://github.com/NAMEWTA/huhu/actions/runs/51758591782) 已提交两侧保留的原 255 项，本段不提前宣布结果。
 
 ### #521–522：同机受限检索与真实 SFTP 分账；无终验签收
 
-- [#521](https://github.com/NAMEWTA/huhu/actions/runs/51758591782) 原检索旧新各 255/255；两个完整热读向量各 200 次。同机新方 0/1/10/50/100% 授权密度热读 p95 依次 0.603 / 28.548 / 152.097 / 637.608 / 1245.575ms，只有 0% 达到 ≤25ms。后两档比同轮旧方 467.085 / 840.396ms 慢，绝不以单次快样本替代分布。[固定输入、每档分布与资源](evidence/ci-521-522/521-same-input-pair.json)。
-- [#522](https://github.com/NAMEWTA/huhu/actions/runs/51759489945) 18/18 普通项、原 E2 11 个记录有效；每轮实际覆盖 5,000 项有序首中尾及回首。5 次首次可见帧 37.3/39.6/39.1/38.8/51.8ms，p95 **51.8ms**，超过严格 <50ms。末次观察到真实首行提交 23.7ms，此后两帧尚有 28.1ms，不能把原因归为排序或布局。独立真实 Electron 走环回 SFTP，一次请求解码 5,000 项，实际挂 24、可见 4，菜单/键盘与受信滚轮在正确外容器通过；29.9ms 是这一个请求，不是五轮 p95。另组诊断帧 44.4ms 不替代原阈值。[原门、真实原生与分段诊断](evidence/ci-521-522/522-original-and-separate-traces.json)。
-- [独立普通 B03/A23 核验](evidence/ci-521-522/independent-b03-and-a23-development.json)：B03 原预览在读取时更新 Git index 字节的回归已证旧红新绿，完整 9/9；原 A23 已选自有关闭 3/4，Dot 当前内核不提供该子链读口，不外扫系统且不计绿。更新的开发整合 4cf4634955 保留 B11、A23 fail-closed 子链与 A12 私有投影原双父。A14、联合原生质量、A24、两次 main、patch 发行均不以本登记替代。
+- [#521](https://github.com/NAMEWTA/huhu/actions/runs/51758591782) 原检索旧新各 255/255；两个完整热读向量各 200 次。同机新方 0/1/10/50/100% 授权密度热读 p95 依次 0.603 / 28.548 / 152.097 / 637.608 / 1245.575ms，只有 0% 达到 ≤25ms。后两档比同轮旧方 467.085 / 840.396ms 慢，绝不以单次快样本替代分布。[固定输入、每档分布与资源](source/ci-521-522/521-same-input-pair.json)。
+- [#522](https://github.com/NAMEWTA/huhu/actions/runs/51759489945) 18/18 普通项、原 E2 11 个记录有效；每轮实际覆盖 5,000 项有序首中尾及回首。5 次首次可见帧 37.3/39.6/39.1/38.8/51.8ms，p95 **51.8ms**，超过严格 <50ms。末次观察到真实首行提交 23.7ms，此后两帧尚有 28.1ms，不能把原因归为排序或布局。独立真实 Electron 走环回 SFTP，一次请求解码 5,000 项，实际挂 24、可见 4，菜单/键盘与受信滚轮在正确外容器通过；29.9ms 是这一个请求，不是五轮 p95。另组诊断帧 44.4ms 不替代原阈值。[原门、真实原生与分段诊断](source/ci-521-522/522-original-and-separate-traces.json)。
+- [独立普通 B03/A23 核验](source/ci-521-522/independent-b03-and-a23-development.json)：B03 原预览在读取时更新 Git index 字节的回归已证旧红新绿，完整 9/9；原 A23 已选自有关闭 3/4，Dot 当前内核不提供该子链读口，不外扫系统且不计绿。更新的开发整合 4cf4634955 保留 B11、A23 fail-closed 子链与 A12 私有投影原双父。A14、联合原生质量、A24、两次 main、patch 发行均不以本登记替代。
 
 ### #523–524：分别记录应用断言、QA 收据和启动前拒绝
 
-[#523 A14](https://github.com/NAMEWTA/huhu/actions/runs/51760346542)：43 个固定文件、415 项，414 通过、1 个注册按需导入断言失败，零跳过。开发桌面/Web 构建、三投影结构、发射源清单、UI 作者规则夹具 6/6 均通过；整库格式、lint、类型仍红。widgets 两个原用例真过但 QA 仍要求旧类名；系统页原用例 1/1、根退出 0，但仍有活后代，监督判 124，身份不明。后续首用及七入口预算均未运行，不从静态图推算新的首屏 KB。[固定收据](evidence/ci-523-524/a14-scope.json)。
+[#523 A14](https://github.com/NAMEWTA/huhu/actions/runs/51760346542)：43 个固定文件、415 项，414 通过、1 个注册按需导入断言失败，零跳过。开发桌面/Web 构建、三投影结构、发射源清单、UI 作者规则夹具 6/6 均通过；整库格式、lint、类型仍红。widgets 两个原用例真过但 QA 仍要求旧类名；系统页原用例 1/1、根退出 0，但仍有活后代，监督判 124，身份不明。后续首用及七入口预算均未运行，不从静态图推算新的首屏 KB。[固定收据](source/ci-523-524/a14-scope.json)。
 
-[#524 联合](https://github.com/NAMEWTA/huhu/actions/runs/51762058211)：产品 4cf46349 在装工具前即被精确 scope 检查拒绝：新独立 B11 的四个阶段名含数字，超出原允许命名。不代表机器资源不足，也不是 107 个单元或 8 条用户旅程失败；真实执行均为 0，没有工件。修订候选须保留原命名约束、原 102/7 与额外 5/1 分账，实跑完整 scope 正反测试后再启动。[固定运行上下文](evidence/ci-523-524/joint-preflight-only.json)。
+[#524 联合](https://github.com/NAMEWTA/huhu/actions/runs/51762058211)：产品 4cf46349 在装工具前即被精确 scope 检查拒绝：新独立 B11 的四个阶段名含数字，超出原允许命名。不代表机器资源不足，也不是 107 个单元或 8 条用户旅程失败；真实执行均为 0，没有工件。修订候选须保留原命名约束、原 102/7 与额外 5/1 分账，实跑完整 scope 正反测试后再启动。[固定运行上下文](source/ci-523-524/joint-preflight-only.json)。
 
 A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新34/34，未据此代替双库原生旅程。A19/B05 的 [#525](https://github.com/NAMEWTA/huhu/actions/runs/51762414628) 独立保留 178 个单元与五条原 GUI，只按该轮最终原始回执记数。
 
@@ -585,7 +593,7 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 
 ### #553–555：整仓类型仍失败；Sync 卡在监督转换；B13 只取得测试源码资格
 
-[固定、去敏的逐阶段回执](evidence/ci-553-555/qualification-and-gaps.json)保留每项的产品和 QA SHA、官方运行及原档校验值。不同 SHA 的结果不相加作最终验收。
+[固定、去敏的逐阶段回执](source/ci-553-555/qualification-and-gaps.json)保留每项的产品和 QA SHA、官方运行及原档校验值。不同 SHA 的结果不相加作最终验收。
 
 - [A23 #553](https://github.com/NAMEWTA/huhu/actions/runs/51815100316)：12 阶段 9 过。真实缺失声明旧红、恢复后 15 条覆盖测试通过；锁定 TS 识别全部 3,469 个一方直接输入，另计 545 个上游测试、49 个不同声明工程。原整仓 typecheck 退出 2：三个上游声明构建完成，第一项 supplemental root 就报告 83 文件/568 条（mjs 411、cjs 45、ts 112），后面 20 项 supplemental 及普通工作区未在该命令中执行。另测 automations engine 退出 0 不等于整仓通过。原 format 有两文件不合规，试格式化的第一文件虽 AST 相同但转译字节不同，已复原，未纳入候选。
 - [A22 #554](https://github.com/NAMEWTA/huhu/actions/runs/51815611367)：8/8 真实前置通过，随后 create-product 退出 125 且缺监督终态回执；无法判断 checkout 是否启动或完成。原四组 32/72/34/74 都没跑。独立重演发现阶段字典覆盖进程标识函数的实际缺陷；纯合成回归旧红修后绿，不冒称官方堆栈或产品通过。
@@ -593,95 +601,95 @@ A22 MCP 原读取重挂：已在独立开发整合 0727ca77 保全旧32/34、新
 
 ### #556：两个 Sync 模块在普通 Linux 宿主通过，保留原生回归门
 
-[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51816913758)对同一产品源 `061368e6` 的四组固定源码做了真实验证。23/23 阶段通过，含原 8 个前置；两次拆分分别为原 32/32、新 72/72，原 34/34、新 74/74，均零失败、跳过、待办。这些含交叉用例，不能加为互异用户行为总数。两个新模块的锁定格式、lint 和测试回执已核，按四步原样保全（先测试再产品），六个最终文件与官方导出字节一致。双父开发整合 `ff630278`；Sync 主文件 1,309→925 LF。以真实远端 main 为 before、固定 A11、同一规模比较器计算，116 项仍不合规（36 超过 950 行、80 违反增长规则），比上次只减少该一个硬上限问题。该复演不是普通 main CI，亦不替代原生多平台、整仓或 A24。[固定逐阶段和源叶回执](evidence/ci-556/sync-owner-qualified.json)。
+[官方运行](https://github.com/NAMEWTA/huhu/actions/runs/51816913758)对同一产品源 `061368e6` 的四组固定源码做了真实验证。23/23 阶段通过，含原 8 个前置；两次拆分分别为原 32/32、新 72/72，原 34/34、新 74/74，均零失败、跳过、待办。这些含交叉用例，不能加为互异用户行为总数。两个新模块的锁定格式、lint 和测试回执已核，按四步原样保全（先测试再产品），六个最终文件与官方导出字节一致。双父开发整合 `ff630278`；Sync 主文件 1,309→925 LF。以真实远端 main 为 before、固定 A11、同一规模比较器计算，116 项仍不合规（36 超过 950 行、80 违反增长规则），比上次只减少该一个硬上限问题。该复演不是普通 main CI，亦不替代原生多平台、整仓或 A24。[固定逐阶段和源叶回执](source/ci-556/sync-owner-qualified.json)。
 
 ### #557：四域普通旧新对照完整，格式一项未合规
 
 [官方 Linux 运行](https://github.com/NAMEWTA/huhu/actions/runs/51817434152)按 14 个完整测试文件、每侧 298 项对照：旧源 `ada2f957` 295 通过，另有 3 项确切预期失败（Ledger 关闭筛选时不枚举字典及 Safe 两项结构约束）；新源 `213b9a3c` 298/298 通过。两侧均无跳过或未捕获错误。Git 历史 12、Notes 目录 5、Ledger 117、Safe 96、共享业务 68，互不重复。70 个报告器合成控制不计作产品测试。
 
-上游类型声明、7 个真实包类型检查（含 workbench-app）及 lint 通过。这一轮整体仍失败：16 文件范围的原格式检查退出 1，官方回执未指出具体文件，不能说 16 个文件都失败。待用锁定格式化器逐文件复核，再对确实改变的最终候选复测；这不是整仓类型、原生或最终验收。[固定分组回执](evidence/ci-557/four-owners-ordinary.json)。
+上游类型声明、7 个真实包类型检查（含 workbench-app）及 lint 通过。这一轮整体仍失败：16 文件范围的原格式检查退出 1，官方回执未指出具体文件，不能说 16 个文件都失败。待用锁定格式化器逐文件复核，再对确实改变的最终候选复测；这不是整仓类型、原生或最终验收。[固定分组回执](source/ci-557/four-owners-ordinary.json)。
 
 ## 2026-12-26 01:21 UTC+8 · #558 原生旧证人未完成；#559 完整成员已核，根门仍红
 
-- [#558](https://github.com/NAMEWTA/huhu/actions/runs/51818745468) 在旧候选完整走到原步骤 14。追加测量在真实三个按钮经过几何检查后读到三个 leading 不符；后续 finally 的 42 号关闭开始但未完成，正式分类是用例超时，不是已证明的指定断言失败。原 15–41 未执行，新候选作业按契约跳过。宿主未低于资源门。见[原生数值、阶段和进程收据](evidence/ci-558/b13-native-old-timeout.json)。
+- [#558](https://github.com/NAMEWTA/huhu/actions/runs/51818745468) 在旧候选完整走到原步骤 14。追加测量在真实三个按钮经过几何检查后读到三个 leading 不符；后续 finally 的 42 号关闭开始但未完成，正式分类是用例超时，不是已证明的指定断言失败。原 15–41 未执行，新候选作业按契约跳过。宿主未低于资源门。见[原生数值、阶段和进程收据](source/ci-558/b13-native-old-timeout.json)。
 - [#559](https://github.com/NAMEWTA/huhu/actions/runs/51819607234) 的 3481 个第一方源及另列 545 上游、49 配置、26 普通调用者已核；原新 15 项控制及原旧负例通过。三项 vendor 声明已构建，首个补充 tsconfig.json 约 109 秒后非零。1786 字节私有编译日志没有解析到 TS 位置，不据此宣布前次 568 条已清零；20 个后续补充和 26 普通调用未由原命令进入，独立 Automations engine 结果不能代替。宿主资源和 OOM 计数不支持断定系统 OOM，也不能证明嵌套进程的实际退出原因。
-- 根 lint 发现两处 finally 中的异常可能覆盖原采样异常；根格式标记 28 个文件。107 个锁格式副本中正好 28 个改变。上次 #557 的 16 项里仅 2 项原检查不合，另分支保全了其真实格式字节，不回填 #557 验收。历史两份输出的专用比较仍未完成，副本通过非整仓通过。见[逐阶段、路径与原哈希](evidence/ci-559/workspace-types-and-quality.json)。
+- 根 lint 发现两处 finally 中的异常可能覆盖原采样异常；根格式标记 28 个文件。107 个锁格式副本中正好 28 个改变。上次 #557 的 16 项里仅 2 项原检查不合，另分支保全了其真实格式字节，不回填 #557 验收。历史两份输出的专用比较仍未完成，副本通过非整仓通过。见[逐阶段、路径与原哈希](source/ci-559/workspace-types-and-quality.json)。
 - 最终 A24、两次 main 推送和正式 patch 发行均未执行；其余样机、原生、整仓及同 SHA 条件仍须分别验证。
 
 ## 2026-12-26 01:30 UTC+8 · A14 #560：首个固定上游树已逐字复核，后续未执行
 
-[官方 Linux #560](https://github.com/NAMEWTA/huhu/actions/runs/51821585762) 安装通过，固定 OpenKnowledge 的 12 个 Git 子命令原退出均为 0。重新按固定上游树独立计算，其 358 棵树、1 个 commit、零 blob 的完整输出 SHA-256 与官方输出相同，未出现额外对象。首个带标准输入的批量筛选尚无回执，原来源检查仍失败；固定 Node 24.24.0 源支持字符串输入与输出编码冲突的判断，但原异常未被保存，不回填历史原因。已准备仅修输入字节与诊断的补片，不放宽对象限制。ORCA、原始生成器、全仓质量、三投影及真实冷启动共 25 个后续阶段未跑，不能把历史冷启动数字移作本次通过。[逐阶段及不可替代门槛](evidence/ci-560/fixed-supplier-source-boundary.json)。
+[官方 Linux #560](https://github.com/NAMEWTA/huhu/actions/runs/51821585762) 安装通过，固定 OpenKnowledge 的 12 个 Git 子命令原退出均为 0。重新按固定上游树独立计算，其 358 棵树、1 个 commit、零 blob 的完整输出 SHA-256 与官方输出相同，未出现额外对象。首个带标准输入的批量筛选尚无回执，原来源检查仍失败；固定 Node 24.24.0 源支持字符串输入与输出编码冲突的判断，但原异常未被保存，不回填历史原因。已准备仅修输入字节与诊断的补片，不放宽对象限制。ORCA、原始生成器、全仓质量、三投影及真实冷启动共 25 个后续阶段未跑，不能把历史冷启动数字移作本次通过。[逐阶段及不可替代门槛](source/ci-560/fixed-supplier-source-boundary.json)。
 
 ## 2026-12-26 01:39 UTC+8 · #561 / #562：两个前置拒绝，不记功能通过
 
-- [#561 B13](https://github.com/NAMEWTA/huhu/actions/runs/51822359846) 只在创建工作树时返回 125，独立 supervisor 收据未产生，余四段未跑。旧源码守卫仍固定在 #555 的 ref、产品和输入摘要；修订只重绑授权对象、保留资源和子进程所有权。单独以原控制器真实五段映射及 Python 谓词在合成自有路径实跑 5 个正例、69 个负例，旧上下文拒绝已复验。这不等于 Node 资格或 Electron 运行。[原阶段和控制边界](evidence/ci-561/source-guard-identity.json)。
-- [#562 A23](https://github.com/NAMEWTA/huhu/actions/runs/51822771102) 五个输入摘要匹配后在预检报告 ENOBUFS，无上传物；正式作业日志哈希已保全。两侧完整 Git 树实测分别 1,554,023 和 1,552,613 字节，均超过旧 1 MiB 读限，唯一该操作改为固定 2 MiB 后仍须完整匹配固定字节/对象数量/摘要。原编译、两个依赖图及扩展诊断均未进入，#559 的原编译退出原因依然未知。[预检及两侧完整树数值](evidence/ci-562/compiler-preflight-tree-bound.json)。
+- [#561 B13](https://github.com/NAMEWTA/huhu/actions/runs/51822359846) 只在创建工作树时返回 125，独立 supervisor 收据未产生，余四段未跑。旧源码守卫仍固定在 #555 的 ref、产品和输入摘要；修订只重绑授权对象、保留资源和子进程所有权。单独以原控制器真实五段映射及 Python 谓词在合成自有路径实跑 5 个正例、69 个负例，旧上下文拒绝已复验。这不等于 Node 资格或 Electron 运行。[原阶段和控制边界](source/ci-561/source-guard-identity.json)。
+- [#562 A23](https://github.com/NAMEWTA/huhu/actions/runs/51822771102) 五个输入摘要匹配后在预检报告 ENOBUFS，无上传物；正式作业日志哈希已保全。两侧完整 Git 树实测分别 1,554,023 和 1,552,613 字节，均超过旧 1 MiB 读限，唯一该操作改为固定 2 MiB 后仍须完整匹配固定字节/对象数量/摘要。原编译、两个依赖图及扩展诊断均未进入，#559 的原编译退出原因依然未知。[预检及两侧完整树数值](source/ci-562/compiler-preflight-tree-bound.json)。
 
 ## 2026-12-26 01:46 UTC+8 · 四域 Linux 普通资格签回开发，仍非 A24
 
 [#563](https://github.com/NAMEWTA/huhu/actions/runs/51823119231) 在产品 9b1a4119 上真实通过 35/35 阶段。新侧 History 12、Knowledge 5、Ledger 117、Safe 96、共享 68，合计 298/298，零跳过与未处理异常。旧侧 #557 的 295+3 沿用原回执，没有本轮重新测试。16 文件锁定格式与 lint、7 个包的类型检查、vendor 声明通过；78 个工具控制与另外 8 个格式语义控制不计入业务用例。两处格式变动解析和编译语义均合格，其中历史分页测试原始 JS 字节有差异而 Safe 源编译字节相同，不能声称两个都是逐字无差异。
 
-开发整合 504778c3 包含 9 个真实原功能提交、4 次有序双父及两处已验证格式字节；16 个最终文件逐一与官方产品相同。没有夹带另线 32 个未获整仓资格的工具、配置或产品文件，9b1a 的原始引用留存待最终保全。对同一固定 A11 和实时远端 main 重放原比较器，开发文件规模问题 116→111（33 硬帽、78 棘轮），剔除 5 项、无新增。另线三模块仅静态为 104，不计作本开发资格。最终同 SHA 39 票、A24、main 两次验收推送与正式发行仍未执行。[逐阶段、原始双父、规模与明确排除项](evidence/ci-563/four-owners-ordinary-and-development-integration.json)。
+开发整合 504778c3 包含 9 个真实原功能提交、4 次有序双父及两处已验证格式字节；16 个最终文件逐一与官方产品相同。没有夹带另线 32 个未获整仓资格的工具、配置或产品文件，9b1a 的原始引用留存待最终保全。对同一固定 A11 和实时远端 main 重放原比较器，开发文件规模问题 116→111（33 硬帽、78 棘轮），剔除 5 项、无新增。另线三模块仅静态为 104，不计作本开发资格。最终同 SHA 39 票、A24、main 两次验收推送与正式发行仍未执行。[逐阶段、原始双父、规模与明确排除项](source/ci-563/four-owners-ordinary-and-development-integration.json)。
 
 ## 2026-12-26 01:52 UTC+8 · A20 SFTP 原五轮与真实 Linux Native 入口通过
 
 [#564](https://github.com/NAMEWTA/huhu/actions/runs/51823832561) 独立前置资格与主作业均完成。原受控浏览器驱动在 601b16f8 测 5,000 行、每轮 335 个范围、600px 视口，首次挂载 28 行、可见 21、全程最多挂载 35。响应到第二动画帧为 **40.3、34.9、35.0、36.0、36.0 ms**，p95 40.3，五次均符合 ≤50ms；这不是物理屏幕扫描时间。真实 Linux Electron 加本地合成 SFTP 一次解码 5,000 项，解码后到第二帧 17.1ms，并通过键盘、选区、唯一菜单和真实滚轮验证。原新 59/59；独立旧定向 2 项 1 过、1 在真实源码 144 行按预期失败；新对应 2/2 合格。两个作业串行但不是同机，A/B 两侧在同一主作业。
 
-配对表头变动的帧差只有 3/5 改善，独立分段的 p95 50.9ms 是诊断，不取代原五轮，也不能将跨宿变化全归于 memo。开发整合 e17992fa 用原双父保留两笔提交，三个最终文件逐字等于通过的独立产品。全 A20 其余终端/远端路径、其他平台与同 SHA A24 仍未签。[原数值、旧红、主作业27阶段和双父](evidence/ci-564/sftp-native-and-primary-five.json)。
+配对表头变动的帧差只有 3/5 改善，独立分段的 p95 50.9ms 是诊断，不取代原五轮，也不能将跨宿变化全归于 memo。开发整合 e17992fa 用原双父保留两笔提交，三个最终文件逐字等于通过的独立产品。全 A20 其余终端/远端路径、其他平台与同 SHA A24 仍未签。[原数值、旧红、主作业27阶段和双父](source/ci-564/sftp-native-and-primary-five.json)。
 
 ## 2026-12-26 01:58 UTC+8 · A23 root 真实堆耗尽，49 聚合仍未合格
 
-[#565](https://github.com/NAMEWTA/huhu/actions/runs/51824724470) 的 11 个诊断阶段分别留有独立收据。Node 24.24.0、TS 5.9.3、4 GiB 未提高，c33471e0 原 root 语义编译参数 93.845 秒后 SIGABRT/V8 heap fatal；同宿另一个 extendedDiagnostics 93.006 秒同样终止，两次均未产生 TS 诊断。旧 c63e6204 和新 c33471e0 各自真实编译列出的仓库跟踪文件分别 1,294 与 1,786（多 492，无减少）。该范围膨胀不证明某条输入独自导致崩溃。诊断工作流成功仅说明工具取得信号；不推断 #559 没有记录的终止原因，也不代表原 49 项、A23 或 A24 已通过。[固定工件、编译器收据与归属列表](evidence/ci-565/root-compiler-cause-and-graph.json)。
+[#565](https://github.com/NAMEWTA/huhu/actions/runs/51824724470) 的 11 个诊断阶段分别留有独立收据。Node 24.24.0、TS 5.9.3、4 GiB 未提高，c33471e0 原 root 语义编译参数 93.845 秒后 SIGABRT/V8 heap fatal；同宿另一个 extendedDiagnostics 93.006 秒同样终止，两次均未产生 TS 诊断。旧 c63e6204 和新 c33471e0 各自真实编译列出的仓库跟踪文件分别 1,294 与 1,786（多 492，无减少）。该范围膨胀不证明某条输入独自导致崩溃。诊断工作流成功仅说明工具取得信号；不推断 #559 没有记录的终止原因，也不代表原 49 项、A23 或 A24 已通过。[固定工件、编译器收据与归属列表](source/ci-565/root-compiler-cause-and-graph.json)。
 
 ## 2026-12-26 02:10 UTC+8 · B13 原五阶段门已真实启动，内层源码仍未通过
 
-[#566](https://github.com/NAMEWTA/huhu/actions/runs/51825450228) 实际 4/5 个外阶段通过：不再像 #561 在建产品阶段被旧 ref 拒绝。产品工作树、工具版本与私有 store 及锁定安装均成功；第五个源码资格子进程受真实 supervisor 启动后 exit 1、完整回收。最后阶段 31 次真实资源样本均无磁盘、OOM 计数或硬停证据。工件与官方作业文本没有发布内层失败步、格式化输出或 AST 收据，不能猜具体原断言；合成控制、首四步或资源控制均不算原生/像素通过。后续只加严格失败回执，不移除原 320×276、原真实场景、AST、格式或资源门。[固定回读](evidence/ci-566/b13-source-only-failure.json)。
+[#566](https://github.com/NAMEWTA/huhu/actions/runs/51825450228) 实际 4/5 个外阶段通过：不再像 #561 在建产品阶段被旧 ref 拒绝。产品工作树、工具版本与私有 store 及锁定安装均成功；第五个源码资格子进程受真实 supervisor 启动后 exit 1、完整回收。最后阶段 31 次真实资源样本均无磁盘、OOM 计数或硬停证据。工件与官方作业文本没有发布内层失败步、格式化输出或 AST 收据，不能猜具体原断言；合成控制、首四步或资源控制均不算原生/像素通过。后续只加严格失败回执，不移除原 320×276、原真实场景、AST、格式或资源门。[固定回读](source/ci-566/b13-source-only-failure.json)。
 
 
 ## 2026-12-26 · 六组真实普通用例，保留失败与缺证
 
-[#567](https://github.com/NAMEWTA/huhu/actions/runs/51825717318) 在 b1fc440b 的 34 个实际文件注册 498 例：492 过、6 败、0 跳；其中 408 例位于注册、零未处理错误及全文件结果均合格的文件。Mail 7/7、Tasks 145/145、共享 68/68、HomeCLI 107/111、Vault 157/159、缩放 8/8。HomeCLI 临时任务目录的零写断言及三例删除预览失败；两例 Vault 在旧探针取树大小时报错。两个 HomeCLI 相关类型入口各报相同四个诊断；补充 root 编译器外层退出 134，未直接记录内存根因。原 Mail CSS 来源和重复规则已核，旧/新发射图临时测试均实际注册为零，不能算运行；随后九项质量门也未运行。纠正陈旧 HomeCLI 名称和 Vault 探针的源码保存不算复验。详见[原始回执拆分](evidence/ci-567/six-owners-ordinary-and-quality.json)。
+[#567](https://github.com/NAMEWTA/huhu/actions/runs/51825717318) 在 b1fc440b 的 34 个实际文件注册 498 例：492 过、6 败、0 跳；其中 408 例位于注册、零未处理错误及全文件结果均合格的文件。Mail 7/7、Tasks 145/145、共享 68/68、HomeCLI 107/111、Vault 157/159、缩放 8/8。HomeCLI 临时任务目录的零写断言及三例删除预览失败；两例 Vault 在旧探针取树大小时报错。两个 HomeCLI 相关类型入口各报相同四个诊断；补充 root 编译器外层退出 134，未直接记录内存根因。原 Mail CSS 来源和重复规则已核，旧/新发射图临时测试均实际注册为零，不能算运行；随后九项质量门也未运行。纠正陈旧 HomeCLI 名称和 Vault 探针的源码保存不算复验。详见[原始回执拆分](source/ci-567/six-owners-ordinary-and-quality.json)。
 
 
 ## 2026-12-26 · 保全三次真实资格边界，均未整体验收
 
-- [A14 #568](evidence/ci-568/scoped-source-and-boundary.json)：原始 ad0 的 8 个新属性 DOM、180 个既有导航/属性、11 个锚点检查独立通过。预提交 5 个格式文件和 3 份确定性供应链产物已在 cd7ff71c 独立保存；R27 指定旧对照只见 outline、无法证明在指定所有权断言失败，全类型和全格式亦红，不等于 cd7 同源或产品首屏验收。
-- [B13 #569](evidence/ci-569/scoped-source-and-boundary.json)：真实锁定格式执行原稿检查 1、写入 0、重查 0。新有界回执把下一处错误定位为实际 AST 检查器第 86 行第 9 列 AssertionError。未得到原生像素、终末 AST 或整票验收。
-- [Mail #570](evidence/ci-570/scoped-source-and-boundary.json)：原 Vite 图在归属项目真正注册，旧/新各 1/1、零未处理错误。最后级联对照实际退出 1，未公布具体不同层级；不能说语义相同，也不能凭此说有哪项 CSS 视觉退化。未重复 #567 的 34 个普通文件。
+- [A14 #568](source/ci-568/scoped-source-and-boundary.json)：原始 ad0 的 8 个新属性 DOM、180 个既有导航/属性、11 个锚点检查独立通过。预提交 5 个格式文件和 3 份确定性供应链产物已在 cd7ff71c 独立保存；R27 指定旧对照只见 outline、无法证明在指定所有权断言失败，全类型和全格式亦红，不等于 cd7 同源或产品首屏验收。
+- [B13 #569](source/ci-569/scoped-source-and-boundary.json)：真实锁定格式执行原稿检查 1、写入 0、重查 0。新有界回执把下一处错误定位为实际 AST 检查器第 86 行第 9 列 AssertionError。未得到原生像素、终末 AST 或整票验收。
+- [Mail #570](source/ci-570/scoped-source-and-boundary.json)：原 Vite 图在归属项目真正注册，旧/新各 1/1、零未处理错误。最后级联对照实际退出 1，未公布具体不同层级；不能说语义相同，也不能凭此说有哪项 CSS 视觉退化。未重复 #567 的 34 个普通文件。
 
 
 ## 2026-12-26 · A23 严格根编译现可返回七条真实诊断
 
-[#571 实际收据](evidence/ci-571/actual-manifest-owner-and-original-root.json)：两个真实双父候选中的唯一差异是两份 manifest 所有权源码。旧 owner 命中指定的 TS2322，新 owner 严格返回 0；原 75 与新 2 个完整用例均过。新产品在未改原参数、4 GiB 和锁定 TypeScript 5.9.3 下，经 32.23 秒真实返回 2 而非堆崩溃，五个文件共七诊断仍是红门。较早 #565 的 1,786 个跟踪文件中，1,301 仍在根图、485 只在新 owner 图；另 6 个新根成员共 1,307。比较是不同产品，不据此推断堆崩溃单一根因。根原门未绿，依赖它的完整工作区入口本轮未运行。
+[#571 实际收据](source/ci-571/actual-manifest-owner-and-original-root.json)：两个真实双父候选中的唯一差异是两份 manifest 所有权源码。旧 owner 命中指定的 TS2322，新 owner 严格返回 0；原 75 与新 2 个完整用例均过。新产品在未改原参数、4 GiB 和锁定 TypeScript 5.9.3 下，经 32.23 秒真实返回 2 而非堆崩溃，五个文件共七诊断仍是红门。较早 #565 的 1,786 个跟踪文件中，1,301 仍在根图、485 只在新 owner 图；另 6 个新根成员共 1,307。比较是不同产品，不据此推断堆崩溃单一根因。根原门未绿，依赖它的完整工作区入口本轮未运行。
 
 ## 2026-12-26 · A12 普通回归、B13 同测试源、HomeCLI/Vault 写入定位
 
-- [A12 #572](evidence/ci-572/product-and-qualification.json)：测试先行旧负例在原第53/53/98行实际失败，新源码9个完整普通文件共43/43、零跳过/未处理异常。两文件联合格式检查非零，未运行后续类型与10k/2k性能。旧结果不替代新计时。
-- [B13 #573](evidence/ci-573/product-and-qualification.json)：原锁格式、TS 5.9.3语法树等价、lint及6＋8个解析控制完成。真实源文件83,451字节固化为同一 Git blob，旧 e212521f 与新 fe0c94cc 仅相差原 time-arc 样式。原生、截图、全票仍未签。
-- [HomeCLI/Vault #574](evidence/ci-574/product-and-qualification.json)：旧84注册只选择1个原失败入口，83个未选择；选中任务前实际发出一次自动准备写入，之后零写。新 HomeCLI 83/84、Vault 6/6，两个类型 owner 与 lint 通过，格式未过。已按测试先行另存8db432f7，保留原84项并加3项；不能将其算入本轮通过数。
+- [A12 #572](source/ci-572/product-and-qualification.json)：测试先行旧负例在原第53/53/98行实际失败，新源码9个完整普通文件共43/43、零跳过/未处理异常。两文件联合格式检查非零，未运行后续类型与10k/2k性能。旧结果不替代新计时。
+- [B13 #573](source/ci-573/product-and-qualification.json)：原锁格式、TS 5.9.3语法树等价、lint及6＋8个解析控制完成。真实源文件83,451字节固化为同一 Git blob，旧 e212521f 与新 fe0c94cc 仅相差原 time-arc 样式。原生、截图、全票仍未签。
+- [HomeCLI/Vault #574](source/ci-574/product-and-qualification.json)：旧84注册只选择1个原失败入口，83个未选择；选中任务前实际发出一次自动准备写入，之后零写。新 HomeCLI 83/84、Vault 6/6，两个类型 owner 与 lint 通过，格式未过。已按测试先行另存8db432f7，保留原84项并加3项；不能将其算入本轮通过数。
 
 ## 2026-12-26 · A23 原严格根编译首次零诊断，完整命令推进到第四补充项目
 
-[#575 原始分界](evidence/ci-575/strict-root-and-stock-typecheck.json)：59cc836d 在同锁 TS 5.9.3、4 GiB、无新增编译参数下 33.14 秒退出 0，原七条诊断归零。真正执行整仓 pnpm typecheck 后，三条匿名 vendor 命令已结束；21 个补充项目中的根、Automations engine/UI 已结束，第四个 HomeCLI engine 退出 2，518 条诊断全部在四个独立 CJS helper（Pi 147、Codex 135、AGY 119、Claude 117），无堆耗尽证据，后续项目及最终工作区整体未运行。三个独立运行组的 8＋1＋1 个真实用例全部 passed、零跳过和未处理错误；其中 editor-lint 组即使进程返回 0，原专用结构报告仍判 incomplete，不将其改记为组资格通过。开发线/同 SHA 全票与发行未动。
+[#575 原始分界](source/ci-575/strict-root-and-stock-typecheck.json)：59cc836d 在同锁 TS 5.9.3、4 GiB、无新增编译参数下 33.14 秒退出 0，原七条诊断归零。真正执行整仓 pnpm typecheck 后，三条匿名 vendor 命令已结束；21 个补充项目中的根、Automations engine/UI 已结束，第四个 HomeCLI engine 退出 2，518 条诊断全部在四个独立 CJS helper（Pi 147、Codex 135、AGY 119、Claude 117），无堆耗尽证据，后续项目及最终工作区整体未运行。三个独立运行组的 8＋1＋1 个真实用例全部 passed、零跳过和未处理错误；其中 editor-lint 组即使进程返回 0，原专用结构报告仍判 incomplete，不将其改记为组资格通过。开发线/同 SHA 全票与发行未动。
 
 ## 2026-12-26 · A04 两宿分界、A12 锁定格式与 B13 原生/网页视觉
 
-- [A04 #576](evidence/ci-576/mail-two-hosts-and-source-scope.json)：Windows/Linux 在同源均发现 9 个格式文件和 1 个 lint 规则，vendor 类型通过；原根编译返回 134，独立监督正常收尾，未取得足以归因堆耗尽的日志。211 个普通与 26 个原生范围皆未实际执行。后续源修正不计作此轮绿。
-- [A12 #577](evidence/ci-577/actual-formatter-and-original-parents.json)：锁定工具只重排 1 个测试文件；两文件格式复检、幂等及 AST、注释、emit AST/字节均相等。knowledge-access.ts 无字节变化。保留旧实现与新实现的真实双父，另合入受监控 watcher 源作下轮候选；此轮无新性能分数。
-- [B13 #578](evidence/ci-578/original-native-web-and-unit-receipt-boundary.json)：旧 Electron 在原物理前置检查后于 1736 行按预期失败，42 号关窗中的 5 个清理步骤完整。相同测试源的新候选真实 Electron 原 42 步、额外 10 个归属细节及新增布局检查通过；Web 原 9 阶段、四时段指针和双端保存回读通过，六张合成图完整。强色模式五个标签及指定截图诊断通过，而非所有环境的无障碍认定。两组普通进程仍退出 1，缺完整真实结构报告，28 项不计通过；专用报告器仍硬绑陈旧产品而排斥实跑 SHA。保留真实界线，不把新 GUI 的绿当整票完成。原始两份 ZIP 的固定提交为 467f71afb5efdc91022e128e1b9c398b54e3e41a；活跃 Change 不携带临时原档，远端 main 在删除最后分支前须覆盖该提交。
+- [A04 #576](source/ci-576/mail-two-hosts-and-source-scope.json)：Windows/Linux 在同源均发现 9 个格式文件和 1 个 lint 规则，vendor 类型通过；原根编译返回 134，独立监督正常收尾，未取得足以归因堆耗尽的日志。211 个普通与 26 个原生范围皆未实际执行。后续源修正不计作此轮绿。
+- [A12 #577](source/ci-577/actual-formatter-and-original-parents.json)：锁定工具只重排 1 个测试文件；两文件格式复检、幂等及 AST、注释、emit AST/字节均相等。knowledge-access.ts 无字节变化。保留旧实现与新实现的真实双父，另合入受监控 watcher 源作下轮候选；此轮无新性能分数。
+- [B13 #578](source/ci-578/original-native-web-and-unit-receipt-boundary.json)：旧 Electron 在原物理前置检查后于 1736 行按预期失败，42 号关窗中的 5 个清理步骤完整。相同测试源的新候选真实 Electron 原 42 步、额外 10 个归属细节及新增布局检查通过；Web 原 9 阶段、四时段指针和双端保存回读通过，六张合成图完整。强色模式五个标签及指定截图诊断通过，而非所有环境的无障碍认定。两组普通进程仍退出 1，缺完整真实结构报告，28 项不计通过；专用报告器仍硬绑陈旧产品而排斥实跑 SHA。保留真实界线，不把新 GUI 的绿当整票完成。原始两份 ZIP 的固定提交为 467f71afb5efdc91022e128e1b9c398b54e3e41a；活跃 Change 不携带临时原档，远端 main 在删除最后分支前须覆盖该提交。
 
 ## 2026-12-26 · A23 四个运行 helper 严格诊断由 518 降至 26；A04 源准备尚未执行
 
-- [A23 #580](evidence/ci-580/four-providers-strict-engine-and-ordinary.json) 在 f12cae71 以原 HomeCLI engine 参数、TypeScript 5.9.3、4 GiB、77 个根文件真实执行 8.319 秒退出 2；四原 CJS 与六份显式声明全纳入。对照 #575 原 518 条，现完整 26 条：AGY 119→2、Claude 117→2、Codex 135→0、Pi 147→22。剩余 26 逐文件/行列均有收据；整仓原命令本轮未运行。普通四组共 54 个登记，精确选择的 4 个均过（另 50 个按名未选择），其中前三个实际启动 helper 接合成 provider，Codex 只读历史。其余三个完整消费者文件 8＋1＋1 全过、零未处理异常；不是 64 项全过。后续双父 d2634ce6 仅修两份源，在没有真实新编译之前不记清零。
-- [A04 #579](evidence/ci-579/actual-source-control-boundary.json) 三个 Node 语法入口通过。真实测试进程退出 0 且清退正常，但专用解析器未读到必须的计数，闭门失败；原始输出格式未保留，不能倒推通过。其后 15 阶段全部未运行，211 个普通与两宿原生均不计通过；下一轮仅修精确测试命令而不放弱标题/失败/跳过检查。
+- [A23 #580](source/ci-580/four-providers-strict-engine-and-ordinary.json) 在 f12cae71 以原 HomeCLI engine 参数、TypeScript 5.9.3、4 GiB、77 个根文件真实执行 8.319 秒退出 2；四原 CJS 与六份显式声明全纳入。对照 #575 原 518 条，现完整 26 条：AGY 119→2、Claude 117→2、Codex 135→0、Pi 147→22。剩余 26 逐文件/行列均有收据；整仓原命令本轮未运行。普通四组共 54 个登记，精确选择的 4 个均过（另 50 个按名未选择），其中前三个实际启动 helper 接合成 provider，Codex 只读历史。其余三个完整消费者文件 8＋1＋1 全过、零未处理异常；不是 64 项全过。后续双父 d2634ce6 仅修两份源，在没有真实新编译之前不记清零。
+- [A04 #579](source/ci-579/actual-source-control-boundary.json) 三个 Node 语法入口通过。真实测试进程退出 0 且清退正常，但专用解析器未读到必须的计数，闭门失败；原始输出格式未保留，不能倒推通过。其后 15 阶段全部未运行，211 个普通与两宿原生均不计通过；下一轮仅修精确测试命令而不放弱标题/失败/跳过检查。
 
 ## 2026-12-26 · B13 原普通与真实双入口在同产品取得；A12 两个规模门仍红
 
-- [B13 同产品 #582](evidence/ci-582/exact-ordinary-and-development-integration.json) 原完整 24＋4、零跳过或未处理；12 项报告生命周期正反控制与 8 个阶段通过。[#578 同产品完整 Electron 和 Web 及六张合成截图](evidence/ci-578/original-native-web-and-unit-receipt-boundary.json)不必重复。产品 fe0c94cc 以原双亲合入开发 80aa86eb，仅两个文件；不是最终主线或 A24。
-- [A12 #581](evidence/ci-581/original-search-watch-and-ordinary.json) 原 10000 条、五档、每侧 255 次实际观测完整。7d43c621 五档热 p95 为 0.839、25.152、160.668、721.442、1425.904 ms；仅 0% 低于 25 ms，B 的内层源锁错绑旧版，不能签正式配对。原 2000 文件全部有事件、索引完全一致、零漏零重，但一次心跳间隔 164.050 ms、超期 144.050 ms，两项严格 <50 均未满足。普通搜索 43 项全部通过；续期两项新断言通过，另有 2 个真实夹具 TypeError、原有分组名称资格未过及格式失败，留待独立修正。此处不把一次跨阶段测试当五次独立配对。
-- [范围稽核](evidence/scope-matrix-e179-05a0-r2/summary.md) 逐项核对三份 README 的 39 票、128 项原验收；其[固定证据矩阵](evidence/scope-matrix-e179-05a0-r2/ticket-matrix.json)冻结在 e17992fa／05a0eee5，另读 #581，早于 B13 开发整合。最终同一冻结提交为 0/39，不表示没有功能实现。
+- [B13 同产品 #582](source/ci-582/exact-ordinary-and-development-integration.json) 原完整 24＋4、零跳过或未处理；12 项报告生命周期正反控制与 8 个阶段通过。[#578 同产品完整 Electron 和 Web 及六张合成截图](source/ci-578/original-native-web-and-unit-receipt-boundary.json)不必重复。产品 fe0c94cc 以原双亲合入开发 80aa86eb，仅两个文件；不是最终主线或 A24。
+- [A12 #581](source/ci-581/original-search-watch-and-ordinary.json) 原 10000 条、五档、每侧 255 次实际观测完整。7d43c621 五档热 p95 为 0.839、25.152、160.668、721.442、1425.904 ms；仅 0% 低于 25 ms，B 的内层源锁错绑旧版，不能签正式配对。原 2000 文件全部有事件、索引完全一致、零漏零重，但一次心跳间隔 164.050 ms、超期 144.050 ms，两项严格 <50 均未满足。普通搜索 43 项全部通过；续期两项新断言通过，另有 2 个真实夹具 TypeError、原有分组名称资格未过及格式失败，留待独立修正。此处不把一次跨阶段测试当五次独立配对。
+- [范围稽核](source/scope-matrix-e179-05a0-r2/summary.md) 逐项核对三份 README 的 39 票、128 项原验收；其[固定证据矩阵](source/scope-matrix-e179-05a0-r2/ticket-matrix.json)冻结在 e17992fa／05a0eee5，另读 #581，早于 B13 开发整合。最终同一冻结提交为 0/39，不表示没有功能实现。
 
 ## 2026-12-26 · 原严格类型边界和 Mail 源码资格有新实证
 
-- [A23 #583](evidence/ci-583/exact-homecli-project-and-workspace-boundary.json)：77 根文件的 HomeCLI 原严格引擎编译保留 4 GiB、TypeScript 5.9.3，在 13.027 秒零诊断退出，四 helper 的已见诊断 518→26→0。原整仓命令中 21 项补充项目全过、三条 vendor 声明命令完成；26 个工作区阶段仅九条开始、至少八条完成后，真实六条类型诊断令整仓失败，尚不能归属工作区及行号。这不是 49 项整仓通过。
-- [A04 #584](evidence/ci-584/exact-mail-ordinary-and-canonical-format-supply.json)：Linux 19 阶段中 18 通过；全部 199＋2 缓存＋10 独占夹具（211/211）无跳过和未处理，根和 Mail 三组类型、vendor 与 lint 通过。原格式仍有 9 处，独立锁定格式器按 13 份原始输入返回真正 9 份幂等候选，已仅在新隔离产品 e54d68d0 保存。原探针不含任何原生旅程，新产品的 AST、注释、生成代码及两宿各 26 项原生仍须实际验证。开发整合未因此改变，不是正式主线或发布。
+- [A23 #583](source/ci-583/exact-homecli-project-and-workspace-boundary.json)：77 根文件的 HomeCLI 原严格引擎编译保留 4 GiB、TypeScript 5.9.3，在 13.027 秒零诊断退出，四 helper 的已见诊断 518→26→0。原整仓命令中 21 项补充项目全过、三条 vendor 声明命令完成；26 个工作区阶段仅九条开始、至少八条完成后，真实六条类型诊断令整仓失败，尚不能归属工作区及行号。这不是 49 项整仓通过。
+- [A04 #584](source/ci-584/exact-mail-ordinary-and-canonical-format-supply.json)：Linux 19 阶段中 18 通过；全部 199＋2 缓存＋10 独占夹具（211/211）无跳过和未处理，根和 Mail 三组类型、vendor 与 lint 通过。原格式仍有 9 处，独立锁定格式器按 13 份原始输入返回真正 9 份幂等候选，已仅在新隔离产品 e54d68d0 保存。原探针不含任何原生旅程，新产品的 AST、注释、生成代码及两宿各 26 项原生仍须实际验证。开发整合未因此改变，不是正式主线或发布。

@@ -17,7 +17,7 @@
 - #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #473](https://github.com/NAMEWTA/huhu/actions/runs/51713427666)，源 fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee，总结 incomplete；[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-471-475/473.zip) SHA256 65b290ff78c73012b45115807d2e7a075719e052d6a21ad5b57a5373f94b55be。实际 date-fields 24/24、time-arc 4/4、0 skip；原 Web clock 与 native DST 两真实入口均 incomplete，不签票。
+[历史 Linux #473](https://github.com/NAMEWTA/huhu/actions/runs/51713427666)，源 fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee，总结 incomplete；[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-471-475/473.zip) SHA256 65b290ff78c73012b45115807d2e7a075719e052d6a21ad5b57a5373f94b55be。实际 date-fields 24/24、time-arc 4/4、0 skip；原 Web clock 与 native DST 两真实入口均 incomplete，不签票。
 
 ## 后续真实验收与限制
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/ui/test/date-fields.test.tsx 与原tasks-motion-combo 真实驱动，已有专门QA。

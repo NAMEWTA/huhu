@@ -1,6 +1,10 @@
 # 双 Change 实施编排
 
-## 当前接续点 · 2026-12-26 Windows
+## 当前接续点 · 本机开发进行中
+
+[最新交接](handoff.md)和[整合结果](source/delivery-20261226.md)优先。第一批 60 条远端头已经进入本地整合分支，尚未进入主线。后续依分支图复验，归并剩余修复和隔离诊断，再核对全量门槛。
+
+### 2026-12-26 Windows 开发前的状态
 
 从本机 `main` 接续。[整合检查点](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1)已回读，已合入的 384 条远端分支和 17 条本地非主分支已回收。后续先核对[最新交接和 CI 首败](handoff.md)，依[本次合并与试验记录](evidence.md)和[逐分支表](source/branches-20261226.tsv)复查 99 条未合远端头。旧表按 SHA 追溯，不按已删除分支名恢复。
 
@@ -10,30 +14,30 @@
 
 以下旧记录按当时的工作树和提交保留。最新状态以本页顶部为准。
 
-Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+Windows #456 和 Linux #463–465 的[正式原件与范围](source/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
 
 
-[Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
+[Linux #480–482 原件](source/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
 
 
-[Linux #478–479：真实入口预算与历史仪器](evidence/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
+[Linux #478–479：真实入口预算与历史仪器](source/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
 
 
-[Linux #476–477、原件和三十九票审计快照](evidence/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
+[Linux #476–477、原件和三十九票审计快照](source/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
 
 
-新收据 [Linux #471、472、473、475](evidence/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
+新收据 [Linux #471、472、473、475](source/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
 
 
-先读 [#467–470 正式证据、失败与未测范围](evidence/linux-467-470/README.md)。这些均不是统一提交 A24 或正式发行。
+先读 [#467–470 正式证据、失败与未测范围](source/linux-467-470/README.md)。这些均不是统一提交 A24 或正式发行。
 
-最新 Linux 证据先读 [#455–462 精确原件](evidence/linux-455-462/README.md)。以下各历史开发基线不作为完成门槛；三端 CSS、完整平台及 39 票仍需最终实证。
+最新 Linux 证据先读 [#455–462 精确原件](source/linux-455-462/README.md)。以下各历史开发基线不作为完成门槛；三端 CSS、完整平台及 39 票仍需最终实证。
 
-当前 Mac 分支和逐提交在[交接首表](handoff.md)。A14 原 d788 的 Linux 真实三投影已绿但 CSS 仍超额，见[精确产物回执](evidence/linux-renderer-448/README.md)；A04/A13 的新原生候选及 A12 真实比较三提交分别登记，尚不能签整批。
+当前 Mac 分支和逐提交在[交接首表](handoff.md)。A14 原 d788 的 Linux 真实三投影已绿但 CSS 仍超额，见[精确产物回执](source/linux-renderer-448/README.md)；A04/A13 的新原生候选及 A12 真实比较三提交分别登记，尚不能签整批。
 
-**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
+**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](source/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
 
-2026-12-25 09:18 UTC+8 跨电脑接续：从[最新 handoff](handoff.md)及[恢复包说明](reproduction/cross-computer-2026-12-25/README.md)开始。原A14叶 d7889f244 已正常推送对应真实ref并回读SHA/tree（未验收）；29/29个原分支的原SHA/有序父/13个真实远端ref见[branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv)，原A14增量bundle独立真恢复通过，100份待验候选原字节保全。最新#446两原见证2/2、完整Mail Vitest24文件181/181，完整native Mail23/24、session-flush33/35，三原case实际失败见handoff与[官方脱敏验收原件](reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。先复现并修这三条，且A12性能、A14完整构建、39票及同源A24三安装器/Linux server仍未完成。本次交接分支不合main。保留原双main推送、反馈/复盘/清理门槛；不发行、升版、标签、部署、归档或提前删 reproduction。
+2026-12-25 09:18 UTC+8 跨电脑接续：从[最新 handoff](handoff.md)及[恢复包说明](reproduction/cross-computer-2026-12-25/README.md)开始。原A14叶 d7889f244 已正常推送对应真实ref并回读SHA/tree（未验收）；29/29个原分支的原SHA/有序父/13个真实远端ref见[branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv)，原A14增量bundle独立真恢复通过，100份待验候选原字节保全。最新#446两原见证2/2、完整Mail Vitest24文件181/181，完整native Mail23/24、session-flush33/35，三原case实际失败见handoff与[官方脱敏验收原件](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。先复现并修这三条，且A12性能、A14完整构建、39票及同源A24三安装器/Linux server仍未完成。本次交接分支不合main。保留原双main推送、反馈/复盘/清理门槛；不发行、升版、标签、部署、归档或提前删 reproduction。
 
 
 **2026-12-24 16:39 · A12 实际 E2、真实三平台资源资格及 A14 双宿主投影。** 见 [最新交接首节](handoff.md)。A12 尚有 M2 检索/外改性能红线，A14 仅宿主构建子片实际通过，10 插件/系统页懒分包、A15–A24/B 及全部跨 Change 门禁仍待验证。两次 admission-only QA 远端资格均失败，未运行产品 CI；用户许可隔离 Mac 原685编译已通过，真桌面受目录及资源边界阻止。不以局部构建代替 A24。正式 main 两次推送和收尾均未开始。

@@ -18,7 +18,7 @@
   - browser-reminders-narrow：not run；原选择 1 项，实际0；workflows/tasks-layout.spec.ts（源码 SHA256 19729a1f9d619d523f8281158ecafb7b019e40944c1bac280786481494fe92f1）。
 
 ## 历史独立回执（用途受限，不替代当前）
-[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/source/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
 - unit-task-reminders：passed；total=20、passed=20、failed=0、skippedOrOther=0；exactInventory=True。
 - browser-reminders-narrow：passed；原见证 1/1；real Electron two widths 390 and 320; no Web assertion；exactInventory=True。
 

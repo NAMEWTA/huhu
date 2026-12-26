@@ -12,11 +12,11 @@
 | direct-notes | 588159 | 16245 | 604404 | 2188901 |
 | notes-to-home | 622220 | 16245 | 638465 | 2235132 |
 
-门槛为 CSS≤120000B，JS≤600000B。四个首次入口 CSS 均超标，直接 Notes 的 JS 也超标。同页 Notes→Home 的11个新增资产只增加 CSS 34061B / JS 46231B，此增量达标不能冲抵此前已加载的内容。三份静态图 CSS 166523 / 167968 / 167953B，也均超标。[核验的完整 ZIP](478.zip)。
+门槛为 CSS≤120000B，JS≤600000B。四个首次入口 CSS 均超标，直接 Notes 的 JS 也超标。同页 Notes→Home 的11个新增资产只增加 CSS 34061B / JS 46231B，此增量达标不能冲抵此前已加载的内容。三份静态图 CSS 166523 / 167968 / 167953B，也均超标。[核验的完整 ZIP](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-478-479/478.zip)。
 
 ## [#479 · A01 历史构建，双仪器实测](https://github.com/NAMEWTA/huhu/actions/runs/51717695773)
 
-产品 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`，0.0.23；同一真实构建、依赖与标准 Linux。两次都到达真实的 200 笔记 Web 文档，执行一次保存并核对回复、磁盘/API 字节一致。两种仪器均留有一个不完整的 Worker 资源，缺可校验的正时长/结束时钟。响应在窗口关闭前结束只用于诊断，不能替代原测量；两次均无合格指标。不用新事件时间、0 或估计值补位；不是 A01 基线或同机 A/B 性能通过。[核验的完整 ZIP](479.zip)。
+产品 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`，0.0.23；同一真实构建、依赖与标准 Linux。两次都到达真实的 200 笔记 Web 文档，执行一次保存并核对回复、磁盘/API 字节一致。两种仪器均留有一个不完整的 Worker 资源，缺可校验的正时长/结束时钟。响应在窗口关闭前结束只用于诊断，不能替代原测量；两次均无合格指标。不用新事件时间、0 或估计值补位；不是 A01 基线或同机 A/B 性能通过。[核验的完整 ZIP](https://github.com/NAMEWTA/huhu/blob/e39ebed9837c907720598d0b2973623c03ff6b5c/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-478-479/479.zip)。
 
 ## 两个轻量产品切片与旧标题逐项核对
 
