@@ -82,6 +82,23 @@ test("只有当前会话实时新建且回读仍未读的通知轻摆，同数�
     expect(ringing()).not.toBeNull();
     await act(() => void ringing()!.dispatchEvent(new Event("animationend", { bubbles: true })));
     expect(ringing()).toBeNull();
+    notify("first");
+    await render(["first"]);
+    const previousIcon = ringing()!;
+    expect(previousIcon).not.toBeNull();
+    notify("second");
+    await render(["second"]);
+    const currentIcon = ringing()!;
+    expect(currentIcon).not.toBeNull();
+    expect(currentIcon).not.toBe(previousIcon);
+    await act(() => {
+      previousIcon.dispatchEvent(new Event("animationcancel", { bubbles: true }));
+      previousIcon.dispatchEvent(new Event("animationend", { bubbles: true }));
+      currentIcon.firstElementChild!.dispatchEvent(new Event("animationend", { bubbles: true }));
+    });
+    expect(ringing()).toBe(currentIcon);
+    await act(() => void currentIcon.dispatchEvent(new Event("animationcancel", { bubbles: true })));
+    expect(ringing()).toBeNull();
     await render([]);
     notify("next");
     await render(["next"]);
