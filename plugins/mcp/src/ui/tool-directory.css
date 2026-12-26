@@ -175,6 +175,7 @@
 
   .hu-tool-switch {
     justify-content: flex-end;
+    column-gap: clamp(0px, 100% - var(--control-hit-size), var(--space-2));
   }
 
   .hu-tool-switch .hu-switch,
@@ -193,6 +194,7 @@
   }
 
   .hu-tool-code,
+  .hu-tool-status,
   .hu-tool-directory .hu-badge > span[title],
   .hu-tool-description > span:first-child:not(.hu-badge) {
     display: block;
