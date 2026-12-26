@@ -41,8 +41,11 @@ test("A20 SSH 文件抽屉停靠后仍可访问，同一文件保留焦点和文
       expect(session).toBeTruthy();
       const toggle = module.getByRole("button", { name: "切换文件面板", exact: true });
       const drawer = page.getByRole("dialog", { name: "SSH 面板", exact: true });
+      const input = module.locator(".xterm-helper-textarea");
+      await input.focus();
       await resize(580);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(input).toBeFocused();
       await toggle.click();
       await expect(drawer).toBeVisible();
       await file.focus();
@@ -57,7 +60,8 @@ test("A20 SSH 文件抽屉停靠后仍可访问，同一文件保留焦点和文
       await expect(panel.locator("[data-file-session-id]")).toHaveAttribute("data-file-session-id", session!);
       await resize(580);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
-      await toggle.click();
+      await expect(toggle).toBeFocused();
+      await page.keyboard.press("Enter");
       await expect(file).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(toggle).toBeFocused();

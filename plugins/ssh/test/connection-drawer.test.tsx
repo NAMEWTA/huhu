@@ -492,7 +492,7 @@ test("停靠后同一 SSH 面板离开模态层，保持原文件控件、焦点
     },
   );
   const { drawer, toggle } = await openNarrowDrawer();
-  const terminal = container.querySelector("[data-testid=terminal-test-input]");
+  const terminal = container.querySelector<HTMLInputElement>("[data-testid=terminal-test-input]")!;
   const panel = drawer.querySelector<HTMLElement>("aside[aria-label='SSH 面板']")!;
   const files = panel.querySelector<HTMLElement>("[data-testid=attached-files]")!;
   files.tabIndex = 0;
@@ -512,11 +512,16 @@ test("停靠后同一 SSH 面板离开模态层，保持原文件控件、焦点
   expect(container.querySelector("dialog[open]")).toBeNull();
   await resize(390);
   expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(toggle);
   await act(async () => toggle.click());
   const modal = container.querySelector<HTMLDialogElement>("dialog[data-variant=panel][open]")!;
   expect(modal.querySelector("[data-testid=attached-files]")).toBe(files);
   expect(container.querySelector("[data-testid=terminal-test-input]")).toBe(terminal);
   await act(async () => void modal.dispatchEvent(new Event("cancel", { cancelable: true })));
   expect(document.activeElement).toBe(toggle);
+  await resize(1500);
+  terminal.focus();
+  await resize(390);
+  expect(document.activeElement).toBe(terminal);
   expect(call).not.toHaveBeenCalled();
 });
