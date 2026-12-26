@@ -1,88 +1,243 @@
-import { _electron as electron, expect, test } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { _electron as electron, expect, test, type Page } from "@playwright/test";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
-import { openApp, root, USER_DATA_ARG, withPluginChoices } from "./helpers/launch.js";
+import { newVaultId } from "../../packages/contracts/src/ids.js";
+import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault.js";
+import {
+  electronEnvironment,
+  openRestartableOwnedApp,
+  rmTree,
+  root,
+  testEnv,
+  withPluginChoices,
+} from "./helpers/launch.js";
+import { treeItem } from "./helpers/tree.js";
+import { call } from "./knowledge/session-slow-bridge.js";
 
-/**
- * 视觉自查截图（quality.md §4：1440×900 与 1024×768）：HUHU_SHOTS_DIR=<目录> 时才运行，截图写入该目录供与原型对照。
- * 视口尺寸由 CDP 固定，不依赖屏幕或窗口管理器：xvfb-run -a pnpm exec playwright test tests/e2e/screenshots.spec.ts
- */
+// 仅向本轮待审目录采集 Electron 内容区。公开前逐张核对，禁止直接输出到文档目录。
 const DIR = process.env["HUHU_SHOTS_DIR"];
 test.skip(!DIR, "设置 HUHU_SHOTS_DIR 才截图");
+test.use({ trace: "off", screenshot: "off", video: "off" });
 
-const MODULES = [
-  "工作台",
-  "任务",
-  "知识库",
-  "账本",
-  "邮件",
-  "保险箱",
-  "自动化",
-  "版本历史",
-  "远程连接",
-  "HomeCLI",
-  "健康中心",
-  "能力网关",
-  "插件中心",
-  "设置",
-];
+const wide = { width: 1440, height: 900 };
+type Size = typeof wide;
+const vaultName = "山海笔记";
+const filename = "湖畔观察.md";
+const note = `---
+tags: [路线, 周末]
+---
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
-]) {
-  test(`截图 ${size.width}×${size.height}：各模块主页面`, async () => {
-    mkdirSync(DIR!, { recursive: true });
-    const { page, close } = await openApp(
-      {},
-      withPluginChoices({ homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true }),
+# 湖畔观察
+
+清晨沿着湖东的小径走到木桥，水面还有一层薄雾。芦苇丛里传来短促的鸟鸣，几只白鹭从浅滩飞向对岸。
+
+## 沿途记录
+
+- 木桥旁的睡莲已经开花，靠岸的几朵还没有完全展开。
+- 过了观鸟台，沿着林荫小路可以走到北岸的草坡。
+- 回程在老树下休息，画了一张湖岸的轮廓图。
+
+## 下次出发
+
+带上望远镜和速写本，傍晚再来看看水鸟归巢的方向。路线和补给点记在 [[周末徒步]] 里。
+`;
+
+const seed = withPluginChoices(
+  { homecli: true, ledger: true, mail: true, mcp: true, safe: true, ssh: true, versioning: true },
+  (vault) => {
+    const meta = VaultJsonSchema.parse({
+      kind: "huhu-vault",
+      id: newVaultId(),
+      name: vaultName,
+      formatVersion: FORMAT_VERSION,
+      createdAt: new Date().toISOString(),
+    });
+    mkdirSync(path.join(vault, ".huhu"), { recursive: true });
+    writeFileSync(path.join(vault, ".huhu", "vault.json"), JSON.stringify(meta) + "\n", { flag: "wx" });
+    for (const [name, text] of [
+      ["周末徒步.md", "# 周末徒步\n\n木桥、观鸟台、北岸草坡，沿湖走一圈。\n"],
+      ["植物图鉴.md", "# 植物图鉴\n\n睡莲浮在水面，芦苇长在浅滩。\n"],
+      ["阅读摘录.md", "# 阅读摘录\n\n用文字和速写记录四季的变化。\n"],
+      [filename, note],
+    ] as const) {
+      writeFileSync(path.join(vault, name), text, { flag: "wx" });
+    }
+  },
+);
+
+async function viewport(page: Page, size: Size) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setDeviceMetricsOverride", { ...size, deviceScaleFactor: 1, mobile: false });
+  await expect
+    .poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight]))
+    .toEqual([size.width, size.height]);
+}
+
+async function capture(page: Page, size: Size, name: string) {
+  await page.mouse.move(size.width - 1, size.height - 1);
+  const transient = page.locator('[role="alert"]:visible, [data-sonner-toast]:visible, [role="tooltip"]:visible');
+  await expect(transient).toHaveCount(0);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  });
+  await page.screenshot({
+    path: path.join(DIR!, size.width + "-" + name + ".png"),
+    animations: "disabled",
+    caret: "hide",
+    maskColor: "#a1a1aa",
+    mask: [
+      page.getByTestId("vault-demo-path"),
+      page.getByTestId("svault-root"),
+      page.getByTestId("svault-id"),
+      page.getByTestId("cli-state"),
+      page.getByTestId("cli-section").locator('[role="status"]'),
+      page.locator('input[type="password"], input[type="email"], .homecli-machine-name, .ssh-local-path'),
+      page.getByText(/\b[a-z]:[\\/]|\\\\[^\\]+\\|\/(?:Users|home|root|tmp|private|var|mnt|opt)\//i),
+      page.getByText(/\S+@\S+\.\S+|Bearer\s+\S+/i),
+    ],
+  });
+}
+
+async function withWorkbench(size: Size, run: (page: Page) => Promise<void>) {
+  mkdirSync(DIR!, { recursive: true });
+  const home = mkdtempSync(path.join(tmpdir(), "huhu-shots-home-"));
+  try {
+    const { page, close } = await openRestartableOwnedApp(
+      { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig") },
+      seed,
     );
     try {
+      await viewport(page, size);
+      // 就绪文字在底栏的无障碍状态中，必须同时看到本次资料库和有数据的首页。
       await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-      // 不依赖窗口管理器 / 屏幕大小：用 CDP 把页面视口固定为目标尺寸（Xvfb 下没有窗口管理器，setContentSize 会被随机裁剪）
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Emulation.setDeviceMetricsOverride", {
-        width: size.width,
-        height: size.height,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await expect
-        .poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight]))
-        .toEqual([size.width, size.height]);
-      for (const name of MODULES) {
-        const rail = page.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true });
-        await expect(rail).toBeVisible();
-        // 点击已激活的模块会收起 / 展开侧栏（预期行为）：首页已经是当前模块，不再点
-        if (name !== "工作台") await rail.click();
-        await expect(rail).toHaveAttribute("aria-current", "page");
-        await page.waitForTimeout(500);
-        await page.screenshot({ path: path.join(DIR!, `${size.width}-${name}.png`) });
-      }
-      // 插件中心发现页
-      await page.getByRole("button", { name: "插件中心", exact: true }).first().click();
-      await page.getByRole("tab", { name: "发现插件" }).click();
-      await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(DIR!, `${size.width}-插件中心-发现.png`) });
+      await expect(page.getByTestId("vault-name")).toHaveText(vaultName);
+      const board = page.getByTestId("home-dashboard");
+      await expect(board.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
+      const recent = board.getByTestId("card-recent").locator(".notes-home-widget-note");
+      await expect(recent.filter({ hasText: "湖畔观察" })).toBeVisible();
+      await expect(board.getByTestId("focus-time")).toBeVisible();
+      await run(page);
     } finally {
       await close();
     }
+  } finally {
+    rmTree(home);
+  }
+}
+
+// 名称保留原采集文件名。按模块标识导航，等对应页面内容，避免只拍到切换骨架。
+const modules = [
+  ["home", "工作台", "home-dashboard"],
+  ["tasks", "任务", "task-workspace"],
+  ["notes", "知识库", "notes-module"],
+  ["ledger", "账本", "ledger-module"],
+  ["mail", "邮件", "mail-no-accounts"],
+  ["safe", "保险箱", "safe-setup"],
+  ["automations", "自动化", "plan-directory"],
+  ["versioning", "版本历史", "file-history"],
+  ["ssh", "远程连接", "ssh-directory-search"],
+  ["homecli", "HomeCLI", "space-new"],
+  ["health", "健康中心", "health-overall"],
+  ["gateway", "能力网关", "cli-state"],
+  ["plugins", "插件中心", "plugin-detail"],
+  ["settings", "设置", "settings-module"],
+] as const;
+
+async function navigate(page: Page, id: (typeof modules)[number][0]) {
+  const button = page.getByTestId("rail-module-" + id);
+  if (id !== "home") await button.click();
+  await expect(button).toHaveAttribute("aria-current", "page");
+  const ready = modules.find(([key]) => key === id)![2];
+  await expect(page.getByTestId(ready)).toBeVisible();
+  if (id === "notes") {
+    const item = treeItem(page, filename);
+    await expect(item).toBeVisible();
+    await item.click();
+    const editor = page.getByTestId("markdown-editor").locator(".ProseMirror");
+    await expect(editor).toBeVisible();
+    await expect(editor).toBeEditable();
+    await expect(editor).toContainText("傍晚再来看看水鸟归巢的方向");
+    const saved = await call<{ text: string }>(page, "notes.read", { path: filename });
+    expect(saved.text).toBe(note);
+  } else if (id === "ledger") {
+    await expect(page.getByTestId("ledger-module").getByRole("button", { name: "创建第一个账本" })).toBeVisible();
+  } else if (id === "automations") {
+    await expect(page.getByTestId("plan-directory").getByText("尚无计划", { exact: true })).toBeVisible();
+  } else if (id === "health") {
+    await expect(page.getByTestId("health-module").getByText("本机活动名额", { exact: true })).toBeVisible();
+  } else if (id === "gateway") {
+    await expect(page.getByRole("tab", { name: "CLI", exact: true, selected: true })).toBeVisible();
+    await expect(page.getByTestId("gateway-module").getByRole("heading", { name: "CLI 命令行" })).toBeVisible();
+    await expect(page.getByTestId("cli-section").locator(".shell-cli-suggestions code").first()).toBeVisible();
+  }
+}
+
+test("公开示例 1440×900：导航、能力网关与知识库", async () => {
+  await withWorkbench(wide, async (page) => {
+    const menu = page.getByTestId("workbench-nav-button");
+    await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("button", { name: "固定侧栏", exact: true })).toBeVisible();
+    await capture(page, wide, "导航");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await navigate(page, "gateway");
+    await capture(page, wide, "网关示例");
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    await expect(page.getByRole("tab", { name: "服务与策略", selected: true })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
+    const tools = page.getByTestId("mcp-tools");
+    await tools.getByRole("textbox", { name: "筛选能力" }).fill("tasks.list");
+    await expect(tools.getByRole("button", { name: "查看能力 tasks.list", exact: true })).toBeVisible();
+    await capture(page, wide, "MCP工具目录");
+    await navigate(page, "notes");
+    await capture(page, wide, "工作台示例");
+  });
+});
+
+for (const size of [wide, { width: 1024, height: 768 }]) {
+  test(`截图 ${size.width}×${size.height}：各模块主页面`, async () => {
+    await withWorkbench(size, async (page) => {
+      for (const [id, name] of modules) {
+        await navigate(page, id);
+        await capture(page, size, name);
+      }
+      await navigate(page, "plugins");
+      await page.getByTestId("plugin-discover-open").click();
+      await expect(page.getByRole("tab", { name: "发现插件", selected: true })).toBeVisible();
+      await expect(page.getByTestId("plugin-discover").getByTestId("plugin-example").first()).toBeVisible();
+      await capture(page, size, "插件中心-发现");
+    });
   });
 }
 
 test("截图 1440×900：启动页", async () => {
   mkdirSync(DIR!, { recursive: true });
-  const env = { ...process.env } as Record<string, string>;
-  delete env["HUHU_VAULT"];
-  const app = await electron.launch({ args: [root, "--no-sandbox", USER_DATA_ARG], env });
+  const profile = mkdtempSync(path.join(tmpdir(), "huhu-shots-profile-"));
   try {
-    const page = await app.firstWindow();
-    await (
-      await page.context().newCDPSession(page)
-    ).send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-    await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
-    await page.screenshot({ path: path.join(DIR!, "1440-启动页.png") });
+    const env = testEnv();
+    delete env["HUHU_VAULT"];
+    const app = await electron.launch({
+      args: [root, "--no-sandbox", "--user-data-dir=" + profile],
+      env: electronEnvironment(env),
+    });
+    try {
+      const page = await app.firstWindow();
+      await viewport(page, wide);
+      await expect(page.getByTestId("vault-launch")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("vault-recent")).toHaveCount(0);
+      await expect(page.getByTestId("vault-demo-path")).toBeVisible();
+      await expect(page.getByTestId("vault-open")).toBeEnabled();
+      await capture(page, wide, "启动页");
+    } finally {
+      await app.close();
+    }
   } finally {
-    await app.close();
+    rmTree(profile);
   }
 });
