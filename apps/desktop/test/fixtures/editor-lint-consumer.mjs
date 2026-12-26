@@ -11,14 +11,25 @@ if (typeof jsdom !== "object" || jsdom === null || !("JSDOM" in jsdom) || typeof
   throw new Error("Missing actual locked jsdom constructor");
 /** @type {unknown} */
 const dom = Reflect.construct(jsdom.JSDOM, ["<!doctype html>"]);
-if (typeof dom !== "object" || dom === null || !("window" in dom) || typeof dom.window !== "object" || dom.window === null)
+if (
+  typeof dom !== "object" ||
+  dom === null ||
+  !("window" in dom) ||
+  typeof dom.window !== "object" ||
+  dom.window === null
+)
   throw new Error("Missing actual jsdom window");
 const documentWindow = dom.window;
 if (
-  !("document" in documentWindow) || typeof documentWindow.document !== "object" || documentWindow.document === null ||
-  !("Event" in documentWindow) || typeof documentWindow.Event !== "function" ||
-  !("close" in documentWindow) || typeof documentWindow.close !== "function"
-) throw new Error("Incomplete actual jsdom DOM surface");
+  !("document" in documentWindow) ||
+  typeof documentWindow.document !== "object" ||
+  documentWindow.document === null ||
+  !("Event" in documentWindow) ||
+  typeof documentWindow.Event !== "function" ||
+  !("close" in documentWindow) ||
+  typeof documentWindow.close !== "function"
+)
+  throw new Error("Incomplete actual jsdom DOM surface");
 Object.assign(globalThis, { window: documentWindow, document: documentWindow.document, Event: documentWindow.Event });
 /** @type {Set<string>} */
 const loaded = new Set();

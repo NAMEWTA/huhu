@@ -93,8 +93,7 @@ function lookupRoots(editor) {
       try {
         /** @type {unknown} */
         const metadata = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
-        if (typeof metadata === "object" && metadata !== null && "name" in metadata)
-          named = metadata.name;
+        if (typeof metadata === "object" && metadata !== null && "name" in metadata) named = metadata.name;
       } catch (error) {
         if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") throw error;
       }
@@ -124,9 +123,15 @@ export async function buildLintScope(root, out, fullApi = false) {
   );
   /** @type {unknown} */
   const manifest = JSON.parse(readFileSync(path.join(vault, "package.json"), "utf8"));
-  if (typeof manifest !== "object" || manifest === null || !("exports" in manifest) ||
-      typeof manifest.exports !== "object" || manifest.exports === null ||
-      !("./frontmatter-codec" in manifest.exports) || typeof manifest.exports["./frontmatter-codec"] !== "string")
+  if (
+    typeof manifest !== "object" ||
+    manifest === null ||
+    !("exports" in manifest) ||
+    typeof manifest.exports !== "object" ||
+    manifest.exports === null ||
+    !("./frontmatter-codec" in manifest.exports) ||
+    typeof manifest.exports["./frontmatter-codec"] !== "string"
+  )
     throw new Error("Missing actual frontmatter-codec export");
   const codec = manifest.exports["./frontmatter-codec"];
   const result = await build({

@@ -215,14 +215,15 @@ type Life = {
 const gauges = ["pssKiB", "threads", "fds"] as const;
 type Gauge = (typeof gauges)[number];
 type Point = Record<Gauge, number | null> & { role: Role };
-type ProcessSample = Omit<Stat, "threads"> & Point & {
-  kind?: ReturnType<typeof productKind> | undefined;
-  taskStats: ReturnType<typeof updateTasks> | null;
-  anonPssKiB?: number | null;
-  filePssKiB?: number | null;
-  sharedPssKiB?: number | null;
-  swapPssKiB?: number | null;
-};
+type ProcessSample = Omit<Stat, "threads"> &
+  Point & {
+    kind?: ReturnType<typeof productKind> | undefined;
+    taskStats: ReturnType<typeof updateTasks> | null;
+    anonPssKiB?: number | null;
+    filePssKiB?: number | null;
+    sharedPssKiB?: number | null;
+    swapPssKiB?: number | null;
+  };
 type Peak = { value: number; sweep: number };
 
 function sameSweep(rows: Point[], peaks: Map<Gauge, Peak>, sweep: number) {

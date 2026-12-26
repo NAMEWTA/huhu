@@ -70,7 +70,12 @@ test("紧凑编辑器的 @ 菜单随索引就绪和撤权更新，旧行不能�
       .poll(() =>
         page.evaluate(() => {
           const harness: unknown = "__harness" in window ? window.__harness : undefined;
-          if (typeof harness !== "object" || harness === null || !("writes" in harness) || !Array.isArray(harness.writes))
+          if (
+            typeof harness !== "object" ||
+            harness === null ||
+            !("writes" in harness) ||
+            !Array.isArray(harness.writes)
+          )
             throw new Error("缺少实际引用编辑写入记录");
           const last: unknown = harness.writes.at(-1);
           if (last === undefined) return undefined;

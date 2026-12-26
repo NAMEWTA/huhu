@@ -36,8 +36,12 @@ DatabaseSync.prototype.exec = function (sql) {
     /** @type {unknown} */
     const c = JSON.parse(cTerms);
     if (
-      !Array.isArray(a) || !Array.isArray(c) || typeof a[1] !== "string" || typeof c[1] !== "string" ||
-      !a[1].includes("editedcrash") || !c[1].includes("addedcrash")
+      !Array.isArray(a) ||
+      !Array.isArray(c) ||
+      typeof a[1] !== "string" ||
+      typeof c[1] !== "string" ||
+      !a[1].includes("editedcrash") ||
+      !c[1].includes("addedcrash")
     )
       throw new Error("did not reach actual corpus transaction containing both ordinary paths");
     if (phase === "after") {

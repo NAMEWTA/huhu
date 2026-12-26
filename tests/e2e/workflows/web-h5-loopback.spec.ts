@@ -101,9 +101,8 @@ async function sampler(web: Page, origin: string) {
         for (const entry of list.getEntries()) {
           const { startTime, duration } = entry;
           const timing = entry as PerformanceEventTiming;
-          const interactionId = "interactionId" in timing && typeof timing.interactionId === "number"
-            ? timing.interactionId
-            : undefined;
+          const interactionId =
+            "interactionId" in timing && typeof timing.interactionId === "number" ? timing.interactionId : undefined;
           if (type === "event") {
             const { processingStart, processingEnd } = timing;
             entries.push({

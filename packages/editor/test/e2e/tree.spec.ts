@@ -64,7 +64,11 @@ const tree = (page: Page, query: TreeRead) =>
     const harness: unknown = "__tree" in window ? window.__tree : undefined;
     if (typeof harness !== "object" || harness === null) throw new Error("缺少实际文件树 harness");
     if (query === "hidden") {
-      if (!("hidden" in harness) || !Array.isArray(harness.hidden) || !harness.hidden.every((value: unknown) => typeof value === "string"))
+      if (
+        !("hidden" in harness) ||
+        !Array.isArray(harness.hidden) ||
+        !harness.hidden.every((value: unknown) => typeof value === "string")
+      )
         throw new Error("实际文件树隐藏规则记录无效");
       return harness.hidden;
     }

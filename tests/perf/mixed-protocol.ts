@@ -249,7 +249,14 @@ export function summarize(p: Protocol, rows: Sample[]) {
   const unresolved = rows.filter((row) => row.unresolved).map((row) => row.id);
   const last = rows.reduce((t, row) => Math.max(t, row.end), p.stop);
   const drainMs = missing.length || unresolved.length ? null : last - p.stop;
-  const minutes: { at: number; pending: number; inFlight: number; backlog: number; delta: number; slopePerMinute: number }[] = [];
+  const minutes: {
+    at: number;
+    pending: number;
+    inFlight: number;
+    backlog: number;
+    delta: number;
+    slopePerMinute: number;
+  }[] = [];
   let previousAt = 0;
   for (let at = Math.min(p.stop, 60_000), previous = 0; ; at = Math.min(at + 60_000, p.stop)) {
     const inFlight = rows.filter((r) => r.start < at && (r.end >= at || r.unresolved)).length;

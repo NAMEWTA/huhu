@@ -31,7 +31,11 @@ DatabaseSync.prototype.exec = function (sql) {
     const row = this.prepare(
       "SELECT payload FROM aggregates WHERE bookId=? AND sourceVersion=? AND query='accounts'",
     ).get(bookId, source.version);
-    if (typeof row?.payload !== "string" || !row.payload || JSON.parse(row.payload).book?.name !== "Crash recovered book")
+    if (
+      typeof row?.payload !== "string" ||
+      !row.payload ||
+      JSON.parse(row.payload).book?.name !== "Crash recovered book"
+    )
       throw new Error("did not reach the actual derived accounts transaction for the confirmed source version");
     if (phase === "after") {
       original.call(this, sql);

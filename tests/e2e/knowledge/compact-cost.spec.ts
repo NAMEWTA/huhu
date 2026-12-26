@@ -112,7 +112,12 @@ for (const { name, navigate, editor, plugins } of editableScenarios) {
       );
       const initialized = await ready.jsonValue();
       await ready.dispose();
-      if (!initialized || typeof initialized !== "object" || !("milliseconds" in initialized) || typeof initialized.milliseconds !== "number")
+      if (
+        !initialized ||
+        typeof initialized !== "object" ||
+        !("milliseconds" in initialized) ||
+        typeof initialized.milliseconds !== "number"
+      )
         throw new Error("缺少真实初始化时长");
       const initializationMs = initialized.milliseconds;
       const afterBytes = await heapUsage(cdp);

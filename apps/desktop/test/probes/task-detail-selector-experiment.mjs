@@ -85,7 +85,12 @@ function summarize(directory) {
     throw new Error("Missing real trace/actions arrays");
   const traceEvents = trace.traceEvents.map(traceEvent);
   const actions = rawActions.map((value) => {
-    if (!isRecord(value) || typeof value.mark !== "string" || typeof value.feedbackMs !== "number" || !Number.isFinite(value.feedbackMs))
+    if (
+      !isRecord(value) ||
+      typeof value.mark !== "string" ||
+      typeof value.feedbackMs !== "number" ||
+      !Number.isFinite(value.feedbackMs)
+    )
       throw new Error("Invalid recorded input feedback action");
     return { mark: value.mark, feedbackMs: value.feedbackMs };
   });
@@ -97,9 +102,12 @@ function summarize(directory) {
     if (!event.args) throw new Error("Missing style scheduling arguments");
     const data = event.data;
     const top = data && Array.isArray(data.stackTrace) ? data.stackTrace[0] : undefined;
-    return data?.nodeName === "DIV id='root'" &&
+    return (
+      data?.nodeName === "DIV id='root'" &&
       data.changedPseudo === "last-child" &&
-      isRecord(top) && top.functionName === "createLintTooltip";
+      isRecord(top) &&
+      top.functionName === "createLintTooltip"
+    );
   });
   const windows = actions.map(({ mark, feedbackMs }) => {
     const input = marks.get(mark + ":input");
@@ -128,16 +136,25 @@ function summarize(directory) {
       if (event.ts === undefined || event.ts < rootTs || event.name !== "StyleInvalidatorInvalidationTracking")
         return false;
       const current = requiredData(event);
-      return current.reason === "Element has pending invalidation list" &&
+      return (
+        current.reason === "Element has pending invalidation list" &&
         current.nodeId === data.nodeId &&
-        hasInvalidation(current.invalidationList, set);
+        hasInvalidation(current.invalidationList, set)
+      );
     });
     if (!pending) continue;
     const pendingTs = pending.ts;
     if (pendingTs === undefined) throw new Error("Missing pending style invalidation timestamp");
-    const layout = thread.find((event) => event.name === "UpdateLayoutTree" && event.ts !== undefined &&
-      event.dur !== undefined && event.ts <= pendingTs && pendingTs < event.ts + event.dur);
-    if (!layout || layout.ts === undefined || layout.dur === undefined) throw new Error("Missing enclosing style update");
+    const layout = thread.find(
+      (event) =>
+        event.name === "UpdateLayoutTree" &&
+        event.ts !== undefined &&
+        event.dur !== undefined &&
+        event.ts <= pendingTs &&
+        pendingTs < event.ts + event.dur,
+    );
+    if (!layout || layout.ts === undefined || layout.dur === undefined)
+      throw new Error("Missing enclosing style update");
     /** @type {Record<string,number>} */
     const counts = {};
     /** @type {Record<string,number>} */
@@ -148,12 +165,11 @@ function summarize(directory) {
         event.ts < pendingTs ||
         event.ts >= layout.ts + layout.dur ||
         event.name !== "StyleInvalidatorInvalidationTracking"
-      ) continue;
+      )
+        continue;
       const current = requiredData(event);
-      if (
-        current.reason !== "Invalidation set matched tagName" ||
-        !hasInvalidation(current.invalidationList, set)
-      ) continue;
+      if (current.reason !== "Invalidation set matched tagName" || !hasInvalidation(current.invalidationList, set))
+        continue;
       const selectorPart = current.selectorPart;
       if (typeof selectorPart !== "string") throw new Error("Missing actual invalidated selector part");
       counts[selectorPart] = (counts[selectorPart] ?? 0) + 1;

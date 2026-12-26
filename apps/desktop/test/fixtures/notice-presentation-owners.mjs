@@ -104,7 +104,10 @@ export async function measureNotificationOwners(build, root) {
     const entryFileName = entryChunk.fileName;
     const chunkMap = new Map(chunks.map((x) => [x.fileName, x])),
       sheets = new Map(
-        output.filter((x) => x.type === "asset").filter((x) => css(x.fileName)).map((x) => /** @type {[string,string]} */ ([x.fileName, String(x.source)])),
+        output
+          .filter((x) => x.type === "asset")
+          .filter((x) => css(x.fileName))
+          .map((x) => /** @type {[string,string]} */ ([x.fileName, String(x.source)])),
       );
     /** @param {boolean} dynamic */
     function closure(dynamic) {
