@@ -1,8 +1,8 @@
 # HUHU 工作台本机接续
 
-在 `D:/Document/code/huhu` 打开新会话，复制下方整段目标。直接从 `main` 继续。
+在 `D:/Document/code/huhu` 打开新会话，复制下方整段目标。先检查当前检出和[最新交接](handoff.md)。本机整合进行中时从已登记的整合线继续。
 
-[本次整合](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1)已推送，仍有 99 条远端分支待处理。先看[最新交接与 CI 首败](handoff.md)和[合并证据](evidence.md)。[分支表](source/branches-20261226.tsv)保留原始提交及冲突路径。[执行顺序](program.md)和[组合验收](spec.md)规定整批交付条件。
+[本次整合](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1)为接手前的整理提交。原 99 个远端头已进入本地整合线，见[实际合并双亲](source/delivery-branches-20261226.tsv)。先看[最新交接与 CI 首败](handoff.md)和[合并证据](evidence.md)。[分支表](source/branches-20261226.tsv)保留原始提交及冲突路径。[执行顺序](program.md)和[组合验收](spec.md)规定整批交付条件。
 
 ## 可直接复制的目标
 

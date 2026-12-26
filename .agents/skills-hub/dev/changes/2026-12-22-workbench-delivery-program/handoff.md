@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 Windows 复验和启动阶段
+
+整合线 `integrate/workbench-completion-20261226` 已到 `2c155c2ea` 及后续门禁修复。原 99 个分支及 6 个新增分支已合入此线。每个头、实际双亲和主线包含情况见[分支明细](source/delivery-branches-20261226.tsv)。[本机首败与复验](source/delivery-20261226.md)按实物记录，仍在做类型、A12、A14、A16、A19 与宿主验证。普通开发检查只用本机 Windows，Linux 和 macOS 在最终正式发行时核对。未推主线、未升级、未发布、未清退。
+
 ## 2026-12-26 原 99 条保留分支已在本地整合
 
 `integrate/workbench-completion-20261226` 到 `ea0a2d064` 已接入接手时 99 个远端头。见[合并双亲和主线包含表](source/delivery-branches-20261226.tsv)及[复验明细](source/delivery-20261226.md)。主线仍在 `e39ebed98`。正在按源码门禁拆分超限文件，随后要复核三份 Change、同提交验收、两轮主线推送和正式发行。保留分支、临时复现及原票，尚未到清退步骤。

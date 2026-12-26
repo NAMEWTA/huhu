@@ -29,7 +29,7 @@ import {
   type PlanRef,
   type TaskDto,
 } from "../../../packages/contracts/src/index.js";
-import { retiredTemplatePath } from "../../../plugins/tasks/src/engine/task-deletion.js";
+import { retiredTemplatePath } from "../../../plugins/tasks/src/engine/task-deletion-steps.js";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { LINUX_SAMPLE, PLATFORM_COMMAND } from "../../../plugins/ssh/src/engine/monitor-sample.js";
 import type { MonitorPanel, MonitorPanelRun } from "../../../plugins/ssh/src/shared/monitoring.js";
