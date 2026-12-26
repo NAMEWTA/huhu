@@ -84,7 +84,10 @@ test("direct Notes stays genuinely editable while a cold source-mode request wai
     const source = editor.locator(".cm-content[contenteditable=true]");
     await expect(source).toContainText("真实可编辑正文甲乙");
     await expect(source).toBeVisible();
-    await source.click();
+    await source
+      .locator(".cm-line")
+      .filter({ hasText: /^真实可编辑正文甲乙$/u })
+      .click();
     await page.keyboard.press("End");
     await page.keyboard.insertText("丙");
     await liveTab.click();

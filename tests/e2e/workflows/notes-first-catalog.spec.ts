@@ -77,6 +77,7 @@ test("both persisted languages show the first real rich body and file tree in th
               footnote: null as string | null,
             };
             w.__huhuCatalogFirst = receipt;
+            const options = { subtree: true, childList: true, attributes: true, characterData: true };
             const see = () => {
               const rich = document.querySelector<HTMLElement>(
                 '[data-testid="markdown-editor"] .ProseMirror[contenteditable="true"]',
@@ -85,11 +86,19 @@ test("both persisted languages show the first real rich body and file tree in th
                 receipt.rich ??= rich.closest<HTMLElement>(".ok-root[lang]")?.lang ?? null;
                 receipt.footnote ??= rich.querySelector(".footnote-backref")?.getAttribute("aria-label") ?? null;
               }
-              const tree = document.querySelector<HTMLElement>('[data-testid="ok-explorer"][lang]');
-              if (tree?.querySelector('[role="treeitem"]')) receipt.tree ??= tree.lang;
+              if (receipt.tree === null) {
+                const tree = document.querySelector<HTMLElement>('[data-testid="ok-explorer"][lang]');
+                // The Pierre element and its first virtual rows can mount in different commits.
+                const rows = tree?.querySelector("file-tree-container")?.shadowRoot;
+                if (tree && rows) {
+                  observer.observe(rows, options);
+                  if (rows.querySelector('[role="treeitem"][data-item-path]')) receipt.tree = tree.lang;
+                }
+              }
+              if (receipt.rich && receipt.tree && receipt.footnote) observer.disconnect();
             };
             const observer = new MutationObserver(see);
-            observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+            observer.observe(document, options);
           },
           { marker: content },
         );

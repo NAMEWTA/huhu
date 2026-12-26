@@ -859,3 +859,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/editor/components/code-input-overlays.css`：属性输入框复用焦点令牌，保留源码对话框、编辑器、源模式与正文各自的样式边界。
 - `app/src/editor/components/CodeMirrorPropInput.tsx`：按需导入样式，用共享高亮响应焦点，保持原属性与输入逻辑。
 - `app/src/editor/components/CodePreviewEditModal.tsx`：实际编辑源码模态已按意图动态加载，样式随同一模块到达，取消/提交/失败恢复不变。
+
+## A14 浏览器原生点击与预先选中的属性节点
+
+- `app/src/editor/components/NodePropertyPanel.tsx` 把同一手势的判定放到 Radix Slot 合成的冒泡回调。浏览器在捕获和冒泡间执行微任务时，预先选中节点打开的已缓存面板仍可编辑。下一次点击、点外及 Esc 继续关闭面板。

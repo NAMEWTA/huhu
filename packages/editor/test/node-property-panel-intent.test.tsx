@@ -58,17 +58,21 @@ function setup(load: () => Promise<Panel>) {
       const anchor = ref.current;
       return anchor && { anchor, current: () => current.current && anchor.isConnected };
     });
+    const { onClick, ...capture } = triggerCapture;
     return (
       <>
         <button
           ref={ref}
-          {...triggerCapture}
+          {...capture}
           data-exit-owner={Active === live ? "real" : "other"}
           aria-expanded={open}
           onPointerDown={() => {
             if (autoSelect) setOpen(true);
           }}
-          onClick={() => setOpen(radixOpen(!open))}
+          onClick={() => {
+            onClick();
+            setOpen(radixOpen(!open));
+          }}
         >
           {id}
         </button>

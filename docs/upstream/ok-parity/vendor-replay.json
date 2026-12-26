@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b020df45a71b0b161250940c616611bac243e9255623f778572d326cfe651d7e",
+      "sha256": "b15cc257254d2f029b1a74b0f69f87c64c4b5bf1afca71bb2087cf75beefe86c",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -3302,7 +3302,7 @@
       "target": "app/src/editor/components/NodePropertyPanel.tsx",
       "upstream": null,
       "blob": null,
-      "sha256": "c1bdb16de452f5080107549212536c30454df001942d090728d558f088648e87",
+      "sha256": "22dfd1eb03a26079b197f67639c87c793d435132f19b537fd0f4d0d824efaeb6",
       "method": "local",
       "description": "PATCHES.md:738 - `app/src/editor/components/NodePropertyPanel.tsx` 是属性面板按需入口；块 JSX、行内 JSX 和行内数学在原触发器或节点选中后才启用原 `PropPanel` 与语言控件。加载期间不抢正文焦点，离开、切换、取消、失败重试及已缓存的同手势均受原节点和原编辑视图约束。"
     },

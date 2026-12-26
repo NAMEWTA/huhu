@@ -53,7 +53,7 @@ export function createNodePropertyPanel(load: () => Promise<Panel>) {
     onPointerDownCapture(event: { button: number }): void;
     onPointerCancelCapture(): void;
     onKeyDownCapture(event: { key: string; nativeEvent: { isComposing?: boolean } }): void;
-    onClickCapture(): void;
+    onClick(): void;
   };
   type Binding = {
     triggerCapture: TriggerCapture;
@@ -236,10 +236,11 @@ export function createNodePropertyPanel(load: () => Promise<Panel>) {
             if (!event.nativeEvent.isComposing && (event.key === 'Enter' || event.key === ' '))
               begin();
           },
-          onClickCapture() {
+          onClick() {
             const token = ++clickSerial;
             // A cached field may already be visible because the SAME pointer selected its node.
-            // Keep only the current trigger dispatch; an outside click or Escape is never suppressed.
+            // Radix Slot composes this bubble handler and the toggle in one listener. A native
+            // click can drain microtasks between capture and bubble, losing the one-click guard.
             preserveClick = closedAtActivation && entry.machine?.status() === 'ready' ? token : 0;
             closedAtActivation = false;
             if (preserveClick)

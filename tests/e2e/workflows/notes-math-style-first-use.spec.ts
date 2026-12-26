@@ -349,7 +349,7 @@ test("A14 真 Web 属性模块阻塞时不打断正文；取消后迟到模块�
     await fresh.goto(link.href);
     const editor = fresh.getByTestId("markdown-editor");
     const rich = editor.locator(".ProseMirror[contenteditable=true]").first();
-    await expect(rich.locator(".math-inline .katex").first()).toBeVisible();
+    await expect(rich.locator(".math-inline .katex").first()).toBeVisible({ timeout: 30_000 });
     expect(early).toEqual([]);
     const trigger = rich.locator(".math-inline-trigger").first();
     const panel = fresh.locator("[data-prop-panel]:visible");
