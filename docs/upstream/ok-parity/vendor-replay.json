@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b6ff76dfb1be6c2ef27b6feae0821774c42a7805f7fd8667830ee2a3505ec61d",
+      "sha256": "da2533fb72982155261b3d00ab71fe86841d63cb006cfccf2ccca765afeecea3",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -2300,7 +2300,7 @@
       "target": "app/src/components/use-file-tree-listing.ts",
       "upstream": "packages/app/src/components/use-file-tree-listing.ts",
       "blob": "7a895f427619de3999e68acb5cc4aa219f0f583d",
-      "sha256": "084c540b048b9d196e7f6c8a18cd68380ddd347eabbaa4f03cd52e7e97afb242",
+      "sha256": "90a1d2d1c4b6464ff096c2ac6ccfdb92e178d6749686ed57dee851d7b4051409",
       "method": "patch",
       "description": "PATCHES.md:645 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },
