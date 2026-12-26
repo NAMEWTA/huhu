@@ -128,7 +128,7 @@ export function SlideDrawer({
   const pendingFinish = useRef<(() => void) | null>(null);
   const animation = useRef<Animation | null>(null);
   const invoker = useRef<HTMLElement | null>(null);
-  const pointerStartedOutside = useRef(false);
+  const pointerStartedOutside = useRef<number | null>(null);
   const dragged = useRef(false);
   const handle = useRef<DrawerHandle>({
     requestClose() {
@@ -179,7 +179,7 @@ export function SlideDrawer({
     dialog.removeAttribute("data-dragging");
     animation.current?.cancel();
     animation.current = null;
-    pointerStartedOutside.current = false;
+    pointerStartedOutside.current = null;
     const play = (frames: Keyframe[], options: KeyframeAnimationOptions) => {
       if (latest.current.reduced || typeof dialog.animate !== "function") return null;
       const next = dialog.animate(frames, options);
@@ -378,20 +378,32 @@ export function SlideDrawer({
       onPointerDown={(event) => {
         swipe.onPointerDown(event);
         if ("closedBy" in event.currentTarget) return;
-        pointerStartedOutside.current = event.target === event.currentTarget && outside(event, event.currentTarget);
+        pointerStartedOutside.current =
+          event.button === 0 &&
+          event.isPrimary !== false &&
+          event.target === event.currentTarget &&
+          outside(event, event.currentTarget)
+            ? event.pointerId
+            : null;
       }}
       onPointerMove={swipe.onPointerMove}
       onPointerUp={(event) => {
         swipe.onPointerUp(event);
         if ("closedBy" in event.currentTarget) return;
         const started = pointerStartedOutside.current;
-        pointerStartedOutside.current = false;
-        if (open && started && event.target === event.currentTarget && outside(event, event.currentTarget))
+        pointerStartedOutside.current = null;
+        if (
+          open &&
+          started !== null &&
+          started === event.pointerId &&
+          event.target === event.currentTarget &&
+          outside(event, event.currentTarget)
+        )
           handle.current.requestClose();
       }}
       onPointerCancel={(event) => {
         swipe.onPointerCancel(event);
-        pointerStartedOutside.current = false;
+        pointerStartedOutside.current = null;
       }}
       onLostPointerCapture={swipe.onLostPointerCapture}
       onClickCapture={swipe.onClickCapture}

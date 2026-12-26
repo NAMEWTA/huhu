@@ -23,7 +23,16 @@ export function FloatingActionMenu({
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const [open, setOpen] = useState(false);
+  const [retained, setRetained] = useState(false);
+  const visible = open || retained;
   const selection = useRef(0);
+
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const panel = menu.current!;
+    panel.showPopover?.();
+    return () => panel.hidePopover?.();
+  }, [visible]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -53,7 +62,6 @@ export function FloatingActionMenu({
         Math.abs(x + size.width - anchor.right) < 1 && y === anchor.bottom + 6 && panel.scrollHeight <= space,
       );
     };
-    panel.showPopover?.();
     panel.scrollTop = 0;
     position();
     panel.querySelectorAll("button")[selection.current]?.focus();
@@ -81,11 +89,10 @@ export function FloatingActionMenu({
       visual?.removeEventListener("resize", position);
       visual?.removeEventListener("scroll", position);
       observer?.disconnect();
-      panel.hidePopover?.();
     };
   }, [open, trigger]);
 
-  useDropMotion(trigger, menu, open);
+  useDropMotion(trigger, menu, open, setRetained);
 
   function close() {
     setOpen(false);
@@ -96,6 +103,12 @@ export function FloatingActionMenu({
     <div
       ref={root}
       className="hu-drop-actions"
+      onMouseDown={(event) => {
+        // Do not let a pointer press collapse a text editor's selection.
+        const range = event.currentTarget.ownerDocument.getSelection();
+        if (event.button === 0 && range && !range.isCollapsed && !event.currentTarget.contains(range.anchorNode))
+          event.preventDefault();
+      }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         const key = event.key;
@@ -125,6 +138,7 @@ export function FloatingActionMenu({
         data-testid={testId}
         aria-controls={menuId}
         aria-expanded={open}
+        data-drop-active={visible || undefined}
         onClick={() => {
           selection.current = 0;
           if (open) close();
@@ -137,7 +151,8 @@ export function FloatingActionMenu({
         popover={supportsPopover ? "manual" : undefined}
         ref={menu}
         aria-label={label}
-        hidden={!open}
+        hidden={!visible}
+        inert={!open}
       >
         {items.map(({ id, label: itemLabel, icon: Icon, run }) => (
           <Button
@@ -168,7 +183,7 @@ export function FloatingActionMenu({
 }
 
 // Measure the real button centers before animating either decorative layer.
-function flights(trigger: HTMLElement, panel: HTMLElement) {
+function flights(trigger: HTMLElement, panel: HTMLElement, entering: boolean) {
   const origin = trigger.getBoundingClientRect();
   const items = Array.from(panel.querySelectorAll("button"), (item) => ({ item, rect: item.getBoundingClientRect() }));
   const style = getComputedStyle(panel);
@@ -182,39 +197,24 @@ function flights(trigger: HTMLElement, panel: HTMLElement) {
     const dy = origin.top + origin.height / 2 - rect.top - rect.height / 2;
     const x = 15 / rect.width;
     const y = 15 / rect.height;
-    const delay = index * gap;
-    const drop = { borderRadius: "50%", backgroundColor: "var(--accent-strong)" };
-    const start = { ...drop, transform: `translate(${dx}px,${dy}px) scale(${x},${y})`, opacity: 0 };
-    const end = { borderRadius: "999px", transform: "none", backgroundColor: "var(--drop-color)", opacity: 1 };
+    const delay = (entering ? index : items.length - index - 1) * gap;
+    const start = { transform: `translate(${dx}px,${dy}px) scale(${x},${y})`, opacity: 0 };
+    const end = { transform: "none", opacity: 1 };
+    const labelStart = { transform: "translateY(-3px)", opacity: 0 };
+    const keyframes = (from: Keyframe) => (entering ? [from, end] : [end, from]);
+    const easing = token(entering ? "--ease-drop-expand" : "--ease-drop-rise") || "ease";
     return [
-      item.querySelector(".hu-floating-action-shape")!.animate(
-        [
-          start,
-          {
-            ...drop,
-            transform: `translate(${dx}px,${dy * 0.73}px) scale(${x},${y * 1.8})`,
-            opacity: 1,
-            offset: 0.18,
-            easing: token("--ease-drop-rise"),
-          },
-          {
-            ...drop,
-            transform: `translate(${dx * 0.9}px,3px) scale(${x * 1.28},${y * 1.12})`,
-            offset: 0.48,
-            easing: token("--ease-drop-expand"),
-          },
-          { ...end, transform: "translate(0,-1px) scale(1.025,1)", offset: 0.84 },
-          end,
-        ],
-        { duration: flight, delay, fill: "backwards" },
-      ),
-      item.querySelector(".hu-floating-action-label")!.animate(
-        [
-          { transform: "translateY(-3px)", opacity: 0 },
-          { transform: "none", opacity: 1 },
-        ],
-        { duration: flight * 0.35, delay: delay + flight * 0.65, fill: "backwards", easing: token("--ease-out") },
-      ),
+      item
+        .querySelector(".hu-floating-action-shape")!
+        .animate(keyframes(start), { duration: flight, delay, fill: entering ? "backwards" : "both", easing }),
+      item
+        .querySelector(".hu-floating-action-label")!
+        .animate(keyframes(labelStart), {
+          duration: flight * 0.35,
+          delay: delay + (entering ? flight * 0.65 : 0),
+          fill: entering ? "backwards" : "both",
+          easing,
+        }),
     ];
   });
 }
@@ -223,14 +223,35 @@ function useDropMotion(
   trigger: RefObject<HTMLButtonElement | null>,
   menu: RefObject<HTMLDivElement | null>,
   open: boolean,
+  setRetained: (visible: boolean) => void,
 ) {
   const { reduced } = useMotionPolicy();
+  const lastOpen = useRef(false);
   useLayoutEffect(() => {
     const panel = menu.current!;
-    if (!open || reduced || typeof panel.animate !== "function" || panel.hasAttribute("data-scroll")) return;
+    const changed = lastOpen.current !== open;
+    lastOpen.current = open;
     const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (preference?.matches) return;
-    const effects = flights(trigger.current!, panel);
+    if (
+      !changed ||
+      reduced ||
+      preference?.matches ||
+      typeof panel.animate !== "function" ||
+      panel.hasAttribute("data-scroll")
+    ) {
+      setRetained(false);
+      return;
+    }
+    const effects = flights(trigger.current!, panel, open);
+    setRetained(effects.length > 0);
+    let live = true;
+    if (!open && effects.length)
+      void Promise.allSettled(effects.map((effect) => effect.finished)).then(() => {
+        if (live) {
+          for (const effect of effects) effect.cancel();
+          setRetained(false);
+        }
+      });
     const settle = () => {
       for (const effect of effects) effect.cancel();
     };
@@ -239,11 +260,12 @@ function useDropMotion(
     window.visualViewport?.addEventListener("resize", settle);
     panel.addEventListener("scroll", settle);
     return () => {
+      live = false;
       preference?.removeEventListener("change", settle);
       window.removeEventListener("resize", settle);
       window.visualViewport?.removeEventListener("resize", settle);
       panel.removeEventListener("scroll", settle);
       settle();
     };
-  }, [open, reduced, trigger, menu]);
+  }, [open, reduced, trigger, menu, setRetained]);
 }

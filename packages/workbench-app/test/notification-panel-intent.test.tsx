@@ -50,6 +50,7 @@ afterEach(() => {
 });
 
 test("只有当前会话实时新建且回读仍未读的通知轻摆，同数替换可触发，首次加载、回流、重试和降动效不回放", async () => {
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   const box = document.body.appendChild(document.createElement("div"));

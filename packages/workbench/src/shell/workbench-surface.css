@@ -57,18 +57,20 @@
     outline-offset: -2px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) [data-notification-trigger] > span {
-      animation: shell-state-settle var(--motion-enter) var(--ease-spring-settle);
+    html:not([data-motion="reduced"]) [data-bell-arrival] {
+      transform-origin: 50% 18%;
+      animation: shell-state-settle var(--motion-settle) ease-in-out;
     }
   }
   @keyframes shell-state-settle {
-    from {
-      opacity: 0.5;
-      transform: scale(0.8);
+    25% {
+      transform: rotate(12deg);
     }
-    to {
-      opacity: 1;
-      transform: scale(1);
+    55% {
+      transform: rotate(-9deg);
+    }
+    80% {
+      transform: rotate(4deg);
     }
   }
   .shell-main-body {

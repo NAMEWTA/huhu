@@ -10,16 +10,20 @@ export function TopDrawerGrip({
   onMove: (up: number) => void;
   onEnd: (dismiss: boolean) => void;
 }) {
-  const drag = useRef<{ id: number; y: number; up: number } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; up: number } | null>(null);
   useLayoutEffect(() => {
-    if (!enabled) drag.current = null;
-  }, [enabled]);
+    if (!enabled && drag.current) {
+      drag.current = null;
+      onEnd(false);
+    }
+  }, [enabled, onEnd]);
   const finish = (e: PointerEvent<HTMLDivElement>, released: boolean) => {
     const current = drag.current;
     if (!current || current.id !== e.pointerId) return;
     drag.current = null;
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    onEnd(enabled && released && current.up >= 54);
+    const up = current.y - e.clientY;
+    onEnd(enabled && released && current.up >= 54 && up >= 54 && up > Math.abs(e.clientX - current.x));
   };
   return (
     <div
@@ -33,12 +37,18 @@ export function TopDrawerGrip({
         } catch {
           return;
         }
-        drag.current = { id: e.pointerId, y: e.clientY, up: 0 };
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, up: 0 };
       }}
       onPointerMove={(e) => {
         const current = drag.current;
         if (!enabled || !current || e.pointerId !== current.id) return;
         const up = Math.max(0, current.y - e.clientY);
+        const across = Math.abs(e.clientX - current.x);
+        if (Math.max(across, Math.abs(current.y - e.clientY)) < 5 && !current.up) return;
+        if (across >= up || e.clientY > current.y) {
+          finish(e, false);
+          return;
+        }
         if (up === current.up) return;
         current.up = up;
         onMove(up);
