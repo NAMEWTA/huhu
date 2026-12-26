@@ -68,7 +68,7 @@
 - P-S5-05 `app/src/components/ui/alert-dialog.tsx`、`app/src/components/ui/dialog.tsx`、`app/src/components/ui/dropdown-menu.tsx`、`app/src/components/ui/popover.tsx`、`app/src/components/ui/select.tsx`、`app/src/components/ui/tooltip.tsx`、`app/src/lib/ok-portal.ts`（新增）：Radix Portal 统一挂到 `#ok-portal-root.ok-root`（design §12“所有 OK 渲染的根与 portal 容器都挂 .ok-root”）；否则 body 上的浮层没有作用域化的 Tailwind 工具类，菜单宽度为 0。
 
 - P-S5-06 `app/src/components/FileTree.tsx`：树空白处打开根目录操作，使用已有内联创建及模板流程。文件和目录共享同一个受限原因，并保护多选、输入法组字及拖放目标。普通非 Markdown 文件经宿主复制能力创建副本。
-- P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、链接失效和祖先链接循环标记。
+- P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、符号链接、链接失效和祖先链接循环标记。文件树在显示隐藏文件时保留宿主授权的根 `.agents/skills/` 技能包内的受控文件和目录，排除链接和嵌套点路径，沿用其他项目技能及 `.ok` 的显示规则。
 - P-S5-08 `app/src/components/file-tree-operations.ts`：复制普通文件后用原资产条目更新树。
 - P-S5-09 `app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：由共享图标表生成树的 sprite、扩展名类别和文件夹图形，保留 OK 的扩展名角标。受限标识使用本地锁图形。
 - P-HC09-01 `app/src/components/FileTree.tsx`、`app/src/components/file-tree-icon-sprite.ts`、`app/src/components/file-tree-extension-badge.ts`：笔记树改用 `@huhu/ui` 的 `FileTreeSurface`、`fileTreeDensity`、`fileTreeIcons`、`fileTreeRowCSS` 与 `applyFileTreeFolderIcon`，与 Home CLI、SSH 和变更树共用同一行样式、密度、图标和文件夹图形（homecli-persistent-spaces hc09 A10）。本地只保留链接、Agent 与受限装饰图形。

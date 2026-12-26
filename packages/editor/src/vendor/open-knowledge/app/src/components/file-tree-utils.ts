@@ -8,6 +8,7 @@ import {
 
 interface RestrictedEntry {
   protected?: string | undefined;
+  isSymlink?: boolean;
   linkOutside?: boolean | undefined;
   linkCycle?: true | undefined;
 }
@@ -18,7 +19,6 @@ export interface DocumentEntry extends RestrictedEntry {
   docExt?: string;
   size: number;
   modified: string;
-  isSymlink?: boolean;
   canonicalDocName?: string | null;
   targetPath?: string | null;
 }
@@ -39,7 +39,6 @@ export interface FolderEntry extends RestrictedEntry {
   size: number;
   modified: string;
   hasChildren?: boolean;
-  isSymlink?: boolean;
   targetPath?: string | null;
 }
 
@@ -64,6 +63,7 @@ export function toFileEntries(entries: readonly DocumentListEntry[]): FileEntry[
   for (const entry of entries) {
     const restriction: RestrictedEntry = {
       ...(entry.protected ? { protected: entry.protected } : {}),
+      ...(entry.isSymlink ? { isSymlink: true } : {}),
       ...(entry.linkOutside ? { linkOutside: true } : {}),
       ...(entry.linkCycle ? { linkCycle: true } : {}),
     };
@@ -192,7 +192,9 @@ function failsHiddenFilesAxis(ref: string, showHiddenFiles: boolean): boolean {
   return !showHiddenFiles && isHiddenDocName(ref);
 }
 
-export function filterVisibleEntries<T extends { kind?: unknown; docName?: string; path?: string }>(
+export function filterVisibleEntries<
+  T extends RestrictedEntry & { kind?: unknown; docName?: string; path?: string },
+>(
   entries: ReadonlyArray<T>,
   visibility: TreeVisibility = {},
 ): T[] {
@@ -208,13 +210,27 @@ export function filterVisibleEntries<T extends { kind?: unknown; docName?: strin
       return false;
     }
     const segments = ref.split('/');
+    const skillBundle = isProjectSkillBundlePath(ref);
+    if (skillBundle && ref.startsWith('.agents/skills/')) {
+      // The host lists authorized skill files as assets, never as pages.
+      // A nested .ok must not bypass the workbench restrictions below.
+      return (
+        showHiddenFiles &&
+        entry.protected === 'agents' &&
+        (entry.kind === 'asset' || entry.kind === 'folder') &&
+        !entry.isSymlink &&
+        !entry.linkOutside &&
+        !entry.linkCycle &&
+        !segments.some((part, index) => index > 0 && part.startsWith('.'))
+      );
+    }
     const okIndex = segments.indexOf('.ok');
     if (okIndex !== -1) {
       if (!showOkFolders) return false;
       const ancestorPath = segments.slice(0, okIndex).join('/');
       return showHiddenFiles || ancestorPath === '' || !isHiddenDocName(ancestorPath);
     }
-    if (isProjectSkillBundlePath(ref)) return false;
+    if (skillBundle) return false;
     return !failsHiddenFilesAxis(ref, showHiddenFiles);
   });
 }

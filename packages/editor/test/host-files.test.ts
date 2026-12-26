@@ -9,8 +9,11 @@ import {
 } from "../src/vendor/open-knowledge/core/src/schemas/api/pages.ts";
 import { WorkspaceSuccessSchema } from "../src/vendor/open-knowledge/core/src/schemas/api/history.ts";
 import { createHostFetch, hostFetch, registerHostRoutes } from "../src/host/host-fetch";
-import { filesRoutes, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
+import { filesRoutes, toDocumentEntry, type FilesRouteDeps, type HostFsEntry } from "../src/host/routes/files";
 
+import { documentsToTreePaths } from "../src/vendor/open-knowledge/app/src/components/file-tree-adapter";
+import { spliceLazyFolderChildren } from "../src/vendor/open-knowledge/app/src/components/file-tree-merge";
+import { filterVisibleEntries, toFileEntries } from "../src/vendor/open-knowledge/app/src/components/file-tree-utils";
 import { parseApiError } from "../src/vendor/open-knowledge/app/src/lib/parse-api-error";
 import { resolveWikiLinkTarget } from "../src/vendor/open-knowledge/core/src/utils/wiki-link-resolve";
 
@@ -338,4 +341,70 @@ test("受控技能 Markdown 只在树列举为受保护文件，不登记为页�
   } finally {
     stop();
   }
+});
+
+describe("B06 技能包目录展开", () => {
+  const visibility = { showHiddenFiles: true, showOkFolders: true };
+  const folder = { protected: "agents", agentsAccess: "directory" } as const;
+  const text = { protected: "agents", agentsAccess: "text" } as const;
+
+  test.each(["huhu-guide", "自建"])("展开 %s 保留受控文件与子目录，刷新清退消失的行", async (name) => {
+    const bundle = `.agents/skills/${name}`;
+    const skill = `${bundle}/SKILL.md`;
+    const references = `${bundle}/references`;
+    const children = [e(references, "dir", folder), e(skill, "file", text)];
+    const request = createHostFetch(
+      filesRoutes({
+        ...deps,
+        list: async (dir) => ({
+          entries: dir === ".agents/skills" ? [e(bundle, "dir", folder)] : dir === bundle ? children : [],
+        }),
+        listDocumentPaths: async () => [],
+      }),
+    );
+    const list = async (dir: string) => {
+      const response = await request(`/api/documents?showAll=true&depth=1&dir=${encodeURIComponent(dir)}`);
+      const { documents } = DocumentListSuccessSchema.parse(await response.json());
+      return filterVisibleEntries(toFileEntries(documents), visibility);
+    };
+    const parent = await list(".agents/skills");
+    const expanded = spliceLazyFolderChildren(parent, `${bundle}/`, await list(bundle), new Map());
+    expect(documentsToTreePaths(expanded)).toEqual([`${bundle}/`, `${references}/`, skill]);
+    expect(expanded).toMatchObject([
+      { kind: "folder", protected: "agents" },
+      { kind: "folder", protected: "agents" },
+      { kind: "asset", protected: "agents", path: skill },
+    ]);
+    expect(PagesSuccessSchema.parse(await (await request("/api/pages")).json()).pages).toEqual([]);
+    expect(DocumentListSuccessSchema.parse(await (await request("/api/documents")).json()).documents).toEqual([]);
+
+    children.length = 0;
+    const refreshed = spliceLazyFolderChildren(expanded, `${bundle}/`, await list(bundle), new Map());
+    expect(documentsToTreePaths(refreshed)).toEqual([`${bundle}/`]);
+  });
+
+  test("只放行受控根目录的普通树行，保留隐藏、Markdown 和 .ok 独立开关", () => {
+    const path = ".agents/skills/demo/SKILL.md";
+    const entries = (rows: HostFsEntry[]) =>
+      toFileEntries(DocumentListSuccessSchema.parse({ documents: rows.map(toDocumentEntry) }).documents);
+    const skill = entries([e(path, "file", text)]);
+    expect(filterVisibleEntries(skill)).toEqual([]);
+    expect(filterVisibleEntries(skill, { ...visibility, showOnlyMarkdownFiles: true })).toEqual([]);
+    const rejected = entries([
+      e(path, "file", { agentsAccess: "text" }),
+      e(path, "file", { ...text, protected: "internal" }),
+      e(path, "file", { protected: "agents" }),
+      e(".agents-other/skills/demo/SKILL.md", "file", text),
+      e(".claude/skills/demo/SKILL.md", "file", text),
+      e(".agents/skills/demo/.ok/private.md", "file", text),
+      e(".agents/skills/demo/.git", "dir", folder),
+      e(path, "symlink", text),
+      e(path, "file", { ...text, linkOutside: true }),
+      e(".agents/skills/demo/references", "dir", { ...folder, linkCycle: true }),
+    ]);
+    expect(filterVisibleEntries(rejected, visibility)).toEqual([]);
+    const ok = entries([e(".ok/templates", "dir")]);
+    expect(filterVisibleEntries(ok, { showHiddenFiles: true })).toEqual([]);
+    expect(filterVisibleEntries(ok, visibility)).toEqual(ok);
+  });
 });
