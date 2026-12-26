@@ -94,9 +94,16 @@ export function FileTable({
   const formatModified = createVaultInstantFormatter(zone);
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
-  const shown = columns.filter(
-    ({ key }) => key === "name" || (!hiddenFileColumns.includes(key) && !((compact || fit) && key === "mode")),
-  );
+  // 列头、首行测量和后续窗口共用同一份列选择。文件时间仍按当前库区逐行格式化。
+  const { shown, size, mtime, mode } = useMemo(() => {
+    const show = {
+      name: true,
+      size: !hiddenFileColumns.includes("size"),
+      mtime: !hiddenFileColumns.includes("mtime"),
+      mode: !compact && !fit && !hiddenFileColumns.includes("mode"),
+    };
+    return { shown: columns.filter(({ key }) => show[key]), ...show };
+  }, [hiddenFileColumns, compact, fit]);
   const [override, setSort] = useState<{ key: FileColumn; desc: boolean }>();
   const [preview, setPreview] = useState<{ key: FileColumn; width: number }>();
   const [error, setError] = useState("");
@@ -385,10 +392,10 @@ export function FileTable({
                 hasMenu={!!menuActions}
                 expanded={activeMenu && menu?.entry === entry}
                 menuId={menuId}
-                showSize={!hiddenFileColumns.includes("size")}
-                showModified={!hiddenFileColumns.includes("mtime")}
-                showMode={!hiddenFileColumns.includes("mode") && !compact && !fit}
-                modified={hiddenFileColumns.includes("mtime") ? "" : formatModified(entry.mtime)}
+                showSize={size}
+                showModified={mtime}
+                showMode={mode}
+                modified={mtime ? formatModified(entry.mtime) : ""}
                 openMenu={openMenu}
                 onOpen={onOpen}
               />
