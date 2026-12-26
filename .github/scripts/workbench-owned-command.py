@@ -8,30 +8,9 @@ import sys
 import time
 from pathlib import Path
 
-def permitted(argv, product, entry, store, cwd, workspace):
-    # Pure exact-command allowlist; runtime ownership and canonical path checks
-    # remain in main and are not satisfied by calling this function.
-    revisions = {"624507eedbaad3052f9d7810c0fa205684a86b93", "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2"}
-    e2_commands = [
-        ["node", str(entry), "--root", product, "--phase", "reads",
-         "--label", label, "--power", "unknown", "--idle", "shared",
-         "--timeout-sec", "600", "--resource-budget", "10,3,40,10"]
-        for label in ("a12readsa", "a12readsb")
-    ]
-    return (
-        (argv == ["git", "worktree", "add", "--detach", product, "f2cfc1cbbbda953fe6bb3ba807460a618ac07fc2"]
-         and cwd == workspace)
-        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
-            and cwd == Path(product))
-        or (cwd == Path(product) and (
-            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in e2_commands
-        ))
-    )
-
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-current-read-pair-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a19-b05-native-linux-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -80,8 +59,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -170,18 +147,66 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
+    qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+    scope_path = qa / ".github/scripts/workbench-joint-scope.json"
+    if scope_path.is_symlink() or scope_path.resolve() != scope_path:
+        finish("setup-failed", 125,True)
+    scope = json.loads(scope_path.read_text())
+    revision=scope.get("productSource")
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("a19InventoryReviewed") is not True or scope.get("a19B05InventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+        finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
-        finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    safe = permitted(argv, product, entry, store, Path.cwd(), Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+    report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
+    run_name = "h9-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
+    if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
+        finish("setup-failed",125,True)
+    scratch=report_root/"s"
+    if scratch.resolve()!=scratch or not scratch.is_dir() or any(os.environ.get(k)!=str(scratch) for k in ["HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"]):
+        finish("setup-failed",125,True)
+    def unused(p):
+        return not p.exists() and not p.is_symlink()
+    def escape_title(value):
+        return "".join(("\\"+v if v in ".*+?^${}()|[]\\" else v) for v in value)
+    def selected_pattern(c):
+        return "--testNamePattern=(?:^|[ >])(?:"+"|".join(escape_title(t) for t in c["titles"])+")$"
+    reporter = "--reporter=" + str(qa / ".github/scripts/workbench-scoped-ordinary-report.mjs")
+    safe_test = False
+    for c in scope["cohorts"]:
+        stage="unit-"+c["key"]; out=report_root/(stage+".json"); receipt=report_root/(stage+"-vitest-receipt.json")
+        form=["pnpm","exec","vitest","run",c["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",reporter,"--outputFile.json="+str(out)]
+        if c["mode"]=="selected":form.append(selected_pattern(c))
+        if argv==form and os.environ.get("HUHU_QA_CASE_STAGE")==stage and os.environ.get("HUHU_QA_CASE_FILE")==c["file"] and os.environ.get("HUHU_QA_CASE_SHA")==revision and os.environ.get("HUHU_QA_VITEST_RECEIPT")==str(receipt) and supervisor_receipt==report_root/(stage+"-supervisor.json") and all(unused(p) for p in (out,receipt,supervisor_receipt)):
+            safe_test=True
+    safe_browser=False
+    for w in scope["witnesses"]:
+        stage="browser-"+w["key"];out=report_root/(stage+".json")
+        phase_ok=os.environ.get("HUHU_QA_B15_PHASE_RECEIPT") is None
+        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"]
+        if "modeTitle" in w:
+            if not (w["file"]=="knowledge/note-timeline.spec.ts" and w["modeTitle"] in ["实时预览","源码","阅读"] and w["titles"]==["文档详情原位比较草稿与提交 · "+w["modeTitle"]]):finish("setup-failed",125,True)
+            argv0 += ["--grep", escape_title(w["titles"][0])+"$"]
+        if phase_ok and argv==argv0 and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE")==str(out) and supervisor_receipt==report_root/(stage+"-supervisor.json") and unused(out) and unused(supervisor_receipt):
+            safe_browser=True
+    safe_node=any(argv==["node","--test","--test-concurrency=1","--test-reporter=tap",c["file"]] and supervisor_receipt==report_root/("node-"+c["key"]+"-supervisor.json") and unused(supervisor_receipt) for c in scope["nodeCohorts"])
+    create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
+    ordinary=[
+        ("pnpm-version",["pnpm","--version"]),
+        ("pnpm-store",["pnpm","store","path",store]),
+        ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
+        ("vitest-version",["pnpm","exec","vitest","--version"]),
+        ("product-build",["pnpm","build"]),
+    ]
+    safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
+    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node))
     if not safe:
         finish("setup-failed", 125, True)
-    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
+    child_env = os.environ.copy()
+    if argv in (["pnpm", "build"],["pnpm","--filter","@huhu/web","run","build"]):
+        # Source-owned build-info normally prefers the workflow SHA. Let it independently
+        # resolve git HEAD in the already-verified detached product checkout instead.
+        child_env.pop("GITHUB_SHA", None)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=child_env)
     reason = None
     try:
         while child.poll() is None:
