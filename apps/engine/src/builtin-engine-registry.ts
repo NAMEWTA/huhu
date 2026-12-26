@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import MailComposer from "nodemailer/lib/mail-composer";
 import SMTPConnection from "nodemailer/lib/smtp-connection";
-import { errors, PluginManifestSchema, type HomeWidgetDefinition } from "@huhu/contracts";
+import { PluginManifestSchema, type HomeWidgetDefinition } from "@huhu/contracts";
 import {
   builtinPluginMeta as meta,
   type BuiltinPluginId,
@@ -30,12 +30,7 @@ import {
   type TokenTable,
 } from "@huhu/kernel";
 import { machineId, type DeviceDispatchBudget, type ValidatePackageStaging, type Vault } from "@huhu/vault";
-import {
-  createMcpSourcePlugin,
-  exportPortableMcpSources,
-  MCP_SOURCES_SERVICE,
-  mcpSourceDescriptors,
-} from "@huhu/plugin-mcp/engine";
+import { createMcpSourcePlugin, mcpSourceDescriptors } from "@huhu/plugin-mcp/engine";
 import tasksManifest from "@huhu/plugin-tasks/manifest" with { type: "json" };
 import notesManifest from "@huhu/plugin-notes/manifest" with { type: "json" };
 import ledgerManifest from "@huhu/plugin-ledger/manifest" with { type: "json" };
@@ -44,7 +39,6 @@ import mailManifest from "@huhu/plugin-mail/manifest" with { type: "json" };
 import safeManifest from "@huhu/plugin-safe/manifest" with { type: "json" };
 import homecliManifest from "@huhu/plugin-homecli/manifest" with { type: "json" };
 import automationsManifest from "@huhu/plugin-automations/manifest" with { type: "json" };
-import versioningManifest from "@huhu/plugin-versioning/manifest" with { type: "json" };
 import sshManifest from "@huhu/plugin-ssh/manifest" with { type: "json" };
 import * as homecli from "@huhu/plugin-homecli/engine";
 import * as automations from "@huhu/plugin-automations/engine";
@@ -56,13 +50,12 @@ import { recentNotesHomeWidget } from "@huhu/plugin-notes/shared";
 import { homecliEntryHomeWidget } from "@huhu/plugin-homecli/shared";
 import { sshHostsWidget } from "@huhu/plugin-ssh/shared";
 import { automationSummaryWidget } from "@huhu/plugin-automations/shared";
-import { gitHomeWidget } from "@huhu/plugin-versioning/shared";
-import * as versioning from "@huhu/plugin-versioning/engine";
 import * as safe from "@huhu/plugin-safe/engine";
 import * as tasks from "@huhu/plugin-tasks/engine";
 import type { ModuleCredentialHost } from "./module-credential-host.js";
 import type { LocalMcpListener } from "./mcp-listener.js";
 import type { createEnginePublicHost } from "./public-host.js";
+import { builtinVersioning } from "./builtin-versioning.js";
 
 export interface BuiltinEngineContext {
   vault: Vault;
@@ -482,122 +475,7 @@ export const builtinEngineRegistry = {
       };
     },
   },
-  versioning: {
-    meta: meta.versioning,
-    capabilities: versioning.versioningCapabilityDescriptors,
-    homeWidget: { order: 2, definition: gitHomeWidget },
-    create: (d) => {
-      const { knowledgeWriter, vault, plugins, notifications, moduleCredentialHost, getService } = d;
-      return {
-        manifest: PluginManifestSchema.parse(versioningManifest),
-        apply: (ctx, api) =>
-          void versioning.apply(ctx, api, {
-            safeSnapshots: safe.safeGitSnapshots(api.vault.files),
-            managedHistory: notes.managedKnowledgeHistory(knowledgeWriter, vault.files),
-            knowledgeSync: notes.knowledgeSyncPolicy(vault.files, knowledgeWriter, () => plugins.isEnabled("notes")),
-            candidateValidation: tasks.taskSyncValidation(vault.root),
-            scopeSources: {
-              async ledger(includeAttachments, signal) {
-                if (!plugins.isEnabled("ledger")) return null;
-                return ledger.withLedgerSnapshot(vault.files, () => {
-                  signal.throwIfAborted();
-                  const selection = ledger.ledgerScopeSelection(vault.files, includeAttachments);
-                  signal.throwIfAborted();
-                  if (!plugins.isEnabled("ledger")) return null;
-                  return {
-                    revision: selection.revision,
-                    paths: selection.paths,
-                    attachmentPaths: selection.attachmentPaths,
-                    projectedPaths: [...selection.computedFiles.keys()],
-                  };
-                });
-              },
-              async captureLedger(includeAttachments, expectedRevision, paths, signal) {
-                if (!plugins.isEnabled("ledger") || paths.length > 20_000 || new Set(paths).size !== paths.length)
-                  return null;
-                return ledger.withLedgerSnapshot(vault.files, () => {
-                  signal.throwIfAborted();
-                  const selection = ledger.ledgerScopeSelection(vault.files, includeAttachments);
-                  if (selection.revision !== expectedRevision) return null;
-                  const bytes = new Map<string, Uint8Array>();
-                  let total = 0;
-                  for (const relative of paths) {
-                    signal.throwIfAborted();
-                    const content = selection.readSnapshotFile(relative);
-                    total += content.byteLength;
-                    if (total > 64 * 1024 * 1024) return null;
-                    bytes.set(relative, content);
-                  }
-                  signal.throwIfAborted();
-                  return plugins.isEnabled("ledger") ? bytes : null;
-                });
-              },
-              async ledgerBackup(files, bookId, includeAttachments, signal) {
-                signal.throwIfAborted();
-                if (!plugins.isEnabled("ledger")) return null;
-                const archive = ledger.exportScopeLedgerBackup(files, bookId, includeAttachments);
-                signal.throwIfAborted();
-                return plugins.isEnabled("ledger") ? archive : null;
-              },
-              async settleLedgerRestore(context, previewId, decision) {
-                const guard = d.ledgerScopeRestoreGuard;
-                if (!guard) return null;
-                // This is a private composition closure, not an unscoped plugin service.
-                const ownerCurrent = () => {
-                  context.signal.throwIfAborted();
-                  context.assertCapabilityCurrent?.();
-                  const capabilities = d.dispatcherRef.current?.discover("desktop");
-                  if (
-                    context.caller !== "desktop" ||
-                    context.delegatedBy ||
-                    !plugins.isEnabled("ledger") ||
-                    d.ledgerScopeRestoreGuard !== guard ||
-                    !capabilities?.some(({ name }) => name === "ledger.backups.status") ||
-                    (decision === "abandon" && !capabilities.some(({ name }) => name === "ledger.backups.cancel"))
-                  )
-                    throw errors.permissionDenied("账本原恢复回查");
-                };
-                ownerCurrent();
-                const result = await guard(context, previewId, decision, ownerCurrent);
-                ownerCurrent();
-                return result;
-              },
-              async mcp(signal) {
-                signal.throwIfAborted();
-                if (!plugins.isEnabled("mcp")) return null;
-                const service = getService<{
-                  store: {
-                    read(): {
-                      data: { sources: Parameters<typeof exportPortableMcpSources>[0] };
-                      rejectedCount: number;
-                    };
-                  };
-                }>(MCP_SOURCES_SERVICE);
-                if (!service) return null;
-                const { data, rejectedCount } = service.store.read();
-                const document = exportPortableMcpSources(data.sources);
-                signal.throwIfAborted();
-                if (!plugins.isEnabled("mcp") || getService(MCP_SOURCES_SERVICE) !== service) return null;
-                // Only the existing A09 portable declaration leaves its owner;
-                // no live MCP source config, command, URL or grants enter versioning.
-                return { document, rejectedCount };
-              },
-            },
-            notifyHistoryFailure: (id, title) => {
-              notifications.create(
-                {
-                  title,
-                  module: "versioning",
-                  body: "请检查本机 Git 和存储。保留的版本会自动重试，也可重新启用「版本与同步」后重试。",
-                },
-                id,
-              );
-            },
-            ...(moduleCredentialHost && { credentialHost: { ...moduleCredentialHost, vault } }),
-          }),
-      };
-    },
-  },
+  versioning: builtinVersioning,
   ssh: {
     meta: meta.ssh,
     capabilities: Object.values(ssh.sshCapabilityDescriptors),

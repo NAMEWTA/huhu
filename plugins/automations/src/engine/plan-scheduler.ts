@@ -6,13 +6,12 @@ import {
   HuhuError,
   type Occurrence,
   type Plan,
-  type PlanMissedPolicy,
   type PlanPrincipal,
   type PlanSchedule,
   type TaskScheduleAdmission,
 } from "@huhu/contracts";
 import type { RegisteredAutomationAction } from "./action-registry.js";
-import { currentIntervalSlot, nextPlanSlot, planSlotsAfter, slotDueAt, type PlanSlot } from "./clock.js";
+import { currentIntervalSlot, nextPlanSlot, slotDueAt, type PlanSlot } from "./clock.js";
 import {
   acknowledgeOccurrence,
   decodeJournalEntry,
@@ -28,8 +27,8 @@ import {
 import { advanceSchedule, getPlan, type PlanRecord } from "./plan-records.js";
 import type { PlanService } from "./plan-service.js";
 import type { ScheduleGate } from "./schedule-gate.js";
+import { selectSlots, windowMs } from "./missed-slots.js";
 
-type MissedSelection = { slots: PlanSlot[]; missed: boolean };
 type RetryRequest = {
   pluginId: string;
   actionId: string;
@@ -57,47 +56,6 @@ export interface PlanSchedulerOptions {
   /** The concrete external command adapter must also enforce this on its durable dispatch entry. */
   authorizeExternalRetry?: (request: RetryRequest) => Promise<"first-claim" | "resume-paused" | "blocked">;
   onError?: (error: unknown) => void;
-}
-
-function windowMs(policy: PlanMissedPolicy, heartbeatMs: number): number {
-  if (policy.kind === "skip") return heartbeatMs;
-  return (policy.kind === "latest-within-grace" ? policy.graceMinutes : policy.windowMinutes) * 60_000;
-}
-
-function selectSlots(
-  schedule: PlanSchedule,
-  cursor: PlanSlot,
-  zone: string,
-  now: number,
-  policy: PlanMissedPolicy,
-  heartbeatMs: number,
-  allowedAfter: number,
-): MissedSelection {
-  const first = slotDueAt(cursor.scheduledFor);
-  const floor = Math.max(first, now - windowMs(policy, heartbeatMs), allowedAfter + 1);
-  if (floor > now) return { slots: [], missed: first > allowedAfter };
-  const inWindow = function* (from: number) {
-    for (const slot of planSlotsAfter(schedule, zone, new Date(from - 1))) {
-      if (slotDueAt(slot.scheduledFor) > now) break;
-      yield slot;
-    }
-  };
-  if (policy.kind === "bounded-window") {
-    const slots: PlanSlot[] = [];
-    for (const slot of inWindow(floor)) {
-      if (slots.length === policy.limit) break;
-      slots.push(slot);
-    }
-    return { slots, missed: first < floor && first > allowedAfter };
-  }
-  // Search the newest window first so a long offline interval does not enumerate old slots.
-  for (let width = 1_000; ; width *= 2) {
-    const from = Math.max(floor, now - width);
-    let latest: PlanSlot | undefined;
-    for (const slot of inWindow(from)) latest = slot;
-    if (latest) return { slots: [latest], missed: first > allowedAfter && latest.slotKey !== cursor.slotKey };
-    if (from === floor) return { slots: [], missed: first > allowedAfter };
-  }
 }
 
 function untilAbort<T>(signal: AbortSignal, work: () => T | Promise<T>): Promise<T> {
