@@ -3570,7 +3570,7 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await page.getByTestId("sync-branch").fill("main");
     await page.getByTestId("sync-mode-full").click();
     await page.getByTestId("sync-save").click();
-    await expect(page.getByTestId("sync-message")).toHaveText("已保存");
+    await expect(page.getByTestId("sync-settings").getByTestId("sync-message")).toHaveText("已保存");
     await page.getByRole("button", { name: "版本历史" }).first().click();
     await page.getByTestId("versioning-nav-sync").click();
     await page.getByTestId("sync-preview").click();
@@ -3588,7 +3588,9 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await expect(preview.getByRole("region", { name: "差异 共享.md", exact: true })).toContainText("第0行");
     await page.getByTestId("sync-run").click();
     await page.getByTestId("sync-confirm").click({ timeout: 30000 });
-    await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
+    await expect(page.getByTestId("sync-page").getByTestId("sync-message")).toContainText("同步完成", {
+      timeout: 30_000,
+    });
 
     // 另一台设备（克隆）改第 3 行并推送；本机也改第 3 行
     execFileSync("git", ["-c", "core.autocrlf=false", "clone", "-q", remote, clone]);

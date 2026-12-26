@@ -97,8 +97,23 @@ export class SyncPushHead {
     );
   }
 
+  async readBranchSnapshot(
+    config: SyncConfig,
+    auth: NetworkAuth | null,
+    active: AbortSignal,
+    id: string = randomUUID(),
+  ) {
+    const upstream = await this.readPushHeadRemote({ config, auth }, id, active);
+    if (upstream && !(await this.owner.head(upstream))) {
+      // Fetch only the required objects. No tracking ref, FETCH_HEAD, index or worktree update.
+      await this.owner.network(config, auth, active, undefined, false, { id, operation: "hydrate" });
+      if ((await this.owner.head(upstream)) !== upstream) throw errors.versionConflict("Git 远端");
+    }
+    return upstream;
+  }
+
   private async readPushHeadRemote(
-    source: Awaited<ReturnType<SyncPushHead["pushHeadSource"]>>,
+    source: { config: SyncConfig; auth: NetworkAuth | null },
     id: string,
     signal: AbortSignal,
   ): Promise<string | null> {
@@ -154,12 +169,7 @@ export class SyncPushHead {
       try {
         const source = await this.pushHeadSource(active);
         const id = randomUUID();
-        const upstream = await this.readPushHeadRemote(source, id, active);
-        if (upstream && !(await this.owner.head(upstream))) {
-          // Fetch only the required objects. No tracking ref, FETCH_HEAD, index or worktree update.
-          await this.owner.network(source.config, source.auth, active, undefined, false, { id, operation: "hydrate" });
-          if ((await this.owner.head(upstream)) !== upstream) throw this.pushHeadChanged();
-        }
+        const upstream = await this.readBranchSnapshot(source.config, source.auth, active, id);
         const commits = await this.pushHeadCommits(source.head, upstream, active);
         if (commits.length) await this.verifyPushHead(source, upstream, active);
         const paths = new Set<string>();
