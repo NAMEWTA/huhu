@@ -51,6 +51,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   removeDialogShim?.();
   removeDialogShim = undefined;
+  if (vi.isFakeTimers()) vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -134,6 +135,67 @@ async function clickButton(container: ParentNode, label: string) {
 
 const sourceSection = (panel: HTMLElement) =>
   [...panel.querySelectorAll("h2")].find((heading) => heading.textContent === "外部 MCP 服务")!.closest("section")!;
+
+test.each(["complete", "cancel", "unmount"])("OAuth polling preserves a slow status read until %s", async (end) => {
+  const attemptId = "fixture-attempt";
+  const remote: McpSource = {
+    ...source,
+    configuration: { ...source.configuration, authentication: { kind: "oauth" } },
+  };
+  const slow = Promise.withResolvers<{ state: "complete" }>();
+  const signals: AbortSignal[] = [];
+  const cancel = vi.fn((_input: unknown) => ({ state: "cancelled" }));
+  const panel = await mount(async (name, input, options?: { signal?: AbortSignal }) => {
+    if (name === "mcp.sources.list") return { ...list, sources: [{ ...list.sources[0], source: remote }] };
+    if (name === "mcp.oauth.begin")
+      return { attemptId, authorizationUrl: "https://example.test/authorize", expiresAt: Date.now() + 60_000 };
+    if (name === "mcp.oauth.cancel") return cancel(input);
+    if (name === "mcp.oauth.status") {
+      if (!options?.signal) throw new Error("missing status signal");
+      signals.push(options.signal);
+      if (cancel.mock.calls.length) return { state: "cancelled" };
+      // A refetch can replace an in-flight read only after the first result has been cached.
+      return signals.length === 1 ? { state: "exchanging" } : slow.promise;
+    }
+    return emptyCatalog;
+  });
+  await waitFor(() => expect(panel.textContent).toContain("目标来源"));
+  await clickButton(panel, "目标来源");
+  await clickButton(panel, "登录 OAuth");
+  const dialog = panel.querySelector("dialog")!;
+  dialog.querySelector<HTMLInputElement>('input[name="account"]')!.value = "测试账号";
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const tick = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  await clickButton(dialog, "开始登录");
+  await waitFor(() => expect(dialog.textContent).toContain("正在验证授权"));
+  expect(signals).toHaveLength(1);
+  await tick(1000);
+  expect(signals).toHaveLength(2);
+
+  if (end === "complete") {
+    await tick(2000);
+    expect(signals[1]?.aborted).toBe(false);
+    expect(signals).toHaveLength(2);
+    slow.resolve({ state: "complete" });
+    await waitFor(() => expect(dialog.textContent).toContain("认证已完成"));
+  } else if (end === "cancel") {
+    await clickButton(dialog, "取消");
+    await waitFor(() => expect(panel.querySelector("dialog")).toBeNull());
+    expect(cancel).toHaveBeenCalledWith({ attemptId });
+  } else {
+    await act(async () => root?.unmount());
+    root = undefined;
+    expect(signals[1]?.aborted).toBe(true);
+  }
+  // Completion and cancellation also refresh the vault once. Neither should keep polling.
+  const settled = signals.length;
+  await tick(3000);
+  expect(signals).toHaveLength(settled);
+  expect(cancel).toHaveBeenCalledTimes(end === "cancel" ? 1 : 0);
+});
 
 test("shows the table loading state while neither directory is available", async () => {
   const catalog = Promise.withResolvers<McpCatalogView>();
