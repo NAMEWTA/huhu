@@ -31,7 +31,7 @@ const entries: FileEntry[] = Array.from({ length: 5000 }, (_, i) => ({
   type: "file",
   size: i,
   mtime: i * 1000,
-  mode: "644",
+  mode: i % 2 ? "-rw-r--r--" : "-rwxr-x---",
 }));
 const ordered = [...entries].sort((a, b) => a.name.localeCompare(b.name));
 const noop = () => undefined;
@@ -143,6 +143,31 @@ test("首个真实几何全窗口及后续滚动不重渲染未变化的四个�
     // ResizeHandle; it is not a browser paint or latency assertion.
     expect(firstCalls).toBe(4);
     expect(resizeRender).toHaveBeenCalledTimes(4);
+  } finally {
+    await f.close();
+  }
+});
+
+test("文件首末屏权限直接放在等宽单元格，名称按钮保留完整名称与图标", async () => {
+  const f = fixture();
+  try {
+    await f.mount();
+    for (const top of [0, 139440, 0]) {
+      await f.scroll(top);
+      f.assertWindow();
+      const { start, end } = fileTableWindow(5000, top, 600, 28, 40);
+      const rows = [...f.host.querySelectorAll<HTMLTableRowElement>('[data-testid="files-row"]')];
+      const actual = rows.map((row) => {
+        expect(row.cells).toHaveLength(6);
+        const mode = row.querySelector("td.mono")!;
+        expect(mode.childElementCount).toBe(0);
+        const button = row.querySelector<HTMLButtonElement>('[data-testid="files-open"]')!;
+        expect(button.disabled).toBe(false);
+        expect(button.querySelector("[data-file-icon]")).not.toBeNull();
+        return [button.title, button.textContent, mode.textContent];
+      });
+      expect(actual).toEqual(ordered.slice(start, end).map(({ name, mode }) => [name, name, mode]));
+    }
   } finally {
     await f.close();
   }

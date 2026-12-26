@@ -74,6 +74,11 @@
     white-space: nowrap;
   }
 
+  /* 名称按钮铺满列，图标不伸缩。文件名直接分配剩余宽度，无需用整段文本计算弹性基准。 */
+  .ssh-file-open-label {
+    flex: 1 1 0;
+  }
+
   .ssh-file-col-resizer {
     position: absolute;
     inset-block: 0;

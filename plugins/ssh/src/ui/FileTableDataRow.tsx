@@ -108,7 +108,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
             data-testid="files-open"
           >
             <FileIcon name={entry.name} dir={entry.type === "dir"} />
-            <span>{entry.name}</span>
+            <span className="ssh-file-open-label">{entry.name}</span>
           </Button>
         ) : (
           entry.name
@@ -124,11 +124,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
           {modified}
         </td>
       )}
-      {showMode && (
-        <td className="ssh-file-value">
-          <code>{entry.mode}</code>
-        </td>
-      )}
+      {showMode && <td className="ssh-file-value mono">{entry.mode}</td>}
       {hasMenu && (
         <td>
           <IconButton
