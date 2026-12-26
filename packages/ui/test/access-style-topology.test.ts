@@ -72,7 +72,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([20, 31, 35, 40, 55, 60, 80, 100]);
-  expect(features.map((x) => x.slot)).toEqual([33, 34, 38, 41, 56, 61, 77, 78, 79, 81, 82, 101]);
+  expect(features.map((x) => x.slot)).toEqual([33, 34, 36, 38, 41, 56, 61, 75, 76, 77, 78, 79, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -214,22 +214,31 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
       return owns ? [slot.slot] : [];
     });
   for (const [selector, slot] of [
+    [".hu-module-versioning .hu-resource-pane", 36],
+    [".hu-resource-head .row > strong", 36],
+    [".hu-resource-list", 36],
     [".hu-capabilities-toolbar", 38],
     [".data-backup-actions", 38],
     [".hu-system-pane-search .hu-search-box", 38],
     ['[data-dialog-layout="detail-drawer"]', 56],
+    [".hu-control-initial", 75],
+    [".hu-swipe-row-face:has(", 75],
+    [".hu-control-card-action", 76],
     [".hu-sortable-list", 77],
     [".hu-drop-actions", 78],
     [".hu-metric-cell", 78],
     ['[data-card-layout="records"]', 78],
     ["[data-edge-light]", 78],
     [".hu-compact-tabs", 79],
+    [".hu-row-actions", 79],
   ] as const) {
     expect(slotsFor(a, selector), selector).toEqual([]);
     expect(slotsFor(w, selector), selector).toEqual([]);
     expect(slotsFor("packages/workbench-app/src/feature-skin.ts", selector), selector).toEqual([slot]);
   }
   for (const selector of [
+    ".hu-mini-empty",
+    ".hu-virtual-row-groups",
     ".hu-settings-row",
     ".hu-tabstrip-semantics",
     ".hu-segmented-underline",
