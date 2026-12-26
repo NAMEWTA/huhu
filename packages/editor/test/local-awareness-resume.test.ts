@@ -21,9 +21,15 @@ function clock(a: Awareness) {
   return a.meta.get(a.clientID)!.clock;
 }
 
+// lib0 retains Date.now when it is imported. Age the same local metadata
+// that both renewals inspect, and control only the interval delivery.
+function stale(a: Awareness) {
+  const meta = a.meta.get(a.clientID)!;
+  a.meta.set(a.clientID, { ...meta, lastUpdated: Date.now() - 20_000 });
+}
+
 beforeEach(() => {
-  vi.useFakeTimers();
-  vi.setSystemTime(100_000);
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 });
 
 afterEach(() => {
@@ -49,7 +55,8 @@ test("本地光标沿用 Awareness 的续期，不另启在线协作 Worker", ()
   const state = a.getLocalState();
   const changes = vi.fn();
   a.on("change", changes);
-  vi.advanceTimersByTime(15_000);
+  stale(a);
+  vi.advanceTimersByTime(3_000);
   expect(clock(a)).toBe(initial + 1);
   expect(a.getLocalState()).toEqual(state);
   expect(changes).not.toHaveBeenCalled();
@@ -61,8 +68,7 @@ test("冻结后只在可见时补一次续期，保留原状态并尊重空状�
   const a = local();
   const initial = clock(a);
   const state = a.getLocalState();
-  // Move wall time without firing periodic timers, as when a tab was frozen.
-  vi.setSystemTime(120_000);
+  stale(a);
   document.dispatchEvent(new Event("visibilitychange"));
   window.dispatchEvent(new Event("focus"));
   expect(clock(a)).toBe(initial);
@@ -74,7 +80,7 @@ test("冻结后只在可见时补一次续期，保留原状态并尊重空状�
   expect(a.getLocalState()).toEqual(state);
   a.setLocalState(null);
   const cleared = clock(a);
-  vi.setSystemTime(140_000);
+  stale(a);
   window.dispatchEvent(new Event("pageshow"));
   expect(clock(a)).toBe(cleared);
   expect(a.getLocalState()).toBeNull();
@@ -87,13 +93,14 @@ test("旧文档解绑不影响新文档，当前解绑移除监听，再挂载�
   const first = clock(old);
   const second = clock(current);
   heartbeat.clearAwareness(old);
-  vi.setSystemTime(120_000);
+  stale(old);
+  stale(current);
   window.dispatchEvent(new Event("pageshow"));
   expect(clock(old)).toBe(first);
   expect(clock(current)).toBe(second + 1);
   const renew = vi.spyOn(heartbeat, "renewIfStale");
   heartbeat.clearAwareness(current);
-  vi.setSystemTime(140_000);
+  stale(current);
   for (const name of ["pageshow", "focus"]) window.dispatchEvent(new Event(name));
   document.dispatchEvent(new Event("visibilitychange"));
   expect(renew).not.toHaveBeenCalled();
