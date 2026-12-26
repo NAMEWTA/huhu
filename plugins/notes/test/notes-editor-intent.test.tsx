@@ -22,7 +22,7 @@ const fixture = vi.hoisted(() => ({
   opened: new Set<() => void>(),
 }));
 
-vi.mock("@huhu/editor/rich", () => {
+function richModule() {
   fixture.rich();
   const subscribe = (handlers: Set<() => void>) => (handler: () => void) => {
     handlers.add(handler);
@@ -35,7 +35,8 @@ vi.mock("@huhu/editor/rich", () => {
     dismissOpenCommentThread: fixture.dismiss,
     dropProvider: fixture.drop,
   };
-});
+}
+vi.mock("@huhu/editor/rich", () => richModule());
 vi.mock("../src/ui/NoteDocument.js", () => ({
   preloadEditorSurface: fixture.preload,
   NoteDocument: ({ onAddComment, detail }: { onAddComment(): void; detail: ReactNode }) => (
@@ -112,7 +113,7 @@ const settle = () => act(async () => vi.dynamicImportSettled());
 afterEach(() => {
   cleanup();
   releaseDocumentProviders(scope);
-  localStorage.clear();
+  localStorage.removeItem("huhu.notes.tabs.v1:" + fixture.engine.vaultId);
 });
 
 test("空白、附件、技能和受限文件不唤醒富编辑器；正文与重开只订阅一次并按原标签释放", async () => {
@@ -135,11 +136,42 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
     expect(fixture.preload, path).not.toHaveBeenCalled();
   }
   const path = "正文.MD";
+  const cold = Promise.withResolvers<void>();
+  const entered = vi.fn();
+  vi.doMock("@huhu/editor/rich", async () => {
+    entered();
+    await cold.promise;
+    return richModule();
+  });
   await act(async () => {
     fixture.navigation!.openNote(path);
     expect(fixture.preload).toHaveBeenCalled();
   });
-  await settle();
+  await vi.waitFor(() => expect(entered).toHaveBeenCalledOnce());
+  await act(async () => first.getByText("添加批注").click());
+  await act(async () => {
+    cold.reject(new Error("synthetic editor failure"));
+    await vi.dynamicImportSettled();
+  });
+  expect(fixture.posted.size).toBe(0);
+  expect(fixture.opened.size).toBe(0);
+  expect(fixture.dismiss).not.toHaveBeenCalled();
+  expect(fixture.start).not.toHaveBeenCalled();
+  const second = Promise.withResolvers<void>();
+  vi.doMock("@huhu/editor/rich", async () => {
+    await second.promise;
+    return richModule();
+  });
+  await act(async () => first.getByRole("button", { name: "重试加载批注" }).click());
+  await act(async () => first.getByText("添加批注").click());
+  first.rerender(<NotesModule section="" active={false} onSection={() => undefined} />);
+  first.rerender(<NotesModule section="" active onSection={() => undefined} />);
+  await act(async () => {
+    second.resolve();
+    await vi.dynamicImportSettled();
+  });
+  expect(first.queryByText("重试加载批注")).toBeNull();
+  expect(fixture.start).not.toHaveBeenCalled();
   expect(fixture.posted.size).toBe(1);
   expect(fixture.opened.size).toBe(1);
   expect(fixture.dismiss).toHaveBeenCalledOnce();
@@ -156,7 +188,7 @@ test("空白、附件、技能和受限文件不唤醒富编辑器；正文与�
     });
     expect(first.getByText("comments")).toBeTruthy();
   }
-  bindDocumentProviderScope(scope, vi.fn());
+  bindDocumentProviderScope(scope, vi.fn(), fixture.drop);
   first.unmount();
   expect(fixture.posted.size).toBe(0);
   expect(fixture.opened.size).toBe(0);

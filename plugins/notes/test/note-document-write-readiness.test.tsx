@@ -4,10 +4,38 @@ import { browserDraftEntries, switchBrowserDraftScope } from "@huhu/workbench";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { NoteDocument, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
+import { NoteDocument, preloadEditorSurface, type NoteDocumentProps } from "../src/ui/NoteDocument.js";
 import { TextFileView } from "../src/ui/viewers/TextFileView.js";
 import { documentSessions, DocumentSessionConnection } from "../src/ui/documents/useDocumentSession.js";
 import type { NoteEditorSurfaceProps } from "../src/ui/documents/NoteEditorSurface.js";
+
+const fault = vi.hoisted(() => ({
+  pending: undefined as Promise<void> | undefined,
+  attempts: vi.fn(),
+  requests: vi.fn(),
+}));
+vi.mock("../src/ui/notes-feature-intent.js", async (original) => {
+  const api = await original<typeof import("../src/ui/notes-feature-intent.js")>();
+  return {
+    ...api,
+    notesFeature<M extends object>(load: () => Promise<M>) {
+      const feature = api.notesFeature(async () => {
+        if (fault.pending) {
+          fault.attempts();
+          await fault.pending;
+        }
+        return load();
+      });
+      return {
+        ...feature,
+        load: () => {
+          if (fault.pending) fault.requests();
+          return feature.load();
+        },
+      };
+    },
+  };
+});
 
 // Real document, session, timer and write queue. Only the editor surface and
 // the workbench observations are supplied by the test.
@@ -181,10 +209,36 @@ beforeEach(() => {
 });
 afterEach(async () => {
   vi.useRealTimers();
+  fault.pending = undefined;
   cleanup();
   await waitFor(() => expect(documentSessions.get(vaultId, props.path)).toBeUndefined());
   if (engine.endpoint.host.kind === "browser") switchBrowserDraftScope(null);
   vi.unstubAllGlobals();
+});
+
+test("预载和正文共用的首个编辑器请求失败，原页重试保留会话并可保存", async () => {
+  const cold = Promise.withResolvers<void>();
+  fault.pending = cold.promise;
+  preloadEditorSurface();
+  render(<NoteDocument {...props} />);
+  await waitFor(() => expect(fault.requests.mock.calls.length).toBeGreaterThanOrEqual(2));
+  const original = session();
+  expect(original.currentText()).toBe("原文");
+  expect(fault.attempts).toHaveBeenCalledOnce();
+  await act(async () => {
+    fault.pending = undefined;
+    cold.reject(new Error("synthetic import failure"));
+  });
+  const retryLoad = await screen.findByRole("button", { name: "重试加载编辑器" });
+  expect(screen.queryByRole("textbox", { name: "正文" })).toBeNull();
+  expect(writes()).toEqual([]);
+  fireEvent.click(retryLoad);
+  await screen.findByRole("textbox", { name: "正文" });
+  expect(session()).toBe(original);
+  expect(editor().value).toBe("原文");
+  fireEvent.change(editor(), { target: { value: "原文重试" } });
+  await save();
+  expect(writes()).toEqual([expect.objectContaining({ text: "原文重试" })]);
 });
 
 test("Web 当前路径重查断线时只读，原页重试获准后仍能保存同版草稿", async () => {
