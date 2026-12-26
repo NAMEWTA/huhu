@@ -27,6 +27,7 @@ export function enableFeatureSkin(doc: Document) {
 const rows = [22, style22] as const;
 const tree = [24, style24] as const;
 const toggle = [27, style27] as const;
+const rowsWithSwitches = [rows, toggle] as const;
 const resourcePane = [36, style36] as const;
 const systemTools = [38, style38] as const;
 const sorting = [76, style76] as const;
@@ -44,7 +45,8 @@ const slots = {
   ssh,
   sshModule: [resourcePane, ...ssh],
   tasks: [rows, toggle, [34, style34], suggestions, [81, style81], fields],
-  automations: [rows, toggle],
+  mail: rowsWithSwitches,
+  automations: rowsWithSwitches,
   homecli: [rows, tree, toggle, [33, style33]],
   notifications: [[61, style61]],
   plugins: [toggle, resourcePane, systemTools, sorting, fields, resources],

@@ -325,7 +325,7 @@ export function builtinUiModules(
       withFeatureSkin("ledger", import("@huhu/plugin-ledger/ui")).then(({ LedgerModule }) => LedgerModule),
     ),
     mail: deferredUi("邮件", () =>
-      withFeatureSkin("rows", import("@huhu/plugin-mail/ui")).then(({ MailModule }) => MailModule),
+      withFeatureSkin("mail", import("@huhu/plugin-mail/ui")).then(({ MailModule }) => MailModule),
     ),
     safe: deferredUi("保险箱", () =>
       withFeatureSkin("safe", import("@huhu/plugin-safe/ui")).then(({ SafeModule }) => SafeModule),

@@ -311,6 +311,10 @@ export abstract class SessionState {
   private build(): SessionSnapshot {
     return {
       loaded: this.loaded,
+      ...(this.loaded &&
+        !this.browserAccessCurrent && {
+          browserAccess: this.browserAccessPending ? "pending" : "failed",
+        }),
       text: this.text,
       state: this.state,
       baseVersion: this.version,

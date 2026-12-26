@@ -421,10 +421,10 @@ export class DocumentSession extends SessionWriter {
       (error: unknown) => {
         if (!current()) return;
         this.browserAccessPending = undefined;
-        this.clearDeniedBrowserDraft(error);
+        if (!this.clearDeniedBrowserDraft(error)) this.emit();
       },
     );
-    this.notifyReaders();
+    this.emit();
   }
 
   private clearDeniedBrowserDraft(error: unknown): boolean {

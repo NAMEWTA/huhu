@@ -203,7 +203,9 @@ test("Web 当前路径重查断线时只读，原页重试获准后仍能保存�
   call.mockImplementationOnce(() => read.promise);
   act(() => original.revalidateBrowserAccess());
   const paused = editor().readOnly;
-  await act(async () => { read.reject(new Error("offline")); });
+  await act(async () => {
+    read.reject(new Error("offline"));
+  });
   expect(paused).toBe(true);
   expect(editor().readOnly).toBe(true);
   await save();
