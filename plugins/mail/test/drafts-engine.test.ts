@@ -46,8 +46,7 @@ async function withFixture(
   const desktopUserData = path.join(root, "app-data");
   const engines: RunningEngine[] = [];
   let source: RunningEngine | undefined;
-  const createKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] =
-    [];
+  const createKeys: string[] = [];
   try {
     mkdirSync(vaultPath);
     mkdirSync(desktopUserData);
@@ -63,7 +62,7 @@ async function withFixture(
           assert(protection);
           const create = protection.create.bind(protection);
           vi.spyOn(protection, "create").mockImplementation(async (keyId, key) => {
-            createKeys.push({ keyId, protection });
+            createKeys.push(keyId);
             await create(keyId, key);
           });
         }
@@ -75,7 +74,9 @@ async function withFixture(
       if (source) {
         const owner = credentials(source);
         for (const entry of await owner.list()) await owner.delete(entry.entityId, entry.revision);
-        for (const { keyId, protection } of createKeys) {
+        const protection = source.moduleCredentialHost?.protection;
+        assert(protection);
+        for (const keyId of createKeys) {
           const key = await protection.read(keyId);
           const removed = key === null;
           key?.fill(0);

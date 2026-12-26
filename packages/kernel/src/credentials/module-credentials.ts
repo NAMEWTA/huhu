@@ -89,13 +89,19 @@ function loadDefinitions<T>(
   if (stats && !stats.isFile()) throw new CredentialError("corrupt");
   const file = files.read(path);
   if (file === null) return { entries: [], version: null };
+  const entries = parseDefinitions(file.bytes, definition);
+  onBytes?.(file.bytes);
+  return { entries, version: file.version };
+}
+
+export function parseDefinitions<T>(bytes: Buffer, definition: z.ZodType<T>): Definition<T>[] {
   const schema = z.strictObject({
     format: z.literal(1),
     entries: z.array(
       z.strictObject({ entityId: entityIdSchema, revision: generation, definition, configured: z.array(purpose) }),
     ),
   });
-  const { entries } = parse(schema, readJson(file.bytes), "corrupt");
+  const { entries } = parse(schema, readJson(bytes), "corrupt");
   assertUnique(
     entries.map((entry) => entry.entityId),
     "corrupt",
@@ -105,8 +111,7 @@ function loadDefinitions<T>(
     "corrupt",
   );
   for (const entry of entries) assertUnique(entry.configured, "corrupt");
-  onBytes?.(file.bytes);
-  return { entries, version: file.version };
+  return entries;
 }
 
 /**

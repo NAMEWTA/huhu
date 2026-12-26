@@ -24,7 +24,7 @@ import {
 export const generation = z.uuidv4().refine((id) => id === id.toLowerCase());
 export const purpose = z.string().min(1);
 const reference = z.strictObject({ purpose, target: z.string(), key: generation, version: generation });
-const snapshotSchema = z.strictObject({
+export const snapshotSchema = z.strictObject({
   format: z.literal(1),
   entityId: z.string().min(1),
   revision: generation,
@@ -41,6 +41,8 @@ const keyFingerprint = (key: Uint8Array): string => createHash("sha256").update(
 export function identityHash(...parts: string[]): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
+
+export const dataKeyId = (scope: string, key: string): string => "huhu/credentials/v1/" + scope + "/" + key;
 
 function existsAs(file: string, kind: "directory" | "file"): boolean {
   try {
@@ -72,7 +74,7 @@ export class VaultVersions {
     if (!vault.id || !pluginId) throw new CredentialError("invalid-input");
     // Full imports may assign a new Vault ID. The Vault directory isolates each copy,
     // and the random key and version IDs bind values to this plugin's own files.
-    this.#scope = identityHash("huhu/module-credentials/v1", pluginId);
+    this.#scope = identityHash(pluginId);
   }
 
   #location(create = false): string {
@@ -164,7 +166,7 @@ export class VaultVersions {
   }
 
   #keyId(key: string): string {
-    return `huhu/credentials/v1/${this.#scope}/${key}`;
+    return dataKeyId(this.#scope, key);
   }
 
   async #protect<T>(operation: () => Promise<T>): Promise<T> {

@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Vault } from "@huhu/vault";
@@ -21,7 +22,7 @@ import { type CredentialAction, type ModuleCredentials } from "../src/credential
 import { identityHash } from "../src/credentials/versions.js";
 import { definition, owner, TestProtection } from "./fixtures/credentials.js";
 
-const tmp = fileURLToPath(new URL("../../../temp/", import.meta.url));
+const tmp = tmpdir();
 const vaultRequire = createRequire(new URL("../../vault/package.json", import.meta.url));
 const tsx = vaultRequire.resolve("tsx/cli");
 const crashFixture = fileURLToPath(new URL("./fixtures/crash-credentials.ts", import.meta.url));
@@ -264,7 +265,7 @@ test.each([
     const copiedFile = path.join(copyRoot, ".huhu", "module-credentials", path.basename(portable[0]!));
     const before = readFileSync(copiedFile);
     const copyMaterials = materials(base, "copy");
-    const scope = identityHash("huhu/module-credentials/v1", "test.ssh");
+    const scope = identityHash("test.ssh");
     const canonical = path.join(copyMaterials, scope);
     const child = spawnSync(process.execPath, [tsx, crashFixture, base, phase, first.revision], {
       encoding: "utf8",

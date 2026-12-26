@@ -13,6 +13,7 @@ const HUHU_INCLUDE = [
   "tasks/folder-tree.json",
   "ssh/hosts/index.json",
   "ssh/credentials/key.json",
+  "ssh/credentials/unlock.json",
   "tasks/items/",
   "automations/task-runs/",
   "knowledge/wiki/",

@@ -92,8 +92,7 @@ async function fixture(
   const desktopUserData = path.join(root, "app-data");
   const password = `synthetic-${randomUUID()}`;
   const engines: RunningEngine[] = [];
-  const createdKeys: { keyId: string; protection: NonNullable<RunningEngine["moduleCredentialHost"]>["protection"] }[] =
-    [];
+  const createdKeys: string[] = [];
   let writer: RunningEngine | undefined;
   try {
     mkdirSync(vaultPath);
@@ -113,7 +112,7 @@ async function fixture(
             assert(protection);
             const create = protection.create.bind(protection);
             vi.spyOn(protection, "create").mockImplementation(async (keyId, key) => {
-              createdKeys.push({ keyId, protection });
+              createdKeys.push(keyId);
               await create(keyId, key);
             });
           }
@@ -128,7 +127,9 @@ async function fixture(
       if (writer) {
         const owner = credentials(writer);
         for (const entry of await owner.list()) await owner.delete(entry.entityId, entry.revision);
-        for (const { keyId, protection } of createdKeys) {
+        const protection = writer.moduleCredentialHost?.protection;
+        assert(protection);
+        for (const keyId of createdKeys) {
           const secret = await protection.read(keyId);
           const removed = secret === null;
           secret?.fill(0);

@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
+import { assertCredentialSnapshot, credentialTree } from "./sync-credentials.js";
 import type { CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
@@ -633,13 +634,11 @@ export class VaultSync {
     policy: KnowledgeSyncPolicy | undefined,
   ): Promise<{ head: string | null; committed: boolean }> {
     const oldHead = await this.head();
-    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked } = await this.content.planIncluded(
-      oldHead,
-      exclude,
-      policy,
-    );
+    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked, credentials } =
+      await this.content.planIncluded(oldHead, exclude, policy);
     if (blocked) throw errors.invalidInput(blocked);
-    if (!files.length && !safeChanged && !pruned.length) return { head: oldHead, committed: false };
+    if (!files.length && !safeChanged && !credentials.changed && !pruned.length)
+      return { head: oldHead, committed: false };
     if (await this.head("MERGE_HEAD")) throw errors.invalidInput("请先完成当前 Git 合并，再运行同步");
     const stagedBefore = new Set(
       (await this.git.run(["diff", "--cached", "--no-renames", "--name-only", "-z"])).stdout.split("\0"),
@@ -661,11 +660,14 @@ export class VaultSync {
           input: `${pruned.join("\0")}\0`,
         });
       if (safeChanged) await this.safeGit.stage(previousSafe, selectedSafe, env);
+      if (credentials.changed) await this.safeGit.stage(credentials.previous, credentials.snapshot, env);
       const tree = (await this.git.run(["write-tree"], { env })).stdout.trim();
       if (oldHead && tree === (await this.git.run(["rev-parse", `${oldHead}^{tree}`])).stdout.trim())
         return { head: oldHead, committed: false };
       const candidate = await gitTree(this.git, tree);
       this.content.verifyAllowed(candidate);
+      if (!credentials.rule && !(await this.safeGit.matches(credentialTree(candidate), credentials.snapshot)))
+        throw errors.invalidInput("Git 候选中的模块凭据与当前快照不一致");
       await this.content.verifyKnowledgeTree(candidate, policy, exclude);
       if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe)))
         throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
@@ -674,10 +676,13 @@ export class VaultSync {
       const commit = (await this.git.run(["commit-tree", tree, ...parent, "-m", message], { env })).stdout.trim();
       // 带旧值校验：同步期间用户自己做了提交时不会被覆盖
       policy?.assertCurrent();
+      if (!credentials.rule) assertCredentialSnapshot(this.root, credentials.snapshot);
       await this.git.run(["update-ref", "-m", "huhu sync", "HEAD", commit, oldHead ?? "0".repeat(commit.length)]);
       // 用户自己的 index 与新的 HEAD 对齐：只重置用户没有手动暂存过的路径，用户暂存的内容保留
       const safePaths = safeChanged ? [...previousSafe.keys(), ...selectedSafe.keys()] : [];
-      const toReset = [...new Set([...files, ...safePaths, ...pruned])].filter((f) => !stagedBefore.has(f));
+      const toReset = [
+        ...new Set([...files, ...safePaths, ...pruned, ...(credentials.changed ? credentials.files : [])]),
+      ].filter((f) => !stagedBefore.has(f));
       if (toReset.length) await this.git.run(["reset", "--quiet", commit, "--", ...toReset]).catch(() => undefined);
       return { head: commit, committed: true };
     } finally {

@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { LocalProtectionError, type CredentialOwner, type LocalCredentialProtection } from "@huhu/kernel";
+import {
+  credentialKeyPath,
+  LocalProtectionError,
+  type CredentialOwner,
+  type LocalCredentialProtection,
+} from "@huhu/kernel";
 import type { Vault } from "@huhu/vault";
 
 /** Keys travel with a full Vault copy. Only the writer may access them. */
@@ -16,8 +21,7 @@ class VaultCredentialProtection implements LocalCredentialProtection {
     const current = lstatSync(directory, { throwIfNoEntry: false });
     if (!parent.isDirectory() || (current && !current.isDirectory())) throw new LocalProtectionError("unavailable");
     if (!current && create) mkdirSync(directory, { mode: 0o700 });
-    const name = createHash("sha256").update(keyId).digest("hex") + ".key";
-    const file = this.vault.files.abs(folder + "/" + name);
+    const file = this.vault.files.abs(credentialKeyPath(keyId));
     const stat = lstatSync(file, { throwIfNoEntry: false });
     if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.size !== 32)) throw new LocalProtectionError("unavailable");
     return { file, exists: !!stat };
