@@ -154,6 +154,7 @@ export function OkBlob({
   const eyeOffsetRef = useRef({ x: 0, y: 0 });
   const [clickLevel, setClickLevel] = useState<ClickLevel>(0);
   const [clickSeq, setClickSeq] = useState(0);
+  const [bounce, setBounce] = useState(false);
   const [burstSeq, setBurstSeq] = useState(0);
   const [particles, setParticles] = useState<FireworkParticle[]>([]);
   const burstStartedAtRef = useRef(0);
@@ -180,11 +181,12 @@ export function OkBlob({
     const level = nextClickLevel(clickLevel, now - lastClickTimeRef.current);
     lastClickTimeRef.current = now;
     if (level === 3) onRage?.();
-    express(level, level === 3 && clickLevel === 3 && now - burstStartedAtRef.current < IDLE_RESET_MS);
+    express(level, level === 3 && particles.length > 0 && now - burstStartedAtRef.current < IDLE_RESET_MS);
   }
 
   function express(level: ActiveClickLevel, sustaining = false) {
     setClickLevel(level);
+    setBounce(moving);
     setClickSeq((prev) => prev + 1);
     if (!sustaining) {
       setParticles(moving ? generateFireworkParticles(level) : []);
@@ -204,7 +206,10 @@ export function OkBlob({
 
   useEffect(() => {
     if (active && !isSleeping) {
-      if (!moving) setParticles([]);
+      if (!moving) {
+        setBounce(false);
+        setParticles([]);
+      }
       return;
     }
     clearTimeout(decayTimerRef.current);
@@ -340,7 +345,7 @@ export function OkBlob({
         onMouseDown={(e) => e.preventDefault()}
       >
         <g key={`body-${clickSeq}`} className="ok-blob-group">
-          {moving && isClicked && (
+          {moving && isClicked && bounce && (
             <animateTransform attributeName="transform" type="scale" {...BOUNCE[activeLevel]} />
           )}
           <path d={MASCOT_OUTLINE_PATH} className="ok-blob-body">

@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "61665f3f71922820f27669c3e0008251413d3a4d82f279c7c38a0bc9ca17dfb1",
+      "sha256": "b020df45a71b0b161250940c616611bac243e9255623f778572d326cfe651d7e",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -732,9 +732,9 @@
       "target": "app/src/components/OkBlob.tsx",
       "upstream": "packages/app/src/components/OkBlob.tsx",
       "blob": "e394bb9c2681d186ebc61616b82b782a9cdc3833",
-      "sha256": "6eac2f116df3eb6b8bda5196d71015a9f4ae22bb31ae03035199c7641346787b",
+      "sha256": "0c0c7f7fb2bdb87774b7eec2d1ab4f2131656fee2912d7a341c0764ad07b3d70",
       "method": "patch",
-      "description": "PATCHES.md:858 - `app/src/components/OkBlob.tsx`：连接配置按需加载。通过共享动效策略控制眨眼、睡眠、点击及庆祝，装饰序列只播放一轮，降动效时移除动画，保留点击反馈。"
+      "description": "PATCHES.md:858 - `app/src/components/OkBlob.tsx`：连接配置按需加载。通过共享动效策略控制眨眼、睡眠、点击及庆祝，装饰序列只播放一轮，降动效时移除动画并保留点击反馈。恢复动效不重播先前点击。"
     },
     {
       "target": "app/src/components/OkFileTree.tsx",
@@ -2300,7 +2300,7 @@
       "target": "app/src/components/use-file-tree-listing.ts",
       "upstream": "packages/app/src/components/use-file-tree-listing.ts",
       "blob": "7a895f427619de3999e68acb5cc4aa219f0f583d",
-      "sha256": "60baf60f3b44f45a9cdab69a5fa5f82f28e7b7de815e33ff7229621d8a156143",
+      "sha256": "084c540b048b9d196e7f6c8a18cd68380ddd347eabbaa4f03cd52e7e97afb242",
       "method": "patch",
       "description": "PATCHES.md:645 - `app/src/components/FileTree.tsx`、`app/src/components/file-tree-listing-transport.ts`、`app/src/components/use-file-tree-listing.ts`、`app/src/components/NewItemDialog.tsx`、`app/src/hooks/use-folder-config.ts`、`app/src/lib/folder-config-api.ts`、`app/src/lib/create-page-request.ts`、`app/src/lib/use-workspace.ts`：树列举、写操作和对话框使用各自根传入的请求。"
     },

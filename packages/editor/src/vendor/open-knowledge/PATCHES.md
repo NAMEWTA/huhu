@@ -693,7 +693,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## 工作台操作与属性编辑
 
-- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起和定位请求。B08 移除 HUHU 文件视图的全部展开命令与后续列举自动展开状态；保留共用树原有 imperative API、按需读取、并发限制与收起后取消过期队列。
+- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起和定位请求。按宿主提供的变动目录通知重读受影响的根或已展开子树，取消过期分页，保留恢复窗口时的全量校准与四路队列上限。B08 移除 HUHU 文件视图的全部展开命令与后续列举自动展开状态；保留共用树原有 imperative API、按需读取、并发限制与收起后取消过期队列。
 - `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。
 - `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径；B09 HUHU 宿主复制以本次菜单逻辑选区的默认树序快照为准，复验可见/受限状态，不折叠父子。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
@@ -855,7 +855,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 ## 工作台 A14：已按真实交互加载的编辑器样式所有权
 - `app/src/globals.css`：完整迁出两个独立样式段；保留协作光标、agent flash、working avatar、文档与源模式规则及原 Tailwind 扫描边界。
 - `app/src/components/ok-blob.css`：保留品牌图形布局，移除自定义关键帧。
-- `app/src/components/OkBlob.tsx`：连接配置按需加载。通过共享动效策略控制眨眼、睡眠、点击及庆祝，装饰序列只播放一轮，降动效时移除动画，保留点击反馈。
+- `app/src/components/OkBlob.tsx`：连接配置按需加载。通过共享动效策略控制眨眼、睡眠、点击及庆祝，装饰序列只播放一轮，降动效时移除动画并保留点击反馈。恢复动效不重播先前点击。
 - `app/src/editor/components/code-input-overlays.css`：属性输入框复用焦点令牌，保留源码对话框、编辑器、源模式与正文各自的样式边界。
 - `app/src/editor/components/CodeMirrorPropInput.tsx`：按需导入样式，用共享高亮响应焦点，保持原属性与输入逻辑。
 - `app/src/editor/components/CodePreviewEditModal.tsx`：实际编辑源码模态已按意图动态加载，样式随同一模块到达，取消/提交/失败恢复不变。

@@ -88,7 +88,13 @@ test("reduced motion stops an active celebration and tracking, with static expre
   expect(svg.querySelector(".ok-blob-happy-eye:not(.ok-blob-eye-hidden)")).toBeTruthy();
   expect(svg.querySelector("circle, animate, [type=scale]")).toBeNull();
   rerender(view("full"));
-  expect(svg.querySelector("circle")).toBeNull();
+  expect(svg.querySelector("circle, .ok-blob-group > [type=scale]")).toBeNull();
+  fireEvent.click(svg);
+  expect(svg.querySelector(".ok-blob-group > [type=scale]")).toBeTruthy();
+  expect(svg.querySelectorAll("circle")).toHaveLength(16);
+  rerender(view("reduced"));
+  rerender(view("full"));
+  expect(svg.querySelector(".ok-blob-group > [type=scale]")).toBeNull();
 });
 
 test("sleeping keeps closed eyes and static letters under reduced motion", () => {
