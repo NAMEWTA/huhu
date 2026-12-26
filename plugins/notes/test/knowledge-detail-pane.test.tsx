@@ -14,7 +14,8 @@ import { KnowledgeCore, KnowledgeSearch } from "../src/ui/KnowledgeSearch.js";
 import { KnowledgeWiki } from "../src/ui/KnowledgeWiki.js";
 import { KnowledgeAgent } from "../src/ui/KnowledgeAgent.js";
 import { SourceMemories } from "../src/ui/SourceMemories.js";
-import { KnowledgeMemoryPanel, RememberMemory } from "../src/ui/KnowledgeMemory.js";
+import { KnowledgeMemoryPanel } from "../src/ui/KnowledgeMemory.js";
+import { RememberMemory } from "../src/ui/RememberMemory.js";
 import { usePendingMemories } from "../src/ui/pending-memories.js";
 import { KnowledgeSkillsPanel } from "../src/ui/KnowledgeSkills.js";
 
