@@ -56,6 +56,7 @@ let readOnly: boolean;
 let narrow: boolean;
 let preferences: "missing" | "ready" | "unrecognized";
 let readList: () => Promise<unknown>;
+let listDenied: boolean;
 let reply: (capability: string, input: Record<string, unknown>) => unknown | Promise<unknown>;
 
 beforeEach(() => {
@@ -67,6 +68,7 @@ beforeEach(() => {
   narrow = false;
   preferences = "missing";
   readList = async () => rows;
+  listDenied = false;
   reply = () => failed("NOT_FOUND");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", (query: string) =>
@@ -91,7 +93,9 @@ beforeEach(() => {
     requests.push({ capability, input });
     const result =
       capability === "plugins.list"
-        ? ok(await readList())
+        ? listDenied
+          ? failed("PERMISSION_DENIED")
+          : ok(await readList())
         : capability === "vault.info"
           ? ok({ readOnly })
           : capability === "plugins.preferences.status"
@@ -781,4 +785,45 @@ test("外部未声明权限不造出代码项，仍独立展示无和八项状�
   expect(gridEntries()).toContainEqual(["本机信任", "已核对当前包"]);
   expect(requiredPermissions()).toEqual({ codes: [], text: "无" });
   expect(writes()).toHaveLength(0);
+});
+
+test.each(["恢复", "撤权"])("选择保存后列表断流不会回退开关或重复写入，重读%s后丢弃旧回执", async (outcome) => {
+  rows = [plugin("任务")];
+  reply = () => {
+    readList = async () => {
+      throw new TypeError("连接中断");
+    };
+    return ok({
+      ...plugin("任务", {
+        selectionSource: "user",
+        desiredEnabled: true,
+        runtimeState: "failed",
+        reasonCode: "activation-failed",
+        error: "启动未完成",
+      }),
+      alsoEnabled: [],
+      alsoDisabled: [],
+    });
+  };
+  await mount();
+  await click(selection());
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(button("启用任务").getAttribute("aria-checked")).toBe("true");
+  expect(selection().disabled).toBe(true);
+  expect(byId("plugin-runtime-reason").textContent).toContain("启动未完成");
+  expect(byId<HTMLButtonElement>("plugin-retry").disabled).toBe(true);
+  await click(byId("plugin-retry"));
+  expect(writes()).toHaveLength(1);
+  listDenied = outcome === "撤权";
+  readList = async () => rows;
+  await click(button("重试读取"));
+  expect(target.textContent).not.toContain("启动未完成");
+  expect(target.textContent).not.toContain("选择已保存");
+  expect(byId("plugin-retry")).toBeNull();
+  if (listDenied) expect(byId("plugin-detail")).toBeNull();
+  else {
+    expect(selection().getAttribute("aria-checked")).toBe("false");
+    expect(selection().disabled).toBe(false);
+  }
+  expect(writes()).toHaveLength(1);
 });
