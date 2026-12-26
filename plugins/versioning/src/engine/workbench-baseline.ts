@@ -16,8 +16,6 @@ export const workbenchBaselineChanged = () => errors.versionConflict("无法核�
 const changed = workbenchBaselineChanged;
 
 function singleLine(output: string): string {
-  // One argument per Git command permits a newline within an actual directory
-  // name, without treating a partial/ambiguous path as the intended checkout.
   if (!output.endsWith("\n")) throw changed();
   return output.slice(0, process.platform === "win32" && output.endsWith("\r\n") ? -2 : -1);
 }
@@ -34,23 +32,41 @@ function physicalDirectory(absolute: string) {
   return { physical, instance };
 }
 
+async function repositoryPaths(git: GitRunner, signal?: AbortSignal) {
+  const fields = [["--show-toplevel"], ["--absolute-git-dir"], ["--git-common-dir"], ["--git-path", "index"]];
+  const read = async (args: string[]) =>
+    (await git.run(["rev-parse", "--path-format=absolute", ...args], gitSignal(signal))).stdout;
+  const output = await read(fields.flat());
+  let paths = singleLine(output).split(process.platform === "win32" ? /\r?\n/u : "\n");
+  // rev-parse does not escape embedded newlines. Recover the exact field
+  // boundaries separately and require agreement with the combined snapshot.
+  if (paths.length > fields.length) {
+    const individual: string[] = [];
+    for (const args of fields) individual.push(await read(args));
+    if (individual.join("") !== output) throw changed();
+    paths = individual.map(singleLine);
+  }
+  const [top, gitdir, common, index] = paths;
+  if (!top || !gitdir || !common || !index) throw changed();
+  return { top, gitdir, common, index };
+}
+
 export async function workbenchIndexLayout(root: string, git: GitRunner, signal?: AbortSignal) {
-  const location = async (...args: string[]) =>
-    singleLine((await git.run(["rev-parse", "--path-format=absolute", ...args], gitSignal(signal))).stdout);
   const worktree = physicalDirectory(root);
-  const top = physicalDirectory(await location("--show-toplevel"));
+  const paths = await repositoryPaths(git, signal);
+  const top = physicalDirectory(paths.top);
   if (
     path.relative(worktree.physical, top.physical) !== "" ||
     JSON.stringify(worktree.instance) !== JSON.stringify(top.instance)
   )
     throw changed();
-  const gitdir = physicalDirectory(await location("--absolute-git-dir"));
-  const common = physicalDirectory(await location("--git-common-dir"));
+  const gitdir = physicalDirectory(paths.gitdir);
+  const common = physicalDirectory(paths.common);
   // The index digest alone cannot bind a split-index's separate shared file.
   // Until its actual bytes and dependency are proved, no approval token.
   const shared = (await git.run(["rev-parse", "--shared-index-path"], gitSignal(signal))).stdout;
   if (shared !== "" && shared !== "\n" && !(process.platform === "win32" && shared === "\r\n")) throw changed();
-  const index = await location("--git-path", "index");
+  const index = paths.index;
   if (!path.isAbsolute(index)) throw changed();
   const parent = physicalDirectory(path.dirname(index));
   const indexPath = path.join(parent.physical, path.basename(index));

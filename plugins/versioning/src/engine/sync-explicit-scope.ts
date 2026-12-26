@@ -307,9 +307,16 @@ export class ExplicitScopeSync<Auth> {
     });
   }
 
-  private async scopeReceiveContext(active: AbortSignal, check: () => void): Promise<ScopeReceiveContext> {
+  private async scopeReceiveContext(
+    active: AbortSignal,
+    check: () => void,
+    request?: { owner: string; id: string },
+  ): Promise<ScopeReceiveContext> {
     check();
     active.throwIfAborted();
+    // Reject an obsolete or foreign preview before resolving the bound
+    // destination or opening credentials. Recheck after those async reads.
+    if (request) this.scopeReceiveSession.assertPreview(request.owner, request.id);
     const stored = this.d.readConfig();
     const revision = this.d.configRevision(stored);
     const { config } = stored;
@@ -361,7 +368,7 @@ export class ExplicitScopeSync<Auth> {
     return this.d.exclusive(async () => {
       const active = this.d.signal(signal);
       this.d.restoreJournal?.assertCanPrepare();
-      const context = await this.scopeReceiveContext(active, check);
+      const context = await this.scopeReceiveContext(active, check, { owner, id });
       return this.scopeReceiveSession.book(context, owner, id, bookId, this.d.sources, active);
     });
   }
