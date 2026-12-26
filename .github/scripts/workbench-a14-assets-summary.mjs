@@ -20,15 +20,15 @@ const candidate = process.env.GITHUB_SHA;
 const qaRoot = fs.realpathSync.native(process.env.GITHUB_WORKSPACE);
 const runRoot = path.join(
   fs.realpathSync.native(process.env.RUNNER_TEMP),
-  "h11-" + process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT,
+  "h12-" + process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT,
 );
 assert.match(candidate ?? "", /^[a-f0-9]{40}$/);
-assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-quality-r11-20261225");
+assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-quality-r12-20261225");
 assert.equal(git("-C", qaRoot, "rev-parse", "HEAD"), candidate);
 assert.equal(git("-C", qaRoot, "show", "-s", "--format=%P", "HEAD"), product);
 assert.equal(fs.realpathSync.native(process.cwd()), path.join(runRoot, "product"));
 assert.equal(git("rev-parse", "HEAD"), product);
-assert.equal(git("show", "-s", "--format=%T", "HEAD"), "58e03905c8cff0355e46e609039bf4652b230f07");
+assert.equal(git("show", "-s", "--format=%T", "HEAD"), "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff");
 assert.equal(process.env.HUHU_QA_PUBLIC_DIR, path.join(runRoot, "public"));
 const output = process.env.HUHU_QA_PUBLIC_DIR;
 assert(output && path.isAbsolute(output), "missing absolute owned evidence directory");

@@ -326,7 +326,7 @@ function resourcePaths() {
   // Keep both distinct physical workspaces and every real build/cache path in the guard.
   const qa = e.GITHUB_WORKSPACE;
   const workspace =
-    e.GITHUB_REF === "refs/heads/qa/workbench-delivery-a14-quality-r11-20261225" && e.HUHU_QA_REPORT_DIR
+    e.GITHUB_REF === "refs/heads/qa/workbench-delivery-a14-quality-r12-20261225" && e.HUHU_QA_REPORT_DIR
       ? path.join(e.HUHU_QA_REPORT_DIR, "product")
       : qa;
   const actual = [

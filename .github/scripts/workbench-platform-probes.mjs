@@ -13,7 +13,7 @@ import { platformResources, reason as resourceReason, samplePlatformResources } 
 const e = process.env;
 const a04Ref = "refs/heads/qa/workbench-delivery-a04-native-v2";
 const a04Native = e.GITHUB_REF === a04Ref;
-const a14Ref = "refs/heads/qa/workbench-delivery-a14-quality-r11-20261225";
+const a14Ref = "refs/heads/qa/workbench-delivery-a14-quality-r12-20261225";
 const a14Assets = e.GITHUB_REF === a14Ref;
 // Replace only this sentinel with the exact validated product source SHA before
 // making the one workflow-only candidate commit. A sentinel cannot pass admission.
@@ -921,7 +921,7 @@ function fixtureRuntimeBudget(scratch) {
 }
 function prepareReportDirectory(mode) {
   const root = fs.realpathSync.native(e.RUNNER_TEMP);
-  const prefix = a14Assets ? "h11" : a04Native ? "huhu-a04-native" : "huhu-platform-probes";
+  const prefix = a14Assets ? "h12" : a04Native ? "huhu-a04-native" : "huhu-platform-probes";
   const own = path.join(root, `${prefix}-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   const publicPath = path.join(own, "public");
   const scratch = path.join(own,"s");

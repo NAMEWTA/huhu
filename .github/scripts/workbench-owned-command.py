@@ -41,21 +41,21 @@ def survivor_census(found, read_metadata):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a14-quality-r11-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a14-quality-r12-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     run = os.environ["GITHUB_RUN_ID"]
     attempt = os.environ["GITHUB_RUN_ATTEMPT"]
     if not run.isdecimal() or not attempt.isdecimal() or os.environ.get("GITHUB_REPOSITORY","").lower() != "namewta/huhu":
         raise SystemExit(125)
-    own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h11-" + run + "-" + attempt)
+    own_dir = Path(os.environ["RUNNER_TEMP"]).resolve(strict=True) / ("h12-" + run + "-" + attempt)
     product = own_dir / "product"
     qa = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
     pin = "99e078429463d2194489bc86eb233532a8a6820b"
     def git(where, *args):
         return subprocess.check_output(["git", "-C", str(where), *args], text=True, timeout=15).strip()
     if (Path.cwd().resolve(strict=True) != product or product.resolve(strict=True) != product or
-            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "58e03905c8cff0355e46e609039bf4652b230f07" or
+            git(product, "rev-parse", "HEAD") != pin or git(product, "show", "-s", "--format=%T", "HEAD") != "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff" or
             git(qa, "rev-parse", "HEAD") != os.environ["GITHUB_SHA"] or git(qa, "show", "-s", "--format=%P", "HEAD") != pin or
             git(product, "rev-parse", "--path-format=absolute", "--git-common-dir") != str(qa / ".git")):
         raise SystemExit(125)
