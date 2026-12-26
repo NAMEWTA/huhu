@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { deviceVaultInstance } from "./device-vault-instance.js";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   credentialKeyPath,
@@ -63,12 +63,9 @@ export function createModuleCredentialHost(
       return undefined;
     const current = lstatSync(localRoot, { throwIfNoEntry: false });
     if (current ? !current.isDirectory() : vault.readOnly) return undefined;
-    const stat = statSync(root, { bigint: true });
-    if (stat.ino === 0n || stat.birthtimeNs <= 0n) return undefined;
+    const localVaultInstanceId = deviceVaultInstance(root, vault.id);
+    if (!localVaultInstanceId) return undefined;
     if (!current) mkdirSync(localRoot, { mode: 0o700, recursive: true });
-    // A copy of the portable ID in a new directory gets a distinct local binding.
-    const identity = [vault.id, stat.dev.toString(), stat.ino.toString(), stat.birthtimeNs.toString()];
-    const localVaultInstanceId = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
     return { localRoot, localVaultInstanceId, protection };
   } catch {
     return undefined;

@@ -1573,7 +1573,11 @@ test("远程连接：使用模块密码完成指纹确认、Exec、交互终端�
     await expect(page.getByTestId("hostkey-dialog")).toContainText("SHA256:");
     await page.getByRole("button", { name: "信任并连接" }).click();
     await expect(ssh.getByRole("button", { name: "断开连接", exact: true })).toBeVisible({ timeout: 10_000 });
-    expect(readFileSync(path.join(vault, ".huhu/ssh/known_hosts"), "utf8")).toContain("ssh-ed25519");
+    expect(existsSync(path.join(vault, ".huhu/ssh/known_hosts"))).toBe(false);
+    const { desktopCall } = await import("./ssh/workbench.js");
+    expect(await desktopCall(page, "ssh.knownHosts.list", {})).toMatchObject([
+      { fingerprint: srv.fingerprint, port: srv.port },
+    ]);
 
     await ssh.getByRole("button", { name: "会话操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "执行远程命令…", exact: true }).click();
