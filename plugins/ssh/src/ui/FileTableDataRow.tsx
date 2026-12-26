@@ -105,6 +105,7 @@ export const FileTableDataRow = memo(function FileTableDataRow({
             aria-current={current ? "location" : undefined}
             onClick={() => onOpen(entry)}
             title={entry.name}
+            data-file-ascii={rowIndex !== undefined && /^[\x20-\x7e]+$/.test(entry.name) ? "" : undefined}
             data-testid="files-open"
           >
             <FileIcon name={entry.name} dir={entry.type === "dir"} />

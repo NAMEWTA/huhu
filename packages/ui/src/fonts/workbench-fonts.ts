@@ -2,6 +2,8 @@ import { notoFaces, type PackedFontFace } from "./noto-manifest.js";
 import { canonicalFontRanges, decodeFontRanges } from "./unicode-ranges.js";
 
 const family = "Noto Sans SC Variable";
+const faceCount = 101;
+const variableMarker = "data-ui-noto-variable";
 const descriptors = { style: "normal", weight: "100 900", display: "swap" } as const;
 type FontRegistry = Pick<FontFaceSet, "add" | "delete">;
 
@@ -35,6 +37,14 @@ export function registerNotoFaces(
       fonts.add(face);
       registered.push(face);
     }
+    // Registration allows axis matching. A failed subset must restore ordinary
+    // weight matching for static fallbacks. Reading loaded never starts a fetch.
+    if (registered.length === faceCount && typeof document !== "undefined" && fonts === document.fonts) {
+      const root = document.documentElement;
+      const disable = () => root.removeAttribute(variableMarker);
+      for (const face of registered) void face.loaded.catch(disable);
+      root.setAttribute(variableMarker, "");
+    }
     return true;
   } catch {
     for (const face of registered) fonts.delete(face);
@@ -51,7 +61,7 @@ export function installWorkbenchUiFonts(): Promise<UiFontInstallation> {
     try {
       const fonts = document.fonts;
       if (
-        notoFaces.length === 101 &&
+        notoFaces.length === faceCount &&
         typeof FontFace === "function" &&
         fonts &&
         typeof fonts.add === "function" &&
