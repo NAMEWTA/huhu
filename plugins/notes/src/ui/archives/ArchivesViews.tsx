@@ -18,6 +18,7 @@ import { useCapability, useEngine } from "@huhu/workbench";
 import { ArrowUpRight, FileText, Folder, FolderInput, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { DocumentSession, SessionSnapshot } from "../documents/DocumentSession.js";
+import { useNoteWriteAccess } from "../documents/useDocumentSession.js";
 import { n, t } from "../i18n.js";
 import { EncodingConversion } from "../viewers/EncodingConversion.js";
 import { ArchiveShelf, type ArchiveDirectory } from "./ArchiveShelf.js";
@@ -57,6 +58,7 @@ export function ArchiveView({
   const engine = useEngine();
   const rawCall = useArchiveCall();
   const canWrite = useArchiveWrite();
+  const { notice, retry } = useNoteWriteAccess(session);
   const changeArchive = useArchiveChange();
   const relocate = (capability: "archives.update" | "archives.move", input: { name: string } | { type: string }) =>
     changeArchive(path, () => rawCall<ArchiveDto>(capability, { path, ...input }), onOpenFolder);
@@ -237,7 +239,9 @@ export function ArchiveView({
                   </>
                 ) : (
                   <>
-                    <Button onClick={() => void resolveBodyConflict("keepMine")}>{n.keepMine}</Button>
+                    <Button disabled={!!notice} onClick={() => void resolveBodyConflict("keepMine")}>
+                      {n.keepMine}
+                    </Button>
                     <Button
                       onClick={() =>
                         snapshot.hasUnsaved ? setConfirmReload(true) : void resolveBodyConflict("reload")
@@ -257,7 +261,12 @@ export function ArchiveView({
               tone="blue"
               action={
                 <>
-                  <Button variant="primary" data-testid="note-draft-restore" onClick={() => session.restoreDraft()}>
+                  <Button
+                    variant="primary"
+                    data-testid="note-draft-restore"
+                    disabled={!!notice}
+                    onClick={() => session.restoreDraft()}
+                  >
                     {n.restoreDraft}
                   </Button>
                   <Button onClick={() => session.discardDraft()}>{n.discardDraft}</Button>
@@ -274,11 +283,20 @@ export function ArchiveView({
           ) : null}
           <ArchiveRecordFields record={d} definitions={defs} editable={editable} onEdit={() => setDialog("values")} />
           <h3>{a.body}</h3>
+          {notice && (
+            <Banner tone="blue" action={retry && <Button onClick={retry}>重试</Button>}>
+              {notice}
+            </Banner>
+          )}
           {snapshot.loaded ? (
-            <ArchiveBodyEditor key={d.path} path={d.path} session={session} text={snapshot.text} />
+            <ArchiveBodyEditor key={d.path} path={d.path} session={session} text={snapshot.text} readOnly={!!notice} />
           ) : null}
           {!autosave ? (
-            <Button disabled={!snapshot.loaded} data-testid="archive-save" onClick={() => void session.flush()}>
+            <Button
+              disabled={!snapshot.loaded || !!notice || snapshot.writeUnconfirmed}
+              data-testid="archive-save"
+              onClick={() => void session.flush()}
+            >
               {t.save}
             </Button>
           ) : null}

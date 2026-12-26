@@ -77,6 +77,7 @@ export interface SessionSnapshot {
 export interface SessionOptions {
   id: { vaultId: string; path: string; epoch: number };
   engine: SessionEngine;
+  canSaveBody?: () => boolean;
   /** 读取当前“自动保存”设置；默认开启。 */
   autosave?: () => boolean;
   autosaveMs?: number;
@@ -89,6 +90,7 @@ export interface SessionOptions {
 
 export interface SessionConnection {
   engine: SessionEngine;
+  canSaveBody?: () => boolean;
   autosave?: () => boolean | undefined;
   onSaved?: () => void;
 }

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { MotionProvider } from "@huhu/ui";
-import { EngineProvider } from "@huhu/workbench";
+import { EngineProvider, queryKey, useQueryClient } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { act, useEffect, useRef, useState, type ReactNode } from "react";
+import { act, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ArchiveBrowser } from "../src/ui/archives/ArchiveBrowser.js";
 import { ArchiveView } from "../src/ui/archives/ArchivesViews.js";
@@ -115,6 +115,8 @@ beforeEach(() => {
   opened.mockClear();
   removed.mockClear();
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+    if (String(_url) === "http://archive-browser.test/api/v1/capabilities?view=names")
+      return Promise.resolve(Response.json([{ name: "notes.save" }]));
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
     return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
@@ -452,6 +454,9 @@ test("回收站不可用：只进入永久删除确认，行保持", async () =>
 
 // Exercise the real ArchiveView → BodyEditor → DocumentSession path with a controllable IME port.
 vi.mock("@huhu/editor/rich", () => ({
+  CompactMarkdownView({ value }: { value: string }) {
+    return <div data-testid="archive-body-read">{value}</div>;
+  },
   CompactMarkdownInput({
     value,
     onChange,
@@ -490,8 +495,19 @@ vi.mock("@huhu/editor/rich", () => ({
   },
 }));
 
-async function mountRecord(session: DocumentSession) {
+let recordQueries: ReturnType<typeof useQueryClient>;
+function LiveRecord(props: Omit<ComponentProps<typeof ArchiveView>, "snapshot">) {
+  const queries = useQueryClient();
+  useEffect(() => {
+    recordQueries = queries;
+  }, [queries]);
+  const snapshot = useSyncExternalStore(props.session.subscribe, props.session.getSnapshot);
+  return <ArchiveView {...props} snapshot={snapshot} />;
+}
+
+async function mountRecord(session: DocumentSession, autosave = true) {
   const id = session.id.vaultId;
+  handlers["vault.info"] ??= () => ok({ id, view: "metadata", readOnly: false });
   const original = contacts[0]!;
   const noop = () => undefined;
   await act(async () => {
@@ -509,12 +525,11 @@ async function mountRecord(session: DocumentSession) {
         }}
       >
         <ArchiveNavigationContext.Provider value={openArchiveTabs(id)}>
-          <ArchiveView
+          <LiveRecord
             path={original.path}
             directory={{ path: "", expanded: [], navigate: noop, open: noop, rename: noop, remove: noop }}
             session={session}
-            snapshot={session.getSnapshot()}
-            autosave
+            autosave={autosave}
             onOpenType={noop}
             onOpenFile={noop}
             onOpenFolder={noop}
@@ -526,6 +541,62 @@ async function mountRecord(session: DocumentSession) {
   });
   await waitFor(() => expect(container.querySelector("h2")?.textContent).toBe(original.name));
 }
+
+test("档案正文只读后保留活动编辑稿，恢复写权限后保存原字段和新正文", async () => {
+  const id = vault();
+  const original = contacts[0]!;
+  const path = original.path + "index.md";
+  const header = '---\n电话: "123"\n---\n\n';
+  const writes: unknown[] = [];
+  const session = new DocumentSession({
+    id: { vaultId: id, path, epoch: 1 },
+    pollMs: 0,
+    autosave: () => false,
+    engine: {
+      async call<T>(name: string, input: unknown): Promise<T> {
+        if (name === "notes.read") return { path, text: header + "原文", version: "v1" } as T;
+        if (name === "notes.draft.get") return null as T;
+        if (name === "notes.save") {
+          writes.push(input);
+          return { version: "v2" } as T;
+        }
+        throw new Error(name);
+      },
+    },
+  });
+  try {
+    await session.load();
+    handlers["archives.read"] = () => ok({ ...original, undefinedFields: [], files: [], outgoing: [], backlinks: [] });
+    await mountRecord(session, false);
+    const input = () => container.querySelector<HTMLTextAreaElement>('[data-testid="archive-body"] textarea');
+    const save = () => container.querySelector<HTMLButtonElement>('[data-testid="archive-save"]')!;
+    const setReadOnly = (readOnly: boolean) => {
+      recordQueries.setQueryData(queryKey(id, "vault.info", { view: "metadata" }), { id, view: "metadata", readOnly });
+    };
+    await waitFor(() => expect(input()?.value).toBe("原文"));
+    await act(async () => {
+      input()!.value = "活动编辑稿";
+      input()!.dispatchEvent(new Event("input", { bubbles: true }));
+      setReadOnly(true);
+    });
+    await waitFor(() => {
+      expect(input()).toBeNull();
+      expect(container.querySelector('[data-testid="archive-body-read"]')?.textContent).toBe("活动编辑稿");
+      expect(save().disabled).toBe(true);
+    });
+    await click(save());
+    expect(writes).toEqual([]);
+    await act(async () => setReadOnly(false));
+    await waitFor(() => expect(input()?.value).toBe("活动编辑稿"));
+    await click(save());
+    await waitFor(() =>
+      expect(writes).toEqual([expect.objectContaining({ path, text: header + "活动编辑稿", expectedVersion: "v1" })]),
+    );
+  } finally {
+    await act(async () => root.render(null));
+    await session.dispose();
+  }
+});
 
 test("档案正文组合中会话同步但不写盘，取消无写入，确认仅保存最终正文与原有字段", async () => {
   const id = vault();
@@ -748,7 +819,7 @@ test.each([
     ["archives.update", "archives.types.save", "notes.save", "notes.draft.save", "notes.draft.delete"].includes(name);
   try {
     await session.load();
-    handlers["vault.info"] = () => ok({ readOnly });
+    handlers["vault.info"] = () => ok({ id: session.id.vaultId, view: "metadata", readOnly });
     handlers["archives.types.list"] = () => ok([{ ...type, fields: [...type.fields, { name: "备注", type: "text" }] }]);
     handlers["archives.read"] = () =>
       ok({
@@ -768,6 +839,8 @@ test.each([
       expect(discoveryReads).toContainEqual({ method: "GET", names: capabilityNames });
       expect(engineCalls).toContainEqual({ name: "vault.info", write: false });
       expect(edit()?.disabled).toBe(readOnly);
+      expect(container.querySelector('[data-testid="archive-body-read"]')?.textContent).toBe("合成正文");
+      expect(container.querySelector('[data-testid="archive-body"] textarea')).toBeNull();
     });
     expect(Array.from(fields()!.querySelectorAll("dt"), (node) => node.textContent)).toEqual(["电话", "备注"]);
     expect(fields()!.querySelector('[aria-label="电话"]')?.textContent).toBe("000");

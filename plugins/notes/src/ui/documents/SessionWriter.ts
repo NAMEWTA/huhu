@@ -86,6 +86,7 @@ export abstract class SessionWriter extends SessionState {
       }
       return true;
     }
+    if (this.canSaveBody?.() === false) return false;
     if (this.savedText !== null && equivalentMarkdown?.(this.savedText, body)) {
       if (this.revision === rev) {
         this.text = this.savedText;
@@ -106,7 +107,7 @@ export abstract class SessionWriter extends SessionState {
       this.beginFileWrite(write);
       if (!this.isBaselineCurrent(baselineGeneration)) return false;
       // beginFileWrite notifies subscribers synchronously; they may deliver a later edit.
-      if (permitted && !permitted()) {
+      if ((permitted && !permitted()) || this.canSaveBody?.() === false) {
         if (this.state === "saving") this.state = this.hasUnsavedText() ? "dirty" : "saved";
         return false;
       }
