@@ -102,6 +102,7 @@ export function folderFileCounts(
 
 export interface FilesDepsOptions {
   engine: EngineLike;
+  initialDocuments?(): Promise<readonly { path: string }[] | undefined>;
   isDisplayHidden: DisplayHidden;
   getShowHidden(): boolean;
   /** A08：移动 / 重命名 / 复制 / 删除之前，把打开着的相关文档落盘；返回 false 表示失败（不继续、不丢草稿）。 */
@@ -145,6 +146,7 @@ const toFs = (e: VaultListEntry): HostFsEntry => ({
 });
 
 export function createFilesDeps(o: FilesDepsOptions) {
+  let initialDocuments = o.initialDocuments;
   const checkAccess = () => {
     if (o.isCurrent && !o.isCurrent()) throw new Error("目录读取已失效，请重新打开。");
   };
@@ -283,7 +285,14 @@ export function createFilesDeps(o: FilesDepsOptions) {
     list: (dir: string, signal?: AbortSignal) => readDirectory(dir, true, signal),
     inspectDirectory: (dir: string) => readDirectory(dir, false),
     async listDocumentPaths(): Promise<HostFsEntry[]> {
-      const notes = await guardedEngine.call<{ path: string }[]>("notes.list", { filter: "all" });
+      checkAccess();
+      // Only seed the first page catalog from its enclosing pane. Explicit
+      // refreshes must see changes even before the next directory event.
+      const seed = initialDocuments;
+      initialDocuments = undefined;
+      const current = seed && (await seed());
+      checkAccess();
+      const notes = current ?? (await guardedEngine.call<{ path: string }[]>("notes.list", { filter: "all" }));
       return notes
         .filter(
           (n) =>

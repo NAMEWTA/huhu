@@ -295,6 +295,7 @@ export class IndexProjection {
     if (rootUnavailable()) return [];
     const m = new Map<string, number>();
     for (const n of this.notes.values()) {
+      if (!n.tags.length) continue;
       if (allow && !allow(n.path)) continue;
       for (const t of new Set(n.tags)) m.set(t, (m.get(t) ?? 0) + 1);
     }
