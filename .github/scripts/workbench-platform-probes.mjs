@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
 
 const e = process.env;
-const a04Ref = "refs/heads/qa/workbench-delivery-a04-native-v2";
+const a04Ref = "refs/heads/qa/workbench-delivery-native-sites-20261225";
 const a04Native = e.GITHUB_REF === a04Ref;
 // Replace only this sentinel with the exact validated product source SHA before
 // making the one workflow-only candidate commit. A sentinel cannot pass admission.
@@ -21,7 +21,7 @@ let reportDir;
 let publicDir;
 const report = {
   purpose: a04Native
-    ? "targeted A04 Windows native probes, not final acceptance"
+    ? "three original Windows native regressions, diagnostic only, not final acceptance"
     : "targeted native platform probes, not full verification",
   source,
   candidate: e.GITHUB_SHA,
@@ -183,35 +183,16 @@ function admission(label) {
   return sample;
 }
 const mailNativeFile = "tests/e2e/workflows/mail.spec.ts";
-const mailNativeTitles = [
-  "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
-  "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
-];
-function a04Witnesses() {
-  const lines = fs.readFileSync(mailNativeFile, "utf8").split(/\r?\n/);
-  return mailNativeTitles.map((name) => {
+// Only fixed checked-in test declarations may select these diagnostic witnesses.
+const sessionNativeFile = "tests/e2e/knowledge/session-flush.spec.ts";
+function nativeWitnesses(file, titles) {
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
+  return titles.map((name) => {
     const prefix = "test(" + JSON.stringify(name) + ",";
     const matches = lines.flatMap((line, index) => (line.trimStart().startsWith(prefix) ? [index + 1] : []));
-    if (matches.length !== 1) throw guardError("A04 exact title-to-source-location mapping is not unique");
-    return { file: "workflows/mail.spec.ts", name, line: matches[0] };
+    if (matches.length !== 1) throw guardError("native test title must identify one exact source declaration");
+    return { file: path.posix.relative("tests/e2e", file), name, line: matches[0] };
   });
-}
-function a04MailFiles() {
-  const files = execFileSync("git", ["ls-files", "-z", "plugins/mail"], {
-    encoding: "utf8",
-    timeout: 15_000,
-  })
-    .split("\0")
-    .filter((name) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name))
-    .sort();
-  if (
-    files.length !== 24 ||
-    !["ai-selection-engine", "ai-settings-engine", "tool-exposure"].every((name) =>
-      files.includes("plugins/mail/test/" + name + ".test.ts"),
-    )
-  )
-    throw guardError("A04 pinned Mail test source inventory differs from the 24 original files");
-  return files;
 }
 function makeStages() {
   const stages = [];
@@ -244,8 +225,6 @@ function makeStages() {
       args: ["exec", "playwright", "install", "chromium"],
     });
     if (a04Native) {
-      const witnesses = a04Witnesses();
-      const files = a04MailFiles();
       function native(name, selectors, seconds, expected) {
         stages.push({
           name,
@@ -260,50 +239,33 @@ function makeStages() {
       // Native positional locations are safer than passing Chinese titles or
       // regex metacharacters through the fixed Windows cmd-token guard. The
       // original JSON must independently confirm both exact titles and lines.
-      native(
-        "a04-native-witnesses",
-        witnesses.map(({ line }) => mailNativeFile + ":" + line),
-        10 * 60,
+      const groups = [
         {
-          file: "workflows/mail.spec.ts",
-          count: 2,
-          witnesses,
+          stage: "native-mail-attachment-red",
+          file: mailNativeFile,
           originalCount: 24,
-          notSelectedByDesign: 22,
+          titles: ["窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消"],
         },
-      );
-      native("a04-native-mail-full", [mailNativeFile], 75 * 60, {
-        file: "workflows/mail.spec.ts",
-        count: 24,
-        witnesses,
-        originalCount: 24,
-        notSelectedByDesign: 0,
-      });
-      stages.push({
-        name: "a04-mail-project-full",
-        after: ["install"],
-        seconds: 45 * 60,
-        args: [
-          "exec",
-          "vitest",
-          "run",
-          "--project",
-          "@huhu/plugin-mail",
-          "--maxWorkers=1",
-          "--minWorkers=1",
-          "--reporter=default",
-          "--reporter=json",
-          "--outputFile.json=" + path.join(reportDir, "a04-mail-project-full.json").replaceAll("\\", "/"),
-        ],
-        report: "vitest",
-        expected: { files, notSelectedByDesign: 0 },
-      });
-      native("a04-native-session-flush-full", ["tests/e2e/knowledge/session-flush.spec.ts"], 65 * 60, {
-        file: "knowledge/session-flush.spec.ts",
-        count: 35,
-        originalCount: 35,
-        notSelectedByDesign: 0,
-      });
+        {
+          stage: "native-parked-ime-red",
+          file: sessionNativeFile,
+          originalCount: 35,
+          titles: [
+            "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+            "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+          ],
+        },
+      ];
+      for (const { stage, file, originalCount, titles } of groups) {
+        const witnesses = nativeWitnesses(file, titles);
+        native(stage, witnesses.map(({ line }) => file + ":" + line), 15 * 60, {
+          file: witnesses[0].file,
+          count: witnesses.length,
+          witnesses,
+          originalCount,
+          notSelectedByDesign: originalCount - witnesses.length,
+        });
+      }
       return stages;
     }
     stages.push({
@@ -370,7 +332,11 @@ function summarizeTests(stage) {
             line: spec.line,
             name: spec.title,
             status: test.status,
-            outcomes: (test.results ?? []).map(({ status, duration }) => ({ status, duration })),
+            outcomes: (test.results ?? []).map((outcome) => ({
+              status: outcome.status,
+              duration: outcome.duration,
+              ...(outcome.status !== "passed" && { failureLines: publicFailureLines(spec.file, outcome) }),
+            })),
           });
       for (const child of suite.suites ?? []) collect(child);
     }
@@ -420,6 +386,32 @@ function summarizeTests(stage) {
   );
   return coverage ? { ...result, coverage } : result;
 }
+// Original reporter details stay on the ephemeral runner. Export only valid
+// line numbers from this exact known spec. Never export stack text or local paths.
+function publicFailureLines(file, outcome) {
+  const normalized = file.replaceAll("\\", "/");
+  if (!["workflows/mail.spec.ts", "knowledge/session-flush.spec.ts"].includes(normalized)) return [];
+  const absolute = path.resolve("tests/e2e", normalized).replaceAll("\\", "/");
+  const max = fs.readFileSync(absolute, "utf8").split(/\r?\n/).length;
+  const lines = new Set();
+  function remember(line) {
+    if (Number.isSafeInteger(line) && line > 0 && line <= max) lines.add(line);
+  }
+  for (const loc of [outcome.errorLocation, outcome.error?.location]) {
+    if (typeof loc?.file === "string" && path.resolve(loc.file).replaceAll("\\", "/") === absolute)
+      remember(loc.line);
+  }
+  for (const row of String(outcome.error?.stack ?? "").split(/\r?\n/)) {
+    const frame = row.trim().replaceAll("\\", "/");
+    if (!frame.startsWith("at ")) continue;
+    const start = frame.lastIndexOf(absolute + ":");
+    if (start < 0 || !["(", " "].includes(frame[start - 1])) continue;
+    const match = /^:(\d+):\d+\)?$/.exec(frame.slice(start + absolute.length));
+    if (match) remember(Number(match[1]));
+  }
+  return [...lines];
+}
+
 let hardStopped = false;
 let stopCurrent;
 let interrupted = false;

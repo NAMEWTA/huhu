@@ -65,8 +65,8 @@ jobs:
           if-no-files-found: ignore
 
   a04-native-probes:
-    name: Scoped A04 Windows native probes (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a04-native-v2'
+    name: Three native regression diagnostics (not acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-native-sites-20261225'
     runs-on: windows-2022
     timeout-minutes: 330
     env:
@@ -95,7 +95,7 @@ jobs:
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-a04-native-v2')
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-native-sites-20261225')
     strategy:
       fail-fast: false
       matrix:
@@ -246,7 +246,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-a04-native-v2')
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-w12-platform-probes' && github.ref != 'refs/heads/qa/workbench-delivery-native-sites-20261225')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
