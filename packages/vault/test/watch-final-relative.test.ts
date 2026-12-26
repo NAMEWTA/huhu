@@ -56,7 +56,8 @@ async function witness(rawSpelling: boolean) {
         ).toBeGreaterThanOrEqual(3);
       }
       const pureCalls = relative.mock.calls.filter(([from, to]) => from === canonical && target.has(to));
-      expect(pureCalls).toHaveLength(path.sep === "/" && !rawSpelling ? 0 : paths.length);
+      const local = path.sep === "/" || /^[a-z]:\\/i.test(root);
+      expect(pureCalls).toHaveLength(local && !rawSpelling ? 0 : paths.length);
     } finally {
       relative.mockRestore();
     }
