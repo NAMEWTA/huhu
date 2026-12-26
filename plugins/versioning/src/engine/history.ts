@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,50 +7,18 @@ import { ManagedHistory, type ResolveManagedHistory } from "./managed-history.js
 import { purgeShadowHistory } from "./shadow-cleanup.js";
 import { GitRunner, gitSignal } from "./git.js";
 import { nextShadowPosition, readShadowWindow, SHADOW_PAGE, type ShadowPosition } from "./shadow-history-reader.js";
-
-export type HistorySource = "edit" | "restore" | "checkpoint" | "sync" | "external";
-
-export interface HistoryEntry {
-  id: string;
-  at: string;
-  source: HistorySource;
-  title: string | null;
-  path: string;
-  /** 改名前的路径（该版本记录时文件所在路径）。 */
-  size: number;
-}
-
-export interface HistoryPage {
-  entries: HistoryEntry[];
-  next: string | null;
-  snapshot: string;
-}
-
-export interface HistoryPageOptions {
-  owner: string;
-  cursor?: string;
-  anchor?: string;
-  signal?: AbortSignal;
-  check?: () => void;
-  visible?: (entry: HistoryEntry) => boolean;
-}
-
-type HistoryPagePosition = { kind: "shadow"; position: ShadowPosition } | { kind: "managed"; offset: number };
-type HistoryPageCursor = {
-  owner: string;
-  path: string;
-  snapshot: string;
-  position: HistoryPagePosition;
-  anchor: string | null;
-  expires: number;
-};
-
-const MAX_HISTORY_WINDOWS = 8;
-const MAX_HISTORY_CURSORS = 128;
-const HISTORY_CURSOR_TTL = 5 * 60_000;
-const historyOid = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
-const stalePage = () => errors.versionConflict("文件历史已变化，请重新读取时间线。");
-const historyStamp = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+import {
+  type HistorySource,
+  type HistoryEntry,
+  type HistoryPage,
+  type HistoryPageOptions,
+  MAX_HISTORY_WINDOWS,
+  historyOid,
+  stalePage,
+  historyStamp,
+  HistoryCursors,
+} from "./history-cursors.js";
+export { type HistorySource, type HistoryEntry, type HistoryPage, type HistoryPageOptions } from "./history-cursors.js";
 
 export const HISTORY_MAX_BYTES = 10 * 1024 * 1024;
 const TEXT = /\.(md|txt|json|ya?ml|csv|ndjson)$/i;
@@ -63,7 +30,7 @@ export class FileHistory {
   private git: GitRunner;
   private readonly managed: ManagedHistory;
   private readonly forgottenPaths = new Set<string>();
-  private readonly historyCursors = new Map<string, HistoryPageCursor>();
+  private readonly historyCursors = new HistoryCursors();
   private readonly redactions = new Set<{ sources: ReadonlySet<string>; sensitive(text: string): boolean }>();
   private ready: Promise<void> | null = null;
   private tail: Promise<unknown> = Promise.resolve();
@@ -312,33 +279,6 @@ export class FileHistory {
     return entries;
   }
 
-  private getPageCursor(id: string, path: string, owner: string): HistoryPageCursor {
-    const cursor = this.historyCursors.get(id);
-    if (!cursor || cursor.expires <= Date.now() || cursor.path !== path || cursor.owner !== owner) throw stalePage();
-    return cursor;
-  }
-
-  private issuePageCursor(cursor: Omit<HistoryPageCursor, "expires">): string {
-    const now = Date.now();
-    for (const [id, previous] of this.historyCursors) {
-      if (previous.expires <= now) this.historyCursors.delete(id);
-      else if (
-        previous.owner === cursor.owner &&
-        previous.path === cursor.path &&
-        previous.snapshot === cursor.snapshot &&
-        previous.anchor === cursor.anchor &&
-        JSON.stringify(previous.position) === JSON.stringify(cursor.position)
-      )
-        return id;
-    }
-    while (this.historyCursors.size >= MAX_HISTORY_CURSORS) {
-      this.historyCursors.delete(this.historyCursors.keys().next().value!);
-    }
-    const id = randomUUID();
-    this.historyCursors.set(id, { ...cursor, expires: now + HISTORY_CURSOR_TTL });
-    return id;
-  }
-
   /** Internal workbench page: only an owner-bound opaque token may resume
    * the server-observed parent/path. No client commit/path cursor is used as a Git revision. */
   async timelinePage(rel: string, options: HistoryPageOptions): Promise<HistoryPage> {
@@ -350,7 +290,7 @@ export class FileHistory {
     check();
     if (options.cursor && options.anchor !== undefined) throw stalePage();
     if (options.anchor !== undefined && !historyOid.test(options.anchor)) throw errors.invalidInput("所选历史版本无效");
-    const prior = options.cursor ? this.getPageCursor(options.cursor, p, options.owner) : null;
+    const prior = options.cursor ? this.historyCursors.get(options.cursor, p, options.owner) : null;
     let anchor = prior?.anchor ?? options.anchor ?? null;
     const visible = (entry: HistoryEntry) => this.canReference(entry.path) && (options.visible?.(entry) ?? true);
     const governed = this.resolveManaged(p);
@@ -378,7 +318,7 @@ export class FileHistory {
       check();
       const next =
         offset + entries.length < rows.length
-          ? this.issuePageCursor({
+          ? this.historyCursors.issue({
               path: p,
               owner: options.owner,
               snapshot,
@@ -420,7 +360,7 @@ export class FileHistory {
     check();
     if (after.snapshot !== before.snapshot || this.resolveManaged(p) || !this.canReference(p)) throw stalePage();
     const next = position
-      ? this.issuePageCursor({
+      ? this.historyCursors.issue({
           owner: options.owner,
           path: p,
           snapshot,

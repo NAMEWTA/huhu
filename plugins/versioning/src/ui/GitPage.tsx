@@ -1,419 +1,75 @@
 import { EntryInput } from "@huhu/ui/controls";
-import {
-  Button,
-  CollapsibleRow,
-  Dialog,
-  EmptyState,
-  FileIcon,
-  Segmented,
-  useCrossfadePaneActive,
-  useNarrowNavigation,
-} from "@huhu/ui";
+import { Button, CollapsibleRow, EmptyState, FileIcon, Segmented } from "@huhu/ui";
 import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { FileTree } from "@huhu/ui/file-tree";
 import { ReviewPatch } from "@huhu/ui/review";
 import { FileText, GitBranch, Search } from "lucide-react";
-import { createPlanIntentId, queryKey, useCapability, useEngine } from "@huhu/workbench";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { useApprovedGitMutation, type GitReadback } from "./approved-unstage.js";
-import { approvedCommitStatus, isStaged, isUnmerged, type CommitApproval, type CommitReview } from "./git-commit-approval.js";
-import { useGitCommitReviewIntent } from "./useGitCommitReviewIntent.js";
 import { GitCommitReviewForm } from "./GitCommitReviewForm.js";
 import { VaultCommitGraph } from "./VaultCommitGraph.js";
 import { VersioningLoading } from "./VersioningLoading.js";
 import { t } from "./i18n.js";
-import type { WorkbenchRepositoryBaseline } from "../shared/workbench-baseline.js";
-import { useGitDiscardAction } from "./useGitDiscardAction.js";
-import { useAct } from "./useVersioningAction.js";
-import type { GitStatus, VersionLocation } from "./versioning-location.js";
+import { useGitPage, type GitPageProps } from "./useGitPage.js";
+import { GitMutationReceipt, GitCommitDialog } from "./GitMutationFeedback.js";
 
-type GitArea = "worktree" | "staged";
-type GitFile = GitStatus["files"][number];
-type IndexTransition = {
-  area: "staged" | "worktree";
-  confirmed: boolean;
-  rows: { file: GitFile; index: number }[];
-  intentKey?: string;
-  listFilter?: string;
-};
-const hasChanges = (file: GitFile) => file.worktree !== " " || file.index === "?";
-const commitDrafts = new WeakMap<ReturnType<typeof useEngine>, { message: string; intentKey?: string }>();
-
-export function GitPage({
-  writable,
-  viewActive,
-  location,
-  select,
-}: {
-  writable: boolean;
-  viewActive: boolean;
-  location: VersionLocation;
-  select(update: Partial<VersionLocation>): void;
-}) {
-  const { engine, qc, act, error, pending, clearError } = useAct();
-  const graphOpen = location.git?.split("/")[1] === "commits";
-  const pathTarget = graphOpen ? (location.gitReturn ?? "git/worktree") : location.git;
-  const graphTrigger = useRef<HTMLButtonElement>(null);
-  const returnArea = useRef<GitArea | null>(null);
-  const areaTabs = useRef<Record<GitArea, HTMLButtonElement | null>>({ worktree: null, staged: null });
-  const wasOpen = useRef(false);
-  useLayoutEffect(() => {
-    if (wasOpen.current && !graphOpen) {
-      const area = returnArea.current;
-      (area ? areaTabs.current[area] : graphTrigger.current)?.focus({ preventScroll: true });
-      returnArea.current = null;
-    }
-    wasOpen.current = graphOpen;
-  }, [graphOpen]);
-  const narrow = useNarrowNavigation();
-  const status = useCapability<GitStatus>("git.status", {});
-  // External Git clients and ordinary filesystem writes need not pass through
-  // our mutation hooks. Reconcile the exact read on each real presentation of
-  // the changes surface; the graph, hidden tabs and repeated renders do not poll.
-  const displayedStatus = useRef<
-    { engine: typeof engine; vault: string; generation: typeof engine.connectionGeneration } | undefined
-  >(undefined);
-  useEffect(() => {
-    if (!viewActive || location.tab !== "git" || graphOpen) {
-      displayedStatus.current = undefined;
-      return;
-    }
-    const last = displayedStatus.current;
-    if (last?.engine === engine && last.vault === engine.vaultId && last.generation === engine.connectionGeneration)
-      return;
-    displayedStatus.current = { engine, vault: engine.vaultId, generation: engine.connectionGeneration };
-    void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "git.status"), exact: true, refetchType: "active" });
-  }, [engine, engine.vaultId, engine.connectionGeneration, graphOpen, location.tab, qc, viewActive]);
-
-  const vault = useCapability<{ root: string }>("vault.location", {});
-  const [confirmation, setConfirmation] = useState<CommitReview | null>(null);
-  const commitTrigger = useRef<HTMLButtonElement>(null);
-  const cancelCommit = useRef<HTMLButtonElement>(null);
-  const [msg, setMsg] = useState(() => commitDrafts.get(engine)?.message ?? "");
-  const updateMessage = (message: string) => {
-    reviewIntent.cancel();
-    commitDrafts.set(engine, { message });
-    setMsg(message);
-  };
-  const [returnedFrom, setReturnedFrom] = useState<string | null>(null);
-  const [, group, ...identity] = pathTarget?.split("/") ?? [];
-  const area: GitArea = group === "staged" ? group : "worktree";
-  const [fileQuery, setFileQuery] = useState("");
-  const [fileLayout, setFileLayout] = useState<"list" | "tree">("list");
-  const [transition, setTransition] = useState<IndexTransition | null>(null);
-  const selectedRow = useRef<HTMLButtonElement>(null);
-  const listSearch = useRef<HTMLInputElement>(null);
-  const selected = identity.join("/");
-  const files = status.data?.files ?? [];
-  const staged = files.filter(isStaged);
-  const changes = files.filter(hasChanges);
-  const areaFiles = area === "staged" ? staged : changes;
-  const fileTerm = fileQuery.trim().toLowerCase();
-  const matchesFile = (file: GitFile) =>
-    file.path.toLowerCase().includes(fileTerm) || !!file.from?.toLowerCase().includes(fileTerm);
-  const shown = areaFiles.filter(matchesFile);
-  const target = shown.find((f) => f.path === selected) ?? shown[0] ?? null;
-  const diffLabel = target ? `文件差异 ${target.path}` : "Git 差异";
-  const verifiedStaged = area === "staged" ? status.data?.workbenchRepository : null;
-  const diff = useCapability<{ diff: string; workbenchRepository?: WorkbenchRepositoryBaseline }>(
-    verifiedStaged ? "git.staged.preview" : "git.diff",
-    target
-      ? verifiedStaged
-        ? { path: target.path, expected: verifiedStaged }
-        : { path: target.path, staged: area === "staged" }
-      : {},
-    { enabled: !!target && !graphOpen },
-  );
-  const stagedPreviewMatches =
-    !verifiedStaged || JSON.stringify(diff.data?.workbenchRepository) === JSON.stringify(verifiedStaged);
-  const active = useCrossfadePaneActive() && viewActive;
-  const mutation = useApprovedGitMutation(engine, active, refreshGit);
-  const receipt = mutation.value;
-  const checking = receipt.phase === "sending" && receipt.target.kind === "commit";
-  // A previously verified staged set keeps a keyboard target during an ordinary
-  // refetch, but only the current settled read can ever open the review.
-  const knownApproval = status.isSuccess && !status.isError ? approvedCommitStatus(status.data) : null;
-  const currentApproval = status.isFetching || status.isPaused ? null : knownApproval;
-  useLayoutEffect(() => {
-    if (!active || receipt.phase === "idle" || receipt.target.kind !== "commit") return;
-    const draft = commitDrafts.get(engine);
-    if (
-      receipt.phase === "completed" &&
-      !receipt.needsRefresh &&
-      receipt.postMatched &&
-      draft?.intentKey === receipt.target.intentKey
-    ) {
-      commitDrafts.set(engine, { message: "" });
-      setMsg("");
-    }
-  }, [active, engine, receipt]);
-  const stagedListActive =
-    active &&
-    !graphOpen &&
-    area === "staged" &&
-    fileLayout === "list" &&
-    !status.isError &&
-    status.data?.isRepo === true;
-
-  // Animation belongs to this visible list and original intent only. A
-  // recovered receipt is equivalent to a direct one; neither alone proves
-  // that the chosen rows disappeared from the refreshed staging area.
-  useLayoutEffect(() => {
-    setTransition((current) => {
-      if (!current || current.area !== "staged") return current;
-      if (
-        !stagedListActive ||
-        current.listFilter !== fileTerm ||
-        receipt.phase === "idle" ||
-        receipt.target.kind !== "unstage" ||
-        current.intentKey !== receipt.target.intentKey ||
-        receipt.phase === "failed" ||
-        receipt.phase === "not-accepted"
-      )
-        return null;
-      if (receipt.phase !== "completed" || receipt.needsRefresh) return current;
-      const latest = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"));
-      if (!latest?.isRepo) return null;
-      const remaining = new Set(latest.files.filter(isStaged).map((file) => file.path));
-      const gone = current.rows.filter(({ file }) => !remaining.has(file.path));
-      if (!gone.length) return null;
-      if (current.confirmed && gone.length === current.rows.length) return current;
-      return { ...current, confirmed: true, rows: gone };
-    });
-  }, [stagedListActive, fileTerm, receipt, qc, engine, status.data]);
-  const unmerged = files.some(isUnmerged);
-  const blocked = !active || !writable || unmerged || pending !== null || mutation.blocked;
-  const reviewEnabled = !blocked && !confirmation && !graphOpen && area === "staged" && location.tab === "git";
-  const waitingCommitApproval = reviewEnabled && !!msg.trim() && status.isFetching && !!knownApproval;
-  function openCommitReview(approval: CommitApproval, message: string) {
-    clearError();
-    setConfirmation({ ...approval, message, intentKey: createPlanIntentId() });
-  }
-  const reviewIntent = useGitCommitReviewIntent({
-    engine, qc, enabled: reviewEnabled, fetching: status.isFetching,
-    route: JSON.stringify([location.tab, location.git, pathTarget, selected, fileQuery, fileLayout, returnedFrom, narrow]),
-    message: msg, candidate: knownApproval, isBlocked: mutation.isBlocked,
-    open: openCommitReview,
-  });
-  const stale =
-    confirmation &&
-    (!currentApproval || currentApproval.pin !== confirmation.pin || !writable || msg !== confirmation.message);
-
-  const discard = useGitDiscardAction({
-    engine,
-    target: area === "worktree" ? target : null,
-    discardBaseline: status.data?.workbenchRepository,
-    active: active && !graphOpen && area === "worktree",
-    writable,
-    statusReady: status.isSuccess && !status.isError && !status.isFetching,
-    blocked: blocked || !!confirmation || graphOpen,
-    isBlocked: mutation.isBlocked,
-    submit: (approval, intentKey) => mutation.submit(approval, 1, "discard:" + approval.path, intentKey),
-    resolveReturnFocus: () => selectedRow.current ?? listSearch.current ?? areaTabs.current.worktree,
-  });
-
-  function commit() {
-    if (blocked || mutation.isBlocked() || !confirmation || stale) return;
-    const { message, paths, expected, intentKey } = confirmation;
-    // No optimistic write or second status refresh: native admission compares
-    // the exact PIN and full path collection while holding its real locks.
-    const submitted = mutation.submit({ message, paths, expected }, paths.length, "commit", intentKey);
-    if (submitted) {
-      commitDrafts.set(engine, { message, intentKey: submitted });
-      setConfirmation(null);
-    }
-  }
-
-  function selectTarget(git: string) {
-    reviewIntent.cancel();
-    setReturnedFrom(null);
-    select({ git });
-  }
-
-  const unstageAvailable = area !== "staged" || !!verifiedStaged?.index;
-  const indexLabel = area === "staged" ? t.git.unstage : t.git.stage;
-  const countId = useId();
-  async function refreshPreview() {
-    reviewIntent.cancel();
-    const latest = await status.refetch();
-    if (!target || latest.isError || !latest.data) return;
-    // A changed baseline changes the query key; only retry the same query when it still matches.
-    if (!verifiedStaged || JSON.stringify(latest.data.workbenchRepository) === JSON.stringify(verifiedStaged))
-      await diff.refetch();
-  }
-  async function refreshGit(): Promise<GitReadback | null> {
-    const result = await status.refetch({ cancelRefetch: true, throwOnError: true });
-    if (result?.isError) throw new Error("Git 状态未核验");
-    void qc.invalidateQueries({
-      predicate: ({ queryKey: [vaultId, capability] }) => vaultId === engine.vaultId && capability === "git.diff",
-    });
-    const latest = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"));
-    return latest?.isRepo && latest.workbenchRepository
-      ? {
-          baseline: latest.workbenchRepository,
-          staged: latest.files.filter(isStaged).length,
-          unstaged: latest.files.filter(hasChanges).map((file) => file.path),
-        }
-      : null;
-  }
-
-  async function moveIndex(chosen: GitFile[], key: string) {
-    reviewIntent.cancel();
-    if (blocked || mutation.isBlocked() || !chosen.length || !unstageAvailable) return;
-    const affected = new Set(chosen.map((file) => file.path));
-    const paths = [
-      ...new Set(
-        chosen.flatMap((file) =>
-          area === "staged" && file.index === "R" && file.from ? [file.path, file.from] : [file.path],
-        ),
-      ),
-    ];
-    if (area === "staged") {
-      if (!verifiedStaged) return;
-      clearError();
-      const intentKey = mutation.submit({ paths: [...paths].sort(), expected: verifiedStaged }, chosen.length, key);
-      if (intentKey && stagedListActive) {
-        setTransition({
-          area,
-          confirmed: false,
-          intentKey,
-          listFilter: fileTerm,
-          rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
-        });
-      } else if (intentKey) setTransition(null);
-      return;
-    }
-    setTransition({
-      area,
-      confirmed: false,
-      rows: shown.flatMap((file, index) => (affected.has(file.path) ? [{ file, index }] : [])),
-    });
-    const receipt = await act(
-      "git.stage",
-      { paths },
-      {
-        key,
-        success: `已${indexLabel} ${chosen.length} 个文件`,
-        refresh: refreshGit,
-      },
-    );
-    const currentFiles = qc.getQueryData<GitStatus>(queryKey(engine.vaultId, "git.status"))?.files;
-    const remaining = new Set(currentFiles?.filter(hasChanges).map((file) => file.path));
-    setTransition((current) =>
-      receipt && current && currentFiles
-        ? { ...current, confirmed: true, rows: current.rows.filter(({ file }) => !remaining.has(file.path)) }
-        : null,
-    );
-  }
-
-  function rowAction(file: GitFile) {
-    const key = `file:${file.path}`;
-    return (
-      <Button
-        controlSize="compact"
-        disabled={blocked || !unstageAvailable}
-        loading={pending === key || (mutation.value.phase === "sending" && mutation.value.key === key)}
-        onClick={() => void moveIndex([file], key)}
-      >
-        {indexLabel}
-      </Button>
-    );
-  }
-
-  const rows = shown.map((file) => ({ file, exiting: false }));
-  const currentStagedTransition =
-    stagedListActive &&
-    !!transition &&
-    transition.listFilter === fileTerm &&
-    receipt.phase !== "idle" &&
-    receipt.target.kind === "unstage" &&
-    transition.intentKey === receipt.target.intentKey &&
-    receipt.phase !== "failed" &&
-    receipt.phase !== "not-accepted";
-  if (transition?.area === area && (area === "worktree" || currentStagedTransition)) {
-    const remaining = new Set(areaFiles.map((f) => f.path));
-    for (const { file, index } of transition.rows) {
-      if (!remaining.has(file.path) && matchesFile(file))
-        rows.splice(index, 0, { file, exiting: transition.confirmed });
-    }
-  }
-
-  const value = mutation.value;
-  const committing = value.phase !== "idle" && value.target.kind === "commit";
-  const discarding = value.phase !== "idle" && value.target.kind === "discard";
-  const operationLabel = committing ? "提交" : discarding ? "放弃未暂存更改" : "取消暂存";
-  const testPrefix = committing ? "git-commit" : discarding ? "git-discard" : "git-unstage";
-  const receiptNotice =
-    active && value.phase !== "idle" ? (
-      <section role="status" className="version-note version-unstage-receipt" data-testid={testPrefix + "-receipt"}>
-        {value.phase === "sending" ? (
-          "正在" + operationLabel + "…"
-        ) : value.phase === "review" || value.phase === "checking" ? (
-          value.reason === "accepted" ? (
-            "原" + operationLabel + "已受理，回执未完成；请回查原操作。"
-          ) : value.reason === "unavailable" ? (
-            "暂时无法读取原" + operationLabel + "回执，不能确定是否执行；请回查原操作。"
-          ) : (
-            operationLabel + "回执尚未核验，请回查原操作。"
-          )
-        ) : value.phase === "completed" ? (
-          committing ? (
-            <>
-              <span>已创建提交</span>
-              <code>{value.target.commitId}</code>
-              {!value.needsRefresh && value.postMatched === false
-                ? "当前 Git 状态已变化，原提交说明仍保留，请重新核对。"
-                : null}
-            </>
-          ) : discarding ? (
-            <>
-              <span>已放弃未暂存更改</span>
-              <span>{value.target.discardPath}</span>
-              {!value.needsRefresh && value.postMatched === false
-                ? "当前工作文件或 Git 状态已变化，请重新核对。"
-                : null}
-            </>
-          ) : (
-            "已取消暂存 " + value.target.count + " 个文件"
-          )
-        ) : value.phase === "not-accepted" ? (
-          "原" + operationLabel + "未受理，刷新状态后可重新确认。"
-        ) : committing && value.target.failureCode === "INVALID_INPUT" ? (
-          "当前仓库未通过原生提交条件（如签名、钩子或特殊 Git 配置）；未创建提交，说明保留。"
-        ) : committing && value.target.failureCode === "VERSION_CONFLICT" ? (
-          "分支、HEAD 或暂存内容已变化，原提交未创建；说明保留，请重新核对。"
-        ) : discarding && value.target.failureCode === "VERSION_CONFLICT" ? (
-          "工作文件或暂存基线已变化，原确认未执行；请重新核对。"
-        ) : (
-          "原" + operationLabel + "已失败，刷新状态后请重新确认。"
-        )}
-        {value.phase === "review" || value.phase === "checking" ? (
-          <Button
-            controlSize="compact"
-            disabled={value.phase === "checking"}
-            loading={value.phase === "checking"}
-            data-testid={testPrefix + "-recheck"}
-            onClick={() => void mutation.check()}
-          >
-            {"回查原" + operationLabel}
-          </Button>
-        ) : "needsRefresh" in value && value.needsRefresh ? (
-          <>
-            {value.refreshFailed ? "；刷新状态失败，请重新读取。" : "；正在刷新 Git 状态。"}
-            <Button
-              controlSize="compact"
-              disabled={value.refreshing}
-              loading={value.refreshing}
-              data-testid={testPrefix + "-refresh"}
-              onClick={() => void mutation.refresh()}
-            >
-              重新读取状态
-            </Button>
-          </>
-        ) : null}
-      </section>
-    ) : null;
-
+export function GitPage(props: GitPageProps) {
+  const { writable, location, select } = props;
+  const state = useGitPage(props);
+  const {
+    act,
+    error,
+    pending,
+    graphOpen,
+    pathTarget,
+    graphTrigger,
+    returnArea,
+    areaTabs,
+    narrow,
+    status,
+    vault,
+    confirmation,
+    commitTrigger,
+    msg,
+    updateMessage,
+    returnedFrom,
+    setReturnedFrom,
+    area,
+    fileQuery,
+    setFileQuery,
+    fileLayout,
+    setFileLayout,
+    setTransition,
+    selectedRow,
+    listSearch,
+    selected,
+    files,
+    staged,
+    changes,
+    areaFiles,
+    shown,
+    target,
+    diffLabel,
+    verifiedStaged,
+    diff,
+    stagedPreviewMatches,
+    mutation,
+    currentApproval,
+    unmerged,
+    blocked,
+    reviewEnabled,
+    waitingCommitApproval,
+    openCommitReview,
+    reviewIntent,
+    discard,
+    selectTarget,
+    unstageAvailable,
+    countId,
+    refreshPreview,
+    refreshGit,
+    moveIndex,
+    rowAction,
+    rows,
+  } = state;
+  const receiptNotice = <GitMutationReceipt active={state.active} mutation={mutation} />;
   if (status.isError)
     return (
       <div className="version-body version-git-body">
@@ -525,7 +181,10 @@ export function GitPage({
           breakpoint={narrow ? 820 : 600}
           masterWidth="250px"
           open={Boolean(selected && pathTarget !== returnedFrom && target)}
-          onBack={() => { reviewIntent.cancel(); setReturnedFrom(pathTarget); }}
+          onBack={() => {
+            reviewIntent.cancel();
+            setReturnedFrom(pathTarget);
+          }}
           backLabel="变更列表"
           resolveReturnFocus={(trigger) => selectedRow.current ?? trigger ?? listSearch.current}
           master={
@@ -592,7 +251,10 @@ export function GitPage({
                   aria-label="搜索变更文件"
                   placeholder="搜索文件…"
                   value={fileQuery}
-                  onChange={(e) => { reviewIntent.cancel(); setFileQuery(e.target.value); }}
+                  onChange={(e) => {
+                    reviewIntent.cancel();
+                    setFileQuery(e.target.value);
+                  }}
                 />
               </div>
               <div className="version-index-actions">
@@ -610,7 +272,10 @@ export function GitPage({
                 <Segmented<"list" | "tree">
                   label="文件显示方式"
                   value={fileLayout}
-                  onChange={(layout) => { reviewIntent.cancel(); setFileLayout(layout); }}
+                  onChange={(layout) => {
+                    reviewIntent.cancel();
+                    setFileLayout(layout);
+                  }}
                   options={[
                     { value: "list", label: "列表" },
                     { value: "tree", label: "目录树" },
@@ -756,62 +421,7 @@ export function GitPage({
         />
       </div>
       {discard.dialog}
-      <Dialog
-        open={confirmation !== null}
-        title="确认提交"
-        description="将提交暂存区中的全部文件，包括搜索结果以外的文件。"
-        initialFocusRef={cancelCommit}
-        returnFocusRef={commitTrigger}
-        resolveReturnFocus={() => listSearch.current}
-        onClose={() => setConfirmation(null)}
-        busy={checking}
-        error={stale && !checking ? "分支、HEAD 或暂存内容已变化，请取消并重新核对。" : error}
-        actions={
-          <>
-            <Button ref={cancelCommit} disabled={checking} onClick={() => setConfirmation(null)}>
-              取消
-            </Button>
-            <Button variant="primary" disabled={blocked || !!stale} loading={checking} onClick={() => void commit()}>
-              确认提交
-            </Button>
-          </>
-        }
-      >
-        {confirmation ? (
-          <div className="version-confirm-target">
-            <p>{confirmation.expected.symbolicRef}</p>
-            <p data-testid="git-commit-message-review" className="version-commit-message-review">
-              {confirmation.message}
-            </p>
-            <dl data-testid="git-commit-pin">
-              <dt>仓库标识</dt>
-              <dd>
-                <code>{confirmation.expected.id}</code>
-              </dd>
-              <dt>已核对分支</dt>
-              <dd>{confirmation.expected.symbolicRef}</dd>
-              <dt>HEAD</dt>
-              <dd>
-                <code>{confirmation.expected.head}</code>
-              </dd>
-              <dt>暂存版本</dt>
-              <dd>
-                <code>{confirmation.expected.index}</code>
-              </dd>
-              <dt>本次提交意图</dt>
-              <dd>
-                <code>{confirmation.intentKey}</code>
-              </dd>
-            </dl>
-            <p>核对的实际暂存路径 {confirmation.paths.length} 项</p>
-            <ul data-testid="git-commit-paths">
-              {confirmation.paths.map((file) => (
-                <li key={file}>{file}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </Dialog>
+      <GitCommitDialog state={state} />
     </div>
   );
 }
