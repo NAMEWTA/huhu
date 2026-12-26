@@ -1,4 +1,4 @@
-/* Shared controlled title-bar search surface and motion. The named title region owns its responsive width. */
+/* The trigger stays fixed while the native dialog owns the search. */
 .hu-btn[data-button-layout="titlebar-search"] {
   position: relative;
   z-index: 2;
@@ -10,12 +10,15 @@
   display: none;
 }
 @container window-title (min-width: 900px) {
-  .hu-btn[data-button-layout="titlebar-search"][aria-expanded="false"] {
+  .hu-btn[data-button-layout="titlebar-search"] {
     padding-inline: 8px;
     gap: 6px;
   }
-  .hu-btn[data-button-layout="titlebar-search"][aria-expanded="false"] .hu-titlebar-search-hint {
+  .hu-btn[data-button-layout="titlebar-search"] .hu-titlebar-search-hint {
     display: flex;
+    min-inline-size: 0;
+    max-inline-size: 84px;
+    white-space: nowrap;
     align-items: center;
     gap: 6px;
     font-size: var(--fs-meta);
@@ -28,25 +31,37 @@
     font: inherit;
   }
 }
-.hu-titlebar-search-panel {
-  --hu-titlebar-search-width: min(330px, calc(100cqi - 24px));
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: var(--hu-titlebar-search-width);
-  z-index: 1;
+dialog.hu-modal[data-dialog-layout="command-palette"] {
+  width: 640px;
+  --top: max(env(safe-area-inset-top, 0px), var(--hu-drawer-viewport-top, 0px), var(--hu-drawer-chrome, 0px));
+  --bottom: max(env(safe-area-inset-bottom, 0px), calc(100dvh - var(--hu-drawer-viewport-bottom, 100dvh)));
+  inset-block: var(--top) var(--bottom);
+  max-block-size: min(520px, calc(100dvh - var(--top) - var(--bottom) - 32px));
+  white-space: normal;
   -webkit-app-region: no-drag;
-  transition: opacity var(--motion-soft-exit);
 }
-.hu-titlebar-search-panel[data-closing] {
-  opacity: 0;
+@supports (backdrop-filter: blur(1px)) {
+  @media (forced-colors: none) {
+    dialog.hu-modal[data-dialog-layout="command-palette"] {
+      background: var(--chrome-glass, var(--elevated));
+      backdrop-filter: var(--chrome-backdrop, none);
+    }
+  }
+}
+[data-dialog-layout="command-palette"] > .hu-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hu-titlebar-search-panel {
+  flex: none;
 }
 .hu-titlebar-search-panel > .hu-palette-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  block-size: var(--control-h);
-  padding-inline: 10px calc(var(--control-h) + var(--space-2));
+  min-block-size: var(--field-h);
+  padding-inline: 10px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--elevated);
@@ -70,17 +85,4 @@
   flex: none;
   font-size: var(--fs-meta);
   color: var(--muted);
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="reduced"]) .hu-titlebar-search-panel > .hu-palette-search {
-    animation: hu-titlebar-search-expand var(--motion-enter) var(--ease-out);
-  }
-}
-@keyframes hu-titlebar-search-expand {
-  from {
-    clip-path: inset(0 0 0 calc(100% - var(--control-h)) round var(--radius-control));
-  }
-  to {
-    clip-path: inset(0 round var(--radius-control));
-  }
 }

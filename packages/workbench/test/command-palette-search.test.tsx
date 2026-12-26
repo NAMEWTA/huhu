@@ -233,7 +233,7 @@ test.each([
   expect(permissions.call).not.toHaveBeenCalled();
 });
 
-test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居中弹窗", async () => {
+test("Q2-A 初始是放大镜，点击后仅一个居中原生对话框聚焦输入", async () => {
   await mount();
   expect(panel()).toBeNull();
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
@@ -242,11 +242,12 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(panel()!.getAttribute("role")).toBe("search");
   expect(document.activeElement).toBe(input());
   expect(toggle().getAttribute("aria-expanded")).toBe("true");
-  expect(host.querySelector("dialog")).toBeNull();
+  expect(host.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(panel()!.closest("dialog")).toBe(host.querySelector("dialog[open]"));
   expect(options()).toEqual(["工作台", "邮件"]);
 });
 
-test("共享展开搜索控件：按钮、浮层锚和组合框贯穿键盘与点击的同一条真实焦点路径", async () => {
+test("共享模态搜索控件：按钮、对话框和组合框贯穿键盘与点击的同一条真实焦点路径", async () => {
   await mount();
   const button = toggle();
   expect(button.getAttribute("data-button-layout")).toBe("titlebar-search");
@@ -647,4 +648,40 @@ test("Q2-A 标签仅查当前可见标签，失败可在面板内重试，: 默�
   expect(options()).toContain("任务");
   expect(options()).not.toContain("结束乙");
   expect(call.mock.calls.some(([method]) => method === "vault.search")).toBe(false);
+});
+
+test("Q2-A 同一连接失权限立即清掉旧项，不调用已撤下能力，行内重试请求重读权限", async () => {
+  const client = clientNamed("x");
+  const refreshAccess = vi.fn();
+  registry.register({ modules: [module("notes", "知识库")] });
+  const mountWith = (names: string[]) =>
+    act(async () => {
+      root.render(
+        <CommandPalette
+          registry={registry}
+          ui={ui}
+          client={client}
+          capabilities={new Set(names)}
+          refreshAccess={refreshAccess}
+        />,
+      );
+    });
+  await mountWith(["notes.read", "vault.search"]);
+  await modK();
+  await type("@文");
+  await debounce();
+  await act(async () => pending[0]!.resolve([{ kind: "note", path: "文章.md", title: "文章" }]));
+  expect(options()).toEqual(["文章"]);
+  await type("@文件");
+  await debounce();
+  await mountWith(["notes.read"]);
+  expect(options()).toEqual([]);
+  expect(pending[1]?.signal.aborted).toBe(true);
+  await act(async () => pending[1]!.resolve([{ kind: "note", path: "文件.md", title: "文件" }]));
+  await debounce();
+  expect(options()).toEqual([]);
+  expect(pending).toHaveLength(2);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="palette-retry"]')!.click());
+  expect(refreshAccess).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(input());
 });

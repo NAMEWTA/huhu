@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, Ref } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { Button, type ButtonProps } from "./ui.js";
 
 /** Controlled title-bar launcher paired with a search results list. Query
@@ -24,7 +24,7 @@ export function TitlebarSearchButton({
       layout="titlebar-search"
       aria-label={label}
       title={label}
-      aria-haspopup="listbox"
+      aria-haspopup="dialog"
       aria-expanded={open}
       aria-controls={open ? listId : undefined}
     >
@@ -35,14 +35,12 @@ export function TitlebarSearchButton({
   );
 }
 
-/** Keeps the measured input anchor mounted and inert during an owner's exit
- * animation. It never runs commands, moves focus or handles composition. */
+/** The owning dialog coordinates focus, selection and command dispatch. */
 export function TitlebarSearchField({
   open,
   listId,
   regionLabel,
   closeKey,
-  anchorRef,
   panelTestId,
   ...input
 }: Omit<ComponentPropsWithRef<"input">, "role" | "aria-expanded" | "aria-autocomplete" | "aria-controls"> & {
@@ -50,7 +48,6 @@ export function TitlebarSearchField({
   listId: string;
   regionLabel: string;
   closeKey: string;
-  anchorRef: Ref<HTMLDivElement>;
   panelTestId?: string;
 }) {
   return (
@@ -63,7 +60,7 @@ export function TitlebarSearchField({
       inert={!open}
       data-closing={!open || undefined}
     >
-      <div className="hu-palette-search" ref={anchorRef}>
+      <div className="hu-palette-search">
         <input {...input} role="combobox" aria-expanded={open} aria-autocomplete="list" aria-controls={listId} />
         <kbd>{closeKey}</kbd>
       </div>

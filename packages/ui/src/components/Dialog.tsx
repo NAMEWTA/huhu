@@ -46,7 +46,15 @@ export interface DialogProps {
       }
     | undefined;
   testId?: string;
-  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer" | "media-viewer";
+  layout?:
+    | "small-form"
+    | "form"
+    | "large-form"
+    | "steps"
+    | "confirmation"
+    | "detail-drawer"
+    | "media-viewer"
+    | "command-palette";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
   formWidth?: "narrow" | "standard" | "wide";
   wide?: boolean;
@@ -102,11 +110,11 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const drawerVisible = layout === "detail-drawer" && ((open && active) || present);
+  const trackViewport = (layout === "detail-drawer" || layout === "command-palette") && ((open && active) || present);
   const edgeTransform = layout === "detail-drawer" ? "translateX(20px)" : "translateY(10px)";
   useLayoutEffect(() => {
-    if (drawerVisible && ref.current) return observeDrawerBounds(ref.current);
-  }, [drawerVisible]);
+    if (trackViewport && ref.current) return observeDrawerBounds(ref.current);
+  }, [trackViewport]);
   const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll });
   useLayoutEffect(() => {
     latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll };
@@ -139,9 +147,15 @@ export function Dialog({
       if (typeof d.animate !== "function") return [];
       const fade = latest.current.reduced;
       const timing = fade ? { ...options, duration: MOTION_TOKENS.reducedFade, easing: "linear" } : options;
-      const next = [d.animate(fade ? frames.map(({ opacity }) => ({ opacity })) : frames, timing)];
+      const id =
+        layout === "command-palette"
+          ? "palette-" + (fade ? "fade" : "move") + "-" + (open ? "enter" : "exit")
+          : undefined;
+      const next = [
+        d.animate(fade ? frames.map(({ opacity }) => ({ opacity })) : frames, id ? { ...timing, id } : timing),
+      ];
       try {
-        next.push(d.animate(backdrop, { ...timing, pseudoElement: "::backdrop" }));
+        next.push(d.animate(backdrop, { ...timing, ...(id && { id: id + "-backdrop" }), pseudoElement: "::backdrop" }));
       } catch {
         // 不支持给 ::backdrop 做 Web Animations 的环境里遮罩直接出现。
       }
@@ -263,7 +277,7 @@ export function Dialog({
     );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
-  }, [open, active, edgeTransform]);
+  }, [open, active, edgeTransform, layout]);
 
   // Read the committed element on every render so a step can reuse the same ref with a new target.
   useLayoutEffect(() => {
