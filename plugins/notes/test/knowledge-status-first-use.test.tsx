@@ -13,6 +13,7 @@ import { useNotesSecondaryViews } from "../src/ui/useNotesSecondaryViews.js";
 const fixture = vi.hoisted(() => ({
   loaded: [] as string[],
   readOnly: false,
+  unavailable: false,
   configure: true,
   report: vi.fn(),
   navigate: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@huhu/workbench", () => ({
   useEngineEvents: () => {},
   useHasCapability: (name: string) => name === "knowledge.sources.configure" && fixture.configure,
   useCapability: (name: string) => ({
+    error: name === "vault.info" && fixture.unavailable ? new Error("离线") : null,
     data: name === "vault.info" ? { readOnly: fixture.readOnly } : undefined,
   }),
 }));
@@ -140,6 +142,10 @@ test("正文和单独记忆表单不加载状态栏，换库丢弃迟到结果�
   fireEvent.click(jobs);
   expect(fixture.navigate).toHaveBeenCalledWith("automations");
 
+  fixture.unavailable = true;
+  page.rerender(<Page vault="b" file="draft.md" />);
+  expect(jobs.hasAttribute("disabled")).toBe(true);
+  fixture.unavailable = false;
   fixture.readOnly = true;
   page.rerender(<Page vault="b" file="draft.md" />);
   expect(jobs.hasAttribute("disabled")).toBe(true);
@@ -152,4 +158,23 @@ test("正文和单独记忆表单不加载状态栏，换库丢弃迟到结果�
   page.rerender(<Page vault="c" file={null} />);
   expect(index.isConnected).toBe(false);
   expect(fixture.loaded.toSorted()).toEqual(["dialog", "index", "jobs", "memory", "wiki"]);
+});
+
+test.each(["换库", "只读", "撤权", "元数据失效"])("记忆表单在%s后立即关闭，恢复访问也不重放旧稿", async (change) => {
+  fixture.readOnly = false;
+  fixture.configure = true;
+  fixture.unavailable = false;
+  const page = render(<Page vault="a" file="draft.md" />);
+  fireEvent.click(screen.getByRole("button", { name: "记住" }));
+  await screen.findByRole("button", { name: "收起记录" });
+  fixture.readOnly = change === "只读";
+  fixture.configure = change !== "撤权";
+  fixture.unavailable = change === "元数据失效";
+  page.rerender(<Page vault={change === "换库" ? "b" : "a"} file="draft.md" />);
+  expect(screen.queryByText("收起记录")).toBeNull();
+  fixture.readOnly = false;
+  fixture.configure = true;
+  fixture.unavailable = false;
+  page.rerender(<Page vault="a" file="draft.md" />);
+  expect(screen.queryByText("收起记录")).toBeNull();
 });

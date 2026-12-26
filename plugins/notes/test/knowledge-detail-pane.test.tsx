@@ -759,6 +759,30 @@ test("记住独立表单只保存一次，收到真实记忆引用才通知列�
   ).toBe(false);
 });
 
+test("记住等待来源时卸载，迟到的旧引用不能再发写入", async () => {
+  preference = "reduced";
+  const lookup = Promise.withResolvers<Response>();
+  const saved = vi.fn();
+  handlers["knowledge.search"] = () => lookup.promise;
+  handlers["memory.remember"] = () => ok({ ref: OTHER });
+  await act(async () =>
+    root.render(
+      wrap(<RememberMemory draft={{ text: "撤销前", sourcePath: "测试.md" }} close={vi.fn()} saved={saved} />, true),
+    ),
+  );
+  await waitFor(() => expect(named("写入记忆")).toBeTruthy());
+  await click(named("写入记忆")!);
+  await waitFor(() => expect(searchInputs()).toEqual([{ query: "测试.md", view: "raw", limit: 1 }]));
+  await act(async () => root.render(null));
+  await act(async () => {
+    lookup.resolve(ok({ ...pageInfo, hits: [{ path: "测试.md", ref: REF }] }));
+    await lookup.promise;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(calls.filter(({ capability }) => capability === "memory.remember")).toEqual([]);
+  expect(saved).not.toHaveBeenCalled();
+});
+
 const typeFilter = (input: HTMLInputElement, value: string) =>
   act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
