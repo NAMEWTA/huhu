@@ -53,17 +53,20 @@ test("actual host scope and font mapping for each moved rule family, with an unr
   ] as const) {
     const result = await postcss([okScopePlugin()]).process(read(filename), { from: filename });
     const root = result.root;
-    let matched = 0;
+    const fonts: [string, string][] = [];
     root.walkRules((rule) => {
       if (!rule.selector.includes(family)) return;
       expect(rule.selector).toContain(":where(");
       expect(rule.selector).toContain(".ok-root");
       rule.walkDecls("font-family", (decl) => {
-        expect(decl.value).toBe(font);
-        matched++;
+        fonts.push([rule.selector, decl.value]);
       });
     });
-    expect(matched).toBe(1);
+    // CodeMirror's scroller inherits the mapped face from its own container.
+    const scope = ":where(.ok-root, .ok-root *)";
+    const expected = [[family + scope, font]];
+    if (filename === inputCss) expected.push([`${family} .cm-scroller${scope}`, "inherit"]);
+    expect(fonts).toEqual(expected);
     expect(result.css).toContain("@layer vendor.ok-rules");
   }
   const mascot = read(blobCss);
