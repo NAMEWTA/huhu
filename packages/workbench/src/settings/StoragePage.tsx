@@ -520,9 +520,14 @@ export function StoragePage() {
                           ]}
                         />
                         {purpose === "share" ? (
-                          <p>仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。不附带模块凭据。</p>
+                          <p>
+                            仅导出允许分享的当前知识内容，去掉知识治理、受管版本和受遗忘限制的原文。不附带模块凭据。
+                          </p>
                         ) : (
-                          <p>本机备份会带走模块凭据，包括 MCP 来源凭据和 Git 远端认证。持有完整副本的人也能使用其中仍有效的凭据。</p>
+                          <p>
+                            本机备份会带走模块凭据，包括 MCP 来源凭据和 Git
+                            远端认证。持有完整副本的人也能使用其中仍有效的凭据。
+                          </p>
                         )}
                         <SettingsRow title={c.attachments}>
                           <ChoiceSwitch checked={attachments} onChange={setAttachments} label={c.attachments} />

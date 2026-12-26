@@ -43,7 +43,8 @@ export const t = {
     credentialCleared: "认证已清除",
     credentialDesktop: "请在桌面端配置该远端的认证。",
     credentialOptional: "可将此远端的用户名和密码或令牌保存在当前资料库中。",
-    credentialBoundary: "普通 Git 同步可携带邮箱、模型和 SSH 凭据，不含 MCP 来源凭据、Git 远端认证或本机执行许可。持有同步历史的人也能使用其中仍有效的凭据。",
+    credentialBoundary:
+      "普通 Git 同步可携带邮箱、模型和 SSH 凭据，不含 MCP 来源凭据、Git 远端认证或本机执行许可。持有同步历史的人也能使用其中仍有效的凭据。",
     credentialRequired: "请填写用户名和密码或令牌。",
     credentialRetrySave: "远端地址已保存。请重新保存该远端的认证。",
     credentialLoadError: "无法读取 Git 认证状态，请重试。",

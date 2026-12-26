@@ -425,7 +425,11 @@ test("真实普通快进因本地未提交正文被拒绝，保留旧HEAD和暂�
 describe("纳入范围（ACC-VS-06）", () => {
   test("同步携带 SSH 主机配置、密文和解锁文件，排除本地目录与其他凭据文件", async () => {
     const { a, b } = await twoVaults();
-    const shared = [".huhu/ssh/credentials/key.json", ".huhu/ssh/credentials/unlock.json", ".huhu/ssh/hosts/index.json"];
+    const shared = [
+      ".huhu/ssh/credentials/key.json",
+      ".huhu/ssh/credentials/unlock.json",
+      ".huhu/ssh/hosts/index.json",
+    ];
     const local = [".huhu/local/ssh/passphrase", ".huhu/local/deep/backup.dat", ".huhu/ssh/credentials/other.json"];
     for (const rel of [...shared, ...local]) put(a.root, rel, "fixture");
     await a.sync.run("sync");

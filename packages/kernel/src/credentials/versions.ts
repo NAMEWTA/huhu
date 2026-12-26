@@ -33,7 +33,7 @@ export const snapshotSchema = z.strictObject({
 export type Reference = z.infer<typeof reference>;
 export type Snapshot = z.infer<typeof snapshotSchema>;
 const scopeHash = z.string().regex(/^[0-9a-f]{64}$/);
-const unboundSchema = z.strictObject({ format: z.literal(1), scope: scopeHash, entries: z.array(scopeHash) });
+export const unboundSchema = z.strictObject({ format: z.literal(1), scope: scopeHash, entries: z.array(scopeHash) });
 const unboundFile = "initially-unbound.json";
 const keyFingerprintFile = "fingerprint";
 const keyFingerprint = (key: Uint8Array): string => createHash("sha256").update(key).digest("hex");
@@ -61,6 +61,10 @@ export function readJson(bytes: Buffer): unknown {
   } catch {
     throw new CredentialError("corrupt");
   }
+}
+
+export function credentialContext(scope: string, entityId: string, ref: Reference): string {
+  return JSON.stringify(["huhu/module-credentials/v1", scope, entityId, ref.purpose, ref.target, ref.key, ref.version]);
 }
 
 export class VaultVersions {
@@ -212,18 +216,6 @@ export class VaultVersions {
     return id;
   }
 
-  #aad(entityId: string, ref: Reference): string {
-    return JSON.stringify([
-      "huhu/module-credentials/v1",
-      this.#scope,
-      entityId,
-      ref.purpose,
-      ref.target,
-      ref.key,
-      ref.version,
-    ]);
-  }
-
   #versionFile(ref: Reference): string {
     const keys = this.#subdir("keys");
     const key = keys === null ? null : path.join(keys, ref.key);
@@ -237,7 +229,7 @@ export class VaultVersions {
     const envelope = readFileSync(file);
     const key = await this.#readKey(ref.key);
     try {
-      return open(key, envelope, this.#aad(entityId, ref));
+      return open(key, envelope, credentialContext(this.#scope, entityId, ref));
     } finally {
       key.fill(0);
     }
@@ -247,9 +239,10 @@ export class VaultVersions {
     const file = this.#versionFile(ref);
     const key = await this.#readKey(ref.key);
     try {
-      const envelope = seal(key, value, this.#aad(entityId, ref));
+      const envelope = seal(key, value, credentialContext(this.#scope, entityId, ref));
       writeFileSync(file, envelope, { flag: "wx", mode: 0o600, flush: true });
-      if (open(key, readFileSync(file), this.#aad(entityId, ref)) !== value) throw new CredentialError("corrupt");
+      if (open(key, readFileSync(file), credentialContext(this.#scope, entityId, ref)) !== value)
+        throw new CredentialError("corrupt");
     } finally {
       key.fill(0);
     }

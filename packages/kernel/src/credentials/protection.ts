@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scrypt } from "node:crypto";
 
-const MAGIC = Buffer.from("HUHU-CRED\x01", "binary");
+const MAGIC = Buffer.from("HUHU-CRED\x00\x01", "binary");
 const IV_LENGTH = 12;
 const TAG_LENGTH = 16;
 const KEY_LENGTH = 32;
@@ -73,10 +73,20 @@ export function seal(key: Buffer, value: string, aad: string): Buffer {
   return Buffer.concat([MAGIC, iv, cipher.getAuthTag(), ciphertext]);
 }
 
+// Keep binary envelopes binary on Git checkouts, even with core.autocrlf.
+export function isCredentialEnvelope(envelope: Buffer, payloadBytes?: number): boolean {
+  const header = MAGIC.length + IV_LENGTH + TAG_LENGTH;
+  return (
+    envelope.length > header &&
+    (payloadBytes === undefined || envelope.length === header + payloadBytes) &&
+    envelope.subarray(0, MAGIC.length).equals(MAGIC)
+  );
+}
+
 export function open(key: Buffer, envelope: Buffer, aad: string): string {
   const ivEnd = MAGIC.length + IV_LENGTH;
   const tagEnd = ivEnd + TAG_LENGTH;
-  if (key.length !== KEY_LENGTH || envelope.length <= tagEnd || !envelope.subarray(0, MAGIC.length).equals(MAGIC)) {
+  if (key.length !== KEY_LENGTH || !isCredentialEnvelope(envelope)) {
     throw new CredentialError("corrupt");
   }
   try {

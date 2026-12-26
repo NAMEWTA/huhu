@@ -698,7 +698,12 @@ export function HostEditorDialog({
               onChange={setPhrase}
             />
             {credentialStatus.data === "new" && (
-              <PassphraseField label="再次输入口令" hint={phraseHint} value={confirmPhrase} onChange={setConfirmPhrase} />
+              <PassphraseField
+                label="再次输入口令"
+                hint={phraseHint}
+                value={confirmPhrase}
+                onChange={setConfirmPhrase}
+              />
             )}
           </fieldset>
         )}

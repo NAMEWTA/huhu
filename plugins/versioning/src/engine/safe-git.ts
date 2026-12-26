@@ -109,14 +109,14 @@ export class SafeGit {
     if (records.length) await this.git.run(["update-index", "-z", "--index-info"], { env, input: records.join("") });
   }
 
-  async verifyCheckout(target: string, paths: string[]): Promise<void> {
+  async verifyCheckout(target: string, paths: string[], group = "保险箱"): Promise<void> {
     const attrs = ["filter", "text", "eol", "working-tree-encoding", "ident", "crlf"];
     const input = paths.map((file) => `${file}\0`).join("");
     for (const source of [[], [`--source=${target}`]]) {
       const { stdout } = await this.git.run(["check-attr", ...source, "-z", "--stdin", ...attrs], { input });
       const fields = stdout.split("\0").slice(0, -1);
       if (fields.some((value, index) => index % 3 === 2 && value !== "unspecified" && value !== "unset")) {
-        throw errors.invalidInput("Git 属性会转换保险箱文件，无法安全拉取该代资料");
+        throw errors.invalidInput(`Git 属性会转换${group}文件，无法安全拉取该代资料`);
       }
     }
   }
