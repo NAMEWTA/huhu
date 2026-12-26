@@ -139,7 +139,7 @@ afterEach(async () => {
 const mount = ({
   vaultId,
   ...props
-}: Partial<Pick<AppShellProps, "engineState" | "onOpenTour" | "search" | "onVaultChange">> & {
+}: Partial<Pick<AppShellProps, "engineState" | "onRestartEngine" | "onOpenTour" | "search" | "onVaultChange">> & {
   vaultId?: string;
 } = {}) =>
   act(async () => {
@@ -1039,7 +1039,7 @@ test("06 展开与收起复用原图标栏，Esc 归还焦点，无额外工作�
   const navigation = document.getElementById(trigger.getAttribute("aria-controls")!)!;
   expect(navigation.dataset.expanded).toBe("true");
   expect([...navigation.querySelectorAll(".shell-nav-label")].map((item) => item.textContent)).toEqual([
-    "应用菜单",
+    "固定侧栏",
     "首页",
     "任务",
     "邮件",
@@ -1451,4 +1451,62 @@ test("模块分组导航的选中项、展开状态和原页面跨宽窄导航�
   expect(tasksInput()).toBe(input);
   expect(input.value).toBe("尚未保存的任务内容");
   expect(host.querySelector('[data-testid="count-tasks"]')?.textContent).toBe("1");
+});
+
+test("A17 工作台只保留一个应用菜单，标签、新建与专注都在标题栏，状态在底栏", async () => {
+  await mount();
+  const title = host.querySelector('[data-testid="window-titlebar"]')!;
+  expect(host.querySelectorAll('[aria-label="Huhu 应用菜单"]')).toHaveLength(1);
+  expect(title.querySelector('[aria-label="Huhu 应用菜单"]')).not.toBeNull();
+  expect(title.querySelector('[aria-label="huhu workbench 首页"]')).not.toBeNull();
+  expect(title.contains(tab("首页"))).toBe(true);
+  expect(title.querySelector('[aria-label="专注模式"]')).not.toBeNull();
+  expect(host.querySelector(".hu-breadcrumb-bar")).toBeNull();
+  expect(host.querySelector('footer [data-testid="engine-state"]')?.textContent).toBe("引擎就绪");
+  await click(title.querySelector('[aria-label="打开功能标签"]')!);
+  expect(ui.getState().paletteOpen).toBe(true);
+});
+
+test("A17 覆层点外还焦，只有图钉能占位，解除固定后离开守卫拒绝仍保留输入", async () => {
+  await mount();
+  const trigger = host.querySelector<HTMLButtonElement>('[data-testid="workbench-nav-button"]')!;
+  const shell = host.querySelector<HTMLElement>(".hu-app")!;
+  const input = host.querySelector<HTMLInputElement>('[aria-label="home 输入"]')!;
+  const before = shell.dataset.rail;
+  await click(trigger);
+  expect(shell.dataset.rail).toBe(before);
+  rail("任务").focus();
+  await act(async () => void surface().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+  await click(trigger);
+  const pin = host.querySelector<HTMLButtonElement>('[aria-label="固定侧栏"]')!;
+  await click(pin);
+  expect(shell.dataset.rail).toBe("pinned");
+  await act(async () => void surface().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await click(host.querySelector('[aria-label="取消固定侧栏"]')!);
+  expect(shell.dataset.rail).toBe(before);
+  input.value = "未保存";
+  const release = registerModuleLeaveGuard(ui, "home", () => false);
+  try {
+    await click(rail("任务"));
+    await settle();
+    expect(ui.getState().activeModule).toBe("home");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(input.isConnected && input.value).toBe("未保存");
+  } finally {
+    release();
+  }
+});
+
+test("A17 引擎停止只有宿主提供了重启才能调用", async () => {
+  await mount({ engineState: "stopped" });
+  const restart = () => Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "重启引擎");
+  expect(restart()).toBeUndefined();
+  expect(host.querySelector('footer [data-testid="engine-state"]')?.textContent).toBe("引擎已停止");
+  const onRestartEngine = vi.fn();
+  await mount({ engineState: "crashed", onRestartEngine });
+  await click(restart()!);
+  expect(onRestartEngine).toHaveBeenCalledTimes(1);
 });

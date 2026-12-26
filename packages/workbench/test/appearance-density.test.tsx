@@ -707,3 +707,18 @@ test("同 Vault 新 Engine 身份回接时，旧字号保存不会覆盖当前�
   expect(applied()).toBe("15px");
   expect(slider.value).toBe("15");
 });
+
+test("A17 系统外观切换使用矢量日月，保存失败恢复跟随系统并保留主题", async () => {
+  const original = { ...defaults.appearance, mode: "system" as const };
+  appearanceController().set(original);
+  fixtures.write.mockRejectedValueOnce(new Error("写入被拒绝"));
+  await mount();
+  const icon = () => themeButton().querySelector("svg")!;
+  expect(icon().getAttribute("stroke-width")).toBe("1.5");
+  expect(icon().getAttribute("fill")).toBe("none");
+  const initial = icon().innerHTML;
+  await act(async () => void themeButton().click());
+  expect(appearanceController().get()).toMatchObject({ theme: original.theme, mode: "system" });
+  expect(icon().innerHTML).toEqual(initial);
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { mode: "dark" } });
+});
