@@ -326,14 +326,11 @@ export class VaultGit {
         // Scope the setting to this one observer; never change repository config.
         ["-c", "diff.autoRefreshIndex=false", "diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
     return (
-      await this.git.run(
-        [...args, "--", ...(p ? [":(top,literal)" + p] : []), ...diffExclusions],
-        {
-          ...(opts.tool ? toolReadOptions : {}),
-          ...gitSignal(opts.signal),
-          env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
-        },
-      )
+      await this.git.run([...args, "--", ...(p ? [":(top,literal)" + p] : []), ...diffExclusions], {
+        ...(opts.tool ? toolReadOptions : {}),
+        ...gitSignal(opts.signal),
+        env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
+      })
     ).stdout;
   }
 
