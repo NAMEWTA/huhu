@@ -16,14 +16,14 @@ import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { EncodingConversion } from "./viewers/EncodingConversion.js";
 import { useSourceMemories } from "./SourceMemories.js";
 import { NoteDocumentToolbar, type NoteToolbarProps, type Mode } from "./NoteDocumentToolbar.js";
+import { notesFeature } from "./notes-feature-intent.js";
 
-/** 新编辑器闭包（OK 编辑器 + Tailwind 作用域样式）按需加载，不进首屏（design §12 懒加载）。 */
-const loadEditorSurface = () => import("./documents/NoteEditorSurface.js");
+const { load: loadEditorSurface } = notesFeature(() => import("./documents/NoteEditorSurface.js"));
 const NoteEditorSurface = lazy(loadEditorSurface);
 
-/** 知识库界面一出现就在后台载入编辑器块（含 OK 内核），打开第一篇笔记时不再等待块的下载与求值（F09）。 */
+/** F09：打开或创建正文时即并行载入编辑器块，不等待文档内容回读。 */
 export function preloadEditorSurface(): void {
-  void loadEditorSurface();
+  void loadEditorSurface().catch(() => undefined); // 预取失败由实际打开时的 lazy 重试并交给错误边界。
 }
 
 /** 超过这个字符数的文档默认用源码模式打开：富文本要为整份文档建节点视图，1 MiB 级别会让“打开到可编辑”超过 500 ms。 */

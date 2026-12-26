@@ -14,3 +14,10 @@ export function releaseDocumentProviders(key: string): void {
   active = undefined;
   current.release();
 }
+
+/** Closing a restored tab may never have mounted an editor. Recheck the exact
+ * binding after the asynchronous import, including a rebind with the same key. */
+export function captureDocumentProviderScope(key: string): (() => boolean) | undefined {
+  const owner = active;
+  return owner?.key === key ? () => active === owner : undefined;
+}

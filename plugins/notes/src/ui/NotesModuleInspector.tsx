@@ -75,9 +75,14 @@ export function useNotesInspector(inspectorIntent: ReturnType<typeof useNotesFea
 
 type InspectorOwner = ReturnType<typeof useNotesInspector>;
 
-/** The existing editor event subscriptions retain their setup/cleanup site
- * relative to the shell's other effects. */
-export function useNotesInspectorComments({ inspector, inspectorTab, setInspector, setInspectorTab }: InspectorOwner) {
+/** 订阅正文或批注面板实际使用的事件源。隐藏的清退只能复用已请求的模块。 */
+export function useNotesInspectorComments(
+  { inspector, inspectorTab, setInspector, setInspectorTab, visitedInspector }: InspectorOwner,
+  inspectable: boolean,
+  markdown: boolean,
+) {
+  const needed = markdown || (inspectable && visitedInspector && inspectorTab === "comments");
+  const requested = useRef<Promise<typeof import("@huhu/editor/rich")> | null>(null);
   /** 工具栏“添加批注”：触发 OK 的选区入口（选区 / 取消 / 上下文冻结都在编辑器里；引用文字在已保存文本上由引擎解析）。 */
   const addComment = () => {
     setInspector(true);
@@ -86,9 +91,11 @@ export function useNotesInspectorComments({ inspector, inspectorTab, setInspecto
   };
   // 发布或从正文打开批注时，显示详情栏的批注页。
   useEffect(() => {
+    if (!needed) return;
     let off: (() => void) | null = null;
     let live = true;
-    void import("@huhu/editor/rich").then((m) => {
+    requested.current = import("@huhu/editor/rich");
+    void requested.current.then((m) => {
       if (!live) return;
       const showComments = () => {
         setInspector(true);
@@ -105,18 +112,18 @@ export function useNotesInspectorComments({ inspector, inspectorTab, setInspecto
       live = false;
       off?.();
     };
-  }, []);
-  const commentsVisible = inspector && inspectorTab === "comments";
+  }, [needed]);
+  const commentsVisible = needed && inspector && inspectorTab === "comments";
   useEffect(() => {
-    if (commentsVisible) return;
+    if (commentsVisible || !requested.current) return;
     let live = true;
-    void import("@huhu/editor/rich").then((m) => {
+    void requested.current.then((m) => {
       if (live) m.dismissOpenCommentThread();
     });
     return () => {
       live = false;
     };
-  }, [commentsVisible]);
+  }, [commentsVisible, needed]);
   return addComment;
 }
 

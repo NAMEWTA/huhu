@@ -46,7 +46,8 @@ import { notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
-import { documentSessions } from "./documents/useDocumentSession.js";
+import { captureDocumentProviderScope } from "@huhu/editor/document-provider-lifetime";
+import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
 import { NoteDocument, preloadEditorSurface } from "./NoteDocument.js";
@@ -132,6 +133,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const [dialogVersion, setDialogVersion] = useState(0);
   const setDialog = (next: DialogState) => {
     if (next) {
+      if (next.kind === "new" || next.kind === "daily") preloadEditorSurface();
       setDialogVersion((version) => version + 1);
       setError(null);
     }
@@ -142,19 +144,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const notesRoot = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const secondaryViews = useNotesSecondaryViews(engine, active, paneActive, selected, setError);
-  const {
-    knowledgeView,
-    setKnowledgeView,
-    inspectorIntent,
-    writable,
-    vault,
-    rememberPending,
-    setSearchRequest,
-    setMemoryRef,
-    setWikiPage,
-    setWikiProject,
-    views,
-  } = secondaryViews;
+  const { knowledgeView, setKnowledgeView, views, inspectorIntent, writable, vault } = secondaryViews;
+  const { rememberPending, setSearchRequest, setMemoryRef, setWikiPage, setWikiProject } = secondaryViews;
   const [historyGeneration, invalidateHistory] = useReducer((n: number) => n + 1, 0);
   const [sourceLocation, setSourceLocation] = useState<{ path: string; quote: string }>();
   const completeSourceLocation = useCallback(() => setSourceLocation(undefined), []);
@@ -292,7 +283,6 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     return flushed;
   };
 
-  const addComment = useNotesInspectorComments(inspectorOwner);
   const flushForComments = (): Promise<boolean> => (flushRef.current ? flushRef.current() : Promise.resolve(true));
   const [hasSourceSelection, setHasSourceSelection] = useState(false);
   useEffect(() => {
@@ -307,7 +297,10 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const restrictedFile =
     tab?.kind === "file" &&
     (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
-  const inspectorActive = active && paneActive && knowledgeView === "files" && tab?.kind === "file" && !restrictedFile;
+  const inspectable = tab?.kind === "file" && !skillTab && !restrictedFile;
+  const markdown = inspectable && /\.md$/i.test(tab.path);
+  const addComment = useNotesInspectorComments(inspectorOwner, inspectable, markdown);
+  const inspectorActive = active && paneActive && knowledgeView === "files" && inspectable;
   const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
   const headings = useNotesInspectorHeadings(editorPort, docText, outlineVisible);
   const selectedFile =
@@ -340,8 +333,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     ];
     return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
   }, [folders.data, every.data]);
-  // 知识库界面出现就预载编辑器块（F09：打开第一篇笔记不再等块下载与求值）
-  useEffect(() => preloadEditorSurface(), []);
+  useLayoutEffect(() => {
+    if (markdown) preloadEditorSurface();
+  }, [markdown]);
 
   // 打开的文档标签（DocTab 联合标签）；文件已不存在（回收 / 永久删除 / 改名后）的文件标签自动消失。
   // 只在两份列表都已加载后才裁剪（否则恢复出来的标签会在加载前被清空）。
@@ -419,10 +413,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     openDocuments.current = { vaultId, names };
     if (previous?.vaultId !== vaultId) return;
     const closed = [...previous.names].filter((name) => !names.has(name));
-    if (closed.length === 0) return;
+    const bound = captureDocumentProviderScope(documentProviderScope(engine));
+    if (!bound || !closed.length) return;
     void import("@huhu/editor/rich").then(({ dropProvider }) => {
       const current = openDocuments.current;
-      if (vaultRef.current !== vaultId || current?.vaultId !== vaultId) return;
+      if (!bound() || vaultRef.current !== vaultId || current?.vaultId !== vaultId) return;
       for (const name of closed) if (!current.names.has(name)) dropProvider(name);
     });
   }, [shell.tabs, vaultId]);
@@ -445,7 +440,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       setTextQuery("");
       if (tag && !every.data?.some((note) => note.path === path && note.tags?.includes(tag))) setTag(null);
     },
-    prepareViewerOpen,
+    prepareViewerOpen: (path, restricted, presentation) => {
+      if (!restricted && /\.md$/i.test(path) && (!hasProtectedSegment(path) || isKnowledgeWikiPath(path)))
+        preloadEditorSurface();
+      prepareViewerOpen(path, restricted, presentation);
+    },
     setError,
   });
   const {
@@ -712,7 +711,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                       </Suspense>
                       {detail}
                     </>
-                  ) : tab?.kind === "file" && (restrictedFile || !/\.md$/i.test(tab.path)) ? (
+                  ) : tab?.kind === "file" && !markdown ? (
                     <>
                       {archiveReturn}
                       <Suspense fallback={<p role="status">{t.loading}</p>}>
