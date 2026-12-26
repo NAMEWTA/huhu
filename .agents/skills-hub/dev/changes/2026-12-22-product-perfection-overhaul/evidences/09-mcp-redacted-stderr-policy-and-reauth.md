@@ -46,3 +46,11 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [六态](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 的 OAuth 等待 60 秒内两端都保留相同尝试，未交换、未刷新、未调用，最后确认取消。桌面 54 次状态成功、6 次未收回执，Web 53 次请求成功、10 次状态请求失败。失败均在 mcp.oauth.status。待核对定时重查对上次在途请求的影响。另需恢复隔离凭据服务。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。缓存后慢查询原实现会取消在途状态。f2d8fb21a 复用既有读，仍保留终态、取消和卸载。模拟时钟使后续键盘焦点失败，改为调用实际轮询回调并核对退出清退，17/17。实机以及凭据仍待验。
+
+## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
+
+[Windows 真实登录等待](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json) 使用隔离回环发起，桌面与 Web 各一次等待 60 秒，状态查询各 60/60，同一授权尝试保持、交换/刷新/工具调用均 0，取消回读成功。本轮不包含真实系统凭据写入。

@@ -1,5 +1,21 @@
 # 工作台开发交接
 
+## 2026-12-26 21:14 万文件显示、受限检索与回执核对
+
+af29cfd2e 的 [B07 真实一万文件](source/windows-display-cost-af29cfd2e.json) 热操作 60/60，[A12 受限检索](source/windows-e2-dispatch-af29cfd2e.json) 255/255，四个非空可见档均超时延目标。桌面到期计划和 Web 直达笔记[追加观测](source/windows-e13-diag-af29cfd2e.json)均通过原断言，保留先前失败和预算缺口。[A](../2026-12-22-product-perfection-overhaul/evidence.md) 和 [B](../2026-12-22-git-graph-and-vault-files/evidence.md) 可按原票查同名报告。下一步先合测试复现，再按分支复测目录、权限、首屏、SFTP、调度与编辑器本地在线状态。Windows 凭据写入仍阻塞，未触发 GitHub Actions 或发行。
+
+## 2026-12-26 20:56 桌面与 Web 的 OAuth、定时和资源复查
+
+af29cfd2e 的[双宿主读数与首败](source/windows-e13-af29cfd2e.json)已保全。MCP 等待同一尝试两端状态各 60/60，取消回读通过。Web 计划到期成功，桌面连续两次回执不符。Web 直达笔记的 Worker 结束时钟缺失。独立复核已查明目录挂载时机与本地在线状态存在重复工作。等待合入分支、定向复测与 B07 成本和 A12 五档结果。资源、凭据和终验条件未满足，未触发 Actions。
+
+## 2026-12-26 20:37 独立桌面七组和大库长文回读
+
+整合线 af29cfd2e 的[七组真实窗口](source/windows-journeys-af29cfd2e.json) 33 过 1 败。跟踪 D03 首败后已有 f14952b8e，另有 5b6db8e95 等待合入。196/198 个登记头在整合线，另外两条支线正在开发。长文保存成功，[回读](source/windows-e2-editor-af29cfd2e.json) 仍需 40.91 秒。SFTP、笔记单读、首页和直达笔记资源仍超标。继续核对授权轮询、空闲与计划到期、目录成本和五档受限搜索。保留凭据阻塞、旧端和最终同版缺口。未推送，未触发 Actions，未升版或发行。
+
+## 2026-12-26 20:23 重新同步后的正文写入、目录回放和双端构建
+
+整合线 af29cfd2e 已合入本次登记的 196 个分支头。169 个直接作为第二亲，27 个随历史后代带入，启动时保留的 99 个均在。新增的示例图采集支仍在开发。见[双亲台账](source/delivery-branches-20261226.tsv)和[逐项结果](source/windows-unit-af29cfd2e.json)。Windows 双构建已通过。后续先读本轮目录故障与计数、首屏样式、触控、档案和正文的独立桌面结果，再核对授权轮询、L3、SFTP 和资产预算。凭据写入宿主问题未解。19:54 回读 100 个头和 23 个标签与启动快照无变化，main、origin/main 均为 e39ebed98。仅本机开发，无 CI 触发、推送、升版、打标签、发行或归档。
+
 ## 2026-12-26 19:44 实机百页、待授权轮询与保存失败
 
 整合线 9bec8ab27 已包含 184 个已登记头，启动保留的 99 个都在。另有 6 个有独立提交的分支和 MCP 轮询修复需合入，见[双亲台账](source/delivery-branches-20261226.tsv)。[单测](source/windows-unit-9bec8ab27.json)、[Windows 实机](source/windows-journeys-9bec8ab27.json)、[百页](source/windows-graph-viewport-9bec8ab27.json)、[长文](source/windows-e2-editor-9bec8ab27.json)和[双端交互与六态](source/windows-e13-9bec8ab27.json)已登记。下一步复验慢轮询、批注分包、目录故障计数与触控、文档写入时机和重复读取。保留索引、资产、凭据和性能缺口。main 与 origin/main 仍为 e39ebed98，无开发期推送、升版、标签或发行。

@@ -65,3 +65,11 @@ Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [双端实测](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 六态各 60 秒。两端草稿和活动终端通过。无工作、计划到期缺内存样本，等待授权有未确认请求。保持原采样和成功条件，另行复验。
+
+## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
+
+[Windows 实际 60 秒](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json) 无任务时桌面 0 个引擎调用，Web 各一次首页、焦点和任务，双端各 4 次套接字心跳。桌面 27 个工作集样本，Web 30 个，最后 10 秒中位 756.7/527.7 MiB，峰值 841.9/612.2 MiB。授权待定桌面/Web 稳态 854.6/629.6 MiB。进程工作集直接相加，含重复共享页，采样间隔可能受阻塞影响。未证明非必要唤醒为零，内存未达标。桌面到期计划两轮回执未通过。
+
+## 2026-12-26 · Windows 增补回执 af29cfd2e
+
+[Windows 桌面追加观测](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-af29cfd2e.json) 增记单个计划的脱敏回执，未改时间窗和原断言。本轮历史从 0 到 1，同一计划、scheduled 和预定时间均匹配。任务已经完成，按预期得到 skipped 与 task-completed，场景通过。无精确执行时刻，不能从本轮倒推前两轮失败原因。等调度改动后复验。

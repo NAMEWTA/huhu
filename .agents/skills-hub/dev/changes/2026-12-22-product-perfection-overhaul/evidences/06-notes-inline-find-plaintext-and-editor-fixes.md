@@ -49,3 +49,11 @@ A06 全部交付与两轮独立审查闭环（复审 `APPROVE`，上游 `open-kn
 
 Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb` 上执行。仅本批文档另有变更。主检出 A 临时目录 `w1-repair-build-01` 对应 `pnpm --config.verify-deps-before-run=false build`，退出 0，含桌面打包前构建与样式核对，A/B/C 均 0。随后 `w1-f123-e2e-01` 通过共享验证槽、独立桌面运行 Playwright，单 worker 共 11 过，0 失败，0 跳过。筛选、命令和原始结果见总编排临时目录同名 JSON、本次 out.log 和 monitor.log。仅覆盖下列本票相关场景。
 - `tests/e2e/workflows/archives-tabs.spec.ts` 2/2。E05 核对档案附件与引用，U04 核对冲突不写、修正后改名保留记录、子目录与 Markdown 标签。仅覆盖此次候选筛选和档案关联回归。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。源码及富文本撤权、末字交接与普通文本写保护。Web 当前文件临时失败的旧实现可编辑却不能保存，已在原页重试并按 v1 送出一次完整草稿，确认后清退本地草稿。真实渲染待核。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 真实编辑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-bridge 11/11，覆盖并发手动保存、停放后组合输入、档案未知草稿恢复或丢弃、三种模式切换、重开、迟到回执。w30-zh 1/1。另见 [L3 实际写回](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json)，草稿与文件核对通过。

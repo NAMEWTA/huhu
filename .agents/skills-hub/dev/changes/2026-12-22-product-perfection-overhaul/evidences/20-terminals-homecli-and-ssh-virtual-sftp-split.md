@@ -30,3 +30,11 @@
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 [SFTP 独立远端表格](../../2026-12-22-workbench-delivery-program/source/windows-sftp-cad96c923.json) Windows 无头 Chromium，旧版 81ed9dc1d 和 cad96c923 都固定 600px、5000 项、6 列。新端原入口打包失败，改当前菜单后又因锁定字体缺失失败。接入随包字体后 60vh 将视口压成 480px，5 次全判失败。仅修正独立测试视口回原尺寸，原覆盖断言不变。5/5 成功，每次 335 个窗口全序覆盖，28 行挂载、21 行可见。首屏 p95 61.3 ms 仍超 50 ms。真实宿主网络与单独组件分列。 分段诊断显示首次设置滚动位置等待 27.6–41.7 ms。仅在临时入口省略新挂载自滚动区归零，等待转移至首次布局测量，未改产品。又发现强制合并 CSS 会同时加载 Noto 回退表，按生产分包只挂入口静态依赖后，每轮实查 101 个 Noto 字体面，五轮逐项全序通过，首屏 p95 70.4 ms，2/5 在 50 ms 以内。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。6841d8971 将重复窗口测量的比对前移到入队前。修复前的同尺寸触发多 29 次格式化，修复后窗口 11 项、表格 7 项通过。5,000 项实机与 p95 另核。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 真实回环](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) 5000 项首屏、键盘跨窗口、菜单和原选区 1/1。[原生产字体首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-af29cfd2e.json) 5 成 0 败，54.9、48、41.5、44.3、46.4 ms。p50 为 46.4 ms，p95 为 54.9 ms，仍未通过 50 ms。没有剔除首次样本。

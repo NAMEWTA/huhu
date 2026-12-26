@@ -40,3 +40,15 @@ Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json) 两次各 3 败后，合入 46ab3919e 的三文件复测 46/46。[实机附件](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json) 证实设置回来只发五次，展开、保存、刷新、末页中断、再试、重启和清空均核对全序。原断言通过，但中断时真实列表 5200，aria-description 写 10000。已加强原断言并检查根目录失败、子树排队、父子混合刷新及撤权。未以原脚本通过签收。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。3b3038f3a 保留展开目录的直系计数和子目录边，成功子树按最新列表计算。末页失败、根失败与父子部分成功均有旧实现失败证据，资源树事件 21/21。612322e11 对两份有意变更的文件更新回放补丁，1594 和 13 文件均逐字节吻合固定来源。待实机五页和故障计数。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 实机 w30-tree](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) 200 行规则、一万真实文件、五页每页 2000。按路径逐行扫描并核对计数，打开 10000、保存 5200、刷新 5200、末页受阻保留 5200 及错误说明、重试 10000、重启 5200、清空 10000。最多挂载 41 行。此轮为功能测试，30 次热操作成本另验。
+
+## 2026-12-26 · 显示规则实测成本 af29cfd2e
+
+[Windows 一万文件成本](../../2026-12-22-workbench-delivery-program/source/windows-display-cost-af29cfd2e.json)，真实独立桌面，HUHU_DISPLAY_RULE_PERF=1，单 worker 执行 tests/e2e/knowledge/display-rule-scale-cost.spec.ts。操作从点击保存计到回到知识库、展开目录计数和前两项一致且首行可命中。首次保存/清空 613.2/522.9 ms，预热各一次单列，热操作各 30 成、0 败、0 超时、0 跳过。保存 p50/p95 为 517.8/682.8 ms，清空为 442.0/895.2 ms。取升序第 15/29 个。两组最长帧间隔 131.2 和 53.5 ms。每次另查五页、逐窗核对全部路径和磁盘偏好，最多同时挂载 41 行。文件和 Git 可见路径摘要前后一致。

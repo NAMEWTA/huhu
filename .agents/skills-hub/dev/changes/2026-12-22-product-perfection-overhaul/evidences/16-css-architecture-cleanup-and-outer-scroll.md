@@ -39,3 +39,11 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-9bec8ab27.json) 320 和 390 像素触控通过。Web、Electron 1280 初轮都在任务导航分隔条失败。起点 220，向左 28 得到下限 200，旧断言 192。待从真实默认值向右增加空间后再回拖复测，保留方向、命中、相邻和回读断言。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。33 个脚本和样式文件首检 3 处格式差异，校正后通过。258 个样式文件分层、1773 个类、归属与重复检查通过。触控和首用另测。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-touch 4/4。320 和 390 H5，1280 Web 和 Electron，粗指针边缘命中、相邻操作和键盘焦点通过。原分隔条失败在本轮复测通过。邮件控件仍受凭据宿主影响，未包含在内。

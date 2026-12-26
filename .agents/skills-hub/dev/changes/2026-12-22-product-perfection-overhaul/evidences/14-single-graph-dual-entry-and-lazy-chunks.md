@@ -57,3 +57,19 @@ b5af551d7 通过 pnpm build 与 pnpm --filter @huhu/web run build。独立桌面
 ## 2026-12-26 · Windows 双宿主构建 cad96c923 与首败记录
 
 cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cad96c923.json)。[同次资源附件](../../2026-12-22-workbench-delivery-program/source/windows-a14-cad96c923.json) 桌面无库/恢复首页、Web 登录/直达笔记实际 CSS（原始字节含注入）分别 85727/175470、88058/475782，JS gzip 分别 311601/440234、315286/1542873。恢复首页 CSS 与直达笔记 CSS、JS 超出目标。连续转场另计，保留字体与每项资源名、字节和来源。两宿构建与样式检查通过，仍缺预算收敛与最终制品确认。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。模块行、树行和开关按使用位置加载，外壳持有快捷新建。原两份针对性测试共 11 败，整合后六文件 106/106，冷开邮件补定时吸附开关。双端构建已通过，仍需按宿主和路径列出实取。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-skins 5/5，覆盖通知、任务、系统页首次进入、失败重试及分包。[七段实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-af29cfd2e.json) 含注入的原始 CSS 与 gzip 9 JS 依次为桌面无库 81826/311647、恢复首页 170423/441697、Web 登录 84157/315331、直达笔记 478446/1522509 字节。首屏目标仍有三项超限，直达笔记中单项 host-fetch 样式 287800 字节。字体、三段累计转场另列，未用累计数代替独立入口。
+
+## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
+
+[E1 无缓存入口](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json) 桌面无库和 Home、Web 登录和 Home 各成 1。另三项入口对相应宿主不适用。Web 直达笔记首败 incomplete-loaded-assets，唯一未入账项为 179 字节专用 Worker。原响应逐字节符合构建，但 Resource Timing 为 −7.8 ms，父、子请求均无可核实的结束时钟。未以文件长度、响应或已解析脚本代替完成时刻。前述路由观察以独立方法统计，不与该样本混用。
+
+## 2026-12-26 · Windows 增补回执 af29cfd2e
+
+[Windows Web 直达笔记追加观测](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-af29cfd2e.json) 不改断言。子目标本轮收到 loadingFinished，265 项实取入账。JS gzip 1522509、CSS 原字节 462201、字体 612220。就绪 4282.8805 ms，首次有效操作 4340.3889 ms。首败保留。与另一次路由统计分列，不能据此宣称资产减少，原预算仍未满足。

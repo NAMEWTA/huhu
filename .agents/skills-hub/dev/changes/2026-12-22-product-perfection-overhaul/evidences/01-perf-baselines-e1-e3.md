@@ -327,3 +327,11 @@ Windows 同编译 cad96c923，用 [E1/E3 原采样](../../2026-12-22-workbench-d
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [交互与六态](../../2026-12-22-workbench-delivery-program/source/windows-e13-9bec8ab27.json) 适配浮动导航真实展开与动画轨道，原时限未变。Windows 桌面、Web 各 1 轮 16 步成功，均有 23 次可信输入，单轮 INP 分别 80 和 40 ms，不计多轮 p95。两宿空闲与到期计划各缺一次内存采样。授权等待状态请求另有失败。见[长文保存失败](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-9bec8ab27.json)。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+Windows L3 Web [50,000 字节长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json) 37/37。20 次输入 p95 4.1 ms，实际保存 1 次，在线及退出后接口、磁盘均与 50,020 字节期望值匹配，版本改变且摘要一致。保存回读分段 40913.613 ms，未与输入合计。前次 9bec8ab27 的失败仍在。此处为候选观察，不能补作旧端基线。
+
+## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
+
+[Windows L1 空闲、计划、授权和入口](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json)。桌面与 Web 的空闲、授权待定各一轮 60 秒通过。计划到期 Web 收到 task-completed，桌面两次均只核实历史从 0 到 1，回执断言失败。入口四段可计，Web 直达笔记因独立 Worker 计时不全失败，按入口判定还有三项宿主不适用。旧端与本次结果严格分开。

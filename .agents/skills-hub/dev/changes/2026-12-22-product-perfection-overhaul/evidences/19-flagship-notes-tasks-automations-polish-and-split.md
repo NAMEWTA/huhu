@@ -57,3 +57,11 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-9bec8ab27.json) 的 L3 Web 正文在 58127 ms 打开。20 次原始按键收到输入，notes.save 仅发一次，35758 ms 后传输失败，没有保存回读，20 键均不计有效样本。全阶段 15 成功、21 失败、1 跳过。重复订阅 notes.list 和 vault.indexSnapshot 的响应记录已保留，不能断言它们是保存失败的唯一原因。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。过滤宿主停用只发重同步，旧能力仍在时 Markdown 与 TXT 延迟保存均误放行；另有 3 种普通文本未停写。接入既有知识权限边界，保留独立技能来源。Web 重查期间的新末字只在当前授权确认后留档，临时失败时提供当前路径的原页重试。复测写条件 19、会话 140、档案 20、插件停用 3，均通过。长文与设备暂未计为成功。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[Windows 批注与索引](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-obs 10/11。真实双向定位在切换源码后再次选文失败。追踪中首次打开批注成功，切换后即时查询 .count() 未等到源码挂载，第二次调用时源码已被选中。f14952b8e 仅改用模式选中与正文真实可编辑状态同步，保留原超时和浮层清理断言，待合入复验。[L3 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json) 保存回读已成功，耗时仍长。

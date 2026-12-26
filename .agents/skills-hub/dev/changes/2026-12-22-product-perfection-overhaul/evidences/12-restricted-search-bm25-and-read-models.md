@@ -85,3 +85,15 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-26 · 实际百页、目录中断与长文保存复核 9bec8ab27
 
 [元数据与索引](../../2026-12-22-workbench-delivery-program/source/windows-unit-9bec8ab27.json) 输入反例在旧实现 3 败。新元数据供桌面与 Web，外部须先开放且无权读此视图，完整统计与含版本读取继续验证。旧测试把刚清空索引误判为健康，现分别验证锁忙待清理、清理完成仍待重建、重建后持久与查询恢复。内核复测 109/109。没有复用旧授权。热查和监听仍未达标。
+
+## 2026-12-26 · 正文写权限、首开样式与故障回读 af29cfd2e
+
+[Windows 分段验证](../../2026-12-22-workbench-delivery-program/source/windows-unit-af29cfd2e.json)。67fb1c6ab 不再为缺失的祖先名抛异常。权限、I/O 和链接环仍须立即拒绝，不复用授权结论。原测试 4 败 1 过，修复后缺失路径和实际路径 10/10。等待同口径热读和受限查询。
+
+## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
+
+[L3 普通读](../../2026-12-22-workbench-delivery-program/source/windows-e2-reads-af29cfd2e.json) 75 成 0 败 0 超时 0 跳过。笔记和任务热读各 30/30，p95 18.6694 与 10.4440 ms，仅任务达标。此处不含受限检索和监听。
+
+## 2026-12-26 · A12 同机受限检索 af29cfd2e
+
+[Windows L3 受限检索原探针](../../2026-12-22-workbench-delivery-program/source/windows-e2-dispatch-af29cfd2e.json) 正式模式合计 255 成、0 败、0 超时、0 跳过。按可见比例 0%、1%、10%、50%、100% 各取 40 次热请求，按 wallMs 升序第 38 个计，p95 分别 1.468、91.053、511.650、3088.821、11591.356 ms。非空四档共 160 次都超过 25 ms。保留逐次时长、原报告及事件散列。见[路径成本和权限反例](../../2026-12-22-workbench-delivery-program/source/windows-search-cost-20261226.md)。不能把可见比例 0% 一档代作其余档结论，也不能通过跳过权限复查降低耗时。

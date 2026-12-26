@@ -1,5 +1,16 @@
 # 工作台整批交付证据
 
+## 当前审核入口
+
+[A 的 24 张原票与报告](../2026-12-22-product-perfection-overhaul/evidence.md) · [B 的 15 张原票与报告](../2026-12-22-git-graph-and-vault-files/evidence.md) · [39 票进度](source/delivery-tickets-20261226.md) · [最近一轮验证](handoff.md)
+
+| 核查项 | 记录 | 如何判断 |
+| --- | --- | --- |
+| 接手前清理 | [原始分支表](source/branches-20261226.tsv) | 只描述上次同步，按当时的提交回查 |
+| 本次整合 | [双亲和主线包含证明](source/delivery-branches-20261226.tsv) | 每个未回收的原始头及本次分支各一行。两端主线列都为 1 才能通过包含检查 |
+| Windows 开发验证 | [提交、首败与复验](source/delivery-20261226.md) | 先核对产品与测试版本，再看命令、实跑项及原始数据摘要 |
+| 交付条件 | [组合场景和终点](spec.md) | 最终主线、版本提交、标签和正式制品须分别核验。开发实测不能抵扣终验 |
+
 ## 2026-12-26 本机接手核对
 
 [A 的原票报告](../2026-12-22-product-perfection-overhaul/evidences/)和 [B 的原票报告](../2026-12-22-git-graph-and-vault-files/evidences/)仍须按[组合条件](spec.md)补齐终验。本次只整理开发起点。此前的 `main` 为 `2c0bcd3f8`。Windows 主检出从 [0238d3195](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1) 接续。这个提交已推到 `origin/main` 并回读。[主线 CI #589](https://github.com/NAMEWTA/huhu/actions/runs/51877452907) 在三平台暴露问题，见[首败和下一步](handoff.md)。没有升版、打标签、发布、部署或归档。后续文档提交会继续推进主线。
