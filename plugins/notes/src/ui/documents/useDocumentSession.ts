@@ -10,8 +10,6 @@ import {
   useEngine,
   useQueryClient,
 } from "@huhu/workbench";
-import { extensionOf } from "@huhu/ui";
-import { MARKDOWN_EXT } from "../../shared/text-encoding.js";
 import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { browserNoteDraft } from "./browser-note-draft.js";
@@ -60,12 +58,12 @@ function withdrawal(engine: Client) {
   return created;
 }
 
-function observeNotesStop(engine: Client, qc: Queries) {
+function observeNoteAccess(engine: Client, qc: Queries) {
   const boundary = withdrawal(engine);
   let cancel: (() => void) | undefined;
   const off = engine.onSessionObservation((event) => {
-    if (event) {
-      if (event.vaultId !== engine.vaultId || event.type !== "plugin.stateChanged") return;
+    if (!event || event.vaultId !== engine.vaultId) return;
+    if (event.type === "plugin.stateChanged") {
       const payload = event.payload;
       if (!("id" in payload) || payload.id !== "notes" || !("state" in payload)) return;
       if (payload.state === "disabled" || payload.state === "failed") {
@@ -73,10 +71,10 @@ function observeNotesStop(engine: Client, qc: Queries) {
         boundary.set("denied");
         return;
       }
-      if (payload.state !== "active") return;
-    }
-    // 重新启用或事件断档后，只等既有发现查询的新成功。普通失效不改变编辑状态。
-    if (!boundary.get()) return;
+      if (payload.state !== "active" || !boundary.get()) return;
+    } else if (event.type !== "knowledge.policyChanged") return;
+    // Both filtered hosts publish a policy change on resync instead of the
+    // underlying Notes event. Metadata can settle before discovery does.
     cancel?.();
     boundary.set("pending");
     const cache = qc.getQueryCache();
@@ -181,7 +179,7 @@ function bindDocument(engine: Client, qc: Queries, path: string, source: Source 
   return {
     engine,
     autosave,
-    ...(MARKDOWN_EXT.has(extensionOf(path)) && { canSaveBody }),
+    canSaveBody,
     onSaved: () => {
       void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "notes.backlinks", { path }) });
       if (archive?.kind === "archive")
@@ -200,7 +198,7 @@ export function DocumentSessionConnection() {
   const qc = useQueryClient();
   useLayoutEffect(() => {
     const { vaultId, connectionGeneration } = engine;
-    const stopObserving = observeNotesStop(engine, qc);
+    const stopObserving = observeNoteAccess(engine, qc);
     const disconnect = documentSessions.bindVault(
       vaultId,
       connectionGeneration,

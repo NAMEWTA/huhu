@@ -51,7 +51,6 @@ afterEach(async () => {
   document.body.replaceChildren();
   removeDialogShim?.();
   removeDialogShim = undefined;
-  if (vi.isFakeTimers()) vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -164,19 +163,30 @@ test.each(["complete", "cancel", "unmount"])("OAuth polling preserves a slow sta
   await clickButton(panel, "登录 OAuth");
   const dialog = panel.querySelector("dialog")!;
   dialog.querySelector<HTMLInputElement>('input[name="account"]')!.value = "测试账号";
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  const tick = (ms: number) =>
-    act(async () => {
-      await vi.advanceTimersByTimeAsync(ms);
+  // Exercise the actual poll callback without replacing jsdom's frame clock.
+  const intervals = vi.spyOn(globalThis, "setInterval");
+  const cleared = vi.spyOn(globalThis, "clearInterval");
+  const polls = () =>
+    intervals.mock.calls.flatMap(([callback, delay], index) => {
+      const id = intervals.mock.results[index]!.value;
+      return delay === 1000 && !cleared.mock.calls.some(([handle]) => handle === id) ? [callback] : [];
     });
+  const tick = async () => {
+    const active = polls();
+    expect(active).toHaveLength(1);
+    await act(async () => {
+      active[0]!();
+    });
+  };
   await clickButton(dialog, "开始登录");
   await waitFor(() => expect(dialog.textContent).toContain("正在验证授权"));
   expect(signals).toHaveLength(1);
-  await tick(1000);
+  await tick();
   expect(signals).toHaveLength(2);
 
   if (end === "complete") {
-    await tick(2000);
+    await tick();
+    await tick();
     expect(signals[1]?.aborted).toBe(false);
     expect(signals).toHaveLength(2);
     slow.resolve({ state: "complete" });
@@ -190,10 +200,7 @@ test.each(["complete", "cancel", "unmount"])("OAuth polling preserves a slow sta
     root = undefined;
     expect(signals[1]?.aborted).toBe(true);
   }
-  // Completion and cancellation also refresh the vault once. Neither should keep polling.
-  const settled = signals.length;
-  await tick(3000);
-  expect(signals).toHaveLength(settled);
+  expect(polls()).toHaveLength(0);
   expect(cancel).toHaveBeenCalledTimes(end === "cancel" ? 1 : 0);
 });
 

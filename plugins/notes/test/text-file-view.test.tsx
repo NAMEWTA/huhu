@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./editor-range-geometry.js";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type ReactNode } from "react";
@@ -34,7 +35,10 @@ vi.mock("@huhu/workbench", () => ({
     refetch: vi.fn(),
   }),
 }));
-vi.mock("../src/ui/documents/useDocumentSession.js", () => ({ useDocumentSession: () => h }));
+vi.mock("../src/ui/documents/useDocumentSession.js", () => ({
+  useDocumentSession: () => h,
+  useNoteWriteAccess: () => ({ notice: h.vault.readOnly ? "此资料库以只读方式打开，不能编辑或保存文档。" : "" }),
+}));
 vi.mock("../src/ui/explorer/ResourceTree.js", () => ({ ResourceTree: () => null }));
 vi.mock("../src/ui/viewers/FileChrome.js", () => ({
   FileToolbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,

@@ -403,29 +403,34 @@ export class DocumentSession extends SessionWriter {
     if (this.isBaselineCurrent(deferred.generation) && deferred.loadSeq === this.loadSeq) this.notifyExternalChange();
   };
 
-  /** 收到磁盘变更通知后刷新干净缓冲，或先复读磁盘确认冲突。 */
+  /** Keep any final editor input in memory until the current browser can read this path again. */
   revalidateBrowserAccess(): void {
     if (!this.browserDraft || this.disposed || !this.connection) return;
     const check = ++this.browserAccessCheck;
+    const connection = this.connection;
+    const current = () => check === this.browserAccessCheck && this.connection === connection && !this.disposed;
     this.loadSeq++;
     this.browserAccessCurrent = false;
-    this.notifyReaders();
-    void this.request<NoteFile>("notes.read", { path: this.id.path }).then(
+    this.browserAccessPending = this.request<NoteFile>("notes.read", { path: this.id.path }).then(
       () => {
-        if (check === this.browserAccessCheck) {
-          this.browserAccessCurrent = true;
-          this.notifyReaders();
-        }
+        if (!current()) return;
+        this.browserAccessPending = undefined;
+        this.browserAccessCurrent = true;
+        this.emit();
       },
       (error: unknown) => {
-        if (check === this.browserAccessCheck) this.clearDeniedBrowserDraft(error);
+        if (!current()) return;
+        this.browserAccessPending = undefined;
+        this.clearDeniedBrowserDraft(error);
       },
     );
+    this.notifyReaders();
   }
 
   private clearDeniedBrowserDraft(error: unknown): boolean {
     if (!this.browserDraft || !(error instanceof Error) || error.message !== "资料不存在或不可访问") return false;
     this.browserAccessCheck++;
+    this.browserAccessPending = undefined;
     this.browserAccessCurrent = false;
     this.baselineGeneration++;
     this.clearAutosave();

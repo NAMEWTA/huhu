@@ -148,6 +148,47 @@ function browserDraftFixture(): BrowserNoteDraft {
 }
 
 describe("F06 Web 本地草稿", () => {
+  test("权限重查期间收到桥接末字，最后一次退出等待授权后才保存完整草稿", async () => {
+    const browserDraft = browserDraftFixture();
+    const engine = new FakeEngine({ "a.md": "原文" });
+    const session = mk(engine, "a.md", { browserDraft, autosave: () => false });
+    await session.load();
+    session.setText("未存");
+    const read = Promise.withResolvers<void>();
+    engine.readGate = read.promise;
+    session.revalidateBrowserAccess();
+    session.attachDrainer(() => session.setText("未存末字"));
+    const close = session.dispose();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browserDraft.read()?.text).toBe("未存");
+    read.resolve();
+    await close;
+    expect(browserDraft.read()).toMatchObject({ text: "未存末字", baseVersion: "1" });
+    expect(engine.calls).not.toContain("notes.save");
+    const reopened = mk(engine, "a.md", { browserDraft });
+    await reopened.load();
+    expect(reopened.getSnapshot().draft?.text).toBe("未存末字");
+  });
+
+  test("重查失败不能静默释放末稿，重试获准才更新浏览器草稿", async () => {
+    const browserDraft = browserDraftFixture();
+    const engine = new FakeEngine({ "a.md": "原文" });
+    const session = mk(engine, "a.md", { browserDraft, autosave: () => false });
+    await session.load();
+    session.setText("初稿");
+    engine.failRead = new Error("断线");
+    session.revalidateBrowserAccess();
+    session.setText("完整稿");
+    await expect(session.dispose()).rejects.toThrow(/确认.*权限/);
+    expect(browserDraft.read()?.text).toBe("初稿");
+    expect(session.currentText()).toBe("完整稿");
+    engine.failRead = null;
+    session.revalidateBrowserAccess();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(browserDraft.read()?.text).toBe("完整稿");
+    await session.dispose();
+  });
+
   test.each([true, false])("浏览器刷新前于 800 ms 内保留正文（自动保存 %s）", async (autosave) => {
     const browserDraft = browserDraftFixture();
     const eng = new FakeEngine({ "a.md": "old" });
