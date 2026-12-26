@@ -40,3 +40,28 @@
 单独的桌面重开图为 19:03，三个快捷时刻确为 18:48 / 19:00 / 19:18。强制颜色+降动效图则有原生滑块、拇指和深色焦点框，但白底上的内部轴标签太淡。直接解码同 PNG（左上为原点，半开区域；相对亮度对比白底），06／12／18 在 x=[85,101)、[152,168)、[219,235)，共同 y=[196,205)；区内**最深已栅格像素**与相邻白底最高对比分别为 1.46:1／1.46:1／1.46:1。这是该截图的特定栅格测量，不是全主题色值或无障碍认证。不能仅凭可操作滑块宣称刻度足够清楚。
 
 这批静帧不证明运动时序或所有宿主。后续源曾把月牙的填色/描边从 SVG 属性移到 CSS；必须在最终候选重新取得原真实旅程和四态/原生/强制颜色图，特别检查只让轴标签在强制颜色时跟随系统文字色，保留原生拖动/键盘、焦点和降动效。此记录不签 B13 或 A24。
+
+## 2026-12-26 · 整合候选静态复核与重验入口
+
+本次只读对照 `f6ac40bfe`，没有运行测试或取图。与 `fe0c94cc` 相比，`TimeArc.tsx`、`time-arc.css`、`time-arc-palette.ts`、下列两个单测和组合 spec 相同。日期控件已拆出月历组件，启动夹具和工作台也有变动。历史结果仅适用于历史产品。
+
+- #502 的 06／12／18 浅色标签已有针对性修正。`time-arc.css` 在强制颜色下将轴的文字色设为 `CanvasText`，让 SVG 的 `text` 以 `currentColor` 覆盖时段填色。原生滑尺与焦点轮廓保留，降动效时直接显示读数。
+- [#578 的历史反例及六图](../../2026-12-22-workbench-delivery-program/source/ci-578/original-native-web-and-unit-receipt-boundary.json)记录旧产品 `e212521f9` 在快捷项布局断言失败。新产品 `fe0c94cc` 的 Electron 和 Web 各一次通过，五标签计算填色匹配轴文字色，强色 PNG 的特定栅格诊断通过。该轮单测报告不完整，整轮失败。后续 [#582 同产品回执](../../2026-12-22-workbench-delivery-program/source/ci-582/exact-ordinary-and-development-integration.json)补齐 24＋4 项。未据此推断系统色数值或所有环境的对比度。
+
+### 重验命令
+
+由 Lead 在同一冻结提交和隔离测试环境中按资源规则逐项执行。使用匹配的桌面和 Web 构建、Playwright Chromium 与测试库。两条 E2E 都启动 Electron，第一条还显式打开有界面 Chromium。Windows 须隔离整个进程树，无法隔离时交 CI 的独立显示环境。
+
+```sh
+pnpm exec vitest run packages/ui/test/date-fields.test.tsx
+pnpm exec vitest run packages/ui/test/time-arc.test.tsx
+pnpm build
+pnpm --filter @huhu/web run build
+pnpm e2e tests/e2e/workflows/tasks-motion-combo.spec.ts -g 'B13 全天拖动与夜间月亮' --workers=1 --retries=0 --reporter=list,json
+```
+
+运行 E2E 前把 `PLAYWRIGHT_JSON_OUTPUT_NAME` 设为本轮独立的 JSON 文件名，保留首败和每次退出状态。按附件名称从结果的 `attachments` 解码 `image/png` 的 Base64 `body`，保留原图与摘要。
+
+1. 对照 [B2](../source/time-arc-B2.png) 的 Web 07:15 静止、13:30 按住拖动、18:00 关闭吸附点刻度、19:00 松手后月牙。另取 Web 强制颜色＋降动效和桌面 19:03 重开，共六图。逐项核对三项快捷时刻、文字裁切、焦点与投影。五个标签须匹配实际系统文字色，另看 PNG 中 06／12／18 与相邻背景，尺寸变化时重定位标签。
+2. Web 端核对丢失捕获及触摸取消回到 18:00、首末分钟不翻日、保存前零计划。浏览器洛杉矶、库区台北，保存 19:03 对应同日 11:03 UTC，双端重开仍为 19:03，计划数和修订不变。桌面另核对自动化时刻、纽约 DST 缺口拒存、重叠须选偏移，选较晚一次后读回 `2099-11-01T06:30:00.000Z` 并重开。
+3. 另按 [T/U 矩阵](../verification.md)补齐逐分钟时段交界、真实触摸纵滚、快速反向、中途切换降动效、读屏、主题密度和缩放、断线与通知次数等实机证据。六图和这两条用例不能单独签收整票。
