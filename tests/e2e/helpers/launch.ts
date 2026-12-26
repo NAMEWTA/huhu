@@ -128,6 +128,7 @@ type LaunchTarget = {
   profile: string | undefined;
   history: string | undefined;
   directories: PrivateDirectory[];
+  screenshotCore?: Awaited<ReturnType<typeof import("./screenshot-core.js").reserveScreenshotCore>>;
 };
 
 function ownedDirectory(directory: string): PrivateDirectory {
@@ -152,13 +153,13 @@ function verifyPrivateTarget(target: LaunchTarget): void {
   }
 }
 
-function fixtureTarget(ownedLinuxClose: boolean, restartable = false): LaunchTarget {
+function fixtureTarget(ownedLinuxClose: boolean, restartable = false, temporary = tmpdir()): LaunchTarget {
   // The existing opt-in Linux contract and the old ordinary profile contract
   // are unchanged. The additional restartable opt-in owns a private profile on
   // every host, including when two fixture applications coexist.
   const strict = ownedLinuxClose && process.platform === "linux";
   const privateProfile = strict || restartable;
-  const base = mkdtempSync(path.join(tmpdir(), strict ? "b" : "huhu-e2e-"));
+  const base = mkdtempSync(path.join(temporary, strict ? "b" : "huhu-e2e-"));
   const canonical = privateProfile ? realpathSync.native(base) : base;
   const vault = privateProfile ? path.join(canonical, "vault") : base;
   const runtime = strict ? path.join(canonical, "r") : undefined;
@@ -186,6 +187,7 @@ async function finishRestartable(target: LaunchTarget, child: ChildProcess | und
   await waitForOwnedChildExit(child);
   verifyPrivateTarget(target);
   if (target.strict) return;
+  if (target.screenshotCore) return target.screenshotCore.finish();
   // Mail does not enable HomeCLI. On these hosts there is no proof of a
   // surviving Core descendants identity, so never infer a pipe or stop it.
   // Host-level actual descendant drainage remains independently mandatory.
@@ -220,6 +222,13 @@ async function launchFixtureSession(
   // First-window failure and normal close must drain the same launch. A failed
   // close or Core check does not discharge the other ownership checks.
   async function closeOwned(application: ElectronApplication, failures: unknown[]) {
+    if (target.screenshotCore) {
+      try {
+        await target.screenshotCore.capture(application);
+      } catch (error) {
+        failures.push(error);
+      }
+    }
     try {
       await application.close();
     } catch (error) {
@@ -247,6 +256,8 @@ async function launchFixtureSession(
       else if (child && !owned) await waitForOwnedChildExit(child);
     } catch (error) {
       failures.push(error);
+    } finally {
+      target.screenshotCore?.release();
     }
   }
 
@@ -343,6 +354,53 @@ async function launchFixtureSession(
   };
 }
 
+function disposePrivateTarget(target: LaunchTarget) {
+  verifyPrivateTarget(target);
+  // Unlike the historical generic Windows temporary cleanup, this
+  // affirmative owner must not report success when its own root remains.
+  rmSync(target.canonical, { recursive: true, maxRetries: 10, retryDelay: 300 });
+  if (existsSync(target.canonical)) throw new Error("本次夹具私有根未全部清理");
+}
+
+/** A private screenshot gallery may start the real isolated HomeCLI Core.
+ * The Mail restart contract stays separate and never authorizes a Core stop. */
+export async function openScreenshotApp(prepareVault: (vault: string) => void) {
+  // The per-user macOS temporary path can exceed the Unix holder socket budget.
+  const target = fixtureTarget(true, true, process.platform === "darwin" ? "/tmp" : tmpdir());
+  const directory = (name: string) => {
+    const folder = path.join(target.canonical, name);
+    mkdirSync(folder, { mode: 0o700 });
+    target.directories.push(ownedDirectory(folder));
+    return folder;
+  };
+  const home = directory("home");
+  const env: NodeJS.ProcessEnv = {
+    HOME: home,
+    USERPROFILE: home,
+    XDG_CONFIG_HOME: home,
+    GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig"),
+  };
+  prepareVault(target.vault);
+  verifyPrivateTarget(target);
+  if (!target.strict) {
+    const runtime = process.platform === "win32" ? undefined : directory("r");
+    if (runtime) {
+      if (Buffer.byteLength(runtime) + 45 > 103) throw new Error("截图夹具私有运行路径过长");
+      env.XDG_RUNTIME_DIR = runtime;
+    }
+    const { reserveScreenshotCore } = await import("./screenshot-core.js");
+    target.screenshotCore = await reserveScreenshotCore(target.vault, runtime, () => verifyPrivateTarget(target));
+  }
+  const session = await launchFixtureSession(target, env, undefined, root, false);
+  return {
+    page: session.page,
+    async close() {
+      await session.close();
+      disposePrivateTarget(target);
+    },
+  };
+}
+
 /** A single private fixture may park/reopen its own app, never a caller-supplied
  * Vault, profile, runtime or PID. Failure retains that fixture and its evidence. */
 export async function openRestartableOwnedApp(
@@ -357,13 +415,7 @@ export async function openRestartableOwnedApp(
     initial,
     () => launchFixtureSession(target, ownEnv, undefined, applicationRoot, false),
     (session) => session.close(),
-    () => {
-      verifyPrivateTarget(target);
-      // Unlike the historical generic Windows temporary cleanup, this
-      // affirmative owner must not report success when its own root remains.
-      rmSync(target.canonical, { recursive: true, maxRetries: 10, retryDelay: 300 });
-      if (existsSync(target.canonical)) throw new Error("本次夹具私有根未全部清理");
-    },
+    () => disposePrivateTarget(target),
   );
   return {
     app: initial.app,

@@ -4,14 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { newVaultId } from "../../packages/contracts/src/ids.js";
 import { FORMAT_VERSION, VaultJsonSchema } from "../../packages/vault/src/vault.js";
-import {
-  electronEnvironment,
-  openRestartableOwnedApp,
-  rmTree,
-  root,
-  testEnv,
-  withPluginChoices,
-} from "./helpers/launch.js";
+import { electronEnvironment, openScreenshotApp, rmTree, root, testEnv, withPluginChoices } from "./helpers/launch.js";
 import { treeItem } from "./helpers/tree.js";
 import { call } from "./knowledge/session-slow-bridge.js";
 
@@ -103,28 +96,20 @@ async function capture(page: Page, size: Size, name: string) {
 
 async function withWorkbench(size: Size, run: (page: Page) => Promise<void>) {
   mkdirSync(DIR!, { recursive: true });
-  const home = mkdtempSync(path.join(tmpdir(), "huhu-shots-home-"));
+  const { page, close } = await openScreenshotApp(seed);
   try {
-    const { page, close } = await openRestartableOwnedApp(
-      { HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: home, GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig") },
-      seed,
-    );
-    try {
-      await viewport(page, size);
-      // 就绪文字在底栏的无障碍状态中，必须同时看到本次资料库和有数据的首页。
-      await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
-      await expect(page.getByTestId("vault-name")).toHaveText(vaultName);
-      const board = page.getByTestId("home-dashboard");
-      await expect(board.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
-      const recent = board.getByTestId("card-recent").locator(".notes-home-widget-note");
-      await expect(recent.filter({ hasText: "湖畔观察" })).toBeVisible();
-      await expect(board.getByTestId("focus-time")).toBeVisible();
-      await run(page);
-    } finally {
-      await close();
-    }
+    await viewport(page, size);
+    // 就绪文字在底栏的无障碍状态中，必须同时看到本次资料库和有数据的首页。
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
+    await expect(page.getByTestId("vault-name")).toHaveText(vaultName);
+    const board = page.getByTestId("home-dashboard");
+    await expect(board.getByTestId("card-open").locator("strong")).toHaveText(/^\d/);
+    const recent = board.getByTestId("card-recent").locator(".notes-home-widget-note");
+    await expect(recent.filter({ hasText: "湖畔观察" })).toBeVisible();
+    await expect(board.getByTestId("focus-time")).toBeVisible();
+    await run(page);
   } finally {
-    rmTree(home);
+    await close();
   }
 }
 
