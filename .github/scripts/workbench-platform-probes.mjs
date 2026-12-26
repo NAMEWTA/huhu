@@ -1,31 +1,167 @@
-// Scoped, disposable Linux QA; exact historical Web Notes E1 plus passive original worker clock witness, no E2 or final acceptance.
+// Scoped disposable Linux A20 CI. No version, release, deployment, or whole-ticket acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { instrument, e1Report } from "./workbench-a01-legacy-summary.mjs";
+import { cohorts, witnesses, summarizeUnit, summarizeBrowser, summarizeE2 } from "./workbench-a20-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a01-e1-original-clock-r2-20261225";
-const b="81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1";
-const baseline="f5f3dffdc50ebf0f5f20c0ab55171cbfc08716b5";
-const historicalApproved = [
+const ref = "refs/heads/qa/workbench-delivery-a20-sftp-r2-20261225";
+const b = "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1";
+const tree = "2b3ed6bbfb2e431e4f4503795ad65a01c5b05f30";
+const expectedParents = ["754e45a74545f4de1a8d15216ec71d1121dd23cd"];
+const firstJoint = "ab2c5b053170aae49867f03ace0ae68cd9cae229";
+const firstJointTree = "86cd839f1eefc0efa3343881ae31c5c3a89dc560";
+const firstJointParents = ["8ec9ed589a4a0cab3ac17efa50cec48854cff0c5", "e481647a8f565b766352d1d343da875d184f7529"];
+const repairChain = [
+  {
+    "child": "754e45a74545f4de1a8d15216ec71d1121dd23cd",
+    "parent": "ab2c5b053170aae49867f03ace0ae68cd9cae229",
+    "paths": [
+      "packages/ui/test/terminal-view.test.tsx",
+      "tests/e2e/ssh/sftp-virtual-table.spec.ts"
+    ]
+  },
+  {
+    "child": "e4af7be0585c9a089521b8027ed5dfe9d8b50fd1",
+    "parent": "754e45a74545f4de1a8d15216ec71d1121dd23cd",
+    "paths": [
+      "plugins/ssh/src/ui/files.css"
+    ]
+  }
+];
+const base = "bbff88d86b7f402589d1eb0eace17f213f96b8b2";
+const scopeFix = "b24244c15e5153a94f911e259b32e824f9b8bb8d";
+const chain = [
+  {
+    "child": "be0b68cd17a81fd5f5fbc94402ea33f14c8659dd",
+    "parent": "bbff88d86b7f402589d1eb0eace17f213f96b8b2",
+    "paths": [
+      "plugins/ssh/test/fake-server.ts",
+      "plugins/ssh/test/file-table-virtual.test.tsx",
+      "plugins/ssh/test/files-panel.test.tsx",
+      "tests/e2e/ssh/sftp-virtual-table.spec.ts"
+    ]
+  },
+  {
+    "child": "df52c59e8c75d3a26aa0972c684fbbfc0c108ed6",
+    "parent": "be0b68cd17a81fd5f5fbc94402ea33f14c8659dd",
+    "paths": [
+      "plugins/ssh/src/ui/FileTable.tsx",
+      "plugins/ssh/src/ui/FileWorkspace.tsx",
+      "plugins/ssh/src/ui/FilesPanel.tsx",
+      "plugins/ssh/src/ui/file-table-window.ts",
+      "plugins/ssh/src/ui/files.css"
+    ]
+  },
+  {
+    "child": "bcf92db7855b765ed3ef35baf3b016aa99092aa1",
+    "parent": "df52c59e8c75d3a26aa0972c684fbbfc0c108ed6",
+    "paths": [
+      "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "tests/e2e/ssh/sftp-virtual-table.spec.ts"
+    ]
+  },
+  {
+    "child": "b24244c15e5153a94f911e259b32e824f9b8bb8d",
+    "parent": "bcf92db7855b765ed3ef35baf3b016aa99092aa1",
+    "paths": [
+      "plugins/ssh/src/ui/FileTable.tsx",
+      "plugins/ssh/src/ui/FileWorkspace.tsx",
+      "plugins/ssh/src/ui/file-table-window.ts"
+    ]
+  }
+];
+const terminalChain = [
+  {
+    "child": "b9de10cf743c8fff8090c0d442cb4d19bc3725b0",
+    "parent": "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+    "paths": [
+      "packages/ui/test/terminal-view.test.tsx"
+    ]
+  },
+  {
+    "child": "f6007500f369a415234e9ab67076b738c0bfd987",
+    "parent": "b9de10cf743c8fff8090c0d442cb4d19bc3725b0",
+    "paths": [
+      "packages/ui/src/components/TerminalView.tsx",
+      "packages/ui/src/components/terminal-input-publication.ts"
+    ]
+  },
+  {
+    "child": "b39f4957060bf10b3bdde83b333df77b85f611d7",
+    "parent": "f6007500f369a415234e9ab67076b738c0bfd987",
+    "paths": [
+      "packages/ui/test/terminal-view.test.tsx"
+    ]
+  },
+  {
+    "child": "e481647a8f565b766352d1d343da875d184f7529",
+    "parent": "b39f4957060bf10b3bdde83b333df77b85f611d7",
+    "paths": [
+      "packages/ui/src/components/TerminalView.tsx",
+      "packages/ui/src/components/terminal-input-publication.ts"
+    ]
+  }
+];
+const terminalBase = "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8";
+const terminalLeaf = "e481647a8f565b766352d1d343da875d184f7529";
+const driverBinding = {
+  "source": "cfc7c7ba3ddb0343b71a38b2c654ff1874086507",
+  "names": [
+    "browser.mjs",
+    "editor.mjs",
+    "engine.mjs",
+    "external.mjs",
+    "observations.mjs",
+    "packages.mjs",
+    "restricted.mjs",
+    "run.mjs",
+    "search.mjs",
+    "sftp-entry.mjs",
+    "worker.mjs"
+  ],
+  "original": {
+    "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+    "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+    "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "adapted": {
+    "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+    "editor.mjs": "4a76ab40548b99f2ac247ffd44b89bea11d804806374933ec987ee437e0bd4a9",
+    "engine.mjs": "91d58579294f1c096caec71520b943d14cae6a1fddcc08e8bdc067fe81d87a6b",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "0f056f9e5c47f59fb085a14d092772dacc364e52c9f2786c5bdbfc0509eb2f4b",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "originalDigest": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+  "adaptedDigest": "7fcaad253fe4b6fee5fc24572943c6543dd4a0f2671e3a58d5239211db8b36bc"
+};
+const driverPath = ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/e2";
+const adapterPath = ".github/scripts/workbench-a20-sftp-entry.mjs";
+const approved = [
   ".github/workflows/ci.yml",
   ".github/scripts/workbench-admission.mjs",
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-a01-legacy-summary.mjs",
+  ".github/scripts/workbench-a20-report.mjs",
+  ".github/scripts/workbench-a20-sftp-entry.mjs",
 ].sort();
-const witnessPath=".github/scripts/a01-e1-clock-witness";
-const witnessFiles={".github/scripts/a01-e1-clock-witness/driver-manifest.json":"38e84c07a04b89ca9eaf9f1ced7f1885abe665bd8eee01a5ef6e749aa2ad3bdb",".github/scripts/a01-e1-clock-witness/driver/assets.mjs":"7801337b9e5596694cd7bd82ea8f778ca03e71676dd077e04fe574c945bdfd4b",".github/scripts/a01-e1-clock-witness/driver/common.mjs":"4b68a097281578b0f9cf135e46eaa4dd3b6626953bf92aca692d2b6d08e53f94",".github/scripts/a01-e1-clock-witness/driver/original-worker-clock.mjs":"1369548e40d9a56152e46f21ca72c4102b26e935001afabbc47dda5e84469308",".github/scripts/a01-e1-clock-witness/driver/original-worker-clock.test.mjs":"ce1a8a538bd0f1c1f82eeeaba4dd7c0088487090778fd2a4a0d8233ce5fce945",".github/scripts/a01-e1-clock-witness/driver/trace.mjs":"a6af07d8ccbb62d0d3d9e5d47523bab970205c5a4cb90346091b425017d20773",".github/scripts/a01-e1-clock-witness/materialize-e1-clock.mjs":"049ceca8da05b4e26cc142cfcfac3abbde2c61d2adf4b4d281f3855b2336114b"};
-const pinnedAdditional={".github/scripts/workbench-a01-legacy-summary.mjs":"5d1b0317e814cd986fc3e1a178832b7fafda1a006958e591730986eb4894d715",".github/scripts/workbench-admission.mjs":"d16d04c469c68f39ea14648e0e3862decaacb83090783bb43c3beb8c7ee2f8f0",".github/scripts/workbench-owned-command.py":"301168ac872fdb9cedc79a9cd7c5fe651ecf294a42f9bd12eb30c1c61cf0142b"};
-const approved=[...historicalApproved,...Object.keys(witnessFiles)].sort();
-const handoff="f7ca63fd7fcd8fcba3fb8c2f4ab2da3f77df1551";
-const source={"folder":"e1-calibrated","source":"e2b67e11a11b1a745145b4e68b2e136a295342cf","names":["assets.mjs","common.mjs","hosts.mjs","idle.mjs","interactions.mjs","measure-e1.mjs","original-worker-clock.mjs","original-worker-clock.test.mjs","renderer-build.mjs","renderer-build.test.mjs","run.mjs","states.mjs","trace.mjs","worker-response.mjs","worker-response.test.mjs"],"sha":"42184abdf6c4894cff2d81bff34ad0fb59ff86c04e8f60c2ebd860cdfcdfd785","runtime":"54e483e92ca99be5aa1e1a6f696215ce5bc2cf1cbb8b70938e5b559e198b06d0"};
-const originalDriverNames=["assets.mjs","common.mjs","hosts.mjs","idle.mjs","interactions.mjs","measure-e1.mjs","renderer-build.mjs","renderer-build.test.mjs","run.mjs","states.mjs","trace.mjs","worker-response.mjs","worker-response.test.mjs"];
-const driverRoot=".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction";
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -44,8 +180,8 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose:"one original historical Web Notes E1 with passive original worker clock witness; unchanged original qualification, no E2 or cross-host performance comparison",
-  oldDriver:handoff,calibratedDriver:source.source,derivedDriver:source.sha,productSource:b,baseline,
+  purpose: "A20 original complete A01 E2 SFTP repro, real local synthetic SFTP renderer and exact units; no final acceptance",
+  productSource: b, productTree: tree, productBase: base,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
   attempt: e.GITHUB_RUN_ATTEMPT,
@@ -53,8 +189,7 @@ const report = {
     stopVolumeGiB: 10, maximumUsedPercent: 85, maximumInodePercent: 90, sampleIntervalMs: 4000 },
   stages: [],
 };
-let own, publicDir, product, scratch, storeBase;
-let verifiedHierarchy, previousOomCounters;
+let own, publicDir, product, scratch, storeBase, driver, nativeHome;
 let hardStopped = false;
 let interrupted = false;
 let stopCurrent;
@@ -96,37 +231,46 @@ function validate() {
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
   ) throw fail("exact hosted QA context unverified");
   checkQa();
-  parent(e.GITHUB_SHA,b);requirePaths(b,e.GITHUB_SHA,approved);
-  const oldQa="e5e7bf05ed870f7b3c3e55bfa228c57502a37977",probe="e13-assets-d7";
-  parent(oldQa,b);requirePaths(b,oldQa,historicalApproved);
-  const priorQa="2f5bd9930ad4e0991b3de63c51df1887f2909cae";
-  parent(priorQa,b);requirePaths(b,priorQa,historicalApproved);
-  if(git(qa,"show","-s","--format=%T",priorQa)!=="945c57f2dba33548936b519795b7350fb45ec159")throw fail("prior official QA tree differs");
-  for(const [name,expected] of Object.entries({...witnessFiles,...pinnedAdditional})) {
-    const file=path.join(qa,name);
-    if(!fs.lstatSync(file).isFile()||fs.realpathSync.native(file)!==file||digest(fs.readFileSync(file))!==expected)
-      throw fail("exact pinned witness/summary/guard asset differs");
-  }
-  parent("5dd4a7863d631f4c9d136e0dfa157d29aae08056",handoff);
-  parent("126d9ebb3d02d3928f955ebf446058309c73427c","5dd4a7863d631f4c9d136e0dfa157d29aae08056");
-  parent(source.source,"126d9ebb3d02d3928f955ebf446058309c73427c");
-  requirePaths(handoff,source.source,["assets.mjs","common.mjs","worker-response.mjs","worker-response.test.mjs"].map(n=>driverRoot+"/"+probe+"/"+n));
-  if(git(qa,"show","-s","--format=%T",source.source)!=="42de4ba4e4946aff583e376969853e4e904a6bb1")throw fail("calibrated source tree differs");
-  report.historicalEvidence={old:{run:"51708986853",qa:oldQa,zipSha256:"2b170fa9c72a880a608e540888dba9eb319b3d4056e2460e4eff6fb29609a803"},pair:{run:"51717695773",qa:priorQa,zipSha256:"c241b5169d20ac4b7f2fd36241a5545c79d94e72bbf23ff1df6b3e4968b38383"},scope:"prior hosts only; not paired with this sample"};
-  if(git(qa,"rev-parse","--is-shallow-repository")!=="false" || git(qa,"show","-s","--format=%T",b)!=="00d55d803d3b2d75d10ca13655785cd0faf0c598" || git(qa,"cat-file","-t",handoff)!=="commit" || git(qa,"diff","--name-only",b,baseline,"--",".",":(exclude).agents/"))throw fail("exact historical product and equivalent calibration base unverified");
-  const files=git(qa,"ls-tree",source.source+":"+driverRoot+"/e13-assets-d7").split("\n").map(row=>{const match=/^100644 blob [a-f0-9]{40}\t([a-z0-9.-]+\.mjs)$/.exec(row);if(!match)throw fail("non-regular historical driver item");return match[1];}).sort();
-  if(JSON.stringify(files)!==JSON.stringify(originalDriverNames))throw fail("exact original driver inventory differs");
-  report.workflowOnlyPaths=approved;report.ancestry=[b,e.GITHUB_SHA];
+  parent(e.GITHUB_SHA,b);
+  requirePaths(b,e.GITHUB_SHA,approved);
+  for (const stage of chain) { parent(stage.child,stage.parent); requirePaths(stage.parent,stage.child,stage.paths); }
+  if(git(qa,"show","-s","--format=%T",firstJoint)!==firstJointTree ||
+      git(qa,"show","-s","--format=%P",firstJoint)!==firstJointParents.join(" "))
+    throw fail("A20 original exact joint tree or two-parent relation differs");
+  for (const stage of repairChain) { parent(stage.child,stage.parent); requirePaths(stage.parent,stage.child,stage.paths); }
+  if(git(qa,"show","-s","--format=%T",b)!==tree ||
+      git(qa,"show","-s","--format=%P",b)!==expectedParents.join(" "))
+    throw fail("A20 exact product tree or parent relation differs");
+  git(qa,"merge-base","--is-ancestor",scopeFix,b);
+  for (const stage of terminalChain) { parent(stage.child,stage.parent); requirePaths(stage.parent,stage.child,stage.paths); }
+  git(qa,"merge-base","--is-ancestor",terminalLeaf,b);
+  if (git(qa,"rev-parse","--is-shallow-repository")!=="false" ||
+      git(qa,"cat-file","-t",driverBinding.source)!=="commit")
+    throw fail("original calibrated driver Git history unverified");
+  const driverEntries=git(qa,"ls-tree",driverBinding.source+":"+driverPath).split("\n").map(row=>{
+    const match=/^100644 blob [a-f0-9]{40}\t([a-z0-9-]+\.mjs)$/.exec(row);
+    if(!match)throw fail("unknown original driver entry");return match[1];
+  });
+  if(JSON.stringify(driverEntries)!==JSON.stringify(driverBinding.names))throw fail("original driver inventory differs");
+  report.workflowOnlyPaths=approved;
+  report.ancestry=[base,...chain.map(v=>v.child),firstJoint,...repairChain.map(v=>v.child),e.GITHUB_SHA];
+  report.repairAncestry=repairChain;
+  report.firstJointParents=firstJointParents;
+  report.exactProductParents=expectedParents;
+  report.terminalAncestry=[terminalBase,...terminalChain.map(v=>v.child),firstJoint,...repairChain.map(v=>v.child),e.GITHUB_SHA];
+  report.prototypeFingerprint = "32a9bf4df833071f688711a08a8be862de0bc1465cc7a1dffd575562f0be9edd";
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a01-e1-original-clock-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a20-sftp-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
   storeBase = path.join(own, "pnpm-store");
+  driver = path.join(scratch,"e2");
+  nativeHome = path.join(scratch,"native-home");
   if (mode === "--preflight") {
     fs.mkdirSync(own, { mode: 0o700 });
     fs.mkdirSync(publicDir, { mode: 0o700 });
@@ -142,39 +286,53 @@ function initDirectory(mode) {
     if (prior.candidate !== e.GITHUB_SHA || prior.run !== e.GITHUB_RUN_ID || prior.attempt !== e.GITHUB_RUN_ATTEMPT ||
         prior.status !== "initial admission passed; not verification")
       throw fail("initial admission record unverified for this run");
-    const preflightSample = JSON.parse(fs.readFileSync(path.join(publicDir, "runner-periodic-probe.json"), "utf8"));
-    verifiedHierarchy = hierarchy(preflightSample.linuxHierarchy, preflightSample.oomCounters);
-    if (!initialFloor(preflightSample)) throw fail("saved initial periodic resource proof unqualified");
-    previousOomCounters = preflightSample.oomCounters;
     fs.mkdirSync(scratch, { mode: 0o700 });
     fs.mkdirSync(storeBase, { mode: 0o700 });
+    fs.mkdirSync(nativeHome, { mode: 0o700 });
+    for(const name of ["config","cache","data","state","runtime"])
+      fs.mkdirSync(path.join(nativeHome,name),{mode:0o700});
+    copyDriver();
   }
   e.HUHU_QA_REPORT_DIR = own;
   e.HUHU_QA_PUBLIC_DIR = publicDir;
   e.HUHU_QA_PRODUCT_DIR = product;
   e.HUHU_QA_SCRATCH_DIR = scratch;
+  e.HUHU_QA_E2_DRIVER_DIR = driver;
   e.npm_config_store_dir = storeBase;
   e.TMPDIR = scratch;
   e.TMP = scratch;
   e.TEMP = scratch;
-  e.PLAYWRIGHT_BROWSERS_PATH=path.join(own,"browsers");
-  for(const [name,sub] of Object.entries({XDG_CACHE_HOME:"xdg-cache",PNPM_HOME:"pnpm-home",COREPACK_HOME:"corepack",ELECTRON_CACHE:"electron",ELECTRON_BUILDER_CACHE:"electron-builder",npm_config_cache:"npm-cache"})){
-    e[name]=path.join(own,sub);if(mode==="--run")fs.mkdirSync(e[name],{mode:0o700});
-  }
+  e.PLAYWRIGHT_BROWSERS_PATH = path.join(own,"browsers");
   checkProduct(null);
 }
 function checkDriver(){
-  const dir=path.join(scratch,source.folder);
-  const names=fs.readdirSync(dir).filter(n=>n.endsWith(".mjs")).sort();
-  if(fs.realpathSync.native(dir)!==dir||JSON.stringify(names)!==JSON.stringify(source.names))
-    throw fail("derived witness driver inventory changed");
-  const hashes=Object.fromEntries(names.map(n=>{
-    const f=path.join(dir,n);
-    if(!fs.lstatSync(f).isFile()||fs.realpathSync.native(f)!==f)throw fail("derived driver file changed");
-    return [n,digest(fs.readFileSync(f))];
+  if(fs.realpathSync.native(driver)!==driver)throw fail("noncanonical A01 E2 private driver");
+  const names=fs.readdirSync(driver).filter(n=>n.endsWith(".mjs")).sort();
+  if(JSON.stringify(names)!==JSON.stringify(driverBinding.names))throw fail("copied driver inventory changed");
+  const actual=Object.fromEntries(names.map(n=>{
+    const file=path.join(driver,n);
+    if(!fs.lstatSync(file).isFile()||fs.realpathSync.native(file)!==file)throw fail("copied driver file identity changed");
+    return [n,digest(fs.readFileSync(file))];
   }));
-  if(digest(JSON.stringify(hashes))!==source.sha)throw fail("derived driver content differs");
-  return {[source.folder]:{hashes,sha256:source.sha,runtime:source.runtime}};
+  if(digest(JSON.stringify(actual))!==driverBinding.adaptedDigest||
+      !names.every(n=>actual[n]===driverBinding.adapted[n]))throw fail("adapted driver digest changed");
+  return actual;
+}
+function copyDriver(){
+  const adapter=path.join(qa,adapterPath);
+  if(!fs.lstatSync(adapter).isFile()||fs.realpathSync.native(adapter)!==adapter||
+     digest(fs.readFileSync(adapter))!==driverBinding.adapted["sftp-entry.mjs"])
+    throw fail("exact SFTP ABI, 600px and production-font adapter unverified");
+  fs.mkdirSync(driver,{mode:0o700});
+  const original={};
+  for(const n of driverBinding.names){
+    const bytes=execFileSync("git",["show",driverBinding.source+":"+driverPath+"/"+n],{cwd:qa,timeout:15000,maxBuffer:1048576,stdio:["ignore","pipe","pipe"]});
+    original[n]=digest(bytes);
+    if(original[n]!==driverBinding.original[n])throw fail("original E2 file hash differs");
+    fs.writeFileSync(path.join(driver,n),n==="sftp-entry.mjs"?fs.readFileSync(adapter):bytes,{flag:"wx",mode:0o600});
+  }
+  if(digest(JSON.stringify(original))!==driverBinding.originalDigest)throw fail("original complete driver digest differs");
+  report.driver={source:driverBinding.source,original,adapted:checkDriver(),originalDigest:driverBinding.originalDigest,adaptedDigest:driverBinding.adaptedDigest};
 }
 const writePublic = (name, value) => fs.writeFileSync(path.join(publicDir, name), JSON.stringify(value, null, 2) + "\n");
 const persist = () => writePublic("summary.json", report);
@@ -191,107 +349,6 @@ function redactAdmission(sample) {
       })),
     },
   };
-}
-// The original driver cannot read the actual kernel cgroup root's absent
-// memory limits. Qualify only when independent outer sampling proves each
-// non-root controller and both OOM counters, with no disabled/hidden level.
-function hierarchy(detail, counters) {
-  if (detail?.namespace?.verified !== true ||
-      detail.cgroupScope !== "verified process membership through mounted hierarchy root" ||
-      !Array.isArray(detail.cgroups) || !detail.cgroups.length)
-    throw fail("complete outer cgroup hierarchy not established");
-  const rows = detail.cgroups;
-  const root = Math.max(...rows.map((row) => row.depth));
-  const proof = [];
-  if (!Number.isSafeInteger(root) || root < 0) throw fail("invalid outer cgroup depth");
-  for (let depth = 0; depth <= root; depth++) {
-    const group = rows.filter((row) => row.depth === depth);
-    if (depth === root) {
-      if (group.length !== 1 || group[0].version !== 2 || group[0].status !== "visible-root-no-limit-files" ||
-          !Array.isArray(group[0].absent) || !["memory.high", "memory.max"].every((name) => group[0].absent.includes(name)) ||
-          group[0].absent.some((name) => !["memory.high", "memory.max", "memory.current"].includes(name)))
-        throw fail("the only absent memory limits must be the actual fully visible root");
-      proof.push({ depth, status: group[0].status, absent: group[0].absent });
-
-      continue;
-    }
-    if (group.length !== 2 || !["oom", "oom_kill"].every((key) => /^\d+$/.test(counters[depth + ":" + key] ?? "")))
-      throw fail("non-root cgroup memory or OOM evidence missing");
-    for (const name of ["memory.high", "memory.max"]) {
-      const row = group.find((entry) => entry.name === name);
-      if (!row || row.version !== 2 || !Number.isFinite(row.usedGiB) || row.usedGiB < 0 ||
-          !(row.limitGiB === null || (Number.isFinite(row.limitGiB) && row.limitGiB >= 0)))
-        throw fail("non-root cgroup limit value not proved");
-      proof.push({ depth, name, limitGiB: row.limitGiB });
-    }
-  }
-  if (!/^\d+$/.test(counters.host ?? "")) throw fail("host OOM counter missing");
-  return { rootDepth: root, limits: proof };
-}
-// Reproduce the original driver's mount-selection rule, then verify that
-// exact view is the full root view already audited by the outer resource guard.
-// A different subtree mount cannot be normalized to a root-only exception.
-function proveDriverMount(expected) {
-  const read = (file) => fs.readFileSync(file, "utf8").trim();
-  const own = read("/proc/self/cgroup").split("\n").find((line) => line.startsWith("0::"))?.slice(3);
-  const unescape = (value) => value.replace(/\\(\d{3})/g, (_, octal) => String.fromCharCode(parseInt(octal, 8)));
-  if (!own || !own.startsWith("/") || own.split("/").includes(".."))
-    throw fail("original driver unified membership is unverified");
-  for (const line of read("/proc/self/mountinfo").split("\n")) {
-    const [info, tail] = line.split(" - ");
-    if (!tail?.startsWith("cgroup2 ")) continue;
-    const fields = info.split(" ");
-    const root = unescape(fields[3]), mount = unescape(fields[4]);
-    const relative = path.posix.relative(root, own);
-    if (relative === ".." || relative.startsWith("../")) continue;
-    if (root !== "/") throw fail("original driver would select a hidden subtree mount");
-    const base = fs.realpathSync.native(mount);
-    let current = path.join(base, relative);
-    if (!read(path.join(current, "cgroup.procs")).split(/\s+/u).includes(String(process.pid)))
-      throw fail("original driver view cannot prove actual process membership");
-    let depth = 0;
-    for (;;) {
-      const row = expected.limits.filter((item) => item.depth === depth);
-      if (current === base) {
-        if (depth !== expected.rootDepth || row.length !== 1 || !row[0].absent)
-          throw fail("original driver selected root does not match outer proof");
-        for (const name of row[0].absent) {
-          try {
-            fs.lstatSync(path.join(current, name));
-            throw fail("root memory file absence changed");
-          } catch (error) {
-            if (error?.code !== "ENOENT") throw error;
-          }
-        }
-        return;
-      }
-      if (depth >= expected.rootDepth || !/^\d+$/.test(read(path.join(current, "memory.current"))))
-        throw fail("original driver would lack a non-root current counter");
-      for (const name of ["memory.high", "memory.max"]) {
-        const raw = read(path.join(current, name));
-        const limit = raw === "max" ? null : /^\d+$/.test(raw) ? Number(BigInt(raw)) / 1024 ** 3 : undefined;
-        if (row.find((item) => item.name === name)?.limitGiB !== limit || limit === undefined)
-          throw fail("original driver non-root quota differs from outer proof");
-      }
-      const parent = path.dirname(current);
-      if (parent === current) throw fail("original driver hierarchy root unreachable");
-      current = parent;
-      depth++;
-    }
-  }
-  throw fail("original driver cgroup2 mount missing");
-}
-function verifiedSample(preflight) {
-  const sample = samplePlatformResources(preflight);
-  const observed = hierarchy(sample.linuxHierarchy, sample.oomCounters);
-  proveDriverMount(observed);
-  if (!verifiedHierarchy) verifiedHierarchy = observed;
-  if (JSON.stringify(observed) !== JSON.stringify(verifiedHierarchy))
-    throw fail("outer cgroup levels or limits changed");
-  if (previousOomCounters && !sameOom(previousOomCounters, sample.oomCounters))
-    throw fail("native OOM counter changed across stages or tool setup");
-  previousOomCounters = sample.oomCounters;
-  return sample;
 }
 function admission(name) {
   const sample = platformResources();
@@ -327,25 +384,35 @@ function readReceipt(file, exit) {
 }
 function stages() {
   const items = [
-    { name: "materialize-clock-driver", before: null, after: null,
-      args: ["node", path.join(qa,witnessPath,"materialize-e1-clock.mjs"),qa,scratch], seconds: 120 },
     { name: "create-product", before: null, after: b, args: ["git", "worktree", "add", "--detach", product, b],
       seconds: 120 },
     { name: "pnpm-version", before: b, after: b, args: ["pnpm", "--version"], seconds: 60 },
     { name: "pnpm-store", before: b, after: b, args: ["pnpm", "store", "path", "--store-dir=" + storeBase], seconds: 60 },
     { name: "frozen-install", before: b, after: b,
       args: ["pnpm", "install", "--frozen-lockfile", "--store-dir=" + storeBase], seconds: 40 * 60 },
+    { name: "vitest-version", before: b, after: b, args: ["pnpm", "exec", "vitest", "--version"], seconds: 60 },
   ];
-  const step=(name,args,seconds,needs=[],probe)=>items.push({name,args,seconds,needs,probe,before:b,after:b});
-  const newProbe=path.join(scratch,source.folder);
-  const unit=(name,file)=>step(name,["node","--test","--test-reporter=tap","--test-concurrency=1",file],180,[],"instrument");
-  unit("instrument-renderer",path.join(newProbe,"renderer-build.test.mjs"));
-  unit("instrument-worker",path.join(newProbe,"worker-response.test.mjs"));
-  unit("instrument-clock",path.join(newProbe,"original-worker-clock.test.mjs"));
-  step("legacy-build",["pnpm","build"],45*60,["frozen-install","instrument-renderer","instrument-worker","instrument-clock"]);
-  step("chromium",["pnpm","exec","playwright","install","chromium"],25*60,["legacy-build"]);
-  const original=(name,folder)=>step(name,["node",path.join(folder,"run.mjs"),"--root",product,"--mode","diagnostic","--suite","assets","--host","web","--case","notes","--runs","1","--power","unknown","--load","unknown","--hz","unknown","--tier","L1"],15*60,["instrument-renderer","instrument-worker","instrument-clock","legacy-build","chromium"],"web-notes");
-  original("original-clock-web-notes",newProbe);
+  const setup=(name,args,seconds,needs=[])=>items.push({name,args,before:b,after:b,seconds,needs});
+  for(const cohort of cohorts){
+    const name="unit-"+cohort.key;
+    items.push({name,before:b,after:b,seconds:8*60,cohort,needs:["frozen-install","vitest-version"],
+      args:["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",
+        "--reporter="+path.join(qa,".github/scripts/workbench-a20-report.mjs"),"--outputFile.json="+path.join(own,name+".json")],
+      privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
+  }
+  setup("product-build",["pnpm","build"],45*60,["frozen-install"]);
+  setup("chromium",["pnpm","exec","playwright","install","chromium"],25*60,["frozen-install"]);
+  items.push({name:"e2-sftp",before:b,after:b,seconds:30*60,e2:true,needs:["chromium","frozen-install"],
+    args:["node",path.join(driver,"run.mjs"),"--root",product,"--phase","sftp","--label","a20sftp","--power","unknown",
+      "--idle","shared","--timeout-sec","1200","--resource-budget","10,3,40,10"]});
+  for(const witness of witnesses){
+    const name="browser-"+witness.key;
+    const args=["pnpm","e2e","tests/e2e/"+witness.file+":"+witness.line,"--workers=1","--reporter=list,json"];
+    args.unshift("dbus-run-session","--","xvfb-run","-a");
+    items.push({name,before:b,after:b,seconds:12*60,witness,
+      needs:["chromium","product-build"],args,
+      privateReport:path.join(own,name+".json")});
+  }
   return items;
 }
 function configureStore(log) {
@@ -360,7 +427,7 @@ function configureStore(log) {
 async function runStage(stage) {
   const record = {
     name: stage.name, before: stage.before, expectedAfter: stage.after,
-    selection:stage.probe??null,
+    selection: stage.cohort?.file ?? stage.witness?.file ?? (stage.e2?"original A01 E2 sftp":null),
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -405,11 +472,30 @@ async function runStage(stage) {
     if (stage.before && report.lockfile &&
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
-    const instrumentSource = source;
-    if(stage.probe){checkDriver();if(stage.probe==="web-notes"&&fs.existsSync(path.join(scratch,instrumentSource.folder,"results")))throw fail("stale Web Notes result for this instrument");}
+    if (stage.cohort) {
+      if (report.vitest !== "3.2.7" ||
+          JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
+        throw fail("actual pinned Vitest version unverified before test");
+      if (fs.existsSync(stage.privateReport) || fs.existsSync(stage.receiptFile))
+        throw fail("unexpected previous private test report or receipt");
+      record.testSourceSha256 = digest(fs.readFileSync(path.join(product, stage.cohort.file)));
+      if (record.testSourceSha256 !== stage.cohort.sha) throw fail("original unit source hash differs");
+    }
+    if(stage.witness){
+      const file=path.join(product,"tests/e2e",stage.witness.file);
+      const ordinary=fs.readFileSync(file,"utf8");
+      if(!ordinary.split(/\r?\n/)[stage.witness.line-1]?.startsWith("test("+JSON.stringify(stage.witness.title)+",") || fs.existsSync(stage.privateReport))
+        throw fail("source lines or original browser report unverified");
+      record.testSourceSha256=digest(Buffer.from(ordinary));
+      if (record.testSourceSha256 !== stage.witness.sha) throw fail("original journey source hash differs");
+    }
+    if(stage.e2){
+      checkDriver();
+      if(fs.readdirSync(driver).some(n=>!driverBinding.names.includes(n)))throw fail("stale E2 private report or unexpected file");
+    }
     if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
-    previous = verifiedSample(preflight);
+    previous = samplePlatformResources(preflight);
     sampleRecord(previous, "before");
     if (!initialFloor(previous)) throw fail("immediate resource floor not established");
     const fd = fs.openSync(log, "wx");
@@ -417,7 +503,16 @@ async function runStage(stage) {
       child = spawn("python3", [path.join(qa, ".github/scripts/workbench-owned-command.py"), ...stage.args], {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
+          HUHU_QA_STAGE: stage.name, HUHU_QA_STAGE_BEFORE: stage.before ?? "", HUHU_QA_STAGE_AFTER: stage.after,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
+          ...(stage.witness && { PLAYWRIGHT_JSON_OUTPUT_FILE:stage.privateReport,
+            HOME:nativeHome, XDG_CONFIG_HOME:path.join(nativeHome,"config"), XDG_CACHE_HOME:path.join(nativeHome,"cache"),
+            XDG_DATA_HOME:path.join(nativeHome,"data"), XDG_STATE_HOME:path.join(nativeHome,"state"),
+            XDG_RUNTIME_DIR:path.join(nativeHome,"runtime") }),
+          ...(stage.cohort && {
+            HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name, HUHU_QA_CASE_SHA: stage.before,
+            HUHU_QA_VITEST_RECEIPT: stage.receiptFile,
+          }),
         },
         detached: true,
         stdio: ["ignore", fd, fd],
@@ -439,7 +534,7 @@ async function runStage(stage) {
         if (now - started >= stage.seconds * 1000) return kill("owned stage deadline");
         if (now - lastSample > 5000) return kill("resource sample scheduling gap exceeded 5 s");
         lastSample = now;
-        const current = verifiedSample(preflight);
+        const current = samplePlatformResources(preflight);
         sampleRecord(current, "running");
         if (performance.now() - now > 5000) return kill("resource sample missed hard-stop interval");
         if (!current.diskQualified) return kill("relevant volume crossed hard limit");
@@ -452,13 +547,18 @@ async function runStage(stage) {
     };
     timer = setTimeout(tick, 4000);
     await done;
-    record.wallMs = performance.now() - started;
     clearTimeout(timer);
     clearTimeout(killTimer);
     record.exit = exit ?? null;
-    if (!childError && !exit?.signal && Number.isInteger(exit?.code))
+    if (!childError && !exit?.signal && Number.isInteger(exit?.code)) {
+      if (!fs.existsSync(supervisorFile)) {
+        record.receiptPresence = { supervisor: false, vitest: !!stage.receiptFile && fs.existsSync(stage.receiptFile),
+          json: !!stage.privateReport && fs.existsSync(stage.privateReport) };
+        throw fail("independent supervisor receipt missing; no case can be certified");
+      }
       record.supervisor = readReceipt(supervisorFile, exit);
-    const final = verifiedSample(preflight);
+    }
+    const final = samplePlatformResources(preflight);
     sampleRecord(final, "after");
     if (reason || !final.diskQualified || !sameOom(previous.oomCounters, final.oomCounters) ||
         (low >= 1 && final.availableGiB < 3))
@@ -470,25 +570,34 @@ async function runStage(stage) {
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
-    if(stage.probe){
-      checkDriver();
-      let v;
-      try{v=stage.probe==="instrument"?instrument(stage,log,exit.code):e1Report(path.join(scratch,instrumentSource.folder),b,exit.code,instrumentSource,digest(product));}
-      catch{v={ok:false,unverified:true,reason:"original structured evidence/driver resource qualification absent or incomplete"};}
-      record.status=v.ok?"passed":"incomplete";record.reason=v.ok?null:(v.reason??"original probe incomplete");record.results=v;writePublic(stage.name+"-observation.json",v);
-      if((v.unverified&&stage.probe!=="instrument")||v.retainedScratch||v.supervisorLost||v.stop||v.cleanup===false)throw fail("original probe cleanup, resource or supervision unresolved");
-    }else{
-      if(exit.code!==0){if(["legacy-build","chromium"].includes(stage.name)){record.status="failed";record.reason="original setup stage returned nonzero";return;}throw fail("owned setup command failed");}
-      if(stage.name==="materialize-clock-driver"){report.drivers=checkDriver();report.driverSources=[source.source];}
-      if(stage.name==="legacy-build"){const info=JSON.parse(fs.readFileSync(path.join(product,"apps/desktop/out/build-info.json"),"utf8"));if(info.version!=="0.0.23"||info.commit!==b)throw fail("old build identifies another product");record.version=info.version;record.builtCommit=info.commit;}
+    if (stage.e2) {
+      try {record.tests=summarizeE2(driver,exit.code,b,checkDriver(),report.lockfile);}
+      catch {record.tests={verdict:"incomplete",reason:"complete original E2 structured report or immutable driver missing"};}
+      record.status=record.tests.verdict;record.reason=record.tests.reason;writePublic(stage.name+"-cases.json",record.tests);
+    } else if (stage.cohort || stage.witness) {
+      try {record.tests=stage.cohort?summarizeUnit(stage,exit.code,log,product,b):summarizeBrowser(stage,exit.code,product,publicDir);}
+      catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
+      record.status=record.tests.verdict; record.reason=record.tests.reason; writePublic(stage.name+"-cases.json",record.tests);
+    } else {
+      if (exit.code !== 0) {
+        if(["product-build","chromium"].includes(stage.name)){ record.status="failed";record.reason="original bounded build or browser install failed";return; }
+        throw fail("owned setup or git command failed");
+      }
+      if(stage.name==="product-build"){const f=path.join(product,"apps/desktop/out/build-info.json"); const info=JSON.parse(fs.readFileSync(f,"utf8")); if(info.commit!==b || info.version!=="0.0.23")throw fail("build-info does not identify the pinned product");record.productBuild=true;}
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";
       }
       if (stage.name === "pnpm-store") configureStore(log);
+      if (stage.name === "vitest-version") {
+        const actual = fs.readFileSync(log, "utf8").trim();
+        if (!/^vitest\/3\.2\.7(?: +[^\r\n]+)?$/.test(actual) ||
+            JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
+          throw fail("executed and installed Vitest versions differ from 3.2.7");
+        report.vitest = "3.2.7";
+      }
       if (stage.name === "frozen-install") {
-        if (!e.HUHU_QA_PNPM_STORE_PATH || !fs.existsSync(path.join(product, "node_modules/.modules.yaml")) ||
-            !fs.existsSync(path.join(product, "packages/vault/node_modules/tsx/dist/loader.mjs")))
+        if (!e.HUHU_QA_PNPM_STORE_PATH || !fs.existsSync(path.join(product, "node_modules")))
           throw fail("actual frozen dependency installation unverified");
         report.lockfile = digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml")));
       }
@@ -523,7 +632,7 @@ try {
   if (mode === "--preflight") {
     const initial = admission("runner");
     const at = performance.now();
-    const sample = verifiedSample(initial);
+    const sample = samplePlatformResources(initial);
     writePublic("runner-periodic-probe.json", sample);
     if (performance.now() - at > 5000 || !initialFloor(sample)) throw fail("periodic initial resource floor unverified");
     report.status = "initial admission passed; not verification";
@@ -531,19 +640,11 @@ try {
     if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
-    const fresh=report.stages.find(s=>s.name==="original-clock-web-notes"), observed=fresh?.results;
-    const originalQualified=!hardStopped&&!interrupted&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed")&&
-      !!observed?.sameBuild&&observed.driverHash===source.runtime&&observed.eligible===true&&observed.metric!==null;
-    report.comparison={
-      source:source.source,derivedSource:source.sha,actualOriginalWebNotesObservation:fresh?.status??"not run",
-      actualOriginalDriverRuntimeMatches:observed?.driverHash===source.runtime,originalStrictMetricQualified:originalQualified,
-      nativeClockWitnesses:(observed?.coverage?.offDocument??[]).map(row=>row.originalClockWitness).filter(Boolean),
-      priorSameMachineComparison:false,
-      qualification:"one exploratory measurement on the exact original product; native clock witness cannot replace the original worker receipt or qualify any missing metric"
-    };
-    report.status=originalQualified?"one original clock witnessed E1 sample passed unchanged worker gate; not A01-wide acceptance":"incomplete strict original E1 worker measurement (diagnostic clock recorded when available)";
+    const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
+      report.stages.every((stage) => stage.status === "passed");
+    report.status = complete ? "original five A01 E2 frames, exact SFTP units and real local synthetic SFTP journey collected; other A20 and final acceptance remain separate" : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
-    if (!originalQualified) process.exitCode = 1;
+    if (!complete) process.exitCode = 1;
   }
 } catch (error) {
   report.status = "blocked";
