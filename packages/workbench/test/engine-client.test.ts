@@ -295,6 +295,41 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test("A17 手动重连沿用原水印，重复点按、定时器和卸载不会再建事件流", () => {
+    vi.useFakeTimers();
+    FakeWS.instances = [];
+    const stream = new EventStream(browserEndpoint, {
+      WebSocketImpl: FakeWS as never,
+      onEvent: () => {},
+      onResync: () => {},
+      backoffMs: () => 1_000,
+    });
+    try {
+      stream.start();
+      const first = FakeWS.instances[0]!;
+      stream.retryNow();
+      expect(FakeWS.instances).toHaveLength(1);
+      first.onmessage?.({ data: JSON.stringify({ type: "hello", epoch: "e1", seq: 7 }) });
+      first.close();
+      stream.retryNow();
+      stream.retryNow();
+      vi.advanceTimersByTime(1000);
+      expect(FakeWS.instances).toHaveLength(2);
+      const resumed = FakeWS.instances[1]!;
+      expect(new URL(resumed.url).searchParams.get("lastSeq")).toBe("7");
+      expect(new URL(resumed.url).searchParams.get("epoch")).toBe("e1");
+      resumed.close();
+      stream.close();
+      stream.retryNow();
+      vi.advanceTimersByTime(1000);
+      expect(FakeWS.instances).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stream.close();
+      vi.useRealTimers();
+    }
+  });
+
   test.each([
     ["a", 8, "history-gap", true],
     ["a", 3, "history-gap", false],
