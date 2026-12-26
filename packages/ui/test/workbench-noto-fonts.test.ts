@@ -54,7 +54,7 @@ test("locked Noto's 101 faces retain exact original URL order, descriptors and e
   expect(gzipSync(payload).length).toBeLessThan(gzipSync(original).length * 0.6);
 });
 
-test("construct and validate each face before adding it; never eagerly load a binary", () => {
+test("construct and validate each face before adding it; never eagerly load a binary", async () => {
   const { faces } = compileWorkbenchNoto(workspace);
   const list = faces.map(({ file, packed }) => ["/assets/" + path.basename(file), packed] as const);
   const load = vi.fn();
@@ -66,6 +66,10 @@ test("construct and validate each face before adding it; never eagerly load a bi
     readonly display: string;
     readonly unicodeRange: string;
     readonly load = load;
+    fail!: (error: Error) => void;
+    readonly loaded = new Promise<Face>((_, reject) => {
+      this.fail = reject;
+    });
     constructor(
       readonly family: string,
       readonly source: string,
@@ -114,4 +118,30 @@ test("construct and validate each face before adding it; never eagerly load a bi
   expect(del).toHaveBeenCalledTimes(1);
   expect(del).toHaveBeenCalledWith(add.mock.calls[0]![0]);
   expect(load).not.toHaveBeenCalled();
+
+  const attributes = new Set<string>();
+  const root = {
+    setAttribute: (name: string) => attributes.add(name),
+    removeAttribute: (name: string) => attributes.delete(name),
+  };
+  vi.stubGlobal("document", { documentElement: root, fonts });
+  try {
+    expect(registerNotoFaces(list, ctor, { add, delete: del })).toBe(true);
+    expect(attributes.has("data-ui-noto-variable")).toBe(false);
+    add.mockImplementationOnce(() => {
+      throw new Error("FontFaceSet rejected");
+    });
+    expect(registerNotoFaces(list, ctor, fonts)).toBe(false);
+    expect(attributes.has("data-ui-noto-variable")).toBe(false);
+    expect(registerNotoFaces(list, ctor, fonts)).toBe(true);
+    expect(attributes.has("data-ui-noto-variable")).toBe(true);
+    const failed = constructed.at(-1)!;
+    failed.fail(new Error("Font binary unavailable"));
+    await expect(failed.loaded).rejects.toThrow("Font binary unavailable");
+    expect(attributes.has("data-ui-noto-variable")).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    expect(del).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
