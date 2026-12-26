@@ -1,0 +1,384 @@
+{
+  "status": "BOUND-REVIEWED",
+  "qualityInventoryReviewed": true,
+  "branch": "qa/workbench-delivery-a12-storage-native-r4-20261225",
+  "productSource": "c69350d721c0acb1474a2e7f97f35672a0c29b6d",
+  "productTree": "1cf8e7592b29ed2c26704b6d45f11f35a6c98934",
+  "productParents": [
+    "61f0b69e77eb060572a9832a333b5db085d3309a"
+  ],
+  "sourceTips": [
+    "8834c1d0fd1da4d1f11a5f117e4488754c0be3c9",
+    "61f0b69e77eb060572a9832a333b5db085d3309a"
+  ],
+  "cohorts": [
+    {
+      "key": "engine-matrix",
+      "file": "apps/engine/test/storage-recovery-matrix.test.ts",
+      "hash": "d819228104197dfcec3501cc347a373b3443eab1f150d19f575c9e6535ef2a62",
+      "kind": "original-matrix",
+      "titles": [
+        "账本 JSON 与可删投影 · writable",
+        "账本 JSON 与可删投影 · read-only",
+        "账本 JSON 与可删投影 · media",
+        "账本 JSON 与可删投影 · EBUSY",
+        "账本 JSON 与可删投影 · ENOSPC",
+        "账本 JSON 与可删投影 · interrupted",
+        "账本 JSON 与可删投影 · restart",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · writable",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · read-only",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · media",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · EBUSY",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · ENOSPC",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · interrupted",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · restart"
+      ],
+      "registeredTitles": [
+        "账本 JSON 与可删投影 · writable",
+        "账本 JSON 与可删投影 · read-only",
+        "账本 JSON 与可删投影 · media",
+        "账本 JSON 与可删投影 · EBUSY",
+        "账本 JSON 与可删投影 · ENOSPC",
+        "账本 JSON 与可删投影 · interrupted",
+        "账本 JSON 与可删投影 · restart",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · writable",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · read-only",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · media",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · EBUSY",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · ENOSPC",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · interrupted",
+        "清消息缓存保留草稿、原键未知投递与本地已读 · restart"
+      ],
+      "registeredCount": 14,
+      "count": 14,
+      "mode": "full"
+    },
+    {
+      "key": "receipt-matrix",
+      "file": "packages/kernel/test/storage-recovery-matrix.test.ts",
+      "hash": "e6d274af3d0057e744866f62c53234d0f7ed8d75ba29cb03e56515c6dbbf7532",
+      "kind": "original-matrix",
+      "titles": [
+        "回执、幂等与审计 · writable",
+        "回执、幂等与审计 · read-only",
+        "回执、幂等与审计 · plain",
+        "回执、幂等与审计 · EBUSY",
+        "回执、幂等与审计 · ENOSPC",
+        "回执、幂等与审计 · interrupted",
+        "回执、幂等与审计 · restart"
+      ],
+      "registeredTitles": [
+        "回执、幂等与审计 · writable",
+        "回执、幂等与审计 · read-only",
+        "回执、幂等与审计 · plain",
+        "回执、幂等与审计 · EBUSY",
+        "回执、幂等与审计 · ENOSPC",
+        "回执、幂等与审计 · interrupted",
+        "回执、幂等与审计 · restart",
+        "首次持久化失败明确未受理，不能误报执行结果未知",
+        "真实外部调用受理后掉线，同库重开仅按原键查回，跨实例与只读回退不能触发重发"
+      ],
+      "registeredCount": 9,
+      "count": 7,
+      "mode": "selected"
+    },
+    {
+      "key": "search-matrix",
+      "file": "packages/vault/test/storage-recovery-matrix.test.ts",
+      "hash": "356fc7bdc73c3ad6b1eed67b4807dba3faf2d0164b5b4f6f6bf9d37bbd6da22b",
+      "kind": "original-matrix",
+      "titles": [
+        "全文与语义读模型 · writable",
+        "全文与语义读模型 · read-only",
+        "全文与语义读模型 · plain",
+        "全文与语义读模型 · EBUSY",
+        "全文与语义读模型 · ENOSPC",
+        "全文与语义读模型 · interrupted",
+        "全文与语义读模型 · restart"
+      ],
+      "registeredTitles": [
+        "全文与语义读模型 · writable",
+        "全文与语义读模型 · read-only",
+        "全文与语义读模型 · plain",
+        "全文与语义读模型 · EBUSY",
+        "全文与语义读模型 · ENOSPC",
+        "全文与语义读模型 · interrupted",
+        "全文与语义读模型 · restart",
+        "换库、损坏及不可用的缓存不能发布旧语料或写到链接目标",
+        "写入前同名目录换成库外符号链接，即使目标字节相同也必须拒绝",
+        "核验未改语料不重写，墓碑清除缓存并阻止旧文件填回，同 ID 副本重开只认所在库",
+        "重开后首建前刷新已删除投影，打开磁盘库失败时必须按原路径重试",
+        "撤回首行再恢复只改变成员资格，主库与分区的同分截断保持原快照顺序",
+        "监听仓储在事务各阶段重核读集，回滚后不沿用中间诊断，移目录和降级后可整库重开",
+        "待清义务 重建中的存活投影不可提前确认，目录移除及同名恢复按最终状态对账",
+        "清除已确认后旧库释放异常不掩盖成功，诊断可读",
+        "重开未知快照在锁忙和重建后依然阻断写回，核实前的刷新不得遗漏其他旧行",
+        "重开首建前刷新存活文件，先清未对账旧行再保留后续新行",
+        "S8 取消只记录尚未提交的实际变化，失败重试与提前删除按路径核销",
+        "重建与撤回交错，必须从独立连接确认删除 · cancel",
+        "重建与撤回交错，必须从独立连接确认删除 · EBUSY",
+        "重建与撤回交错，必须从独立连接确认删除 · ENOSPC",
+        "重建与撤回交错，必须从独立连接确认删除 · restart",
+        "待清义务独立于连接和当前集合 refresh",
+        "待清义务独立于连接和当前集合 empty",
+        "待清义务独立于连接和当前集合 withdraw",
+        "待清义务独立于连接和当前集合 reopen",
+        "待清义务独立于连接和当前集合 known",
+        "待清义务 删除与提交后核对故障 delete",
+        "待清义务 删除与提交后核对故障 confirm",
+        "待清义务 删除与提交后核对故障 manual",
+        "待清义务 删除与提交后核对故障 commit",
+        "恢复读失败保留待恢复路径，再次提交相同快照只使用新内容（中间取消重建 false）",
+        "恢复读失败保留待恢复路径，再次提交相同快照只使用新内容（中间取消重建 true）",
+        "S4 build 快照后祖先目录改为库外链接，禁止读取或保存库外正文",
+        "S4 watch 快照后祖先目录改为库外链接，禁止读取或保存库外正文",
+        "S4 refresh 快照后祖先目录改为库外链接，禁止读取或保存库外正文"
+      ],
+      "registeredCount": 36,
+      "count": 7,
+      "mode": "selected"
+    },
+    {
+      "key": "plan-matrix",
+      "file": "plugins/automations/test/storage-recovery-matrix.test.ts",
+      "hash": "6d891c676f2289c9521ce2202d258a8a25e301f353813e5a2e0ff3bc21b41f73",
+      "kind": "original-matrix",
+      "titles": [
+        "原库计划与执行记录 · writable",
+        "原库计划与执行记录 · read-only",
+        "原库计划与执行记录 · plain",
+        "原库计划与执行记录 · EBUSY",
+        "原库计划与执行记录 · ENOSPC",
+        "原库计划与执行记录 · interrupted",
+        "原库计划与执行记录 · restart"
+      ],
+      "registeredTitles": [
+        "原库计划与执行记录 · writable",
+        "原库计划与执行记录 · read-only",
+        "原库计划与执行记录 · plain",
+        "原库计划与执行记录 · EBUSY",
+        "原库计划与执行记录 · ENOSPC",
+        "原库计划与执行记录 · interrupted",
+        "原库计划与执行记录 · restart",
+        "同步领取发生重入时只扫描一次，下一次正常心跳仍能领取",
+        "坏执行记录在位置 0，空位 3 仍按原号隔离且其他计划不饥饿",
+        "坏执行记录在位置 1，空位 3 仍按原号隔离且其他计划不饥饿",
+        "坏执行记录在位置 2，空位 3 仍按原号隔离且其他计划不饥饿",
+        "坏执行记录在位置 0，空位 1 仍按原号隔离且其他计划不饥饿"
+      ],
+      "registeredCount": 12,
+      "count": 7,
+      "mode": "selected"
+    },
+    {
+      "key": "search-crash",
+      "file": "packages/vault/test/storage-search-process-crash.test.ts",
+      "hash": "788e5eb0596349d3bf01d5c6cc9cec8b4c86d955ad810db6f0ec5fa8f09fe022",
+      "kind": "owned-hard-termination",
+      "titles": [
+        "原库 FTS 派生缓存真实事务 before 提交时进程退出，原字节/只读查询/写者重开恢复",
+        "原库 FTS 派生缓存真实事务 after 提交时进程退出，原字节/只读查询/写者重开恢复"
+      ],
+      "registeredTitles": [
+        "原库 FTS 派生缓存真实事务 before 提交时进程退出，原字节/只读查询/写者重开恢复",
+        "原库 FTS 派生缓存真实事务 after 提交时进程退出，原字节/只读查询/写者重开恢复"
+      ],
+      "registeredCount": 2,
+      "count": 2,
+      "mode": "full"
+    },
+    {
+      "key": "receipt-crash",
+      "file": "packages/kernel/test/storage-receipt-process-crash.test.ts",
+      "hash": "a975f211cc7ad4201a46f53e7dcb89cb01324b207805da41e5ea1b646cc92593",
+      "kind": "owned-hard-termination",
+      "titles": [
+        "普通意图有实际持久受理/回写 accepted 后进程退出，按原键核对而不重复动作",
+        "普通意图有实际持久受理/回写 completed 后进程退出，按原键核对而不重复动作"
+      ],
+      "registeredTitles": [
+        "普通意图有实际持久受理/回写 accepted 后进程退出，按原键核对而不重复动作",
+        "普通意图有实际持久受理/回写 completed 后进程退出，按原键核对而不重复动作"
+      ],
+      "registeredCount": 2,
+      "count": 2,
+      "mode": "full"
+    },
+    {
+      "key": "plan-crash",
+      "file": "plugins/automations/test/storage-plan-process-crash.test.ts",
+      "hash": "33e08f4863896526d893da1cb527343156da5dc044dff81e02a19fa6f5eb581e",
+      "kind": "owned-hard-termination",
+      "titles": [
+        "原计划库真实暂停事务 before 提交退出，恢复原计划及已确认执行不重领",
+        "原计划库真实暂停事务 after 提交退出，恢复原计划及已确认执行不重领"
+      ],
+      "registeredTitles": [
+        "原计划库真实暂停事务 before 提交退出，恢复原计划及已确认执行不重领",
+        "原计划库真实暂停事务 after 提交退出，恢复原计划及已确认执行不重领"
+      ],
+      "registeredCount": 2,
+      "count": 2,
+      "mode": "full"
+    },
+    {
+      "key": "ledger-crash",
+      "file": "plugins/ledger/test/storage-ledger-process-crash.test.ts",
+      "hash": "4421bb91038db092c215ebe17b188029825c8d72a51010e3603648cac4878a2b",
+      "kind": "owned-hard-termination",
+      "titles": [
+        "真实账本写成功后派生事务 before 提交进程退出，原转账附件/新账本版本恢复",
+        "真实账本写成功后派生事务 after 提交进程退出，原转账附件/新账本版本恢复"
+      ],
+      "registeredTitles": [
+        "真实账本写成功后派生事务 before 提交进程退出，原转账附件/新账本版本恢复",
+        "真实账本写成功后派生事务 after 提交进程退出，原转账附件/新账本版本恢复"
+      ],
+      "registeredCount": 2,
+      "count": 2,
+      "mode": "full"
+    },
+    {
+      "key": "mail-crash",
+      "file": "plugins/mail/test/storage-mail-process-crash.test.ts",
+      "hash": "c7557960b3a109b7b65ab9f1152e0b0113235763459fe44a4f8e31398b0ebdb3",
+      "kind": "owned-hard-termination",
+      "titles": [
+        "实际邮件清缓存持久 marks 后进程退出，只恢复缓存清理而保留草稿原投递与已读事实",
+        "实际邮件清缓存持久 cleared 后进程退出，只恢复缓存清理而保留草稿原投递与已读事实"
+      ],
+      "registeredTitles": [
+        "实际邮件清缓存持久 marks 后进程退出，只恢复缓存清理而保留草稿原投递与已读事实",
+        "实际邮件清缓存持久 cleared 后进程退出，只恢复缓存清理而保留草稿原投递与已读事实"
+      ],
+      "registeredCount": 2,
+      "count": 2,
+      "mode": "full"
+    },
+    {
+      "key": "windows-file-hold",
+      "file": "apps/engine/test/storage-windows-file-hold.test.ts",
+      "hash": "b07c088d03c1e6da40b0156847e4ec29c0f1c4f4c6637bde6543d9bf2cfc1b50",
+      "kind": "windows-native-file-hold",
+      "titles": [
+        "Windows真实无共享计划库文件：普通修改明确拒绝，释放后正常暂停与原执行历史恢复",
+        "Windows真实无共享FTS文件：真实当前内存检索不含旧字节，缓存错误可见且释放后重建",
+        "Windows真实无共享账本缓存文件：普通账本写入和真实转账附件不依赖缓存，释放后按当前版重建",
+        "Windows真实无共享原意图回执文件：受理前明确拒绝、保留原已确认记录、释放后按原键回读",
+        "Windows真实禁止删除邮件缓存文件：已读覆盖先持久、拒绝可见，释放后保留草稿原发送事实"
+      ],
+      "registeredTitles": [
+        "Windows真实无共享计划库文件：普通修改明确拒绝，释放后正常暂停与原执行历史恢复",
+        "Windows真实无共享FTS文件：真实当前内存检索不含旧字节，缓存错误可见且释放后重建",
+        "Windows真实无共享账本缓存文件：普通账本写入和真实转账附件不依赖缓存，释放后按当前版重建",
+        "Windows真实无共享原意图回执文件：受理前明确拒绝、保留原已确认记录、释放后按原键回读",
+        "Windows真实禁止删除邮件缓存文件：已读覆盖先持久、拒绝可见，释放后保留草稿原发送事实"
+      ],
+      "registeredCount": 5,
+      "count": 5,
+      "mode": "full"
+    }
+  ],
+  "fixtures": [
+    {
+      "file": "packages/vault/test/fixtures/crash-search-corpus.mjs",
+      "sha256": "252d6ee6986855abe601395979030a7f8f574c9c60cd1a8f427f2d0372a30234"
+    },
+    {
+      "file": "packages/kernel/test/fixtures/crash-receipt.mjs",
+      "sha256": "70826685d28bc9e412871b17357fc12d881770032bf3cd769bcfb14eeb1d2f77"
+    },
+    {
+      "file": "packages/kernel/test/fixtures/receipt-crash-fixture.ts",
+      "sha256": "9fe89b2a9519fcb7c810cd82efcc7016e4bf23c5df7ecf19f0832261616331fc"
+    },
+    {
+      "file": "plugins/automations/test/fixtures/crash-plan-db.mjs",
+      "sha256": "64afd1c05ef3cb8841547e0865ae4587150d34d4c1dce17b7ce3eafb990446d5"
+    },
+    {
+      "file": "plugins/automations/test/plan-runtime-fixture.ts",
+      "sha256": "bd86fd650fc73bc6945dfcb5c3182cc129cb83d4fe45ff6300afafe29f78f270"
+    },
+    {
+      "file": "plugins/ledger/test/fixtures/crash-ledger-projection.mjs",
+      "sha256": "0ae0e8be3c3b0eac1fbc783bb5132fe83a4e2e21ed5873e815a72c0906e18c1f"
+    },
+    {
+      "file": "plugins/ledger/test/fixture.ts",
+      "sha256": "266ace8398f86762218f0eb18feed604973d6348f1730f4383dafc734aef8c00"
+    },
+    {
+      "file": "plugins/mail/test/fixtures/crash-mail-cache.mjs",
+      "sha256": "a5777fa632b5a5e8ce6fd297dbdf311f99fea368eab7dc401c3b6570ce7581cf"
+    },
+    {
+      "file": "plugins/mail/test/fixtures/cache-crash-fixture.ts",
+      "sha256": "c354f02a92d5ed48ef1ebb3fc326a57b1268c54c858c1ef886d51dc54efc442e"
+    },
+    {
+      "file": "packages/vault/test/fixtures/windows-file-hold.ts",
+      "sha256": "f9445b060c39c15ea4535597a0308b362417b37b82f51d12662efc7c2fe5b363"
+    },
+    {
+      "file": "tests/fixtures/owned-crash.ts",
+      "sha256": "9170a476ae69969fdf06868da957ff507c902101f19872c750a1ec346819ae75"
+    }
+  ],
+  "hardTerminationContract": {
+    "helper": "tests/fixtures/owned-crash.ts",
+    "sha256": "9170a476ae69969fdf06868da957ff507c902101f19872c750a1ec346819ae75",
+    "requiredNativeSignal": "SIGKILL",
+    "requiresOwnedChildAtActualBoundary": true,
+    "requiresStaleLeaseIdentityAndBytes": true,
+    "qualifiesFromExactPassedBoundCaseOnly": true
+  },
+  "expectedCounts": {
+    "originalMatrix": 35,
+    "ownedHardTermination": 10,
+    "windowsNativeFileHold": 5,
+    "registered": 86,
+    "selected": 50,
+    "notSelectedByDesign": 36,
+    "linux": {
+      "passed": 45,
+      "platformSkipped": 5
+    },
+    "win32": {
+      "passed": 50,
+      "platformSkipped": 0
+    }
+  },
+  "ticketLabels": {
+    "unit-engine-matrix": [
+      "A12"
+    ],
+    "unit-receipt-matrix": [
+      "A12"
+    ],
+    "unit-search-matrix": [
+      "A12"
+    ],
+    "unit-plan-matrix": [
+      "A12"
+    ],
+    "unit-search-crash": [
+      "A12"
+    ],
+    "unit-receipt-crash": [
+      "A12"
+    ],
+    "unit-plan-crash": [
+      "A12"
+    ],
+    "unit-ledger-crash": [
+      "A12"
+    ],
+    "unit-mail-crash": [
+      "A12"
+    ],
+    "unit-windows-file-hold": [
+      "A12"
+    ]
+  }
+}
