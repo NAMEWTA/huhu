@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
+import { TreeRefresh } from '../../../../../host/tree-refresh';
 import { useOkFetch } from '@/lib/ok-fetch';
 import { fetchShowAllDepth1Listing } from './file-tree-listing-transport';
 import {
@@ -58,6 +59,7 @@ export function useFileTreeListing({
   source: customSource,
 }: FileTreeListingOptions): FileTreeListingHandle {
   const request = useOkFetch();
+  const watchDirectories = useContext(TreeRefresh);
   const source = useMemo(() => customSource ?? { listDepthOne: (options: FileTreeListingRequest) => fetchShowAllDepth1Listing(options, request) }, [customSource, request]);
   const [documents, setDocuments] = useState<FileEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -125,7 +127,11 @@ export function useFileTreeListing({
 
   function startLazyFolderListing(folderTreePath: string, includeKnownEmpty: boolean) {
     if (loadedFolderPathsRef.current.has(folderTreePath)) return;
-    if (childControllersRef.current.has(folderTreePath)) return;
+    const pending = childControllersRef.current.get(folderTreePath);
+    if (pending) {
+      if (pending.signal.aborted) queuedFolders.current.set(folderTreePath, true);
+      return;
+    }
     if (childControllersRef.current.size >= 4) {
       queuedFolders.current.set(folderTreePath, includeKnownEmpty);
       return;
@@ -180,6 +186,7 @@ export function useFileTreeListing({
         if (generation !== childGenerationRef.current) return;
         for (const [path, revalidate] of queuedFolders.current) {
           if (childControllersRef.current.size >= 4) break;
+          if (childControllersRef.current.has(path)) continue;
           queuedFolders.current.delete(path);
           if (expandedFolderPathsRef.current.has(path)) startLazyFolderListing(path, revalidate);
         }
@@ -212,16 +219,19 @@ export function useFileTreeListing({
   useEffect(() => {
     let active = true;
     let rootController: AbortController | null = null;
+    let calibrate = true;
 
     async function refresh() {
       rootController?.abort();
       const controller = new AbortController();
       rootController = controller;
-      childGenerationRef.current += 1;
-      for (const childController of childControllersRef.current.values()) childController.abort();
-      childControllersRef.current.clear();
-      queuedFolders.current.clear();
-      loadedFolderPathsRef.current.clear();
+      if (calibrate) {
+        childGenerationRef.current += 1;
+        for (const childController of childControllersRef.current.values()) childController.abort();
+        childControllersRef.current.clear();
+        queuedFolders.current.clear();
+        loadedFolderPathsRef.current.clear();
+      }
 
       let paintedFirstVisibleBatch = false;
       const result = await source
@@ -265,21 +275,44 @@ export function useFileTreeListing({
         noteConnectivityRecovered();
         setTruncatedShownCount(result.truncated ? result.entries.length : null);
         setUnfilteredRootEntryCount(result.entries.length);
-        revalidateExpandedFolders();
+        if (calibrate) revalidateExpandedFolders();
+        calibrate = false;
       }
       if (active) setLoading(false);
     }
 
     const scheduler = createRefreshScheduler(refresh, () => rootController?.abort());
-    requestRefreshRef.current = () => scheduler.request();
-    scheduler.request();
+    const refreshAll = () => {
+      calibrate = true;
+      scheduler.request();
+    };
+    requestRefreshRef.current = refreshAll;
+    refreshAll();
+    // Host changes are local to this tree. Keep sibling pages and the existing
+    // concurrency budget, including lazy folders waiting for their first slot.
+    const stopWatching = watchDirectories?.((affected) => {
+      const paths = new Set([
+        ...loadedFolderPathsRef.current,
+        ...childControllersRef.current.keys(),
+        ...queuedFolders.current.keys(),
+        ...expandedFolderPathsRef.current,
+      ]);
+      for (const path of paths) {
+        if (!affected(treeDirectoryPathToFolderPath(path))) continue;
+        loadedFolderPathsRef.current.delete(path);
+        childControllersRef.current.get(path)?.abort();
+        queuedFolders.current.delete(path);
+        if (expandedFolderPathsRef.current.has(path)) startLazyFolderListing(path, true);
+      }
+      if (affected('')) scheduler.request();
+    });
     const handleResume = () => {
-      if (document.visibilityState === 'visible') scheduler.request();
+      if (document.visibilityState === 'visible') refreshAll();
     };
     window.addEventListener('focus', handleResume);
     window.addEventListener('visibilitychange', handleResume);
     const unsubscribe = subscribeToDocumentsChanged((channels) => {
-      if (channels.includes('files')) scheduler.request();
+      if (channels.includes('files')) refreshAll();
     });
     return () => {
       active = false;
@@ -291,8 +324,9 @@ export function useFileTreeListing({
       window.removeEventListener('focus', handleResume);
       window.removeEventListener('visibilitychange', handleResume);
       unsubscribe();
+      stopWatching?.();
     };
-  }, [messages.fallbackErrorTitle, messages.schemaMismatchTitle, source]);
+  }, [messages.fallbackErrorTitle, messages.schemaMismatchTitle, source, watchDirectories]);
 
   useLayoutEffect(() => {
     visibilityRef.current = { showHiddenFiles, showOnlyMarkdownFiles, showOkFolders };

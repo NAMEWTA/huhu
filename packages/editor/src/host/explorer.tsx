@@ -12,6 +12,7 @@ import { FileTree, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TreeRefresh, type WatchDirectories } from "./tree-refresh";
 import { useEditorLanguage } from "./use-editor-language";
 import { EditorLanguageNotice } from "./editor-language-notice";
 import { emitDocumentsChanged } from "@/lib/documents-events";
@@ -40,6 +41,7 @@ export interface OkExplorerProps {
   locale?: "en" | "zh-Hans" | null;
   /** 宿主数据变化（外部 / 内部写入、隐藏规则变化）后递增，树据此重新列举。 */
   refreshToken?: number;
+  watchDirectories?: WatchDirectories;
   /** 外观：跟随 Huhu 主题。 */
   mode?: "light" | "dark";
   /** 宿主追加的右键菜单项（Huhu 既有能力：移动到… / 星标 / 保存版本…）。 */
@@ -73,6 +75,7 @@ export function OkExplorer({
   onHide,
   locale = "en",
   refreshToken = 0,
+  watchDirectories,
   mode = "light",
   activePath = null,
   activeFolderPath = null,
@@ -88,8 +91,9 @@ export function OkExplorer({
   const request = useMemo(() => {
     const tracked: FilesRouteDeps = {
       ...deps,
-      list: async (dir) => {
-        const r = await deps.list(dir);
+      list: async (dir, signal) => {
+        const r = await deps.list(dir, signal);
+        signal?.throwIfAborted();
         if (!r.truncated) {
           const prefix = dir ? dir + "/" : "";
           const children = new Set(r.entries.map((e) => e.path));
@@ -173,14 +177,16 @@ export function OkExplorer({
                             data-testid="ok-explorer"
                             style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
                           >
-                            <FileTree
-                              newNotePrefix={newNotePrefix}
-                              treeCommand={treeCommand}
-                              visibleFilePaths={visibleFilePaths}
-                              requestSystemDelete={onDelete}
-                              folderCount={folderCount}
-                              hostPathActions={hostPathActions}
-                            />
+                            <TreeRefresh value={watchDirectories}>
+                              <FileTree
+                                newNotePrefix={newNotePrefix}
+                                treeCommand={treeCommand}
+                                visibleFilePaths={visibleFilePaths}
+                                requestSystemDelete={onDelete}
+                                folderCount={folderCount}
+                                hostPathActions={hostPathActions}
+                              />
+                            </TreeRefresh>
                           </div>
                         </SidebarProvider>
                       </ExternalHandoffGateProvider>

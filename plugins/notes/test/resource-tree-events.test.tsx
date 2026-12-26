@@ -181,3 +181,17 @@ test("旧目录分页被同目录事件超越时不能续页或回填，并行�
   expect(tree.loaded.get("left")?.entries.map((e) => e.path)).toEqual(["left/new.md"]);
   expect(tree.loaded.has("right")).toBe(true);
 });
+
+test("无事件时较新同目录回执也能阻止旧页覆盖", async () => {
+  const stale = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(stale.promise).mockResolvedValue({ entries: [] });
+  const initial = tree.deps.list(".agents");
+  await act(async () => {
+    await tree.deps.list(".agents");
+    stale.resolve({ entries: [skill], nextCursor: "older" });
+    await expect(initial).rejects.toThrow();
+  });
+  expect(engine.call).toHaveBeenCalledTimes(2);
+  expect(tree.loaded.get(".agents")?.entries).toEqual([]);
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+});

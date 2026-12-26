@@ -20,7 +20,7 @@ import {
 import { compileDisplayIgnore } from "../../shared/display-ignore.js";
 import { appendDisplayLiteral, displayHidden, displayRuleLines, showAllDisplayEntries } from "./displayRules.js";
 import { checkedTreePaths, isAgentsCopyMarker, treePathText } from "./tree-path-actions.js";
-import { dropChangedDirectories, treeChange } from "./tree-events.js";
+import { changedDirectories, treeChange } from "./tree-events.js";
 import { r } from "./i18n.js";
 import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
@@ -160,24 +160,6 @@ export function useResourceTree(
   const cb = useRef(p);
   cb.current = p;
 
-  useEngineEvents((event) => {
-    const change = treeChange(event);
-    if (!change) return;
-    pathEpoch.current++;
-    if (change.type === "access") {
-      // Discard both the host's directory receipts and the child's rendered rows. Do not let
-      // an old list, skill open or clipboard request recover access after a later regrant.
-      pathLifetime.current = null;
-      readableRef.current = writeAllowedRef.current = false;
-      loadedRef.current = new Map();
-      setLoaded(loadedRef.current);
-      setGeneration(++access.current);
-      if (change.suspended !== undefined) setSuspended(change.suspended);
-      return;
-    }
-    setLoaded((previous) => dropChangedDirectories(previous, change.paths));
-    setToken((t) => t + 1);
-  });
   useEffect(() => {
     setLoaded(new Map());
     setToken((t) => t + 1);
@@ -200,6 +182,30 @@ export function useResourceTree(
       }),
     [engine, generation, suspended],
   );
+
+  useEngineEvents((event) => {
+    const change = treeChange(event);
+    if (!change) return;
+    pathEpoch.current++;
+    if (change.type === "access") {
+      // Discard both the host's directory receipts and the child's rendered rows. Do not let
+      // an old list, skill open or clipboard request recover access after a later regrant.
+      pathLifetime.current = null;
+      readableRef.current = writeAllowedRef.current = false;
+      loadedRef.current = new Map();
+      setLoaded(loadedRef.current);
+      setGeneration(++access.current);
+      if (change.suspended !== undefined) setSuspended(change.suspended);
+      return;
+    }
+    const affected = changedDirectories(change.paths);
+    setLoaded((previous) => {
+      const next = new Map(previous);
+      for (const dir of next.keys()) if (affected(dir)) next.delete(dir);
+      return next;
+    });
+    deps.invalidateDirectories(affected);
+  });
 
   const native = host();
   const hostPathActions = {
@@ -442,6 +448,7 @@ export function useResourceTree(
     menuItems,
     locale: chosenLocale,
     refreshToken: token,
+    watchDirectories: deps.watchDirectories,
     mode,
   };
   return {

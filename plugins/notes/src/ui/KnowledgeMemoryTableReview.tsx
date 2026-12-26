@@ -1,7 +1,7 @@
 import { type KnowledgeReadItem } from "@huhu/contracts";
 import { type DialogPresentation, Button, Dialog } from "@huhu/ui";
-import { useEngine, useQueryClient } from "@huhu/workbench";
-import { useRef, useState } from "react";
+import { useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
+import { useLayoutEffect, useRef, useState } from "react";
 import { type Details, message } from "./knowledge-memory-view-model.js";
 
 function needsIndividualReview(row: KnowledgeReadItem) {
@@ -26,15 +26,34 @@ export function BatchReview({
   const excluded = rows.filter(needsIndividualReview);
   const label = action === "accept" ? "接纳" : "拒绝";
 
+  const owner = useRef<AbortController | null>(null);
+  const open = presentation?.open ?? true;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    owner.current = controller;
+    return () => {
+      controller.abort();
+      owner.current = null;
+    };
+  }, [api, open]);
+  useEngineEvents((event) => {
+    if (event.type === "knowledge.policyChanged" || event.type === "engine.closing") owner.current?.abort();
+  });
+
   async function apply() {
-    if (busy || errors || eligible.length === 0) return;
+    const signal = owner.current?.signal;
+    if (!signal || signal.aborted || busy || errors || eligible.length === 0) return;
     setBusy(true);
     const failures: string[] = [];
     for (const row of eligible) {
+      if (signal.aborted) return;
       try {
-        const current = await api.call<Details>("knowledge.read", { ref: row.ref });
+        const current = await api.call<Details>("knowledge.read", { ref: row.ref }, { signal });
+        if (signal.aborted) return;
         if (current.trust.status !== "candidate" || needsIndividualReview(current))
           throw new Error("当前修订需要逐条审核");
+        // The write itself owns its receipt, even after the original dialog closes.
         await api.call(
           "memory.review",
           {
@@ -49,7 +68,9 @@ export function BatchReview({
         failures.push(row.title + " · " + message(failure));
       }
     }
+    if (signal.aborted) return;
     await cache.invalidateQueries({ queryKey: [api.vaultId, "knowledge.search"] });
+    if (signal.aborted) return;
     completed(eligible.length - failures.length);
     setBusy(false);
     if (failures.length) setErrors(failures);

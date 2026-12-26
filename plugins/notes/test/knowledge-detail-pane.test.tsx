@@ -981,6 +981,7 @@ test.each(["knowledge.read", "memory.review"])("批量审阅在 %s 未决时关�
   function Review() {
     const [open, setOpen] = useState(true);
     revoke = () => setOpen(false);
+    if (!open && delayed === "memory.review") return null;
     return (
       <BatchReview
         presentation={{ open, onClosed: vi.fn() }}

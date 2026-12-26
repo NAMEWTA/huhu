@@ -4,7 +4,7 @@ import type { DisplayHidden } from "./displayRules.js";
 
 /** 资源管理器的宿主依赖（OK 文件树 → Huhu 能力）。纯逻辑，可单测；React 与 vendor 都不在这里。 */
 export interface EngineLike {
-  call<T>(capability: string, input?: unknown, opts?: { write?: boolean }): Promise<T>;
+  call<T>(capability: string, input?: unknown, opts?: { write?: boolean; signal?: AbortSignal }): Promise<T>;
 }
 
 export interface HostFsEntry {
@@ -135,7 +135,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
   // Check again between cursor pages, after a draft flush and before the second step of
   // a move+rename. Preserve successful write receipts even if the UI loses access in flight.
   const guardedEngine: EngineLike = {
-    async call<T>(capability: string, input?: unknown, opts?: { write?: boolean }) {
+    async call<T>(capability: string, input?: unknown, opts?: { write?: boolean; signal?: AbortSignal }) {
       checkAccess();
       const result = await o.engine.call<T>(capability, input, opts);
       if (!opts?.write) checkAccess();
@@ -146,47 +146,79 @@ export function createFilesDeps(o: FilesDepsOptions) {
     checkAccess();
     if (!(await o.beforeMutate(paths))) throw new Error("打开的文档有未保存的修改且无法落盘，已取消操作（草稿未丢失）");
   };
+  type DirectoryFilter = (dir: string) => boolean;
+  const watchers = new Set<(affected: DirectoryFilter) => void>();
+  const pending = new Set<{ dir: string }>();
   return {
-    async list(dir: string) {
-      const entriesByPath = new Map<string, HostFsEntry | null>();
-      let cursor: string | undefined;
-      let truncated = false;
-      let repeated = false;
-      for (let page = 0; page < LIST_MAX_PAGES; page++) {
-        const r = await guardedEngine.call<VaultListOutput>("vault.list", {
-          dir,
-          includeProtected: false,
-          purpose: "workbench-files",
-          limit: LIST_PAGE_LIMIT,
-          ...(cursor ? { cursor } : {}),
-        });
-        for (const entry of r.entries) {
-          if (entriesByPath.has(entry.path)) {
-            // The same path may change kind between cursor pages. Even a
-            // filtered receipt makes this an observed incomplete snapshot.
-            repeated = true;
-            truncated = true;
+    watchDirectories(listener: (affected: DirectoryFilter) => void) {
+      watchers.add(listener);
+      return () => {
+        watchers.delete(listener);
+      };
+    },
+    invalidateDirectories(affected: DirectoryFilter) {
+      for (const receipt of pending) if (affected(receipt.dir)) pending.delete(receipt);
+      for (const changed of watchers) changed(affected);
+    },
+    async list(dir: string, signal?: AbortSignal) {
+      const receipt = { dir };
+      pending.add(receipt);
+      try {
+        const entriesByPath = new Map<string, HostFsEntry | null>();
+        let cursor: string | undefined;
+        let truncated = false;
+        let repeated = false;
+        for (let page = 0; page < LIST_MAX_PAGES; page++) {
+          signal?.throwIfAborted();
+          const r = await guardedEngine.call<VaultListOutput>(
+            "vault.list",
+            {
+              dir,
+              includeProtected: false,
+              purpose: "workbench-files",
+              limit: LIST_PAGE_LIMIT,
+              ...(cursor ? { cursor } : {}),
+            },
+            signal ? { signal } : undefined,
+          );
+          signal?.throwIfAborted();
+          if (!pending.has(receipt)) throw new Error("目录已变化，请刷新后重试。");
+          for (const entry of r.entries) {
+            if (entriesByPath.has(entry.path)) {
+              // The same path may change kind between cursor pages. Even a
+              // filtered receipt makes this an observed incomplete snapshot.
+              repeated = true;
+              truncated = true;
+            }
+            const visible =
+              (entry.protected === "agents" && !!entry.agentsAccess) ||
+              (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")));
+            // Keep the path identity, but never retain metadata from an earlier
+            // visible receipt if this one fails the existing projection.
+            entriesByPath.set(entry.path, visible ? toFs(entry) : null);
           }
-          const visible =
-            (entry.protected === "agents" && !!entry.agentsAccess) ||
-            (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")));
-          // Keep the path identity, but never retain metadata from an earlier
-          // visible receipt if this one fails the existing projection.
-          entriesByPath.set(entry.path, visible ? toFs(entry) : null);
+          cursor = r.nextCursor;
+          if (!cursor) break;
+          if (page === LIST_MAX_PAGES - 1) truncated = true;
         }
-        cursor = r.nextCursor;
-        if (!cursor) break;
-        if (page === LIST_MAX_PAGES - 1) truncated = true;
+        const entries = [...entriesByPath.values()].filter((entry): entry is HostFsEntry => entry !== null);
+        if (repeated) {
+          // Match listDir's directory-first, code-point order for the latest kind.
+          const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
+          entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+        }
+        checkAccess();
+        // A later success supersedes earlier reads even when no event arrived.
+        // Keep newer requests live, and do not retire a valid read on a failed retry.
+        for (const previous of pending) {
+          if (previous === receipt) break;
+          if (previous.dir === dir) pending.delete(previous);
+        }
+        o.onListed?.(dir, { entries, truncated });
+        return { entries, truncated };
+      } finally {
+        pending.delete(receipt);
       }
-      const entries = [...entriesByPath.values()].filter((entry): entry is HostFsEntry => entry !== null);
-      if (repeated) {
-        // Match listDir's directory-first, code-point order for the latest kind.
-        const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
-        entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
-      }
-      checkAccess();
-      o.onListed?.(dir, { entries, truncated });
-      return { entries, truncated };
     },
     async listDocumentPaths(): Promise<HostFsEntry[]> {
       const notes = await guardedEngine.call<{ path: string }[]>("notes.list", { filter: "all" });
