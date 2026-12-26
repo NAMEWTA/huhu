@@ -1,3 +1,4 @@
+import { withFeatureSkin } from "./feature-skin.js";
 import {
   builtinDependencyOrder,
   builtinPluginMeta as meta,
@@ -345,19 +346,29 @@ export function builtinUiModules(
   // imported only for a requested primary page, visible widget, or settings view.
   const main = {
     notes: deferredUi("知识库", () => import("@huhu/plugin-notes/ui").then(({ NotesModule }) => NotesModule)),
-    tasks: deferredUi("任务", () => import("@huhu/plugin-tasks/ui").then(({ TasksModule }) => TasksModule)),
+    tasks: deferredUi("任务", () =>
+      withFeatureSkin("tasks", import("@huhu/plugin-tasks/ui")).then(({ TasksModule }) => TasksModule),
+    ),
     ledger: deferredUi("账本", () => import("@huhu/plugin-ledger/ui").then(({ LedgerModule }) => LedgerModule)),
     mail: deferredUi("邮件", () => import("@huhu/plugin-mail/ui").then(({ MailModule }) => MailModule)),
-    safe: deferredUi("保险箱", () => import("@huhu/plugin-safe/ui").then(({ SafeModule }) => SafeModule)),
-    homecli: deferredUi("智能体", () => import("@huhu/plugin-homecli/ui").then(({ HomecliModule }) => HomecliModule)),
+    safe: deferredUi("保险箱", () =>
+      withFeatureSkin("safe", import("@huhu/plugin-safe/ui")).then(({ SafeModule }) => SafeModule),
+    ),
+    homecli: deferredUi("智能体", () =>
+      withFeatureSkin("homecli", import("@huhu/plugin-homecli/ui")).then(({ HomecliModule }) => HomecliModule),
+    ),
     automations: deferredUi("自动化", () =>
       import("@huhu/plugin-automations/ui").then(({ AutomationsModule }) => AutomationsModule),
     ),
     ssh: deferredUi("远程连接", () => import("@huhu/plugin-ssh/ui").then(({ SshModule }) => SshModule)),
     versioning: deferredUi("版本", () =>
-      import("@huhu/plugin-versioning/ui").then(({ VersioningModule }) => VersioningModule),
+      withFeatureSkin("versioning", import("@huhu/plugin-versioning/ui")).then(
+        ({ VersioningModule }) => VersioningModule,
+      ),
     ),
-    mcp: deferredUi("MCP 管理", () => import("@huhu/plugin-mcp/ui").then(({ McpModule }) => McpModule)),
+    mcp: deferredUi("MCP 管理", () =>
+      withFeatureSkin("mcp", import("@huhu/plugin-mcp/ui")).then(({ McpModule }) => McpModule),
+    ),
   };
   const register = <T extends Contributions & { discardPending?(): void }>(
     id: keyof typeof main,

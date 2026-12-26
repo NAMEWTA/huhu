@@ -18,12 +18,6 @@
   outline: var(--focus-width) solid var(--focus);
   outline-offset: 2px;
 }
-.hu-control-content[data-content-variant="row"] {
-  display: flex;
-  align-items: baseline;
-  inline-size: 100%;
-  gap: 5px;
-}
 .hu-control-content[data-content-variant="preview"] {
   display: grid;
   align-items: start;
@@ -48,18 +42,6 @@
     outline: 1px solid Highlight;
     outline-offset: -2px;
   }
-}
-.hu-control-content[data-content-variant="disclosure"] {
-  display: flex;
-  inline-size: 100%;
-  gap: 7px;
-  padding: 3px 8px;
-  color: var(--muted);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-}
-.hu-control-content[data-content-variant="disclosure"] > svg {
-  margin-inline-start: auto;
 }
 .hu-control-content[data-content-variant="property"] {
   display: flex;
@@ -160,20 +142,6 @@
   border-color: var(--accent);
   background: var(--sidebar);
 }
-.hu-control-content[data-content-variant="calendar-day"] {
-  display: grid;
-  align-content: center;
-  justify-content: normal;
-  justify-items: center;
-  inline-size: 100%;
-  min-block-size: 36px;
-  padding: 5px 3px;
-  transition: background-color var(--motion-opacity-fast) var(--ease-out);
-}
-.hu-control-content[data-content-variant="calendar-day"][aria-pressed="true"] {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-strong);
-}
 @media (hover: hover) {
   .hu-control-content:is(
       [data-content-variant="navigation"],
@@ -190,23 +158,6 @@
     text-decoration: underline;
   }
 }
-/* Read/unread navigation is visually distinct from the ordinary compact navigation row. */
-.hu-control-content[data-content-variant="navigation"][data-content-read] {
-  padding: 11px 12px;
-  gap: var(--space-3);
-  border-radius: 15px;
-  color: var(--muted);
-}
-.hu-control-content[data-content-variant="navigation"][data-content-read="unread"] {
-  color: var(--text);
-}
-.hu-control-content[data-content-variant="navigation"][data-content-read]:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--hover);
-  outline-offset: -2px;
-}
-.hu-control-content[data-content-variant="navigation"][data-content-read]:active:not(:disabled) {
-  background: var(--pressed);
-}
 .hu-control-content:disabled {
   cursor: default;
   opacity: 0.6;
@@ -216,41 +167,6 @@
   place-content: center;
   place-items: center;
   flex: none;
-}
-.hu-control-completion {
-  inline-size: max(40px, var(--control-min));
-  block-size: 44px;
-}
-.hu-control-completion[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.46;
-}
-.hu-completion-indicator {
-  display: grid;
-  inline-size: 17px;
-  block-size: 17px;
-  place-items: center;
-  border: 1.8px solid var(--success-text);
-  background: var(--panel);
-  border-radius: 50%;
-}
-.hu-completion-indicator[data-state="waiting"] {
-  border-style: dashed;
-  border-color: var(--faint);
-}
-.hu-completion-indicator[data-state="complete"] {
-  border-color: var(--success-text);
-  background: var(--success-text);
-  color: var(--panel);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :where(:root:not([data-motion="reduced"])) .hu-completion-indicator[data-state="complete"] {
-    animation: hu-motion-check-in var(--motion-settle) var(--ease-spring-settle);
-  }
-  :where(:root:not([data-motion="reduced"])) .hu-completion-indicator[data-state="complete"] > svg path {
-    stroke-dasharray: 26;
-    animation: hu-motion-check-stroke var(--motion-move) var(--ease-out);
-  }
 }
 @keyframes hu-motion-check-in {
   from {
@@ -262,21 +178,13 @@
     stroke-dashoffset: 26;
   }
 }
+/* Keep the default minima before the shared coarse-pointer hit targets. */
+.hu-control-content[data-content-variant="calendar-day"] {
+  min-block-size: 36px;
+}
 .hu-control-round-submit {
-  aspect-ratio: 1;
   min-inline-size: var(--control-min);
   min-block-size: var(--control-min);
-  inline-size: var(--control-h);
-  block-size: var(--control-h);
-  border-radius: 50%;
-}
-@media (hover: hover) {
-  .hu-control-round-submit:hover:not(:disabled) {
-    box-shadow: 0 0 0 2px var(--accent-soft);
-  }
-}
-.hu-control-round-submit:disabled {
-  opacity: 0.5;
 }
 @media (pointer: coarse) {
   .hu-control-content[data-content-variant],
@@ -388,107 +296,8 @@ button.hu-control-completion:focus-visible {
   outline-offset: 1px;
 }
 
-.hu-radio-choice {
-  position: relative;
-  display: inline-flex;
-  white-space: nowrap;
-}
-.hu-radio-choice > input[type="radio"] {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.hu-radio-choice > span {
-  display: grid;
-  place-items: center;
-  min-block-size: var(--control-compact-h);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-}
-.hu-radio-choice > input:checked + span {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  font-weight: 600;
-}
-.hu-radio-choice > input:focus-visible + span {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: 2px;
-}
-@media (forced-colors: active) {
-  .hu-radio-choice > input:checked + span {
-    border-color: CanvasText;
-  }
-}
-@media (pointer: coarse) {
-  .hu-radio-choice > span {
-    min-block-size: var(--control-hit-size);
-    min-inline-size: var(--control-hit-size);
-  }
-}
-.hu-selection-checkbox {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 36px;
-  block-size: 36px;
-  border-radius: var(--radius-control);
-  color: var(--text);
-  cursor: pointer;
-}
-.hu-selection-checkbox > input[type="checkbox"] {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: inherit;
-}
-.hu-selection-checkbox:has(:disabled) {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-@media (pointer: coarse) {
-  .hu-selection-checkbox {
-    inline-size: 44px;
-    block-size: 44px;
-  }
-}
-
-.hu-selection-checkbox:has(:focus-visible) {
-  outline: var(--focus-width) solid var(--focus);
-  outline-offset: -2px;
-}
 .hu-entry-input[data-entry="inset"]:focus-visible {
   outline-offset: calc(-1 * var(--focus-width));
-}
-
-.hu-entry-form {
-  display: flex;
-  align-items: center;
-  flex: none;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--panel);
-}
-.hu-entry-form[data-entry="pill"] {
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border-color: var(--line-strong);
-  border-radius: 999px;
-}
-.hu-entry-form > svg {
-  color: var(--faint);
-  flex: none;
 }
 
 .hu-btn[draggable="true"]:not(:disabled, [aria-disabled="true"]) {
@@ -507,54 +316,7 @@ button.hu-control-completion:focus-visible {
     min-block-size: var(--control-hit-size);
   }
 }
-.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) {
-  white-space: normal;
-  min-inline-size: 0;
-}
-.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) > span {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-1);
-  border-color: var(--line);
-  overflow-wrap: anywhere;
-}
-.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) input:checked + span {
-  border-color: var(--accent);
-}
-.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) :is(img, svg) {
-  flex: none;
-}
-.hu-radio-choice[data-choice="side-list"] > span {
-  justify-content: flex-start;
-  gap: var(--space-2);
-  min-block-size: max(34px, var(--control-min));
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-list);
-}
-.hu-radio-choice[data-choice="side-list"] > input:not(:checked) + span {
-  border-color: transparent;
-}
-.hu-radio-choice[data-choice="side-list"] small {
-  display: block;
-  font-weight: 400;
-  font-size: var(--fs-meta);
-}
-@media (hover: hover) {
-  .hu-radio-choice[data-choice="side-list"] > input:enabled:not(:checked):hover + span {
-    background: var(--muted-bg);
-  }
-}
-.hu-radio-choice > input:disabled {
-  cursor: not-allowed;
-}
-.hu-radio-choice > input:disabled + span {
-  color: var(--muted);
-}
 @media (forced-colors: active) {
-  .hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) input:checked + span {
-    border-color: Highlight;
-  }
   .hu-control-content[data-content-variant="selectable"][aria-current="true"] {
     text-decoration: underline;
   }

@@ -16,4 +16,7 @@
       grid-template-columns: 1fr;
     }
   }
+  .hu-page-gutter > .hu-panel-frame > table {
+    min-width: 580px;
+  }
 }

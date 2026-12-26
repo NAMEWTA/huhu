@@ -3,6 +3,7 @@
 /* 同层内的顺序影响级联。首次呈现的共享外壳在这里同步进入，路由私有规则由对应组件另行导入。 */
 @import "./app-frame.css";
 @import "./window-title-bar.css";
+@import "./workspace-frame.css";
 @import "./module-rail.css";
 @import "./module-navigation.css";
 @import "./shell-bars.css";
@@ -12,11 +13,11 @@
 @import "../command-palette/search-results.css";
 @import "../notifications/notice-preview.css";
 @import "./shared-cards.css";
-@import "./system-resource-pane.css";
 @import "./vault-menu.css";
 @import "./section-navigation.css";
 @import "./page-surface.css";
 @import "../notifications/notification-list.css";
 @import "./module-content.css";
+@import "./system-resource-pane.css";
 @import "../launch/workbench-tour.css";
 @import "./dialog-controls.css";

@@ -1,5 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "../workspace-frame.css";
 @import "../module-rail.css";
 @import "../module-navigation.css";
 @import "../shell-bars.css";
@@ -8,7 +9,6 @@
 @import "../workbench-surface.css";
 @import "../../command-palette/search-results.css";
 @import "../shared-cards.css";
-@import "../system-resource-pane.css";
 @import "../vault-menu.css";
 @import "../section-navigation.css";
 @import "../page-surface.css";

@@ -38,9 +38,6 @@
     inline-size: 100%;
     max-inline-size: none;
   }
-  .hu-page-gutter > .hu-panel-frame > table {
-    min-width: 580px;
-  }
   @media (max-width: 520px) {
     .shell-system-resource-list {
       padding-left: 4px;

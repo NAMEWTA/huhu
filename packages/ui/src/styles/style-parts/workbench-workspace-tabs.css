@@ -1,5 +1,7 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "../components/workspace-overlays.css" layer(components);
+@import "../components/dialog-layouts.css" layer(components);
 @import "../components/data.css" layer(components);
 @import "../components/tabs.css" layer(components);
 @import "../components/collapsible-row.css" layer(components);

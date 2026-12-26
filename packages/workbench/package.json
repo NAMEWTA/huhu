@@ -24,7 +24,8 @@
     "./ssh-host-grants": "./src/gateway/SshHostGrants.tsx",
     "./style-parts/workbench-chrome.css": "./src/shell/style-parts/workbench-chrome.css",
     "./style-parts/workbench-workspace-shell.css": "./src/shell/style-parts/workbench-workspace-shell.css",
-    "./style-parts/workbench-dialogs.css": "./src/shell/style-parts/workbench-dialogs.css"
+    "./style-parts/workbench-dialogs.css": "./src/shell/style-parts/workbench-dialogs.css",
+    "./style-parts/workbench-system-resources.css": "./src/shell/style-parts/workbench-system-resources.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

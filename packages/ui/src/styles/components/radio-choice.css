@@ -1,0 +1,91 @@
+.hu-radio-choice {
+  position: relative;
+  display: inline-flex;
+  white-space: nowrap;
+}
+.hu-radio-choice > input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.hu-radio-choice > span {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--control-compact-h);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+}
+.hu-radio-choice > input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.hu-radio-choice > input:focus-visible + span {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .hu-radio-choice > input:checked + span {
+    border-color: CanvasText;
+  }
+}
+@media (pointer: coarse) {
+  .hu-radio-choice > span {
+    min-block-size: var(--control-hit-size);
+    min-inline-size: var(--control-hit-size);
+  }
+}
+.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) {
+  white-space: normal;
+  min-inline-size: 0;
+}
+.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) > span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1);
+  border-color: var(--line);
+  overflow-wrap: anywhere;
+}
+.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) input:checked + span {
+  border-color: var(--accent);
+}
+.hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) :is(img, svg) {
+  flex: none;
+}
+.hu-radio-choice[data-choice="side-list"] > span {
+  justify-content: flex-start;
+  gap: var(--space-2);
+  min-block-size: max(34px, var(--control-min));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-list);
+}
+.hu-radio-choice[data-choice="side-list"] > input:not(:checked) + span {
+  border-color: transparent;
+}
+.hu-radio-choice[data-choice="side-list"] small {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-meta);
+}
+@media (hover: hover) {
+  .hu-radio-choice[data-choice="side-list"] > input:enabled:not(:checked):hover + span {
+    background: var(--muted-bg);
+  }
+}
+.hu-radio-choice > input:disabled {
+  cursor: not-allowed;
+}
+.hu-radio-choice > input:disabled + span {
+  color: var(--muted);
+}
+@media (forced-colors: active) {
+  .hu-radio-choice:is([data-choice="card"], [data-choice="side-list"]) input:checked + span {
+    border-color: Highlight;
+  }
+}

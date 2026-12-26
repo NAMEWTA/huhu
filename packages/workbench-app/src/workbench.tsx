@@ -1,3 +1,4 @@
+import { prepareFeatureSkin } from "./feature-skin.js";
 import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import { parseWebLocation } from "@huhu/contracts";
 import { EmptyState, WorkbenchToaster } from "@huhu/ui";
@@ -25,7 +26,6 @@ import {
   ReminderToasts,
   ShellStatusBar,
   ThemeToggle,
-  systemSettingsPages,
   TaskAutomationViewsContext,
   WorkbenchTourDialog,
   createUiStore,
@@ -63,44 +63,14 @@ import { flushSync } from "react-dom";
 import { PluginFilter, VaultAppearance } from "./WorkbenchSessionBindings.js";
 import { WorkbenchCommandPalette } from "./WorkbenchCommandPalette.js";
 
-const HealthModule = deferredUi("健康中心", () =>
-  import("@huhu/workbench/health-module").then(({ HealthModule }) => HealthModule),
-).component;
-const GatewayModule = deferredUi("能力网关", () =>
-  import("@huhu/workbench/gateway-module").then(({ GatewayModule }) => GatewayModule),
-).component;
-const PluginCenterModule = deferredUi("插件中心", () =>
-  import("@huhu/workbench/plugin-center-module").then(({ PluginCenterModule }) => PluginCenterModule),
-).component;
-const SettingsModule = deferredUi("设置", () =>
-  import("@huhu/workbench/settings-module").then(({ SettingsModule }) => SettingsModule),
-).component;
-const SshHostGrants = deferredUi("SSH 主机授权", () =>
-  import("@huhu/workbench/ssh-host-grants").then(({ SshHostGrants }) => SshHostGrants),
-).component;
-const systemPages = systemSettingsPages({
-  AppearancePage: deferredUi("外观", () =>
-    import("@huhu/workbench/settings-appearance").then(({ AppearancePage }) => AppearancePage),
-  ).component,
-  VaultPage: deferredUi("当前资料库", () => import("@huhu/workbench/settings-vault").then(({ VaultPage }) => VaultPage))
-    .component,
-  EditorPage: deferredUi("编辑器", () => import("@huhu/workbench/settings-editor").then(({ EditorPage }) => EditorPage))
-    .component,
-  DateTimePage: deferredUi("日期与时间", () =>
-    import("@huhu/workbench/settings-date-time").then(({ DateTimePage }) => DateTimePage),
-  ).component,
-  ShortcutsPage: deferredUi("快捷键", () =>
-    import("@huhu/workbench/settings-shortcuts").then(({ ShortcutsPage }) => ShortcutsPage),
-  ).component,
-  HostAccessPage: deferredUi("网页与远程访问", () =>
-    import("@huhu/workbench/settings-host-access").then(({ HostAccessPage }) => HostAccessPage),
-  ).component,
-  StoragePage: deferredUi("数据与存储", () =>
-    import("@huhu/workbench/settings-storage").then(({ StoragePage }) => StoragePage),
-  ).component,
-  AboutPage: deferredUi("关于", () => import("@huhu/workbench/settings-about").then(({ AboutPage }) => AboutPage))
-    .component,
-});
+import {
+  HealthModule,
+  GatewayModule,
+  PluginCenterModule,
+  SettingsModule,
+  SshHostGrants,
+  systemPages,
+} from "./system-views.js";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
 const taskAutomationViews = {
@@ -401,6 +371,7 @@ function WorkbenchShell({
         statusSlot={<ThemeToggle />}
         notifications={
           <NotificationBell
+            preparePanelStyles={() => prepareFeatureSkin("notifications")}
             key={endpoint?.vaultId}
             onOpenCenter={() =>
               ui.getState().openModule("health", { onOpen: () => ui.getState().setSection("health", "notifications") })

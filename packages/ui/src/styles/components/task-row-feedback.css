@@ -1,0 +1,25 @@
+.hu-control-content[data-row-action="link"] {
+  min-block-size: max(30px, var(--control-min));
+  min-inline-size: max(36px, var(--control-min));
+  text-align: center;
+  white-space: nowrap;
+}
+.hu-changing-count {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+.hu-control-completion[data-resting] .hu-completion-indicator[data-state="complete"],
+.hu-control-completion[data-resting] .hu-completion-indicator[data-state="complete"] > svg path {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(:root:not([data-motion="reduced"])) .hu-changing-count[data-changed] {
+    animation: hu-count-in var(--motion-enter) var(--ease-out);
+  }
+}
+@keyframes hu-count-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

@@ -48,15 +48,18 @@ test("the authenticated workbench is not a runtime static import while checking 
 });
 test("gate and workspace install each canonical stylesheet exactly once, in its original order, with its original layer", () => {
   const gate = loaded(a),
-    work = loaded(w);
+    work = loaded(w),
+    features = loaded("packages/workbench-app/src/feature-skin.ts");
   const parts = [
     { slot: 0, owner: "ui" as const, file: owners.ui + "style-parts/workbench-appearance.css" },
     ...gate,
     ...work,
+    ...features,
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
+  expect(features.map((x) => x.slot)).toEqual([33, 34, 41, 61, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -121,7 +124,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     ).toBe(false);
   const preload = read("scripts/workbench-access-preloads.ts");
   for (const item of gate) expect(preload).toContain(item.file);
-  for (const item of work) expect(preload).not.toContain(item.file);
+  for (const item of [...work, ...features]) expect(preload).not.toContain(item.file);
 });
 
 test("adjustable splitters and grid handles are workspace-only, including their pointer and keyboard feedback", () => {
@@ -143,4 +146,43 @@ test("adjustable splitters and grid handles are workspace-only, including their 
   }
   // The former mixed focus-visible declaration still has its independent access owner.
   expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([30]);
+});
+
+test("登录、无库和公共工作台不预付通知抽屉、任务勾选、智能体单选或系统资源栏", () => {
+  const rules = (entries: ReturnType<typeof loaded>) =>
+    entries
+      .flatMap((part) => importList(part.file))
+      .map((file) => read(file.replace(/ layer\([^)]*\)$/, "")))
+      .join("\n");
+  const access = rules(loaded(a));
+  const workspace = rules(loaded(w));
+  for (const selector of [
+    ".hu-island-grip",
+    ".hu-completion-indicator",
+    ".hu-changing-count",
+    ".hu-combobox-list",
+    "[data-content-read]",
+    '[data-button-layout="footer-action"]',
+    ".hu-radio-choice",
+    ".hu-selection-checkbox",
+    ".shell-system-resource-list",
+    ".hu-quick-entry >",
+    ".hu-conflict-resolver",
+  ]) {
+    expect(access, selector).not.toContain(selector);
+    expect(workspace, selector).not.toContain(selector);
+  }
+  expect(access).toContain('.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer');
+  expect(workspace).toContain(".hu-completion-feedback");
+  for (const selector of [
+    ".hu-titlebar-search-panel",
+    ".hu-switch",
+    ".hu-file-input",
+    ".hu-crossfade-pane",
+    ".hu-page-head",
+    ".hu-action-menu-group",
+  ]) {
+    expect(access, selector).not.toContain(selector);
+    expect(workspace, selector).toContain(selector);
+  }
 });

@@ -112,3 +112,44 @@ test("the bell remains truthful while its presentation loads; obsolete focus, se
     other.remove();
   }
 });
+
+test("通知实际展开先等抽屉样式，取消后不复活，样式失败允许原处重试", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
+  const box = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(box);
+  const first = hold<void>();
+  const last = hold<void>();
+  const preparePanelStyles = vi
+    .fn<() => Promise<void>>()
+    .mockReturnValueOnce(first.promise)
+    .mockRejectedValueOnce(new Error("private stylesheet"))
+    .mockReturnValueOnce(last.promise);
+  fixtures.feedback.mockClear();
+  fixtures.request.mockResolvedValue(() => <div data-panel="" />);
+  try {
+    await act(() => root.render(<NotificationBell preparePanelStyles={preparePanelStyles} />));
+    const bell = box.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
+    expect(preparePanelStyles).not.toHaveBeenCalled();
+    await act(() => bell.click());
+    expect(bell.getAttribute("aria-busy")).toBe("true");
+    expect(box.querySelector("[data-panel]")).toBeNull();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      first.resolve();
+    });
+    expect(bell.getAttribute("aria-expanded")).toBe("false");
+    await act(() => bell.click());
+    expect(fixtures.feedback).toHaveBeenCalledExactlyOnceWith("通知面板未能加载，请再次打开通知重试。", "error");
+    expect(box.querySelector("[data-panel]")).toBeNull();
+    await act(() => bell.click());
+    expect(bell.getAttribute("aria-busy")).toBe("true");
+    await act(() => last.resolve());
+    expect(bell.getAttribute("aria-expanded")).toBe("true");
+    expect(box.querySelector("[data-panel]")).not.toBeNull();
+    expect(preparePanelStyles).toHaveBeenCalledTimes(3);
+  } finally {
+    await act(() => root.unmount());
+    box.remove();
+  }
+});

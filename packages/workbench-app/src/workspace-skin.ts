@@ -1,3 +1,4 @@
+import { enableFeatureSkin } from "./feature-skin.js";
 import style20 from "@huhu/ui/style-parts/workbench-workspace-frames.css?url";
 import style31 from "@huhu/ui/style-parts/workbench-workspace-page-content.css?url";
 import style40 from "@huhu/ui/style-parts/workbench-workspace-settings.css?url";
@@ -14,6 +15,7 @@ const slots = [
   [100, style100],
 ] as const satisfies readonly RendererStyleSlot[];
 // Only a real selected Vault / authenticated browser imports this module.
-export function installWorkspaceSkin() {
-  return ensureRendererStyles(slots);
+export async function installWorkspaceSkin() {
+  await ensureRendererStyles(slots);
+  enableFeatureSkin(document);
 }

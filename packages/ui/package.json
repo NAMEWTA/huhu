@@ -34,7 +34,13 @@
     "./style-parts/workbench-overlays.css": "./src/styles/style-parts/workbench-overlays.css",
     "./style-parts/workbench-workspace-tabs.css": "./src/styles/style-parts/workbench-workspace-tabs.css",
     "./style-parts/workbench-feedback.css": "./src/styles/style-parts/workbench-feedback.css",
-    "./style-parts/workbench-workspace-details.css": "./src/styles/style-parts/workbench-workspace-details.css"
+    "./style-parts/workbench-workspace-details.css": "./src/styles/style-parts/workbench-workspace-details.css",
+    "./style-parts/workbench-agent-options.css": "./src/styles/style-parts/workbench-agent-options.css",
+    "./style-parts/workbench-task-selection.css": "./src/styles/style-parts/workbench-task-selection.css",
+    "./style-parts/workbench-suggestions.css": "./src/styles/style-parts/workbench-suggestions.css",
+    "./style-parts/workbench-notice-drawer.css": "./src/styles/style-parts/workbench-notice-drawer.css",
+    "./style-parts/workbench-quick-entry.css": "./src/styles/style-parts/workbench-quick-entry.css",
+    "./style-parts/workbench-detail-fields.css": "./src/styles/style-parts/workbench-detail-fields.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
