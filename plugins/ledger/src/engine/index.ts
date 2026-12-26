@@ -160,8 +160,9 @@ import {
 } from "../shared/references.js";
 import { draftReview, LedgerReferences, referencesFor, removeReference, saveReference } from "./references.js";
 import { OverviewActivity } from "../shared/overview.js";
-export { ledgerPackageSelection, validateLedgerPackage } from "./backup/snapshot.js";
+export { ledgerPackageSelection, ledgerScopeSelection, validateLedgerPackage } from "./backup/snapshot.js";
 export { withLedgerSnapshot } from "./store.js";
+export { exportScopeLedgerBackup } from "./backup/index.js";
 
 const publicTool = { plugin: "ledger", risk: "normal", exposable: true, defaultExposed: false } as const;
 const read = { ...publicTool, scope: "read" } as const;
@@ -794,11 +795,19 @@ const descriptors = {
 
 export const ledgerCapabilityDescriptors = Object.values(descriptors);
 
+export type LedgerScopeRestoreGuard = (
+  context: CapabilityContext,
+  previewId: string,
+  decision: "confirmed" | "abandon",
+  assertOwnerCurrent: () => void,
+) => Promise<"confirmed" | "cancelled" | null>;
+
 export function apply(
   ctx: Parameters<PluginEntry["apply"]>[0],
   api: Parameters<PluginEntry["apply"]>[1],
   dispatcher: () => Pick<Dispatcher, "call">,
   zone: () => string,
+  registerScopeRestore?: (guard: LedgerScopeRestoreGuard) => void | (() => void),
 ) {
   const store = new LedgerStore(api.vault.files, api.events, zone);
   const imports = new LedgerImports(store);
@@ -806,6 +815,17 @@ export function apply(
   const lifetime = new AbortController();
   const recurring = new LedgerRecurring(store, api, lifetime.signal);
   const backups = new LedgerBackups(store, (state) => recurring.backupRules(state));
+  if (registerScopeRestore) {
+    const settle: LedgerScopeRestoreGuard = (context, previewId, decision, assertOwnerCurrent) =>
+      backups.settleScopeRestore(context, previewId, decision, () => {
+        lifetime.signal.throwIfAborted();
+        assertOwnerCurrent();
+      });
+    ctx.effect(() => {
+      const unregister = registerScopeRestore(settle);
+      return () => unregister?.();
+    });
+  }
   ctx.effect(() => () => {
     lifetime.abort();
     imports.dispose();

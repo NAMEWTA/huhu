@@ -2,17 +2,8 @@ import { useControlErrorMotion } from "@huhu/ui/controls";
 import type { ModuleProps } from "@huhu/workbench";
 import { damagedSafeMessage, useSafeStatus, type Session } from "./useSafeStatus.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  controlMotion,
-  Badge,
-  Button,
-  DataTable,
-  Dialog,
-  EmptyState,
-  Field,
-  PageHead,
-  useCrossfadePaneActive,
-} from "@huhu/ui";
+import { controlMotion, Badge, Button, Dialog, EmptyState, Field, PageHead, useCrossfadePaneActive } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useWorkbenchTimeZone, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { History, Lock, Settings, Unlock as UnlockIcon } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -67,6 +58,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     unlocked,
     unlockGeneration,
     awaitingStatus,
+    formHint,
     setLastLock,
     lock,
     lockSession,
@@ -106,7 +98,9 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
     }
   }
   if (!active) return null;
-  if (!status.data)
+  const st = status.data;
+  const identity = st ?? formHint?.session;
+  if (!identity || (!st && section === "audit"))
     return (
       <div className="hu-module-layout" data-testid="safe-module">
         {status.error ? (
@@ -118,9 +112,10 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
         )}
       </div>
     );
-  const st = status.data;
-  const session = { instanceId: st.instanceId, generation: st.generation };
-  const formKey = `${st.instanceId}:${unlockGeneration}`;
+  // The event hint may choose the disabled form's key, but cannot supply a write session.
+  const session = st && { instanceId: st.instanceId, generation: st.generation };
+  const formKey = `${identity.instanceId}:${unlockGeneration}`;
+  const initialized = st?.initialized ?? formHint?.initialized;
   const personal = unlocked && section !== "audit";
   const actions = (
     <>
@@ -135,7 +130,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
           <span className="safe-action-label">设置</span>
         </Button>
       )}
-      {unlocked && (
+      {unlocked && session && (
         <Button icon={Lock} aria-label={t.lock} title={t.lock} onClick={() => void lockSession(session)}>
           <span className="safe-action-label">{t.lock}</span>
         </Button>
@@ -153,7 +148,7 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
               <Button onClick={() => void reread()}>重新读取状态</Button>
             </div>
           )}
-          {st.corrupt ? (
+          {st?.corrupt ? (
             <div role="alert" className="hu-callout danger">
               <p>{damagedSafeMessage(st)}</p>
             </div>
@@ -166,12 +161,14 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             ) : (
               <p role="status">正在锁定保险箱…</p>
             )
-          ) : !st.initialized ? (
+          ) : !initialized ? (
             <Setup
               key={formKey}
               awaitingStatus={awaitingStatus}
-              onSetup={(password) => act("safe.setup", { password, session })}
-              error={error}
+              onSetup={(password) =>
+                session && !awaitingStatus ? act("safe.setup", { password, session }) : Promise.resolve(null)
+              }
+              error={st ? error : null}
             />
           ) : section === "audit" ? (
             <Audit />
@@ -179,31 +176,37 @@ function SafeWorkspace({ section, onNavigate, registerLeaveGuard }: ModuleProps)
             <UnlockScreen
               key={formKey}
               awaitingStatus={awaitingStatus}
-              onUnlock={(password) => act<{ ok: true }>("safe.unlock", { password, session })}
-              error={error}
-              cooldown={st.cooldownSeconds}
+              onUnlock={(password) =>
+                session && !awaitingStatus
+                  ? act<{ ok: true }>("safe.unlock", { password, session })
+                  : Promise.resolve(null)
+              }
+              error={st ? error : null}
+              cooldown={st?.cooldownSeconds ?? 0}
               statusTime={status.dataUpdatedAt}
               refreshStatus={status.refetch}
             />
           ) : (
-            <>
-              {error ? (
-                <p role="alert" className="hu-field-error">
-                  {error}
-                </p>
-              ) : null}
-              <PersonalWorkspace
-                headerActions={actions}
-                key={`${st.instanceId}:${st.generation}`}
-                registerLeaveGuard={registerLeaveGuard}
-                instanceId={st.instanceId}
-                generation={st.generation}
-                onSessionEnded={() => {
-                  setLastLock(st);
-                  void status.refetch();
-                }}
-              />
-            </>
+            st && (
+              <>
+                {error ? (
+                  <p role="alert" className="hu-field-error">
+                    {error}
+                  </p>
+                ) : null}
+                <PersonalWorkspace
+                  headerActions={actions}
+                  key={`${st.instanceId}:${st.generation}`}
+                  registerLeaveGuard={registerLeaveGuard}
+                  instanceId={st.instanceId}
+                  generation={st.generation}
+                  onSessionEnded={() => {
+                    setLastLock(st);
+                    void status.refetch();
+                  }}
+                />
+              </>
+            )
           )}
         </div>
       </div>

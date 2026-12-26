@@ -1,4 +1,4 @@
-import type { MailFolder } from "./account-definition.js";
+import type { MailFolder } from "../shared/mail-folder-visibility.js";
 import type { MailEndpoint } from "../shared/presets.js";
 
 export type MailAccountErrorCode =

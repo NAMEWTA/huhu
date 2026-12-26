@@ -1,3 +1,4 @@
+import "./focus-card.css";
 import { FOCUS_SECONDS, type FocusView } from "@huhu/contracts";
 import { Button, Dialog, IconButton, useCrossfadePaneActive } from "@huhu/ui";
 import { Pause, Play, RotateCcw, Timer } from "lucide-react";
@@ -30,7 +31,7 @@ export function FocusCard({ children, onNavigate }: { children?: ReactNode; onNa
     setError(null);
     try {
       await engine.call("home.focus.update", { action }, { write: true });
-      await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
+      await qc.invalidateQueries({ queryKey: [engine.vaultId, "home.focus.get"] });
       if (action === "reset") setConfirmReset(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

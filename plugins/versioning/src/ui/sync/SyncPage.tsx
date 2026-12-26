@@ -1,33 +1,28 @@
 import "./sync-page.css";
-import {
-  Badge,
-  Banner,
-  Button,
-  Card,
-  ChangeFileTree,
-  GitFileComparison,
-  Segmented,
-  useCrossfadePaneActive,
-  type CommitGraphSelection,
-} from "@huhu/ui";
-import type { GitHistoryResponse } from "@huhu/contracts/git-history";
+import { Badge, Banner, Button, Card, Segmented, useCrossfadePaneActive } from "@huhu/ui";
+import { ChangeFileTree } from "@huhu/ui/file-tree";
+import { GitFileComparison, type CommitGraphSelection } from "@huhu/ui/commit-graph-view";
+import type { GitFileVersionsResponse } from "@huhu/contracts/git-history";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 import { VaultCommitGraph } from "../VaultCommitGraph.js";
 import { VersioningLoading } from "../VersioningLoading.js";
-import type { SyncPreview } from "../../engine/sync.js";
+import type { PushHeadPreview, PushHeadResult, SyncPreview } from "../../engine/sync.js";
 import { GitAuthStatus, canConfigureAuth } from "./GitAuthPanel.js";
 import type { Cfg, SyncStatus } from "./types.js";
+import { SyncScopeDraft } from "./SyncScopeDraft.js";
 
 type Group = "push" | "pull" | "skip" | "conflict";
 type SyncSelection = { group: Group; paths: Partial<Record<Group, string>> };
-type SyncOperation = "preview" | "pull" | "push" | "sync";
+type SyncOperation = "preview" | "pull" | "push" | "sync" | "push-head-preview" | "push-head";
 type SyncView = SyncSelection & {
   graph?: CommitGraphSelection;
   preview: SyncPreview | null;
+  headPreview: PushHeadPreview | null;
+  headUnknown: boolean;
   operation: SyncOperation | null;
   msg: { tone: "ok" | "error"; text: string } | null;
 };
@@ -39,7 +34,15 @@ interface RunResult {
 }
 
 function createSyncView() {
-  let snapshot: SyncView = { group: "push", paths: {}, preview: null, operation: null, msg: null };
+  let snapshot: SyncView = {
+    group: "push",
+    paths: {},
+    preview: null,
+    headPreview: null,
+    headUnknown: false,
+    operation: null,
+    msg: null,
+  };
   const listeners = new Set<() => void>();
   return {
     getSnapshot: () => snapshot,
@@ -80,7 +83,7 @@ export function SyncPage({
   const status = useCapability<SyncStatus>("sync.status", {});
   if (cfg.isError)
     return (
-      <div role="alert" className="hu-overdue" data-testid="sync-load-error">
+      <div role="alert" className="version-status-danger" data-testid="sync-load-error">
         {cfg.error instanceof Error ? cfg.error.message : String(cfg.error)}
         <Button onClick={() => void cfg.refetch()}>重试读取</Button>
       </div>
@@ -127,6 +130,17 @@ function SyncActions({
 }) {
   const configured = remote !== "";
   const active = useCrossfadePaneActive();
+  const engine = useEngine();
+  const desktopScope = engine.endpoint?.host.kind === "desktop";
+  const scopeOpenRef = useRef(false);
+  const [scopeOpen, setScopeOpen] = useState(false);
+  const closeScope = useCallback(() => {
+    scopeOpenRef.current = false;
+    setScopeOpen(false);
+  }, []);
+  useLayoutEffect(() => {
+    if (!active) closeScope();
+  }, [active, closeScope]);
   const [graphOpen, setGraphOpen] = useState(false);
   const graphTrigger = useRef<HTMLButtonElement>(null);
   const setupTrigger = useRef<HTMLButtonElement>(null);
@@ -143,7 +157,7 @@ function SyncActions({
     onResolve();
   }
   const call = useCall();
-  const { operation, msg, preview, group, paths, graph } = useSyncExternalStore(
+  const { operation, msg, preview, headPreview, headUnknown, group, paths, graph } = useSyncExternalStore(
     view.subscribe,
     view.getSnapshot,
     view.getSnapshot,
@@ -152,8 +166,8 @@ function SyncActions({
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   async function doPreview() {
-    if (!writable || view.getSnapshot().operation) return;
-    view.update({ operation: "preview", msg: null });
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    view.update({ operation: "preview", msg: null, headPreview: null });
     const r = await call<SyncPreview>("sync.preview", {});
     if (!r.ok) view.update({ operation: null, msg: { tone: "error", text: describe(r.code, r.message) } });
     else if (revision && r.data.comparison.revision !== revision)
@@ -162,8 +176,8 @@ function SyncActions({
   }
 
   async function doRun(m: "pull" | "push" | "sync") {
-    if (!writable || view.getSnapshot().operation) return;
-    view.update({ operation: m, msg: null, preview: null, group: "push", paths: {} });
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    view.update({ operation: m, msg: null, preview: null, headPreview: null, group: "push", paths: {} });
     const r = await call<RunResult>("sync.run", { mode: m });
     if (r.ok)
       view.update({
@@ -175,6 +189,49 @@ function SyncActions({
         operation: null,
         msg: r.code === "GIT_CONFLICT" ? null : { tone: "error", text: describe(r.code, r.message) },
       });
+  }
+
+  async function previewHead() {
+    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
+    view.update({ operation: "push-head-preview", msg: null, headPreview: null, preview: null });
+    const result = await call<PushHeadPreview>("sync.pushHead.preview");
+    if (!result.ok)
+      view.update({ operation: null, msg: { tone: "error", text: describe(result.code, result.message) } });
+    else if (revision && result.data.approval.revision !== revision)
+      view.update({ operation: null, msg: { tone: "error", text: "同步配置已变化，请重新预览。" } });
+    else view.update({ operation: null, headPreview: result.data });
+  }
+
+  async function confirmHead() {
+    const current = view.getSnapshot();
+    if (!writable || scopeOpenRef.current || current.operation || !current.headPreview?.commits.length) return;
+    view.update({ operation: "push-head", msg: null });
+    const result = await call<PushHeadResult>("sync.pushHead", { approval: current.headPreview.approval });
+    if (result.ok)
+      view.update({
+        operation: null,
+        headPreview: null,
+        headUnknown: false,
+        msg: { tone: "ok", text: "已只推送核准的提交；远端已回读 " + result.data.remoteHead.slice(0, 12) },
+      });
+    else {
+      // Lost transport responses are also unknown. Never offer a new send for that intent.
+      const unknown =
+        result.details?.outcome !== "not-sent" &&
+        (current.headUnknown ||
+          result.details?.outcome === "unknown" ||
+          result.code === "INTERNAL" ||
+          result.code === "GIT_OFFLINE");
+      view.update({
+        operation: null,
+        headUnknown: unknown,
+        headPreview: unknown ? current.headPreview : null,
+        msg: {
+          tone: "error",
+          text: unknown ? "推送结果尚未确认，请回查原推送。" : describe(result.code, result.message),
+        },
+      });
+    }
   }
 
   return (
@@ -244,23 +301,45 @@ function SyncActions({
           <div className="hu-row" role="group" aria-label={t.nav.sync}>
             <Button
               loading={operation === "preview"}
-              disabled={busy || !writable}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doPreview()}
               data-testid="sync-preview"
             >
               {t.sync.preview}
             </Button>
+            {desktopScope ? (
+              <Button
+                data-testid="sync-scope-open"
+                disabled={busy || scopeOpen || headUnknown}
+                onClick={() => {
+                  if (!view.getSnapshot().operation && !view.getSnapshot().headUnknown) {
+                    scopeOpenRef.current = true;
+                    setScopeOpen(true);
+                  }
+                }}
+              >
+                显式同步范围
+              </Button>
+            ) : null}
             <Button
               loading={operation === "pull"}
-              disabled={busy || !writable}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("pull")}
               data-testid="sync-pull"
             >
               {t.sync.pull}
             </Button>
             <Button
+              loading={operation === "push-head-preview"}
+              disabled={busy || scopeOpen || !writable || headUnknown || status.name === "conflict"}
+              onClick={() => void previewHead()}
+              data-testid="sync-push-head"
+            >
+              只推送已提交内容
+            </Button>
+            <Button
               loading={operation === "push"}
-              disabled={busy || !writable}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("push")}
               data-testid="sync-push"
             >
@@ -269,7 +348,7 @@ function SyncActions({
             <Button
               variant="primary"
               loading={operation === "sync"}
-              disabled={busy || !writable}
+              disabled={busy || scopeOpen || !writable || headUnknown}
               onClick={() => void doRun("sync")}
               data-testid="sync-run"
             >
@@ -299,10 +378,12 @@ function SyncActions({
           </div>
         ) : null}
 
+        {scopeOpen && active ? <SyncScopeDraft revision={revision} writable={writable} onCancel={closeScope} /> : null}
+
         {msg ? (
           <div
             role={msg.tone === "error" ? "alert" : "status"}
-            className={msg.tone === "error" ? "hu-overdue" : undefined}
+            className={msg.tone === "error" ? "version-status-danger" : undefined}
             data-testid="sync-message"
           >
             {msg.text}
@@ -312,11 +393,65 @@ function SyncActions({
         <div className="hu-sync-source">
           <code title={root}>{root}</code>
           {configured ? <span>origin/{branch}</span> : <span>未配置远端引用</span>}
-          <Button ref={graphTrigger} icon={GitBranch} onClick={() => setGraphOpen(true)}>
+          <Button ref={graphTrigger} icon={GitBranch} disabled={scopeOpen} onClick={() => setGraphOpen(true)}>
             打开图谱
           </Button>
         </div>
-        {preview ? (
+        {!scopeOpen && headPreview ? (
+          <Card title={headUnknown ? "回查纯推送结果" : "确认只推送已提交内容"}>
+            <section data-testid="push-head-preview" aria-label="纯推送预览">
+              <p>
+                当前分支：{headPreview.approval.localBranch} · 目标：{headPreview.approval.remote} /{" "}
+                {headPreview.approval.branch}
+              </p>
+              <p>只发送 HEAD {headPreview.approval.head.slice(0, 12)}。未提交和暂存内容均不纳入，不拉取或合并。</p>
+              <p>远端当前提交：{headPreview.approval.upstream?.slice(0, 12) ?? "尚无提交"}</p>
+              {headPreview.commits.length ? (
+                <>
+                  <p>待推送提交 · {headPreview.commits.length}</p>
+                  <ul>
+                    {headPreview.commits.map((id) => (
+                      <li key={id} title={id}>
+                        {id.slice(0, 12)}
+                      </li>
+                    ))}
+                  </ul>
+                  <p>涉及路径 · {headPreview.paths.length}</p>
+                  <ul>
+                    {headPreview.paths.map((file) => (
+                      <li key={file} title={file}>
+                        {file}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>没有待推送的已提交内容。</p>
+              )}
+              <div className="hu-row">
+                {!headUnknown ? (
+                  <Button
+                    disabled={busy}
+                    onClick={() => view.update({ headPreview: null })}
+                    data-testid="push-head-cancel"
+                  >
+                    取消
+                  </Button>
+                ) : null}
+                <Button
+                  variant="primary"
+                  loading={operation === "push-head"}
+                  disabled={busy || !writable || !headPreview.commits.length}
+                  onClick={() => void confirmHead()}
+                  data-testid="push-head-confirm"
+                >
+                  {headUnknown ? "回查原推送" : "确认只推送"}
+                </Button>
+              </div>
+            </section>
+          </Card>
+        ) : null}
+        {!scopeOpen && preview ? (
           <SyncComparisonView
             preview={preview}
             group={group}
@@ -354,7 +489,7 @@ function SyncComparisonView({
     group === "skip" ? skipped : group === "conflict" ? [] : preview[group].map((path) => ({ id: path, path }));
   const selected = entries.find(({ id }) => id === selectedPath) ?? entries[0];
   const skipReason = group === "skip" && skipped.find(({ id }) => id === selected?.id)?.detail;
-  const read = useCapability<Extract<GitHistoryResponse, { kind: "file" }>>(
+  const read = useCapability<GitFileVersionsResponse>(
     "sync.preview.file",
     { comparison: preview.comparison, direction: group, path: selected?.path },
     { enabled: !!selected && (group === "push" || group === "pull") },

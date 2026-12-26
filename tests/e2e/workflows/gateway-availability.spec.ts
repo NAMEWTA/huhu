@@ -47,6 +47,21 @@ test("停用 MCP 后状态栏进入插件中心，网关只提供 CLI、服务�
     await expect(page.getByTestId("gateway-module").getByRole("heading", { name: "CLI 命令行" })).toBeVisible();
     await expect(page.getByRole("tab", { name: "MCP", exact: true })).toHaveCount(0);
     await expect(page.getByTestId("mcp-tools")).toHaveCount(0);
+    const gateway = page.getByTestId("gateway-module");
+    for (const [tab, heading] of [
+      ["CLI", "CLI 命令行"],
+      ["服务端", "浏览器访问"],
+      ["桌面宿主", "本机工作台"],
+    ] as const) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      const overview = gateway.locator(".hu-gateway-overview").filter({
+        has: page.getByRole("heading", { name: heading, exact: true }),
+      });
+      await expect(overview).toBeVisible();
+      await expect(overview.locator(":scope > .row > .hu-badge")).toHaveCount(0);
+    }
+    await page.getByRole("tab", { name: "CLI", exact: true }).click();
+    await expect(gateway.getByRole("heading", { name: "CLI 命令行" })).toBeVisible();
     await page.locator(".shell-status-bar").getByRole("button", { name: /MCP/ }).click();
     await expect(page.getByTestId("plugin-center")).toBeVisible();
     await expect(page.getByTestId("mcp-module")).toHaveCount(0);

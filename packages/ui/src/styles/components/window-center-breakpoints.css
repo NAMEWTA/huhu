@@ -1,0 +1,14 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  @media (max-width: 900px) {
+    .hu-window-center {
+      display: none;
+    }
+  }
+  @media (max-width: 780px) {
+    .hu-window-center {
+      display: none;
+    }
+  }
+}

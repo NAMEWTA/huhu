@@ -521,11 +521,20 @@ test("H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设�
     const terminal = run.getByTestId("terminal-view");
     await expect(terminal).toHaveAttribute("data-state", "open");
     const scale = run.getByTestId("ssh-terminal-preferences").locator("[data-font]");
-    expect(await scale.evaluate((el) => Number.parseFloat(getComputedStyle(el).zoom))).toBeCloseTo(18 / 13);
     await expect(scale).toHaveAttribute("data-font", "system");
-    expect(await terminal.evaluate((el) => getComputedStyle(el).getPropertyValue("--terminal-font"))).toContain(
-      "Consolas",
-    );
+    const rows = terminal.locator(".xterm-rows");
+    // Inspect xterm's actual renderer on the synthetic loopback session: CSS magnification
+    // alone leaves its cell metrics at the default size and offsets hit testing.
+    await expect(rows).toHaveCSS("font-size", "18px");
+    await expect(rows).toHaveCSS("font-family", /Consolas/);
+    await expect
+      .poll(() =>
+        scale.evaluate((el) => {
+          const zoom = getComputedStyle(el).zoom;
+          return zoom === "" || zoom === "normal" || Number(zoom) === 1;
+        }),
+      )
+      .toBe(true);
     await terminal.locator(".xterm-helper-textarea").focus();
     const activeCursor = terminal.locator(".xterm-cursor");
     await expect(activeCursor).toHaveClass(/xterm-cursor-underline/);

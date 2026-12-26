@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { createRoot } from "react-dom/client";
+import { SettingsSchema } from "@huhu/contracts";
 import { ContributionRegistry } from "@huhu/workbench";
 import { McpSection } from "../../../plugins/mcp/src/ui/McpSection.js";
 import { CrossfadeSwitch, MotionProvider, SlideDrawer } from "@huhu/ui";
@@ -146,7 +147,7 @@ test("SSH、通知灵动岛与工作台导航互斥，Esc 归还焦点且旧弹�
   expect(container.querySelector('[data-testid="workbench-drawer"]')).toBeNull();
   expect(container.querySelector(".ssh-sidebar-backdrop")).toBeNull();
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
-  await click(bell);
+  await openNotifications(bell);
   expect(dialog().dataset["testid"]).toBe("notification-panel");
   expect(dialog().dataset["side"]).toBe("top");
   expect(bell.getAttribute("aria-label")).toBe("通知，0 条未读");
@@ -172,7 +173,13 @@ const readSecond = notification("已读乙", true);
 const unreadFirst = notification("未读甲", false);
 const unreadSecond = notification("未读乙", false);
 const noticeButtons = () => [...dialog().querySelectorAll<HTMLButtonElement>('[data-testid="notice-item"]')];
-const openNotifications = () => click(container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!);
+const openNotifications = async (trigger = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!) => {
+  await act(async () => {
+    trigger.focus();
+    trigger.click();
+    await vi.dynamicImportSettled();
+  });
+};
 const clearRead = () => button("清除已读", dialog());
 
 test("顶部未读数保留精确名称，展开不写入，按原端点打开提醒", async () => {
@@ -191,7 +198,7 @@ test("顶部未读数保留精确名称，展开不写入，按原端点打开�
   const bell = container.querySelector<HTMLButtonElement>('[data-testid="bell"]')!;
   expect(bell.textContent).toBe("99+");
   expect(bell.getAttribute("aria-label")).toBe("通知，100 条未读");
-  await click(bell);
+  await openNotifications(bell);
   expect(fixtures.call).not.toHaveBeenCalled();
   expect(noticeButtons()[0]?.querySelector("strong")?.title).toBe(first.title);
   await click(noticeButtons()[0]!);
@@ -602,7 +609,13 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   await click(button("状态"));
   expect(box().checked).toBe(false);
   await click(box());
-  await pointer(dialog(), "pointerdown", -10, -10);
+  const policyDialog = dialog();
+  expect(policyDialog.getAttribute("closedby")).toBe("any");
+  await pointer(policyDialog, "pointerdown", -10, -10);
+  expect(dialog()).toBe(policyDialog);
+  expect(box().checked).toBe(true);
+  // Native Dialog's fallback closes only on a complete same-pointer backdrop gesture.
+  await pointer(policyDialog, "pointerup", -10, -10);
   expect(dialog()).toBeNull();
   await click(button("状态"));
   expect(box().checked).toBe(false);
@@ -612,6 +625,33 @@ test("网关主分类与 MCP 标签分别切换，策略筛选 Esc 丢弃选择�
   await render("server");
   expect(container.querySelector('[data-pane="server"][data-layer="active"]')).not.toBeNull();
   expect(container.querySelector("[data-transition]")).toBeNull();
+  expect(fixtures.call).not.toHaveBeenCalled();
+});
+
+test("MCP原策略仍ready而库读取未返回时，观察到加载并保持禁止写；明确只读不是加载", async () => {
+  const gateway = {
+    canManageToolPolicy: true,
+    toolAccess: { state: "ready", revision: 1, choices: {} },
+    mcp: { enabled: false },
+  };
+  const observer = vi.fn((_props: { writable: boolean; authorizationPending?: boolean }) => null);
+  const registry = new ContributionRegistry();
+  registry.register({ grantPanels: [{ id: "pending-observation", plugin: "kernel", component: observer }] });
+  registry.setEnabledPlugins([]);
+  fixtures.data.set("gateway.get", gateway);
+  const render = () => mount(<McpSection registry={registry} onNavigate={noop} />);
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: true });
+  fixtures.data.set("vault.info", { readOnly: false });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: true, authorizationPending: false });
+  fixtures.data.set("vault.info", { readOnly: true });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: false });
+  fixtures.data.delete("vault.info");
+  fixtures.data.set("gateway.get", { ...gateway, canManageToolPolicy: false });
+  await render();
+  expect(observer.mock.lastCall?.[0]).toMatchObject({ writable: false, authorizationPending: false });
   expect(fixtures.call).not.toHaveBeenCalled();
 });
 
@@ -770,7 +810,13 @@ test("J16 全文重建以实际完成回执为准，迟到的取消失败不能�
           cancel = resolve;
         }),
     );
-  await mount(<StoragePage />);
+  fixtures.data.set("settings.get", SettingsSchema.parse({}));
+  const pages = [{ id: "data", plugin: "kernel", title: "数据与存储", icon: null, order: 60, component: StoragePage }];
+  await mount(
+    <SettingsPagesContext.Provider value={pages}>
+      <SettingsModule section="data" onSection={noop} />
+    </SettingsPagesContext.Provider>,
+  );
   await click(button("索引与恢复"));
   await click(button("从原始文件重建索引"));
   await click(button("取消重建"));

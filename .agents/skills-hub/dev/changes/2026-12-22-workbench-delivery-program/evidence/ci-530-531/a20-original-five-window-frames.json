@@ -1,0 +1,218 @@
+{
+  "runNumber": 530,
+  "runUrl": "https://github.com/NAMEWTA/huhu/actions/runs/51765888784",
+  "attempt": "1",
+  "product": "dfb20e2daebadabe0df26011e07da2b1de31744d",
+  "qa": "7414e893514b2f429b74f55100cfb31445e18844",
+  "officialArtifact": {
+    "id": 17840778947,
+    "sha256": "701b49f277ab33af49f329405ba66f7475305b17abefacf968358fd466b35d98",
+    "bytes": 58610,
+    "crcCheckedMembers": 37,
+    "serviceExpiresAt": "2027-01-08T09:53:52Z"
+  },
+  "branchType": "non-release, ordinary verify and test-vendor skipped",
+  "fullSameProductAcceptance": false,
+  "ordinary": {
+    "unit-files-panel-cases.json": {
+      "file": "plugins/ssh/test/files-panel.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    "unit-menu-handoff-cases.json": {
+      "file": "plugins/ssh/test/file-table-menu-handoff.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    "unit-terminal-view-cases.json": {
+      "file": "packages/ui/test/terminal-view.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    "unit-window-cases.json": {
+      "file": "plugins/ssh/test/file-table-virtual.test.tsx",
+      "counts": {
+        "total": 6,
+        "passed": 6,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    },
+    "unit-window-lifecycle-cases.json": {
+      "file": "plugins/ssh/test/file-table-window-lifecycle.test.tsx",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "exactTitles": true,
+      "zeroUnhandled": true
+    }
+  },
+  "originalBrowserPerformance": {
+    "counts": {
+      "ok": 11,
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0,
+      "other": 0
+    },
+    "distribution": {
+      "n": 5,
+      "min": 69.40000000002328,
+      "p50": 79.09999999997672,
+      "p95": 115,
+      "max": 115
+    },
+    "cases": [
+      {
+        "i": 0,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 79.09999999997672,
+        "commitMs": 47,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 1,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 88.40000000002328,
+        "commitMs": 52.300000000046566,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 2,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 69.40000000002328,
+        "commitMs": 41.59999999997672,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 3,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 70.79999999993015,
+        "commitMs": 40.29999999993015,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      },
+      {
+        "i": 4,
+        "status": "ok",
+        "valid": true,
+        "met50ms": false,
+        "frameMs": 115,
+        "commitMs": 82.79999999993015,
+        "range": {
+          "coverage": 5000,
+          "first": true,
+          "middle": true,
+          "last": true,
+          "back": true,
+          "ranges": 335,
+          "maxMounted": 35,
+          "minVisible": 21,
+          "height": 600
+        },
+        "mounted": 28,
+        "visibleRows": 21
+      }
+    ],
+    "browser": {
+      "version": "158.0.8127.18",
+      "viewport": [
+        1280,
+        800
+      ],
+      "deviceScaleFactor": 1
+    },
+    "reason": "original 5-sample frame threshold exceeded",
+    "driverScope": "original frozen 11-file A01 E2 browser driver, only SFTP menu/600px/production-font adapter"
+  },
+  "nativeJourney": {
+    "qualification": false,
+    "supervisor": {
+      "outcome": "live-descendant",
+      "rootExitCode": 0,
+      "exitCode": 124,
+      "reaped": 6,
+      "drained": true
+    }
+  },
+  "separateCommitToFrameDiagnostic": "not run after the native custody hard stop",
+  "scope": "Response through the second frame, not physical display completion. Five valid 5000-entry samples, all over 50ms. #522 ran another runner/source; its one tail overrun is not a paired comparison."
+}

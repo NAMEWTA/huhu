@@ -1,0 +1,207 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .rail {
+    --rail-inset: calc((var(--rail-w) - var(--rail-hit)) / 2);
+    min-inline-size: 0;
+    overflow: hidden;
+    grid-area: 1 / 1 / -1 / 2;
+    position: relative;
+    z-index: calc(var(--z-palette) + 1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-block-size: 0;
+    padding: 4px 0 8px;
+    gap: 6px;
+    color: var(--muted);
+    background: var(--rail-base);
+    box-shadow: inset -1px 0 var(--line);
+    -webkit-app-region: no-drag;
+  }
+  .hu-app:has(> [data-platform="darwin"]:not([data-window-fullscreen="true"])) .rail {
+    padding-block-start: 44px;
+  }
+  .hu-rail-scroll,
+  .hu-rail-bottom {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--rail-gap);
+    padding-block: 2px;
+    inline-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+  .hu-rail-bottom {
+    margin-block-start: auto;
+  }
+  .rail :is([data-shell-rail-item], [data-brand-menu]) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    block-size: var(--rail-hit);
+    min-inline-size: 0;
+    min-block-size: 0;
+    padding: 0;
+    border-radius: var(--rail-radius);
+    color: inherit;
+    background: transparent;
+    grid-template-columns: var(--rail-hit) minmax(0, 1fr) auto;
+    justify-content: start;
+    inline-size: calc(100% - 2 * var(--rail-inset));
+    gap: 0;
+    overflow: hidden;
+  }
+  .rail .shell-nav-label {
+    color: var(--text);
+    justify-self: stretch;
+    padding-inline: var(--space-2);
+    text-align: start;
+  }
+  .rail [aria-current="page"] .shell-nav-label {
+    font-weight: 600;
+  }
+  /* The selected module grows along the rail. The workspace width stays fixed. */
+  .rail:not([data-expanded]) {
+    --rail-inset: clamp(2px, (var(--rail-w) - 41px) / 2, 4.5px);
+  }
+  .rail:not([data-expanded]) [data-module-id] {
+    block-size: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--rail-hit) 0fr;
+  }
+  .rail:not([data-expanded]) [data-brand-menu] {
+    inline-size: var(--rail-hit);
+  }
+  .rail:not([data-expanded]) [aria-current="page"] {
+    grid-template-rows: var(--rail-hit) 1fr;
+  }
+  .rail:not([data-expanded]) .shell-nav-label {
+    min-block-size: 0;
+    padding-inline: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    text-align: center;
+    font-size: var(--fs-meta);
+    line-height: 1.25;
+    opacity: 0;
+    translate: 0 calc(-4px * var(--motion-distance));
+    align-self: stretch;
+  }
+  .rail:not([data-expanded]) .shell-nav-label::after {
+    content: "";
+    display: block;
+    block-size: 5px;
+  }
+  .rail:not([data-expanded]) [aria-current="page"] .shell-nav-label {
+    opacity: 1;
+    translate: none;
+  }
+  .rail:not([data-expanded]) small,
+  .rail[data-expanded] .shell-rail-dot {
+    display: none;
+  }
+  .rail [data-shell-rail-item] small {
+    padding-inline-end: var(--space-2);
+    white-space: nowrap;
+  }
+  .rail[data-overlay] {
+    --rail-inset: var(--space-1);
+    --rail-hit: max(40px, var(--control-h));
+    background: transparent;
+    box-shadow: none;
+    z-index: auto;
+    overflow: visible;
+  }
+  .rail[data-overlay] :is(.hu-rail-scroll, .hu-rail-bottom) {
+    overflow: visible;
+  }
+  .rail button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .rail button:focus-visible {
+    outline-offset: 0;
+  }
+  .rail button:not([aria-current]):hover {
+    background: var(--rail-over);
+    color: var(--accent-strong);
+  }
+  .rail [aria-current="page"] {
+    background: transparent;
+    color: var(--accent-strong);
+  }
+  .rail .shell-nav-icon {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    inline-size: var(--rail-icon);
+  }
+  .rail .shell-nav-icon svg {
+    stroke-width: 1.9;
+  }
+  .rail [aria-current="page"] svg {
+    stroke-width: 2.35;
+  }
+  .rail [data-module-id="home"][aria-current="page"] svg {
+    fill: currentColor;
+    fill-rule: evenodd;
+  }
+  .shell-rail-mark {
+    position: absolute;
+    inset-inline-start: var(--rail-inset);
+    inline-size: calc(100% - 2 * var(--rail-inset));
+    block-size: var(--rail-hit);
+    pointer-events: none;
+    border-radius: var(--rail-radius);
+    background: var(--rail-active);
+    visibility: hidden;
+  }
+  .shell-rail-mark:has(~ [aria-current="page"]) {
+    visibility: visible;
+  }
+  .shell-rail-mark::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: max(-4px, -1 * var(--rail-inset));
+    inset-block: 28%;
+    inline-size: 2px;
+    border-radius: 2px;
+    background: var(--accent-strong);
+  }
+  .hu-tooltip:has(> [data-rail-tip]) {
+    padding: 5px 9px;
+    color: var(--text);
+    background: var(--elevated);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    box-shadow: var(--shadow-popover);
+  }
+  .rail .shell-rail-dot {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--rail-dot);
+    box-shadow: 0 0 0 1.5px var(--rail-base);
+  }
+  @media (forced-colors: active) {
+    .shell-rail-mark {
+      border: 1px solid Highlight;
+    }
+    .shell-rail-dot,
+    .shell-rail-mark::before {
+      background: Highlight;
+      forced-color-adjust: none;
+    }
+  }
+}

@@ -1,21 +1,17 @@
-import { useWebSelection } from "@huhu/workbench/web-location";
-import { type TaskDispatchSummary, type TaskDto, type TaskFolderTree } from "@huhu/contracts";
+import { type TaskDto, type TaskFolderTree } from "@huhu/contracts";
 import {
   Banner,
   Button,
   CrossfadeSwitch,
-  MasterDetailPane,
-  MOTION_TOKENS,
   SlideDrawer,
   useCrossfadePaneActive,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { MasterDetailPane } from "@huhu/ui/master-detail";
 import { flushTaskDetail, checkTaskDetailLeave, leaveTaskDetail } from "./detail-draft.js";
 import {
-  requestOpenPath,
   registerExitParticipant,
   type ExitRequest,
-  onOpenTaskRequest,
   queryKey,
   SystemDeleteDialog,
   useCapability,
@@ -24,9 +20,7 @@ import {
   useWorkbenchTimeZone,
   WorkbenchTimeZoneStatus,
   type ModuleProps,
-  type TaskDestination,
 } from "@huhu/workbench";
-import { Plus } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -35,119 +29,41 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent,
 } from "react";
-import { indexDependencies } from "../shared/dependency-index.js";
-import { hasPendingQuickDraft, type QuickSource } from "./task-drafts.js";
-import { reminderWrite } from "./TaskReminderPlans.js";
-import { taskFolderScope } from "../shared/folders.js";
+import { hasPendingQuickDraft } from "./task-drafts.js";
+import { useTaskCreateSurface } from "./useTaskCreateSurface.js";
 import { useTaskDayRefresh, useTaskToday } from "./useTaskToday.js";
-import {
-  COLUMN_WIDTHS,
-  MID_SIDEBAR,
-  observeWidth,
-  resolveColumns,
-  tierOf,
-  useColumnWidths,
-  useElementWidth,
-} from "./columns.js";
+import { COLUMN_WIDTHS } from "./columns.js";
+import { taskWorkspaceFrame, useTaskWorkspaceMeasure } from "./task-workspace-layout.js";
 import { ColumnSeparator } from "./ColumnSeparator.js";
 import { useStoredCollapsed, useStoredFilter, useStoredSidebarHidden } from "./device-prefs.js";
 import { EarlyTaskCompletionDialog } from "./EarlyTaskCompletionDialog.js";
-import { longDate } from "./format.js";
 import { t } from "./i18n.js";
 import { folderBadgeLabels } from "./TaskBadges.js";
 import { TaskDetail } from "./TaskDetail.js";
-import { TaskEditor, type EditorDraft } from "./TaskEditor.js";
+import { summaryKey, useTaskSummaryBatch } from "./task-summary-query.js";
 import { TaskFilterDialog } from "./TaskFilterDialog.js";
-import { TaskFolderEditor, type FolderEdit } from "./TaskFolderEditor.js";
-import { TaskFolderMenu, type FolderMenuOrigin } from "./TaskFolderMenu.js";
-import { FolderViewSwitch, GraphBody, MAX_LANES, type FolderView } from "./TaskFolderViews.js";
-import {
-  CalendarBody,
-  CompletedBody,
-  FolderBody,
-  FolderMenuButton,
-  GraphPage,
-  NavToggle,
-  NextBody,
-  NextHeaderActions,
-  PageShell,
-  SearchBody,
-  type FoldState,
-  type ListStatus,
-} from "./TaskPages.js";
-import { TaskQuickAdd, useTaskQuickDraft } from "./TaskQuickAdd.js";
+import type { FolderView } from "./TaskFolderViews.js";
+import { NavToggle, type FoldState, type ListStatus } from "./TaskPages.js";
+import { renderTaskPage } from "./TaskPageSurface.js";
+import { EMPTY_TASKS, useTaskPageProjection } from "./task-page-projection.js";
+import { useTaskQuickDraft } from "./TaskQuickAdd.js";
 import { TaskReferenceScope } from "./TaskReferences.js";
 import { isOpenSelect } from "./task-keys.js";
+import { useMissingTaskNotice, useSelectedTaskRecord, useTaskRouteOrigin, useTaskRouteReceivers } from "./task-route-selection.js";
+import { useTaskRowExits, type RowCompletion, type RowDeletion } from "./use-task-row-exits.js";
+import { useTaskListFocus } from "./task-list-focus-owner.js";
 import { useTaskRowActions, type RowContext, type RowData } from "./TaskRows.js";
 import { AutomationsLink, ROOT_KEY, TasksNav, type PageKey } from "./TasksNav.js";
-import {
-  batchTaskSelection,
-  completedDays,
-  folderTasksInScope,
-  isFiltered,
-  NO_FILTER,
-  nextCount,
-  nextSections,
-  searchTasks,
-} from "./task-lists.js";
-import {
-  BatchHeader,
-  BatchToolbar,
-  canOrganize,
-  TaskDeletionRecovery,
-  TaskOrganizationDialog,
-  type OrganizationOutcome,
-  type TaskDeleteReceipt,
-  type TaskOperation,
-} from "./TaskOrganization.js";
+import { useTaskBatchSelection, useTaskOrganization } from "./task-organization-owner.js";
+import { canOrganize, TaskDeletionRecovery, type TaskDeleteReceipt } from "./TaskOrganization.js";
 import { TASK_STATUS_FEEDBACK, useTaskStatusChanges } from "./useTaskStatusChanges.js";
 
 type Folder = TaskFolderTree["folders"][number];
 const EMPTY_FOLDERS: Folder[] = [];
-const EMPTY_TASKS: TaskDto[] = [];
-const EMPTY_FOLDER_SCOPE: ReadonlySet<string | null> = new Set();
 const FRESH_MS = 1500;
 const SCOPE_ALL = { category: "all" } as const;
-
-type EditorInput = {
-  scope: string;
-  initial: Partial<EditorDraft>;
-  source: QuickSource | undefined;
-  clearQuickDraft(source: QuickSource | undefined): void;
-};
-type EditorState = EditorInput & { open: boolean; session: number };
-type RowDeletion = { task: TaskDto; view: string; next: string[]; previous: string[]; sourceIndex: number };
-type RowCompletion = Omit<RowDeletion, "sourceIndex"> & { settled: boolean };
-
-function keepRowPosition(rows: TaskDto[], retained: RowDeletion | null) {
-  if (!retained) return rows;
-  const index = rows.findIndex(({ id }) => id === retained.task.id);
-  if (index < 0) return rows;
-  const others = rows.toSpliced(index, 1);
-  const positions = new Map(others.map(({ id }, position) => [id, position]));
-  for (const id of retained.next) {
-    const next = positions.get(id);
-    if (next !== undefined) return others.toSpliced(next, 0, retained.task);
-  }
-  for (const id of retained.previous) {
-    const previous = positions.get(id);
-    if (previous !== undefined) return others.toSpliced(previous + 1, 0, retained.task);
-  }
-  return others.toSpliced(index, 0, retained.task);
-}
-
-const TASK_TRIGGER = '[data-testid="task-open"], [data-testid="graph-node"]';
-
-function canFocusTrigger(element: HTMLElement, returning: boolean) {
-  // In stack mode the master only becomes interactive at the end of the shared return transition.
-  const hidden = element.closest("[hidden], [inert]");
-  return !element.matches(":disabled") && (!hidden || (returning && hidden.classList.contains("tasks-master")));
-}
-
-const taskOf = (element: HTMLElement) => element.closest<HTMLElement>("[data-task-id]")?.dataset["taskId"];
 
 /**
  * 「今天」只按工作台全局时区计算，从不退回浏览器时区。首次读取未完成或失败时只显示读取状态与重试；
@@ -192,9 +108,6 @@ export function TasksModule(props: TasksModuleProps) {
   );
 }
 
-const summaryKey = (task: Pick<TaskDto, "id" | "inputRevision" | "inputHash">) =>
-  `${task.id}:${task.inputRevision}:${task.inputHash}`;
-
 function TasksWorkbench({
   onNavigate,
   onCreateReady,
@@ -226,45 +139,20 @@ function TasksWorkbench({
   const [graphCompleted, setGraphCompleted] = useState(true);
   const [picks, setPicks] = useState<ReadonlySet<string> | null>(null);
   const [calendarDay, setCalendarDay] = useState<string | null>(null);
-  const [organization, setOrganization] = useState<{
-    operation: TaskOperation;
-    next?: TaskOperation | null;
-    origin?: FolderMenuOrigin;
-    removed?: boolean;
-  } | null>(null);
-  const [operationRevision, setOperationRevision] = useState(0);
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [taskRequest, setTaskRequest] = useState<{ taskId: string; destination: TaskDestination | undefined } | null>(
-    null,
-  );
-  useLayoutEffect(() => {
-    if (!paneActive) {
-      setSelectedId(null);
-      setTaskRequest(null);
-    }
-  }, [paneActive]);
+  const [failure, setFailure] = useState<string | null>(null);
+  const route = useTaskRouteOrigin(paneActive, engine, depart, onNavigate, setFailure);
+  const { selectedId, setSelectedId, taskRequest, setTaskRequest } = route;
   const [filter, setFilter] = useStoredFilter(engine.vaultId);
   const [collapsedFolders, setCollapsedFolders] = useStoredCollapsed(engine.vaultId);
   const [sidebarHidden, setSidebarHidden] = useStoredSidebarHidden();
   const [navOpen, setNavOpen] = useState(false);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
-  const detailedOpen = useRef(false);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
-  const [editor, setEditor] = useState<EditorState | null>(null);
-  const editorSession = useRef(0);
-  const [folderEdit, setFolderEdit] = useState<{
-    edit: FolderEdit;
-    open: boolean;
-    savedId?: string;
-    origin?: FolderMenuOrigin;
-  } | null>(null);
-  const [folderMenu, setFolderMenu] = useState<{ origin: FolderMenuOrigin; open: boolean } | null>(null);
   const [filtering, setFiltering] = useState<"open" | "closing" | null>(null);
   const [deleting, setDeleting] = useState<(RowDeletion & { accepted?: boolean }) | null>(null);
   const [removed, setRemoved] = useState<(RowDeletion & { settled?: boolean }) | null>(null);
   const [completions, setCompletions] = useState<ReadonlyMap<string, RowCompletion>>(() => new Map());
-  const [failure, setFailure] = useState<string | null>(null);
   const [reminderFailure, setReminderFailure] = useState<{ id: string; message: string } | null>(null);
   const {
     changes,
@@ -284,61 +172,25 @@ function TasksWorkbench({
       });
     else applyStatus(saved, next, offerUndo);
   }
-  useWebSelection(
-    "tasks",
-    selectedId,
-    (id) => {
-      setSelectedId(id);
-      setTaskRequest(id ? { taskId: id, destination: undefined } : null);
-      setNavOpen(false);
-    },
-    paneActive,
-  );
+  useTaskRouteReceivers(route, engine, paneActive, depart, setNavOpen);
   const lastSeenSelection = useRef<string | null>(null);
-  const detailNeighbors = useRef<string[]>([]);
-  const detailTrigger = useRef<HTMLElement | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
+  const { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus } =
+    useTaskListFocus(workspace);
   const navId = useId();
   const detailId = useId();
   const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useLayoutEffect(() => {
-    if (!paneActive) return;
-    return onOpenTaskRequest((id, destination) =>
-      depart(() => {
-        setSelectedId(id);
-        setTaskRequest({ taskId: id, destination });
-        setNavOpen(false);
-      }),
-    );
-  }, [paneActive, depart]);
   useEffect(() => () => void (freshTimer.current && clearTimeout(freshTimer.current)), []);
 
-  // 布局：以 Tasks 自己的容器宽度为准
-  const width = useElementWidth(workspace, 1280);
-  const tier = tierOf(width);
-  const { chosen, choose } = useColumnWidths();
-  // 两条分隔轨沿用相同核心尺寸。量外层实际占宽，细指针下叠在栏边的把手不占布局空间。
-  const [trackWidth, setTrackWidth] = useState(0);
-  const listedTask = tasks.find((task) => task.id === selectedId);
-  // An indexed hit can precede the list refresh. Resolve that identity without waiting on the list cache.
-  const requestedId = selectedId === taskRequest?.taskId && !listedTask ? selectedId : null;
-  const requested = useCapability<TaskDto>("tasks.read", { id: requestedId }, { enabled: requestedId !== null });
-  const [dirtyTask, retainDraft] = useState<{ vault: string; task: TaskDto } | null>(null);
-  const retainEditingTask = useCallback(
-    (task: TaskDto | null) => retainDraft(task ? { vault: engine.vaultId, task } : null),
-    [engine.vaultId],
-  );
-  const editingTask = dirtyTask?.vault === engine.vaultId && dirtyTask.task.id === selectedId ? dirtyTask.task : null;
-  const selected =
-    listedTask ??
-    (requestedId && !requested.error ? requested.data : undefined) ??
-    (editingTask ? { ...editingTask, readOnly: true } : null);
-  const columns = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: selected !== null, chosen });
-  const detailWidth = resolveColumns({ width, trackWidth, sidebarHidden, hasDetail: true, chosen }).detail;
-  const narrow = tier === "narrow";
-  const showSidebar = narrow ? navOpen : !sidebarHidden;
-  const sidebarWidth = tier === "wide" ? columns.sidebar : MID_SIDEBAR;
+  const { dimensions, choose, observeTrack } = useTaskWorkspaceMeasure(workspace, activePage);
+  const selectedRecord = useSelectedTaskRecord(engine, tasks, route);
+  const { selected, requested, requestedId, editingTask, retainEditingTask } = selectedRecord;
+  const { tier, columns, narrow, showSidebar, style } = taskWorkspaceFrame(dimensions, {
+    sidebarHidden,
+    navOpen,
+    hasDetail: selected !== null,
+  });
 
   const searching = query.trim().length > 0;
   const folderKey = folderId ?? ROOT_KEY;
@@ -374,93 +226,43 @@ function TasksWorkbench({
     [changes, completions, rowView],
   );
 
-  // 派发摘要：批量读一次，不让每行单独取历史
-  const agentInputs = useMemo(
-    () =>
-      tasks
-        .filter((task) => task.type === "agent")
-        .map(({ id, inputRevision, inputHash }) => ({ taskId: id, inputRevision, inputHash })),
-    [tasks],
-  );
-  const summaryQuery = useCapability<TaskDispatchSummary[]>(
-    "tasks.dispatch.summaries",
-    { inputs: agentInputs },
-    { enabled: agentInputs.length > 0 },
-  );
-  const summaries = useMemo(
-    () =>
-      new Map(
-        (summaryQuery.data ?? []).map((summary) => [
-          `${summary.taskId}:${summary.inputRevision}:${summary.inputHash}`,
-          summary,
-        ]),
-      ),
-    [summaryQuery.data],
-  );
+  const {
+    summaries,
+    loading: summaryLoading,
+    error: summaryError,
+  } = useTaskSummaryBatch(tasks, requestedId && !requested.error ? requested.data : undefined);
   const folderPage = page === "folder" && !searching;
-  const graphTasks = folderView === "graph" ? tasks : listTasks;
-  const index = useMemo(() => (folderPage ? indexDependencies(graphTasks) : null), [folderPage, graphTasks]);
-  const folderIds = useMemo(
-    () => (folderPage && tree ? taskFolderScope(folders, folderId, graphTasks).folderIds : EMPTY_FOLDER_SCOPE),
-    [folderPage, tree, folders, folderId, graphTasks],
-  );
-  const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
-
-  const sections = useMemo(() => nextSections(tasks, today, filter, folders), [tasks, today, filter, folders]);
-  const visibleSections = useMemo(
-    () =>
-      listTasks === tasks
-        ? sections
-        : nextSections(listTasks, today, filter, folders).map((section) => ({
-            ...section,
-            tasks: keepRowPosition(section.tasks, retained),
-          })),
-    [listTasks, tasks, sections, today, filter, folders, retained],
-  );
-  const visibleNextTasks = useMemo(
-    () => visibleSections.flatMap(({ group, tasks }) => (toggled.has(`next-${group}`) ? [] : tasks)),
-    [visibleSections, toggled],
-  );
-  // 预览只更新数量，保留原分组和虚拟批次的对象身份。
-  const remaining = useMemo(() => {
-    const counts = new Map(sections.map(({ group, tasks }) => [group, tasks.length]));
-    if (!changes.size) return { counts, tree, total: nextCount(sections) };
-    const previews: TaskDto[] = [];
-    const deductions = new Map<string, number>();
-    for (const [id, change] of changes) {
-      const task = taskById.get(id);
-      if (!task || task.status !== "open" || change.failed || !change.preview) continue;
-      previews.push(task);
-      let folder = task.folderId;
-      while (folder) {
-        deductions.set(folder, (deductions.get(folder) ?? 0) + 1);
-        folder = foldersById.get(folder)?.parentId ?? null;
-      }
-    }
-    const hidden = nextSections(previews, today, filter, folders);
-    for (const { group, tasks } of hidden) counts.set(group, (counts.get(group) ?? 0) - tasks.length);
-    const navigation =
-      tree && previews.length
-        ? {
-            ...tree,
-            root: { ...tree.root, openCount: Math.max(0, tree.root.openCount - previews.length) },
-            folders: folders.map((folder) => ({
-              ...folder,
-              openCount: Math.max(0, folder.openCount - (deductions.get(folder.id) ?? 0)),
-            })),
-          }
-        : tree;
-    return { counts, tree: navigation, total: nextCount(sections) - nextCount(hidden) };
-  }, [changes, taskById, sections, today, filter, folders, foldersById, tree]);
-  const completedCount = useMemo(
-    () => tasks.reduce((count, task) => count + Number(task.status === "completed"), 0),
-    [tasks],
-  );
-  const filtered = isFiltered(filter);
-  const allTags = useMemo(
-    () => [...new Set(tasks.flatMap((task) => task.tags))].sort((a, b) => a.localeCompare(b)),
-    [tasks],
-  );
+  const projection = useTaskPageProjection({
+    tasks,
+    listTasks,
+    folderPage,
+    folderView,
+    folderId,
+    tree,
+    folders,
+    foldersById,
+    retained,
+    today,
+    zone,
+    filter,
+    changes,
+    toggled,
+    page,
+    searching,
+    query,
+  });
+  const {
+    folderIds,
+    taskById,
+    visibleNextTasks,
+    remaining,
+    completedCount,
+    allTags,
+    dayGroups,
+    folderOpen,
+    folderDone,
+    searchRows,
+  } = projection;
 
   const key = useMemo(() => queryKey(engine.vaultId, "tasks.list", SCOPE_ALL), [engine.vaultId]);
   const refresh = useCallback(() => qc.invalidateQueries({ queryKey: key }), [qc, key]);
@@ -474,24 +276,7 @@ function TasksWorkbench({
     await Promise.all([refetch(), folderQuery.refetch(), deletionQuery.refetch()]);
   };
 
-  // 选中项被其他入口删除：关闭详情并说明原因
-  useEffect(() => {
-    if (requestedId !== null && !selected) {
-      if (requested.error) {
-        setSelectedId(null);
-        setTaskRequest(null);
-        setFailure(requested.error.message);
-      }
-      return;
-    }
-    if (!data || error) return;
-    if (selectedId && !selected && lastSeenSelection.current === selectedId) {
-      setSelectedId(null);
-      setTaskRequest(null);
-      setFailure("这项待办已被删除或已无法读取，详情已关闭。");
-    }
-    lastSeenSelection.current = selected?.id ?? null;
-  }, [data, error, requested.error, requestedId, selected, selectedId]);
+  useMissingTaskNotice(list, route, selectedRecord, lastSeenSelection, setFailure);
 
   const status: ListStatus = {
     loading: isLoading,
@@ -525,82 +310,14 @@ function TasksWorkbench({
         ? t.folderRoot
         : (folders.find(({ id }) => id === folderId)?.name ?? t.folderMissing)
       : t.categories[page];
-  const activePage = useCallback(() => workspace.current?.querySelector('.tasks-views > [data-layer="active"]'), []);
-  const observeTrack = useCallback(
-    (track: HTMLDivElement | null) => {
-      if (!track) return;
-      const stop = observeWidth(track, setTrackWidth);
-      return () => {
-        stop?.();
-        // 跨过三栏断点时，正在调宽的键盘焦点随可见页面移动。
-        const doc = track.ownerDocument;
-        if (!track.contains(doc.activeElement)) return;
-        queueMicrotask(() => {
-          if (track.isConnected || doc.activeElement !== doc.body) return;
-          const detail = workspace.current?.querySelector<HTMLElement>(
-            ".tasks-detail-pane:not([inert]) [data-detail-focus]",
-          );
-          (detail ?? activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'))?.focus({
-            preventScroll: true,
-          });
-        });
-      };
-    },
-    [activePage],
-  );
-  const pageHeading = useCallback(
-    () => activePage()?.querySelector<HTMLElement>('[data-testid="task-page-title"]'),
-    [activePage],
-  );
-  const focusTitle = () => requestAnimationFrame(() => pageHeading()?.focus({ preventScroll: true }));
   const closeNav = () => setNavOpen(false);
-  const triggers = useCallback(
-    (returning = false) =>
-      [...(activePage()?.querySelectorAll<HTMLElement>(TASK_TRIGGER) ?? [])].filter((element) =>
-        canFocusTrigger(element, returning),
-      ),
-    [activePage],
-  );
-  function rowPosition(id: string) {
-    const ids = triggers().flatMap((element) => taskOf(element) ?? []);
-    const at = ids.indexOf(id);
-    return at < 0 ? { next: [], previous: [] } : { next: ids.slice(at + 1), previous: ids.slice(0, at).reverse() };
-  }
-  function neighbors(id: string) {
-    const origin = document.activeElement;
-    detailTrigger.current =
-      origin instanceof HTMLElement && origin.matches(TASK_TRIGGER) && taskOf(origin) === id ? origin : null;
-    if (page === "next" && !searching) {
-      const index = visibleNextTasks.findIndex((task) => task.id === id);
-      if (index < 0) return [id];
-      return [...visibleNextTasks.slice(index), ...visibleNextTasks.slice(0, index).reverse()].map((task) => task.id);
-    }
-    const { next, previous } = rowPosition(id);
-    return [id, ...next, ...previous];
-  }
-
   function collapseCompletion(task: TaskDto) {
     if (searching || (page !== "next" && (page !== "folder" || folderView !== "list")) || deletion?.task.id === task.id)
       return;
-    if (!triggers().some((trigger) => taskOf(trigger) === task.id)) return;
     const position = rowPosition(task.id);
+    if (!position) return;
     setCompletions((current) => new Map(current).set(task.id, { task, view: rowView, settled: false, ...position }));
   }
-
-  const resolveFocus = useCallback(
-    (ids: readonly string[], returning = false) => {
-      const origin = detailTrigger.current;
-      if (origin && taskOf(origin) === ids[0] && activePage()?.contains(origin) && canFocusTrigger(origin, returning))
-        return origin;
-      const candidates = triggers(returning);
-      for (const id of ids) {
-        const match = candidates.find((element) => taskOf(element) === id);
-        if (match) return match;
-      }
-      return candidates[0] ?? pageHeading();
-    },
-    [activePage, triggers, pageHeading],
-  );
 
   function go(next: Exclude<PageKey, "folder">) {
     depart(() => {
@@ -629,39 +346,26 @@ function TasksWorkbench({
   }
   const open = (task: TaskDto) => {
     depart(() => {
-      detailNeighbors.current = neighbors(task.id);
+      remember(task.id, page === "next" && !searching ? visibleNextTasks : undefined);
       setTaskRequest(null);
       setSelectedId((current) => (current === task.id ? null : task.id));
     });
   };
   const openById = (id: string) => {
     depart(() => {
-      detailNeighbors.current = neighbors(id);
+      remember(id, page === "next" && !searching ? visibleNextTasks : undefined);
       setTaskRequest(null);
       setSelectedId(id);
     });
   };
   function closeDetail() {
-    depart(() => {
-      // Move focus before removing the focused pane. The list is already interactive
-      // in split mode and the browser need not lay out a half-removed separator.
-      const origin = tier === "wide" ? resolveFocus(detailNeighbors.current) : null;
-      origin?.focus({ preventScroll: true });
-      setSelectedId(null);
-      setTaskRequest(null);
-      if (tier === "wide") {
-        requestAnimationFrame(() => {
-          if (workspace.current?.dataset["detail"] === "open") return;
-          const target =
-            origin?.isConnected && origin === document.activeElement ? origin : resolveFocus(detailNeighbors.current);
-          if (target && target !== document.activeElement) target.focus({ preventScroll: true });
-          if (target?.matches('[data-testid="task-open"]'))
-            target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-        });
-      }
-    });
+    depart(() =>
+      closeDetailWithFocus(tier === "wide", () => {
+        setSelectedId(null);
+        setTaskRequest(null);
+      }),
+    );
   }
-  const resolveReturnFocus = () => resolveFocus(detailNeighbors.current, true);
 
   const day = calendarDay ?? today;
   const due = page === "calendar" ? day : undefined;
@@ -685,20 +389,6 @@ function TasksWorkbench({
     feedback(t.quick.added(task.title, targetName(task.folderId)), "info", { duration: 2400 });
   }
 
-  const dayGroups = useMemo(
-    () =>
-      page === "completed"
-        ? completedDays(listTasks, zone).map((day) => ({ ...day, tasks: keepRowPosition(day.tasks, retained) }))
-        : [],
-    [page, listTasks, zone, retained],
-  );
-  const folderRows = useMemo(
-    () => (index ? folderTasksInScope(index, folderIds) : { open: EMPTY_TASKS, done: EMPTY_TASKS }),
-    [index, folderIds],
-  );
-  const folderOpen = keepRowPosition(folderRows.open, retained);
-  const folderDone = keepRowPosition(folderRows.done, retained);
-  const searchRows = searching ? keepRowPosition(searchTasks(listTasks, query), retained) : EMPTY_TASKS;
   const visibleDone = () =>
     dayGroups.flatMap(({ day: completed, tasks: rows }) => (folds.isCollapsed(`done-${completed}`) ? [] : rows));
   const visibleFolderRows = (open: boolean, done: boolean) => [
@@ -710,93 +400,21 @@ function TasksWorkbench({
     status.loading ||
     Boolean(status.error) ||
     (folderPage && (!tree || folderStatus.loading || Boolean(folderStatus.error)));
-  const selectable = picks !== null && !batchDisabled && !searching && (page === "completed" || folderPage);
   const showOpen = folderView === "graph" || !folds.isCollapsed(`active-${folderKey}`);
   const showDone = folderView === "graph" ? graphCompleted : !folds.isCollapsed(`ended-${folderKey}`, true);
-  const { visible, picked } = selectable
-    ? batchTaskSelection(
-        page === "completed" ? visibleDone() : visibleFolderRows(showOpen, showDone),
-        folderPage ? folderIds : undefined,
-        picks,
-        (task) => taskById.has(task.id) && canOrganize(task) && !pending.has(task.id) && !previewOf(task),
-      )
-    : { visible: [], picked: [] };
-  const selectedIds = new Set(picked.map(({ id }) => id));
-  const eligibleIds = new Set(visible.map(({ id }) => id));
-  // A folded group or refreshed classification can make a previously checked task ineligible.
-  if (selectable && selectedIds.size !== picks.size) setPicks(selectedIds);
-  if (picks !== null && !writable) setPicks(null);
-  const selection = selectable
-    ? {
-        selected: selectedIds,
-        eligible: eligibleIds,
-        toggle(task: TaskDto) {
-          if (!eligibleIds.has(task.id)) return;
-          setPicks((current) => {
-            if (!current) return null;
-            const next = new Set(current);
-            if (!next.delete(task.id)) next.add(task.id);
-            return next;
-          });
-        },
-      }
-    : undefined;
+  const { visible, picked, selection } = useTaskBatchSelection({
+    picks,
+    setPicks,
+    writable,
+    enabled: !batchDisabled && !searching && (page === "completed" || folderPage),
+    rendered: () => (page === "completed" ? visibleDone() : visibleFolderRows(showOpen, showDone)),
+    folderIds: folderPage ? folderIds : undefined,
+    canPick: (task) => taskById.has(task.id) && canOrganize(task) && !pending.has(task.id) && !previewOf(task),
+  });
 
-  const focusAfterRowExit = useCallback(
-    (row: Pick<RowDeletion, "view" | "next" | "previous">) => {
-      if (row.view !== rowView) return;
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body)
-          resolveFocus([...row.next, ...row.previous])?.focus({ preventScroll: true });
-      });
-    },
-    [rowView, resolveFocus],
-  );
-
-  useEffect(() => {
-    if (!completions.size) return;
-    const obsolete = [...completions].filter(
-      ([id, completion]) =>
-        completion.view !== rowView || (completion.settled && tasks.find((task) => task.id === id)?.status !== "open"),
-    );
-    if (obsolete.length) {
-      setCompletions((current) => {
-        const next = new Map(current);
-        for (const [id, entry] of obsolete) if (next.get(id) === entry) next.delete(id);
-        return next;
-      });
-    }
-    const active = [...completions].filter(
-      ([id, completion]) =>
-        !completion.settled &&
-        completion.view === rowView &&
-        tasks.some((task) => task.id === id && task.status === "completed"),
-    );
-    if (!active.length) return;
-    // A fold, filter or navigation can remove the row before its animation reports completion.
-    const timeout = setTimeout(() => {
-      setCompletions((current) => {
-        const next = new Map(current);
-        for (const [id, entry] of active) if (next.get(id) === entry) next.set(id, { ...entry, settled: true });
-        return next;
-      });
-    }, MOTION_TOKENS.settle * 3);
-    return () => clearTimeout(timeout);
-  }, [completions, rowView, tasks]);
-
-  useEffect(() => {
-    if (!removed) return;
-    if (removed.settled) {
-      if (!tasks.some(({ id }) => id === removed.task.id)) setRemoved(null);
-      return;
-    }
-    // The original page may have left before the row can report its animation ending.
-    const timeout = setTimeout(
-      () => setRemoved((current) => (current === removed ? { ...removed, settled: true } : current)),
-      600,
-    );
-    return () => clearTimeout(timeout);
-  }, [removed, tasks]);
+  const { focusAfterRowExit, onRemoved } = useTaskRowExits({
+    rowView, active: paneActive, resolveFocus, tasks, removed, setRemoved, completions, setCompletions,
+  });
 
   const badgeRows = searching
     ? folds.isCollapsed("hits")
@@ -833,7 +451,7 @@ function TasksWorkbench({
         setDeleting({
           task,
           view: rowView,
-          ...rowPosition(task.id),
+          ...(rowPosition(task.id) ?? { next: [], previous: [] }),
           sourceIndex: Math.max(
             0,
             tasks.findIndex(({ id }) => id === task.id),
@@ -843,21 +461,6 @@ function TasksWorkbench({
     onOpenFolder: locateFolder,
     onPick: (task) => selection?.toggle(task),
   });
-  const onRemoved = useCallback(
-    (task: TaskDto) => {
-      if (removed?.task.id === task.id) {
-        setRemoved({ ...removed, settled: true });
-        focusAfterRowExit(removed);
-      }
-      const completion = completions.get(task.id);
-      if (!completion || completion.settled) return;
-      setCompletions((current) =>
-        current.get(task.id) === completion ? new Map(current).set(task.id, { ...completion, settled: true }) : current,
-      );
-      focusAfterRowExit(completion);
-    },
-    [removed, completions, focusAfterRowExit],
-  );
   const rowData = useMemo<RowData>(() => {
     const { onOpenFolder, onPick: _onPick, ...actions } = rowActions;
     return {
@@ -901,68 +504,27 @@ function TasksWorkbench({
     selection: selection && { ...selection, toggle: rowActions.onPick },
   };
 
-  function openDetailed() {
-    if (!writable || detailedOpen.current || quick.isSending()) return;
-    detailedOpen.current = true;
-    openEditor({
-      scope: draftScope,
-      initial: { title: quick.draft, folderId: quick.folderId, ...(quick.due && { due: quick.due }) },
-      source: quick.source,
-      clearQuickDraft: quick.clearSubmittedText,
-    });
-  }
-  useLayoutEffect(() => {
-    if (paneActive && !quick.loading && (vault.data || vault.error)) return onCreateReady?.(openDetailed);
+  const { createAction, entry, editorNode } = useTaskCreateSurface({
+    engine,
+    folders,
+    tasks,
+    writable,
+    quick,
+    draftScope,
+    createReady: paneActive && !quick.loading && Boolean(vault.data || vault.error),
+    onCreateReady,
+    onReminderFailure: setReminderFailure,
+    onCreated: (saved) => {
+      depart(() => {
+        rememberNew(saved.id);
+        if (page === "completed" && !searching) setPage("next");
+        if (saved.due) setCalendarDay(saved.due);
+        setSelectedId(saved.id);
+      });
+      void refresh();
+      refreshFolders();
+    },
   });
-
-  const createAction = (
-    <Button
-      icon={Plus}
-      variant="primary"
-      disabled={!writable || quick.loading || quick.checking || quick.sending}
-      aria-haspopup="dialog"
-      data-testid="task-new"
-      onClick={openDetailed}
-    >
-      {t.create}
-    </Button>
-  );
-  const entry = (
-    <TaskQuickAdd
-      {...quick}
-      folders={folders}
-      readOnly={!writable}
-      onSubmit={() => {
-        if (!detailedOpen.current) void quick.onSubmit();
-      }}
-      onDetailed={openDetailed}
-    />
-  );
-  function openEditor(input: EditorInput) {
-    const session = ++editorSession.current;
-    setEditor({ ...input, open: true, session });
-  }
-  const activeFilters = [
-    ...filter.folders.map((id) => ({
-      id: `folder:${id}`,
-      label: foldersById.get(id)?.path.join(" / ") ?? t.folderMissing,
-      remove: () => setFilter({ ...filter, folders: filter.folders.filter((value) => value !== id) }),
-    })),
-    ...(filter.type
-      ? [
-          {
-            id: "type",
-            label: filter.type === "agent" ? t.agent : t.manual,
-            remove: () => setFilter({ ...filter, type: "" }),
-          },
-        ]
-      : []),
-    ...filter.tags.map((tag) => ({
-      id: `tag:${tag}`,
-      label: `#${tag}`,
-      remove: () => setFilter({ ...filter, tags: filter.tags.filter((value) => value !== tag) }),
-    })),
-  ];
   const navButton = (
     <NavToggle
       label={narrow ? t.nav.open : sidebarHidden ? t.nav.expand : t.nav.collapse}
@@ -977,7 +539,6 @@ function TasksWorkbench({
       }}
     />
   );
-  const folder = page === "folder" && folderId !== null ? folders.find(({ id }) => id === folderId) : undefined;
   const readOnlyBanner = !writable && vault.data ? <Banner tone="warning">{t.readOnlyVault}</Banner> : null;
 
   function toggleBatch() {
@@ -993,111 +554,6 @@ function TasksWorkbench({
       focusTitle();
     });
   }
-  const batchHeader = (
-    <div className="tasks-batch-head">
-      <BatchHeader
-        active={Boolean(selection)}
-        disabled={batchDisabled}
-        visible={visible}
-        picked={picked}
-        onToggle={toggleBatch}
-        onSelectAll={() =>
-          setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id)))
-        }
-      />
-    </div>
-  );
-  const toolbar = selection ? (
-    <BatchToolbar
-      tasks={picked}
-      completed={page === "completed"}
-      disabled={batchDisabled}
-      onAction={openOrganization}
-    />
-  ) : null;
-  const selectionTitle = selection ? `已选 ${picked.length} 项` : pageTitle;
-
-  function openOrganization(operation: TaskOperation, origin?: FolderMenuOrigin) {
-    setOrganization({ operation, ...(origin && { origin }) });
-  }
-
-  function closeOrganization(next: TaskOperation | null = null) {
-    setOrganization((current) => {
-      if (!current) return null;
-      const removed =
-        current.removed ||
-        (next?.kind === "receipt" && next.receipt.foldersRemoved.includes(current.origin?.folder?.id ?? ""));
-      return { ...current, next, removed };
-    });
-  }
-
-  function finishOrganization() {
-    const next = organization?.next;
-    if (next === undefined) return;
-    if (next?.kind === "copy-result") openFolder(next.receipt.folderId);
-    if (next?.kind === "receipt") {
-      if (selectedId && next.receipt.items.some(({ id, result }) => id === selectedId && result.status === "removed"))
-        closeDetail();
-      if (folderId && next.receipt.foldersRemoved.includes(folderId)) openFolder(null);
-    }
-    if (!next && organization?.operation.kind === "copy-result") focusTitle();
-    setOperationRevision((revision) => revision + 1);
-    setOrganization((current) =>
-      current === organization && current
-        ? next
-          ? {
-              operation: next,
-              ...(current.origin && { origin: current.origin }),
-              ...(current.removed && { removed: true }),
-            }
-          : null
-        : current,
-    );
-  }
-
-  function organizationChanged(result: OrganizationOutcome) {
-    setFailure(null);
-    setPicks(null);
-    if (typeof result === "string") {
-      feedback(result, "success", { duration: 4000 });
-      closeOrganization();
-    } else {
-      closeOrganization(result);
-    }
-    void refreshOrganization();
-  }
-
-  function openFolderMenu(origin: FolderMenuOrigin) {
-    setFolderMenu((current) => ({
-      origin,
-      open: !current?.open || current.origin.anchor !== origin.anchor || Boolean(origin.point),
-    }));
-  }
-
-  function folderReturnFocus(origin: FolderMenuOrigin | undefined, removed = false) {
-    if (!origin) return null;
-    const find = (id: string | null) =>
-      [...(workspace.current?.querySelectorAll<HTMLElement>("[data-folder-id]") ?? [])]
-        .find((row) => row.dataset.folderId === (id ?? ROOT_KEY))
-        ?.querySelector<HTMLElement>('[data-testid="task-folder-link"]');
-    const candidates = [
-      ...(!removed ? [origin.anchor, find(origin.folder?.id ?? null)] : []),
-      find(origin.folder?.parentId ?? null),
-      activePage()?.querySelector<HTMLElement>('[data-testid="task-nav-toggle"]'),
-      pageHeading(),
-    ];
-    return (
-      candidates.find(
-        (candidate) =>
-          candidate?.isConnected && !candidate.closest("[hidden], [inert], [aria-hidden='true'], :disabled"),
-      ) ?? null
-    );
-  }
-
-  function openFolderEditor(edit: FolderEdit, origin?: FolderMenuOrigin) {
-    setFolderEdit({ edit, open: true, ...(origin && { origin }) });
-  }
-
   function revealFolder(parentId: string | null) {
     if (!collapsedFolders.size) return;
     const parents = new Map(folders.map(({ id, parentId: parent }) => [id, parent]));
@@ -1107,157 +563,83 @@ function TasksWorkbench({
     if (next.size !== collapsedFolders.size) setCollapsedFolders(next);
   }
 
-  let pageNode;
-  if (searching) {
-    pageNode = (
-      <PageShell
-        page="search"
-        crumb={t.title}
-        title={pageTitle}
-        navButton={navButton}
-        actions={createAction}
-        busy={isLoading}
-      >
-        <SearchBody
-          results={searchRows}
-          query={query}
-          ctx={ctx}
-          folds={folds}
-          status={status}
-          onClear={() => setQuery("")}
-        />
-      </PageShell>
-    );
-  } else if (page === "next") {
-    pageNode = (
-      <PageShell
-        page="next"
-        crumb={longDate(today)}
-        title={pageTitle}
-        navButton={navButton}
-        actions={<NextHeaderActions filters={activeFilters} onOpen={() => setFiltering("open")} />}
-        entry={entry}
-        busy={isLoading}
-      >
-        <NextBody
-          sections={visibleSections}
-          counts={remaining.counts}
-          data={rowData}
-          selectedId={selectedId}
-          fresh={fresh}
-          folds={folds}
-          filtered={filtered}
-          status={status}
-          onClearFilter={() => setFilter(NO_FILTER)}
-        />
-      </PageShell>
-    );
-  } else if (page === "completed") {
-    pageNode = (
-      <PageShell
-        page="completed"
-        crumb={longDate(today)}
-        title={selectionTitle}
-        navButton={navButton}
-        actions={
-          <>
-            {batchHeader}
-            {!selection && createAction}
-          </>
-        }
-        busy={isLoading}
-      >
-        <CompletedBody days={dayGroups} today={today} ctx={ctx} folds={folds} status={status} toolbar={toolbar} />
-      </PageShell>
-    );
-  } else if (page === "calendar") {
-    pageNode = (
-      <PageShell
-        page="calendar"
-        crumb={longDate(today)}
-        title={pageTitle}
-        navButton={navButton}
-        entry={entry}
-        busy={isLoading}
-      >
-        <CalendarBody tasks={listTasks} day={day} ctx={ctx} status={status} onDay={setCalendarDay} />
-      </PageShell>
-    );
-  } else if (index) {
-    pageNode = (
-      <PageShell
-        page="folder"
-        crumb={folder ? folder.path.slice(0, -1).join(" / ") || t.folderRoot : t.title}
-        title={selectionTitle}
-        navButton={navButton}
-        actions={
-          <>
-            <FolderViewSwitch value={folderView} onChange={setFolderView} />
-            {batchHeader}
-            <FolderMenuButton
-              open={Boolean(folderMenu?.open && folderMenu.origin.anchor.dataset.testid === "task-folder-menu-open")}
-              disabled={!writable || !tree || (folderId !== null && !folder)}
-              onMenu={(anchor) => openFolderMenu({ folder: folder ?? null, anchor })}
-            />
-          </>
-        }
-        entry={selection ? undefined : entry}
-        busy={folderStatus.loading}
-        body={
-          <CrossfadeSwitch
-            className="tasks-folder-views"
-            activeKey={folderView}
-            panes={[
-              {
-                key: folderView,
-                node:
-                  folderView === "graph" ? (
-                    <GraphPage status={folderStatus}>
-                      {toolbar}
-                      <GraphBody
-                        folderIds={folderIds}
-                        index={index}
-                        foldersById={foldersById}
-                        onOpenFolder={locateFolder}
-                        includeCompleted={graphCompleted}
-                        onToggleCompleted={() => setGraphCompleted((shown) => !shown)}
-                        selection={selection}
-                        selectedId={selectedId}
-                        surfaceActive={!(narrow && navOpen) && (tier === "wide" || !selected)}
-                        across={!narrow}
-                        writable={writable}
-                        onOpen={open}
-                        onChanged={refresh}
-                      />
-                    </GraphPage>
-                  ) : (
-                    <div
-                      className="tasks-scroll"
-                      tabIndex={-1}
-                      aria-busy={folderStatus.loading}
-                      data-testid="task-list"
-                    >
-                      <FolderBody
-                        scopeKey={folderKey}
-                        open={folderOpen}
-                        done={folderDone}
-                        toolbar={toolbar}
-                        index={index}
-                        lanes={MAX_LANES[narrow ? "narrow" : "wide"]}
-                        ctx={ctx}
-                        folds={folds}
-                        status={folderStatus}
-                        onGraph={() => setFolderView("graph")}
-                      />
-                    </div>
-                  ),
-              },
-            ]}
-          />
-        }
-      ></PageShell>
-    );
-  }
+  const {
+    openOrganization,
+    openFolderMenu,
+    openFolderEditor,
+    folderMenuOpen,
+    activeMenuFolder,
+    menuNode,
+    folderEditorNode,
+    organizationNode,
+  } = useTaskOrganization(
+    { tree, folders, tasks, writable, selectedId, folderId },
+    {
+      openFolder,
+      closeDetail,
+      focusTitle,
+      folderReturnFocus,
+      revealFolder,
+      clearActionState: () => {
+        setFailure(null);
+        setPicks(null);
+      },
+      feedback,
+      refreshOrganization,
+      refreshFolders,
+      refresh,
+    },
+  );
+
+  const pageNode = renderTaskPage({
+    projection,
+    page,
+    pageTitle,
+    searching,
+    query,
+    today,
+    day,
+    listTasks,
+    status,
+    folderStatus,
+    navButton,
+    createAction,
+    entry,
+    ctx,
+    rowData,
+    folds,
+    selectedId,
+    fresh,
+    filter,
+    folders,
+    foldersById,
+    folderId,
+    folderKey,
+    folderView,
+    folderMenuOpen,
+    hasTree: Boolean(tree),
+    graphCompleted,
+    graphSurfaceActive: !(narrow && navOpen) && (tier === "wide" || !selected),
+    narrow,
+    writable,
+    selection,
+    batchDisabled,
+    visible,
+    picked,
+    setFilter,
+    onFilterOpen: () => setFiltering("open"),
+    onClearSearch: () => setQuery(""),
+    onCalendarDay: setCalendarDay,
+    onFolderViewChange: setFolderView,
+    openFolderMenu,
+    onToggleGraphCompleted: () => setGraphCompleted((shown) => !shown),
+    locateFolder,
+    open,
+    refresh,
+    toggleBatch,
+    selectAll: () => setPicks(picked.length === visible.length ? new Set() : new Set(visible.map(({ id }) => id))),
+    openOrganization,
+  });
 
   useEffect(() => {
     const container = workspace.current;
@@ -1313,11 +695,6 @@ function TasksWorkbench({
     }
   }
 
-  // The detail's presence changes flex layout. Keep its inherited width token stable when opening a row.
-  const style = {
-    "--tasks-sidebar-width": `${sidebarWidth}px`,
-    "--tasks-detail-width": `${detailWidth}px`,
-  } as CSSProperties;
   const navigation = (
     <TasksNav
       id={navId}
@@ -1341,11 +718,7 @@ function TasksWorkbench({
       onCollapsed={setCollapsedFolders}
       onNewFolder={(parentId) => openFolderEditor({ mode: "create", parentId })}
       onFolderMenu={openFolderMenu}
-      activeMenuFolder={
-        folderMenu?.open
-          ? folderMenu.origin.anchor.closest<HTMLElement>("[data-folder-id]")?.dataset.folderId
-          : undefined
-      }
+      activeMenuFolder={activeMenuFolder}
       onClose={closeNav}
     />
   );
@@ -1459,6 +832,11 @@ function TasksWorkbench({
                   key={`detail:${engine.vaultId}:${selected.id}`}
                   id={detailId}
                   task={selected}
+                  dispatchSummary={{
+                    value: summaries.get(summaryKey(selected)),
+                    loading: summaryLoading,
+                    error: summaryError,
+                  }}
                   tasks={tasks}
                   today={today}
                   writable={writable && canOrganize(selected)}
@@ -1472,12 +850,7 @@ function TasksWorkbench({
                   onChanged={() => void refresh()}
                   onOpenFolder={openFolder}
                   onOpenRelated={openById}
-                  onOpenNotes={(path) =>
-                    depart(() => {
-                      requestOpenPath(path);
-                      onNavigate?.("notes");
-                    })
-                  }
+                  onOpenNotes={(path, stillCurrent) => route.openNote(selected.id, path, stillCurrent)}
                   onOpenAgent={() => depart(() => onNavigate?.("homecli"))}
                   onNavigate={onNavigate && ((moduleId, section) => depart(() => onNavigate(moduleId, section)))}
                   folders={folders}
@@ -1544,124 +917,10 @@ function TasksWorkbench({
           testId="task-row-delete-dialog"
         />
       ) : null}
-      {folderMenu && tree ? (
-        <TaskFolderMenu
-          origin={folderMenu.origin}
-          open={folderMenu.open}
-          onClosed={() =>
-            setFolderMenu((current) => (current?.origin === folderMenu.origin && !current.open ? null : current))
-          }
-          resolveReturnFocus={() => folderReturnFocus(folderMenu.origin)}
-          onCopy={(folder) =>
-            openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }, folderMenu.origin)
-          }
-          onDelete={(folder) => openOrganization({ kind: "folder-delete", folder }, folderMenu.origin)}
-          onClose={() => setFolderMenu((current) => (current?.open ? { ...current, open: false } : current))}
-          onNew={(parentId) => openFolderEditor({ mode: "create", parentId }, folderMenu.origin)}
-          onEdit={(folder) => openFolderEditor({ mode: "edit", folder }, folderMenu.origin)}
-          onMove={(folder) => openFolderEditor({ mode: "move", folder }, folderMenu.origin)}
-        />
-      ) : null}
-      {tree && folderEdit ? (
-        <TaskFolderEditor
-          edit={folderEdit.edit}
-          open={folderEdit.open}
-          resolveReturnFocus={() => folderReturnFocus(folderEdit.origin)}
-          tree={tree}
-          onClose={() => setFolderEdit({ ...folderEdit, open: false })}
-          onClosed={() => {
-            if (folderEdit.open) return;
-            if (folderEdit.savedId && folderEdit.edit.mode === "create") openFolder(folderEdit.savedId);
-            setFolderEdit((current) => (current === folderEdit ? null : current));
-          }}
-          onSaved={(saved) => {
-            if (folderEdit.edit.mode !== "edit") revealFolder(saved.parentId);
-            setFolderEdit({ ...folderEdit, open: false, savedId: saved.id });
-            const verb = folderEdit.edit.mode === "create" ? "新建" : folderEdit.edit.mode === "move" ? "移动" : "更新";
-            feedback(`已${verb}分类「${saved.name}」`, "success");
-            refreshFolders();
-            void refresh();
-          }}
-        />
-      ) : null}
-      {organization ? (
-        <TaskOrganizationDialog
-          key={operationRevision}
-          operation={organization.operation}
-          open={organization.next === undefined}
-          resolveReturnFocus={() => folderReturnFocus(organization.origin, organization.removed)}
-          folders={folders}
-          tasks={tasks}
-          writable={writable}
-          onClose={() => closeOrganization()}
-          onClosed={finishOrganization}
-          onChanged={organizationChanged}
-          onRepreview={closeOrganization}
-          onRefresh={() => void refreshOrganization()}
-        />
-      ) : null}
-      {editor ? (
-        <TaskEditor
-          key={editor.session}
-          open={editor.open}
-          onClosed={() =>
-            setEditor((current) => (current?.session === editor.session && !current.open ? null : current))
-          }
-          task={null}
-          initial={editor.initial}
-          folders={folders}
-          candidates={tasks}
-          writable={writable}
-          draftScope={editor.scope}
-          quickSource={editor.source}
-          onCreate={async (input, reminderAt, intent) => {
-            if (!writable) throw new Error(t.readOnlyVault);
-            const saved = await engine.call<TaskDto>("tasks.create", input, {
-              write: true,
-              intentKey: intent.intentKey,
-            });
-            // 任务已有回执。提醒的失败只能重试提醒，不能让新建表单再提交任务。
-            if (reminderAt) {
-              try {
-                const reminder = reminderWrite(engine, saved.id, intent.reminderIntentId);
-                const plan = await reminder.save(engine.call.bind(engine), {
-                  taskId: saved.id,
-                  scheduledFor: reminderAt,
-                });
-                if (!plan) {
-                  const { error, pending } = reminder.snapshot();
-                  const next = pending ? "提醒结果待核对，请在详情核对原提醒。" : "提醒未创建，请在详情重新添加。";
-                  setReminderFailure({ id: saved.id, message: `任务「${saved.title}」已创建。${next}${error}` });
-                }
-              } catch (error) {
-                setReminderFailure({
-                  id: saved.id,
-                  message: `任务「${saved.title}」已创建。请在详情核对提醒。${error instanceof Error ? error.message : String(error)}`,
-                });
-              }
-            }
-            return saved;
-          }}
-          onClose={() => {
-            detailedOpen.current = false;
-            setEditor({ ...editor, open: false });
-          }}
-          onSaved={(saved, source) => {
-            detailedOpen.current = false;
-            editor.clearQuickDraft(source);
-            setEditor({ ...editor, open: false });
-            depart(() => {
-              detailNeighbors.current = [saved.id];
-              detailTrigger.current = null;
-              if (page === "completed" && !searching) setPage("next");
-              if (saved.due) setCalendarDay(saved.due);
-              setSelectedId(saved.id);
-            });
-            void refresh();
-            refreshFolders();
-          }}
-        />
-      ) : null}
+      {menuNode}
+      {folderEditorNode}
+      {organizationNode}
+      {editorNode}
     </div>
   );
 }

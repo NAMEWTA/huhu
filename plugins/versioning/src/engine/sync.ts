@@ -1,70 +1,60 @@
-import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  gitHistoryEnvironment,
-  historyCounts,
-  readHistoryBlob,
-  type HistoryFileContent,
-} from "@huhu/contracts/git-history";
 import { HuhuError, errors } from "@huhu/contracts";
-import {
-  CREATION_STAGE_PREFIX,
-  isVaultLocalPath,
-  directoryInstance,
-  readAsset,
-  resolveInVault,
-  versionOf,
-} from "@huhu/vault";
-import { z } from "zod";
+import type { CapabilityContext } from "@huhu/kernel";
+import type { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
-import { askpassCommand, openAskpass, scrubEnvironment } from "./askpass.js";
 import type { AutoSyncConfig } from "./auto-sync.js";
+import type { SyncScopeSources } from "./sync-scope-preview.js";
+import { ExplicitScopeSync } from "./sync-explicit-scope.js";
+import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.js";
+import type { ScopeSendJournal } from "./sync-scope-journal.js";
+import type { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 import { SyncConflicts, type ConflictHooks, type Resolution } from "./conflicts/conflicts.js";
+import { SyncMergeCandidate } from "./sync-merge-candidate.js";
 import { loadSession } from "./conflicts/session.js";
-import { GitRunner, gitCancelled } from "./git.js";
+import { GitRunner, gitCancelled, type GitResult } from "./git.js";
 import { allowToolPath, assertToolPath, VaultGit } from "./repo.js";
-import { differentSafePaths, gitTree, isSafePath, SafeGit, safeTree, type SafeGitSnapshots } from "./safe-git.js";
+import { differentSafePaths, gitTree, SafeGit, safeTree, type SafeGitSnapshots } from "./safe-git.js";
+import { readSyncComparison, readSyncPreviewFile } from "./sync-preview-reader.js";
+import { SyncContent, type KnowledgeSyncPolicy } from "./sync-content.js";
+import { SyncConfigStore, type StoredSyncConfig, type SyncConfig, type SyncConfigPatch } from "./sync-config-store.js";
+import { SyncTransport } from "./sync-transport.js";
+import type {
+  HeadNetwork,
+  NetworkAuth,
+  PushHeadApproval,
+  PushHeadPreview,
+  PushHeadResult,
+  SyncComparison,
+  SyncPreview,
+} from "./sync-contract.js";
+import { SyncPushHead } from "./sync-push-head.js";
 import {
   authenticationFailed,
-  hasUrlCredentials,
   httpTarget,
   isPlainSyncRemote,
-  isSyncAuthError,
   toolRemote,
   SyncAuthFailure,
   type ConfigureGitAuth,
   type GitAuthSummary,
-  type GitLogin,
   type GitRemoteCredentials,
   type VersioningAuth,
 } from "./remote-auth.js";
 
-export const SyncConfigSchema = z.object({
-  remote: z.string(),
-  branch: z.string(),
-  mode: z.enum(["off", "follow", "full"]),
-  pullIntervalSec: z.number().int(),
-  pushIntervalSec: z.number().int(),
-  exclude: z.array(z.string()),
-});
-export const SyncConfigPatch = SyncConfigSchema.extend({
-  remote: z.string().refine(isPlainSyncRemote, "远端地址无效或包含认证材料"),
-})
-  .partial()
-  .strict();
-export type SyncConfig = z.infer<typeof SyncConfigSchema>;
-type StoredSyncConfig = { config: SyncConfig; authReconfigurationRequired: boolean };
+export { classify, type Verdict } from "./sync-policy.js";
+export type { KnowledgeSyncPolicy } from "./sync-content.js";
+export { DEFAULT_SYNC, SyncConfigSchema, SyncConfigPatch, type SyncConfig } from "./sync-config-store.js";
+export { POSIX_ASKPASS } from "./sync-transport.js";
+export {
+  PushHeadApproval,
+  PushHeadPreview,
+  PushHeadResult,
+  SyncComparison,
+  type SyncPreview,
+} from "./sync-contract.js";
+
 type SyncTarget = {
   repositoryId: string;
   head: string | null;
@@ -74,116 +64,6 @@ type SyncTarget = {
 };
 type ConflictTarget = { sessionId: string; localHead: string; remoteHead: string };
 
-/**
- * 只回答针对配置主机（HUHU_GIT_HOST，含端口）的提示：被重定向到别的主机（含名字相似的主机）时不交出令牌。
- * git 的提示形如 `Username for 'https://host:port': ` / `Password for 'https://user@host:port': `。
- */
-export const POSIX_ASKPASS = `#!/bin/sh
-q="'"
-url="\${1#*$q}"
-url="\${url%%$q*}"
-rest="\${url#*://}"
-rest="\${rest%%/*}"
-host="\${rest##*@}"
-want="$(printf %s "$HUHU_GIT_HOST" | tr 'A-Z' 'a-z')"
-got="$(printf %s "$host" | tr 'A-Z' 'a-z')"
-[ -n "$got" ] && [ "$got" = "$want" ] || exit 1
-case "$1" in
-  Username*) printf %s "$HUHU_GIT_USER" ;;
-  *) printf %s "$HUHU_GIT_TOKEN" ;;
-esac
-`;
-
-export const DEFAULT_SYNC: SyncConfig = {
-  remote: "",
-  branch: "main",
-  mode: "off",
-  pullIntervalSec: 30,
-  pushIntervalSec: 60,
-  exclude: [
-    "/.huhu/knowledge/wiki/*/memories/",
-    "/.huhu/knowledge/evidence/",
-    "/.huhu/knowledge/wiki/*/MEMORY.md",
-    "/.huhu/knowledge/skill-drafts/",
-  ],
-};
-
-/** `.huhu/` 下默认纳入同步的路径（其余一律跳过：runtime/cache/ui/history/drafts/operations/claims 等）。 */
-const HUHU_INCLUDE = [
-  "vault.json",
-  "settings.json",
-  "plugins.json",
-  "notes/",
-  "home/",
-  "homecli/spaces/",
-  "tasks/folder-tree.json",
-  "ssh/hosts/index.json",
-  "ssh/credentials/key.json",
-  "tasks/items/",
-  "automations/task-runs/",
-  "knowledge/wiki/",
-  "ssh/known_hosts",
-  "automations/scripts.json",
-]; // sync/config.json 含本机的远端与分支设置，不随同步传播（两台设备各自配置）
-
-function globToRegex(pattern: string): RegExp {
-  let p = pattern.trim();
-  const anchored = p.startsWith("/");
-  if (anchored) p = p.slice(1);
-  const dirOnly = p.endsWith("/");
-  if (dirOnly) p = p.slice(0, -1);
-  const body = p
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*\*/g, "<<DS>>")
-    .replace(/\*/g, "[^/]*")
-    .replace(/<<DS>>/g, ".*")
-    .replace(/\?/g, "[^/]");
-  return new RegExp(`${anchored || p.includes("/") ? "^" : "(^|/)"}${body}${dirOnly ? "/" : "(/|$)"}`);
-}
-
-export type Verdict = { include: true } | { include: false; reason: string };
-
-function matchingExclude(rel: string, exclude: readonly string[]): string | undefined {
-  return exclude.find((e) => e.trim() && !e.startsWith("#") && globToRegex(e).test(rel));
-}
-
-/** 判断一个 Vault 相对路径是否纳入同步。 */
-export function classify(rel: string, exclude: readonly string[]): Verdict {
-  if (isVaultLocalPath(rel)) return { include: false, reason: "资料库本地文件" };
-  if (isSafePath(rel)) return { include: false, reason: "仅同步保险箱当前整代资料" };
-  if (path.posix.basename(rel).startsWith(CREATION_STAGE_PREFIX))
-    return { include: false, reason: "Vault 写入暂存条目" };
-  if (rel.toLowerCase() === ".huhu" || rel.toLowerCase().startsWith(".huhu/")) {
-    const inner = rel.slice(".huhu/".length);
-    if (!HUHU_INCLUDE.some((i) => (i.endsWith("/") ? inner.startsWith(i) : inner === i)))
-      return { include: false, reason: `.huhu/${inner.split("/")[0]}/ 不在同步范围` };
-  } else if (rel === ".git" || rel.startsWith(".git/")) return { include: false, reason: "Git 内部文件" };
-  const rule = matchingExclude(rel, exclude);
-  if (rule) return { include: false, reason: `匹配排除规则 ${rule}` };
-  return { include: true };
-}
-
-const syncOid = z
-  .string()
-  .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
-  .nullable();
-export const SyncComparison = z.object({
-  revision: z.string(),
-  branch: z.string(),
-  local: syncOid,
-  remote: syncOid,
-  base: syncOid,
-});
-export type SyncComparison = z.infer<typeof SyncComparison>;
-export interface SyncPreview {
-  comparison: SyncComparison;
-  push: string[];
-  skipped: { path: string; reason: string }[];
-  pull: string[];
-  ahead: number;
-  behind: number;
-}
-
 export type SyncStatusName =
   | "idle"
   | "conflict"
@@ -192,19 +72,11 @@ export type SyncStatusName =
   | "not-configured"
   | "read-only"
   | "unknown";
-type NetworkAuth = { scope: VersioningAuth; summary: GitAuthSummary };
 
 function withMigrationStatus(summary: GitAuthSummary, needsReplacement: boolean): GitAuthSummary {
   return needsReplacement && (summary.revision === null || summary.state === "unconfigured")
     ? { ...summary, state: "needs-reconfiguration" }
     : summary;
-}
-
-export interface KnowledgeSyncPolicy {
-  known(path: string): boolean;
-  inspect(path: string): boolean;
-  check(path: string, bytes: Uint8Array, direction: "outbound" | "inbound"): string | undefined;
-  assertCurrent(): void;
 }
 
 export interface SyncTreeValidation {
@@ -218,11 +90,17 @@ export interface SyncTreeValidation {
 /** 远端同步：纳入范围只含指定文件；冲突时回退合并并报告，不留下半合并状态。 */
 export class VaultSync {
   private git: GitRunner;
+  private readonly transport: SyncTransport;
   private _status: { name: SyncStatusName; detail: string } = { name: "idle", detail: "" };
   private readonly cf: SyncConflicts;
+  private readonly mergeCandidate: SyncMergeCandidate;
   private readonly safeGit: SafeGit;
+  private readonly content: SyncContent;
+  private readonly configStore: SyncConfigStore;
   private tail: Promise<unknown> = Promise.resolve();
   private readonly lifetime = new AbortController();
+  private readonly explicitScope: ExplicitScopeSync<NetworkAuth>;
+  private readonly pushHeadOwner: SyncPushHead;
 
   constructor(
     private readonly root: string,
@@ -231,13 +109,39 @@ export class VaultSync {
     private readonly credentials?: GitRemoteCredentials,
     private readonly readOnly = false,
     snapshots?: SafeGitSnapshots,
-    private readonly planConfig?: () => AutoSyncConfig,
+    planConfig?: () => AutoSyncConfig,
     private readonly knowledgeSync?: () => KnowledgeSyncPolicy,
     private readonly candidateValidation?: SyncTreeValidation,
+    scopeSources?: SyncScopeSources,
+    scopeJournal?: ScopeSendJournal,
+    scopeRestoreJournal?: ScopeRestorePointerJournal,
   ) {
     // 文件名里的 * ? [ 不是通配符：否则排除的 xsecret.md 会被纳入文件 `x*` 的 pathspec 一并加入
     this.git = new GitRunner({ workTree: root, env: { GIT_LITERAL_PATHSPECS: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
+    this.transport = new SyncTransport(root, this.git, this.credentials, this.knowledgeSync);
     this.safeGit = new SafeGit(this.git, snapshots);
+    this.content = new SyncContent(root, this.git, this.safeGit, () => this.knowledgeSync?.());
+    this.configStore = new SyncConfigStore(root, planConfig);
+    this.pushHeadOwner = new SyncPushHead({
+      root,
+      git: this.git,
+      content: this.content,
+      requireWritable: () => this.requireWritable(),
+      readConfig: () => this.readConfig(),
+      configRevision: (stored) => this.configRevision(stored),
+      toolConfig: () => this.toolConfig(),
+      head: (ref) => this.head(ref),
+      networkAuth: (stored) => this.networkAuth(stored),
+      network: (...args) => this.network(...args),
+      knowledgeSync: () => this.knowledgeSync?.(),
+      validateCandidate: (tree) => this.validateCandidate(tree),
+      exclusive: (work) => this.exclusive(work),
+      signal: (signal) => this.signal(signal),
+      markIdle: () => {
+        this._status = { name: "idle", detail: "" };
+      },
+      track: (e) => this.track(e),
+    });
     this.cf = new SyncConflicts(root, this.git, identity, {
       ...hooks,
       validateTree: async (tree, localParent, remoteParent) => {
@@ -247,15 +151,42 @@ export class VaultSync {
         if (!expected) throw errors.invalidInput("保险箱整代发生分歧，已保留本地和远端版本");
         if (differentSafePaths(ours, theirs).length) await this.safeGit.validate(expected);
         await this.verifyMergedSafe(tree, expected, ours);
-        await this.verifyIncomingKnowledge(tree, localParent, this.knowledgeSync?.());
+        await this.content.verifyIncomingKnowledge(tree, localParent, this.knowledgeSync?.());
         const issue = await this.validateCandidate(await gitTree(this.git, tree));
         if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
         await this.assertCandidateWorktree(tree, localParent);
       },
     });
+    this.mergeCandidate = new SyncMergeCandidate({
+      git: this.git,
+      safeGit: this.safeGit,
+      content: this.content,
+      cf: this.cf,
+      identity: this.identity,
+      candidateValidation: this.candidateValidation,
+      head: (ref) => this.head(ref),
+    });
+    this.explicitScope = new ExplicitScopeSync<NetworkAuth>({
+      root,
+      git: this.git,
+      exclusive: (work) => this.exclusive(work),
+      signal: (signal) => this.signal(signal),
+      readConfig: () => this.readConfig(),
+      configRevision: (stored) => this.configRevision(stored),
+      head: () => this.head(),
+      planDefault: (head, exclude) => this.safeGit.withLock(() => this.content.planIncluded(head, exclude)),
+      requireWritable: () => this.requireWritable(),
+      networkAuth: (stored) => this.networkAuth(stored),
+      authRevision: (auth) => auth?.scope.revision ?? null,
+      transport: (...args) => this.scopeTransport(...args),
+      sources: scopeSources,
+      journal: scopeJournal,
+      restoreJournal: scopeRestoreJournal,
+    });
   }
 
   dispose(): void {
+    this.explicitScope.dispose();
     this.lifetime.abort();
   }
 
@@ -274,72 +205,24 @@ export class VaultSync {
     return job;
   }
 
-  /** 解析 `status --porcelain=v1 -z`：重命名/复制条目后面紧跟一个"旧路径"条目，需要跳过。 */
-  private async changedPaths(): Promise<string[]> {
-    const parts = (await this.git.run(["status", "--porcelain=v1", "-z", "--untracked-files=all"])).stdout
-      .split("\0")
-      .filter(Boolean);
-    const out: string[] = [];
-    for (let i = 0; i < parts.length; i++) {
-      const e = parts[i] as string;
-      out.push(e.slice(3));
-      if (e[0] === "R" || e[0] === "C") {
-        // 重命名的旧路径也要算作"变更"（它的删除要被提交，否则远端留下旧文件）；复制的来源没有改动
-        if (e[0] === "R" && parts[i + 1]) out.push(parts[i + 1] as string);
-        i++;
-      }
-    }
-    return out;
-  }
-
-  private cfgFile(): string {
-    return resolveInVault(this.root, ".huhu/sync/config.json");
-  }
-
-  private readStoredConfig(): StoredSyncConfig {
-    try {
-      const raw = JSON.parse(readFileSync(this.cfgFile(), "utf8")) as Partial<SyncConfig> & {
-        credential?: unknown;
-        authReconfigurationRequired?: unknown;
-      };
-      const c = { ...DEFAULT_SYNC, ...raw };
-      // 手改文件写出的非法间隔回退默认值，避免调度器拿到 NaN
-      for (const k of ["pullIntervalSec", "pushIntervalSec"] as const)
-        if (!Number.isInteger(c[k]) || c[k] < 30 || c[k] > 3600) c[k] = DEFAULT_SYNC[k];
-      const config = SyncConfigSchema.parse(c);
-      // 旧字段只用来判断是否需要补配，任何值都不进入能力输出或网络路径。
-      const authReconfigurationRequired =
-        c.authReconfigurationRequired === true || (typeof c.credential === "string" && c.credential.trim().length > 0);
-      return { config, authReconfigurationRequired };
-    } catch {
-      return { config: { ...DEFAULT_SYNC }, authReconfigurationRequired: false };
-    }
-  }
-
   private readConfig(): StoredSyncConfig {
-    const stored = this.readStoredConfig();
-    return { ...stored, config: { ...stored.config, ...this.planConfig?.() } };
+    return this.configStore.readConfig();
   }
 
   remote(): string {
-    return this.readStoredConfig().config.remote;
+    return this.configStore.remote();
   }
 
   config(): SyncConfig {
-    return this.readConfig().config;
+    return this.configStore.config();
   }
 
   toolConfig() {
-    const stored = this.readConfig();
-    const config = stored.config;
-    let remote = "";
-    try {
-      remote = toolRemote(config.remote);
-    } catch {
-      // Legacy settings may contain inline secrets or unsupported transports.
-    }
-    const vault = directoryInstance(this.root) ?? this.root;
-    return { ...config, remote, revision: versionOf(Buffer.from(JSON.stringify([vault, stored]))) };
+    return this.configStore.toolConfig();
+  }
+
+  private configRevision(stored: StoredSyncConfig): string {
+    return this.configStore.configRevision(stored);
   }
 
   update(patch: z.input<typeof SyncConfigPatch>): SyncConfig {
@@ -350,42 +233,11 @@ export class VaultSync {
 
   private prepareConfig(patch: z.input<typeof SyncConfigPatch>) {
     this.requireWritable();
-    const { config: previous, authReconfigurationRequired } = this.readConfig();
-    const next = { ...previous, ...patch } as SyncConfig;
-    if (!["off", "follow", "full"].includes(next.mode)) throw errors.invalidInput("同步模式无效");
-    if (next.remote && /^\s|\s$|[\0\n]/.test(next.remote)) throw errors.invalidInput("远端地址无效");
-    if (next.remote.startsWith("-")) throw errors.invalidInput("远端地址不能以 - 开头");
-    // 凭据不能写进远端地址（配置文件、日志、错误信息都会带出来）：https://user:token@host 之类一律拒绝
-    // （http/https 的 userinfo 即便只有一段也多半是令牌，如 https://ghp_xxx@github.com/…；ssh://git@host 这类用户名是正常写法）
-    if (hasUrlCredentials(next.remote)) throw errors.invalidInput("远端地址不能包含用户名密码或令牌");
-    next.remote = httpTarget(next.remote) ?? next.remote;
-    for (const k of ["pullIntervalSec", "pushIntervalSec"] as const) {
-      const v = next[k];
-      if (!Number.isInteger(v) || v < 30 || v > 3600) throw errors.invalidInput("同步间隔需要在 30–3600 秒之间");
-    }
-    if (!/^[A-Za-z0-9._/-]+$/.test(next.branch) || next.branch.startsWith("-")) throw errors.invalidInput("分支名无效");
-    const config = SyncConfigSchema.parse(next);
-    const sameTarget =
-      config.remote === previous.remote ||
-      (isPlainSyncRemote(previous.remote) && config.remote === httpTarget(previous.remote));
-    const domain = this.planConfig ? { remote: config.remote, branch: config.branch, exclude: config.exclude } : config;
-    const stored =
-      authReconfigurationRequired && sameTarget && httpTarget(config.remote)
-        ? { ...domain, authReconfigurationRequired: true }
-        : domain;
-    return { config, stored };
+    return this.configStore.prepareConfig(patch);
   }
 
   private saveConfig(stored: object): void {
-    const configFile = this.cfgFile();
-    mkdirSync(path.dirname(configFile), { recursive: true });
-    const temporary = `${configFile}.${randomUUID()}.tmp`;
-    try {
-      writeFileSync(temporary, JSON.stringify(stored, null, 2), { flag: "wx" });
-      renameSync(temporary, configFile);
-    } finally {
-      rmSync(temporary, { force: true });
-    }
+    this.configStore.saveConfig(stored);
   }
 
   updateConfig(
@@ -545,35 +397,6 @@ export class VaultSync {
    * 需要联网的 Git 命令（fetch/push）的环境：使用当前远端的本机认证，通过一次性 GIT_ASKPASS 交给系统 Git，
    * Windows 通过命名管道取值，POSIX 通过该次 Git 子进程的环境取值，结束后删除启动器目录。
    */
-  private async authenticatedGit(target: string, args: string[], login: GitLogin, signal: AbortSignal) {
-    if (process.platform === "win32") {
-      const askpass = await openAskpass(target, login);
-      try {
-        return await this.git.run([...askpass.args, ...args], { env: askpass.env, signal, privateNetwork: true });
-      } finally {
-        askpass.close();
-      }
-    }
-    const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-askpass-")); // 0700
-    try {
-      const script = path.join(dir, "askpass.sh");
-      writeFileSync(script, POSIX_ASKPASS, { mode: 0o700 });
-      const command = askpassCommand(target, script);
-      return await this.git.run([...command.args, ...args], {
-        env: {
-          ...command.env,
-          HUHU_GIT_USER: login.username,
-          HUHU_GIT_TOKEN: login.token,
-          HUHU_GIT_HOST: new URL(target).host,
-        },
-        signal,
-        privateNetwork: true,
-      });
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
   authTarget(): string | null {
     return httpTarget(this.remote());
   }
@@ -588,78 +411,30 @@ export class VaultSync {
     return { scope, summary };
   }
 
-  private async network(
+  private network(
     config: SyncConfig,
     auth: NetworkAuth | null,
     signal: AbortSignal,
     source?: string,
     tool = false,
-  ): Promise<void> {
-    if (!this.knowledgeSync && existsSync(path.join(this.root, ".huhu", "knowledge")))
-      throw errors.permissionDenied("知识授权已启用，当前 Git 同步需要受控导出");
-    const args = (remote: string) =>
-      source
-        ? [
-            "push",
-            "--quiet",
-            "--no-follow-tags",
-            "--recurse-submodules=no",
-            remote,
-            `${source}:refs/heads/${config.branch}`,
-          ]
-        : ["fetch", "--quiet", "--prune", remote, "+refs/heads/*:refs/remotes/origin/*"];
-    if (!auth) {
-      if (tool) {
-        await this.git.run(args(toolRemote(config.remote)), {
-          env: { ...scrubEnvironment(), GIT_ALLOW_PROTOCOL: "ssh" },
-          signal,
-          privateNetwork: true,
-        });
-      } else {
-        await this.git.run(args("origin"), { signal });
-      }
-      return;
-    }
-    const { scope, summary } = auth;
-    const target = scope.target;
-    const settings = (key: string, value: string) => ["-c", `${key}=${value}`];
-    const networkArgs = [
-      ...settings("credential.helper", ""),
-      ...settings("core.askPass", ""),
-      ...settings("credential.useHttpPath", "true"),
-      ...settings(`credential.${target}.useHttpPath`, "true"),
-      ...settings(`http.${target}.followRedirects`, "false"),
-      ...settings("http.followRedirects", "false"),
-      ...settings(`http.${target}.sslVerify`, "true"),
-      ...settings("http.extraHeader", ""),
-      ...settings(`http.${target}.extraHeader`, ""),
-      ...settings(`http.${target}.proxy`, ""),
-      ...settings(`http.${target}.cookieFile`, ""),
-      ...settings(`http.${target}.saveCookies`, "false"),
-      ...args(target),
-    ];
-    try {
-      const urls = await this.git.run(["remote", "get-url", "--all", ...(source ? ["--push"] : []), "origin"], {
-        signal,
-        privateNetwork: true,
-      });
-      const effective = urls.stdout.trim().split(/\r?\n/);
-      if (effective.length !== 1 || httpTarget(effective[0]!) !== target) throw authenticationFailed("target-mismatch");
-      if (summary.revision && summary.state !== "unconfigured") {
-        if (!canSendAuthentication(target)) throw authenticationFailed("insecure-target");
-        if (summary.state !== "configured") throw authenticationFailed(summary.state);
-        await this.credentials!.use(target, (login) => this.authenticatedGit(target, networkArgs, login, signal));
-      } else {
-        await this.git.run(networkArgs, {
-          env: { ...scrubEnvironment(), GIT_ASKPASS: "", GIT_ALLOW_PROTOCOL: new URL(target).protocol.slice(0, -1) },
-          signal,
-          privateNetwork: true,
-        });
-      }
-    } catch (e) {
-      if (e instanceof HuhuError && isSyncAuthError(e.code)) throw new SyncAuthFailure(e, scope);
-      throw e;
-    }
+    headNetwork?: HeadNetwork,
+    beforeSend?: () => void | Promise<void>,
+    runner = this.git,
+    invocation?: (remote: string) => string[],
+    finalAuthorize?: () => void,
+  ): Promise<GitResult> {
+    return this.transport.network(
+      config,
+      auth,
+      signal,
+      source,
+      tool,
+      headNetwork,
+      beforeSend,
+      runner,
+      invocation,
+      finalAuthorize,
+    );
   }
 
   private track(e: unknown): never {
@@ -672,6 +447,129 @@ export class VaultSync {
       this._status = { name: map[e.code] ?? "unknown", detail: e.message };
     }
     throw e;
+  }
+
+  previewPushHead(signal?: AbortSignal, check?: () => void, owner = "local"): Promise<PushHeadPreview> {
+    return this.pushHeadOwner.previewPushHead(signal, check, owner);
+  }
+
+  inspectPushHead(approval: PushHeadApproval, signal?: AbortSignal, check?: () => void): Promise<PushHeadResult> {
+    return this.pushHeadOwner.inspectPushHead(approval, signal, check);
+  }
+
+  pushHead(
+    approval: PushHeadApproval,
+    signal?: AbortSignal,
+    check?: () => void,
+    owner = "local",
+  ): Promise<PushHeadResult> {
+    return this.pushHeadOwner.pushHead(approval, signal, check, owner);
+  }
+
+  private scopeTransport(
+    config: SyncConfig,
+    auth: NetworkAuth | null,
+    id: string,
+    target: string,
+    current: () => void | Promise<void>,
+    authorize: () => void,
+    onPush?: () => void,
+  ) {
+    return (runner: GitRunner, args: readonly string[], signal: AbortSignal) => {
+      if (
+        !["ls-remote", "fetch", "push"].includes(args[0] ?? "") ||
+        args.filter((part) => part === target).length !== 1
+      )
+        throw errors.invalidInput("显式资料同步传输命令无效");
+      // Existing bound-target transport, credentials and redaction. Its Git
+      // execution is redirected only to the private projection repository.
+      return this.network(
+        config,
+        auth,
+        signal,
+        undefined,
+        false,
+        { id, operation: "read" },
+        current,
+        runner,
+        (named) => args.map((part) => (part === target ? named : part)),
+        () => {
+          authorize();
+          if (args[0] === "push") onPush?.();
+        },
+      );
+    };
+  }
+
+  previewScope(selection: SyncScopeSelection, signal?: AbortSignal): Promise<SyncScopePreview> {
+    return this.explicitScope.previewScope(selection, signal);
+  }
+
+  prepareScopeSend(proposed: SyncScopePreview, signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.explicitScope.prepareScopeSend(proposed, signal, check, owner);
+  }
+
+  cancelScopeSend(id: string, owner: string) {
+    return this.explicitScope.cancelScopeSend(id, owner);
+  }
+
+  scopeReceipt(owner: string) {
+    return this.explicitScope.scopeReceipt(owner);
+  }
+
+  readScopeReceipt(owner: string, check: () => void) {
+    return this.explicitScope.readScopeReceipt(owner, check);
+  }
+
+  sendApprovedScope(id: string, signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.explicitScope.sendApprovedScope(id, signal, check, owner);
+  }
+
+  readBackScopeSend(signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.explicitScope.readBackScopeSend(signal, check, owner);
+  }
+
+  previewScopeReceive(signal: AbortSignal | undefined, check: () => void, owner: string) {
+    return this.explicitScope.previewScopeReceive(signal, check, owner);
+  }
+
+  prepareScopeReceiveBook(
+    id: string,
+    bookId: string,
+    signal: AbortSignal | undefined,
+    check: () => void,
+    owner: string,
+  ) {
+    return this.explicitScope.prepareScopeReceiveBook(id, bookId, signal, check, owner);
+  }
+
+  cancelScopeReceive(id: string, owner: string) {
+    return this.explicitScope.cancelScopeReceive(id, owner);
+  }
+
+  trackScopeRestore(
+    id: string,
+    bookId: string,
+    previewId: string,
+    signal: AbortSignal | undefined,
+    check: () => void,
+    owner: string,
+  ) {
+    return this.explicitScope.trackScopeRestore(id, bookId, previewId, signal, check, owner);
+  }
+
+  readScopeRestorePointer(owner: string, check: () => void) {
+    return this.explicitScope.readScopeRestorePointer(owner, check);
+  }
+
+  clearScopeRestorePointer(
+    owner: string,
+    previewId: string,
+    decision: "confirmed" | "abandon",
+    context: CapabilityContext,
+    check: () => void,
+  ) {
+    return this.explicitScope.clearScopeRestorePointer(owner, previewId, decision, context, check);
   }
 
   preview(signal?: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {
@@ -699,172 +597,33 @@ export class VaultSync {
       this.track(e);
     }
     const local = await this.head();
-    const { push, skipped } = await this.safeGit.withLock(() => this.planIncluded(local, c.exclude));
+    const { push, skipped } = await this.safeGit.withLock(() => this.content.planIncluded(local, c.exclude));
     const remote = await this.head(`refs/remotes/origin/${c.branch}`);
-    let base: string | null = null;
-    let pull: string[] = [];
-    let ahead = 0;
-    let behind = 0;
-    if (local && remote) {
-      base = (await this.git.run(["merge-base", local, remote], { signal, okCodes: [1] })).stdout.trim() || null;
-      const result = await this.git.run(["rev-list", "--left-right", "--count", `${local}...${remote}`], { signal });
-      ({ ahead, behind } = historyCounts(result.stdout));
-    } else if (remote || local) {
-      const count = Number((await this.git.run(["rev-list", "--count", (remote ?? local)!], { signal })).stdout.trim());
-      if (remote) behind = count;
-      else ahead = count;
-    }
-    if (remote) {
-      const args = base
-        ? ["diff", "--name-only", "-z", base, remote, "--"]
-        : ["ls-tree", "-r", "--name-only", "-z", remote];
-      pull = (await this.git.run(args, { signal })).stdout.split("\0").filter(Boolean);
-    }
+    const { base, pull, ahead, behind } = await readSyncComparison(this.git, local, remote, signal);
     if (revision !== this.toolConfig().revision) throw errors.versionConflict("同步配置");
     if (expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
     return { push, skipped, pull, ahead, behind, comparison: { revision, branch: c.branch, local, remote, base } };
   }
 
-  async previewFile(comparison: SyncComparison, direction: "push" | "pull", file: string, signal: AbortSignal) {
-    const config = this.config();
-    const verify = async () => {
-      if (
-        comparison.revision !== this.toolConfig().revision ||
-        comparison.branch !== config.branch ||
-        comparison.local !== (await this.head()) ||
-        comparison.remote !== (await this.head(`refs/remotes/origin/${config.branch}`))
-      ) {
-        throw errors.versionConflict("同步来源已变化，请重新获取预览。");
-      }
-    };
-    await verify();
-    const canRead = (name: string) =>
-      allowToolPath(name) && !isSafePath(name) && classify(name, config.exclude).include;
-    if (!canRead(file)) {
-      if (!classify(file, config.exclude).include && !isSafePath(file))
-        throw errors.permissionDenied("此文件不在可预览的同步范围。");
-      // 同步可以包含受保护资源，预览仍只提供状态。
-      const restricted = { kind: "restricted" } as const;
-      return { kind: "file" as const, before: restricted, after: restricted };
-    }
-    const git = (args: string[]) =>
-      this.git.run(["--no-replace-objects", ...args], { signal, env: gitHistoryEnvironment, okCodes: [1, 128] });
-    let before: HistoryFileContent;
-    let after: HistoryFileContent;
-    if (direction === "pull") {
-      const base =
-        comparison.local && comparison.remote
-          ? (
-              await this.git.run(["merge-base", comparison.local, comparison.remote], { signal, okCodes: [1] })
-            ).stdout.trim() || null
-          : null;
-      if (base !== comparison.base || !comparison.remote) throw errors.versionConflict("同步基线已变化。");
-      before =
-        !base && comparison.local
-          ? { kind: "unavailable" }
-          : await readHistoryBlob(git, base ?? undefined, file, canRead);
-      after = await readHistoryBlob(git, comparison.remote, file, canRead);
-    } else {
-      before = await readHistoryBlob(git, comparison.local ?? undefined, file, canRead);
-      const relative = assertToolPath(this.root, file);
-      if (!canRead(relative)) throw errors.permissionDenied("此文件不在可预览的同步范围。");
-      if (!lstatSync(resolveInVault(this.root, relative), { throwIfNoEntry: false })) after = { kind: "absent" };
-      else {
-        const { bytes, size } = readAsset(this.root, relative, 0, 96 * 1024);
-        const text = bytes.toString("utf8");
-        after =
-          size > 96 * 1024
-            ? { kind: "truncated" }
-            : text.includes("\0") || text.includes("\ufffd")
-              ? { kind: "binary" }
-              : { kind: "text", text };
-      }
-    }
-    await verify();
-    return { kind: "file" as const, before, after };
+  previewFile(comparison: SyncComparison, direction: "push" | "pull", file: string, signal: AbortSignal) {
+    return readSyncPreviewFile(
+      {
+        root: this.root,
+        git: this.git,
+        config: () => this.config(),
+        revision: () => this.toolConfig().revision,
+        head: (ref) => this.head(ref),
+      },
+      comparison,
+      direction,
+      file,
+      signal,
+    );
   }
 
   private async head(ref = "HEAD"): Promise<string | null> {
     const result = await this.git.run(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { okCodes: [1] });
     return result.stdout.trim() || null;
-  }
-
-  private async planIncluded(head: string | null, exclude: readonly string[], policy = this.knowledgeSync?.()) {
-    const snapshot = this.safeGit.capture();
-    const tree = await gitTree(this.git, head);
-    const previousSafe = safeTree(tree);
-    const safeRule = [...snapshot.keys()]
-      .map((file) => matchingExclude(file, exclude))
-      .find((rule) => rule !== undefined);
-    const keepSafe = safeRule === undefined;
-    const blocked =
-      previousSafe.size > 0 && !snapshot.size
-        ? "已跟踪保险箱缺少当前整代快照，已保留本地资料"
-        : previousSafe.size > 0 && !keepSafe
-          ? `排除规则 ${safeRule} 会破坏已跟踪保险箱整代同步`
-          : undefined;
-    const safeChanged = keepSafe && !blocked && !(await this.safeGit.matches(previousSafe, snapshot));
-    const files: string[] = [];
-    const skipped = new Map<string, string>();
-    for (const file of await this.changedPaths()) {
-      if (snapshot.has(file)) continue;
-      const verdict = classify(file, exclude);
-      if (!verdict.include) {
-        skipped.set(file, verdict.reason);
-        continue;
-      }
-      // Git can report literal POSIX filenames (including "*") outside the portable Vault namespace.
-      const inspect = policy?.inspect(file);
-      const location = inspect ? resolveInVault(this.root, file) : path.join(this.root, file);
-      const stat = lstatSync(location, { throwIfNoEntry: false });
-      if (stat?.isFile() && stat.nlink > 1) {
-        skipped.set(file, "跳过硬链接文件");
-        continue;
-      }
-      const denied =
-        inspect &&
-        stat?.isFile() &&
-        (stat.size > 10 * 1024 * 1024
-          ? "文本超过同步治理核查上限"
-          : policy!.check(file, readFileSync(location), "outbound"));
-      if (denied) skipped.set(file, denied);
-      else files.push(file);
-    }
-    if (!keepSafe || blocked) {
-      for (const file of new Set([...snapshot.keys(), ...previousSafe.keys()]))
-        skipped.set(file, blocked ?? `排除规则 ${safeRule} 命中保险箱成员，跳过整个保险箱`);
-    }
-    for (const file of previousSafe.keys()) {
-      if (safeChanged && !snapshot.has(file)) skipped.set(file, "已脱离保险箱当前代，将移出同步树并保留本地文件");
-    }
-    const pruned: string[] = [];
-    const included = new Set(files);
-    for (const [file, entry] of tree) {
-      if (isSafePath(file)) continue;
-      const base = classify(file, []);
-      const configured = classify(file, exclude);
-      const reason = !base.include
-        ? base.reason
-        : policy?.known(file) && !configured.include
-          ? configured.reason
-          : policy && !included.has(file)
-            ? await this.checkKnowledgeBlob(policy, file, entry, "outbound")
-            : undefined;
-      if (!reason) continue;
-      pruned.push(file);
-      skipped.set(file, reason + "，将移出同步树并保留本地文件");
-    }
-    policy?.assertCurrent();
-    return {
-      files,
-      push: [...files, ...(safeChanged ? snapshot.keys() : [])],
-      skipped: [...skipped].map(([path, reason]) => ({ path, reason })),
-      previousSafe,
-      selectedSafe: keepSafe ? snapshot : new Map<string, Buffer>(),
-      safeChanged,
-      pruned,
-      blocked,
-    };
   }
 
   /** 从固定 HEAD 构造候选，只把没有手工暂存的路径与新 HEAD 对齐。 */
@@ -874,7 +633,7 @@ export class VaultSync {
     policy: KnowledgeSyncPolicy | undefined,
   ): Promise<{ head: string | null; committed: boolean }> {
     const oldHead = await this.head();
-    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked } = await this.planIncluded(
+    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked } = await this.content.planIncluded(
       oldHead,
       exclude,
       policy,
@@ -906,8 +665,8 @@ export class VaultSync {
       if (oldHead && tree === (await this.git.run(["rev-parse", `${oldHead}^{tree}`])).stdout.trim())
         return { head: oldHead, committed: false };
       const candidate = await gitTree(this.git, tree);
-      this.verifyAllowed(candidate);
-      await this.verifyKnowledgeTree(candidate, policy, exclude);
+      this.content.verifyAllowed(candidate);
+      await this.content.verifyKnowledgeTree(candidate, policy, exclude);
       if (!(await this.safeGit.matches(safeTree(candidate), selectedSafe)))
         throw errors.invalidInput("Git 候选中的保险箱路径或字节与当前整代快照不一致");
       await this.safeGit.validate(safeTree(candidate));
@@ -926,250 +685,32 @@ export class VaultSync {
     }
   }
 
-  private verifyAllowed(tree: Awaited<ReturnType<typeof gitTree>>): void {
-    const forbidden = [...tree.keys()].find((file) => !isSafePath(file) && !classify(file, []).include);
-    if (forbidden) throw errors.invalidInput("待推送的 Git 树含同步白名单外的资料，请检查本地提交和暂存区");
-  }
-
-  private async checkKnowledgeBlob(
-    policy: KnowledgeSyncPolicy,
-    file: string,
-    entry: { mode: string; oid: string },
-    direction: "outbound" | "inbound",
-  ) {
-    if (!policy.inspect(file)) return;
-    if (!["100644", "100755"].includes(entry.mode)) return policy.known(file) ? "受管文件不再是普通文件" : undefined;
-    const size = Number((await this.git.run(["cat-file", "-s", entry.oid])).stdout);
-    if (size > 10 * 1024 * 1024) return "文本超过同步治理核查上限";
-    const bytes = await this.git.runBuffer(["cat-file", "blob", entry.oid]);
-    return policy.check(file, bytes, direction);
-  }
-
-  private async verifyKnowledgeTree(
-    tree: Awaited<ReturnType<typeof gitTree>>,
-    policy: KnowledgeSyncPolicy | undefined,
-    exclude: readonly string[],
-    checked = new Set<string>(),
-  ) {
-    if (!policy) return;
-    for (const [file, entry] of tree) {
-      const key = JSON.stringify([file, entry.mode, entry.oid]);
-      if (checked.has(key)) continue;
-      const rule = policy.known(file) && matchingExclude(file, exclude);
-      const reason = rule ? `匹配排除规则 ${rule}` : await this.checkKnowledgeBlob(policy, file, entry, "outbound");
-      if (reason) throw errors.permissionDenied(`待推送的 Git 提交包含受限路径 ${file}（${reason}）`);
-      checked.add(key);
-    }
-    policy.assertCurrent();
-  }
-
-  private async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
-    if (!policy) return;
-    const before = await gitTree(this.git, base);
-    const after = await gitTree(this.git, tree);
-    for (const file of new Set([...before.keys(), ...after.keys()])) {
-      const prior = before.get(file),
-        next = after.get(file);
-      if (prior?.oid === next?.oid && prior?.mode === next?.mode) continue;
-      const denied = next
-        ? await this.checkKnowledgeBlob(policy, file, next, "inbound")
-        : policy.known(file) && "远端删除需要保全本机受管内容";
-      if (denied) throw errors.permissionDenied(`无法接纳远端路径 ${file}（${denied}）`);
-    }
-    policy.assertCurrent();
-  }
-
-  private async verifyOutbound(
-    head: string,
-    upstream: string | null,
-    exclude: readonly string[],
-    signal: AbortSignal,
-    policy: KnowledgeSyncPolicy | undefined,
-  ): Promise<void> {
-    const { stdout } = await this.git.run(["rev-list", head, ...(upstream ? [`^${upstream}`] : [])], { signal });
-    const checked = new Set<string>();
-    for (const oid of new Set([head, ...stdout.trim().split("\n").filter(Boolean)])) {
-      if (signal.aborted) throw gitCancelled();
-      const tree = await gitTree(this.git, oid);
-      this.verifyAllowed(tree);
-      await this.verifyKnowledgeTree(tree, policy, exclude, checked);
-      const safe = safeTree(tree);
-      if ([...safe.keys()].some((file) => matchingExclude(file, exclude)))
-        throw errors.invalidInput("待推送的 Git 提交含已排除的保险箱成员，无法推送整代资料");
-      await this.safeGit.validate(safe);
-    }
-  }
-
-  private async verifyMergedSafe(
+  private verifyMergedSafe(
     tree: string,
     expected: ReturnType<typeof safeTree>,
     ours: ReturnType<typeof safeTree>,
   ): Promise<void> {
-    if (differentSafePaths(expected, safeTree(await gitTree(this.git, tree))).length)
-      throw errors.invalidInput("合并结果改变了保险箱整代，已保留两侧资料");
-    if (differentSafePaths(ours, expected).length) {
-      if (!expected.size || !(await this.safeGit.matches(ours, this.safeGit.capture())))
-        throw errors.invalidInput("拉取会覆盖或移除本地保险箱资料，请先处理本地改动");
-      await this.safeGit.verifyCheckout(tree, [...expected.keys()]);
-    }
+    return this.mergeCandidate.verifyMergedSafe(tree, expected, ours);
   }
 
   private validateCandidate(tree: Awaited<ReturnType<typeof gitTree>>) {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    const files = [...tree].flatMap(([path, { mode, oid }]) =>
-      (mode === "100644" || mode === "100755") && validator.matches(path)
-        ? [{ path, read: () => this.git.runBuffer(["cat-file", "blob", oid]) }]
-        : [],
-    );
-    return validator.validate(files);
+    return this.mergeCandidate.validateCandidate(tree);
   }
 
-  private async assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    if (localHead) {
-      const { stdout } = await this.git.run(["diff", "--name-only", "--no-renames", "-z", localHead, tree, "--"]);
-      if (!stdout.split("\0").some(validator.matches)) return;
-    }
-    if ((await this.changedPaths()).some(validator.matches))
-      throw errors.invalidInput("本地任务图有尚未提交的改动，请保存 Git 版本后重试同步");
+  private assertCandidateWorktree(tree: string, localHead: string | null): Promise<void> {
+    return this.mergeCandidate.assertCandidateWorktree(tree, localHead);
   }
 
   private withCandidateWrite<T>(write: () => Promise<T>): Promise<T> {
     return this.candidateValidation ? this.candidateValidation.withWrite(write) : write();
   }
 
-  private async verifyIncomingCandidate(
-    tree: string,
-    localHead: string | null,
-    remoteHead: string,
-    remoteRef: string,
-    base: string | null,
-  ): Promise<void> {
-    const validator = this.candidateValidation;
-    if (!validator) return;
-    const candidate = await gitTree(this.git, tree);
-    const issue = await this.validateCandidate(candidate);
-    if (!issue) return;
-    if (!localHead) throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: issue.paths } });
-    const [parent, local, remote] = await Promise.all([
-      gitTree(this.git, base),
-      gitTree(this.git, localHead),
-      gitTree(this.git, remoteHead),
-    ]);
-    // Include removed task files so an orphan can be resolved by restoring its prerequisite.
-    const removed = [...parent.keys()].filter(
-      (path) => !candidate.has(path) && (local.has(path) || remote.has(path)) && validator.matches(path),
-    );
-    const paths = [...new Set([...issue.paths, ...removed])];
-    const files = paths.map((path) => ({
-      path,
-      base: parent.get(path) ?? null,
-      ours: local.get(path) ?? null,
-      theirs: remote.get(path) ?? null,
-      wholeReason: issue.reason,
-    }));
-    const session = await this.cf.record(localHead, remoteHead, remoteRef, files);
-    throw new HuhuError("GIT_CONFLICT", issue.reason, { details: { files: paths, sessionId: session.id } });
-  }
-
-  private async mergeRemote(
+  private mergeRemote(
     remoteRef: string,
     remoteHead: string,
     policy: KnowledgeSyncPolicy | undefined,
   ): Promise<boolean> {
-    const localHead = await this.head();
-    if (
-      localHead &&
-      (await this.git.run(["merge-base", "--is-ancestor", remoteHead, localHead], { okCodes: [1] })).code === 0
-    )
-      return false;
-    const base = localHead
-      ? (await this.git.run(["merge-base", localHead, remoteHead], { okCodes: [1] })).stdout.trim() || null
-      : null;
-    await this.verifyIncomingKnowledge(remoteHead, base, policy);
-    const ours = safeTree(await gitTree(this.git, localHead));
-    const theirs = safeTree(await gitTree(this.git, remoteHead));
-    const changed = differentSafePaths(ours, theirs);
-    const fastForward =
-      !localHead ||
-      (await this.git.run(["merge-base", "--is-ancestor", localHead, remoteHead], { okCodes: [1] })).code === 0;
-    const safeFastForward = changed.length > 0 && fastForward;
-    let verifiedTree: string | undefined;
-    if (safeFastForward) {
-      await this.safeGit.validate(theirs);
-      await this.verifyMergedSafe(remoteHead, theirs, ours);
-    } else if (localHead) {
-      const expected = await this.safeGit.mergeGeneration(localHead, remoteHead, ours, theirs);
-      if (!expected) {
-        const sess = await this.cf.record(
-          localHead,
-          remoteHead,
-          remoteRef,
-          changed.map((file) => ({
-            path: file,
-            base: null,
-            ours: ours.get(file) ?? null,
-            theirs: theirs.get(file) ?? null,
-          })),
-          true,
-        );
-        throw new HuhuError("GIT_CONFLICT", "保险箱整代发生分歧，已保留本地和远端版本", {
-          details: { files: changed, sessionId: sess.id },
-        });
-      }
-      if (changed.length) await this.safeGit.validate(expected);
-      const merge = await this.cf.detect(localHead, remoteHead, remoteRef);
-      if (merge && "conflict" in merge) {
-        const sess = merge.conflict;
-        const files = sess.files.map((f) => f.path);
-        throw new HuhuError("GIT_CONFLICT", `同步冲突：${files.join("、")}`, {
-          details: { files, sessionId: sess.id },
-        });
-      }
-      if (merge) {
-        await this.verifyMergedSafe(merge.tree, expected, ours);
-        await this.verifyIncomingKnowledge(merge.tree, localHead, policy);
-        if (changed.length || ((policy || this.candidateValidation) && !fastForward)) verifiedTree = merge.tree;
-      } else if (ours.size || theirs.size || ((policy || this.candidateValidation) && !fastForward))
-        throw errors.invalidInput("无法核对受管内容的 Git 合并结果");
-    }
-    await this.verifyIncomingCandidate(verifiedTree ?? remoteHead, localHead, remoteHead, remoteRef, base);
-    await this.assertCandidateWorktree(verifiedTree ?? remoteHead, localHead);
-    if ((await this.head()) !== localHead || (await this.head("MERGE_HEAD")))
-      throw errors.invalidInput("本地 Git 状态已变化，请处理当前操作后重试");
-    policy?.assertCurrent();
-    if (localHead && verifiedTree) {
-      await this.cf.mergeVerifiedTree(localHead, remoteHead, verifiedTree);
-      return true;
-    }
-    try {
-      await this.git.run([
-        "-c",
-        `user.name=${this.identity.name}`,
-        "-c",
-        `user.email=${this.identity.email}`,
-        "merge",
-        "--no-edit",
-        "--no-overwrite-ignore",
-        ...(fastForward ? ["--ff-only"] : []),
-        remoteHead,
-      ]);
-      return true;
-    } catch {
-      const files = (
-        await this.git.run(["diff", "--name-only", "--diff-filter=U", "-z"]).catch(() => ({ stdout: "" }))
-      ).stdout
-        .split("\0")
-        .filter(Boolean);
-      await this.git.run(["merge", "--abort"]).catch(() => undefined);
-      if (!files.length)
-        throw new HuhuError("INTERNAL", "无法合并远端变更：本地有未提交且会被覆盖的文件，请先处理这些文件", {
-          retryable: false,
-        });
-      throw new HuhuError("GIT_CONFLICT", `同步冲突：${files.join("、")}`, { details: { files } });
-    }
+    return this.mergeCandidate.mergeRemote(remoteRef, remoteHead, policy);
   }
 
   /** 同步一次：follow = 只拉取；full = 拉取后推送。冲突 → 回退合并、状态 conflict，抛 GIT_CONFLICT（附冲突文件）。 */
@@ -1274,7 +815,7 @@ export class VaultSync {
         // Only subtract history known to be at the destination of the push.
         const fetchUrl = (await this.git.run(["remote", "get-url", "origin"])).stdout;
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
-        await this.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
+        await this.content.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
         policy?.assertCurrent();
         await this.network(c, auth, signal, source, Boolean(expected));
         pushed = true;

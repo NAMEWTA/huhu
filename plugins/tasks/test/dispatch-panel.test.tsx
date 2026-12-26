@@ -27,6 +27,8 @@ const fixture = vi.hoisted(() => ({
   queries: { invalidateQueries: vi.fn(async () => {}) },
   read: vi.fn(),
   navigate: vi.fn(),
+  stream: "connected" as "connected" | "reconnecting",
+  occupied: false,
   summaryState: "dispatched" as TaskDispatchSummary["state"],
   mcpCatalogs: {} as Record<string, unknown>,
 }));
@@ -39,13 +41,14 @@ const engine = vi.hoisted(() => ({
 vi.mock("@huhu/workbench", () => ({
   CapabilityError: fixture.CapabilityError,
   useEngine: () => engine,
+  useEngineEventStreamState: () => fixture.stream,
   useHasCapability: (name: string) => name === "tasks.mcp.authorize",
   useQueryClient: () => fixture.queries,
   useCapability: (name: string) => ({
     observed: fixture.read(name),
     data:
       name === "tasks.dispatch.summaries"
-        ? [{ state: fixture.summaryState, occupied: false }]
+        ? [{ state: fixture.summaryState, occupied: fixture.occupied }]
         : fixture.mcpCatalogs[name],
     refetch: fixture.refetch,
   }),
@@ -143,6 +146,8 @@ beforeEach(() => {
   fixture.read.mockClear();
   fixture.navigate.mockClear();
   fixture.summaryState = "dispatched";
+  fixture.occupied = false;
+  fixture.stream = "connected";
   fixture.mcpCatalogs = {};
   container = document.createElement("div");
   document.body.append(container);
@@ -155,11 +160,25 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+const summaryFor = (item: TaskDto) => ({
+  value: {
+    taskId: item.id,
+    inputRevision: item.inputRevision,
+    inputHash: item.inputHash,
+    occupied: fixture.occupied,
+    occupiedByOtherInput: false,
+    state: fixture.summaryState,
+  },
+  loading: false,
+  error: null,
+});
+
 function render(runs: TaskRunSummary[] = [run], item = task) {
   return act(() =>
     root.render(
       <TaskDispatchPanel
         task={item}
+        dispatchSummary={summaryFor(item)}
         zone="UTC"
         onNavigate={fixture.navigate}
         rows={[receipt]}
@@ -175,6 +194,56 @@ const button = (text: string) =>
   Array.from(container.querySelectorAll("button")).find((element) => element.textContent?.trim() === text);
 const value = (text: string) =>
   Array.from(container.querySelectorAll("dt")).find((element) => element.textContent === text)?.nextElementSibling;
+
+test("派遣面板消费上层的同修订摘要；健康事件流不轮询，只有忙且断流的原任务才校准", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    fixture.occupied = true;
+    await render();
+    expect(fixture.read).not.toHaveBeenCalledWith("tasks.dispatch.summaries");
+    await act(async () => vi.advanceTimersByTimeAsync(4500));
+    expect(fixture.queries.invalidateQueries).not.toHaveBeenCalled();
+    fixture.stream = "reconnecting";
+    await render();
+    await act(async () => vi.advanceTimersByTimeAsync(1500));
+    expect(fixture.queries.invalidateQueries).toHaveBeenCalledOnce();
+    const [options] = (
+      fixture.queries.invalidateQueries.mock.calls as unknown as [{ predicate(q: { queryKey: unknown[] }): boolean }][]
+    )[0]!;
+    expect(options.predicate({ queryKey: ["fixture", "tasks.runs", { id: task.id }] })).toBe(true);
+    expect(options.predicate({ queryKey: ["fixture", "tasks.runs", { id: "other-task" }] })).toBe(false);
+    expect(options.predicate({ queryKey: ["another-vault", "tasks.runs", { id: task.id }] })).toBe(false);
+    expect(
+      options.predicate({
+        queryKey: [
+          "fixture",
+          "tasks.dispatch.summaries",
+          { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] },
+        ],
+      }),
+    ).toBe(true);
+    expect(
+      options.predicate({
+        queryKey: [
+          "fixture",
+          "tasks.dispatch.summaries",
+          { inputs: [{ taskId: task.id, inputRevision: task.inputRevision + 1, inputHash: task.inputHash }] },
+        ],
+      }),
+    ).toBe(false);
+    fixture.stream = "connected";
+    await render();
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(fixture.queries.invalidateQueries).toHaveBeenCalledTimes(1);
+    fixture.occupied = false;
+    fixture.stream = "reconnecting";
+    await render();
+    await act(async () => vi.advanceTimersByTimeAsync(3000));
+    expect(fixture.queries.invalidateQueries).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 test("派发卡显示等待资格、禁用派发按钮和一份可读原因", async () => {
   fixture.summaryState = "unsubmitted";
@@ -245,6 +314,7 @@ test("重试被调度只能显示排队，不能宣告 Agent 已受理", async (
     root.render(
       <TaskDispatchPanel
         task={task}
+        dispatchSummary={summaryFor(task)}
         zone="Asia/Taipei"
         rows={[{ ...receipt, state: "blocked", canRetry: true }]}
         runs={[]}

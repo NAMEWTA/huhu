@@ -104,6 +104,7 @@ export function createEnginePublicHost(options: Options) {
   const handler = createPublicHostHttpHandler({
     ...(options.assetRoot && { assetRoot: options.assetRoot }),
     hostStatus,
+    assetManifest: () => host.rendererManifest(),
     enginePhase: options.enginePhase,
     mcpHandler: (id) => generation(id)?.mcp,
     webSessions,

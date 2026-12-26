@@ -1,4 +1,5 @@
 import { errors } from "@huhu/contracts";
+import { knowledgeAccessState, KnowledgeWriter } from "@huhu/plugin-notes/engine";
 import {
   createHuhuContext,
   EventBus,
@@ -14,6 +15,7 @@ import {
   SystemDeletion,
   VaultIndex,
   VaultWatcher,
+  type FileChange,
   type SystemTrashPort,
   type Vault,
 } from "@huhu/vault";
@@ -30,13 +32,27 @@ export async function startVaultRuntime(
   defer: (fn: () => void | Promise<void>) => void,
   onStop: (fn: () => void) => void,
 ) {
-  const index = new VaultIndex(vault.root);
+  const index = new VaultIndex(vault.root, vault.files);
   defer(() => index.close());
   onStop(() => index.cancel());
   registerVaultCapabilities(registry, vault, index);
   const events = new EventBus(() => vault.id);
+  const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
+  // 使用知识库已有的墓碑与还原判定。只读取发布快照，不授予查询权限。
+  const publication = new KnowledgeWriter(vault.files, operations);
+  const refreshVisibility = () => {
+    try {
+      const state = knowledgeAccessState(vault.files, publication, true);
+      const withdrawn = state.paths.filter((rule) => rule.state === "withdrawn").map((rule) => rule.path);
+      index.invalidateVisibility(state.available ? new Set(withdrawn) : null);
+    } catch {
+      index.invalidateVisibility(null);
+    }
+  };
   defer(
     events.subscribe((event) => {
+      if (event.type === "knowledge.policyChanged") refreshVisibility();
+      else if (event.type === "plugin.stateChanged") index.invalidateVisibility();
       if (
         event.type === "plugin.stateChanged" ||
         (event.type === "entity.changed" &&
@@ -46,9 +62,12 @@ export async function startVaultRuntime(
         taskMcp.recheck();
     }),
   );
-  const operations = new OperationLog(vault.files, path.join(vault.stateDir, "operations"));
-  const repo = new SemanticRepository(vault.files, operations);
-  repo.onWritten = (paths) => index.refreshPaths(paths);
+  const repo = new SemanticRepository(vault.files, operations, undefined, true);
+  defer(vault.files.receipts.onRemoval((relative) => repo.invalidatePaths([relative])));
+  repo.onWritten = (paths) => {
+    repo.invalidatePaths(paths);
+    index.refreshPaths(paths);
+  };
   const deletion = new SystemDeletion(
     vault.files,
     opts.moveToSystemTrash ??
@@ -78,19 +97,76 @@ export async function startVaultRuntime(
     operations.recover();
     await syncSkills(opts.signal);
   }
+  refreshVisibility();
+  const retryReads = new Map<string, number>();
+  let retryTimer: NodeJS.Timeout | undefined;
+  let stopping = false;
+  const scheduleRead = () => {
+    if (stopping || retryTimer || !retryReads.size) return;
+    const [rel, attempt] = retryReads.entries().next().value!;
+    retryTimer = setTimeout(
+      () => {
+        retryTimer = undefined;
+        retryReads.delete(rel);
+        let complete = false;
+        try {
+          complete = index.retryObservedRead(rel);
+        } catch {
+          // A failed stat/read or private preparation is not a successful repair.
+        }
+        if (!complete && attempt === 0 && !stopping) retryReads.set(rel, 1);
+        scheduleRead();
+      },
+      attempt === 0 ? 250 : 1500,
+    );
+    retryTimer.unref();
+  };
+  onStop(() => {
+    stopping = true;
+    retryReads.clear();
+    if (retryTimer) clearTimeout(retryTimer);
+  });
+  const invalidate = (changes: FileChange[]) =>
+    repo.invalidatePaths(changes.flatMap((change) => (change.from ? [change.from, change.path] : [change.path])));
+  const rememberReadFailure = (relative: string) => {
+    if (!stopping && retryReads.size < 32 && !retryReads.has(relative) && index.hasFailedWatchRead(relative))
+      retryReads.set(relative, 0);
+  };
+  const publish = (changes: FileChange[]) => {
+    for (const c of changes) {
+      rememberReadFailure(c.path);
+      events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+    }
+    scheduleRead();
+  };
+  const publishPrepared = async (changes: FileChange[]) => {
+    // Private staged preparation owns only ordinary creations. Preserve the
+    // legacy synchronous path if this invariant ever changes.
+    if (changes.some((c) => c.change !== "created" || c.from !== undefined)) return publish(changes);
+    await events.publishPreparedFiles(
+      changes.map((c) => c.path),
+      rememberReadFailure,
+    );
+    scheduleRead();
+  };
   const watcher = new VaultWatcher({
     root: vault.root,
+    readOnlyRoot: vault.files.readOnlyRoot,
     receipts: vault.files.receipts,
     onChanges: (changes) => {
+      invalidate(changes);
       index.applyChanges(changes);
-      for (const c of changes)
-        events.publish("vault.fileChanged", { path: c.path, change: c.change, ...(c.from ? { from: c.from } : {}) });
+      publish(changes);
     },
+    prepareChanges: (changes, current) =>
+      index.prepareWatchChanges(changes, current, () => invalidate(changes))?.then(() => publishPrepared(changes)),
     onDirChanges: (paths) => {
+      repo.invalidatePaths(paths);
       for (const p of paths) events.publish("vault.dirChanged", { path: p });
     },
-    onDegraded: () => undefined,
+    onDegraded: () => repo.onWatchDegraded(),
   });
+  onStop(() => watcher.stopPreparing());
   defer(() => watcher.close({ flush: true }));
   await watcher.start((snapshot) => index.build(opts.signal, snapshot), opts.signal);
   opts.signal?.throwIfAborted();

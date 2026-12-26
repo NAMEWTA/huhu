@@ -35,6 +35,15 @@ export function TaskFolderMenu({
   onDelete(folder: Folder): void;
 }) {
   const { folder, anchor, point } = origin;
+  // Every command in this menu opens its own real dialog. Its native initial-focus
+  // rules (including Cancel for a destructive action) choose the successor, not the fading menu.
+  const parentDialog = anchor.closest("dialog[open]");
+  const dialogFocus = () => {
+    const focus = anchor.ownerDocument.activeElement;
+    if (!(focus instanceof HTMLElement)) return null;
+    const dialog = focus.closest("dialog[open]");
+    return dialog && dialog !== parentDialog ? focus : null;
+  };
   const items: MenuAction[] = [
     { id: "create", label: t.folderMenu.create, icon: FolderPlus, run: () => onNew(folder?.id ?? null) },
   ];
@@ -58,7 +67,7 @@ export function TaskFolderMenu({
       resolveReturnFocus={resolveReturnFocus}
       label={`${t.folderMenu.title} · ${folder?.path.join(" / ") ?? t.folderRoot}`}
       data-testid="task-folder-menu"
-      items={items}
+      items={items.map((item) => ({ ...item, resolveNextFocus: dialogFocus }))}
     />
   );
 }

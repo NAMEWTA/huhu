@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +21,7 @@ test.skipIf(!process.getuid)("本机 CLI 在同一写者管理真实监听、签
   const assets = path.join(directory, "web");
   mkdirSync(root);
   mkdirSync(assets);
-  writeFileSync(path.join(assets, "index.html"), "<title>Workbench</title>");
+  writeWebFixture(assets, fixtureEntry("Workbench"));
   const vault = await Vault.open(root, { create: true });
   const host = new PublicHostConfigService(vault, {
     assetRoot: assets,

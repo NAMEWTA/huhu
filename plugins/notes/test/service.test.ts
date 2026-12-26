@@ -239,7 +239,7 @@ describe("移动", () => {
   test("A07/A08/E04：监听器交付前移动含新文件、二进制文件与空目录的混合子树", async () => {
     const { svc, root, ops } = await setup({ "docs/index.md": "档案", "ref.md": "[[docs/late]] [[docs/empty/]]" });
     const id = await svc.ensureId("docs/index.md");
-    await svc.setHiddenPaths(["docs/empty"]);
+    await svc.setDisplayRules("/docs/empty/", svc.displayPreferences().version);
     mkdirSync(path.join(root, "docs/empty/deep"), { recursive: true });
     writeFileSync(path.join(root, "docs/late.md"), "未入索引");
     const bytes = Buffer.from([0x01, 0xfe, 0x00]);
@@ -262,7 +262,7 @@ describe("移动", () => {
     expect(readFileSync(path.join(root, "moved/data.bin"))).toEqual(bytes);
     expect(readdirSync(path.join(root, "moved/empty/deep"))).toEqual([]);
     expect(existsSync(path.join(root, "docs"))).toBe(false);
-    expect(svc.hiddenPaths()).toEqual(["moved/empty"]);
+    expect(svc.displayPreferences().displayIgnore).toBe("/moved/empty/");
     expect(svc.noteId("moved/index.md")).toBe(id);
     expect(ops.list().at(-1)?.steps).toContainEqual(
       expect.objectContaining({ action: "rename", from: "docs", path: "moved", done: true }),
@@ -576,55 +576,66 @@ describe("任务文件与文件夹链接的改写（任务 spec §3.4）", () =>
   });
 });
 
-describe("hiddenPaths（OP-D11：仅文件树隐藏的偏好）", () => {
-  test("读写：规范化、去重、排序；越界路径被拒", async () => {
-    const { svc } = await setup();
-    expect(svc.hiddenPaths()).toEqual([]);
-    expect(await svc.setHiddenPaths(["./b/", "a", "a", "b"])).toEqual(["a", "b"]);
-    expect(svc.hiddenPaths()).toEqual(["a", "b"]);
-    await expect(svc.setHiddenPaths(["../x"])).rejects.toThrow(/路径越界/);
-    expect(svc.hiddenPaths()).toEqual(["a", "b"]);
+describe("B07（仅文件树显示）有序原文、真实版本和内部操作", () => {
+  test("空库、显式保存、重新打开及读取失败不会写回空白", async () => {
+    const { svc, root } = await setup();
+    const original = svc.displayPreferences();
+    expect(original).toEqual({ kind: "displayRules", displayIgnore: "", version: "missing" });
+    const raw = "# 保留顺序\r\n*.tmp\r\n/one/ \r\n!x.tmp\r\n";
+    const saved = await svc.setDisplayRules(raw, original.version);
+    expect(saved.displayIgnore).toBe(raw.replaceAll("\r\n", "\n"));
+    const file = ".huhu/notes/ui-preferences.json";
+    expect(JSON.parse(rd(root, file))).toEqual({ displayIgnore: saved.displayIgnore });
+    expect(svc.displayPreferences()).toEqual(saved);
+    writeFileSync(path.join(root, file), "{");
+    expect(() => svc.displayPreferences()).toThrow();
+    await expect(svc.setDisplayRules("", saved.version)).rejects.toThrow();
+    expect(rd(root, file)).toBe("{");
   });
-
-  test("OP-D11：从现行偏好读取文件树规则，内部改名只更新对应路径", async () => {
-    const { svc, root, rebuild } = await setup({
-      "d/a.md": "x",
-      "solo.md": "s",
-      ".huhu/notes/ui-preferences.json": '{"hiddenPaths":["d","solo.md"]}',
-    });
-    expect(svc.hiddenPaths()).toEqual(["d", "solo.md"]);
+  test("旧数组不读取、不迁移，显式重新配置才用新专有字段替换", async () => {
+    const file = ".huhu/notes/ui-preferences.json",
+      old = '{"hiddenPaths":["d","solo.md"]}';
+    const { svc, root, rebuild } = await setup({ "d/a.md": "x", "solo.md": "s", [file]: old });
+    const first = svc.displayPreferences();
+    expect(first).toEqual({ kind: "displayRules", displayIgnore: "", version: versionOf(Buffer.from(old)) });
+    expect(rd(root, file)).toBe(old);
     await svc.rename("solo.md", "renamed");
-    expect(JSON.parse(rd(root, ".huhu/notes/ui-preferences.json"))).toEqual({ hiddenPaths: ["d", "renamed.md"] });
+    expect(rd(root, file)).toBe(old);
+    const saved = await svc.setDisplayRules("/d/\n/renamed.md", first.version);
+    expect(JSON.parse(rd(root, file))).toEqual({ displayIgnore: "/d/\n/renamed.md" });
     renameSync(path.join(root, "d"), path.join(root, "external"));
     await rebuild();
-    expect(svc.hiddenPaths()).toEqual(["d", "renamed.md"]);
+    expect(svc.displayPreferences()).toEqual(saved);
     expect(svc.list("all").map((n) => n.path)).toContain("external/a.md");
   });
-
-  test("内部改名 / 移动：规则与子树规则一起重定位；无关规则不动", async () => {
+  test("内部改名、单文件、子树与空目录移动只重定位有序字面规则；通配不改", async () => {
     const { svc, rebuild } = await setup({ "d/a.md": "x", "d/sub/b.md": "y", "keep/c.md": "z", "solo.md": "s" });
-    await svc.setHiddenPaths(["d", "d/sub/b.md", "keep", "solo.md"]);
+    await svc.setDisplayRules(
+      "# keep\n/d/\n/d/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n",
+      svc.displayPreferences().version,
+    );
     await svc.moveEntry("d", "e");
-    expect(svc.hiddenPaths()).toEqual(["e", "e/sub/b.md", "keep", "solo.md"]);
+    expect(svc.displayPreferences().displayIgnore).toBe("# keep\n/e/\n/e/sub/b.md\n/keep/\n/solo.md\n/d/*.tmp\n");
     await rebuild();
     await svc.rename("solo.md", "alone");
-    expect(svc.hiddenPaths()).toEqual(["alone.md", "e", "e/sub/b.md", "keep"]);
     await rebuild();
     await svc.move("alone.md", "keep");
-    expect(svc.hiddenPaths()).toEqual(["e", "e/sub/b.md", "keep", "keep/alone.md"]);
-  });
-
-  test("空文件夹改名也重定位", async () => {
-    const { svc } = await setup();
+    expect(svc.displayPreferences().displayIgnore).toBe("# keep\n/e/\n/e/sub/b.md\n/keep/\n/keep/alone.md\n/d/*.tmp\n");
     await svc.createFolder("empty");
-    await svc.setHiddenPaths(["empty"]);
+    const cur = svc.displayPreferences();
+    await svc.setDisplayRules(cur.displayIgnore + "/empty/", cur.version);
     await svc.moveEntry("empty", "renamed");
-    expect(svc.hiddenPaths()).toEqual(["renamed"]);
+    expect(svc.displayPreferences().displayIgnore.endsWith("/renamed/")).toBe(true);
   });
-
-  test("隐藏规则不影响笔记列表 / 搜索语义（只是偏好数据）", async () => {
-    const { svc } = await setup({ "a.md": "# A" });
-    await svc.setHiddenPaths(["a.md"]);
+  test("两份实际读取的第一份成功，旧版和坏文本不改已存原件；正常笔记可被搜索", async () => {
+    const { svc, root } = await setup({ "a.md": "# A\n稳定内容" });
+    const a = svc.displayPreferences(),
+      b = svc.displayPreferences();
+    const saved = await svc.setDisplayRules("/a.md", a.version);
+    await expect(svc.setDisplayRules("*.log", b.version)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+    await expect(svc.setDisplayRules("a\n../x", saved.version)).rejects.toThrow(/第 2 行/);
+    expect(svc.displayPreferences()).toEqual(saved);
+    expect(rd(root, "a.md")).toBe("# A\n稳定内容");
     expect(svc.list("all").map((n) => n.path)).toContain("a.md");
   });
 });

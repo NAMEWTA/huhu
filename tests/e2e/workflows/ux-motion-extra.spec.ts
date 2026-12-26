@@ -203,6 +203,9 @@ test("UX12 Electron · 知识库图片头图滚动收起和恢复", async () => 
       if (!restored) await row.click();
       await expect(detail).toBeVisible();
       const cover = detail.locator(".hu-collapsible-header-cover");
+      await expect(detail).toHaveCSS("overflow-y", "auto");
+      await expect(cover).toHaveCSS("position", "sticky");
+      await expect(page.locator("html")).toHaveCSS("view-transition-name", "none");
       const img = detail.getByTestId("file-image");
       await expect.poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
       await expect(cover).toHaveCSS("opacity", "1");

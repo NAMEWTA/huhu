@@ -1,4 +1,5 @@
-import { SourcePlanFields, type ModuleProps } from "@huhu/workbench";
+import { type ModuleProps } from "@huhu/workbench";
+import { SourcePlanFields } from "@huhu/workbench/automation-plan-fields";
 export { createPlanIntentId as planIntentId } from "@huhu/workbench";
 
 export function PlanScheduleControls({

@@ -45,13 +45,13 @@ import {
 } from '../../components/ui/popover.tsx';
 import { ViewInSourceBubbleButton } from '../bubble-menu/ViewInSourceBubbleButton.tsx';
 import { blockLabel } from '../registry/block-labels.ts';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
-import { CodePreviewEditModal } from '../components/CodePreviewEditModal';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
+import { DeferredCodePreviewEditModal } from '../components/DeferredCodePreviewEditModal';
 import { DescriptorPlaceholder } from '../components/DescriptorPlaceholder.tsx';
 import { isLiveBoardSrc } from '../components/ExcalidrawEmbed.tsx';
 import { JsxComponentHostProvider } from '../components/jsx-host-context.tsx';
 import { MermaidLightbox } from '../components/Mermaid';
-import { PropPanel } from '../components/PropPanel.tsx';
+import { useNodePropertyPanel } from '../components/NodePropertyPanel';
 import { getWrapperBridgeId } from '../extensions/selection-state-plugin.ts';
 import { useBlockSelection } from '../hooks/use-block-selection.ts';
 import { markUserTyping } from '../observers.ts';
@@ -185,7 +185,8 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
   const { t } = useLingui();
   const descriptor = getDescriptor(node.attrs.componentName as string);
   const [renderError, setRenderError] = useState<Error | null>(null);
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const { open: popoverOpen, radixOpen, triggerCapture, setOpen: setPopoverOpen, Panel: PropPanel } =
+    useNodePropertyPanel(editor, node, getPos, descriptor.name);
   const panelInteractedOutside = useRef(false);
   const wasSelected = useRef(false);
 
@@ -254,6 +255,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
           descriptor.name === 'MathFence'
         ? { propName: 'formula', language: 'latex' }
         : null;
+  const editTrigger = useRef<HTMLElement | null>(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [diagramLightboxOpen, setDiagramLightboxOpen] = useState(false);
   const [boardLightboxOpen, setBoardLightboxOpen] = useState(false);
@@ -277,6 +279,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
       if (hasEditableProps) {
         setPopoverOpen(true);
       } else {
+        editTrigger.current = null;
         setEditModalOpen(true);
       }
     }
@@ -635,7 +638,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
   };
 
   return (
-    <Popover open={popoverOpen} onOpenChange={handleOpenChange}>
+    <Popover open={popoverOpen} onOpenChange={(open) => handleOpenChange(radixOpen(open))}>
       <NodeViewWrapper
         className={JSX_WRAPPER_CLASS}
         {...jsxWrapperDataAttributes(descriptor, currentProps)}
@@ -785,7 +788,10 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
               className="jsx-chrome-btn"
               aria-label={t`Edit ${componentLabel} source`}
               data-testid="jsx-component-edit-btn"
-              onClick={() => setEditModalOpen(true)}
+              onClick={(event) => {
+                editTrigger.current = event.currentTarget;
+                setEditModalOpen(true);
+              }}
             >
               <Pencil size={12} aria-hidden="true" />
             </button>
@@ -904,6 +910,7 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
               <button
                 type="button"
                 className="jsx-chrome-btn"
+                {...triggerCapture}
                 data-jsx-gear=""
                 aria-label={t`${settingsDescriptorLabel} properties`}
               >
@@ -926,7 +933,10 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
           <DescriptorPlaceholder
             label={sourcePlaceholder.label}
             Icon={sourcePlaceholder.Icon}
-            onClick={() => setEditModalOpen(true)}
+            onClick={(openingElement) => {
+              editTrigger.current = openingElement;
+              setEditModalOpen(true);
+            }}
             selected={isInnermostSelected}
           />
         ) : (
@@ -1010,7 +1020,12 @@ export function JsxComponentView({ node, editor, extension, getPos, selected }: 
         />
       ) : null}
       {editableSource && typeof pos === 'number' ? (
-        <CodePreviewEditModal
+        <DeferredCodePreviewEditModal
+          owner={editor}
+          identity={descriptor.name}
+          ownerDocument={() => editor.view.dom.ownerDocument}
+          openingTrigger={() => editTrigger.current}
+          labels={{ error: t`Error`, retry: t`Retry`, cancel: t`Cancel` }}
           open={editModalOpen}
           onOpenChange={setEditModalOpen}
           initialValue={

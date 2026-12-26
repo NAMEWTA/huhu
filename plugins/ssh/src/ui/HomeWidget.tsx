@@ -1,3 +1,4 @@
+import "./home-widget.css";
 import { ContentButton } from "@huhu/ui/controls";
 import { Button, Select } from "@huhu/ui";
 import { ArrowRight, Server } from "lucide-react";

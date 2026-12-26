@@ -34,3 +34,16 @@ pnpm exec playwright test --config temp/lead-four/playwright.config.ts --workers
 [独立桌面启动器](run-isolated-desktop.ps1) 接收 `-FilePath`、`-Arguments`、`-WorkingDirectory` 等参数。使用绝对可执行文件路径，在独立桌面运行整个测试进程树，超时后复查残留。云端不能提供该环境时转交具备条件的 Windows 验证机，不占用用户桌面。
 
 [E1/E3 的 D7 诊断驱动](e13-assets-d7/run.mjs) 在 desktop 模式会校验 Windows 独立桌面。Web 模式的 D7 原始记录也在该环境取得。复制 `e13-assets-d7` 到被测检出的 `temp/`，确保桌面构建信息与 Web 产物匹配。由启动器运行 Node，传入 `temp/e13-assets-d7/run.mjs --root "<检出绝对路径>" --mode diagnostic --suite assets --host web --case notes --runs 1 --power unknown --load unknown --hz unknown --tier L1`，按实修改环境参数。这是复现 Web Notes Worker 计量失败的版本，仍需补取证据。
+
+
+### A01 补采（旧侧和候选同条件，未执行）
+
+旧侧产品为 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1`（所留旧报告的 `f5f3dffdc` 与它产品等同）。分别使用干净检出、匹配的真实构建、同一版本的探针。D8 Web Notes 专用 Worker 的网络响应候选，仅在隔离测试库、原同源回环 GET、唯一原页面请求、活的 dedicated worker、已完成且在原时间窗内的记录全部匹配后，于封窗后读取页面会话保留的同一 requestId 响应或缓冲。不暂停、不重发、不记录响应体、路径、URL 或授权信息；仅保留长度、摘要和匹配/失败原因。部分、错体与源码附注不计入已实收，单长度吻合也不能使本轮通过。若仍取不到体，保留原失败，不能推定已经通过。D8 与旧 D7 指纹不同，两侧需要同一版 D8。
+
+长文仅对同一原 10,000 笔记/2,000 任务/50,000 B 目标测试，继续使用 `--phase editor`；离线统计还要核对 `events.ndjson`，保留原 89 秒窗、20 次输入、一笔原保存、对应 Dispatcher 及原应答、真实 UI/磁盘/API 回读。无完整回执时 p95 留空，不换键重发、改窗口、减规模或把迟到回读改判为成功。旧样本及其统计不覆盖。
+
+### 临时资源预算的使用范围
+
+E2 默认资源门槛仍为启动/运行 RAM 20/6 GiB；相关卷 41/40 GiB（含 1 GiB 写入预留）；磁盘/ inode 使用率不超过 85%/90%。如本次实际授权明确允许使用更低资源，可在隔离验证环境显式附加 `--resource-budget 6,2,6,3`（顺序：启动 RAM、运行 RAM、启动卷余量、运行卷余量，单位 GiB；具体值按本次授权，不是长期规则）。原默认不变。报告保存 resourceBudget、真实 MemAvailable、可见 cgroup v2 各级 finite 限制余量、实际缓存/临时/检出卷；cgroup 不可见不代表无上限，须由 Lead 补主机记录。外部仍监视进程树、磁盘及 OOM，红线异常只停本批，保留首败；不同资源预算或驱动指纹不得拼成性能比较。未获得用户放行时不得采用该选项。通过低资源运行并非自动取得原正式宿主性能结论。
+
+资源采样前由 Lead 为本批预先创建独占的真实磁盘缓存/临时目录，并显式设置 XDG_CACHE_HOME、PNPM_HOME、PLAYWRIGHT_BROWSERS_PATH、ELECTRON_CACHE、ELECTRON_BUILDER_CACHE、COREPACK_HOME、npm_config_cache、TMPDIR/TMP/TEMP。记录 pnpm 实际 store、Node/Corepack、浏览器/打包缓存及检出和驱动实际所在卷；未创建或未设置的环境变量不等于已监测默认路径，若实际路径无法确认，不能据此判资源门槛通过。旧侧与候选使用同一监控来源和预算，路径可不同但存储介质及工作口径须可比。

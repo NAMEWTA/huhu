@@ -162,6 +162,15 @@ export const RecentTaskRunSchema = z.object({
 export type TaskDispatchView = z.infer<typeof TaskDispatchViewSchema>;
 export type TaskRunSummary = z.infer<typeof TaskRunSummarySchema>;
 export type RecentTaskRun = z.infer<typeof RecentTaskRunSchema>;
+export type TaskFinalAnswerAdmission = (input: {
+  execution: ExecutionBinding;
+  requestId: string;
+  requestVersion: number;
+  nativeRequestId: string;
+  replyId: string;
+  answer: string;
+}) => boolean;
+
 export type TaskFinalDispatchAdmission = (
   key: Pick<ExecutionBinding, "taskId" | "dispatchId" | "runId" | "attempt">,
 ) => string | undefined;

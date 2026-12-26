@@ -1,10 +1,34 @@
 import { APPEARANCE_CHANGED, appearanceController, Button, EmptyState, useWorkbenchFeedback } from "@huhu/ui";
-import { checkExitParticipants, runFlushers, LaunchPage, WindowTitleBar, type VaultHostState } from "@huhu/workbench";
-import { WorkbenchApp, type EngineState } from "@huhu/workbench-app";
+import { deferredUi } from "@huhu/ui/deferred";
+import { AccessSkinRetry, startAfterAccessSkin } from "@huhu/workbench-app/access-skin";
+import {
+  checkExitParticipants,
+  runFlushers,
+  LaunchPage,
+  WindowTitleBar,
+  type ExitApproval,
+  type VaultHostState,
+} from "@huhu/workbench";
+import type { EngineState } from "@huhu/workbench-app";
 import type { DesktopWorkbenchEndpoint } from "@huhu/contracts";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { exitSaveMessage, isExitSaveReceipt, type PrepareExit, type ReleaseExit } from "../exit-ipc.js";
+
+const DesktopWorkbenchApp = deferredUi(
+  "工作台",
+  async () => {
+    const [view] = await Promise.all([
+      import("@huhu/workbench-app/desktop-surface"),
+      import("@huhu/workbench-app/workspace-skin").then((m) => m.installWorkspaceSkin()),
+    ]);
+    return view.DesktopWorkbenchApp;
+  },
+  <div className="shell-workbench-loading" role="status">
+    <span className="hu-skeleton" />
+    正在加载工作台…
+  </div>,
+).component;
 
 // 首帧：用 localStorage 里缓存的最近一次外观（没有就是默认主题 + 跟随系统），打开 Vault 后再以 Vault 的设置为准
 appearanceController().refresh();
@@ -67,7 +91,7 @@ function DesktopApp({ vaultPath, onVaultChange }: { vaultPath: string; onVaultCh
   }, [vaultPath]);
 
   return (
-    <WorkbenchApp
+    <DesktopWorkbenchApp
       endpoint={endpoint}
       state={state}
       onVaultChange={onVaultChange}
@@ -92,20 +116,26 @@ function connectWindowExit(): () => void {
     active = attempt;
     const { signal } = controller;
     report("checking");
-    const leave = await checkExitParticipants({
-      signal,
-      reason: "window",
-      async waitForUser(decision) {
-        signal.throwIfAborted();
-        report("waiting");
-        try {
-          return await decision;
-        } finally {
-          if (!signal.aborted) report("checking");
-        }
+    let approval: ExitApproval | undefined;
+    const leave = await checkExitParticipants(
+      {
+        signal,
+        reason: "window",
+        async waitForUser(decision) {
+          signal.throwIfAborted();
+          report("waiting");
+          try {
+            return await decision;
+          } finally {
+            if (!signal.aborted) report("checking");
+          }
+        },
       },
-    });
-    if (!leave || signal.aborted) return "stay";
+      (accepted) => {
+        approval = accepted;
+      },
+    );
+    if (!leave || !approval?.current()) return "stay";
     const previousFocus = document.activeElement;
     const body = document.body;
     const wasInert = body.inert;
@@ -117,7 +147,10 @@ function connectWindowExit(): () => void {
     };
     report("flushing");
     const summary = await runFlushers();
-    return signal.aborted ? "stay" : summary;
+    // The renderer is inert before flushing, but a queued input or session
+    // boundary can still invalidate an earlier participant. Do not replay it or
+    // return a stale positive permission through the existing window-exit IPC.
+    return approval.current() ? summary : "stay";
   };
   const unsubscribe = window.huhuHost.onExit(prepare, release);
   return () => {
@@ -185,4 +218,8 @@ function DesktopRoot() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<DesktopRoot />);
+const root = createRoot(document.getElementById("root")!);
+startAfterAccessSkin(
+  () => root.render(<DesktopRoot />),
+  (retry) => root.render(<AccessSkinRetry retry={retry} />),
+);

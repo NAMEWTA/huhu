@@ -18,6 +18,8 @@ export interface DeletionOptions {
   confirmation?: PermanentDeletionConfirmation | undefined;
   owner: string;
   beforeCommit?: () => void;
+  /** Runtime cancellation identity; never persisted in a deletion receipt. */
+  signal?: AbortSignal;
 }
 
 interface PendingConfirmation {

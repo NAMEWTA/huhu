@@ -1,5 +1,6 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { CapabilityResultSchema, PluginManifestSchema, type Caller, type CapabilityResult } from "@huhu/contracts";
@@ -56,7 +57,7 @@ async function browserSessions() {
   const vaultPath = path.join(root, "vault");
   mkdirSync(assetRoot);
   mkdirSync(vaultPath);
-  writeFileSync(path.join(assetRoot, "index.html"), "<!doctype html><title>Fixture</title>");
+  writeWebFixture(assetRoot, fixtureEntry("Fixture"));
   const vault = await Vault.open(vaultPath, { create: true });
   const vaultInstance = JSON.stringify([vault.id, endpointRootBinding(vault.root)]);
   const tokens = new TokenTable();

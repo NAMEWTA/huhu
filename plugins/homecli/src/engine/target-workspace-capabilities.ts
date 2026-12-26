@@ -339,7 +339,7 @@ export function registerTargetWorkspaces(
   api.defineCapability(bindCapability(d.file, ({ signal }, input) => workspaces.file(input, input.path, signal)));
   api.defineCapability(bindCapability(d.summary, ({ signal }, input) => workspaces.gitSummary(input, signal)));
   api.defineCapability(
-    bindCapability(d.history, ({ signal }, input) => workspaces.gitHistory(input, input.request, signal)),
+    bindCapability(d.history, (context, input) => workspaces.gitHistory(input, input.request, context)),
   );
   api.defineCapability(bindCapability(d.changes, ({ signal }, input) => workspaces.changes(input, signal)));
   api.defineCapability(

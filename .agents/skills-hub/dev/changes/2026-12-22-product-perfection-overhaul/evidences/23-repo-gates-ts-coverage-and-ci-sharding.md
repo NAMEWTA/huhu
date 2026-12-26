@@ -1,0 +1,39 @@
+# A23 · 23 全仓 TypeScript 覆盖收口、行数 Ratchet 门禁、合规校验整合与 CI 4 分片提速 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/23-repo-gates-ts-coverage-and-ci-sharding.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：根/各项目TS覆盖,全仓只降ratchet,ASAR/extraResources和CI4分片、三台+server。
+- 当前具体收口：f542 #483 与 #484 的实际 lint、typecheck、format、Desktop build、Web build 均 exit1，原#483 17个真实宿主 case 全未运行；52项 Node manifest scoped pass 非三平台合格或本票签收。全仓证据结构还存在61个实际路径违例和24个同名报告缺口；三平台/服务端/行数ratchet/正反门禁/四分片/asar发版接入均待原验收。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a23-joint-quality-diagnostics-20261225 → [7284db6c08ec0749913eb593866a6e375a9c66a2](https://github.com/NAMEWTA/huhu/commit/7284db6c08ec0749913eb593866a6e375a9c66a2)；tree 66db121fbb008b965f370760640ccd7fd95ae4d8；Git原始父链顺序 f542d45abaeb841534f616477c29c57863d7afee；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [7284db6c08ec](https://github.com/NAMEWTA/huhu/commit/7284db6c08ec0749913eb593866a6e375a9c66a2) 的普通测试登记：apps/engine/test/watch-index-health.test.ts, packages/vault/test/search-source-key.test.ts, packages/vault/test/wiki-links-fast-path.test.ts, packages/workbench/test/dashboard-draft.test.tsx, tests/e2e/workflows/a15-mono-glyphs.spec.ts, tests/e2e/workflows/a15-theme-controls.spec.ts, tests/e2e/workflows/t3-ui-02-appearance.spec.ts；登记不代表执行。
+  - 叶/直接前置提交 [f542d45abaeb](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee) 的普通测试登记：plugins/versioning/test/workbench-motion.test.tsx；登记不代表执行。
+- 实际本机 remote-tracking fix/a23-packaged-acceptance-manifest-20261225 → [e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d](https://github.com/NAMEWTA/huhu/commit/e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d)；tree 7281d8ff182c5685cb4b1834a4f2b863219814f1；Git原始父链顺序 0ddb591138c1c71282d83b8460e09a39d6634c1c；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [0ddb591138c1](https://github.com/NAMEWTA/huhu/commit/0ddb591138c1c71282d83b8460e09a39d6634c1c) 的普通测试登记：scripts/check-candidate-report.test.mjs；登记不代表执行。
+- 实际本机 remote-tracking fix/a23-verify-dashboard-inventory-20261225 → [7b6d161960d47f625d3a4807e2029cdbebc6727b](https://github.com/NAMEWTA/huhu/commit/7b6d161960d47f625d3a4807e2029cdbebc6727b)；tree 01c0b5a4e8c15ae616e28921037d6e9c9b6eafff；Git原始父链顺序 d1d50a0cfd398f3d6edada689642ab3e1f237297；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [d1d50a0cfd39](https://github.com/NAMEWTA/huhu/commit/d1d50a0cfd398f3d6edada689642ab3e1f237297) 的普通测试登记：scripts/check-candidate-report-dashboard.test.mjs；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - lint：failed；exit=1（仅此阶段）。
+  - typecheck：failed；exit=1（仅此阶段）。
+  - format：failed；exit=1（仅此阶段）。
+  - node-report-manifest：passed；tests=26，pass=26，fail=0，cancelled=0，skipped=0，todo=0；scripts/check-candidate-report.test.mjs（源码 SHA256 1486b0c98006c41e88d602677dc92dadf94da9da68fa5d38c6a6275b7637fdb7）。
+  - node-dashboard-manifest：passed；tests=26，pass=26，fail=0，cancelled=0，skipped=0，todo=0；scripts/check-candidate-report-dashboard.test.mjs（源码 SHA256 975f5bfe18c8bdd77a0579d2f993ce0c5b4c166f89ea58caccc433571505fe18）。
+  - product-build：failed；exit=1（仅此阶段）。
+  - web-build：failed；exit=1（仅此阶段）。
+
+## A23 实际结构门与误报核查
+- 冻结 Git tree 逐路径应用原 scripts/check-development-evidence.mjs 谓词，实际61个违例（编排Change单数 evidence/ 58、其它raw 3），合计2,138,675 B。每件 immutable f542 commit/path/blob/size/sha256已逐字节登记，24/24索引官方CI原件摘要匹配；27处内部链接已有历史地址替换候选。独立2026-12-25 Change的30个 tracked 路径0命中，禁止动。清理须先保全历史可达。
+- 两原Change在独立目录用实际任务/报告字节调用仓库原 check-evidence --all：A24票已有15历史报告/缺9，B15票已有0/缺15，两者 exit1。此轮24同名候选仅结构填实，不将文件存在算整票。
+- #483 实际51阶段、145 intended Vitest/52 Node/17真实宿主case，五质量失败、三scope红、16浏览器阶段对应17case未跑；39票/51阶段官方源、计数、真票标签净化索引无误报不一致，8个 synthetic 造假控制均拒绝。0/39本批终签。
+- [同源 #484](https://github.com/NAMEWTA/huhu/actions/runs/51721646134) 五质量再次 exit1；TypeScript实际 TS2339 packages/contracts/src/git-history/read.ts:298:15；两build只定位到生命周期包装，未获得第一产品错误。原件 SHA256 638866035cac7fa6332aa06bb0bb2ff0dbfeca26eb8f13beb1e838a8bdb295c3。下一5ebc独立全量与增强净化诊断待真实官方回执。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：pnpm typecheck、lint、format:check、knip、build、check:ok-css；scripts/check-plugin-manifests.mjs、check-asar-contents.mjs；适用精确安装包。
+- 原后续缺口（历史记录，不替代已知新事实）：大文件拆解后收紧；最终未授权提前发行；普通 CI 及真实三平台产品+Linux server。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

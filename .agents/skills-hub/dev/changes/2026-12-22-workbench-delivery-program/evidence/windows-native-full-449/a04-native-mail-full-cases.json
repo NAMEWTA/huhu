@@ -1,0 +1,326 @@
+{
+  "result": {
+    "passed": 23,
+    "failed": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 24
+  },
+  "cases": [
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 354,
+      "name": "Web 邮件往来按接受者分组，逐地址显示结果并回到原投递记录",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4627
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 389,
+      "name": "富文本发信已受理但响应丢失时保留草稿，按原版本回查且只投递一次",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4827
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 478,
+      "name": "IMAP 大信仅缓存摘要，断网保留占位并可重试下载完整正文",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4497
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 545,
+      "name": "工作台手动同步触发 Graph 降权后继续读取并停用该邮箱的发信入口",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5519
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 605,
+      "name": "工作台切换账号时取消正在等待 Graph 的手动同步",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 2772
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 605,
+      "name": "工作台关闭邮件标签时取消正在等待 Graph 的手动同步",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 2734
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 629,
+      "name": "写信拦截无效地址，取消后保留编辑且仅确认一次才投递至本机 Graph",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5934
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 678,
+      "name": "Graph 发件箱在只接收期间停用重试，恢复发信后可重试原收件人",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6489
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 771,
+      "name": "工作台重开后续跑同地址 Mail 原批次并保留未完成邮箱的已读标记",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5674
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 861,
+      "name": "桌面邮箱授权经主进程浏览器入口，取消后释放原回调",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 2479,
+          "failureLines": [
+            886
+          ]
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 909,
+      "name": "桌面邮箱授权的浏览器回执迟到仍保留原监听，明确拒绝则停止",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 8734
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 955,
+      "name": "邮件无账户时显示单一空态，认证失败保留输入，首个 IMAP 邮箱可同步并从搜索定位原件",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6551
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1049,
+      "name": "添加邮箱三步流程：必填留在第一步，改动连接信息使旧验证失效，关闭不留账号，保存只新增一个邮箱",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5630
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1125,
+      "name": "邮箱账号行独立刷新与管理两个账号，分栏可拖动且窄屏返回保留焦点",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 10204
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1320,
+      "name": "缓存越界时仍显示两个邮箱、健康邮箱可阅读、异常邮箱可修复认证",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4200
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1370,
+      "name": "邮件两处分栏随 Vault 重开恢复，窄窗收缩不覆盖保存值",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 9364
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1451,
+      "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5889
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1548,
+      "name": "邮件分栏写入失败保留原值供重试，关闭资料库等重试和下一笔保存",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4379
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1618,
+      "name": "新邮件通知从桌面铃铛定位到原账号的邮件并交接焦点",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 3687
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1673,
+      "name": "工作台命令从首页打开邮件缓存搜索并交接焦点",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 2645
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1691,
+      "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4302
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1740,
+      "name": "桌面邮件用原生选择结果导入受管附件，重开草稿后可移除",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4631
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1805,
+      "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 10780
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 2018,
+      "name": "邮件阅读按单封放行图片，原文和切换邮件保持默认屏蔽",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 3685
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 24,
+    "originalCount": 24,
+    "actualCaseCount": 24,
+    "notSelectedByDesign": 0,
+    "witnesses": [
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+        "line": 1451
+      },
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+        "line": 1691
+      },
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+        "line": 1805
+      }
+    ],
+    "verified": true
+  }
+}

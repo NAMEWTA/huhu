@@ -29,16 +29,29 @@ function emptyPreferences(state: "missing" | "unrecognized", version: Snapshot["
 
 /** 当前 Vault 的显式插件启停选择。 */
 export class PluginPreferences {
+  private cached?: { stamp: string; digest: string; snapshot: Snapshot };
   private pending: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly files: VaultFiles) {}
 
   status(): PluginPreferencesStatus {
-    return this.read().status;
+    return { ...this.read(true).status };
+  }
+
+  private display?: Snapshot;
+
+  /** plugins.list 同步列出所有插件时只读一次文件。快照不跨异步边界。 */
+  forDisplay<T>(list: () => T): T {
+    this.display = this.read(true);
+    try {
+      return list();
+    } finally {
+      delete this.display;
+    }
   }
 
   selection(id: string): PluginSelection {
-    const { overrides } = this.read();
+    const { overrides } = this.display ?? this.read();
     const override = Object.hasOwn(overrides, id) ? overrides[id] : undefined;
     return override ? { source: "user", enabled: override.enabled } : { source: "default" };
   }
@@ -66,6 +79,7 @@ export class PluginPreferences {
       });
       if (!document.success) throw errors.invalidInput("插件偏好格式无效", document.error.issues);
 
+      delete this.cached;
       await this.write(Buffer.from(JSON.stringify(document.data, null, 2) + "\n"), version);
       return { revision };
     });
@@ -74,26 +88,39 @@ export class PluginPreferences {
   }
 
   private entry() {
-    return lstatSync(this.files.abs(PLUGIN_PREFERENCES_FILE), { throwIfNoEntry: false });
+    return lstatSync(this.files.abs(PLUGIN_PREFERENCES_FILE), { bigint: true, throwIfNoEntry: false });
   }
 
-  private read(): Snapshot {
-    let saved: { bytes: Buffer; version: string } | null;
+  private read(displayOnly = false): Snapshot {
+    let stamp: string;
+    let saved: { bytes: Buffer; version: string; sha256: string } | null;
     try {
       const entry = this.entry();
       if (!entry) return emptyPreferences("missing", null);
       if (!entry.isFile()) return emptyPreferences("unrecognized", undefined);
-      saved = this.files.read(PLUGIN_PREFERENCES_FILE);
+      stamp = [entry.dev, entry.ino, entry.size, entry.mtimeNs, entry.ctimeNs].join("/");
+      if (displayOnly && this.cached?.stamp === stamp) return this.cached.snapshot;
+      saved = this.files.read(PLUGIN_PREFERENCES_FILE, "sha256");
     } catch {
       return emptyPreferences("unrecognized", undefined);
     }
     if (!saved) return emptyPreferences("unrecognized", undefined);
 
+    // selection 也参与启停选择，不能凭 stat 沿用。VaultFiles 已对刚读取的字节计算内容版本。
+    if (this.cached?.digest === saved.sha256) {
+      this.cached.stamp = stamp;
+      return this.cached.snapshot;
+    }
     try {
       const { revision, overrides } = PluginPreferencesFileSchema.parse(
         JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(saved.bytes)),
       );
-      return { status: { state: "ready", revision }, overrides, version: saved.version };
+      this.cached = {
+        stamp,
+        digest: saved.sha256,
+        snapshot: { status: { state: "ready", revision }, overrides, version: saved.version },
+      };
+      return this.cached.snapshot;
     } catch {
       return emptyPreferences("unrecognized", saved.version);
     }

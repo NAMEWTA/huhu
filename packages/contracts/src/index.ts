@@ -1,6 +1,7 @@
 export * from "./capability.js";
 export * from "./errors.js";
 export * from "./events.js";
+export * from "./package-progress.js";
 export * from "./execution-receipt.js";
 export * from "./task-dispatch.js";
 export * from "./task-automation.js";
@@ -18,6 +19,7 @@ export * from "./tags.js";
 export * from "./home.js";
 export * from "./archives.js";
 export * from "./notes.js";
+export * from "./note-reference-create.js";
 export * from "./resources.js";
 export * from "./automation-plan.js";
 export * from "./ledger.js";

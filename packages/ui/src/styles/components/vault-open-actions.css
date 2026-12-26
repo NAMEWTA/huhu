@@ -1,0 +1,18 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .vault-opened {
+    display: block;
+    font-size: var(--fs-meta);
+    color: var(--faint);
+    margin-top: 5px;
+  }
+  .vault-back {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: var(--fs-list);
+    color: var(--muted);
+    padding: 0 0 20px;
+  }
+}

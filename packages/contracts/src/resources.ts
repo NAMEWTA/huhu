@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * S1 冻结契约（knowledge-ok-parity）：资源目录 `vault.list` / `vault.readRange`、`hiddenPaths` 偏好、
+ * S1 冻结契约（knowledge-ok-parity）：资源目录 `vault.list` / `vault.readRange`、B07 版本化文件显示规则（`displayIgnore` 与外部具体字面项）、
  * `DocTab`、`EditorPort`、`DocumentSession` 相关类型。改动必须回到 change 计划修订（见 evidence/contracts-freeze.md）。
  */
 
@@ -21,6 +21,8 @@ export const VaultListInput = z.object({
   limit: z.number().int().min(1).max(VAULT_LIST_MAX_LIMIT).default(VAULT_LIST_DEFAULT_LIMIT),
   /** 是否包含受保护目录（`.huhu` `.git` `.agents` `node_modules`）；默认不含。 */
   includeProtected: z.boolean().default(false),
+  /** The authenticated first-party Files tree, not a general protected override. */
+  purpose: z.literal("workbench-files").optional(),
 });
 export type VaultListInput = z.infer<typeof VaultListInput>;
 
@@ -31,6 +33,8 @@ export const VaultListEntry = z.object({
   size: z.number().optional(),
   mtimeMs: z.number().optional(),
   protected: z.enum(PROTECTED_KINDS).optional(),
+  /** Narrow root .agents projection; protection is retained. */
+  agentsAccess: z.enum(["directory", "text", "metadata"]).optional(),
   /** 链接条目：目标是否仍在 Vault 内。越界 / 失效 / 循环时 kind 保持 'symlink'、inside=false，且不跟随。 */
   linkTarget: z.object({ inside: z.boolean(), cycle: z.literal(true).optional() }).optional(),
 });
@@ -45,6 +49,45 @@ export const VaultListOutput = z.object({
   counts: z.object({ files: z.number(), dirs: z.number() }).optional(),
 });
 export type VaultListOutput = z.infer<typeof VaultListOutput>;
+
+export const WorkbenchAgentsText = z.strictObject({
+  path: z.string(),
+  text: z.string(),
+  version: z.string(),
+  origin: z.enum(["bundled", "unmanaged", "unknown", "created-local"]),
+  readOnly: z.boolean(),
+});
+export type WorkbenchAgentsText = z.infer<typeof WorkbenchAgentsText>;
+
+/** Dedicated root .agents preview; only fixed raster types carry bytes. */
+const AgentsPreviewIdentity = z.object({
+  path: z.string(),
+  name: z.string(),
+  origin: z.enum(["bundled", "unmanaged", "unknown"]),
+});
+export const WorkbenchAgentsPreview = z.discriminatedUnion("kind", [
+  AgentsPreviewIdentity.extend({ kind: z.literal("text") }).strict(),
+  AgentsPreviewIdentity.extend({
+    kind: z.literal("metadata"),
+    size: z.number().nonnegative(),
+    mtimeMs: z.number(),
+    reason: z.enum(["unsupported", "invalid-raster"]),
+  }).strict(),
+  AgentsPreviewIdentity.extend({
+    kind: z.literal("image"),
+    mime: z.enum(["image/png", "image/jpeg"]),
+    base64: z.base64(),
+    width: z.number().int().positive().max(8192),
+    height: z.number().int().positive().max(8192),
+    size: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(4 * 1024 * 1024),
+    version: z.string(),
+  }).strict(),
+]);
+export type WorkbenchAgentsPreview = z.infer<typeof WorkbenchAgentsPreview>;
 
 export const VaultReadRangeInput = z.object({
   path: z.string(),
@@ -62,17 +105,40 @@ export const VaultReadRangeOutput = z.object({
 });
 export type VaultReadRangeOutput = z.infer<typeof VaultReadRangeOutput>;
 
-/** 每 Vault 的“仅文件树隐藏”偏好。规则为规范相对路径；目录规则作用于整棵子树。 */
-export const HiddenPathsPrefs = z.object({ hiddenPaths: z.array(z.string()).default([]) });
-export type HiddenPathsPrefs = z.infer<typeof HiddenPathsPrefs>;
+/** Workbench display rules (per Vault, presentation only). */
+export const DisplayRulePreferences = z.object({
+  kind: z.literal("displayRules"),
+  displayIgnore: z.string(),
+  version: z.string().min(1),
+});
+export type DisplayRulePreferences = z.infer<typeof DisplayRulePreferences>;
+export const DisplayRuleWrite = DisplayRulePreferences.omit({ version: true }).extend({
+  expectedVersion: z.string().min(1),
+});
+export type DisplayRuleWrite = z.infer<typeof DisplayRuleWrite>;
 
-/** rel 是否被隐藏规则命中（规则本身或其祖先目录）。 */
-export function isHiddenByRules(rel: string, rules: readonly string[]): boolean {
-  return rules.some((r) => rel === r || rel.startsWith(`${r}/`));
-}
+/** External tools see only literal, already authorized paths, never other rule text. */
+export const LiteralDisplayPath = z.object({
+  path: z.string(),
+  kind: z.enum(["file", "dir", "symlink"]),
+});
+export type LiteralDisplayPath = z.infer<typeof LiteralDisplayPath>;
+export const LiteralDisplayPreferences = z.object({
+  kind: z.literal("literalPaths"),
+  paths: z.array(LiteralDisplayPath),
+  version: z.string().min(1),
+});
+export type LiteralDisplayPreferences = z.infer<typeof LiteralDisplayPreferences>;
+export const LiteralDisplayWrite = z.object({
+  kind: z.literal("literalPaths"),
+  add: z.array(LiteralDisplayPath),
+  remove: z.array(LiteralDisplayPath),
+  expectedVersion: z.string().min(1),
+});
+export type LiteralDisplayWrite = z.infer<typeof LiteralDisplayWrite>;
 
 /** 标签：文件 + 三类档案视图（design §7）。 */
-export type DocView = "rich" | "source" | "read" | "viewer";
+export type DocView = "rich" | "source" | "read" | "viewer" | "agents";
 export type DocTab =
   | { kind: "file"; vaultId: string; path: string; view: DocView }
   | { kind: "archives-home"; vaultId: string }

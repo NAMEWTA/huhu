@@ -2,32 +2,16 @@ import { createHash } from "node:crypto";
 import { closeSync, fstatSync, openSync, readdirSync, readSync, unlinkSync } from "node:fs";
 import { HuhuError } from "@huhu/contracts";
 import type { HuhuApi } from "@huhu/kernel";
-import { z } from "zod";
-import { MAX_DRAFT_ATTACHMENT_BYTES } from "../shared/desktop-attachments.js";
-
-export { MAX_DRAFT_ATTACHMENT_BYTES };
-const maxDraftBytes = 2 * MAX_DRAFT_ATTACHMENT_BYTES;
-const maxDraftAttachments = 100;
+import {
+  MAX_DRAFT_ATTACHMENT_BYTES,
+  attachmentDigest,
+  attachmentName,
+  attachmentSize,
+  maxDraftBytes,
+  maxDraftAttachments,
+  type Attachment,
+} from "../shared/draft-attachment-schema.js";
 const objectsDir = ".huhu/mail/attachments";
-export const attachmentDigest = z.hash("sha256", { enc: "hex" }).regex(/^[0-9a-f]+$/);
-export const attachmentName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(255)
-  .refine((name) => !/[/\\\p{Cc}]/u.test(name) && name !== "." && name !== "..");
-export const attachmentSize = z.number().int().min(0).max(MAX_DRAFT_ATTACHMENT_BYTES);
-const attachmentRef = z.strictObject({ digest: attachmentDigest, name: attachmentName, size: attachmentSize });
-export const attachmentRefs = z
-  .array(attachmentRef)
-  .max(maxDraftAttachments)
-  .refine(
-    (refs) =>
-      refs.reduce((total, ref) => total + ref.size, 0) <= maxDraftBytes &&
-      new Set(refs.map(({ digest }) => digest)).size === refs.length,
-  );
-export const attachmentDetails = attachmentRef.extend({ state: z.enum(["ready", "missing", "corrupt", "unreadable"]) });
-type Attachment = z.infer<typeof attachmentRef>;
 type AttachmentRead = { state: "ready"; bytes: Buffer } | { state: "missing" | "corrupt" | "unreadable" };
 type VaultFiles = HuhuApi["vault"]["files"];
 

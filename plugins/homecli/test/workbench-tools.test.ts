@@ -155,9 +155,21 @@ test("Git file previews and confirmation revisions are bound to the verified che
     await expect(
       call<string>("homecli.workspaces.local.diff", { ...review, revision, path: "same.md" }),
     ).resolves.toContain("+审查树的草稿");
-    await expect(
-      call("homecli.workspaces.local.gitHistory", { ...review, request: { kind: "history", ref: "@head", limit: 5 } }),
-    ).resolves.toMatchObject({ head: reviewHead, branch: "refs/heads/review" });
+    const readHistory = (request: unknown) =>
+      call<{ head: string; branch: string; commits: { id: string; parents: string[] }[]; next: string | null }>(
+        "homecli.workspaces.local.gitHistory",
+        { ...review, request },
+      );
+    const refs = git(root, "show-ref");
+    const index = git(checkout, "ls-files", "--stage");
+    const firstPage = await readHistory({ kind: "history", ref: "@head", limit: 1 });
+    expect(firstPage).toMatchObject({ head: reviewHead, branch: "refs/heads/review", commits: [{ id: reviewHead }] });
+    expect(firstPage.next).toEqual(expect.any(String));
+    if (!firstPage.next) throw new Error("预期已选工作树的真实续页");
+    const nextPage = await readHistory({ kind: "history", ref: "@head", limit: 1, cursor: firstPage.next });
+    expect(nextPage).toMatchObject({ head: reviewHead, commits: [{ id: mainHead }], next: null });
+    expect(git(root, "show-ref")).toBe(refs);
+    expect(git(checkout, "ls-files", "--stage")).toBe(index);
     const write = { paths: ["same.md"], message: "reviewed", revision };
     await expect(call("homecli.workspaces.local.commit", { ...main, ...write })).rejects.toMatchObject({
       code: "VERSION_CONFLICT",

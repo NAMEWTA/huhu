@@ -26,3 +26,28 @@
     max-inline-size: 860px;
   }
 }
+
+@layer modules {
+  .hu-sync-scope-draft {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    overflow-wrap: anywhere;
+  }
+  .hu-sync-scope-draft fieldset {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .hu-sync-scope-draft fieldset label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .hu-sync-scope-draft ul {
+    max-block-size: 16rem;
+    overflow: auto;
+  }
+}

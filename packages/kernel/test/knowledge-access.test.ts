@@ -275,6 +275,38 @@ test("one live authority protects listing, search, bytes, deferred results, expo
     expect(data(await call("desktop", "vault.readFile", { path: denied }))).toMatchObject({
       text: expect.stringContaining(privateText),
     });
+    let resume!: () => void;
+    let started!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const paused = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const dispose = registry.register(
+      defineCapability({
+        name: "notes.read",
+        plugin: "fixture",
+        scope: "read",
+        exposable: true,
+        defaultExposed: false,
+        input: z.object({ path: z.string() }),
+        output: z.object({ body: z.string() }),
+        async handler() {
+          started();
+          await paused;
+          return { body: privateText };
+        },
+      }),
+    );
+    const inFlight = call(actorA, "notes.read", { path: allowed });
+    await waiting;
+    const saved = state;
+    state = { ...state, grants: [], policyEpoch: 1 };
+    resume();
+    expect(await inFlight).toMatchObject({ ok: false, error: { code: "NOT_FOUND" } });
+    state = saved;
+    dispose();
     const missing = await call(actorA, "vault.readFile", { path: "Projects/no-such-file.md" });
     expect(await call(actorA, "vault.readFile", { path: denied })).toEqual(missing);
     expect(data(await call(actorA, "vault.readRange", { path: attachment, offset: 0, length: 4 }))).toMatchObject({
@@ -390,4 +422,41 @@ test("one live authority protects listing, search, bytes, deferred results, expo
   } finally {
     await vault.close();
   }
+});
+
+test("版本化路径描述不会沿用旧回调、路径、策略或删除代次", () => {
+  using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-knowledge-proof-"));
+  const actor = { caller: "cli", subject: "cli" };
+  const scope = { scopeId: "scope-test" };
+  const state: KnowledgeAccessState = {
+    active: true,
+    available: true,
+    revision: 1,
+    policyEpoch: 1,
+    deletionEpoch: 0,
+    paths: [{ path: "docs/a.md", state: "admitted", purposes: ["recall"], scope, current: () => true }],
+    grants: [{ subject: "cli", scope, purposes: ["recall"] }],
+    roots: ["docs"],
+  };
+  const gate = new KnowledgeAccessGate(
+    dir.path,
+    () => state,
+    () => ["scope-test"],
+  );
+  const current = () => gate.guard(actor, true);
+  const initial = current();
+  expect(initial.allowPath("docs/a.md")).toBe(true);
+  state.paths = [{ ...state.paths[0]!, current: () => false }];
+  expect(current().allowPath("docs/a.md")).toBe(false);
+  state.paths = [{ ...state.paths[0]!, path: "docs/b.md", current: () => true }];
+  expect(current().allowPath("docs/a.md")).toBe(false);
+  expect(current().allowPath("docs/b.md")).toBe(true);
+  const moved = current();
+  state.deletionEpoch = 1;
+  expect(current().stamp).not.toBe(moved.stamp);
+  state.policyEpoch = 2;
+  state.grants = [];
+  expect(current().allowPath("docs/b.md")).toBe(false);
+  expect(gate.guard(actor).allowPath("docs/b.md")).toBe(false);
+  expect(() => gate.project(actor, "vault.search", undefined, { hits: [{ path: "docs/b.md", score: 1 }] })).toThrow();
 });

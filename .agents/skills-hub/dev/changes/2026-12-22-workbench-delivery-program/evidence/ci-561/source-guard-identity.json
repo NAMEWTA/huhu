@@ -1,0 +1,89 @@
+{
+  "scope": "Original B13 R11 source-qualification host gate failure, plus separately labeled pure source guard evidence.",
+  "officialRun": "https://github.com/NAMEWTA/huhu/actions/runs/51822359846",
+  "artifact": {
+    "id": 17862409894,
+    "zipSha256": "5e3e08ccfd9da060479d7ede7a8b7c6074f8f87cd432f887810b5e9217666152",
+    "bytes": 6410,
+    "entries": 6
+  },
+  "product": "2f1409183b45b6411e9dec84bad411a2e711f687",
+  "qa": "d2371996302270b7926156b9f654cbbfc764ed22",
+  "originalSourceQualificationExecuted": false,
+  "originalStages": [
+    {
+      "name": "create-product",
+      "before": null,
+      "expectedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "selection": null,
+      "status": "failed",
+      "at": "2026-12-25T17:32:07.509Z",
+      "exit": {
+        "code": 125,
+        "signal": null
+      },
+      "receiptPresence": {
+        "supervisor": false,
+        "vitest": false,
+        "json": false
+      },
+      "reason": "independent supervisor receipt missing; no case can be certified"
+    },
+    {
+      "name": "pnpm-version",
+      "before": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "expectedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "selection": null,
+      "status": "not run",
+      "at": "2026-12-25T17:32:07.617Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "pnpm-store",
+      "before": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "expectedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "selection": null,
+      "status": "not run",
+      "at": "2026-12-25T17:32:07.618Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "frozen-install",
+      "before": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "expectedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "selection": null,
+      "status": "not run",
+      "at": "2026-12-25T17:32:07.618Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "source-quality-only",
+      "before": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "expectedAfter": "2f1409183b45b6411e9dec84bad411a2e711f687",
+      "selection": null,
+      "status": "not run",
+      "at": "2026-12-25T17:32:07.619Z",
+      "reason": "hard stop or interruption"
+    }
+  ],
+  "currentSyntheticResourceNotPhysicalAcceptance": {
+    "syntheticOnly": true,
+    "positive": 1,
+    "negative": 12,
+    "actuallyInvokedProductionProbePredicate": true,
+    "candidate": "d2371996302270b7926156b9f654cbbfc764ed22",
+    "run": "51822359846",
+    "attempt": "1"
+  },
+  "analysis": {
+    "stageMap": "actual original controller five-stage pure function; real Python input predicate on owned synthetic paths",
+    "actualCurrentStageAllows": 5,
+    "actualMutatedDenials": 69,
+    "actualPreviousGuardDenialsAgainst561Context": 5,
+    "previousGuardStillAcceptsItsOwnOriginal555CreateContext": true,
+    "negativeReceiptHash": "b67ebdd20bc3adb62399c4366b5f000bdd21fa0789f3881e440262a8c374bb6c",
+    "productOrNodeRunInAnalysis": false,
+    "strictSupervisorAndAdmissionRetained": true
+  },
+  "nativeOrA24": false
+}

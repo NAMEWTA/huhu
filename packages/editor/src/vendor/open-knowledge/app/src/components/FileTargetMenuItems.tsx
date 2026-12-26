@@ -80,7 +80,7 @@ export interface FileTargetMenuItemsProps {
   primitives: FileTargetMenuPrimitives;
   reveal?: RevealAction;
   share?: { onSelect: () => void };
-  onCopyFullPath: () => void;
+  onCopyFullPath?: (() => void) | undefined;
   onCopyRelativePath: () => void;
   onDelete?: () => void;
   onDuplicate?: () => void;
@@ -175,9 +175,11 @@ export function FileTargetMenuItems({
           </SubTrigger>
           <SubContent>
             <Group>
-              <Item disabled={!workspaceReady} onSelect={onCopyFullPath}>
-                <Trans>Full path</Trans>
-              </Item>
+              {onCopyFullPath ? (
+                <Item disabled={!workspaceReady} onSelect={onCopyFullPath}>
+                  <Trans>Full path</Trans>
+                </Item>
+              ) : null}
               <Item onSelect={onCopyRelativePath}>
                 <Trans>Relative path</Trans>
               </Item>

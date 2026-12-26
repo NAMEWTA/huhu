@@ -2,9 +2,9 @@
 export const r = {
   showHidden: "显示已隐藏项目",
   hideAgain: "再次隐藏这些项目",
-  manageHidden: (n: number) => `已隐藏 ${n} 项`,
-  hiddenTitle: "已隐藏的项目",
-  restore: "取消隐藏",
+  manageDisplayRules: (n: number) => `显示规则 ${n} 条`,
+  displayRulesTitle: "文件显示规则",
+  removeRule: "移除此行",
   loading: "加载文件树…",
   move: "移动到…",
   favorite: "加星标",

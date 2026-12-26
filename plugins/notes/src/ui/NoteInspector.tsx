@@ -1,18 +1,31 @@
 import type { OutlineHeading } from "@huhu/editor/rich";
-import { Button, ChoiceSegmented, controlMotion, CrossfadeSwitch, EmptyState, FileIcon, IconButton } from "@huhu/ui";
+import {
+  Button,
+  ChoiceSegmented,
+  controlMotion,
+  CrossfadeSwitch,
+  useCrossfadePaneActive,
+  EmptyState,
+  FileIcon,
+  IconButton,
+} from "@huhu/ui";
 import { requestOpenTask, useCapability } from "@huhu/workbench";
 import { ArrowUpRight, FileText, ListChecks, X } from "lucide-react";
 import { CommentsHost } from "./comments/CommentsHost.js";
 import { KnowledgeSources } from "./KnowledgeSources.js";
+import type { DocumentSession } from "./documents/DocumentSession.js";
+import { ComparisonFocus } from "./documents/comparison-focus.js";
+import { NoteSavedTimeline } from "./NoteSavedTimeline.js";
 import { n } from "./i18n.js";
 
-export type InspectorTab = "outline" | "links" | "comments" | "sources";
+export type InspectorTab = "outline" | "links" | "comments" | "sources" | "history";
 
 /** 文档详情抽屉（原型 knowledge-inspector）：大纲 / 关联（反向链接）/ 历史（由版本历史模块提供）。 */
 export function NoteInspector({
   id,
   path,
   open,
+  active = true,
   headings,
   tab,
   onTab,
@@ -23,11 +36,16 @@ export function NoteInspector({
   onOpen,
   onJump,
   onOpenHistory,
+  getHistoryBuffer,
+  getHistoryFocus,
+  historyGeneration = 0,
   onNavigate,
 }: {
   id: string;
   path: string;
   open: boolean;
+  /** The drawer can remain mounted in a parked Notes module. */
+  active?: boolean;
   headings: readonly OutlineHeading[];
   tab: InspectorTab;
   onTab(t: InspectorTab): void;
@@ -39,13 +57,15 @@ export function NoteInspector({
   onClose(): void;
   onOpen(path: string): void;
   onJump(line: number): void;
-  onOpenHistory(): void;
+  onOpenHistory(entryId?: string): void;
+  getHistoryBuffer?: (() => DocumentSession | undefined) | undefined;
+  historyGeneration?: number;
+  getHistoryFocus?: (() => HTMLElement | null) | undefined;
   /** 跳到其他模块（关联任务 / 档案）。 */
   onNavigate?(module: string): void;
 }) {
   const setTab = onTab;
-  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path });
-  const labels = { ...n.props.tabs, sources: "来源" };
+  const labels = { ...n.props.tabs, sources: "来源", history: "历史" };
   const title = labels[tab];
   // Only the active section is listed: the one that just left stays as an inert picture for 200ms, and nothing else is mounted.
   const panel = (
@@ -65,18 +85,19 @@ export function NoteInspector({
           <EmptyState icon={FileText} title={n.outlineEmpty} hint={n.outlineEmptyHint} />
         )
       ) : tab === "links" ? (
-        <section className="notes-inspector-detail">
-          <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
-          {(backlinks.data ?? []).map((b) => (
-            <Button key={b.path} variant="ghost" layout="item" title={b.title} onClick={() => onOpen(b.path)}>
-              <FileIcon name={b.path} size={15} />
-              <span className="hu-flex-fill">{b.title}</span>
-              <ArrowUpRight size={13} aria-hidden />
-            </Button>
-          ))}
-          {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
-          <RelatedSections path={path} onNavigate={onNavigate} />
-        </section>
+        open && active ? (
+          <InspectorLinks path={path} onOpen={onOpen} onNavigate={onNavigate} />
+        ) : null
+      ) : tab === "history" ? (
+        <ComparisonFocus.Provider value={getHistoryFocus}>
+          <NoteSavedTimeline
+            key={historyGeneration}
+            open={open && active}
+            path={path}
+            getHistoryBuffer={getHistoryBuffer}
+            onOpenHistory={onNavigate ? onOpenHistory : undefined}
+          />
+        </ComparisonFocus.Provider>
       ) : tab === "sources" ? (
         <KnowledgeSources key={path} path={path} writable={!readOnly} />
       ) : (
@@ -104,9 +125,12 @@ export function NoteInspector({
     >
       <header>
         <h3>{n.props.title}</h3>
-        {onNavigate && (
-          <Button variant="ghost" onClick={onOpenHistory}>
-            版本历史
+        <Button variant="ghost" onClick={() => setTab("history")}>
+          版本历史
+        </Button>
+        {onNavigate && tab === "history" && (
+          <Button variant="ghost" onClick={() => onOpenHistory()}>
+            在全局查看此文件或恢复
           </Button>
         )}
         <IconButton icon={X} label="关闭文档详情" data-testid="note-inspector-close" onClick={onClose} />
@@ -129,11 +153,47 @@ export function NoteInspector({
   );
 }
 
+function InspectorLinks({
+  path,
+  onOpen,
+  onNavigate,
+}: {
+  path: string;
+  onOpen: (path: string) => void;
+  onNavigate: ((module: string) => void) | undefined;
+}) {
+  // A peer that is leaving remains mounted for its picture, not its reads.
+  const visible = useCrossfadePaneActive();
+  const backlinks = useCapability<{ path: string; title: string }[]>("notes.backlinks", { path }, { enabled: visible });
+  return (
+    <section className="notes-inspector-detail">
+      <h4>{n.backlinksN((backlinks.data ?? []).length)}</h4>
+      {(backlinks.data ?? []).map((b) => (
+        <Button key={b.path} variant="ghost" layout="item" title={b.title} onClick={() => onOpen(b.path)}>
+          <FileIcon name={b.path} size={15} />
+          <span className="hu-flex-fill">{b.title}</span>
+          <ArrowUpRight size={13} aria-hidden />
+        </Button>
+      ))}
+      {(backlinks.data ?? []).length === 0 ? <p className="small muted">{n.noBacklinks}</p> : null}
+      <RelatedSections path={path} active={visible} onNavigate={onNavigate} />
+    </section>
+  );
+}
+
 /** 关联任务：只在“关联”分区打开时才查询（Vault 很大时 notes.list 不便宜）；插件停用时对应查询失败，分区不显示。 */
-function RelatedSections({ path, onNavigate }: { path: string; onNavigate?: ((module: string) => void) | undefined }) {
+function RelatedSections({
+  path,
+  active,
+  onNavigate,
+}: {
+  path: string;
+  active: boolean;
+  onNavigate?: ((module: string) => void) | undefined;
+}) {
   const tasks = useCapability<
     { id: string; title: string; status: string; references: { kind: string; path: string }[] }[]
-  >("tasks.list", { category: "all" });
+  >("tasks.list", { category: "all" }, { enabled: active });
   const relatedTasks = (tasks.data ?? []).filter((x) =>
     x.references.some(
       (r) =>

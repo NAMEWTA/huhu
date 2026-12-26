@@ -1,0 +1,53 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-command-results {
+    max-block-size: min(48dvh, 480px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .shell-command-result-layout {
+    display: grid;
+    grid-template-columns: var(--control-icon-size, 18px) minmax(0, 1fr) 5ch;
+    align-items: center;
+    gap: var(--space-2);
+    inline-size: 100%;
+  }
+  .shell-command-name {
+    display: flex;
+    align-items: baseline;
+    min-inline-size: 0;
+    gap: var(--space-2);
+    white-space: nowrap;
+  }
+  .shell-command-name > :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .shell-command-name > strong {
+    flex: 0 1 auto;
+    font-weight: 500;
+  }
+  .shell-command-name > small {
+    flex: 1 1 25%;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .shell-command-shortcut {
+    justify-self: end;
+  }
+  .shell-command-empty {
+    padding: 7px 10px;
+    color: var(--muted);
+  }
+  .shell-palette-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-2);
+    padding: 6px 8px 2px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+}

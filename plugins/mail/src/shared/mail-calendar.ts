@@ -11,8 +11,12 @@ export function mailDayFormatter(zone: string) {
 }
 
 export function mailDayWindow(period: MailPeriod, zone: string, now: Date) {
+  return period === "all" ? undefined : mailDayWindowFromDay(period, zone, mailDayFormatter(zone)(now));
+}
+
+/** Civil-day arithmetic, not fixed 24-hour duration arithmetic. */
+export function mailDayWindowFromDay(period: MailPeriod, zone: string, today: string) {
   if (period === "all") return undefined;
-  const today = mailDayFormatter(zone)(now);
   const previous = new Date(`${today}T00:00:00Z`);
   previous.setUTCDate(previous.getUTCDate() - (period === "last3" ? 2 : period === "yesterday" ? 1 : 0));
   const from = previous.toISOString().slice(0, 10);

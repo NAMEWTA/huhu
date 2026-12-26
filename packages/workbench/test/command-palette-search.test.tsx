@@ -246,6 +246,69 @@ test("08 初始是放大镜；点击后原位展开并聚焦输入，没有居�
   expect(options()).toEqual(["工作台", "邮件"]);
 });
 
+test("共享展开搜索控件：按钮、浮层锚和组合框贯穿键盘与点击的同一条真实焦点路径", async () => {
+  await mount();
+  const button = toggle();
+  expect(button.getAttribute("data-button-layout")).toBe("titlebar-search");
+  expect(button.getAttribute("aria-label")).toBe("搜索与命令");
+  expect(button.getAttribute("type")).toBe("button");
+  expect(panel()).toBeNull();
+  await modK();
+  const region = panel()!;
+  const field = input();
+  expect(region.classList.contains("hu-titlebar-search-panel")).toBe(true);
+  expect(region.getAttribute("role")).toBe("search");
+  expect(region.querySelector(".hu-palette-search > input")).toBe(field);
+  expect(field.getAttribute("aria-controls")).toBe(button.getAttribute("aria-controls"));
+  expect(document.activeElement).toBe(field);
+  await key(field, { key: "Escape", isComposing: true });
+  expect(ui.getState().paletteOpen).toBe(true);
+  await key(field, { key: "Escape" });
+  expect(ui.getState().paletteOpen).toBe(false);
+  expect(document.activeElement).toBe(button);
+  await act(async () => button.click());
+  expect(document.activeElement).toBe(input());
+  expect(input().value).toBe("");
+});
+
+test("扩展命令重挂后按当前可见清单排序，坏记录和路径不参与", async () => {
+  const call = vi.fn(async (name: string) =>
+    name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "ok" },
+  );
+  const client = { vaultId: "a", call } as unknown as EngineClient;
+  const recent = "huhu.palette.recents";
+  localStorage.setItem(
+    recent,
+    JSON.stringify([
+      null,
+      "res:secret.md",
+      "mod:mail",
+      "mod:mail",
+      "cmd:../x",
+      "cmd:a\\b",
+      "cmd:a\0b",
+      "cmd:a\u001fb",
+      "cmd:a\u007fb",
+      "ext::bad",
+      "cmd:归档",
+    ]),
+  );
+  registry.setEnabledPlugins(["sample"]);
+  await mount(client);
+  await modK();
+  expect(options()[0]).toBe("邮件");
+  const rows = Array.from(host.querySelectorAll<HTMLButtonElement>('[data-testid="palette-item"]'));
+  await act(async () => rows.find((el) => el.querySelector("strong")?.textContent === "样例命令")!.click());
+  expect(call.mock.calls.filter(([name]) => name === "plugins.commands.run")).toHaveLength(1);
+  expect(JSON.parse(localStorage.getItem(recent)!)).toEqual(["ext:sample:clip", "mod:mail", "cmd:归档"]);
+  await act(async () => root.render(null));
+  await mount(client);
+  await modK();
+  expect(options()[0]).toBe("样例命令");
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).toEqual(["邮件", "工作台"]);
+});
+
 test("扩展命令等待当前 Vault 的列表，停用时从已打开的搜索面板移除", async () => {
   const call = vi.fn(async (name: string) =>
     name === "plugins.commands.list" ? [{ pluginId: "sample", id: "clip", title: "样例命令" }] : { result: "完成" },

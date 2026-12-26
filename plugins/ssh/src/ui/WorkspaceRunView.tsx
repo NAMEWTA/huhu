@@ -1,13 +1,14 @@
 import {
+  ActionMenuButton,
+  type ActionMenuEntry,
   DialogPresence,
   Button,
   Dialog,
   IconButton,
   Select,
-  type PrepareTerminalHandoff,
   type TabMenuAction,
-  type TerminalInput,
 } from "@huhu/ui";
+import { type PrepareTerminalHandoff, type TerminalInput } from "@huhu/ui/terminal";
 import { Maximize, Minimize, Settings2 } from "lucide-react";
 import { terminalToken, queryKey, randomUuidV4, useEngine, useQueryClient } from "@huhu/workbench";
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
@@ -26,7 +27,6 @@ import { AttachedFiles } from "./FileWorkspace.js";
 import { FileColumnResize } from "./FileColumnResize.js";
 import type { FileSession } from "../shared/files.js";
 import type { ConnectionStatus } from "../shared/trust.js";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { MonitorSidebar } from "./MonitorSidebar.js";
 import { MovableSshTerminal, terminalHost } from "./SshTerminalWindow.js";
 import {
@@ -260,7 +260,7 @@ export function WorkspaceRunView({
     ];
   }
   const tree = run.layout.kind === "custom" ? run.layout.tree : undefined;
-  const paneMenu: MenuEntry[] = [
+  const paneMenu: ActionMenuEntry[] = [
     ...(activePane
       ? ([
           {
@@ -279,7 +279,7 @@ export function WorkspaceRunView({
             disabled: saving || run.panes.length < 2,
             run: () => void apply({ action: "close", paneId: activePane.paneId }),
           },
-        ] satisfies MenuEntry[])
+        ] satisfies ActionMenuEntry[])
       : []),
     ...(tree?.kind === "split"
       ? ([
@@ -301,10 +301,10 @@ export function WorkspaceRunView({
             run: () =>
               relayout({ kind: "custom", tree: { ...tree, firstPercent: Math.min(90, tree.firstPercent + 5) } }),
           },
-        ] satisfies MenuEntry[])
+        ] satisfies ActionMenuEntry[])
       : []),
     ...(activePane && run.panes.length < MAX_WORKSPACE_PANES && remainingHosts.length > 0
-      ? (["separator", { label: "分割活动分栏…", run: () => setSplitting(true) }] satisfies MenuEntry[])
+      ? (["separator", { label: "分割活动分栏…", run: () => setSplitting(true) }] satisfies ActionMenuEntry[])
       : []),
     ...(run.panes.length > 1
       ? ([
@@ -312,9 +312,9 @@ export function WorkspaceRunView({
           desktop
             ? { label: "将工作区移至新窗口", disabled: !canMove || moving || saving, run: () => void moveWorkspace() }
             : { label: "将工作区移至新窗口（Web 端暂不支持）", disabled: true, run: () => undefined },
-        ] satisfies MenuEntry[])
+        ] satisfies ActionMenuEntry[])
       : []),
-    ...(showFiles ? ([{ label: "收起文件面板", run: () => setShowFiles(false) }] satisfies MenuEntry[]) : []),
+    ...(showFiles ? ([{ label: "收起文件面板", run: () => setShowFiles(false) }] satisfies ActionMenuEntry[]) : []),
   ];
   const visiblePanes =
     shown && !detached
@@ -414,7 +414,7 @@ export function WorkspaceRunView({
               label="本机布局偏好…"
               onClick={() => setPreferencesOpen(true)}
             />
-            <FloatingMenu label="分栏操作" entries={paneMenu} />
+            <ActionMenuButton label="分栏操作" entries={paneMenu} />
           </div>
         </div>
         {layoutError && <p role="alert">{layoutError}</p>}

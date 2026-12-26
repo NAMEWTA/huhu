@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { createServer, request as httpRequest } from "node:http";
+import { createServer, request as httpRequest, type Server } from "node:http";
 import type { NetworkInterfaceInfo } from "node:os";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { WebSocket } from "ws";
@@ -16,7 +16,7 @@ import {
   type RunningServer,
   EventReplay,
 } from "../src/index.js";
-import { WebListener, type WebListenerConfig } from "../src/server/web-listener.js";
+import { WebListener, type ExplicitWebListenerConfig, type WebListenerConfig } from "../src/server/web-listener.js";
 import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "./fixtures/mcp-http.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
@@ -311,6 +311,65 @@ describe("独立 Web 监听器", () => {
     }
   });
 
+  test("接口元数据暂不可用时保留实际回环监听、代次和清退", async () => {
+    const readInterfaces = vi.fn((): Record<string, NetworkInterfaceInfo[] | undefined> => {
+      throw Object.assign(new Error("ordinary interface enumeration unavailable"), { code: "ERR_SYSTEM_ERROR" });
+    });
+    const closeStreams = vi.fn();
+    const onBound = vi.fn((_server: Server, _generation: string) => closeStreams);
+    const web = new WebListener<ExplicitWebListenerConfig>(
+      (_request, response) => response.end("loopback fixture"),
+      readInterfaces,
+      onBound,
+    );
+    const config = { mode: "explicit", bind: "127.0.0.1", port: 0 } as const;
+    try {
+      const first = await web.start(config);
+      expect(first.state).toBe("running");
+      if (first.state !== "running") throw new Error("explicit loopback did not start");
+      expect(first.port).toBeGreaterThan(0);
+      const url = `http://127.0.0.1:${first.port}`;
+      expect(first.addresses).toEqual([{ url, interfaceName: null }]);
+      expect(first.config).toEqual(config);
+      expect(readInterfaces).toHaveBeenCalled();
+      expect(onBound).toHaveBeenCalledOnce();
+      const server = onBound.mock.calls[0]![0];
+      expect(onBound).toHaveBeenCalledWith(server, first.generation);
+      expect(server.listening).toBe(true);
+      expect(server.address()).toMatchObject({ address: "127.0.0.1", port: first.port });
+      expect(await (await fetch(url)).text()).toBe("loopback fixture");
+      expect(await web.start(config)).toEqual(first);
+      expect(onBound).toHaveBeenCalledOnce();
+      expect(closeStreams).not.toHaveBeenCalled();
+
+      // The next status projection can recover the optional metadata, without rebinding.
+      await Promise.resolve();
+      const before = readInterfaces.mock.calls.length;
+      readInterfaces.mockImplementation(() => ({}));
+      expect(web.status()).toEqual(first);
+      expect(web.status()).toEqual(first);
+      expect(readInterfaces).toHaveBeenCalledTimes(before + 1);
+      expect(onBound).toHaveBeenCalledOnce();
+      expect(await web.stop()).toEqual({ state: "stopped" });
+      expect(closeStreams).toHaveBeenCalledOnce();
+      expect(server.listening).toBe(false);
+      await expect(fetch(url)).rejects.toThrow();
+      expect(await web.stop()).toEqual({ state: "stopped" });
+      expect(closeStreams).toHaveBeenCalledOnce();
+
+      // Reopening the same now-free port creates exactly one fresh generation.
+      const rebound = await web.start({ ...config, port: first.port });
+      expect(rebound).toMatchObject({ state: "running", port: first.port, addresses: first.addresses });
+      expect(rebound).not.toMatchObject({ generation: first.generation });
+      expect(await (await fetch(url)).text()).toBe("loopback fixture");
+      expect(onBound).toHaveBeenCalledTimes(2);
+      expect(await web.stop()).toEqual({ state: "stopped" });
+      expect(closeStreams).toHaveBeenCalledTimes(2);
+    } finally {
+      await web.stop();
+    }
+  });
+
   test("LAN 监听器声明 IPv6 回环地址时可通过该地址访问", async ({ skip }) => {
     const web = new WebListener((_req, res) => res.end("LAN share"));
     try {
@@ -352,9 +411,14 @@ describe("独立 Web 监听器", () => {
         scopeid: 1,
       },
     ];
+    let unavailable = false;
     const web = new WebListener(
       (_req, res) => res.end("LAN share"),
-      () => ({ Ethernet: entries }),
+      () => {
+        if (unavailable)
+          throw Object.assign(new Error("ordinary interface enumeration unavailable"), { code: "ERR_SYSTEM_ERROR" });
+        return { Ethernet: entries };
+      },
     );
     try {
       const local = await web.start({ mode: "local", port: 0 });
@@ -371,11 +435,16 @@ describe("独立 Web 监听器", () => {
       } else {
         expect(lan.addresses.some(({ url }) => url.includes("2001:db8"))).toBe(false);
       }
+      // Retain only the listener's already-known loopback URLs. Do not invent LAN metadata.
+      const loopbackOnly = { ...lan, addresses: lan.addresses.filter(({ interfaceName }) => interfaceName === null) };
+      unavailable = true;
+      expect(web.status()).toEqual(loopbackOnly);
+      await Promise.resolve();
+      unavailable = false;
+      expect(web.status()).toEqual(lan);
+      await Promise.resolve();
       entries = [];
-      expect(web.status()).toEqual({
-        ...lan,
-        addresses: lan.addresses.filter(({ interfaceName }) => interfaceName === null),
-      });
+      expect(web.status()).toEqual(loopbackOnly);
     } finally {
       await web.stop();
     }

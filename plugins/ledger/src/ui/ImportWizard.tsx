@@ -1,4 +1,6 @@
-import { type DialogPresentation, DataTable, Dialog, Field, Select, StepFlow, useRetainedValue } from "@huhu/ui";
+import { type DialogPresentation, Dialog, Field, Select, useRetainedValue } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
+import { StepFlow } from "@huhu/ui/step-flow";
 import { Button } from "@huhu/ui/controls";
 import {
   createRequestId,

@@ -5,7 +5,7 @@ import {
   type ValidationAuditResponse,
   ValidationAuditResponseSchema,
   type ValidationDocResult,
-} from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import type { BrokenLinkSuppression } from '@inkeep/open-knowledge-core/schemas/api';
 import { useEffect, useState } from 'react';
 import type { z } from 'zod';

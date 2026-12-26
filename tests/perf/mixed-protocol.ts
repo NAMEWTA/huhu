@@ -27,7 +27,7 @@ export function rejectRendererOverride(env: NodeJS.ProcessEnv) {
 
 export function verifyRenderer(url: string) {
   // Node serializes the custom scheme's origin as "null". Match the actual document.
-  assert(url === "huhu-app://workbench/index.html", "桌面窗口未加载内置工作台");
+  assert(url === "huhu-app://workbench/desktop.html", "桌面窗口未加载内置工作台");
 }
 
 export function verifyWebOrigin(url: string, expected: string) {
@@ -39,11 +39,11 @@ export function buildDigests(desktopRoot: string) {
   const desktop = inventory(path.join(desktopRoot, "out"));
   const web = inventory(path.resolve(desktopRoot, "../web/dist"));
   assert(
-    desktop.entries.some((e) => e.path === path.join("renderer", "index.html") && e.sha256),
+    desktop.entries.some((e) => e.path === path.join("renderer", "desktop.html") && e.sha256),
     "桌面入口缺失",
   );
   assert(
-    web.entries.some((e) => e.path === "index.html" && e.sha256),
+    web.entries.some((e) => e.path === "web.html" && e.sha256),
     "Web 入口缺失",
   );
   return { desktopOut: desktop.digest, webDist: web.digest };

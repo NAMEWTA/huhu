@@ -1,0 +1,51 @@
+# A19 · 19 知识库、待办任务与自动化体验精修、性能治理及 11 个超大文件拆解 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/19-flagship-notes-tasks-automations-polish-and-split.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：Notes精确失效/隐藏停取、Tasks列表虚拟、Automations统一控件/普通操作、11大文件拆解。
+- 当前具体收口：冻结联合只覆盖 B10/B11/B12 独立切片（各见对应 B 票），不能证明旗舰 Notes/Tasks/Automations 全模块拆分与原型。5ebc 有独立 Notes 首次加载所有权和相关来源，尚无本票完整真实覆盖；按原任务补关键入口。
+
+## 实际来源与分支边界
+- 本次分支索引未发现能准确归属于原票的专有 feat/fix ref。共享来源与原入口如下，不借其它票的名称签证。
+
+## 已执行与未执行的真实入口
+- #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：Notes/Tasks/Automations 常规单测与原 viewer、tasks/automation-forms、explorer-keyboard等普通入口。
+- 原后续缺口（历史记录，不替代已知新事实）：Notes树 B06–10及Tasks B11/12可跟随产品拆解；单一测试批，不并行重活。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 后续实际宿主回执（#532；范围明确，非当前 SHA 整票）
+
+[正式 Linux #532](https://github.com/NAMEWTA/huhu/actions/runs/51768171724)，QA edc6ac64cfa127c2f46584e98cde5aa5c832cdb6，真产品 c0b86639ea701726839359caa319d809b90824a1、tree 8a67a5ccb5b0466c3b9c5e02a001938b849657c2，原 artifact 260012B/63 项、SHA256 ea13d9152efda1a40b21c34b87ef9e2bad5dfc33bf878e543baf367013aab6d8，CRC全过。十单测文件与五条原生旅程之外的结论不外推。
+
+- A19相关六组计划内 **28/28**：虚拟行1、目录视图12、列表7、TasksModule选5、派发摘要选1、图 memo选2；165个其他已登记但未选项（125+10+30）不计作通过。
+- 原2条真实 Linux x64 headed Electron/Xvfb 原生旅程 **2/2**，均 exactInventory、1次、零跳过、原 owned child-exit：完成页450日/675任务 compact/default/touch 三密度（12/19、12/19、10/15实际组/行观察），千任务依赖轨道窗口/实际圆心/读屏/批选及1280×800合成截图一张验真。旧#525的日期入口timeout及#529监管124仅历史，不应继续列作当前#532红，也未消除其原历史失败。
+- 同批另有B05四文件150/150、三条原位草稿与提交旅程3/3，见B05，不能将该票据套给 A19全部 Notes/Tasks/Automations。
+
+### 当前独立源码审计与尚待验收
+
+5f7fe0d97466f20773c8e49b82be9fc486aaecc2 已含 c0b86639 原SHA祖先；祖先不是同SHA复验。原11个 >950 LF大文件现有逐源如下（原口径精确 LF；另列 PlanDirectory）：
+
+| 文件 | LF |
+|---|---:|
+| plugins/notes/src/ui/notes.css | 1561 |
+| plugins/notes/src/ui/KnowledgeMemory.tsx | 821 |
+| plugins/notes/src/ui/documents/DocumentSession.ts | 1761 |
+| plugins/notes/src/ui/NotesModule.tsx | 1897 |
+| plugins/notes/src/engine/knowledge/recall.ts | 1484 |
+| plugins/tasks/src/engine/dispatch.ts | 823 |
+| plugins/tasks/src/engine/index.ts | 1721 |
+| plugins/tasks/src/ui/tasks.css | 1309 |
+| plugins/tasks/src/ui/TasksModule.tsx | 1708 |
+| plugins/tasks/src/ui/TaskEditor.tsx | 1452 |
+| plugins/automations/src/engine/plan-service.ts | 946 |
+| plugins/automations/src/ui/PlanDirectory.tsx | 720 |
+
+尚有原目标8处 >950 LF，不许用仅切文件或脚本声明签行数及职责门。已检查 NotesModule 的 inspectorActive/outlineVisible 和 NoteInspector links open&&active+Crossfade读取门；结构存在不等于原生隐藏停取/外改复位全部实证。单独真实入口应验证文档详情隐藏→正常事件→重新开启、跨文档迟到/连接恢复，另原三视图与#532原五条旅程在最终同源复验。
+
+Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由当页20项与 action catalog 合成，从而漏跨页、已关闭或只退休来源。拟独立真实 tests-first+产品候选：沿本主体 plans.list 同Vault权限的 opt-in 全来源摘要，旧普通/外部行为不扩，独立真实筛选激活数、已失效项、弹层实际生命周期、真实计划变更和大库 SQLite EXPLAIN/重复读；尚未实际运行，不记入#532或任何已签收。其余原票 M04/M05/K10 轻暂停+撤销、计划上游失权和终端审批的宿主验收互不替代。最终依本票三项全部原证同SHA及A24再签，现未达成。

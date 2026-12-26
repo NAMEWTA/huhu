@@ -1,5 +1,4 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
-@import "katex/dist/katex.min.css" layer(vendor);
 @layer modules {
   mark.editor-remembered-passage {
     background: var(--accent-soft);

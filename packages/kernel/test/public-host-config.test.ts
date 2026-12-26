@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { endpointRootBinding, Vault } from "@huhu/vault";
 import { expect, onTestFinished, test } from "vitest";
+import { writeWebFixture, writeWebManifest } from "./fixtures/web-assets.js";
 import { ipv6LoopbackText } from "./fixtures/http-response.js";
 import { closeHttp, listenHttp } from "../src/server/listen-http.js";
 import {
@@ -43,7 +44,7 @@ async function fixture(options: Partial<PublicHostOptions> = {}) {
   const assetRoot = path.join(directory, "web");
   mkdirSync(root);
   mkdirSync(assetRoot);
-  writeFileSync(path.join(assetRoot, "index.html"), "<title>Workbench</title>");
+  writeWebFixture(assetRoot);
   const opened: (() => Promise<void>)[] = [];
   onTestFinished(async () => {
     try {
@@ -180,7 +181,7 @@ test("IPv6 实际绑定不报告 IPv4 地址", async ({ skip }) => {
 test("已保存请求在资源缺失时进入失败状态，资源恢复后重新启动", async () => {
   const { service, assetRoot } = await fixture();
   const first = running(await service.configure(configured));
-  const index = path.join(assetRoot, "index.html");
+  const index = path.join(assetRoot, "web.html");
   renameSync(index, `${index}.saved`);
   expect(await service.start("optional")).toMatchObject({
     requested: configured,
@@ -201,16 +202,17 @@ test("已保存请求在资源缺失时进入失败状态，资源恢复后重�
   await expect(service.start("required")).rejects.toMatchObject({ details: { reason: "disabled" } });
 });
 
-test.each(["index-Workshop7.js", "workbench-Run91.css"])(
+test.each(["index-Workshop7.js", "workbench-Run91.css", "preload-only.js", "favicon.svg", "lazy.js"])(
   "保留 Vite index 但缺少直接引用的 %s 时，optional 和 required 启动均失败直到恢复",
   async (missing) => {
     const { service, assetRoot } = await fixture();
-    const index = path.join(assetRoot, "index.html");
+    const index = path.join(assetRoot, "web.html");
     const assets = path.join(assetRoot, "assets");
-    mkdirSync(assets);
+    mkdirSync(assets, { recursive: true });
     writeFileSync(
       index,
       `<!doctype html>
+    <script src="/appearance-init.js"></script>
     <script type="module" crossorigin src="/assets/index-Workshop7.js"></script>
     <link href='./assets/workbench-Run91.css?rev=1' crossorigin rel="stylesheet">
     <link rel="modulepreload" href="/assets/preload-only.js">
@@ -219,6 +221,18 @@ test.each(["index-Workshop7.js", "workbench-Run91.css"])(
     );
     writeFileSync(path.join(assets, "index-Workshop7.js"), "export {};");
     writeFileSync(path.join(assets, "workbench-Run91.css"), "body {} ");
+    writeFileSync(path.join(assets, "preload-only.js"), "export {};");
+    writeFileSync(path.join(assets, "favicon.svg"), "<svg/>");
+    writeFileSync(path.join(assets, "lazy.js"), "export {};");
+    const required = [
+      "web.html",
+      "appearance-init.js",
+      "assets/index-Workshop7.js",
+      "assets/workbench-Run91.css",
+      "assets/preload-only.js",
+      "assets/favicon.svg",
+    ];
+    writeWebManifest(assetRoot, [...required, "assets/lazy.js"], required);
     const first = running(await service.configure(configured));
     const file = path.join(assets, missing);
     renameSync(file, `${file}.saved`);

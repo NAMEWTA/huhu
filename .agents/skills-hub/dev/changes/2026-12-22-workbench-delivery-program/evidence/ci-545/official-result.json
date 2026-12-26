@@ -1,0 +1,495 @@
+{
+  "official": {
+    "run": {
+      "id": 51798555155,
+      "run_number": 545,
+      "head_sha": "1bc67829ce4e5e3a72c1d0c9696216193ebb23b3",
+      "head_branch": "qa/workbench-delivery-a14-quality-r11-20261225",
+      "event": "push",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51798555155",
+      "updated_at": "2026-12-25T14:19:16Z"
+    },
+    "artifact": {
+      "id": 17853950441,
+      "name": "a14-quality-r11-1bc67829ce4e5e3a72c1d0c9696216193ebb23b3-ubuntu-22.04",
+      "digest": "sha256:0081549997c903cf901f961ba6a880aab422415a65976b7468cea9f83b3672ae",
+      "size_in_bytes": 13293,
+      "expires_at": "2027-01-08T14:19:13Z"
+    },
+    "jobs": [
+      {
+        "id": 160136153638,
+        "name": "A14 exact product, three projections, four cold entries, three Home reveals and Notes first use",
+        "conclusion": "failure"
+      },
+      {
+        "id": 160136155771,
+        "name": "test-vendor",
+        "conclusion": "skipped"
+      },
+      {
+        "id": 160136155908,
+        "name": "verify",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "product": "99e078429463d2194489bc86eb233532a8a6820b",
+  "tree": "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff",
+  "QA": "1bc67829ce4e5e3a72c1d0c9696216193ebb23b3",
+  "CRC": 6,
+  "stages": [
+    {
+      "name": "install",
+      "status": "failed",
+      "command": [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      "at": "2026-12-25T14:19:12.431Z",
+      "exit": {
+        "code": 125,
+        "signal": null
+      },
+      "reason": "owned Linux supervision receipt missing or invalid"
+    },
+    {
+      "name": "quality-format-full",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "format:check"
+      ],
+      "at": "2026-12-25T14:19:13.136Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "quality-lint",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "lint"
+      ],
+      "at": "2026-12-25T14:19:13.137Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "quality-typecheck",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "typecheck"
+      ],
+      "at": "2026-12-25T14:19:13.137Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "a14-targeted-vitest",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/desktop/test/a14-first-use-host-ownership.test.ts",
+        "apps/desktop/test/editor-lint-runtime.test.ts",
+        "apps/desktop/test/home-plugin-style-owners.test.ts",
+        "apps/desktop/test/math-renderer-assets.test.ts",
+        "apps/desktop/test/owned-desktop-close.test.ts",
+        "apps/desktop/test/renderer-first-paint.test.ts",
+        "apps/desktop/test/renderer-style-slot-order.test.ts",
+        "apps/desktop/test/resource-tree-feedback-link.test.ts",
+        "apps/desktop/test/workbench-catalog-keyspace.test.ts",
+        "apps/desktop/test/workbench-entry-ledger.test.ts",
+        "apps/desktop/test/workbench-font-assets.test.ts",
+        "apps/desktop/test/workbench-hosted-catalog.test.ts",
+        "apps/desktop/test/workbench-theme-css.test.ts",
+        "packages/editor/test/hosted-editor-language.test.tsx",
+        "packages/editor/test/node-property-panel-intent.test.tsx",
+        "packages/editor/test/node-property-panel-ownership.test.ts",
+        "packages/editor/test/preview-edit-ownership.test.ts",
+        "packages/editor/test/source-overlay-lifetime.test.tsx",
+        "packages/editor/test/source-overlay-ownership.test.ts",
+        "packages/editor/test/source-view-admission.test.tsx",
+        "packages/editor/test/source-view-ownership.test.ts",
+        "packages/ui/test/access-style-topology.test.ts",
+        "packages/ui/test/date-css-ownership.test.ts",
+        "packages/ui/test/date-fields.test.tsx",
+        "packages/ui/test/notes-feature-ownership.test.ts",
+        "packages/ui/test/style-sheet-architecture.test.ts",
+        "packages/ui/test/workbench-renderer-style-owners.test.ts",
+        "packages/workbench-app/test/builtin-ui-code-loading.test.tsx",
+        "packages/workbench-app/test/deferred-ui.test.tsx",
+        "packages/workbench-app/test/keepalive-business.test.tsx",
+        "packages/workbench-app/test/renderer-style-slots.test.ts",
+        "packages/workbench-app/test/system-motion.test.tsx",
+        "packages/workbench-app/test/web-logout.test.tsx",
+        "packages/workbench/src/gateway/SshHostGrants.test.tsx",
+        "plugins/automations/test/motion-adoption.test.tsx",
+        "plugins/automations/test/plan-presentation.test.ts",
+        "plugins/ledger/test/motion-adoption.test.tsx",
+        "plugins/mail/test/motion-adoption.test.tsx",
+        "plugins/notes/test/knowledge-detail-pane.test.tsx",
+        "plugins/notes/test/knowledge-memory-ownership.test.ts",
+        "plugins/notes/test/notes-feature-intent.test.ts",
+        "plugins/notes/test/source-mode-admission.test.tsx",
+        "plugins/ssh/test/workbench-motion.test.tsx",
+        "plugins/tasks/test/task-reminder-plans.test.tsx",
+        "plugins/tasks/test/tasks-module.test.tsx",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile.json=<owned-report>/a14-targeted-vitest.json"
+      ],
+      "at": "2026-12-25T14:19:13.183Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "a14-r21-rank-ime",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@huhu/editor",
+        "exec",
+        "vitest",
+        "run",
+        "-c",
+        "vitest.vendor.config.ts",
+        "--project",
+        "ok-app",
+        "src/vendor/open-knowledge/app/src/editor/components/SrcAutocomplete.dom.test.tsx",
+        "src/vendor/open-knowledge/app/src/editor/composer-mention/composer-mention.test.ts",
+        "src/vendor/open-knowledge/app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx",
+        "src/vendor/open-knowledge/app/src/editor/extensions/suggestion-atomicity.dom.test.tsx",
+        "src/vendor/open-knowledge/app/src/editor/extensions/suggestion-ime-triggers.dom.test.tsx",
+        "src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-cold-owner.dom.test.ts",
+        "src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-demand-lifecycle.test.ts",
+        "src/vendor/open-knowledge/app/src/editor/extensions/wiki-link-suggestion.test.ts",
+        "src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts",
+        "src/vendor/open-knowledge/app/src/editor/plugins/wiki-link-source.destination.test.ts",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile.json=<owned-report>/a14-r21-rank-ime.json"
+      ],
+      "at": "2026-12-25T14:19:13.184Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "a14-r23-owner",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "apps/desktop/test/renderer-style-slot-order.test.ts",
+        "apps/desktop/test/retired-renderer-css.test.ts",
+        "packages/ui/test/access-style-topology.test.ts",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile.json=<owned-report>/a14-r23-owner.json"
+      ],
+      "at": "2026-12-25T14:19:13.184Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "a14-archive-owner",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "plugins/notes/test/archive-browser.test.tsx",
+        "plugins/notes/test/archive-directory.test.ts",
+        "plugins/notes/test/archive-type-editor.test.tsx",
+        "plugins/notes/test/archives.test.ts",
+        "--maxWorkers=1",
+        "--minWorkers=1",
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile.json=<owned-report>/a14-archive-owner.json"
+      ],
+      "at": "2026-12-25T14:19:13.185Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "ui-author-fixtures",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "scripts/ui-author-fixtures.test.mjs"
+      ],
+      "at": "2026-12-25T14:19:13.186Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "build",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "build"
+      ],
+      "at": "2026-12-25T14:19:13.187Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "web-build",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ],
+      "at": "2026-12-25T14:19:13.188Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "renderer-structure",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "node",
+        "<qa-checkout>/.github/scripts/workbench-a14-assets-summary.mjs"
+      ],
+      "at": "2026-12-25T14:19:13.189Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "source-asset-inventory",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "node",
+        "<qa-checkout>/.github/scripts/workbench-a14-assets-summary.mjs",
+        "--source-inventory"
+      ],
+      "at": "2026-12-25T14:19:13.189Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "feature-widgets-css",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/feature-widgets-css.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/feature-widgets-css"
+      ],
+      "at": "2026-12-25T14:19:13.190Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "system-page-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/system-page-style-first-use.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/system-page-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.191Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "chromium-headless",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "playwright",
+        "install",
+        "--only-shell",
+        "chromium"
+      ],
+      "at": "2026-12-25T14:19:13.192Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "home-route-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/home-route-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.192Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-math-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/notes-math-style-first-use.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/notes-math-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.193Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-knowledge-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/notes-knowledge-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.194Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-source-mode-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/notes-source-mode-first-use.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/notes-source-mode-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.194Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "notes-locale-first-use",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "dbus-run-session",
+        "--",
+        "xvfb-run",
+        "-a",
+        "pnpm",
+        "e2e",
+        "tests/e2e/workflows/notes-first-catalog.spec.ts",
+        "--workers=1",
+        "--reporter=list,json",
+        "--output=test-results/notes-locale-first-use"
+      ],
+      "at": "2026-12-25T14:19:13.195Z",
+      "reason": "resource hard stop / interruption"
+    },
+    {
+      "name": "observed-and-structural-budgets",
+      "status": "not run",
+      "command": [
+        "pnpm",
+        "exec",
+        "node",
+        "<qa-checkout>/.github/scripts/workbench-a14-assets-summary.mjs",
+        "--budgets"
+      ],
+      "at": "2026-12-25T14:19:13.196Z",
+      "reason": "resource hard stop / interruption"
+    }
+  ],
+  "initialProductAdmission": true,
+  "installSamples": [
+    {
+      "kind": "before",
+      "availableGiB": 14.245014190673828,
+      "oomCounters": {
+        "0:oom": "0",
+        "0:oom_kill": "0",
+        "1:oom": "0",
+        "1:oom_kill": "0",
+        "host": "0"
+      }
+    },
+    {
+      "kind": "after",
+      "availableGiB": 14.24435043334961,
+      "oomCounters": {
+        "0:oom": "0",
+        "0:oom_kill": "0",
+        "1:oom": "0",
+        "1:oom_kill": "0",
+        "host": "0"
+      }
+    }
+  ],
+  "lowestRepresentedFreeGiB": 84.99832534790039,
+  "admissionQualified": true,
+  "sourceProof": {
+    "path": ".github/scripts/workbench-owned-command.py",
+    "blob": "9eef6dd9616d4a87739cbe55a67e6995271161d5",
+    "pinnedCommit": "99e078429463d2194489bc86eb233532a8a6820b",
+    "pinnedTree": "58e03905c8cff0355e46e609039bf4652b230f07",
+    "actualTree": "8cc7f73d900e028a3174bc6f9bad4e4f85eabeff",
+    "scope": "The owned helper compared the right product commit to a different tree before pnpm started. Its checkout conjunction cannot pass on this candidate. Keep the original receipt+runner admission, fix the QA-only bind and test the actual fail-closed subprocess handoff. This is not an observed product assertion or a measurement."
+  },
+  "originalCasesExecuted": 0,
+  "originalGUIExecuted": 0,
+  "entryBudgetMeasured": false,
+  "resourceProfileChanged": false,
+  "readyForA24": false,
+  "durableArchive": {
+    "commit": "8b5f2e8a680be8b520726d91ba23c93d4cdfeb53",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-545/545.zip",
+    "url": "https://github.com/NAMEWTA/huhu/blob/8b5f2e8a680be8b520726d91ba23c93d4cdfeb53/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-545/545.zip",
+    "beforeRefPruning": "check reachability from real final main and original bytes in a fresh clone"
+  }
+}

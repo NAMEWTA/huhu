@@ -1,11 +1,11 @@
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import {
   isFrontmatterScoped,
-  LINT_PLUGINS,
+  LINT_PLUGIN_DEFINITIONS,
   type LintDiagnostic,
   type LinterConfig,
   selectFrontmatterOnlyConfig,
-} from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import { useDocDiagnostics } from './useDocDiagnostics.ts';
 
 export function partitionFrontmatterProblems(diagnostics: readonly LintDiagnostic[]): {
@@ -40,7 +40,7 @@ export function useFrontmatterDiagnostics(
 ): LintDiagnostic[] {
   const active =
     config?.enabled === true &&
-    LINT_PLUGINS.some(
+    LINT_PLUGIN_DEFINITIONS.some(
       (plugin) => plugin.frontmatter !== undefined && config.plugins[plugin.id]?.enabled === true,
     );
   const diagnostics = useDocDiagnostics(

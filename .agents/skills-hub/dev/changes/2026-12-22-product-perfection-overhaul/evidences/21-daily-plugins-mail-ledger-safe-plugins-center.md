@@ -1,0 +1,21 @@
+# A21 · 21 邮件、账本、保险箱与插件中心体验精修、K06 开关收口与超大文件拆解 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：Mail/Ledger/Safe/PluginCenter 统一布局和状态、去轮询、4大文件拆解。
+- 当前具体收口：后续 eventful Mail 观察候选不在 f542 旧报告范围。A04/A05/A08历史各有独立原行为，不替代本票 Mail/Ledger/Safe/Plugins Center 全体视觉、规模与生命周期。冻结联合无本票专有真实验证。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a21-eventful-mail-observation-20261225 → [7ef0907f15a07c8174f6197a18d290400fd451f4](https://github.com/NAMEWTA/huhu/commit/7ef0907f15a07c8174f6197a18d290400fd451f4)；tree 978cae1ddba8a2b4a4a42916102f019e68afc3d1；Git原始父链顺序 69b183070c6d216ec62d0ed15e517aa28c56bba2；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [7ef0907f15a0](https://github.com/NAMEWTA/huhu/commit/7ef0907f15a07c8174f6197a18d290400fd451f4) 的普通测试登记：tests/e2e/workflows/mail.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：原 Mail、Ledger、Safe、插件中心普通入口与单测。
+- 原后续缺口（历史记录，不替代已知新事实）：独立按插件拆解、不跨A19/20；普通同SHA组合；已有邮件原收据仅作回归对照。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

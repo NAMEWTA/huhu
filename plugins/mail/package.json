@@ -7,7 +7,9 @@
     "./engine": "./src/engine/index.ts",
     "./ui": "./src/ui/index.tsx",
     "./desktop-attachments": "./src/shared/desktop-attachments.ts",
-    "./manifest": "./huhu-plugin.json"
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx",
+    "./ui-runtime": "./src/ui/runtime-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

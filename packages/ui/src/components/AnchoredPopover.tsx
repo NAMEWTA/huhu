@@ -62,6 +62,8 @@ export interface AnchoredPopoverProps extends Omit<
   autoFocus?: boolean;
   dismissOnOutside?: boolean;
   dismissOnEscape?: boolean;
+  /** A transient controlled owner may refuse user dismissal without losing focus. */
+  canDismiss?: () => boolean;
   returnFocus?: HTMLElement | null;
   surfaceRef?: Ref<HTMLDivElement>;
 }
@@ -92,6 +94,7 @@ export function AnchoredPopover({
   autoFocus = true,
   dismissOnOutside = true,
   dismissOnEscape = true,
+  canDismiss,
   returnFocus,
   surfaceRef,
   className: _className,
@@ -122,9 +125,9 @@ export function AnchoredPopover({
   const shown = useRef(false);
   const presenting = useRef(false);
   const lastPosition = useRef<{ left: number; top: number } | null>(null);
-  const latest = useRef({ onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus });
+  const latest = useRef({ onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus, canDismiss });
   useLayoutEffect(() => {
-    latest.current = { onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus };
+    latest.current = { onOpenChange, onClosed, autoFocus, returnFocus, resolveReturnFocus, canDismiss };
     if (open && presenting.current && !canRestoreOverlayFocus(anchor)) onOpenChange(false);
   });
 
@@ -256,9 +259,11 @@ export function AnchoredPopover({
     }
     let closing = false;
     const dismiss = () => {
-      if (closing) return;
+      if (closing) return true;
+      if (latest.current.canDismiss?.() === false) return false;
       closing = true;
       latest.current.onOpenChange(false);
+      return true;
     };
     const outside = (event: Event) => {
       const target = event.target;
@@ -275,8 +280,7 @@ export function AnchoredPopover({
       }
       event.preventDefault();
       event.stopImmediatePropagation();
-      dismiss();
-      restoreOverlayFocus(latest.current.returnFocus ?? anchor, latest.current.resolveReturnFocus);
+      if (dismiss()) restoreOverlayFocus(latest.current.returnFocus ?? anchor, latest.current.resolveReturnFocus);
     };
     if (dismissOnOutside) {
       doc.addEventListener("pointerdown", outside, true);

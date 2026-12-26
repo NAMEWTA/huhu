@@ -1,9 +1,24 @@
-import { gitHistoryPath, gitHistoryRequest, gitHistoryResponse } from "@huhu/contracts/git-history";
+import {
+  gitFileVersionsResponse,
+  gitHistoryPath,
+  vaultHistoryRequest,
+  vaultHistoryResponse,
+} from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
-import { SyncComparison, SyncConfigPatch, SyncConfigSchema } from "./sync.js";
+import {
+  PushHeadApproval,
+  PushHeadPreview,
+  PushHeadResult,
+  SyncComparison,
+  SyncConfigPatch,
+  SyncConfigSchema,
+} from "./sync.js";
 import { PlanDetailSchema } from "@huhu/contracts";
+import { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
+import { WorkbenchDiscardReview, WorkbenchDiscardReceipt } from "../shared/workbench-discard.js";
+import { defineSyncScopeDescriptors } from "./sync-scope-descriptors.js";
 
 const Entry = z.object({
   id: z.string(),
@@ -53,6 +68,28 @@ export const versioningTools = {
     input: Path,
     output: z.array(Entry),
   }),
+  historyTimelinePage: descriptor({
+    ...common,
+    exposable: false,
+    name: "history.timelinePage",
+    title: "读取工作台文件历史分页",
+    description: "按当前文件的真实父顺序读取最多 50 条历史，继续仅使用本次工作台不透明游标。",
+    risk: "normal",
+    scope: "read",
+    input: z.strictObject({
+      path: Path.shape.path,
+      cursor: z.uuidv4().optional(),
+      anchor: z
+        .string()
+        .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u)
+        .optional(),
+    }),
+    output: z.strictObject({
+      entries: z.array(Entry).max(50),
+      next: z.uuidv4().nullable(),
+      snapshot: z.string().regex(/^[a-f0-9]{64}$/u),
+    }),
+  }),
   historyRead: descriptor({
     name: "history.read",
     title: "历史版本内容",
@@ -60,7 +97,7 @@ export const versioningTools = {
     ...common,
     risk: "high",
     scope: "read",
-    input: Path.extend({ entryId: z.string() }),
+    input: Path.extend({ entryId: z.string(), currentDocument: z.literal(true).optional() }),
     output: z.object({ text: z.string() }),
   }),
   historyCheckpoint: descriptor({
@@ -97,6 +134,7 @@ export const versioningTools = {
       isRepo: z.boolean(),
       installed: z.boolean().default(true),
       repository: Repository.optional(),
+      workbenchRepository: WorkbenchRepositoryBaseline.nullable().optional(),
     }),
   }),
   gitInit: descriptor({
@@ -118,8 +156,8 @@ export const versioningTools = {
     description: "读取当前 Vault 项目仓库的引用、提交、父提交和文件版本。",
     scope: "read",
     risk: "high",
-    input: z.object({ request: gitHistoryRequest }),
-    output: gitHistoryResponse,
+    input: z.object({ request: vaultHistoryRequest }),
+    output: vaultHistoryResponse,
   }),
   gitLog: descriptor({
     name: "git.log",
@@ -140,6 +178,40 @@ export const versioningTools = {
     scope: "read",
     input: z.object({ path: z.string().optional(), staged: z.boolean().optional(), commit: z.string().optional() }),
     output: z.object({ diff: z.string() }),
+  }),
+  gitStagedPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.staged.preview",
+    title: "读取当前暂存区差异",
+    description: "在工作台已观察到的 Git 分支、HEAD 和 index 基线内读取暂存文件的差异；不授权后续写入。",
+    scope: "read",
+    risk: "high",
+    input: z.strictObject({ path: gitHistoryPath, expected: WorkbenchRepositoryBaseline }),
+    output: z.strictObject({ diff: z.string(), workbenchRepository: WorkbenchRepositoryBaseline }),
+  }),
+  gitDiscardPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.discard.preview",
+    title: "核对未暂存更改",
+    description: "只读核对当前普通工作文件与真实 index 版本；不删除、不写入、不授予后续权限。",
+    risk: "normal",
+    scope: "read",
+    input: z.strictObject({ path: gitHistoryPath, expected: WorkbenchRepositoryBaseline }),
+    output: WorkbenchDiscardReview,
+  }),
+  gitDiscardApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.discard.approved",
+    title: "放弃已核对的未暂存更改",
+    description: "显式确认后仅把所选普通文件恢复到已核对的 index 版本；不取消暂存、不清理未跟踪、不改其他文件。",
+    risk: "high",
+    scope: "write",
+    idempotency: "durable",
+    input: WorkbenchDiscardReview,
+    output: WorkbenchDiscardReceipt,
   }),
   gitStage: descriptor({
     name: "git.stage",
@@ -162,6 +234,37 @@ export const versioningTools = {
     scope: "write",
     input: z.object({ paths: z.array(z.string()).min(1), expected: Repository.optional() }),
     output: z.object({ ok: z.literal(true) }),
+  }),
+  gitUnstageApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.unstage.approved",
+    title: "取消已核对文件的暂存",
+    description: "使用当前已核对的仓库、HEAD、分支和索引，原子更新 Git 暂存区，不改变工作副本或分支。",
+    risk: "normal",
+    scope: "write",
+    idempotency: "durable",
+    input: z.strictObject({
+      paths: z.array(z.string().min(1)).min(1).max(10000),
+      expected: WorkbenchRepositoryBaseline,
+    }),
+    output: z.object({ ok: z.literal(true), index: z.string().regex(/^[a-f0-9]{64}$/u) }),
+  }),
+  gitCommitApproved: descriptor({
+    ...common,
+    exposable: false,
+    name: "git.commit.approved",
+    title: "提交已经核对的暂存区",
+    description: "对当前已核对的普通本地 Git 分支、HEAD、索引与全部暂存路径执行可核验原生提交。",
+    risk: "high",
+    scope: "write",
+    idempotency: "durable",
+    input: z.strictObject({
+      message: z.string().min(1).max(1_000_000),
+      paths: z.array(z.string().min(1)).min(1).max(10000),
+      expected: WorkbenchRepositoryBaseline,
+    }),
+    output: Commit,
   }),
   gitCommit: descriptor({
     name: "git.commit",
@@ -243,6 +346,7 @@ export const versioningTools = {
       comparison: SyncComparison,
     }),
   }),
+  ...defineSyncScopeDescriptors(common),
   syncPreviewFile: descriptor({
     ...common,
     exposable: false,
@@ -256,7 +360,32 @@ export const versioningTools = {
       direction: z.enum(["push", "pull"]),
       path: gitHistoryPath,
     }),
-    output: gitHistoryResponse,
+    output: gitFileVersionsResponse,
+  }),
+  syncPushHeadPreview: descriptor({
+    ...common,
+    exposable: false,
+    name: "sync.pushHead.preview",
+    title: "预览只推送已提交的内容",
+    description: "核对当前 HEAD、目标和全部待发送的已提交历史，不提交、拉取或合并工作文件。",
+    risk: "high",
+    scope: "execute",
+    timeoutMs: 120_000,
+    input: z.object({}),
+    output: PushHeadPreview,
+  }),
+  syncPushHead: descriptor({
+    ...common,
+    exposable: false,
+    name: "sync.pushHead",
+    title: "只推送已确认的当前 HEAD",
+    description: "只发送预览确认的 Git 提交，读取远端回执。重复原意图仅回查结果。",
+    risk: "high",
+    scope: "execute",
+    idempotency: "handler",
+    timeoutMs: 10 * 60_000,
+    input: z.strictObject({ approval: PushHeadApproval }),
+    output: PushHeadResult,
   }),
   syncRun: descriptor({
     name: "sync.run",

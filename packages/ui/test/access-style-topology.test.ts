@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import postcss from "postcss";
+import ts from "typescript";
+import { expect, test } from "vitest";
+const root = path.resolve(import.meta.dirname, "../../..");
+const read = (rel: string) => readFileSync(path.join(root, rel), "utf8");
+const owners = { ui: "packages/ui/src/styles/", workbench: "packages/workbench/src/shell/" } as const;
+function importList(file: string) {
+  const list: string[] = [];
+  postcss.parse(read(file)).walkAtRules("import", (rule) => {
+    const m = /^"([^"]+)"(.*)$/.exec(rule.params);
+    if (!m) throw Error("noncanonical import " + file);
+    const spec = m[1]!.startsWith(".") ? path.posix.join(path.posix.dirname(file), m[1]!) : m[1]!;
+    list.push(spec + m[2]!);
+  });
+  return list;
+}
+const loaded = (file: string) =>
+  [
+    ...read(file).matchAll(
+      /import style(\d+) from "@huhu\/(ui|workbench)\/style-parts\/(workbench-[a-z-]+\.css)\?url"/g,
+    ),
+  ].map((m) => ({
+    slot: Number(m[1]),
+    owner: m[2] as keyof typeof owners,
+    file: owners[m[2] as keyof typeof owners] + "style-parts/" + m[3],
+  }));
+const a = "packages/workbench-app/src/access-skin.tsx",
+  w = "packages/workbench-app/src/workspace-skin.ts";
+const originalApp = "packages/workbench-app/src/workbench.tsx";
+test("the authenticated workbench is not a runtime static import while checking a vault or web key", () => {
+  for (const [file, pkg, hosted] of [
+    ["apps/web/src/main.tsx", "@huhu/workbench-app", "@huhu/workbench-app/workbench-surface"],
+    ["apps/desktop/src/renderer/main.tsx", "@huhu/workbench-app/desktop", "@huhu/workbench-app/desktop-surface"],
+  ]) {
+    const tree = ts.createSourceFile(file!, read(file!), ts.ScriptTarget.Latest, true);
+    const direct = tree.statements
+      .filter(ts.isImportDeclaration)
+      .filter(
+        (s) => !s.importClause?.isTypeOnly && ts.isStringLiteral(s.moduleSpecifier) && s.moduleSpecifier.text === pkg,
+      );
+    expect(direct, file).toHaveLength(0);
+    expect(read(file!)).toContain('import("' + hosted + '")');
+    expect(read(file!)).toContain('import("@huhu/workbench-app/workspace-skin")');
+  }
+  expect(read(originalApp)).not.toMatch(/import "@huhu\/(ui\/styles|workbench\/shell)\.css"/);
+});
+test("gate and workspace install each canonical stylesheet exactly once, in its original order, with its original layer", () => {
+  const gate = loaded(a),
+    work = loaded(w);
+  const parts = [
+    { slot: 0, owner: "ui" as const, file: owners.ui + "style-parts/workbench-appearance.css" },
+    ...gate,
+    ...work,
+  ].sort((l, r) => l.slot - r.slot);
+  expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
+  expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
+  expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
+  for (const [owner, original] of [
+    ["ui", owners.ui + "index.css"],
+    ["workbench", owners.workbench + "shell.css"],
+  ] as const) {
+    const globallyInstalled = parts.filter((p) => p.owner === owner).flatMap((p) => importList(p.file));
+    const canonical = importList(original);
+    if (owner === "ui") {
+      expect(globallyInstalled).toEqual(canonical);
+    } else {
+      // Public shell.css still exposes every stylesheet. The two notification row styles form one
+      // actual feature, in the same order, and no other file may disappear from the real host.
+      const dir = "packages/workbench/src/notifications/";
+      const notification = [dir + "notice-preview.css", dir + "notification-list.css"];
+      const actualOwner = [...read(dir + "NotificationList.tsx").matchAll(/^import "\.\/([^"]+\.css)";/gm)].map(
+        (match) => dir + match[1],
+      );
+      expect(actualOwner).toEqual(notification);
+      expect(canonical.filter((f) => notification.includes(f))).toEqual(notification);
+      expect(globallyInstalled).toEqual(canonical.filter((f) => !notification.includes(f)));
+    }
+  }
+  const api = JSON.parse(read("packages/workbench-app/package.json")).exports;
+  for (const [pkg, name] of [
+    [".", "workbench"],
+    ["./desktop", "desktop-workbench"],
+  ]) {
+    const file = read("packages/workbench-app/" + api[pkg!].replace(/^\.\//, ""));
+    expect(file).toContain('import "@huhu/ui/styles.css"');
+    expect(file).toContain('import "@huhu/workbench/shell.css"');
+    expect(file).toContain('export * from "./' + name + '.js"');
+  }
+  const app = read(a);
+  expect(app).toContain('import "@huhu/ui/style-parts/workbench-appearance.css"');
+  expect(app).toContain("installWorkbenchUiFonts()");
+  const gateFiles = new Set(gate.flatMap((p) => importList(p.file)));
+  for (const needed of [
+    "btn.css",
+    "content-controls.css",
+    "field-layout.css",
+    "core-interactions.css",
+    "overlays.css",
+    "feedback.css",
+    "window-title-bar.css",
+    "workbench-tour.css",
+    "dialog-controls.css",
+  ])
+    expect(
+      [...gateFiles].some((f) => f.includes("/" + needed)),
+      needed,
+    ).toBe(true);
+  for (const other of [
+    "module-rail.css",
+    "tabs.css",
+    "system-pane-search.css",
+    "record-card.css",
+    "settings.css",
+    "workspace-page-content.css",
+  ])
+    expect(
+      [...gateFiles].some((f) => f.includes("/" + other)),
+      other,
+    ).toBe(false);
+  const preload = read("scripts/workbench-access-preloads.ts");
+  for (const item of gate) expect(preload).toContain(item.file);
+  for (const item of work) expect(preload).not.toContain(item.file);
+});
+
+test("adjustable splitters and grid handles are workspace-only, including their pointer and keyboard feedback", () => {
+  const ownership = (parts: ReturnType<typeof loaded>, selector: string) =>
+    parts.flatMap((part) => {
+      const hasSelector = importList(part.file).some((entry) => {
+        const file = entry.replace(/ layer\([^)]*\)$/, "");
+        let found = false;
+        postcss.parse(read(file)).walkRules((rule) => {
+          if (rule.selectors.some((value) => value.includes(selector))) found = true;
+        });
+        return found;
+      });
+      return hasSelector ? [part.slot] : [];
+    });
+  for (const selector of [".hu-adjustable-separator", ".hu-resize-handle"]) {
+    expect(ownership(loaded(a), selector)).toEqual([]);
+    expect(ownership(loaded(w), selector)).toEqual([31]);
+  }
+  // The former mixed focus-visible declaration still has its independent access owner.
+  expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([30]);
+});

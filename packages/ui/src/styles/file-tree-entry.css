@@ -1,0 +1,2 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+@import "./components/file-tree.css" layer(components);

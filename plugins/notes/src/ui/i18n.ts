@@ -103,6 +103,9 @@ export const n = {
   },
   status: {
     saved: "已保存",
+    group: "笔记保存状态",
+    confirmedPrefix: "上次确认正文：",
+    preeditPending: "输入法候选未提交，当前缓冲未保存",
     dirty: "未保存修改",
     saving: "保存中…",
     conflict: "文件已被外部修改",

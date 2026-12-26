@@ -1,0 +1,25 @@
+# B09 · B09 复制整个选区并定位原件 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/09-batch-paths.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：五项跨视口选区复制，锚点目录定位不启动文件，普通无权限/失败不假成功。
+- 当前具体收口：冻结含授权整选五项路径复制及定位；tree path actions和native队列选定scope通过，真实桌面及独立Web入口未运行。后续需一次写、父子保留、正确相对/绝对与失权反馈；不写真实用户剪贴板。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b09-selected-path-menu-20261225 → [b790b2f81246d1601bbc89ca7f7dc0f9e717d59d](https://github.com/NAMEWTA/huhu/commit/b790b2f81246d1601bbc89ca7f7dc0f9e717d59d)；tree aba7e65b0405565c94de251ea73fb4e9993c31c1；Git原始父链顺序 b54dd2a38516d9527c569313b2073c5eedabe26f；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [b54dd2a38516](https://github.com/NAMEWTA/huhu/commit/b54dd2a38516d9527c569313b2073c5eedabe26f) 的普通测试登记：apps/desktop/test/clipboard-ipc.test.ts, plugins/notes/test/tree-path-actions.test.ts, tests/e2e/knowledge/explorer-keyboard.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-tree-path-actions：passed；total=2，passed=2，failed=0，skippedOrOther=0；plugins/notes/test/tree-path-actions.test.ts（源码 SHA256 7b7085b36d8b06ef3273f58cd3ab5cf5cca4611d7b55e77f555173d3fae134d5）。
+  - unit-clipboard-queue：passed；total=1，passed=1，failed=0，skippedOrOther=0；apps/desktop/test/clipboard-ipc.test.ts（源码 SHA256 f1bd027323ea174a24b3e3d1c41f4857e5e35471eff00d93bc7a7867845c29ac）；另 3 个原登记未选中/未执行。
+  - browser-tree-desktop-paths：not run；原选择 1 项，实际0；knowledge/explorer-keyboard.spec.ts（源码 SHA256 f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc）。
+  - browser-tree-web-paths：not run；原选择 1 项，实际0；knowledge/explorer-keyboard.spec.ts（源码 SHA256 f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc）。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/editor/test/file-tree-feedback.test.tsx；explorer-keyboard原普通入口。
+- 原后续缺口（历史记录，不替代已知新事实）：同 Notes tree owner+host adapter 普通路径回读，Web只相对。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

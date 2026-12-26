@@ -1,61 +1,11 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
-  .tasks-home-widget {
-    display: flex;
-    flex: 1 0 auto;
-    flex-direction: column;
-  }
-  .tasks-home-widget > * {
-    flex-shrink: 0;
-  }
-  .tasks-home-widget-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 64px;
-    padding: 12px 0;
-    border-top: 1px solid var(--line);
-  }
-  @media (max-width: 900px) {
-    .tasks-home-widget > .shell-card-head {
-      flex-wrap: wrap;
-    }
-  }
-  @media (max-width: 560px) {
-    .tasks-home-widget-row {
-      gap: 8px;
-    }
-    .tasks-home-widget > .shell-card-head {
-      row-gap: 12px;
-    }
-  }
-  @media (max-width: 520px) {
-    .tasks-home-widget-type {
-      display: none;
-    }
-  }
-  .tasks-home-widget-task {
-    min-width: 0;
-    user-select: text;
-  }
-  .tasks-home-widget-task > strong {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: var(--fs-list);
-  }
-  .tasks-home-widget-task > span {
-    display: block;
-    font-size: var(--fs-meta);
-    color: var(--muted);
-  }
-  .hu-tw-detail-section {
+  .tasks-detail-subsection {
     border-top: 1px solid var(--line);
     margin-top: 23px;
     padding-top: 15px;
   }
-  .hu-tw-detail-section h3 {
+  .tasks-detail-subsection h3 {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -222,18 +172,57 @@
   }
 
   .tasks-more,
-  .tasks-reminder-panel,
   .tasks-reminder-form {
     display: grid;
     gap: var(--space-2);
     min-inline-size: 0;
   }
+  .hu-form-surface[data-task-reminder-surface] {
+    display: flex;
+    flex-direction: column;
+    inline-size: min(360px, var(--hu-popup-max-width, calc(100dvw - 16px)));
+    max-block-size: min(520px, var(--hu-popup-max-height, calc(100dvh - 16px)));
+    min-inline-size: 0;
+    padding: 0;
+    overflow: visible;
+  }
   .tasks-reminder-panel {
-    inline-size: min(360px, calc(100vw - 48px));
-    max-block-size: min(520px, calc(100dvh - 64px));
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .tasks-reminder-panel > header {
+    flex-shrink: 0;
+  }
+  .tasks-reminder-panel > header > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .tasks-reminder-panel > header > button,
+  .tasks-reminder-read > button {
+    flex-shrink: 0;
+  }
+  .tasks-reminder-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    min-block-size: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .tasks-reminder-body > * {
+    flex-shrink: 0;
+    min-inline-size: 0;
   }
   .tasks-reminder-panel > header,
   .tasks-reminder-read,
@@ -247,9 +236,8 @@
     margin-inline-end: auto;
   }
   .tasks-reminder-list {
+    min-inline-size: 0;
     min-block-size: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
   }
   .tasks-reminder-read {
     padding-block: var(--space-2);
@@ -263,6 +251,8 @@
     font-size: var(--fs-body);
   }
   .tasks-reminder-read time {
+    display: block;
+    min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -484,7 +474,7 @@
     min-block-size: 32px;
     padding-inline: 4px;
     margin-block-end: 6px;
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
   }
   .tasks-search {
     display: flex;
@@ -599,7 +589,7 @@
   .tasks-headingline h1 {
     margin: 0;
     min-width: 0;
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-page);
     line-height: 1.4;
     font-weight: 600;
     letter-spacing: -0.03em;
@@ -1016,7 +1006,7 @@
   }
   .tasks-detail-heading {
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     line-height: 1.35;
     overflow-wrap: anywhere;
   }
@@ -1100,11 +1090,51 @@
     list-style: none;
   }
   .tasks-detail-links > li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
     gap: var(--space-1);
+    min-inline-size: 0;
     padding-inline: 4px;
+  }
+  .tasks-detail-links ul {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks-detail-links small,
+  .tasks-reference-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .tasks-reference-target {
+    display: flex;
+    align-items: start;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: var(--space-1);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tasks-reference-target > svg {
+    flex: none;
+  }
+  [data-slot="host-wiki-reference-state"] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-slot="host-wiki-reference-state"] button {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    block-size: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
   }
   .tasks-detail-relations > ul {
     flex: 1;
@@ -1209,10 +1239,13 @@
   .tasks-rail-list .tasks-row-wrap {
     position: relative;
   }
-  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap {
-    border-block-start: 0;
+  .tasks-rail-window {
+    position: relative;
   }
-  .tasks-rail-list .tasks-row-wrap + .tasks-row-wrap::before {
+  .tasks-rail-selection .tasks-rail-batch:not([data-index="0"]) > .tasks-row-wrap {
+    border-block-start: 1px solid var(--line);
+  }
+  .tasks-rail-list .tasks-rail-batch:not([data-index="0"]) > .tasks-row-wrap::before {
     content: "";
     position: absolute;
     inset-block-start: 0;

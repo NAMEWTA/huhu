@@ -6,8 +6,17 @@ import {
   createUiStore,
   openSettings,
   registerModuleLeaveGuard,
+  registerPageAdmission,
   type ModuleContribution,
 } from "../src/index.js";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 describe("openSettings", () => {
   test("打开设置并定位到某一页；已在设置时不切换侧栏折叠", () => {
@@ -28,6 +37,41 @@ describe("openSettings", () => {
 });
 
 describe("ui-store", () => {
+  test("原任务笔记请求只在真实准入后、切换页之前交付一次；拒绝或过期不投递", async () => {
+    const fresh = () => createUiStore({ activeModule: "tasks", openTabs: ["tasks"] });
+    const store = fresh();
+    let allowed = false;
+    let current = true;
+    const stopGuard = registerModuleLeaveGuard(store, "tasks", () => allowed);
+    const trace: string[] = [];
+    const request = {
+      isCurrent: () => current,
+      beforeEnter: () => {
+        trace.push("before:" + store.getState().activeModule);
+      },
+      onOpen: () => {
+        trace.push("opened:" + store.getState().activeModule);
+      },
+    };
+    expect(await store.getState().openModule("notes", request)).toBe(false);
+    expect(trace).toEqual([]);
+    allowed = true;
+    const pause = deferred<boolean>();
+    const stopAdmission = registerPageAdmission(store, async (change) => (await pause.promise) && change.commit());
+    const inFlight = store.getState().openModule("notes", request);
+    expect(trace).toEqual([]);
+    current = false;
+    pause.resolve(true);
+    expect(await inFlight).toBe(false);
+    expect(store.getState().activeModule).toBe("tasks");
+    expect(trace).toEqual([]);
+    stopAdmission();
+    current = true;
+    expect(await store.getState().openModule("notes", request)).toBe(true);
+    expect(trace).toEqual(["before:tasks", "opened:notes"]);
+    stopGuard();
+  });
+
   test("打开模块：每个模块最多一个标签；再点当前模块切换侧栏折叠", () => {
     const s = createUiStore();
     s.getState().openModule("tasks");
@@ -95,6 +139,107 @@ describe("ui-store", () => {
     expect(store.getState().closeTabs(["c"])).toBe(true);
     expect(store.getState()).toMatchObject({ activeModule: null, openTabs: [] });
   });
+  test("notifies only the guard of a committed departure, never a rejected or stale request", async () => {
+    const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+    const callbacks: number[] = [];
+    const decisions: Array<ReturnType<typeof deferred<boolean>>> = [];
+    registerModuleLeaveGuard(ui, "mail", (request) => {
+      const n = decisions.length;
+      const decision = deferred<boolean>();
+      decisions.push(decision);
+      request.onNavigationCommitted?.(
+        () => true,
+        () => callbacks.push(n),
+      );
+      return decision.promise;
+    });
+    const rejected = ui.getState().openModule("tasks");
+    decisions[0]!.resolve(false);
+    expect(await rejected).toBe(false);
+
+    const deny = registerPageAdmission(ui, () => false);
+    const refusedAdmission = ui.getState().openModule("tasks");
+    decisions[1]!.resolve(true);
+    expect(await refusedAdmission).toBe(false);
+    deny();
+
+    const same = ui.getState().openModule("mail", { guardCurrent: true });
+    decisions[2]!.resolve(true);
+    expect(await same).toBe(true);
+
+    let current = true;
+    const stale = ui.getState().openModule("tasks", { isCurrent: () => current });
+    current = false;
+    decisions[3]!.resolve(true);
+    expect(await stale).toBe(false);
+    expect(callbacks).toEqual([]);
+
+    const first = ui.getState().openModule("tasks");
+    const second = ui.getState().openModule("notes");
+    decisions[4]!.resolve(true);
+    expect(await first).toBe(true);
+    decisions[5]!.resolve(true);
+    expect(await second).toBe(false);
+    expect(callbacks).toEqual([4]);
+    expect(ui.getState().activeModule).toBe("tasks");
+  });
+
+  test.each(["approval-changed", "guard-replaced"] as const)(
+    "rechecks the current guard before admission and commit: %s",
+    async (kind) => {
+      const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+      const committed = vi.fn();
+      let valid = true;
+      const unregister = registerModuleLeaveGuard(ui, "mail", async (request) => {
+        request.onNavigationCommitted?.(() => valid, committed);
+        return true;
+      });
+      const admitted = deferred<void>();
+      const release = deferred<void>();
+      let current: boolean | undefined;
+      let mounted = ["mail"];
+      const removeAdmission = registerPageAdmission(ui, async (change) => {
+        admitted.resolve();
+        await release.promise;
+        current = change.current();
+        if (current) mounted = [...mounted, "tasks"];
+        return change.commit();
+      });
+      const open = ui.getState().openModule("tasks");
+      await admitted.promise;
+      if (kind === "approval-changed") valid = false;
+      else {
+        unregister();
+        registerModuleLeaveGuard(ui, "mail", () => true);
+      }
+      release.resolve();
+      expect(await open).toBe(false);
+      expect(current).toBe(false);
+      expect(mounted).toEqual(["mail"]);
+      expect(ui.getState()).toMatchObject({ activeModule: "mail", openTabs: ["mail"] });
+      expect(committed).not.toHaveBeenCalled();
+      removeAdmission();
+    },
+  );
+
+  test("does not notify a departure whose onOpen throws after the route action", async () => {
+    const ui = createUiStore({ activeModule: "mail", openTabs: ["mail"] });
+    const committed = vi.fn();
+    registerModuleLeaveGuard(ui, "mail", async (request) => {
+      request.onNavigationCommitted?.(() => true, committed);
+      return true;
+    });
+    await expect(
+      ui.getState().openModule("tasks", {
+        onOpen: () => {
+          throw new Error("synthetic onOpen failure");
+        },
+      }),
+    ).rejects.toThrow("synthetic onOpen failure");
+    expect(ui.getState().activeModule).toBe("tasks");
+    expect(committed).not.toHaveBeenCalled();
+  });
+
   test("标签排列在新 store 中读取浏览器保存的偏好", () => {
     const values = new Map<string, string>();
     vi.stubGlobal("window", {

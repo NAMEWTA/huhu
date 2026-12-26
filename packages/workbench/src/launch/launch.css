@@ -5,7 +5,13 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--rail-base);
+    background: var(--launch-backdrop);
+  }
+  @media (forced-colors: active) {
+    .shell-vault-launch {
+      background: Canvas;
+      color: CanvasText;
+    }
   }
   .shell-vault-launch-main {
     display: flex;
@@ -48,7 +54,7 @@
     block-size: var(--mark-size);
   }
   .shell-launch-brand h1 {
-    font-size: 28px;
+    font-size: var(--fs-display);
     letter-spacing: -1px;
   }
   .shell-vault-launch-card :is(h1, h2, p) {

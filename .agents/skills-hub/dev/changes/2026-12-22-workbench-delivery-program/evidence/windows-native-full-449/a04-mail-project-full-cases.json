@@ -1,0 +1,1170 @@
+{
+  "result": {
+    "passed": 181,
+    "failed": 1,
+    "skipped": 0,
+    "todo": 0,
+    "total": 182
+  },
+  "cases": [
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "shows the three steps with the account information first",
+      "status": "passed",
+      "duration": 118.77210000000014
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "infers QQ and Gmail from addresses and tests a non-OAuth provider automatically",
+      "status": "passed",
+      "duration": 108.9031
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "keeps an incomplete step one in place and focuses the first invalid field",
+      "status": "passed",
+      "duration": 45.38729999999987
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "opens custom servers by default and reveals the first invalid field after collapse",
+      "status": "passed",
+      "duration": 46.39509999999973
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "closes the configuration guide on Escape and returns to the populated account form",
+      "status": "passed",
+      "duration": 67.74489999999969
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "shows a safe delivery failure and only retries the selected undelivered recipients",
+      "status": "passed",
+      "duration": 100.71950000000015
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "verifies the connection, lists folders and saves exactly one account",
+      "status": "passed",
+      "duration": 94.64219999999978
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "saves the folders the user picked",
+      "status": "passed",
+      "duration": 77.30209999999988
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "refuses to save without INBOX and stays on the folder step",
+      "status": "passed",
+      "duration": 54.7189000000003
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "keeps a rejected connection on the verify step with the reason and lets the user retry",
+      "status": "passed",
+      "duration": 70.39870000000019
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "explains a rejected credential and goes back with the typed draft intact",
+      "status": "passed",
+      "duration": 69.65160000000014
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "drops the earlier verification and releases its setup when a connection input changes",
+      "status": "passed",
+      "duration": 104.32140000000027
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "discards a verification that answers after the user has left the step",
+      "status": "passed",
+      "duration": 60.33570000000009
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "cancels an in-flight verification when the dialog is closed",
+      "status": "passed",
+      "duration": 49.90980000000036
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "releases a verified but unsaved setup when the dialog is closed",
+      "status": "passed",
+      "duration": 60.509199999999964
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "ignores a second click while verification is running",
+      "status": "passed",
+      "duration": 59.5021999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "saves once when the save button is clicked twice",
+      "status": "passed",
+      "duration": 65.59039999999959
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "shows a failed save on the folder step and keeps the setup usable for another try",
+      "status": "passed",
+      "duration": 78.38509999999997
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "uses two steps for browser authorization and hands over the finished account",
+      "status": "passed",
+      "duration": 77.93690000000015
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "releases a waiting browser authorization when the user goes back",
+      "status": "passed",
+      "duration": 92.93910000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "shows the Web configuration requirement and offers an authorization link when popups are blocked",
+      "status": "passed",
+      "duration": 70.35719999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "keeps the repair path as a single form that updates only the credential",
+      "status": "passed",
+      "duration": 55.08789999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\account-dialog.test.tsx",
+      "name": "flags a rejected repair credential on the password field",
+      "status": "passed",
+      "duration": 31.29150000000027
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts-engine.test.ts",
+      "name": "邮件账号在 Safe 锁定时可保存和读回，恢复后要求重新配置",
+      "status": "passed",
+      "duration": 1262.6335000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts-engine.test.ts",
+      "name": "原邮箱认证修复使用当前 revision，失败、冲突和取消保留原绑定",
+      "status": "passed",
+      "duration": 633.6655000000001
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "covers the 18 named Issue #8 presets, custom, and both Perfect domains",
+      "status": "passed",
+      "duration": 4.652399999999943
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "discovers and selects real loopback folders, then reopens the isolated Vault",
+      "status": "passed",
+      "duration": 78.55150000000003
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "preserves enabled SMTP overrides and binds the password to those settings",
+      "status": "passed",
+      "duration": 18.816499999999905
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "probes INBOX independently of a NAMESPACE prefix (selectable)",
+      "status": "passed",
+      "duration": 21.149999999999864
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "probes INBOX independently of a NAMESPACE prefix (missing)",
+      "status": "passed",
+      "duration": 13.538900000000012
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "probes INBOX independently of a NAMESPACE prefix (noselect)",
+      "status": "passed",
+      "duration": 7.9978000000000975
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "probes INBOX independently of a NAMESPACE prefix (nonexistent)",
+      "status": "passed",
+      "duration": 9.016700000000128
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "discards previous folders when a synchronous abort callback starts a retest during update",
+      "status": "passed",
+      "duration": 21.79430000000002
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "does not start a retest superseded by a synchronous abort callback (update)",
+      "status": "passed",
+      "duration": 15.186100000000124
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "does not start a retest superseded by a synchronous abort callback (close)",
+      "status": "passed",
+      "duration": 5.16599999999994
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "invalidates a late response after changing address",
+      "status": "passed",
+      "duration": 4.98090000000002
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "invalidates a late response after changing authentication",
+      "status": "passed",
+      "duration": 4.80639999999994
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "invalidates a late response after changing port",
+      "status": "passed",
+      "duration": 4.45939999999996
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "a changed target never receives the previous password by default",
+      "status": "passed",
+      "duration": 4.00890000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "cancelling a real loopback LIST closes the socket and leaves no account",
+      "status": "passed",
+      "duration": 8.42599999999993
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "loopback authentication errors leave an editable form and no account",
+      "status": "passed",
+      "duration": 7.466799999999921
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "loopback folder-list errors leave an editable form and no account",
+      "status": "passed",
+      "duration": 7.435500000000047
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "loopback network errors leave an editable form and no account",
+      "status": "passed",
+      "duration": 7.181100000000015
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "loopback tls errors leave an editable form and no account",
+      "status": "passed",
+      "duration": 7.230800000000045
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "a self-signed TLS certificate is rejected before the IMAP session",
+      "status": "passed",
+      "duration": 14.027199999999993
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "failed discovery, protection and Vault publication leave no partial account; retry commits once",
+      "status": "passed",
+      "duration": 28.336099999999988
+    },
+    {
+      "file": "plugins\\mail\\test\\accounts.test.ts",
+      "name": "OAuth templates use a distinct path before any password discovery",
+      "status": "passed",
+      "duration": 4.1884000000000015
+    },
+    {
+      "file": "plugins\\mail\\test\\ai-selection-engine.test.ts",
+      "name": "邮件 AI 仅使用当次确认，拒绝重放、换 Vault 和旧目的地，且取消中止在途响应",
+      "status": "passed",
+      "duration": 1084.8995
+    },
+    {
+      "file": "plugins\\mail\\test\\ai-settings-engine.test.ts",
+      "name": "邮件 AI 合成连接、修订、Key 操作、重启及恢复使用真实 Engine",
+      "status": "passed",
+      "duration": 11143.8678
+    },
+    {
+      "file": "plugins\\mail\\test\\automation-schedule.test.ts",
+      "name": "account plans are independently scheduled, preserved while Mail is disabled and retired with the matching account",
+      "status": "passed",
+      "duration": 1029.4204
+    },
+    {
+      "file": "plugins\\mail\\test\\automation-schedule.test.ts",
+      "name": "preview and stale, removed, unconfigured or expired drafts do not send; reconfirmation changes the frozen revision",
+      "status": "passed",
+      "duration": 782.1239999999998
+    },
+    {
+      "file": "plugins\\mail\\test\\automation-schedule.test.ts",
+      "name": "outbox adoption, lost acknowledgement, restart and selective retry preserve the original operation",
+      "status": "passed",
+      "duration": 962.1972000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "浏览器上传 rejected 在读取撤权证据前冻结会话，保留原草稿和句柄",
+      "status": "passed",
+      "duration": 221.5048999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "浏览器上传 unknown 在读取撤权证据前冻结会话，保留原草稿和句柄",
+      "status": "passed",
+      "duration": 394.2212999999997
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "浏览器上传 invalid 在读取撤权证据前冻结会话，保留原草稿和句柄",
+      "status": "passed",
+      "duration": 274.49530000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "浏览器上传 other-receipt 在读取撤权证据前冻结会话，保留原草稿和句柄",
+      "status": "passed",
+      "duration": 234.7455
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "浏览器上传 success 在读取撤权证据前冻结会话，保留原草稿和句柄",
+      "status": "passed",
+      "duration": 52.88279999999986
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "正常离开写信页时已发POST的中断仍保留原句柄，重开不能盲目重传",
+      "status": "passed",
+      "duration": 96.57630000000017
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "同一草稿上传恢复记录不能写入时，不传送原件且只清理未使用登记",
+      "status": "passed",
+      "duration": 44.214100000000144
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "登记待回执时点击取消上传不发送原件，取消原句柄并允许新附件",
+      "status": "passed",
+      "duration": 82.89160000000038
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "移除未发送草稿的附件：不弹确认，服务端确认后只做行高收起，收起结束才离开列表",
+      "status": "passed",
+      "duration": 59.33660000000009
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，accepted 不会重复提交",
+      "status": "passed",
+      "duration": 55.79509999999982
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，partially-accepted 不会重复提交",
+      "status": "passed",
+      "duration": 56.811399999999594
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，not-delivered 不会重复提交",
+      "status": "passed",
+      "duration": 59.95360000000073
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，missing 不会重复提交",
+      "status": "passed",
+      "duration": 66.40230000000065
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，unknown 不会重复提交",
+      "status": "passed",
+      "duration": 62.89509999999973
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，sending 不会重复提交",
+      "status": "passed",
+      "duration": 49.75430000000051
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "响应丢失按草稿版本找原始投递，mismatch 不会重复提交",
+      "status": "passed",
+      "duration": 74.83729999999923
+    },
+    {
+      "file": "plugins\\mail\\test\\composer-attachments.test.tsx",
+      "name": "TIMEOUT 后跨账号重开禁发和禁建计划，切库丢弃晚到回执，恢复后只定位原操作",
+      "status": "passed",
+      "duration": 185.2476999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: a@example.test, second!tag@example.test",
+      "status": "passed",
+      "duration": 13.328799999999774
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: a@example.test, \"other box\"@example.test",
+      "status": "passed",
+      "duration": 1.664600000000064
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: a@example.test\r\nFrom: second!tag@example.test",
+      "status": "passed",
+      "duration": 1.0264999999999418
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: a@example.test\r\nFrom:",
+      "status": "passed",
+      "duration": 0.690599999999904
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: a@example.test, Empty:;",
+      "status": "passed",
+      "duration": 0.7658999999998741
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "公开地址过滤不能把多义 From 变成唯一发件人 From: Empty:;\r\nFrom: a@example.test",
+      "status": "passed",
+      "duration": 0.6424000000001797
+    },
+    {
+      "file": "plugins\\mail\\test\\conversations-engine.test.ts",
+      "name": "真实 IMAP 缓存先归并再分页，保持公开联系人和原来源且零 SMTP",
+      "status": "failed",
+      "duration": 2552.6437
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "只读 Engine 不能发布在独立 Safe 写入后已不连贯的整库包",
+      "status": "passed",
+      "duration": 1171.6473
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "整库备份不会发布引用新 Mail 附件却遗漏附件目录的数据包",
+      "status": "passed",
+      "duration": 352.03709999999955
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "发布对象后取消或 CAS 拒写，排队的数据包只选择已提交引用",
+      "status": "passed",
+      "duration": 397.52829999999994
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "Mail 停用时开始导出，重新启用后的附件提交仍等同一份快照",
+      "status": "passed",
+      "duration": 308.84040000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "数据包引用读取拒绝未知草稿格式和损坏的发件记录",
+      "status": "passed",
+      "duration": 225.15580000000045
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "Engine 重开与 ZIP 恢复后按摘要读回独立受管字节，回收遵守共享引用与导出队列",
+      "status": "passed",
+      "duration": 473.91899999999987
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "Engine 报告丢失、损坏、超限与中断，失败保全草稿和已提交字节",
+      "status": "passed",
+      "duration": 264.21630000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\draft-attachments-engine.test.ts",
+      "name": "Engine 草稿正文和附件共用条件写，败者不打开源且 RPC 拒绝路径与伪造引用",
+      "status": "passed",
+      "duration": 377.0727000000006
+    },
+    {
+      "file": "plugins\\mail\\test\\drafts-engine.test.ts",
+      "name": "离线草稿可切换发件账号，Engine、只读和新格式 ZIP 重开保留原始内容",
+      "status": "passed",
+      "duration": 1227.0794
+    },
+    {
+      "file": "plugins\\mail\\test\\drafts-engine.test.ts",
+      "name": "草稿原子替换失败保留字节，并发 CAS 仅一个获胜，明确丢弃后迟到提交不能恢复",
+      "status": "passed",
+      "duration": 406.8679000000002
+    },
+    {
+      "file": "plugins\\mail\\test\\messages-engine.test.ts",
+      "name": "两个邮箱的相同 UID 保持独立，重开及 UIDVALIDITY 换代后仍只读原账号",
+      "status": "passed",
+      "duration": 1551.6840999999995
+    },
+    {
+      "file": "plugins\\mail\\test\\messages-engine.test.ts",
+      "name": "普通目录副本的未读计数沿用对话的胜出副本 [ 'Archive', 'Work' ]",
+      "status": "passed",
+      "duration": 74.24150000000009
+    },
+    {
+      "file": "plugins\\mail\\test\\messages-engine.test.ts",
+      "name": "普通目录副本的未读计数沿用对话的胜出副本 [ 'Work', 'Archive' ]",
+      "status": "passed",
+      "duration": 63.96270000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\messages-engine.test.ts",
+      "name": "一号邮箱的缓存被 Vault 拦截时，两号邮箱仍可列出，健康邮箱可阅读，异常邮箱可改名",
+      "status": "passed",
+      "duration": 66.57200000000012
+    },
+    {
+      "file": "plugins\\mail\\test\\messages-engine.test.ts",
+      "name": "邮件分栏经过现有设置能力分别合并，重开读取同一 Vault，其他 Vault 使用默认值",
+      "status": "passed",
+      "duration": 8.323899999999412
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "切回账号时恢复筛选后的联系人和页窗",
+      "status": "passed",
+      "duration": 75.76620000000003
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "宽度足够时联系人栏与阅读栏并排，没有返回键，分隔条仍可拖动",
+      "status": "passed",
+      "duration": 25.36329999999998
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "单栏时选中对话推入阅读栏；返回邮件列表保住联系人栏的节点与滚动位置，焦点回到那一行",
+      "status": "passed",
+      "duration": 102.95580000000018
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "联系人栏的定位覆盖只适用于并排布局",
+      "status": "passed",
+      "duration": 1.6771999999996297
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏",
+      "status": "passed",
+      "duration": 36.67470000000003
+    },
+    {
+      "file": "plugins\\mail\\test\\motion-adoption.test.tsx",
+      "name": "删除邮箱确认的初始焦点在取消上",
+      "status": "passed",
+      "duration": 24.297700000000077
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-catalog.test.ts",
+      "name": "Mail OAuth catalog can be configured while disabled and survives an Engine restart",
+      "status": "passed",
+      "duration": 3464.3034000000002
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "production OAuth service addresses distinguish personal Outlook and Exchange Online",
+      "status": "passed",
+      "duration": 1.943699999999808
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "production Outlook authorization uses Exchange by default and accepts only explicit preauthorized Graph scopes",
+      "status": "passed",
+      "duration": 1.817700000000059
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph backfills the 201st historical message when the list still includes a verified deletion",
+      "status": "passed",
+      "duration": 187.99580000000014
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "OAuth uses the real dispatcher, callback, module credentials, IMAP and SMTP with isolated issuers",
+      "status": "passed",
+      "duration": 13462.104899999998
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph backfills past a stale listing entry after 201 uncached deletions",
+      "status": "passed",
+      "duration": 548.3218000000015
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph silently restores old Inbox mail after restart and notifies a genuinely new older arrival",
+      "status": "passed",
+      "duration": 711.6762000000017
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph retains a trimmed removal across restart and restores the old mail without a notice",
+      "status": "passed",
+      "duration": 727.031500000001
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph notifies an older list-only arrival when delta confirms it after MIME eviction",
+      "status": "passed",
+      "duration": 712.8833999999988
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph notifies an older list-only arrival still in the MIME window when delta confirms it",
+      "status": "passed",
+      "duration": 600.5501000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph notifies a confirmed arrival after a full MIME window opens across restart",
+      "status": "passed",
+      "duration": 811.5191999999988
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph keeps mail seen by the initial delta silent after backfill and restart",
+      "status": "passed",
+      "duration": 642.018500000002
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph notifies an older list-only arrival after a partial unread update and restart",
+      "status": "passed",
+      "duration": 577.7805999999982
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph resumes conflicting message verification across the round budget and Engine restart",
+      "status": "passed",
+      "duration": 485.20969999999943
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph records no delivery when reauthorization disables sending during MIME build",
+      "status": "passed",
+      "duration": 617.5827000000027
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Outlook reauthorization cancels the old Graph page and immediately refreshes through Exchange",
+      "status": "passed",
+      "duration": 505.3480000000018
+    },
+    {
+      "file": "plugins\\mail\\test\\oauth-engine.test.ts",
+      "name": "Graph records the revoked send permission and keeps the recipient eligible after reauthorization",
+      "status": "passed",
+      "duration": 679.5247999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "确认清理隔离旧同步，重开后保留已读覆盖、附件、认证和未知投递",
+      "status": "passed",
+      "duration": 1034.2585999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail ZIP 预检拒绝覆盖，确认后恢复选中的持久数据并可重开重试",
+      "status": "passed",
+      "duration": 1230.0566
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 备份内的同地址账号可按各自 ID 恢复到空 Vault",
+      "status": "passed",
+      "duration": 130.0049999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集只恢复 A 后，另选同地址 B 仍须确认（同一 ZIP=true）",
+      "status": "passed",
+      "duration": 60.89019999999982
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集只恢复 A 后，另选同地址 B 仍须确认（同一 ZIP=false）",
+      "status": "passed",
+      "duration": 67.08669999999984
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集显式独立恢复第二账号失败后可使用原双选参数重开续跑",
+      "status": "passed",
+      "duration": 132.9339999999993
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 同地址子集第二账号失败并重开后'按原选择继续'",
+      "status": "passed",
+      "duration": 298.96839999999975
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 同地址子集第二账号失败并重开后'仍拦截后来出现的同地址账号'",
+      "status": "passed",
+      "duration": 169.2336000000014
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集从 v1 恢复后更换定位版本仍识别同一独立账号",
+      "status": "passed",
+      "duration": 78.1906999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集从 v2 恢复后更换定位版本仍识别同一独立账号",
+      "status": "passed",
+      "duration": 79.35800000000017
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Mail 子集同地址须显式选择，独立 ID 与恢复结果可重开重试",
+      "status": "passed",
+      "duration": 201.53340000000026
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "本地删除邮箱按 ID 和预览修订执行，停止在途 IMAP/SMTP 并可重启续清理",
+      "status": "passed",
+      "duration": 1089.7436000000016
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "真实 IMAP 转发只发送纳入草稿的字节，新话题换账号且不沿用线程",
+      "status": "passed",
+      "duration": 886.7973999999995
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "真实 IMAP 回复保留来源、草稿和 SMTP 线程头，拒收重试沿用原信",
+      "status": "passed",
+      "duration": 755.4627999999993
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "工作台能力使用回环 IMAP 添加邮箱，重开草稿后只重试拒收项并保留待核实记录",
+      "status": "passed",
+      "duration": 759.1942999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Engine 对两个来路只认领一次，冻结内容、密送信封和附件后只发一次 DATA",
+      "status": "passed",
+      "duration": 697.8011999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "冻结前拒绝百分号编码或 HTML 转义后超限的正文，不污染发件箱和后续投递",
+      "status": "passed",
+      "duration": 447.1090000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Engine 在草稿过期、附件缺失、只读、收件专用或认领写失败时不开 SMTP",
+      "status": "passed",
+      "duration": 383.5841999999975
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Engine 持久区分拒收、部分接受和 DATA 确认丢失，重开及回执写失败均不重投",
+      "status": "passed",
+      "duration": 890.755799999999
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Engine 只重试选定的明确拒收地址，删除本地详情后仍保留防重认领",
+      "status": "passed",
+      "duration": 992.0208999999995
+    },
+    {
+      "file": "plugins\\mail\\test\\outbox-engine.test.ts",
+      "name": "Engine 关闭途中保留未知，迟到结果无法恢复已删除详情",
+      "status": "passed",
+      "duration": 550.4677000000011
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "shows a single account empty state when the Vault has no mailboxes",
+      "status": "passed",
+      "duration": 74.0619000000006
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "collapses Cc and Bcc in the composer until the toggle opens them",
+      "status": "passed",
+      "duration": 209.7539999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件模块（宽度写入成功 true）",
+      "status": "passed",
+      "duration": 177.97829999999976
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "取消离开时未保存的草稿和分栏宽度都保留，反馈归邮件模块（宽度写入成功 false）",
+      "status": "passed",
+      "duration": 143.72769999999946
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "successful module departure closes only the saved composer (Activity=false)",
+      "status": "passed",
+      "duration": 265.2478000000001
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "successful module departure closes only the saved composer (Activity=true)",
+      "status": "passed",
+      "duration": 234.01330000000053
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "rejects a pending departure when Mail approval changes: new-composer",
+      "status": "passed",
+      "duration": 62.50710000000072
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "rejects a pending departure when Mail approval changes: permission-change",
+      "status": "passed",
+      "duration": 44.54700000000048
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "persists the first resize once the Vault is confirmed writable",
+      "status": "passed",
+      "duration": 46.52880000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "previews pointer moves and saves only the committed width, preserving Home and End",
+      "status": "passed",
+      "duration": 110.10730000000149
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "keeps module navigation and Vault close pending until queued widths settle",
+      "status": "passed",
+      "duration": 62.70640000000094
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "denies leave on a failed save and retries the same displayed value",
+      "status": "passed",
+      "duration": 52.72990000000027
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "keeps a successful width when the pre-write settings read resolves late",
+      "status": "passed",
+      "duration": 56.14980000000105
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "joins a single unfinished settings read and saves both panes before leaving",
+      "status": "passed",
+      "duration": 78.77340000000004
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "does not approve window on a save receipt for an earlier editor snapshot",
+      "status": "passed",
+      "duration": 114.03670000000056
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "does not approve vault on a save receipt for an earlier editor snapshot",
+      "status": "passed",
+      "duration": 79.90090000000055
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "does not approve same-module on a save receipt for an earlier editor snapshot",
+      "status": "passed",
+      "duration": 92.3140000000003
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "does not approve navigation on a save receipt for an earlier editor snapshot",
+      "status": "passed",
+      "duration": 78.49089999999887
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "does not submit the earlier saved revision when a later real editor input arrives during save",
+      "status": "passed",
+      "duration": 151.3155999999999
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "keeps an actual LRU ModulePane protection for a late edit after a throwing route action",
+      "status": "passed",
+      "duration": 133.89599999999882
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "allows a durable unknown submission to park and recover the original revision without resubmitting",
+      "status": "passed",
+      "duration": 179.29479999999967
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "retains later input after a confirmed discard of the original earlier draft",
+      "status": "passed",
+      "duration": 141.20089999999982
+    },
+    {
+      "file": "plugins\\mail\\test\\pane-save.test.tsx",
+      "name": "keeps the original Mail draft when a later global exit participant waits and new input arrives",
+      "status": "passed",
+      "duration": 166.38789999999972
+    },
+    {
+      "file": "plugins\\mail\\test\\remote-images.test.ts",
+      "name": "单封批准只接通合规图片的固定 DNS 地址，限制响应类型、大小和跳转",
+      "status": "passed",
+      "duration": 12.908399999999972
+    },
+    {
+      "file": "plugins\\mail\\test\\remote-images.test.ts",
+      "name": "拒绝私有地址、映射地址、回环、链路本地及特殊用途地址",
+      "status": "passed",
+      "duration": 6.918200000000013
+    },
+    {
+      "file": "plugins\\mail\\test\\search-command.test.ts",
+      "name": "切换到邮件被拒绝后，后来打开邮件不会显示此前的搜索",
+      "status": "passed",
+      "duration": 1.9424000000000206
+    },
+    {
+      "file": "plugins\\mail\\test\\search-dialog.test.tsx",
+      "name": "展开、收起 HTML 引用保留原文与引用节点",
+      "status": "passed",
+      "duration": 33.29150000000027
+    },
+    {
+      "file": "plugins\\mail\\test\\search-dialog.test.tsx",
+      "name": "回车定位搜索结果时，在原生模态关闭并还原焦点后交给原邮件",
+      "status": "passed",
+      "duration": 95.41930000000002
+    },
+    {
+      "file": "plugins\\mail\\test\\search-dialog.test.tsx",
+      "name": "阅读大信只展示摘要，离线失败可在原处重试并回读正文",
+      "status": "passed",
+      "duration": 17.7190999999998
+    },
+    {
+      "file": "plugins\\mail\\test\\sync-engine.test.ts",
+      "name": "IMAP bounds initial history, recovers at the next plan slot and retains exact notice targets",
+      "status": "passed",
+      "duration": 3449.0950999999995
+    },
+    {
+      "file": "plugins\\mail\\test\\sync-engine.test.ts",
+      "name": "notification routing accepts only Mail notices from the mounted Vault and Engine endpoint",
+      "status": "passed",
+      "duration": 1.231999999999971
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-exposure.test.ts",
+      "name": "Mail 静态目录完整，默认关闭且秘密编辑和工作台批准不可外授",
+      "status": "passed",
+      "duration": 2.723399999999856
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-exposure.test.ts",
+      "name": "保险箱锁定时 Mail 仍可按授权认证，整库包恢复定义和受管附件（CLI）",
+      "status": "passed",
+      "duration": 5772.212100000001
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-exposure.test.ts",
+      "name": "保险箱锁定时 Mail 仍可按授权认证，整库包恢复定义和受管附件（HTTP MCP）",
+      "status": "passed",
+      "duration": 3026.866
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-exposure.test.ts",
+      "name": "Mail 逐项默认关、开放、撤销、领域重交及 AI 一次性批准（CLI）",
+      "status": "passed",
+      "duration": 6230.3598
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-exposure.test.ts",
+      "name": "Mail 逐项默认关、开放、撤销、领域重交及 AI 一次性批准（HTTP MCP）",
+      "status": "passed",
+      "duration": 6201.5151000000005
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-intents.test.ts",
+      "name": "Mail 回执合并同一主体的在途操作，重启只回放安全投影",
+      "status": "passed",
+      "duration": 10.138500000000022
+    },
+    {
+      "file": "plugins\\mail\\test\\tool-intents.test.ts",
+      "name": "Mail 回执遇到已受理但未完成的效果时只回报未知",
+      "status": "passed",
+      "duration": 2.5270000000000437
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "连续注销的四个 Web 会话各释放两个未领取附件，下一会话仍可登记和上传",
+      "status": "passed",
+      "duration": 249.65159999999992
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "Web Key 撤销 回收所属配额并保留其他活会话的句柄",
+      "status": "passed",
+      "duration": 121.0326
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "会话到期 回收所属配额并保留其他活会话的句柄",
+      "status": "passed",
+      "duration": 114.36620000000016
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "公开监听换代后旧附件句柄失效，新会话可立即登记",
+      "status": "passed",
+      "duration": 98.94759999999997
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "真实邮件草稿上传撤权按正文与提交阶段区分 receiving",
+      "status": "passed",
+      "duration": 47.959499999999935
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "真实邮件草稿上传撤权按正文与提交阶段区分 published",
+      "status": "passed",
+      "duration": 51.60519999999997
+    },
+    {
+      "file": "plugins\\mail\\test\\web-draft-attachments.engine.test.ts",
+      "name": "Web 流上传超过 JSON 上限，句柄限定会话、Vault、用途、时限和已登记字节数",
+      "status": "passed",
+      "duration": 344.58550000000014
+    },
+    {
+      "file": "plugins\\mail\\test\\web-oauth-callback.test.ts",
+      "name": "机密 Web 客户端要求 ID 和服务器端密钥，环境值不回到浏览器",
+      "status": "passed",
+      "duration": 2.0979999999999563
+    },
+    {
+      "file": "plugins\\mail\\test\\web-oauth-callback.test.ts",
+      "name": "Web OAuth 使用精确 HTTPS 回调、PKCE、单次 state 及发起会话",
+      "status": "passed",
+      "duration": 149.7314
+    }
+  ],
+  "coverage": {
+    "expectedFiles": [
+      "plugins/mail/test/account-dialog.test.tsx",
+      "plugins/mail/test/accounts-engine.test.ts",
+      "plugins/mail/test/accounts.test.ts",
+      "plugins/mail/test/ai-selection-engine.test.ts",
+      "plugins/mail/test/ai-settings-engine.test.ts",
+      "plugins/mail/test/automation-schedule.test.ts",
+      "plugins/mail/test/composer-attachments.test.tsx",
+      "plugins/mail/test/conversations-engine.test.ts",
+      "plugins/mail/test/draft-attachments-engine.test.ts",
+      "plugins/mail/test/drafts-engine.test.ts",
+      "plugins/mail/test/messages-engine.test.ts",
+      "plugins/mail/test/motion-adoption.test.tsx",
+      "plugins/mail/test/oauth-catalog.test.ts",
+      "plugins/mail/test/oauth-engine.test.ts",
+      "plugins/mail/test/outbox-engine.test.ts",
+      "plugins/mail/test/pane-save.test.tsx",
+      "plugins/mail/test/remote-images.test.ts",
+      "plugins/mail/test/search-command.test.ts",
+      "plugins/mail/test/search-dialog.test.tsx",
+      "plugins/mail/test/sync-engine.test.ts",
+      "plugins/mail/test/tool-exposure.test.ts",
+      "plugins/mail/test/tool-intents.test.ts",
+      "plugins/mail/test/web-draft-attachments.engine.test.ts",
+      "plugins/mail/test/web-oauth-callback.test.ts"
+    ],
+    "originalCount": 181,
+    "expectedOriginalCohortSha256": "204464da3898495e7ecccd1ef80de4848013a034814e50640e69c2fefd1c98e2",
+    "actualOriginalCohortSha256": "204464da3898495e7ecccd1ef80de4848013a034814e50640e69c2fefd1c98e2",
+    "newWitness": {
+      "file": "plugins/mail/test/composer-attachments.test.tsx",
+      "name": "登记待回执时点击取消上传不发送原件，取消原句柄并允许新附件"
+    },
+    "newWitnessCount": 1,
+    "uniqueCaseCount": 182,
+    "expectedCount": 182,
+    "actualFiles": [
+      "plugins/mail/test/account-dialog.test.tsx",
+      "plugins/mail/test/accounts-engine.test.ts",
+      "plugins/mail/test/accounts.test.ts",
+      "plugins/mail/test/ai-selection-engine.test.ts",
+      "plugins/mail/test/ai-settings-engine.test.ts",
+      "plugins/mail/test/automation-schedule.test.ts",
+      "plugins/mail/test/composer-attachments.test.tsx",
+      "plugins/mail/test/conversations-engine.test.ts",
+      "plugins/mail/test/draft-attachments-engine.test.ts",
+      "plugins/mail/test/drafts-engine.test.ts",
+      "plugins/mail/test/messages-engine.test.ts",
+      "plugins/mail/test/motion-adoption.test.tsx",
+      "plugins/mail/test/oauth-catalog.test.ts",
+      "plugins/mail/test/oauth-engine.test.ts",
+      "plugins/mail/test/outbox-engine.test.ts",
+      "plugins/mail/test/pane-save.test.tsx",
+      "plugins/mail/test/remote-images.test.ts",
+      "plugins/mail/test/search-command.test.ts",
+      "plugins/mail/test/search-dialog.test.tsx",
+      "plugins/mail/test/sync-engine.test.ts",
+      "plugins/mail/test/tool-exposure.test.ts",
+      "plugins/mail/test/tool-intents.test.ts",
+      "plugins/mail/test/web-draft-attachments.engine.test.ts",
+      "plugins/mail/test/web-oauth-callback.test.ts"
+    ],
+    "actualCaseCount": 182,
+    "notSelectedByDesign": 0,
+    "verified": true
+  }
+}

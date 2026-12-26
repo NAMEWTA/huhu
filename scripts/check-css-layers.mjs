@@ -32,8 +32,56 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
 const posix = (p) => p.split(path.sep).join("/");
 const errors = [];
 const layeredImports = new Set();
+const explicitlyLayeredOwners = new Map();
+
+// The new standalone entry sheets keep their original top-level layer names;
+// adding layer(...) to an already layered sheet would create nested layers.
+function ownerOfSheet(file) {
+  if (file.startsWith("packages/ui/src/styles/")) return "packages/ui";
+  if (file.startsWith("packages/workbench/src/")) return "packages/workbench";
+  const plugin = /^plugins\/([^/]+)\/src\/ui\//.exec(file);
+  return plugin ? `plugins/${plugin[1]}` : undefined;
+}
+
+function explicitOwner(file, root) {
+  const owner = ownerOfSheet(file);
+  // The workbench's original shell.css already had both shell and components
+  // blocks; splitting the file must not change their cascade membership.
+  const layers =
+    owner === "packages/ui" && file.startsWith("packages/ui/src/styles/components/")
+      ? ["components"]
+      : owner === "packages/workbench"
+        ? ["shell", "components"]
+        : owner?.startsWith("plugins/")
+          ? ["modules"]
+          : [];
+  if (!layers.length || !fs.lstatSync(file).isFile()) return;
+  let declaredOrder = false;
+  let hasBlock = false;
+  for (const node of root.nodes) {
+    if (node.type === "comment") continue;
+    if (node.type !== "atrule" || node.name !== "layer") return;
+    const params = node.params.replace(/\s+/g, " ").trim();
+    if (!node.nodes) {
+      if (declaredOrder || hasBlock || params !== LAYERS) return;
+      declaredOrder = true;
+    } else {
+      if (!declaredOrder || !layers.includes(params)) return;
+      hasBlock = true;
+    }
+  }
+  // No remote, indirect or otherwise unproved CSS enters the new allowance.
+  let imports = false;
+  root.walkAtRules("import", () => {
+    imports = true;
+  });
+  if (declaredOrder && hasBlock && !imports) return owner;
+}
+
 for (const f of files) {
   const root = postcss.parse(fs.readFileSync(f, "utf8"), { from: f });
+  const owner = explicitOwner(f, root);
+  if (owner) explicitlyLayeredOwners.set(f, owner);
   root.walkAtRules("import", (r) => {
     if (/layer\(/.test(r.params)) {
       const m = r.params.match(/^["']([^"']+)["']/);
@@ -85,10 +133,16 @@ for (const f of files) {
     if (n.type === "atrule" && n.name === "import") {
       const target = n.params.match(/^["']([^"']+)["']/)?.[1];
       const resolved = target?.startsWith(".") ? posix(path.normalize(path.join(path.dirname(f), target))) : null;
-      // 不带 layer() 的导入只允许：不分层白名单文件，以及自己在文件里声明了 @layer 的文件（themes.generated.css）
+      // 不带 layer() 的导入仍只允许既有不分层白名单、生成主题，以及同一所有者的
+      // 已证明完整独立分层的本地文件。已被 layer(...) 包裹的目标不能又走独立入口。
+      const ownStandalone =
+        resolved &&
+        explicitlyLayeredOwners.has(resolved) &&
+        explicitlyLayeredOwners.get(resolved) === ownerOfSheet(f) &&
+        !layeredImports.has(resolved);
       if (
         !/layer\(/.test(n.params) &&
-        !(resolved && (resolved in UNLAYERED || resolved.endsWith("themes.generated.css")))
+        !(resolved && (resolved in UNLAYERED || resolved.endsWith("themes.generated.css") || ownStandalone))
       )
         errors.push(`${f}:${n.source.start.line} @import 必须带 layer(...)：${n.params}`);
       return;

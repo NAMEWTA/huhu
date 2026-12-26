@@ -2,9 +2,9 @@ import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin
 import { randomUUID } from "node:crypto";
 import { durableWait } from "./fixtures/durable-wait.js";
 import { rmSync } from "node:fs";
-import { KnowledgeAccessGate } from "@huhu/kernel";
+import { ExposureStore, KnowledgeAccessGate, toolResourceIds } from "@huhu/kernel";
 import type { KnowledgeCapabilityOutput } from "@huhu/contracts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { boot } from "../../../apps/engine/src/boot.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { knowledgeFixture } from "./fixtures/knowledge.js";
@@ -13,6 +13,7 @@ import { knowledgeSyncPolicy } from "../src/engine/wiki/sync-policy.js";
 import { safeEvidenceText } from "../src/engine/knowledge/evidence-filter.js";
 import { knowledgeAccessState, knowledgeAccessResourceStep } from "../src/engine/knowledge/access.js";
 import { hashKnowledgeBytes } from "../src/engine/knowledge/normalize-source.js";
+import { PUBLICATION_PATH } from "../src/engine/knowledge/publication.js";
 
 test(
   "Engine protects a published source across Notes stop and damaged policy state",
@@ -51,6 +52,42 @@ test(
         error: { code: "NOT_FOUND" },
       });
       expect(await request("desktop", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
+      const ordinary = "Docs/Ordinary.md";
+      f.put(ordinary, "authority independent ordinary note");
+      await engine.index.build();
+      engine.index.refreshPaths([file, ordinary]);
+      const exposure = new ExposureStore(engine.vault.files);
+      const reader = { caller: "web:fixture", subject: "web:fixture" };
+      const owner = { caller: "desktop", subject: "desktop" };
+      const selected = () => Object.freeze([...toolResourceIds(exposure.snapshot(), "knowledge.scopes")]);
+      const state = () => knowledgeAccessState(f.files, f.catalog.writer, true);
+      const gate = new KnowledgeAccessGate(f.root, state, selected);
+      const parentProof = (actor: typeof reader, target: string) => {
+        const guard = gate.guard(actor);
+        return (guard as typeof guard & { searchParentDenied?: (path: string) => boolean }).searchParentDenied?.(
+          target,
+        );
+      };
+      const initial = state();
+      expect(Object.isFrozen(initial)).toBe(true);
+      expect(Object.isFrozen(initial.paths)).toBe(true);
+      expect(
+        initial.paths.every(
+          (rule) => Object.isFrozen(rule) && Object.isFrozen(rule.scope) && Object.isFrozen(rule.purposes),
+        ),
+      ).toBe(true);
+      expect(typeof initial.paths.find((rule) => rule.path === file)?.current).toBe("function");
+      expect(typeof initial.allowUnregistered).toBe("function");
+      expect(parentProof(reader, file)).toBe(true);
+      // A concrete file rule is NOT permission to prune its containing directory.
+      expect(parentProof(reader, "Docs")).toBe(false);
+      expect(parentProof(owner, file)).toBe(false);
+      const search = () => request("web:fixture", "vault.search", { query: "authority", limit: 5 });
+      const paths = (result: Awaited<ReturnType<typeof search>>) => {
+        if (!result.ok) throw new Error(result.error.message);
+        return (result.data as { hits: { path: string }[] }).hits.map((hit) => hit.path).sort();
+      };
+      expect(paths(await search())).toEqual([ordinary]);
       expect(
         await request("web:fixture", "knowledge.policy.update", { expectedRevision: "r0", grants: [] }),
       ).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
@@ -68,6 +105,51 @@ test(
         await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision }),
       ).toMatchObject({ ok: true, data: { changed: true } });
       expect(await request("web:fixture", "notes.read", { path: file })).toMatchObject({ ok: true, data: { text } });
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      const updateSelection = async (ids: string[]) => {
+        const resources = { "knowledge.scopes": ids };
+        const preview = await request("desktop", "gateway.policy.preview", { resources });
+        if (!preview.ok) throw new Error(preview.error.message);
+        const { revision, catalogRevision } = preview.data as { revision: number; catalogRevision: string };
+        expect(
+          await request("desktop", "gateway.policy.update", { resources, expectedRevision: revision, catalogRevision }),
+        ).toMatchObject({ ok: true });
+      };
+      await updateSelection([]);
+      expect(parentProof(reader, file)).toBe(true);
+      expect(paths(await search())).toEqual([ordinary]);
+      await updateSelection([scope.scopeId]);
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      const stalePolicy = state();
+      if (!policy.ok) throw new Error(policy.error.message);
+      const currentRevision = (policy.data as { revision: string }).revision;
+      const revoked = await request("desktop", "knowledge.policy.update", {
+        expectedRevision: currentRevision,
+        grants: [],
+      });
+      if (!revoked.ok) throw new Error(revoked.error.message);
+      expect(state().revision).not.toBe(stalePolicy.revision);
+      expect(parentProof(reader, file)).toBe(true);
+      expect(paths(await search())).toEqual([ordinary]);
+      const nextRevision = (revoked.data as { revision: string }).revision;
+      expect(
+        await request("desktop", "knowledge.policy.update", {
+          expectedRevision: nextRevision,
+          grants: [{ subject: reader.subject, scope, purposes: ["recall"] }],
+        }),
+      ).toMatchObject({ ok: true });
+      expect(parentProof(reader, file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
+      // A permission proof never certifies current bytes: ordinary external
+      // editor changes are adjudicated immediately, before an index refresh.
+      f.put(file, "new ordinary content");
+      expect(gate.guard(reader).searchIdentity(file)).toBe(false);
+      expect(paths(await search())).toEqual([ordinary]);
+      f.put(file, text);
+      engine.index.refreshPaths([file]);
+      expect(paths(await search())).toEqual([ordinary, file].sort());
       expect(await request("desktop", "plugins.setEnabled", { id: "notes", enabled: false })).toMatchObject({
         ok: true,
         data: { runtimeState: "inactive" },
@@ -318,3 +400,101 @@ test(
   },
   durableWait(20_000),
 );
+
+test("owner file-event bursts keep live empty-publication checks and follow the first real publication, pending work and withdrawal", async () => {
+  const f = knowledgeFixture();
+  const writer = f.catalog.writer;
+  const owner = { caller: "desktop", subject: "desktop" };
+  const reader = { caller: "web:fixture", subject: "web:fixture" };
+  const event = (path: string) => ({ path, change: "modified" });
+  const file = "Docs/Owner.md";
+  const ordinary = "Docs/Ordinary.md";
+  const original = "owner original bytes";
+  const edited = "owner reviewed bytes";
+  f.put(file, original);
+  f.put(ordinary, "ordinary text");
+  const gate = new KnowledgeAccessGate(
+    f.root,
+    () => knowledgeAccessState(f.files, writer, true),
+    () => [],
+  );
+  try {
+    const full = vi.spyOn(writer, "snapshot");
+    const reads = vi.spyOn(f.files, "read");
+    const pending = vi.spyOn(writer, "pendingPaths");
+    try {
+      for (let index = 0; index < 32; index++)
+        expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+      // An empty publication needs its live absence, pending intents and
+      // protected-root checks, but never needs a full snapshot for owner hints.
+      expect(reads.mock.calls.filter(([path]) => path === PUBLICATION_PATH)).toHaveLength(32);
+      expect(pending).toHaveBeenCalledTimes(32);
+      expect(full).not.toHaveBeenCalled();
+      expect(gate.allowsEvent(reader, "vault.fileChanged", event(ordinary))).toBe(true);
+      // Non-owner ordinary note content must still undergo the original live read.
+      expect(reads.mock.calls.some((args) => args[0] === ordinary && (args as unknown[])[1] === "sha256")).toBe(true);
+    } finally {
+      full.mockRestore();
+      reads.mockRestore();
+      pending.mockRestore();
+    }
+
+    const scope = { projectId: "fixture", scopeId: "scope-example1" };
+    const resource = {
+      id: "note-example1",
+      path: file,
+      scope,
+      revision: "r1",
+      state: "admitted" as const,
+      purposes: ["recall" as const],
+      contentHash: hashKnowledgeBytes(edited),
+    };
+    const initial = writer.snapshot();
+    let checkedPending = false;
+    await writer.commit(
+      {
+        expectedCommitSeq: initial.commitSeq,
+        intentKey: "first-owner-publication",
+        fingerprint: hashKnowledgeBytes(edited),
+        writes: [
+          { action: "write", path: file, bytes: Buffer.from(edited), expectedVersion: f.files.currentVersion(file) },
+          knowledgeAccessResourceStep(resource, initial),
+        ],
+      },
+      {
+        afterPrepare: () => {
+          checkedPending = true;
+          expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+        },
+      },
+    );
+    expect(checkedPending).toBe(true);
+    expect(f.files.read(file)?.bytes.toString()).toBe(edited);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(ordinary))).toBe(true);
+
+    // Ordinary unavailable/corrupt publication with existing commit receipts
+    // must never be treated as a new ungoverned Vault.
+    const saved = f.files.read(PUBLICATION_PATH)!.bytes;
+    rmSync(f.files.abs(PUBLICATION_PATH));
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    f.put(PUBLICATION_PATH, "{");
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    f.put(PUBLICATION_PATH, saved);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(true);
+
+    const before = writer.snapshot();
+    await writer.commit({
+      expectedCommitSeq: before.commitSeq,
+      intentKey: "owner-withdrawal",
+      fingerprint: hashKnowledgeBytes("withdrawn"),
+      writes: [knowledgeAccessResourceStep({ ...resource, revision: "r2", state: "withdrawn" }, before)],
+    });
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(reader, "vault.fileChanged", event(file))).toBe(false);
+    expect(gate.allowsEvent(owner, "vault.fileChanged", event(ordinary))).toBe(true);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});

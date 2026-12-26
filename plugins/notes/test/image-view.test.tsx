@@ -1,12 +1,22 @@
 // @vitest-environment jsdom
-import { EngineProvider, requestOpenPath, takeOpenRequest } from "@huhu/workbench";
-import { MotionProvider, announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui";
+import {
+  EngineProvider,
+  browserSessionLifetime,
+  requestOpenPath,
+  takeOpenRequest,
+  useEngine,
+  EngineClient,
+} from "@huhu/workbench";
+import { MotionProvider } from "@huhu/ui";
+import { announceImageArrival, awaitImageArrival, imageArrivalKey } from "@huhu/ui/image-transition";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, type ComponentProps } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ImageView } from "../src/ui/viewers/ImageAndUnknown.js";
+import { recallImage, rememberImage } from "../src/ui/viewers/image-handoff.js";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 
 // Use the repository's desktop renderer without adding a second renderer dependency to Notes.
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -29,7 +39,7 @@ const entry = (name: string, size = 100, extra: Record<string, unknown> = {}) =>
 });
 
 type Call = { capability: string; input: Record<string, unknown> };
-type Handler = (input: Record<string, unknown>) => Response | Promise<Response>;
+type Handler = (input: Record<string, unknown>, signal?: AbortSignal | null) => Response | Promise<Response>;
 
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
@@ -68,6 +78,7 @@ beforeEach(() => {
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.setAttribute("open", "");
+      this.querySelector<HTMLElement>("[autofocus]")?.focus();
     },
     close(this: HTMLDialogElement) {
       this.removeAttribute("open");
@@ -79,7 +90,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
-    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init.signal));
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -106,26 +117,69 @@ async function waitFor(assert: () => void) {
 // The viewer remembers recently read images per Vault, so every test gets its own Vault.
 let vaultSerial = 0;
 let vaultName = "notes-image-0";
+type FixtureEndpoint = NonNullable<ComponentProps<typeof EngineProvider>["endpoint"]>;
+const endpoints = new Map<string, FixtureEndpoint>();
+let observedImageClient: EngineClient | undefined;
 beforeEach(() => {
   vaultName = "notes-image-" + ++vaultSerial;
+  endpoints.clear();
+  observedImageClient = undefined;
 });
+function fixtureEndpoint(vault: string): FixtureEndpoint {
+  const stable = endpoints.get(vault);
+  if (stable) return stable;
+  const endpoint: FixtureEndpoint = {
+    baseUrl: "http://notes-image.test",
+    vaultId: vault,
+    host: {
+      kind: "browser",
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  };
+  endpoints.set(vault, endpoint);
+  return endpoint;
+}
+function ObserveImageClient() {
+  observedImageClient = useEngine();
+  return null;
+}
+function currentImageClient(): EngineClient {
+  if (!observedImageClient) throw new Error("图片查看器的真实 EngineClient 尚未渲染");
+  return observedImageClient;
+}
 
-function view(path = "shots/a.png", vault = vaultName, size = 100) {
+function consumeOnce() {
+  let used = false;
+  return () => {
+    if (used) return false;
+    used = true;
+    return true;
+  };
+}
+
+function view(
+  path = "shots/a.png",
+  vault = vaultName,
+  size = 100,
+  request?: NonNullable<ComponentProps<typeof ImageView>["openIntent"]>,
+  overlay?: ComponentProps<typeof ImageView>["overlay"],
+) {
   return (
-    <EngineProvider
-      endpoint={{
-        baseUrl: "http://notes-image.test",
-        vaultId: vault,
-        host: {
-          kind: "browser" as const,
-          sessionId: "test-session",
-          draftScopeId: "test-draft-scope",
-          generation: "test-generation",
-        },
-      }}
-    >
+    <EngineProvider endpoint={fixtureEndpoint(vault)}>
       <MotionProvider preference={reduced ? "reduced" : "full"}>
-        <ImageView key={vault + path} path={path} ext="png" size={size} mtimeMs={7} onOpenFile={opened} />
+        <ObserveImageClient />
+        <ImageView
+          key={vault + path}
+          path={path}
+          ext="png"
+          size={size}
+          mtimeMs={7}
+          onOpenFile={opened}
+          openIntent={request}
+          {...(overlay ? { overlay } : {})}
+        />
       </MotionProvider>
     </EngineProvider>
   );
@@ -138,24 +192,32 @@ const button = (name: string) =>
   )!;
 const tiles = () => [...container.querySelectorAll<HTMLButtonElement>("[data-image-tile]")];
 const tile = (name: string) => tiles().find((item) => item.dataset.imagePath === "shots/" + name)!;
-const detailPane = () => container.querySelector<HTMLElement>(".hu-collapsible-header")!.parentElement!;
+const detailPane = () => container.querySelector<HTMLDialogElement>('[data-testid="notes-image-viewer"]')!;
+const surface = () => container.querySelector<HTMLElement>('[data-testid="notes-image-surface"]')!;
 
-it("reads the image through vault.readBinary and shows it as the cover of a labelled detail", async () => {
+it("reads the same image through vault.readBinary directly into a single labelled native viewer", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
   expect(cover()!.getAttribute("alt")).toBe("a.png");
   expect(readsOf()).toEqual(["shots/a.png"]);
-  expect(container.querySelector('[role="region"]')!.getAttribute("aria-label")).toBe("a.png 图片详情");
-  expect(container.querySelector("h1")!.textContent).toBe("a");
-  expect(Array.from(detailPane().querySelectorAll("h2"), (heading) => heading.textContent)).toEqual(["文件信息"]);
+  expect(detailPane().open).toBe(true);
+  expect(detailPane().getAttribute("aria-label")).toBe("a.png 图片详情");
+  expect(detailPane().dataset.dialogLayout).toBe("media-viewer");
+  expect(surface().dataset.focusRing).toBe("inset");
+  expect(detailPane().querySelector('[data-testid="notes-image-info"] summary')?.className).toBe(
+    "hu-disclosure-summary",
+  );
+  expect(detailPane().querySelector(".hu-modal-head h2")!.textContent).toBe("a.png");
+  expect(detailPane().querySelector('[data-testid="notes-image-info"] summary')?.textContent).toBe("文件信息");
+  expect(detailPane().querySelector('[data-testid="notes-image-aside"]')?.contains(cover())).toBe(false);
   expect(detailPane().querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(false);
   expect(container.textContent).toContain("shots/a.png");
   expect(button("返回图片目录")).toBeDefined();
 });
 
-it("keeps actual dimensions, metadata and linked notes in the same scrollable body as the cover", async () => {
+it("keeps actual dimensions, metadata and linked notes in the native viewer right information area", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   handlers["notes.backlinks"] = () => ok([{ path: "shots/notes.md", title: "观察手记" }]);
   handlers["notes.read"] = () => ok({ text: "# 观察手记\n\n从步道旁看到了海湾。\n\n![[shots/a.png]]" });
@@ -163,7 +225,7 @@ it("keeps actual dimensions, metadata and linked notes in the same scrollable bo
   await waitFor(() => expect(cover()).not.toBeNull());
   Object.defineProperties(cover()!, { naturalWidth: { value: 1024 }, naturalHeight: { value: 768 } });
   await act(() => cover()!.dispatchEvent(new Event("load")));
-  const body = detailPane().querySelector(".hu-collapsible-header-body")!;
+  const body = detailPane().querySelector('[data-testid="notes-image-aside"]')!;
   await waitFor(() => expect(body.textContent).toContain("从步道旁看到了海湾。"));
   expect(body.querySelector(".notes-image-crumb")?.hasAttribute("data-with-description")).toBe(true);
   expect(body.querySelector("dl")?.textContent).toContain("1,024 × 768 px");
@@ -239,16 +301,31 @@ it("keeps a readable error, a way back and a disabled original button when the r
   expect(button("返回图片目录").disabled).toBe(false);
 });
 
-it("shows the full frame in a dialog and returns focus to the button", async () => {
+it("switches actual zoom in the same original dialog without opening another modal or refetching", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(view());
   await waitFor(() => expect(button("查看原图").disabled).toBe(false));
+  Object.defineProperties(cover()!, { naturalWidth: { value: 1200 }, naturalHeight: { value: 900 } });
+  await act(() => cover()!.dispatchEvent(new Event("load")));
+  expect(cover()!.style.inlineSize).toBe("");
+  expect(cover()!.style.blockSize).toBe("");
   const trigger = button("查看原图");
   trigger.focus();
   await act(async () => trigger.click());
-  const dialog = document.querySelector("dialog")!;
-  expect(dialog.hasAttribute("open")).toBe(true);
-  expect(dialog.querySelector("img.notes-image-original")!.getAttribute("src")).toBe(png("AAAA"));
+  const dialog = detailPane();
+  expect(dialog.open).toBe(true);
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(surface().getAttribute("data-original")).toBe("true");
+  expect(cover()!.style.inlineSize).toBe("1200px");
+  expect(cover()!.style.blockSize).toBe("900px");
+  expect(cover()!.getAttribute("src")).toBe(png("AAAA"));
+  expect(document.activeElement).toBe(trigger);
+  await act(() => button("适应窗口").click());
+  expect(surface().hasAttribute("data-original")).toBe(false);
+  expect(cover()!.style.inlineSize).toBe("");
+  expect(cover()!.style.blockSize).toBe("");
+  expect(dialog.open).toBe(true);
+  expect(readsOf()).toEqual(["shots/a.png"]);
 });
 
 async function openCatalog(listing: unknown[], reads: Record<string, Handler | string> = {}) {
@@ -275,7 +352,7 @@ it("goes back to a catalog of the images next to this one and puts focus on its 
   ]);
   expect(tiles().map((item) => item.dataset.imagePath)).toEqual(["shots/a.png", "shots/b.png", "shots/c.jpg"]);
   expect(calls.find((call) => call.capability === "vault.list")!.input).toMatchObject({ dir: "shots" });
-  expect(detailPane().hidden).toBe(true);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
   expect(tile("a.png").getAttribute("aria-current")).toBe("true");
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(3));
@@ -358,10 +435,10 @@ it("reports a catalog that cannot be listed and still lets the user get back to 
 it("opens its own thumbnail back into the detail and another image through the tab opener", async () => {
   await openCatalog([entry("a.png"), entry("b.png")]);
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
-  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await waitFor(() => expect(document.activeElement).toBe(surface()));
   await act(async () => button("返回图片目录").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(true));
+  await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
   await act(async () => tile("b.png").click());
   expect(opened).toHaveBeenCalledTimes(1);
   expect(opened).toHaveBeenCalledWith("shots/b.png");
@@ -410,12 +487,12 @@ function fakeViewTransitions() {
 
 it("morphs the cover into its own thumbnail on return and restores focus there", async () => {
   const started = fakeViewTransitions();
-  await openCatalogWithTransition();
+  const oldCover = await openCatalogWithTransition();
   const last = started.at(-1)!;
   const thumb = tile("a.png").querySelector("img")!;
   // While the transition runs the old image has given up its name and the new one carries it.
   expect(thumb.style.viewTransitionName).toMatch(/^hu-shared-image-/);
-  expect(cover()!.style.viewTransitionName).toBe("");
+  expect(oldCover.style.viewTransitionName).toBe("");
   expect(document.activeElement).toBe(tile("a.png"));
   await act(async () => last.finish());
   await flush();
@@ -432,9 +509,11 @@ async function openCatalogWithTransition() {
   await act(async () => button("返回图片目录").click());
   await waitFor(() => expect(container.querySelectorAll("[data-image-tile] img")).toHaveLength(2));
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  const oldCover = cover()!;
   await act(async () => button("返回图片目录").click());
   await flush();
+  return oldCover;
 }
 
 it("switches directly without any view transition when motion is reduced", async () => {
@@ -447,15 +526,15 @@ it("switches directly without any view transition when motion is reduced", async
   await act(async () => button("返回图片目录").click());
   await waitFor(() => expect(tiles()).toHaveLength(1));
   expect(started).toHaveLength(0);
-  expect(detailPane().hidden).toBe(true);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
 });
 
 it("works the same when the browser has no view transitions", async () => {
   await openCatalog([entry("a.png")]);
-  expect(detailPane().hidden).toBe(true);
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
   await act(async () => tile("a.png").click());
-  await waitFor(() => expect(detailPane().hidden).toBe(false));
+  await waitFor(() => expect(detailPane().open).toBe(true));
 });
 
 it("distinguishes a file fragment, a literal path and a folder", () => {
@@ -473,7 +552,721 @@ it("reports the cover to a waiting image transition and takes focus", async () =
   await show(view());
   await waitFor(() => expect(cover()).not.toBeNull());
   expect(await arriving).toBe(cover());
-  await waitFor(() => expect(document.activeElement).toBe(container.querySelector("h1")));
+  await waitFor(() => expect(document.activeElement).toBe(surface()));
   // Nobody waits any more: a second announcement finds no one.
   expect(announceImageArrival(imageArrivalKey("detail", vaultName, "shots/a.png"), cover())).toBe(false);
+});
+
+it("B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const origin = document.createElement("button");
+  document.body.append(origin);
+  try {
+    origin.focus();
+    const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin, consume: consumeOnce() };
+    await show(view("shots/a.png", vaultName, 100, first));
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
+    expect(document.activeElement).toBe(origin);
+    await waitFor(() => expect(tiles().length).toBe(1));
+    await waitFor(() => expect(tile("a.png").querySelector("img")).not.toBeNull());
+    const before = readsOf().length;
+    await show(view("shots/a.png", vaultName, 101, first));
+    expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
+    expect(readsOf()).toHaveLength(before);
+    await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2, consume: consumeOnce() }));
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+    await waitFor(() => expect(readsOf().length).toBe(before + 1));
+  } finally {
+    origin.remove();
+  }
+});
+
+it("B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image", async () => {
+  handlers["vault.readBinary"] = () => fail("读取失败");
+  await show(view());
+  await waitFor(() => expect(detailPane().querySelector('[role="alert"]')?.textContent).toBe("读取失败"));
+  expect(button("查看原图").disabled).toBe(true);
+  handlers["vault.readBinary"] = () => ok({ base64: "BBBB" });
+  await act(() => button("重新读取").click());
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("BBBB")));
+  expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
+  expect(detailPane().open).toBe(true);
+});
+
+it("B10 actual native document viewer drops the previous in-flight image before its replacement renders", async () => {
+  const a = deferred<Response>(),
+    b = deferred<Response>();
+  handlers["vault.readBinary"] = (input) => (input.path === "shots/a.png" ? a.promise : b.promise);
+  let active = "a";
+  const deadClose = vi.fn(),
+    currentClose = vi.fn();
+  const overlay = (who: string, dismiss: () => void) => ({
+    origin: null,
+    isCurrent: () => active === who,
+    canRead: () => active === who,
+    onBeginClose: () => true,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  });
+  await show(view("shots/a.png", vaultName, 100, undefined, overlay("a", deadClose)));
+  const oldClient = currentImageClient();
+  await waitFor(() => expect(readsOf()).toEqual(["shots/a.png"]));
+  active = "b";
+  await act(() => a.resolve(ok({ base64: "OLDD" })));
+  await flush();
+  expect(cover()).toBeNull();
+  expect(recallImage(oldClient, "shots/a.png", 100, 7)).toBeUndefined();
+  await show(view("shots/b.png", vaultName, 100, undefined, overlay("b", currentClose)));
+  await waitFor(() => expect(readsOf()).toEqual(["shots/a.png", "shots/b.png"]));
+  await act(() => b.resolve(ok({ base64: "NEWW" })));
+  await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+  expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+  expect(deadClose).not.toHaveBeenCalled();
+  expect(currentClose).not.toHaveBeenCalled();
+});
+
+it("B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh", async () => {
+  let live = true,
+    reading = true;
+  const pending = deferred<Response>();
+  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? pending.promise : ok({ base64: "NEWW" }));
+  const source = document.createElement("button");
+  document.body.append(source);
+  source.focus();
+  const begin = vi.fn(() => {
+    if (!live || !reading) return false;
+    reading = false;
+    return true;
+  });
+  const dismiss = vi.fn(() => {
+    live = false;
+  });
+  const overlay = {
+    origin: source,
+    isCurrent: () => live,
+    canRead: () => live && reading,
+    onBeginClose: begin,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  };
+  try {
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    const oldClient = currentImageClient();
+    await waitFor(() => expect(readsOf()).toEqual(["shots/a.png"]));
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(reading).toBe(false);
+    await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
+    expect(document.querySelectorAll("dialog[open]")).toHaveLength(0);
+    expect(document.activeElement).toBe(source);
+    await act(() => pending.resolve(ok({ base64: "LATE" })));
+    await flush();
+    expect(recallImage(oldClient, "shots/a.png", 100, 7)).toBeUndefined();
+    await show(null);
+    live = true;
+    reading = true;
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+  } finally {
+    source.remove();
+  }
+});
+
+it("B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can", async () => {
+  handlers["vault.readBinary"] = () => ok({ base64: "TEST" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const first = { vaultId: vaultName, path: "shots/a.png", serial: 1, origin: null, consume: consumeOnce() };
+  await show(view("shots/a.png", vaultName, 100, first));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+  await waitFor(() => expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0));
+  await waitFor(() => expect(tile("a.png").querySelector("img")).not.toBeNull());
+  const before = readsOf().length;
+  // Actually replace EngineClient/EngineSession on the same Vault, unlike ordinary metadata refresh.
+  endpoints.delete(vaultName);
+  await show(view("shots/a.png", vaultName, 101, first));
+  expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);
+  expect(readsOf()).toHaveLength(before);
+  await show(view("shots/a.png", vaultName, 101, { ...first, serial: 2, consume: consumeOnce() }));
+  await waitFor(() => expect(detailPane().open).toBe(true));
+  await waitFor(() => expect(readsOf()).toHaveLength(before + 1));
+});
+
+it("returns to the exact authorised tree file after its narrow/wide row remount, never a recycled or foreign row", async () => {
+  reduced = true;
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  const owner = document.createElement("div");
+  owner.dataset.testid = "notes-module";
+  document.body.append(owner);
+  owner.append(container);
+  const elsewhere = document.createElement("div");
+  elsewhere.dataset.testid = "notes-module";
+  document.body.append(elsewhere);
+  const install = (within: HTMLElement) => {
+    const tree = document.createElement("div");
+    tree.dataset.testid = "notes-resource-tree";
+    within.prepend(tree);
+    const host = document.createElement("div");
+    tree.append(host);
+    const shadow = host.attachShadow({ mode: "open" });
+    const rowAt = (path: string) => {
+      const row = document.createElement("button");
+      row.setAttribute("role", "treeitem");
+      row.dataset.itemPath = path;
+      row.dataset.itemType = "file";
+      shadow.append(row);
+      return row;
+    };
+    return { tree, host, shadow, rowAt };
+  };
+  try {
+    const foreign = install(elsewhere);
+    const foreignRow = foreign.rowAt("shots/a.png");
+    const initial = install(owner);
+    const oldRow = initial.rowAt("shots/a.png");
+    oldRow.focus();
+    await show(
+      view("shots/a.png", vaultName, 100, {
+        vaultId: vaultName,
+        path: "shots/a.png",
+        serial: 1,
+        origin: oldRow,
+        consume: consumeOnce(),
+      }),
+    );
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    initial.tree.remove();
+    const wide = install(owner);
+    wide.rowAt("other/a.png");
+    const remounted = wide.rowAt("shots/a.png");
+    const firstDialog = detailPane();
+    expect(firstDialog.open).toBe(true);
+    await act(() => firstDialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => {
+      expect(firstDialog.open).toBe(false);
+      expect(firstDialog.isConnected).toBe(false);
+    });
+    expect(oldRow.isConnected).toBe(false);
+    expect(wide.shadow.activeElement).toBe(remounted);
+    expect(foreign.shadow.activeElement).not.toBe(foreignRow);
+
+    // A virtual list can reuse a still-connected button for a different path.
+    await show(
+      view("shots/a.png", vaultName, 100, {
+        vaultId: vaultName,
+        path: "shots/a.png",
+        serial: 2,
+        origin: remounted,
+        consume: consumeOnce(),
+      }),
+    );
+    await waitFor(() => expect(detailPane().open).toBe(true));
+    remounted.dataset.itemPath = "other/recycled.png";
+    const current = wide.rowAt("shots/a.png");
+    const secondDialog = detailPane();
+    expect(secondDialog.open).toBe(true);
+    expect(secondDialog).not.toBe(firstDialog);
+    await act(() => secondDialog.dispatchEvent(new Event("cancel", { cancelable: true })));
+    await waitFor(() => {
+      expect(secondDialog.open).toBe(false);
+      expect(secondDialog.isConnected).toBe(false);
+    });
+    expect(remounted.isConnected).toBe(true);
+    expect(wide.shadow.activeElement).toBe(current);
+  } finally {
+    document.body.append(container);
+    owner.remove();
+    elsewhere.remove();
+  }
+});
+
+function inlineDocumentOwner() {
+  const module = document.createElement("div");
+  module.dataset.testid = "notes-module";
+  const note = document.createElement("section");
+  note.dataset.testid = "note-document";
+  const markdown = document.createElement("div");
+  markdown.dataset.testid = "markdown-editor";
+  const scroll = document.createElement("div");
+  scroll.dataset.testid = "editor-scroll-container";
+  const editor = document.createElement("div");
+  editor.className = "ProseMirror";
+  editor.contentEditable = "true";
+  editor.tabIndex = 0;
+  const originalImage = document.createElement("img");
+  originalImage.alt = "Original document image";
+  editor.append(originalImage);
+  scroll.append(editor);
+  markdown.append(scroll);
+  note.append(markdown);
+  module.append(note);
+  document.body.append(module);
+  editor.focus();
+  scroll.scrollTop = 1439;
+  scroll.scrollLeft = 23;
+  return { module, note, markdown, scroll, editor, originalImage };
+}
+
+it("B10 inline document Escape restores the current original scroll during native focus return, not the opening position", async () => {
+  const fixture = inlineDocumentOwner();
+  const { scroll, editor, originalImage } = fixture;
+  const animations = installFakeAnimate();
+  const dismiss = vi.fn(() => [scroll.scrollLeft, scroll.scrollTop]);
+  const originalClose = HTMLDialogElement.prototype.close;
+  const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+    originalClose.call(this);
+    // jsdom has no layout/native focus-scroll algorithm. Model only the observed
+    // native focus return's change at this exact closing boundary (not a paint).
+    editor.focus();
+    scroll.scrollTop = 62;
+    scroll.scrollLeft = 0;
+  });
+  handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+  const overlay = {
+    origin: editor,
+    isCurrent: () => true,
+    canRead: () => true,
+    onBeginClose: () => true,
+    onDismiss: dismiss,
+    onCatalog: vi.fn(),
+  };
+  try {
+    await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+    await act(async () => animations.forEach((animation) => animation.finish()));
+    expect(scroll.scrollTop).toBe(1439);
+    await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+    expect(detailPane().open).toBe(true);
+    expect(detailPane().hasAttribute("data-closing")).toBe(true);
+    expect(close).not.toHaveBeenCalled();
+    // A legitimate later scroll while the exit is playing must supersede the
+    // opening snapshot. Do not touch the editor's selection or replace any DOM.
+    scroll.scrollTop = 1201;
+    scroll.scrollLeft = 31;
+    await act(async () => animations.forEach((animation) => animation.finish()));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(editor);
+    expect(editor.contains(originalImage)).toBe(true);
+    expect(originalImage.isConnected).toBe(true);
+    expect(scroll.scrollTop).toBe(1201);
+    expect(scroll.scrollLeft).toBe(31);
+    expect(dismiss).toHaveReturnedWith([31, 1201]);
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    scroll.scrollTop = 711;
+    await flush();
+    expect(scroll.scrollTop).toBe(711);
+  } finally {
+    removeFakeAnimate();
+    fixture.module.remove();
+  }
+});
+
+it.each(["catalog", "owner-replaced", "intent-retired"] as const)(
+  "B10 inline document native close does not replay a scroll into %s",
+  async (branch) => {
+    const fixture = inlineDocumentOwner();
+    const { scroll, editor, markdown, originalImage } = fixture;
+    const originalClose = HTMLDialogElement.prototype.close;
+    const foreign = document.createElement("button");
+    document.body.append(foreign);
+    const replacement = document.createElement("div");
+    replacement.dataset.testid = "editor-scroll-container";
+    let live = true;
+    const dismiss = vi.fn();
+    const catalog = vi.fn();
+    let observed = scroll;
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+      originalClose.call(this);
+      observed.scrollTop = 62;
+      if (branch === "intent-retired") {
+        live = false;
+        foreign.focus();
+      } else editor.focus();
+    });
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      isCurrent: () => live,
+      canRead: () => live,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: catalog,
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (branch === "owner-replaced") {
+        markdown.append(replacement);
+        replacement.append(editor);
+        scroll.remove();
+        replacement.scrollTop = 515;
+        observed = replacement;
+      }
+      if (branch === "catalog") await act(() => button("返回图片目录").click());
+      else await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(observed.scrollTop).toBe(62);
+      expect(editor.contains(originalImage)).toBe(true);
+      if (branch === "intent-retired") {
+        expect(document.activeElement).toBe(foreign);
+        expect(dismiss).not.toHaveBeenCalled();
+        expect(catalog).not.toHaveBeenCalled();
+      } else if (branch === "catalog") {
+        expect(catalog).toHaveBeenCalledTimes(1);
+        expect(dismiss).not.toHaveBeenCalled();
+      } else {
+        expect(scroll.scrollTop).toBe(1439);
+        expect(dismiss).toHaveBeenCalledTimes(1);
+        expect(catalog).not.toHaveBeenCalled();
+      }
+    } finally {
+      foreign.remove();
+      fixture.module.remove();
+    }
+  },
+);
+
+it.each([true, false])(
+  "B10 document origin initially covered by the resource menu keeps only its live reader on close (menu released: %s)",
+  async (released) => {
+    const { module, scroll, editor } = inlineDocumentOwner();
+    const dismiss = vi.fn();
+    const originalClose = HTMLDialogElement.prototype.close;
+    const close = vi.spyOn(HTMLDialogElement.prototype, "close").mockImplementation(function (this: HTMLDialogElement) {
+      originalClose.call(this);
+      editor.focus();
+      scroll.scrollTop = 62;
+    });
+    // The real modal resource menu may still mark the origin aria-hidden at the
+    // moment its async Open handoff mounts the viewer. This is temporary
+    // accessibility state, not replacement of the editor, scroll owner or note.
+    module.setAttribute("aria-hidden", "true");
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      isCurrent: () => true,
+      canRead: () => true,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: vi.fn(),
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (released) module.removeAttribute("aria-hidden");
+      // Use the latest real scroll, not the opening snapshot, and do not
+      // ever restore a still-inaccessible or retired source.
+      scroll.scrollTop = 1211;
+      await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      await waitFor(() => expect(dismiss).toHaveBeenCalledTimes(1));
+      expect(scroll.scrollTop).toBe(released ? 1211 : 62);
+    } finally {
+      close.mockRestore();
+      module.remove();
+    }
+  },
+);
+
+it.each(["dismiss", "catalog", "retired", "replaced"] as const)(
+  "B10 the original document model receives only its current ordinary close (%s)",
+  async (kind) => {
+    const fixture = inlineDocumentOwner();
+    const { scroll, editor, markdown, originalImage } = fixture;
+    const successor = document.createElement("button");
+    document.body.append(successor);
+    const replacement = document.createElement("div");
+    replacement.dataset.testid = "editor-scroll-container";
+    let current = true;
+    const dismiss = vi.fn();
+    const catalog = vi.fn();
+    const restoreFocus = vi.fn(() => {
+      editor.focus();
+      // Model a browser's selection reveal at the owner-provided synchronous
+      // focus boundary. The actual PM selection is tested in the editor suite.
+      scroll.scrollTop = 62;
+      return true;
+    });
+    handlers["vault.readBinary"] = () => ok({ base64: "IMAGE" });
+    const overlay = {
+      origin: editor,
+      restoreFocus,
+      isCurrent: () => current,
+      canRead: () => current,
+      onBeginClose: () => true,
+      onDismiss: dismiss,
+      onCatalog: catalog,
+    };
+    try {
+      await show(view("shots/a.png", vaultName, 100, undefined, overlay));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("IMAGE")));
+      if (kind === "retired") {
+        current = false;
+        successor.focus();
+      } else if (kind === "replaced") {
+        markdown.append(replacement);
+        replacement.append(editor);
+        scroll.remove();
+        replacement.scrollTop = 518;
+      }
+      if (kind === "catalog") await act(() => button("返回图片目录").click());
+      else await act(() => detailPane().dispatchEvent(new Event("cancel", { cancelable: true })));
+      expect(editor.contains(originalImage)).toBe(true);
+      if (kind === "dismiss") {
+        expect(restoreFocus).toHaveBeenCalledTimes(1);
+        expect(scroll.scrollTop).toBe(1439);
+        expect(document.activeElement).toBe(editor);
+        expect(dismiss).toHaveBeenCalledTimes(1);
+      } else {
+        expect(restoreFocus).not.toHaveBeenCalled();
+        if (kind === "catalog") expect(catalog).toHaveBeenCalledTimes(1);
+        if (kind === "retired") {
+          expect(document.activeElement).toBe(successor);
+          expect(dismiss).not.toHaveBeenCalled();
+        }
+        if (kind === "replaced") expect(replacement.scrollTop).toBe(518);
+      }
+    } finally {
+      successor.remove();
+      fixture.module.remove();
+    }
+  },
+);
+
+it("B10 replacing the same-Vault image aborts its pending binary read without cancelling the new image", async () => {
+  const old = Promise.withResolvers<Response>();
+  const next = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  let nextSignal: AbortSignal | null | undefined;
+  const aborted = vi.fn();
+  handlers["vault.readBinary"] = (input, signal) => {
+    if (input.path === "shots/a.png") {
+      oldSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          old.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return old.promise;
+    }
+    nextSignal = signal;
+    return next.promise;
+  };
+  try {
+    await show(view("shots/a.png"));
+    const oldClient = currentImageClient();
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    const lifetime = browserSessionLifetime(fixtureEndpoint(vaultName))!.signal;
+    await show(view("shots/b.png"));
+    await waitFor(() => expect(nextSignal?.aborted).toBe(false));
+    expect(lifetime.aborted).toBe(false);
+    expect(browserSessionLifetime(fixtureEndpoint(vaultName))?.signal).toBe(lifetime);
+    expect(oldSignal?.aborted).toBe(true);
+    expect(aborted).toHaveBeenCalledOnce();
+    await act(() => next.resolve(ok({ base64: "NEWW" })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+    expect(nextSignal?.aborted).toBe(false);
+    expect(recallImage(oldClient, "shots/a.png", 100, 7)).toBeUndefined();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(readsOf()).toEqual(["shots/a.png", "shots/b.png"]);
+  } finally {
+    old.resolve(ok({ base64: "LATE" }));
+    next.resolve(ok({ base64: "NEWW" }));
+  }
+});
+
+it.each(["listing", "thumbnail"] as const)(
+  "B10 leaving the image catalog aborts its pending %s without reading further pages or thumbnails",
+  async (phase) => {
+    const pending = Promise.withResolvers<Response>();
+    let pendingSignal: AbortSignal | null | undefined;
+    let nextSignal: AbortSignal | null | undefined;
+    const aborted = vi.fn();
+    function waitForOld(signal?: AbortSignal | null) {
+      pendingSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          pending.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return pending.promise;
+    }
+    handlers["vault.list"] = (input, signal) => {
+      if (phase === "listing") {
+        if (input.cursor === "page-2") return waitForOld(signal);
+        return ok({ entries: [entry("a.png")], nextCursor: "page-2" });
+      }
+      return ok({ entries: [entry("a.png"), entry("b.png")] });
+    };
+    handlers["vault.readBinary"] = (input, signal) => {
+      if (input.path === "next/c.png") {
+        nextSignal = signal;
+        return ok({ base64: "NEWW" });
+      }
+      // The first read is the real detail, the second would be its first catalog tile.
+      if (phase === "thumbnail" && readsOf().length === 2) return waitForOld(signal);
+      return ok({ base64: "DETAIL" });
+    };
+    try {
+      await show(view());
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("DETAIL")));
+      const lifetime = browserSessionLifetime(fixtureEndpoint(vaultName))!.signal;
+      await act(async () => button("返回图片目录").click());
+      await waitFor(() => expect(pendingSignal?.aborted).toBe(false));
+      const listings = calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor);
+      expect(listings).toEqual(phase === "listing" ? [undefined, "page-2"] : [undefined]);
+      await show(view("next/c.png"));
+      await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png("NEWW")));
+      expect(lifetime.aborted).toBe(false);
+      expect(pendingSignal?.aborted).toBe(true);
+      expect(aborted).toHaveBeenCalledOnce();
+      expect(nextSignal?.aborted).toBe(false);
+      expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor)).toEqual(listings);
+      expect(readsOf()).toEqual(
+        phase === "listing" ? ["shots/a.png", "next/c.png"] : ["shots/a.png", "shots/a.png", "next/c.png"],
+      );
+      expect(container.querySelector('[data-testid="image-catalog"]')).toBeNull();
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    } finally {
+      pending.resolve(ok(phase === "listing" ? { entries: [entry("b.png")], nextCursor: "page-3" } : { base64: "LATE" }));
+    }
+  },
+);
+
+// Four deterministic 1x1 RGBA PNGs, different synthetic pixels, equal 73-byte files.
+const PNG_BYTES = 73;
+const OLD_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABRQtP8DrAIYZiLW8gAAAABJRU5ErkJggg==";
+const NEW_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ALRQFP8E7AIYOD6V6QAAAABJRU5ErkJggg==";
+const THUMB_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AEa0PP8EsAI2IBBZmgAAAABJRU5ErkJggg==";
+const OTHER_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ADxGtP8ELgI26w/8fQAAAABJRU5ErkJggg==";
+
+// The EngineProvider really replaces its keyed EngineSession here. Retain the
+// Vault, path and observed file metadata so only the live client identity changes.
+it("B10 a new EngineSession never presents an earlier decoded image with identical metadata before its own read", async () => {
+  expect(atob(OLD_IMAGE).length).toBe(PNG_BYTES);
+  expect(atob(NEW_IMAGE).length).toBe(PNG_BYTES);
+  expect(OLD_IMAGE).not.toBe(NEW_IMAGE);
+  const pending = Promise.withResolvers<Response>();
+  handlers["vault.readBinary"] = () => (readsOf().length === 1 ? ok({ base64: OLD_IMAGE }) : pending.promise);
+  const path = "shots/a.png";
+  const first = { vaultId: vaultName, path, serial: 1, origin: null, consume: consumeOnce() };
+  try {
+    await show(view(path, vaultName, PNG_BYTES, first));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OLD_IMAGE)));
+    const previous = currentImageClient();
+    endpoints.delete(vaultName);
+    await show(view(path, vaultName, PNG_BYTES, { ...first, serial: 2, consume: consumeOnce() }));
+    expect(currentImageClient()).not.toBe(previous);
+    await waitFor(() => expect(readsOf()).toEqual([path, path]));
+    expect(detailPane().open).toBe(true);
+    expect(cover()).toBeNull();
+    expect(container.innerHTML).not.toContain(OLD_IMAGE);
+    await act(() => pending.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
+    expect(readsOf()).toEqual([path, path]);
+  } finally {
+    pending.resolve(ok({ base64: NEW_IMAGE }));
+  }
+});
+
+it("B10 same-connection catalog cover remains immediately reusable while the physical detail read is pending", async () => {
+  const pending = Promise.withResolvers<Response>();
+  const path = "shots/a.png";
+  let aReads = 0;
+  handlers["vault.readBinary"] = (input) => {
+    if (input.path !== path) return ok({ base64: OTHER_IMAGE });
+    aReads++;
+    return aReads === 1 ? ok({ base64: OLD_IMAGE }) : aReads === 2 ? ok({ base64: THUMB_IMAGE }) : pending.promise;
+  };
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png", PNG_BYTES)] });
+  try {
+    await show(view(path, vaultName, PNG_BYTES));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OLD_IMAGE)));
+    const client = currentImageClient();
+    await act(() => button("返回图片目录").click());
+    await waitFor(() => expect(tile("a.png").querySelector("img")?.getAttribute("src")).toBe(png(THUMB_IMAGE)));
+    await show(view("shots/b.png", vaultName, PNG_BYTES));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(OTHER_IMAGE)));
+    await show(view(path, vaultName, PNG_BYTES));
+    expect(currentImageClient()).toBe(client);
+    await waitFor(() => expect(aReads).toBe(3));
+    expect(cover()?.getAttribute("src")).toBe(png(THUMB_IMAGE));
+    await act(() => pending.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
+    expect(aReads).toBe(3);
+  } finally {
+    pending.resolve(ok({ base64: NEW_IMAGE }));
+  }
+});
+
+it("B10 a late read from the old client never becomes the replacement connection cover", async () => {
+  const outgoing = Promise.withResolvers<Response>();
+  const replacement = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  handlers["vault.readBinary"] = (_input, signal) => {
+    if (readsOf().length === 1) {
+      oldSignal = signal;
+      return outgoing.promise;
+    }
+    return replacement.promise;
+  };
+  try {
+    await show(view("shots/a.png", vaultName, PNG_BYTES));
+    const previous = currentImageClient();
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    endpoints.delete(vaultName);
+    await show(view("shots/a.png", vaultName, PNG_BYTES));
+    expect(currentImageClient()).not.toBe(previous);
+    await waitFor(() => expect(readsOf()).toEqual(["shots/a.png", "shots/a.png"]));
+    expect(oldSignal?.aborted).toBe(true);
+    await act(() => outgoing.resolve(ok({ base64: OLD_IMAGE })));
+    await flush();
+    expect(cover()).toBeNull();
+    await act(() => replacement.resolve(ok({ base64: NEW_IMAGE })));
+    await waitFor(() => expect(cover()?.getAttribute("src")).toBe(png(NEW_IMAGE)));
+    expect(readsOf()).toHaveLength(2);
+    expect(container.innerHTML).not.toContain(OLD_IMAGE);
+  } finally {
+    outgoing.resolve(ok({ base64: OLD_IMAGE }));
+    replacement.resolve(ok({ base64: NEW_IMAGE }));
+  }
+});
+
+it("B10 the decoded handoff has six entries globally and independent real EngineClient owners", () => {
+  const endpoint = fixtureEndpoint(vaultName);
+  const first = new EngineClient(endpoint);
+  const second = new EngineClient(endpoint);
+  const path = "shots/same.png";
+  rememberImage(first, path, 100, 7, png("ONE"));
+  expect(recallImage(second, path, 100, 7)).toBeUndefined();
+  rememberImage(second, path, 100, 7, png("TWO"));
+  expect(recallImage(first, path, 100, 7)).toBe(png("ONE"));
+  expect(recallImage(second, path, 100, 7)).toBe(png("TWO"));
+  const extras = Array.from({ length: 5 }, (_, index) => ({
+    client: index % 2 === 0 ? first : second,
+    path: `shots/extra-${index}.png`,
+    src: png(`EXTRA${index}`),
+  }));
+  for (const extra of extras) rememberImage(extra.client, extra.path, 100, 7, extra.src);
+  // Seven new entries across the two still-existing clients. Only the six
+  // newest remain; the capacity is not multiplied per client.
+  expect(recallImage(first, path, 100, 7)).toBeUndefined();
+  expect(recallImage(second, path, 100, 7)).toBe(png("TWO"));
+  for (const extra of extras) expect(recallImage(extra.client, extra.path, 100, 7)).toBe(extra.src);
+  rememberImage(second, path, 100, 7, png("LATEST"));
+  rememberImage(first, "shots/new.png", 100, 7, png("NEW"));
+  expect(recallImage(extras[0]!.client, extras[0]!.path, 100, 7)).toBeUndefined();
+  expect(recallImage(second, path, 100, 7)).toBe(png("LATEST"));
 });

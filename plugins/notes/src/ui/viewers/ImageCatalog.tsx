@@ -1,5 +1,5 @@
 import { ContentButton } from "@huhu/ui/controls";
-import { FileIcon } from "@huhu/ui";
+import { Button, FileIcon } from "@huhu/ui";
 import type { VaultListEntry, VaultListOutput } from "@huhu/contracts";
 import { useEngine } from "@huhu/workbench";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -55,7 +55,8 @@ export function ImageCatalog({
 }) {
   const engine = useEngine();
   const inspector = useContext(FileInspector);
-  const key = `${engine.vaultId}\u0000${dir}`;
+  const [attempt, setAttempt] = useState(0);
+  const key = `${engine.vaultId}\u0000${dir}\u0000${attempt}`;
   const [listing, setListing] = useState<Listing | null>(null);
   const [thumbnails, setThumbnails] = useState<Record<string, Thumbnail>>({});
   const root = useRef<HTMLDivElement>(null);
@@ -64,12 +65,13 @@ export function ImageCatalog({
 
   useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
     setThumbnails({});
     const read = async () => {
       const found: CatalogEntry[] = [];
       let cursor: string | undefined;
       do {
-        const page = await engine.call<VaultListOutput>("vault.list", { dir, cursor });
+        const page = await engine.call<VaultListOutput>("vault.list", { dir, cursor }, { signal: controller.signal });
         for (const entry of page.entries) {
           const item = asEntry(entry);
           if (item) found.push(item);
@@ -87,12 +89,14 @@ export function ImageCatalog({
     });
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [engine, dir, key]);
 
   useEffect(() => {
     if (!entries) return;
     let alive = true;
+    const controller = new AbortController();
     const load = async () => {
       for (const entry of entries.slice(0, THUMBNAIL_COUNT)) {
         if (!alive) return;
@@ -100,10 +104,14 @@ export function ImageCatalog({
         const ext = entry.name.split(".").at(-1)?.toLowerCase() ?? "";
         let thumbnail: Thumbnail;
         try {
-          const { base64 } = await engine.call<{ base64: string }>("vault.readBinary", { path: entry.path });
+          const { base64 } = await engine.call<{ base64: string }>(
+            "vault.readBinary",
+            { path: entry.path },
+            { signal: controller.signal },
+          );
           const src = `data:${IMAGE_MIME[ext] ?? "application/octet-stream"};base64,${base64}`;
           if (!alive) return;
-          rememberImage(engine.vaultId, entry.path, entry.size, entry.mtimeMs, src);
+          rememberImage(engine, entry.path, entry.size, entry.mtimeMs, src);
           thumbnail = { src };
         } catch {
           if (!alive) return;
@@ -115,6 +123,7 @@ export function ImageCatalog({
     void load();
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [engine, entries]);
 
@@ -136,9 +145,12 @@ export function ImageCatalog({
         {inspector}
       </div>
       {current && "error" in current ? (
-        <p role="alert" className="hu-field-error">
-          {v.catalogLoadFailed(current.error)}
-        </p>
+        <div>
+          <p role="alert" className="hu-field-error">
+            {v.catalogLoadFailed(current.error)}
+          </p>
+          <Button onClick={() => setAttempt((n) => n + 1)}>{v.retryImage}</Button>
+        </div>
       ) : !entries ? (
         <p role="status" className="hu-hint-text">
           {v.reading}

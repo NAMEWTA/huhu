@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run plugins/tasks/test/task-reminder-plans.test.tsx`。在现有 spec 补用例，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/tasks-layout.spec.ts -g '贴边提醒无横滚且可保存'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/12-reminder-layout.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#499 固定回执](https://github.com/NAMEWTA/huhu/blob/19cb997275fc0eb1f007ba75570ac1c47f7fe2dc/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-498-499/499-receipt.json)（990c0f0）原 Linux 窄屏提醒真实空态、读盘失败、长列表和嵌套日期回焦 1/1；[#544 固定回执](https://github.com/NAMEWTA/huhu/blob/74ecc96fb53326f855f788594536876f2a55e901/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/ci-544/official-result.json)（2e132a5）任务提醒普通组 22/22，包含新关闭/忙态相关行为但并非同 SHA 原生提醒回执。仍须补最终宿的边侧新增、修改、暂停、恢复、删除重开、忙态/断线与子 DateTimeField 焦点/权限不误关的完整原旅程。 [本票证据](../evidences/12-reminder-layout.md)由[计划](../plan.md)回查。

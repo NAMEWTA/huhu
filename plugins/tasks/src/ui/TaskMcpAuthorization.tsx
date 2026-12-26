@@ -1,6 +1,7 @@
 import type { CapabilityCatalogEntry, McpCatalogView, McpSourcesView, TaskDto, TaskMcpTool } from "@huhu/contracts";
 import { Button } from "@huhu/ui/controls";
-import { type DialogPresentation, DataTable, Dialog } from "@huhu/ui";
+import { type DialogPresentation, Dialog } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useHasCapability, CapabilityError, useCapability, useEngine } from "@huhu/workbench";
 import { useId, useState } from "react";
 

@@ -1,15 +1,11 @@
 import type { FileTree as FileTreeModel } from "@pierre/trees";
-import { FileTree as PierreTree, useFileTree, type FileTreeProps as PierreTreeProps } from "@pierre/trees/react";
+import { useFileTree } from "@pierre/trees/react";
+import "../styles/file-tree-entry.css";
+import { FileTreeSurface } from "./FileTreeSurface.js";
 import { useLayoutEffect, useMemo, useRef, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { fileIconKind } from "./FileIcon.js";
 import type { FileTreeEntry } from "./file-tree-directory.js";
-import {
-  applyFileTreeFolderIcon,
-  fileTreeDensity,
-  fileTreeIcons,
-  fileTreeRowCSS,
-  fileTreeStyle,
-} from "./file-tree-presentation.js";
+import { applyFileTreeFolderIcon, fileTreeDensity, fileTreeIcons, fileTreeRowCSS } from "./file-tree-presentation.js";
 
 export function fileTreeAncestors(path: string) {
   const directories = path.split("/").slice(0, -1);
@@ -19,11 +15,6 @@ export function fileTreeAncestors(path: string) {
 function directoryHandle(model: FileTreeModel, path: string) {
   const item = model.getItem(`${path}/`);
   return item && "isExpanded" in item ? item : null;
-}
-
-/** 编辑器通过同一挂载入口使用 Pierre，继续提供自己的模型、菜单与拖放。 */
-export function FileTreeSurface({ style, ...props }: PierreTreeProps) {
-  return <PierreTree {...props} style={{ ...fileTreeStyle, ...style }} />;
 }
 
 const panelSelectionStyle = {

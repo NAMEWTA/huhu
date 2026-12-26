@@ -10,3 +10,43 @@ export function setHostLintAvailable(available: boolean): void {
 export function isHostLintAvailable(): boolean {
   return lintAvailable;
 }
+
+// Huhu compact task reference owners use their current authorized projection;
+// generic editor and other compact surfaces retain native behavior.
+export type HostWikiReferenceResult =
+  | { state: 'resolved' | 'folder' | 'asset'; path: string }
+  | { state: 'ambiguous'; candidates: readonly string[] }
+  | { state: 'loading' | 'unavailable' | 'unresolved' };
+export interface HostWikiReferenceScope {
+  resolve(target: string): HostWikiReferenceResult;
+  open(target: string, path?: string): boolean;
+  canOpen: boolean;
+  labels: Record<HostWikiReferenceResult['state'], string>;
+}
+const referenceScopes = new WeakMap<object, HostWikiReferenceScope>();
+const referenceListeners = new WeakMap<object, Set<() => void>>();
+const referenceRevisions = new WeakMap<object, number>();
+export const getHostWikiReferenceRevision = (editor: object) => referenceRevisions.get(editor) ?? 0;
+export function refreshHostWikiReferenceScope(editor: object): void {
+  referenceRevisions.set(editor, getHostWikiReferenceRevision(editor) + 1);
+  referenceListeners.get(editor)?.forEach(listener => listener());
+}
+export function isHostWikiReferenceDoc(docName: string | null | undefined): boolean {
+  return !!docName && /^(?:compact-reference-view|compact-reference-input)\//.test(docName);
+}
+export const getHostWikiReferenceScope = (editor: object) => referenceScopes.get(editor);
+export function subscribeHostWikiReferenceScope(editor: object, listener: () => void): () => void {
+  const listeners = referenceListeners.get(editor) ?? new Set();
+  referenceListeners.set(editor, listeners);
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+export function setHostWikiReferenceScope(editor: object, scope: HostWikiReferenceScope): () => void {
+  referenceScopes.set(editor, scope);
+  refreshHostWikiReferenceScope(editor);
+  return () => {
+    if (referenceScopes.get(editor) !== scope) return;
+    referenceScopes.delete(editor);
+    refreshHostWikiReferenceScope(editor);
+  };
+}

@@ -1,7 +1,11 @@
+import type { CompactReferenceResolution, CompactReferenceStatus } from "../host/compact-reference";
 // `@huhu/editor/rich` 的公开类型面（手写）：消费者（plugins/*）用严格的工作区 tsconfig 检查，
 // 不应穿过去检查 vendor 源码（vendor 走 tsconfig.vendor.json，OP-D15）。实现见 ./index.ts，改动需同步。
 import type { EditorPort, KnowledgePassage } from "@huhu/contracts";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
+
+/** Load the source representation without opening or changing a document. */
+export function preloadSourceMode(): Promise<void>;
 
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
@@ -13,6 +17,7 @@ export interface OutlineHeading {
 }
 
 export interface RichEditorPort extends EditorPort {
+  comparisonFocusTarget?(): HTMLElement | null;
   openFind?(): void;
   pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
@@ -25,12 +30,21 @@ export interface RichEditorPort extends EditorPort {
   canRedo(): boolean;
   /** 组合开始至最终文本交付期间为 true。 */
   isComposing(): boolean;
+  onCompositionStarted(listener: () => void): () => void;
   onCompositionSettled(listener: () => void): () => void;
+}
+
+/** The exact mounted editor that opened an asset, not a later DOM lookup. */
+export interface EditorAssetOpenOrigin {
+  readonly target: HTMLElement;
+  isCurrent(): boolean;
+  /** Synchronize focus and the editor's current model selection in the caller's close transaction. */
+  restoreFocus(): boolean;
 }
 
 export interface EditorAssetActions {
   resolve(path: string, kind: "asset" | "wiki-link" | "image"): string | null;
-  open(path: string): void;
+  open(path: string, origin?: EditorAssetOpenOrigin): void;
   reveal(path: string): void;
   copy(path: string): void;
 }
@@ -121,7 +135,7 @@ export const DEFAULT_FEATURES: OkHostFeatures;
 
 export interface OkRootProps {
   children: ReactNode;
-  locale?: string;
+  locale?: string | null;
   host?: Partial<OkHost>;
   routes?: HostRoutes;
   config?: {
@@ -152,7 +166,6 @@ export interface OkRootProps {
 }
 export function OkRoot(props: OkRootProps): ReactElement | null;
 export function dropProvider(docName: string): void;
-export function releaseDocumentProviders(poolKey: string): void;
 
 export interface ReferenceCandidate {
   path: string;
@@ -165,7 +178,9 @@ export interface CompactPage {
 interface CompactBase {
   id: string;
   pages?: readonly CompactPage[];
-  onOpenPath?(path: string): void;
+  onOpenPath?(path: string, stillCurrent?: () => boolean): void;
+  referenceResolve?(target: string): CompactReferenceResolution;
+  referenceStatus?: CompactReferenceStatus;
   className?: string;
 }
 export function CompactMarkdownView(props: CompactBase & { value: string }): ReactElement;
@@ -241,7 +256,7 @@ export interface CommentsPanelHostProps {
   commentScope?: string;
   routes: HostRoutes;
   openExternal?(url: string): Promise<void>;
-  locale?: string;
+  locale?: string | null;
   readOnly?: boolean;
   readOnlyReason?: string;
 }

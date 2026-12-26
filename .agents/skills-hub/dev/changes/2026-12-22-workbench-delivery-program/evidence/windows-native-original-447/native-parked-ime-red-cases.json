@@ -1,0 +1,60 @@
+{
+  "result": {
+    "passed": 0,
+    "failed": 2,
+    "skipped": 0,
+    "todo": 0,
+    "total": 2
+  },
+  "cases": [
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 224,
+      "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 9994,
+          "failureLines": [
+            237
+          ]
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 293,
+      "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 9701,
+          "failureLines": [
+            322
+          ]
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 2,
+    "originalCount": 35,
+    "actualCaseCount": 2,
+    "notSelectedByDesign": 33,
+    "witnesses": [
+      {
+        "file": "knowledge/session-flush.spec.ts",
+        "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+        "line": 224
+      },
+      {
+        "file": "knowledge/session-flush.spec.ts",
+        "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+        "line": 293
+      }
+    ],
+    "verified": true
+  }
+}

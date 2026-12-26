@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { MOTION_TOKENS, MotionProvider } from "@huhu/ui";
-import { EngineProvider, onOpenTaskRequest } from "@huhu/workbench";
+import { EngineProvider, onOpenTaskRequest, useQueryClient } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -142,15 +142,28 @@ const tab = (name: string) =>
 const panes = (scope: ParentNode = container) => [...scope.querySelectorAll<HTMLElement>(".hu-crossfade-pane")];
 const layers = (scope?: ParentNode) => panes(scope).map((pane) => pane.dataset["layer"]);
 
-function Inspector({ onNavigate }: { onNavigate?: (module: string) => void } = {}) {
-  const [current, setCurrent] = useState<InspectorTab>("outline");
+function Inspector({
+  onNavigate,
+  visible = true,
+  active = true,
+  path = "Note.md",
+  initial = "outline",
+}: {
+  onNavigate?: (module: string) => void;
+  visible?: boolean;
+  active?: boolean;
+  path?: string;
+  initial?: InspectorTab;
+} = {}) {
+  const [current, setCurrent] = useState<InspectorTab>(initial);
   return (
     <div>
       <textarea data-testid="editor" defaultValue="正文里的一些文字" />
       <NoteInspector
         id="inspector"
-        path="Note.md"
-        open
+        path={path}
+        open={visible}
+        active={active}
         headings={[{ line: 1, level: 1, title: "标题" } as never]}
         tab={current}
         onTab={setCurrent}
@@ -438,4 +451,71 @@ test("HTML 查看器：减少动效直接切换", async () => {
   await waitFor(() => expect(container.querySelector('[data-testid="source-editor"]')).not.toBeNull());
   expect(animate).not.toHaveBeenCalled();
   expect(container.querySelectorAll(".hu-crossfade-pane")).toHaveLength(1);
+});
+
+test("隐藏或停放的关联栏不读取反链与任务，返回同一文件才恢复失效的读取", async () => {
+  preference = "reduced";
+  const relevant = () => calls.filter((x) => x.capability === "notes.backlinks" || x.capability === "tasks.list");
+  function Harness() {
+    const [v, set] = useState({ open: false, active: true, path: "原文.md" });
+    const qc = useQueryClient();
+    return (
+      <>
+        <button id="parked" onClick={() => set({ open: true, active: false, path: "停放.md" })}>
+          停放
+        </button>
+        <button id="show" onClick={() => set((c) => ({ ...c, open: true, active: true }))}>
+          恢复
+        </button>
+        <button id="hide" onClick={() => set((c) => ({ ...c, open: false }))}>
+          关闭
+        </button>
+        <button id="other" onClick={() => set((c) => ({ ...c, path: "第二篇.md" }))}>
+          换文档
+        </button>
+        <button
+          id="invalidate"
+          onClick={() => {
+            void qc.invalidateQueries({
+              predicate: (q) => ["notes.backlinks", "tasks.list"].includes(String(q.queryKey[1])),
+            });
+          }}
+        >
+          资料更新
+        </button>
+        <Inspector visible={v.open} active={v.active} path={v.path} initial="links" />
+      </>
+    );
+  }
+  await act(async () => root.render(wrap(<Harness />)));
+  await act(() => delay(0));
+  expect(relevant()).toEqual([]);
+  await click(container.querySelector("#parked")!);
+  await click(container.querySelector("#invalidate")!);
+  expect(relevant()).toEqual([]);
+  await click(container.querySelector("#show")!);
+  await waitFor(() => expect(relevant()).toHaveLength(2));
+  expect(relevant()).toEqual(
+    expect.arrayContaining([
+      { capability: "notes.backlinks", input: { path: "停放.md" } },
+      { capability: "tasks.list", input: { category: "all" } },
+    ]),
+  );
+  await click(container.querySelector("#hide")!);
+  await click(container.querySelector("#other")!);
+  await click(container.querySelector("#invalidate")!);
+  await act(() => delay(0));
+  expect(relevant()).toHaveLength(2);
+  await click(container.querySelector("#show")!);
+  await waitFor(() => expect(relevant()).toHaveLength(4));
+  expect(relevant().slice(2)).toEqual(
+    expect.arrayContaining([
+      { capability: "notes.backlinks", input: { path: "第二篇.md" } },
+      { capability: "tasks.list", input: { category: "all" } },
+    ]),
+  );
+  await click(tab("大纲"));
+  await click(container.querySelector("#invalidate")!);
+  await act(() => delay(0));
+  expect(relevant()).toHaveLength(4);
 });

@@ -395,8 +395,11 @@ test("failed Main load and renderer crash retain one safe title area without a w
     await expect(failed.page.getByRole("heading", { name: "HUHU 无法加载界面" })).toBeVisible({ timeout: 20_000 });
     await expect(titlebar(failed.page)).toHaveCount(1);
     await expectOverlay(failed.page);
-    await expect(failed.page.getByRole("link", { name: "重新加载工作台" })).toHaveAttribute("href", address);
-    expect(await failed.page.evaluate(() => !!window.huhuHost?.windowChrome)).toBe(false);
+    await expect(failed.page.getByRole("link", { name: "重新加载工作台" })).toHaveAttribute(
+      "href",
+      new URL("/desktop.html", address).href,
+    );
+    expect(await failed.page.evaluate(() => typeof window.huhuHost)).toBe("undefined");
     await expect.poll(() => existsSync(path.join(failed.vault, ".huhu/vault.json"))).toBe(true);
     const close = failed.app.waitForEvent("close", { timeout: 10_000 });
     void close.catch(() => undefined);
@@ -451,12 +454,17 @@ test("failed Main load and renderer crash retain one safe title area without a w
         bars: document.querySelectorAll("[data-testid=window-titlebar]").length,
         overlay: navigator.windowControlsOverlay.visible,
         browserBridge: !!window.huhuHost?.windowChrome,
+        bridgeAbsent: typeof window.huhuHost === "undefined",
         engine: document.querySelector("[data-testid=engine-state]")?.textContent,
       })`);
       });
-    await expect
-      .poll(inspect, { timeout: 20_000 })
-      .toMatchObject({ heading: "HUHU 无法加载界面", bars: 1, overlay: true, browserBridge: false });
+    await expect.poll(inspect, { timeout: 20_000 }).toMatchObject({
+      heading: "HUHU 无法加载界面",
+      bars: 1,
+      overlay: true,
+      browserBridge: false,
+      bridgeAbsent: true,
+    });
     await active.app.evaluate(({ BrowserWindow }) => {
       void BrowserWindow.getAllWindows()[0]?.webContents.mainFrame.executeJavaScript(
         'document.querySelector("main a").click()',

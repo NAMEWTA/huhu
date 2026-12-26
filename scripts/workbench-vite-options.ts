@@ -6,9 +6,14 @@ import react from "@vitejs/plugin-react";
 import { resolve } from "node:path";
 import type { UserConfig } from "vite";
 import { okAliases } from "../packages/editor/build/aliases.mjs";
+import { editorCatalogKeyspace } from "../packages/editor/build/editor-catalog-keyspace.mjs";
+import { mathRendererAssets } from "../packages/editor/build/math-renderer-assets.mjs";
 import { offlineEmojiAssets } from "../packages/editor/build/offline-emoji.mjs";
 import okScopePlugin from "../packages/editor/build/ok-scope-plugin.mjs";
 import { createPdfjsViewerAssetsPlugin } from "./pdfjs-viewer-assets.js";
+import workbenchThemeCss from "./workbench-theme-css.mjs";
+import { workbenchAccessPreloads } from "./workbench-access-preloads.js";
+import { workbenchNotoFonts } from "./workbench-noto-fonts.js";
 
 /** 用调用者提供的仓库根定位配置与依赖，支持 Vite 和 electron-vite 的配置打包。 */
 export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "css" | "plugins" | "resolve"> {
@@ -19,6 +24,9 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
     // OK 的 Tailwind 产出由 okScopePlugin 限定到 .ok-root 和 vendor.ok-* 子层。
     plugins: [
       react(),
+      workbenchAccessPreloads(workspaceRoot),
+      workbenchNotoFonts(workspaceRoot),
+      mathRendererAssets(editorRoot),
       offlineEmojiAssets(),
       createPdfjsViewerAssetsPlugin(workspaceRoot),
       babel({
@@ -31,9 +39,17 @@ export function workbenchViteOptions(workspaceRoot: string): Pick<UserConfig, "c
         presets: [],
       } as never),
       lingui({ configPath }),
+      editorCatalogKeyspace(editorRoot),
       tailwindcss(),
     ],
-    css: { postcss: { plugins: [okScopePlugin()] } },
-    resolve: { alias: okAliases(editorRoot) },
+    css: { postcss: { plugins: [okScopePlugin(), workbenchThemeCss(workspaceRoot)] } },
+    // Only the desktop/dual-web/standalone-web workbench builds use selected-first catalogs.
+    // The package import map still supplies complete synchronous English for independent hosts.
+    resolve: {
+      alias: [
+        { find: /^#huhu-editor-locale$/u, replacement: resolve(editorRoot, "src/host/hosted-editor-locale.ts") },
+        ...okAliases(editorRoot),
+      ],
+    },
   };
 }

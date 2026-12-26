@@ -11,6 +11,7 @@ import { deferred, makeTask } from "./ui-task-fixture.js";
 
 const fixture = vi.hoisted(() => ({
   plans: new Map<string, PlanSummary>(),
+  planListState: "ready" as "ready" | "loading" | "failed",
   capabilities: [] as { name: string }[],
   call: vi.fn(),
   engine: null as { vaultId: string; call: (capability: string, input: unknown) => Promise<unknown> } | null,
@@ -52,15 +53,23 @@ vi.mock("@huhu/workbench", async (original) => ({
                 allowedOperations: ["update", "delete"],
               },
             }
-          : { plans: [...fixture.plans.values()], nextCursor: null },
+          : fixture.planListState === "ready"
+            ? { plans: [...fixture.plans.values()], nextCursor: null }
+            : undefined,
+    ...(capability === "automations.plans.list" && fixture.planListState === "failed"
+      ? { error: new Error("提醒列表读取故障") }
+      : {}),
     refetch: fixture.refetch,
   }),
-  SourcePlanFields: () => null,
   useWorkbenchTimeZone: () => ({ zone: "Asia/Taipei", lastKnownZone: "Asia/Taipei" }),
   WorkbenchTimeZoneStatus: () => null,
   useModuleIcons: () => ({ automations: true }),
   writeAutomationPlanLink: vi.fn(),
   localExitRequest: () => ({ signal: new AbortController().signal, waitForUser: (p: Promise<boolean>) => p }),
+}));
+vi.mock("@huhu/workbench/automation-plan-fields", async (original) => ({
+  ...(await original<typeof import("@huhu/workbench/automation-plan-fields")>()),
+  SourcePlanFields: () => null,
 }));
 vi.mock("../../../packages/workbench/src/engine-client/react.js", async (original) => ({
   ...(await original<typeof import("../../../packages/workbench/src/engine-client/react.js")>()),
@@ -149,6 +158,7 @@ beforeEach(() => {
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   fixture.plans.clear();
+  fixture.planListState = "ready";
   fixture.capabilities = ["automations.plans.list", "automations.plans.createUser", "automations.plans.update"].map(
     (name) => ({ name }),
   );
@@ -524,4 +534,137 @@ test("跟进面板在只读时仅允许返回原计划，改期与取消使用�
     { planId: original.planId, expectedRevision: "rev-1" },
     { write: true },
   ]);
+});
+
+test("提醒真实浮层以同一正文区展示加载、失败重试和空态，保留外层头部", async () => {
+  fixture.planListState = "loading";
+  await render();
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  expect(surface.hasAttribute("data-task-reminder-surface")).toBe(true);
+  const body = panel().querySelector<HTMLElement>(".tasks-reminder-body")!;
+  expect(body).toBeTruthy();
+  expect(body.contains(panel().querySelector("header"))).toBe(false);
+  expect(body.querySelector('[role="status"]')?.textContent).toContain("正在读取提醒");
+  expect(button("添加提醒", body)).toBeUndefined();
+  fixture.planListState = "failed";
+  await render();
+  expect(body.querySelector('[role="alert"]')?.textContent).toContain("提醒列表读取故障");
+  await click(button("重新读取", body));
+  expect(fixture.refetch).toHaveBeenCalledOnce();
+  fixture.planListState = "ready";
+  await render();
+  expect(body.textContent).toContain("还没有提醒计划");
+  expect(button("添加提醒", body)).toBeDefined();
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("提醒删除取消回原删除键、成功回相邻可用键，正文滚动保持而计划操作仅执行一次", async () => {
+  fixture.capabilities.push({ name: "automations.plans.delete" });
+  for (const id of ["before", "middle", "after"]) fixture.plans.set(id, planFor(id, "2099-04-13T01:30:00Z"));
+  fixture.call.mockImplementation(async (name, input) => {
+    expect(name).toBe("automations.plans.delete");
+    expect(input).toMatchObject({ planId: "middle", expectedRevision: "rev-1" });
+    fixture.plans.delete("middle");
+    return { outcome: "completed", plan: planFor("middle", "2099-04-13T01:30:00Z") };
+  });
+  await render();
+  const scroll = panel().querySelector<HTMLElement>(".tasks-reminder-body")!;
+  scroll.scrollTop = 86;
+  const remove = (id: string) => row(id).querySelector<HTMLButtonElement>('[aria-label="删除提醒"]')!;
+  await click(remove("middle"));
+  expect(document.activeElement).toBe(button("取消", panel()));
+  await click(button("取消", panel()));
+  expect(document.activeElement).toBe(remove("middle"));
+  expect(scroll.scrollTop).toBe(86);
+  expect(fixture.call).not.toHaveBeenCalled();
+  await click(remove("middle"));
+  await click(button("确认删除", panel()));
+  expect(row("middle")).toBeNull();
+  expect(document.activeElement).toBe(remove("after"));
+  expect(fixture.call).toHaveBeenCalledOnce();
+});
+
+test("断续显示的已知长排期可查看完整文字，关闭提醒恢复原触发者", async () => {
+  const summary = "不可见详细排期的长中文提醒：" + "观测窗口及长名称".repeat(20);
+  fixture.capabilities = [{ name: "automations.plans.list" }];
+  fixture.plans.set("masked", {
+    ...planFor("masked", "2099-04-13T01:30:00Z"),
+    scheduleSummary: summary,
+    nextAt: null,
+  });
+  await render(false);
+  const text = row("masked").querySelector("time")!;
+  expect(text.textContent).toBe(summary);
+  expect(text.title).toBe(summary);
+  const close = panel().querySelector<HTMLButtonElement>('[aria-label="关闭提醒"]')!;
+  await act(() => close.focus());
+  await click(close);
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).not.toHaveBeenCalled();
+});
+
+test("真实保存中的 Esc 不关闭提醒、不将焦点移出；结算后再 Esc 正常只关闭外层且只写一次", async () => {
+  const response = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.intent.mockReturnValueOnce("busy-escape");
+  fixture.call.mockReturnValueOnce(response.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  await act(() => surface.focus());
+  expect(document.activeElement).toBe(surface);
+  const busyEscape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => surface.dispatchEvent(busyEscape));
+  expect(busyEscape.defaultPrevented).toBe(true);
+  expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  expect(document.activeElement).toBe(surface);
+  expect(panel().querySelector(".tasks-reminder-form")).not.toBeNull();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  const saved = planFor("busy-escape", "2026-12-18T01:30:00.000Z");
+  fixture.plans.set(saved.planId, saved);
+  await act(async () => response.resolve({ outcome: "completed", plan: saved }));
+  const add = button("添加提醒", panel());
+  expect(row(saved.planId)).toBeTruthy();
+  expect(document.activeElement).toBe(add);
+  await act(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector('[data-testid="detail-reminders"]')).toBeNull();
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.intent).toHaveBeenCalledOnce();
+});
+
+test("保存中拒绝 Esc 后断线仍能逐层关闭并重新核对原提醒，绝不重复提交", async () => {
+  const failure = deferred<{ outcome: "completed"; plan: PlanSummary }>();
+  fixture.intent.mockReturnValueOnce("busy-disconnect");
+  fixture.call.mockReturnValueOnce(failure.promise);
+  await render();
+  await click(button("添加提醒"));
+  await fillSchedule("18");
+  await click(button("保存提醒", panel()));
+  const surface = panel().closest<HTMLElement>(".hu-anchored-surface")!;
+  await act(() => surface.focus());
+  await act(() =>
+    surface.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
+  expect(document.activeElement).toBe(surface);
+  expect(trigger().getAttribute("aria-expanded")).toBe("true");
+  await act(async () => failure.reject(new Error("连接中断")));
+  expect(panel().textContent).toContain("连接中断");
+  const retry = button("核对原提醒", panel());
+  expect(retry.disabled).toBe(false);
+  await act(() => retry.focus());
+  await act(() =>
+    retry.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
+  expect(trigger().getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger());
+  expect(fixture.call).toHaveBeenCalledOnce();
+  await click(trigger());
+  await click(button("核对原提醒", panel()));
+  expect(panel().querySelector(".tasks-reminder-form")).not.toBeNull();
+  expect(fixture.call).toHaveBeenCalledOnce();
+  expect(fixture.intent).toHaveBeenCalledOnce();
 });

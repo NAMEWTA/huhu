@@ -1,0 +1,34 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-focus-card .shell-card-head {
+    padding-bottom: 8px;
+  }
+  .shell-timer-display {
+    font-variant-numeric: tabular-nums;
+    font-size: calc(var(--font-size) * 3);
+    font-weight: 500;
+    letter-spacing: -1px;
+    line-height: 1.25;
+    text-align: center;
+  }
+  .shell-timer-display span {
+    color: var(--faint);
+    margin: 0 2px;
+  }
+  .hu-focus-card > p {
+    font-size: var(--fs-meta);
+    color: var(--faint);
+    text-align: center;
+    margin: 5px 14px 17px;
+  }
+  .hu-timer-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 15px 20px;
+  }
+  .hu-focus-card {
+    background: var(--sidebar);
+  }
+}

@@ -2,6 +2,8 @@
 export const v = {
   // 通用
   openExternal: "用系统应用打开",
+  revealFile: "在系统文件管理器中显示",
+  copyRelative: "复制相对路径",
   showVault: "在文件夹中显示 Vault",
   openedExternal: "已交给系统应用打开",
   revealed: "这种文件不会被直接运行，已在文件夹中显示",
@@ -45,6 +47,11 @@ export const v = {
   // 图片目录 / 详情
   backToCatalog: "返回图片目录",
   viewOriginal: "查看原图",
+  fitViewer: "适应窗口",
+  openImage: "查看图片",
+  retryImage: "重新读取",
+  metadataOnly: "此文件没有文本预览，仅显示文件信息。",
+  metadataOnlyLarge: (limit: string) => `文件超过 ${limit}，不在应用内加载。仅显示文件信息。`,
   catalogTitle: (dir: string) => (dir ? `${dir} 中的图片` : "根目录中的图片"),
   catalogLoadFailed: (m: string) => `无法列出图片：${m}`,
   catalogEmpty: "这个目录里没有可显示的图片。",

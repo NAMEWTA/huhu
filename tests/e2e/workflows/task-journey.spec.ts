@@ -72,7 +72,7 @@ import {
   withFixtureDeadline,
 } from "../helpers/candidate-desktop.js";
 import { createPersistentCodexSource, readCodexSource } from "../helpers/codex-persistent-source.js";
-import { openApp, rmTree, withPluginChoices } from "../helpers/launch.js";
+import { openApp, openOwnedApp, rmTree, withPluginChoices } from "../helpers/launch.js";
 import { caller, pauseDefaultTaskScan, withTaskCodex, type Call } from "../helpers/task-codex.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 
@@ -2952,4 +2952,229 @@ test("CLI 创建到派发回执与人工完成", async ({ browserName: _browserN
     },
     { plugins: { mcp: true } },
   );
+});
+
+test("B11 已有笔记在正文和相关资源一致，返回仍保留同一任务", async () => {
+  const { app, page, vault, close } = await openOwnedApp();
+  let journeyFailed = false,
+    closeFailed = false;
+  let journeyError: unknown, closeError: unknown;
+  try {
+    for (const dir of ["B11项目/深层", "B11甲", "B11乙"]) await mkdir(path.join(vault, dir), { recursive: true });
+    const exact = "B11项目/深层/会议 纪要.mdx";
+    const longDirectory = "B11" + "很长路径".repeat(12);
+    await mkdir(path.join(vault, longDirectory));
+    const longCandidate = longDirectory + "/同名.md";
+    await writeFile(path.join(vault, longCandidate), "B11 合成长路径候选");
+    await writeFile(path.join(vault, exact), "B11 合成 MDX 正文");
+    await writeFile(path.join(vault, "B11甲", "同名.md"), "B11 合成甲");
+    await writeFile(path.join(vault, "B11乙", "同名.md"), "B11 合成乙");
+    await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 40000 });
+    const call = await caller(page);
+    const title = "B11 合成任务";
+    const body = "已有 [[B11项目/深层/会议 纪要]] 和 [[同名]]，未判定 [[B11项目/深层/未来.mdx]]。";
+    const task = await call<TaskDto>("tasks.create", { title, body });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1360, 900));
+    const detail = await openTask(page, title);
+    const selected = detail.getByTestId("detail-references");
+    const related = selected.getByRole("button", { name: "B11项目/深层/会议 纪要", exact: true });
+    await expect(related).toBeEnabled();
+    await expect(selected).toContainText(exact);
+    await expect(selected).toContainText("多个符合的资源，请选择");
+    await expect(selected).toContainText("当前新建能力仅支持 .md，不会把 .mdx 改成 .md。");
+    const missingChip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/未来.mdx", exact: true });
+    await expect(missingChip).toHaveAttribute("data-resolution-state", "unresolved");
+    await missingChip.hover();
+    await expect(page.locator('[data-slot="host-wiki-reference-state"]')).toContainText(
+      "未证明真实缺失和写权限，此链接不能创建",
+    );
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(selected.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
+    await expect(selected.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    const splitter = page.getByRole("separator", { name: "调整详情栏宽度", exact: true });
+    await expect(splitter).toBeVisible();
+    // Genuine keyboard width adjustment through the existing separator owner.
+    for (let i = 0; i < 20 && Number(await splitter.getAttribute("aria-valuenow")) > 320; i++) {
+      await splitter.press("ArrowRight");
+    }
+    await expect(splitter).toHaveAttribute("aria-valuenow", "320");
+    const pane = detail.locator(
+      "xpath=ancestor::*[contains(concat(' ',normalize-space(@class),' '),' tasks-detail-pane ')]",
+    );
+    await expect.poll(() => pane.evaluate((el) => Math.abs(el.getBoundingClientRect().width - 320) <= 1)).toBe(true);
+    const longLink = selected.getByRole("button", { name: longCandidate, exact: true });
+    await expect(longLink).toBeVisible();
+    await expect(longLink).toHaveAttribute("data-content-variant", "link");
+    await expect(longLink).toHaveAttribute("data-content-link-layout", "full-row");
+    await expect(longLink).toHaveCSS("white-space", "normal");
+    await expect(longLink).toHaveCSS("overflow-wrap", "anywhere");
+    await expect
+      .poll(() =>
+        selected.evaluate((section) => {
+          const list = section.querySelector(".tasks-detail-links");
+          if (!list) return false;
+          const bounds = list.getBoundingClientRect();
+          return (
+            list.scrollWidth <= list.clientWidth + 1 &&
+            [...list.querySelectorAll("li,button,.tasks-reference-label,small")].every((el) => {
+              const node = el as HTMLElement;
+              const rect = node.getBoundingClientRect();
+              return (
+                node.scrollWidth <= node.clientWidth + 1 &&
+                rect.left >= bounds.left - 1 &&
+                rect.right <= bounds.right + 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+    await splitter.press("Home");
+
+    const chip = detail.getByRole("button", { name: "Wiki link: B11项目/深层/会议 纪要", exact: true });
+    await expect(chip).toHaveAttribute("data-resolution-state", "resolved");
+    const ambiguousChip = detail.getByRole("button", { name: "Wiki link: 同名", exact: true });
+    await expect(ambiguousChip).toHaveAttribute("data-resolution-state", "ambiguous");
+    await ambiguousChip.hover();
+    const choices = page.locator('[data-slot="host-wiki-reference-state"]');
+    await expect(choices).toContainText("多个符合的资源，请选择");
+    await expect(choices.getByRole("button", { name: "B11甲/同名.md", exact: true })).toBeVisible();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    await expect(choices.getByRole("button", { name: longCandidate, exact: true })).toBeVisible();
+    await expect
+      .poll(() =>
+        choices.evaluate((panel) => {
+          const bounds = panel.getBoundingClientRect();
+          return (
+            panel.scrollWidth <= panel.clientWidth + 1 &&
+            [...panel.querySelectorAll("button")].every((button) => {
+              const rect = button.getBoundingClientRect();
+              return (
+                button.scrollWidth <= button.clientWidth + 1 &&
+                rect.left >= bounds.left - 1 &&
+                rect.right <= bounds.right + 1
+              );
+            })
+          );
+        }),
+      )
+      .toBe(true);
+    await expect(page.locator('[data-slot="wiki-link-prop-panel-create"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await chip.press("Enter");
+    await expect(page.getByTestId("document-tab").filter({ hasText: "会议 纪要" })).toBeVisible();
+    await expect(page.getByText("B11 合成 MDX 正文", { exact: true })).toBeVisible();
+    await page
+      .getByRole("navigation", { name: "功能图标栏", exact: true })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await related.click();
+    await expect(page.getByTestId("document-tab").filter({ hasText: "会议 纪要" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page
+      .getByRole("navigation", { name: "功能图标栏", exact: true })
+      .getByRole("button", { name: "任务", exact: true })
+      .click();
+    await expect(detail).toHaveAttribute("data-detail-task-id", task.id);
+    await ambiguousChip.hover();
+    await expect(choices.getByRole("button", { name: "B11乙/同名.md", exact: true })).toBeVisible();
+    const target = "B11乙/同名.md";
+    let step: "choose" | "selected-tab" | "visible-body" = "choose";
+    try {
+      await choices.getByRole("button", { name: target, exact: true }).click();
+      step = "selected-tab";
+      const chosenTab = page.getByTestId("document-tab").and(page.getByTitle(target, { exact: true }));
+      await expect(chosenTab).toHaveAttribute("aria-selected", "true");
+      step = "visible-body";
+      const editor = page.getByTestId("note-document").getByTestId("markdown-editor");
+      await expect(editor).toContainText("B11 合成乙");
+      // The task preview and other retained panes may carry the same label.
+      // Prove the selected note's actual visible editable paragraph, not a page-wide text hit.
+      const paragraph = editor.locator(".ProseMirror p:visible").filter({ hasText: /^B11 合成乙$/u });
+      await expect(paragraph).toHaveCount(1);
+      await expect(paragraph).toHaveText("B11 合成乙", { useInnerText: true });
+      await expect(paragraph).toBeVisible();
+    } catch (error) {
+      // Classify only the three synthetic fixture values; never report an arbitrary path, body or event.
+      try {
+        const state = await page.evaluate(() => {
+          const visible = (node: Element) =>
+            node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
+          const shown = (q: string) => Array.from(document.querySelectorAll(q)).filter(visible);
+          const tabs = shown('[data-testid="document-tab"][aria-selected="true"]');
+          const title = tabs[0]?.getAttribute("title");
+          const activeTab =
+            tabs.length > 1
+              ? "multiple"
+              : !tabs.length
+                ? "none"
+                : title === "B11乙/同名.md"
+                  ? "chosen"
+                  : title === "B11甲/同名.md"
+                    ? "sibling"
+                    : title === "B11项目/深层/会议 纪要.mdx"
+                      ? "previous"
+                      : "other";
+          const editors = shown('[data-testid="note-document"] [data-testid="markdown-editor"]');
+          const bodies = editors.map((editor) => editor.textContent ?? "");
+          const hits = ["B11 合成乙", "B11 合成甲", "B11 合成 MDX 正文"].map((value) =>
+            bodies.some((body) => body.includes(value)),
+          );
+          const visibleBody = !editors.length
+            ? "none"
+            : hits.filter(Boolean).length > 1
+              ? "mixed"
+              : hits[0]
+                ? "chosen"
+                : hits[1]
+                  ? "sibling"
+                  : hits[2]
+                    ? "previous"
+                    : "other";
+          return {
+            activeTab,
+            visibleBody,
+            taskVisible: shown('[data-testid="task-detail"]').length > 0,
+            choicesVisible: shown('[data-slot="host-wiki-reference-state"]').length > 0,
+          };
+        });
+        await test.info().attach("B11-reference-open", {
+          contentType: "application/json",
+          body: Buffer.from(JSON.stringify({ step, ...state })),
+        });
+      } catch {
+        // A missing diagnostic must not replace the original assertion failure.
+      }
+      throw error;
+    }
+    expect((await call<TaskDto>("tasks.read", { id: task.id })).body).toBe(body);
+    expect(await readFile(path.join(vault, exact), "utf8")).toBe("B11 合成 MDX 正文");
+  } catch (error) {
+    journeyFailed = true;
+    journeyError = error;
+  } finally {
+    try {
+      await close();
+    } catch (cleanup) {
+      closeFailed = true;
+      closeError = cleanup;
+      // Preserve the first actual journey assertion; independent hosted owner
+      // drainage still determines whether the failed stage can proceed.
+      await test
+        .info()
+        .attach("B11-owned-close", {
+          contentType: "application/json",
+          body: JSON.stringify({ closed: false }),
+        })
+        .catch(() => {});
+    }
+  }
+  if (journeyFailed) throw journeyError;
+  if (closeFailed) throw closeError;
 });

@@ -24,9 +24,8 @@ import {
   AutomationCheckpoints,
   automationIntentId,
   bindCapability,
-  defineCapabilityDescriptor as describe,
-  durableExternal,
   type CapabilityContext,
+  type PreparedFilePublication,
   type HuhuApi,
 } from "@huhu/kernel";
 import { z } from "zod";
@@ -43,10 +42,13 @@ import { registerKnowledgeModel, type KnowledgeModelHost } from "./model-setting
 import { hashKnowledgeBytes, vaultEvidenceRoot } from "./normalize-source.js";
 import { KNOWLEDGE_DIR, type KnowledgeSnapshot } from "./publication.js";
 
+import { cancel, list, plan, read, run } from "./job-capabilities.js";
 import { KnowledgeMaintenance, maintenanceStage } from "./maintenance.js";
 import { deniesAdmission, knowledgeIsolated, vaultSourceFragment } from "./tombstones.js";
 import type { KnowledgeRunContext, KnowledgeRunOutcome } from "./run-context.js";
 import { WikiCompiler } from "../wiki/compiler.js";
+
+export { knowledgeJobDescriptors } from "./job-capabilities.js";
 
 const stage = contracts["knowledge.jobs.plan"].input.shape.stage;
 type Stage = z.infer<typeof stage>;
@@ -64,56 +66,6 @@ const knowledgeAction = DOMAIN_AUTOMATION_ACTIONS.knowledge;
 const wikiAction = DOMAIN_AUTOMATION_ACTIONS.wiki;
 const checkpointPath = (name: Stage) => `${KNOWLEDGE_DIR}/jobs/checkpoints/${name}.json`;
 const resultPath = (id: string) => `${KNOWLEDGE_DIR}/jobs/results/${id}.json`;
-const namespace = { plugin: "notes", defaultExposed: false, exposable: false, desktopOnly: true } as const;
-const list = describe({
-  ...namespace,
-  ...contracts["knowledge.jobs.list"],
-  name: "knowledge.jobs.list",
-  scope: "read",
-  risk: "normal",
-  title: "查看知识任务",
-  description: "按范围读取自动化中心的知识发生。",
-});
-const read = describe({
-  ...namespace,
-  ...contracts["knowledge.jobs.read"],
-  name: "knowledge.jobs.read",
-  scope: "read",
-  risk: "normal",
-  title: "读取知识任务",
-  description: "读取同一自动化发生的当前状态。",
-});
-const run = describe({
-  ...namespace,
-  ...durableExternal,
-  ...contracts["knowledge.jobs.run"],
-  name: "knowledge.jobs.run",
-  scope: "execute",
-  risk: "high",
-  title: "立即处理知识",
-  description: "创建一次有预算的手动发生，可在当前计划暂停时执行。",
-});
-const cancel = describe({
-  ...namespace,
-  ...durableExternal,
-  ...contracts["knowledge.jobs.cancel"],
-  name: "knowledge.jobs.cancel",
-  scope: "write",
-  risk: "high",
-  title: "取消知识任务",
-  description: "取消原自动化发生及正在执行的文本索引重建或模型请求。",
-});
-const plan = describe({
-  ...namespace,
-  ...contracts["knowledge.jobs.plan"],
-  name: "knowledge.jobs.plan",
-  scope: "read",
-  risk: "normal",
-  title: "查看知识计划",
-  description: "显示内置计划、下次检查及最近完整归档时间。",
-});
-export const knowledgeJobDescriptors = [list, read, run, cancel, plan];
-
 const checkpoint = z.array(z.string());
 const resultSummary = z.strictObject({
   state: z.enum(["committed", "no-op", "blocked"]),
@@ -200,7 +152,17 @@ export function registerKnowledgeJobs(
   };
   const wiki = new WikiCompiler(api, catalog, model);
   const maintenance = new KnowledgeMaintenance(api, catalog, candidateStore, model, archive, wiki.store);
-  api.events.subscribe((event) => {
+  let fileWakeQueued = false;
+  const preparedWakes = new WeakSet<PreparedFilePublication>();
+  const queueFileWake = () => {
+    if (fileWakeQueued) return;
+    fileWakeQueued = true;
+    return Promise.resolve().then(() => {
+      fileWakeQueued = false;
+      wakeDirty();
+    });
+  };
+  api.events.subscribe((event, batch) => {
     if (event.type === "entity.changed" && "kind" in event.payload && event.payload.kind === "automation-plan") {
       armArchive();
       for (const job of running.values()) {
@@ -213,8 +175,19 @@ export function registerKnowledgeJobs(
       }
     }
     if (event.type === "knowledge.policyChanged") armArchive();
+    if (event.type === "vault.fileChanged") {
+      // File events are hints to examine the current pending work, not distinct
+      // jobs. A watcher batch can publish thousands in this same turn. Keep
+      // policy and running-job admission checks synchronous, but read the
+      // current publication once for the file hints.
+      if (!batch) return queueFileWake();
+      if (!preparedWakes.has(batch)) {
+        preparedWakes.add(batch);
+        batch.afterPublication(queueFileWake);
+      }
+      return;
+    }
     if (
-      event.type === "vault.fileChanged" ||
       event.type === "knowledge.policyChanged" ||
       (event.type === "entity.changed" && (event.payload as { kind?: string }).kind === "knowledge-use")
     )

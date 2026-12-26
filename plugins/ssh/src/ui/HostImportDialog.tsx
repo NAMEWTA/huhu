@@ -1,4 +1,5 @@
-import { FileInput, Select, StepFlow, Badge, Button, Dialog } from "@huhu/ui";
+import { FileInput, Select, Badge, Button, Dialog } from "@huhu/ui";
+import { StepFlow } from "@huhu/ui/step-flow";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { z } from "zod";

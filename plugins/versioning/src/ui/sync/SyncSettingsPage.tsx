@@ -24,7 +24,7 @@ export function SyncSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">
   const status = useCapability<SyncStatus>("sync.status", {});
   if (cfg.isError)
     return (
-      <div role="alert" className="hu-overdue" data-testid="sync-load-error">
+      <div role="alert" className="version-status-danger" data-testid="sync-load-error">
         {cfg.error instanceof Error ? cfg.error.message : String(cfg.error)}
       </div>
     );
@@ -272,7 +272,7 @@ function SyncSettingsForm({
               ) : null}
             </fieldset>
             {pausedReason ? (
-              <p role="status" className="hu-overdue" data-testid="sync-auto-paused">
+              <p role="status" className="version-status-danger" data-testid="sync-auto-paused">
                 {t.sync.autoPaused[pausedReason]}
               </p>
             ) : null}
@@ -317,7 +317,7 @@ function SyncSettingsForm({
           {msg ? (
             <div
               role={msg.tone === "error" ? "alert" : "status"}
-              className={msg.tone === "error" ? "hu-overdue" : undefined}
+              className={msg.tone === "error" ? "version-status-danger" : undefined}
               data-testid="sync-message"
             >
               {msg.text}

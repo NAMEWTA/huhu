@@ -12791,3 +12791,7 @@ msgstr "从左侧调整大小"
 
 msgid "Notifications"
 msgstr "通知"
+
+#: src/editor/extensions/raw-mdx-view-owner.tsx
+msgid "The enhanced source editor could not load. You can still edit this block."
+msgstr "增强源码编辑器未能加载。你仍然可以编辑此区块。"

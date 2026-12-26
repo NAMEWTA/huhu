@@ -15,6 +15,7 @@ test("all ten builtin UI modules resolve the declared component from named expor
     const { id } = meta;
     const module = snapshot.modules.find((m) => m.id === id);
     expect(module?.plugin).toBe(id);
+    expect(module?.keepAlive).toBe(meta.keepAlive);
     expect(entries.find((entry) => entry.id === id)).toMatchObject({ title: module?.title, keepAlive: meta.keepAlive });
     expect((await registry.load(id))?.default, id).toBe(module?.component);
   }

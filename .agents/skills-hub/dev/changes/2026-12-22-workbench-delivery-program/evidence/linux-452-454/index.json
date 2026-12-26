@@ -1,0 +1,29 @@
+[
+  {
+    "runNumber": 452,
+    "runId": 51706635728,
+    "artifactId": 17816189262,
+    "candidate": "408b5a0859e9cfcfda8d5c337b2a21c8a3ce682e",
+    "bytes": 50345,
+    "sha256": "af31540a00d7d078c23f267b1c20440fcb20336a65bd345c3cf6b26c145be9c9",
+    "members": 25
+  },
+  {
+    "runNumber": 453,
+    "runId": 51707054055,
+    "artifactId": 17816983215,
+    "candidate": "6921bf05a041c3577960a36372248a3a66d1d91b",
+    "bytes": 59128,
+    "sha256": "f7f1ca02b1c0d870a534b44924bedc7ef7cb1ca81b0b8ef4c65b240fe6e561fb",
+    "members": 49
+  },
+  {
+    "runNumber": 454,
+    "runId": 51707315497,
+    "artifactId": 17818080340,
+    "candidate": "3a2664de7c7e9ba2ff3a5cc72fdc33979134c023",
+    "bytes": 63240,
+    "sha256": "7509a14919df47e442b7d47bd8b5ff18e15ca22327411b80502aadda7f47c89d",
+    "members": 23
+  }
+]

@@ -1,3 +1,5 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
 @layer shell {
   .shell-health-workspace .hu-page-head {
     flex-wrap: wrap;
@@ -7,9 +9,7 @@
     max-inline-size: 100%;
   }
   .shell-health-workspace .hu-view-content[data-overview] {
-    max-inline-size: calc(690px + 2 * var(--page-gutter));
-    margin-inline: auto;
-    inline-size: 100%;
+    --shell-outer-scroll-measure: calc(690px + 2 * var(--page-gutter));
   }
   .shell-health-workspace [data-overview] .hu-page-gutter {
     padding-block-start: 6px;
@@ -29,7 +29,7 @@
   }
   .shell-dispatch-capacity h2 {
     margin: 0;
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
   .shell-dispatch-capacity dl {
     display: grid;
@@ -83,7 +83,7 @@
     flex: 1 1 160px;
   }
   .shell-diagnostic-tree h2 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
   }
   .shell-diagnostic-tree p,
   .shell-diagnostic-tree footer {

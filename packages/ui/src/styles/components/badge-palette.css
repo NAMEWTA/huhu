@@ -1,0 +1,19 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .badge-neutral {
+    background: var(--muted-bg);
+    color: var(--muted);
+  }
+  .badge-accent,
+  .badge-purple,
+  .hu-badge-violet {
+    color: var(--tag-4-text);
+    background: var(--tag-4-bg);
+  }
+  .badge-info,
+  .hu-badge-blue {
+    color: var(--info-text);
+    background: var(--info-bg);
+  }
+}

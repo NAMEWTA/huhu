@@ -41,3 +41,38 @@ export function seedCommitGraph(root: string, git = initGraphRepository(root)) {
   write("uncommitted.md", "未提交\n");
   return { base, side, main, head };
 }
+
+/** Real Git objects, fixed timestamps and recurring octopus merges, with no user worktree content. */
+export function seedLargeCommitGraph(root: string, count: number) {
+  if (!Number.isInteger(count) || count < 1) throw new Error("图谱样例提交数量无效。");
+  const commands: string[] = [];
+  let main = 0;
+  let sideA = 0;
+  let sideB = 0;
+  for (let i = 1; i <= count; i++) {
+    let branch = "main";
+    const parents = main ? [main] : [];
+    if (i % 40 === 20) {
+      branch = "side-a";
+      sideA = i;
+    } else if (i % 40 === 21) {
+      branch = "side-b";
+      sideB = i;
+    } else {
+      if (i % 40 === 0) parents.push(sideA, sideB);
+      main = i;
+    }
+    const subject = `History fixture ${i}`;
+    commands.push(
+      `commit refs/heads/${branch}`,
+      `mark :${i}`,
+      `committer Git Graph Fixture <graph@example.invalid> ${1700000000 + i} +0000`,
+      `data ${Buffer.byteLength(subject)}`,
+      subject,
+      ...parents.map((parent, index) => `${index === 0 ? "from" : "merge"} :${parent}`),
+      "",
+    );
+  }
+  commands.push("done", "");
+  execFileSync("git", ["-C", root, "fast-import", "--quiet"], { input: commands.join("\n"), encoding: "utf8" });
+}

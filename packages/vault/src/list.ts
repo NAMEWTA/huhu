@@ -9,11 +9,14 @@ import {
 } from "@huhu/contracts";
 import { isVaultLocalPath, normalizeRelPath, protectedKindOf, resolveInVault } from "./paths.js";
 
+import { inWorkbenchAgents, checkedWorkbenchAgents, workbenchAgentsEntry } from "./workbench-agents.js";
+
 export interface ListDirOptions {
   cursor?: string | undefined;
   limit?: number | undefined;
   includeProtected?: boolean | undefined;
   archive?: boolean;
+  workbenchAgents?: true;
   allow?: (path: string) => boolean;
 }
 
@@ -30,6 +33,11 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   const includeProtected = opts.includeProtected ?? false;
   const rel = /^(?:\.(?:\/+|$))*$/.test(dir) ? "" : normalizeRelPath(dir);
   const root = realpathSync(vaultRoot);
+  const agentsDir = !!opts.workbenchAgents && inWorkbenchAgents(rel);
+  if (agentsDir) {
+    if (opts.allow && !opts.allow(rel)) throw errors.permissionDenied("工作台技能目录");
+    if (!checkedWorkbenchAgents(root, rel).info.isDirectory()) throw errors.invalidInput("不是目录");
+  }
   const abs = rel === "" ? root : resolveInVault(root, rel);
   let st;
   try {
@@ -55,13 +63,22 @@ export function listDir(vaultRoot: string, dir: string, opts: ListDirOptions = {
   if (isVaultLocalPath(rel) || isVaultLocalPath(targetDir)) throw errors.permissionDenied(rel);
   const archive = opts.archive && rel === targetDir && (archiveSegments(rel)?.length ?? 0) >= 2;
   const dirProtected = archive ? undefined : (protectedKindOf(rel) ?? protectedKindOf(targetDir));
-  if (dirProtected && !includeProtected) throw errors.invalidInput(`受保护目录：${rel}`);
+  if (dirProtected && !includeProtected && !agentsDir) throw errors.invalidInput(`受保护目录：${rel}`);
 
   const children = readdirSync(abs, { withFileTypes: true });
   const all: VaultListEntry[] = [];
   const collect = (ent: (typeof children)[number]) => {
     const childRel = rel === "" ? ent.name : `${rel}/${ent.name}`;
     if (opts.allow && !opts.allow(childRel)) return;
+    if (opts.workbenchAgents && (agentsDir || (rel === "" && childRel === ".agents"))) {
+      if (!inWorkbenchAgents(childRel)) return;
+      try {
+        all.push(workbenchAgentsEntry(root, childRel));
+      } catch {
+        /* unavailable or non-ordinary */
+      }
+      return;
+    }
     if (isVaultLocalPath(childRel) || (archive && !archiveSegments(childRel))) return;
     let prot = archive ? undefined : (dirProtected ?? protectedKindOf(childRel));
     if (prot && !includeProtected) return;

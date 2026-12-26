@@ -10,6 +10,7 @@ import {
 } from "@huhu/contracts";
 import { type Context, type Hono } from "hono";
 import { createMiddleware } from "hono/factory";
+import type { WorkbenchStreamPrincipal } from "./ws-workbench.js";
 import type { Dispatcher } from "../dispatcher.js";
 import { MAX_BODY_BYTES, MAX_CONCURRENT_PER_TOKEN } from "./ingress.js";
 
@@ -79,8 +80,12 @@ export function registerCapabilityHttp(
   app: Hono<CapabilityHttpEnv>,
   dispatcher: Dispatcher,
   authorize: AuthorizeCapabilityHttp,
-  inflight = new Map<string, number>(),
+  watermark?: (
+    principal: WorkbenchStreamPrincipal,
+    request: IncomingMessage,
+  ) => { epoch: string; seq: number } | undefined,
 ): void {
+  const inflight = new Map<string, number>();
   app.onError((_error, c) => c.json(httpFailure(500, "引擎请求处理失败"), 500));
   app.notFound((c) => c.json(httpFailure(404, "接口不存在"), 404));
   const authenticate = createMiddleware<CapabilityHttpEnv>(async (c, next) => {
@@ -89,6 +94,14 @@ export function registerCapabilityHttp(
     if (admitted instanceof Response) return admitted;
     if (c.req.header("mcp-session-id") !== undefined) return c.json(httpFailure(400, "MCP 会话只能用于 /mcp"), 400);
     c.set("principal", admitted);
+    const { caller, subject = caller, signal } = admitted;
+    if (signal && isWorkbenchCaller(caller)) {
+      const cursor = watermark?.({ caller, subject, signal }, c.env.incoming);
+      if (cursor) {
+        c.header("x-huhu-event-epoch", cursor.epoch);
+        c.header("x-huhu-event-seq", String(cursor.seq));
+      }
+    }
     await next();
   });
   app.use("/api/*", authenticate);
@@ -159,8 +172,12 @@ export function registerCapabilityHttp(
     c.header("cache-control", "no-store");
     const { caller, signal } = c.get("principal");
     if (signal?.aborted) return c.json(revokedSession, 401);
-    if (isWorkbenchCaller(caller) && c.req.query("view") === "names")
-      return c.json(dispatcher.discover(caller).map(({ name }) => ({ name })));
+    if (isWorkbenchCaller(caller) && c.req.query("view") === "names") {
+      const visible = dispatcher.discover(caller);
+      const update = visible.find((def) => def.name === "home.dashboard.update");
+      c.header("x-huhu-dashboard-intent", update && dispatcher.supportsDurableIntent(update) ? "1" : "0");
+      return c.json(visible.map(({ name }) => ({ name })));
+    }
     return c.json(discoverCapabilities(dispatcher, caller));
   });
   app.get("/api/v1/operations", (c) => {

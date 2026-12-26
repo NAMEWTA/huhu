@@ -5,22 +5,16 @@ import {
   type ToolAccessSnapshot,
 } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  Badge,
-  Banner,
-  Button,
-  CalendarDateField,
-  DataTable,
-  Dialog,
-  Field,
-  Select,
-  SwipeActionRow,
-  useRetainedValue,
-} from "@huhu/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { Badge, Banner, Button, Dialog, Field, Select, useRetainedValue } from "@huhu/ui";
+import { CalendarDateField } from "@huhu/ui/date-controls";
+import { DataTable } from "@huhu/ui/data-table";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CapabilityError } from "../engine-client/client.js";
 import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "../settings/WorkbenchTimeZone.js";
+
+import { selectedHostGrantOperation } from "./ssh-host-grant-operation.js";
 
 import "./ssh-host-grants.css";
 
@@ -32,31 +26,63 @@ type Tokens = readonly Token[] | null | undefined;
 export function SshHostGrants({
   policy,
   writable,
+  authorizationPending = false,
   desktop,
   tokens,
 }: {
   policy: ToolAccessSnapshot | undefined;
   writable: boolean;
+  authorizationPending?: boolean;
   desktop: boolean;
   tokens: Tokens;
 }) {
+  const writeAllowed = writable && !authorizationPending;
   return (
     <>
-      <SelectedHosts policy={policy} writable={writable} />
-      {desktop && policy?.state === "ready" && <ManagementGrants policy={policy} writable={writable} tokens={tokens} />}
+      <SelectedHosts policy={policy} writable={writeAllowed} authorizationPending={authorizationPending} />
+      {desktop && policy?.state === "ready" && (
+        <ManagementGrants policy={policy} writable={writeAllowed} tokens={tokens} />
+      )}
     </>
   );
 }
 
-function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | undefined; writable: boolean }) {
+function SelectedHosts({
+  policy,
+  writable,
+  authorizationPending,
+}: {
+  policy: ToolAccessSnapshot | undefined;
+  writable: boolean;
+  authorizationPending: boolean;
+}) {
   const engine = useEngine();
   const query = useQueryClient();
   const title = useId();
   const hosts = useCapability<Host[]>("ssh.hosts.list");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const operation = selectedHostGrantOperation(engine);
+  const snapshot = useSyncExternalStore(operation.subscribe, operation.get, operation.get);
+  const view = useRef({ engine, policy, writable });
+  view.current = { engine, policy, writable };
+  const mounted = useRef<typeof engine | null>(null);
+  useLayoutEffect(() => {
+    mounted.current = engine;
+    return () => {
+      if (mounted.current === engine) mounted.current = null;
+    };
+  }, [engine]);
+  useLayoutEffect(
+    () => operation.observe(policy, writable, authorizationPending),
+    [operation, policy, writable, authorizationPending],
+  );
+  useEffect(() => setDraft(null), [engine.connectionGeneration]);
+  useEffect(() => {
+    if (snapshot.clearDraft) setDraft(null);
+  }, [snapshot.clearDraft]);
+  const result = operation.result(policy, writable);
+  const message = result?.kind === "verified" ? "已保存 SSH 主机授权。" : "";
+  const error = result?.kind === "error" ? result.text : "";
   const saved = policy?.state === "ready" ? (policy.resources?.["ssh.hosts"] ?? []) : [];
   const selected = draft?.ids ?? new Set(saved);
   const currentHosts = hosts.isSuccess ? hosts.data : [];
@@ -71,14 +97,13 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
   for (const id of saved) if (!rows.has(id)) rows.set(id, `主机不可用 · …${id.slice(-6)}`);
   const changed = selected.size !== saved.length || saved.some((id) => !selected.has(id));
   const stale = draft !== null && policy?.state === "ready" && draft.revision !== policy.revision;
-  const editingBlocked = busy || !writable || policy?.state !== "ready";
+  const editingBlocked = snapshot.busy || !writable || policy?.state !== "ready";
   const sshDisabled = hosts.error instanceof CapabilityError && hosts.error.code === "PLUGIN_DISABLED";
   const refresh = () => query.invalidateQueries({ queryKey: [engine.vaultId, "gateway.get"] });
 
   function choose(id: string, checked: boolean) {
-    if (!writable || policy?.state !== "ready") return;
-    setError("");
-    setMessage("");
+    if (editingBlocked || policy?.state !== "ready") return;
+    operation.clear();
     setDraft((previous) => {
       const ids = new Set(previous?.ids ?? saved);
       if (checked) ids.add(id);
@@ -87,37 +112,24 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
     });
   }
 
-  async function save() {
+  function save() {
     if (!draft || !changed || editingBlocked || stale) return;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      const resources: ToolAccessResources = { "ssh.hosts": [...draft.ids].sort() };
-      const preview = await engine.call<{ revision: number; catalogRevision: string }>("gateway.policy.preview", {
-        resources,
-        expectedRevision: draft.revision,
-      });
-      await engine.call(
-        "gateway.policy.update",
-        { resources, expectedRevision: preview.revision, catalogRevision: preview.catalogRevision },
-        { write: true },
-      );
-      setDraft(null);
-      await refresh();
-      setMessage("已保存 SSH 主机授权。");
-    } catch (failure) {
-      setError(
-        failure instanceof CapabilityError && failure.code === "VERSION_CONFLICT"
-          ? "授权策略已变化。请核对当前授权后重新选择。"
-          : failure instanceof Error
-            ? failure.message
-            : String(failure),
-      );
-      await refresh();
-    } finally {
-      setBusy(false);
-    }
+    const target = { revision: draft.revision, before: [...saved], ids: [...draft.ids].sort() };
+    void operation.save(
+      target,
+      () => {
+        const current = view.current;
+        return (
+          mounted.current === engine &&
+          current.engine === engine &&
+          current.writable &&
+          current.policy?.state === "ready" &&
+          current.policy.revision === target.revision
+        );
+      },
+      refresh,
+      () => view.current.engine === engine,
+    );
   }
 
   return (
@@ -161,7 +173,7 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
         ))}
         {rows.size > 0 ? (
           <div className="hu-gateway-grant-actions">
-            <Button type="submit" variant="primary" disabled={!changed || stale}>
+            <Button type="submit" variant="primary" disabled={editingBlocked || !changed || stale}>
               保存主机授权
             </Button>
             {draft && (
@@ -169,7 +181,7 @@ function SelectedHosts({ policy, writable }: { policy: ToolAccessSnapshot | unde
                 type="button"
                 onClick={() => {
                   setDraft(null);
-                  setError("");
+                  operation.clear();
                 }}
               >
                 放弃修改

@@ -1,0 +1,55 @@
+{
+  "commit": "64fe110af3219767760dfe50d48114532934dbc4",
+  "tree": "45ecb9a012704639e057720fb99d893af1800a5d",
+  "before": "815ce5c25f26e8c4bee7366dc39cde707dcf692f",
+  "parents": [
+    "815ce5c25f26e8c4bee7366dc39cde707dcf692f",
+    "b41c957b4be411a59ca5f95470f840d4882926e8"
+  ],
+  "actualAuthorErrors": 0,
+  "actualOrdinary": 60,
+  "actualR20": 5,
+  "derivedProjections": [
+    {
+      "projection": "apps-emitted.json",
+      "entry": "desktop/src/renderer/desktop.html",
+      "raw": 101510,
+      "allCss": 160036,
+      "preloadCss": 7,
+      "allCssCount": 14,
+      "workspaceDeferredBytes": 4456,
+      "networkOrNative": false
+    },
+    {
+      "projection": "apps-emitted.json",
+      "entry": "web/web.html",
+      "raw": 101510,
+      "allCss": 160036,
+      "preloadCss": 7,
+      "allCssCount": 14,
+      "workspaceDeferredBytes": 4456,
+      "networkOrNative": false
+    },
+    {
+      "projection": "apps-web-emitted.json",
+      "entry": "web.html",
+      "raw": 101510,
+      "allCss": 160036,
+      "preloadCss": 7,
+      "allCssCount": 14,
+      "workspaceDeferredBytes": 4456,
+      "networkOrNative": false
+    }
+  ],
+  "primaryB10Blob": "802b66ec6dceb478842545366c8ae39b72a119c3",
+  "exactZIP": "19e7fdc35766ea3324122a32b349a6e1409b292a2536c260834f6f750867f663",
+  "archiveEntries": 33,
+  "nativeJourneys": {
+    "registered": 2,
+    "actuallyRan": 0
+  },
+  "realFirstUseNetwork": false,
+  "sizeOrBudgetSigned": false,
+  "aheadBehind": "0\t999",
+  "remoteMainUnmodified": "2c0bcd3f8f307e3f79388251feb5850d1fb2e32f"
+}

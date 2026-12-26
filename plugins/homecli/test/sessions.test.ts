@@ -1042,3 +1042,49 @@ describe("审计回归", () => {
     expect(f.terminals).toHaveLength(0);
   });
 });
+
+test("A20 会话职责模块全部在 950 行以内且根入口保留", () => {
+  for (const name of [
+    "sessions.ts",
+    "session-record.ts",
+    "session-store.ts",
+    "session-launcher.ts",
+    "session-annotations.ts",
+    "session-terminal-io.ts",
+  ]) {
+    const source = readFileSync(new URL(`../src/engine/${name}`, import.meta.url), "utf8");
+    expect(source.split("\n").length - 1, name).toBeLessThanOrEqual(950);
+  }
+});
+
+test("普通会话启动、等待、审查和重开共用唯一持久化归属", async () => {
+  const core = fakeClient({ output: "ordinary session output" });
+  const { svc, reopen, space } = setup(core.client);
+  const input = req(space, { command: "echo ordinary session" });
+  const [first, concurrent] = await Promise.all([svc.launch(input), svc.launch(input)]);
+  expect(concurrent.id).toBe(first.id);
+  expect(core.runs).toHaveLength(1);
+  const waiting = { state: "blocked", kind: "input", msg: "确认普通操作", app: "shell" };
+  expect(svc.applyStatus(first.id, waiting).transition).toBe("blocked");
+  expect(svc.applyStatus(first.id, waiting).transition).toBeNull();
+  expect(svc.get(first.id).waiting).toMatchObject({ n: 1, active: true });
+  svc.rename(first.id, "普通会话");
+  const note = svc.addComment(first.id, { path: "notes.md", side: "new", line: 1, text: "完成普通审查" });
+  const restarted = reopen();
+  expect(restarted.recordedLaunch(input.requestId)?.id).toBe(first.id);
+  expect(restarted.byTerminal(first.terminalId!)?.id).toBe(first.id);
+  expect(restarted.get(first.id)).toMatchObject({ name: "普通会话", waiting: { n: 1, active: true } });
+  expect(restarted.comments(first.id)).toEqual([note]);
+  expect(restarted.applyStatus(first.id, null).transition).toBe("cleared");
+  expect(await restarted.output(first.id)).toEqual({ text: "ordinary session output", complete: true });
+  expect(await restarted.sendComments(first.id, [note.id], true)).toMatchObject({ sent: 0 });
+  expect(core.sends).toHaveLength(0);
+  expect(await restarted.sendComments(first.id, [note.id])).toMatchObject({ sent: 1 });
+  expect(core.sends).toHaveLength(1);
+  expect(restarted.comments(first.id)[0]?.sentAt).toBe("2026-11-11T00:00:00.000Z");
+  core.finish(first.terminalId!, 0);
+  await restarted.reconcile();
+  expect(restarted.get(first.id)).toMatchObject({ state: "exited", exitCode: 0 });
+  expect((await restarted.launch(input)).id).toBe(first.id);
+  expect(core.runs).toHaveLength(1);
+});

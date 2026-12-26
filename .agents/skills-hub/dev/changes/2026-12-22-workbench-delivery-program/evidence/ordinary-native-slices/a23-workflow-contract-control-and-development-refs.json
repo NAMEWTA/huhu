@@ -1,0 +1,49 @@
+{
+  "ci": {
+    "actualPureControls": {
+      "total": 18,
+      "passed": 18,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "source": "76cf39787a008c1eea78bee1ec0187db6c0990c9",
+    "tip": "9f790e66e7325b9d3ed9b500e73fe0e7d272cbae",
+    "tree": "9fed88ad1fd7d0a9c76a258c2e2e494a9c0015e0",
+    "originalPureControlsWereRed": true,
+    "intermediateFixtureIncomplete": true,
+    "lockedFormatApplied": true,
+    "registeredFiles": 2,
+    "checkedReportSha": "b434211b595b3d2e518e8fe12a5a8b07d116e35f27c1b0d44e85ebe2544446e7",
+    "actualHostsRun": 0,
+    "actualInstallersRun": 0,
+    "actualCredentialRuns": 0,
+    "actualRelease": false,
+    "initialSharedEvidenceSha": "ea6c3a7a58c70de985cca6efb67fb853abaf0aa799caf154606be60aa16624b4"
+  },
+  "release": {
+    "actualPureControls": {
+      "total": 94,
+      "passed": 94,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "source": "76cf39787a008c1eea78bee1ec0187db6c0990c9",
+    "tip": "5e4321beee69956e3266207395e0b13bb96c12e4",
+    "tree": "47409b35513f4337e8fbe4e036a5019b49f83e29",
+    "originalPureControlsWereRed": true,
+    "intermediateFixtureIncomplete": true,
+    "lockedFormatApplied": true,
+    "registeredFiles": 18,
+    "checkedReportSha": "50e9bda32cb46f2d0fd50f5129350c66c54725667e16caa96e4a66ca7a7b0f1f",
+    "actualHostsRun": 0,
+    "actualInstallersRun": 0,
+    "actualCredentialRuns": 0,
+    "actualRelease": false,
+    "initialSharedEvidenceSha": "ea6c3a7a58c70de985cca6efb67fb853abaf0aa799caf154606be60aa16624b4"
+  },
+  "limits": "Separate non-release development refs; old contract red, scoped generated-input controls only. No end-user hosted installation, packaged credential sign-off or A23 completion."
+}

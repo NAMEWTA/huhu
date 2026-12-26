@@ -39,6 +39,7 @@ import { SshManager } from "./manager.js";
 import { knownHostRouteScope } from "./known-hosts.js";
 import { WorkspaceTemplates } from "./workspace-templates.js";
 import { WorkspaceRuns } from "./workspace-runs.js";
+import { registerSftpBookmarks } from "./file-bookmarks.js";
 import { FileSessions } from "./file-sessions.js";
 import { Transfers } from "./transfers.js";
 import { TransferRecovery } from "./transfer-recovery.js";
@@ -264,6 +265,7 @@ export function apply(
     api.events.publish("entity.changed", { kind: "ssh-transfer", id, op: "updated" }),
   );
   const files = new FileSessions(manager);
+  registerSftpBookmarks(api, files, requireWebSession);
   const clientUploads = registerClientUploads(api, manager, files, publicFiles);
   const workbenchDownloads = new WorkbenchDownloads(manager, files);
   registerScp(api, files, manager);

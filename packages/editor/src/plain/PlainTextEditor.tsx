@@ -53,7 +53,7 @@ const highlight = HighlightStyle.define([
 const baseTheme = EditorView.theme({
   "&": { height: "100%", color: "var(--editor-plain-fg)", backgroundColor: "var(--editor-plain-bg)" },
   ".cm-scroller": {
-    fontFamily: "var(--font-ui)",
+    fontFamily: "var(--font-code)",
     fontSize: "var(--editor-plain-body-size)",
     lineHeight: "var(--editor-plain-body-leading)",
     overflow: "auto",

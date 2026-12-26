@@ -1,3 +1,4 @@
+import "./host-access.css";
 import {
   PublicHostConfigSchema,
   isBlockedHttpPort,
@@ -18,7 +19,6 @@ import {
   ChoiceSwitch,
   CopyFeedbackButton,
   CrossfadeSwitch,
-  DataTable,
   Dialog,
   Field,
   SearchBox,
@@ -28,6 +28,7 @@ import {
   useRetainedValue,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { Plus } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { host } from "./host.js";

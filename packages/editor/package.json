@@ -3,7 +3,14 @@
   "version": "0.0.23",
   "private": true,
   "type": "module",
+  "imports": {
+    "#huhu-editor-locale": "./src/host/legacy-editor-locale.ts"
+  },
   "exports": {
+    "./locale-preload": {
+      "types": "./src/host/locale-preload.d.ts",
+      "default": "./src/host/locale-catalog-loaders.ts"
+    },
     ".": "./src/index.ts",
     "./reading": {
       "types": "./src/reading/reading.d.ts",
@@ -13,6 +20,8 @@
       "types": "./src/rich/rich.d.ts",
       "default": "./src/rich/index.ts"
     },
+    "./compact-reference": "./src/host/compact-reference.ts",
+    "./document-provider-lifetime": "./src/host/document-provider-lifetime.ts",
     "./editor-find-shortcut": {
       "types": "./src/host/editor-find-shortcut.d.ts",
       "default": "./src/host/editor-find-shortcut.ts"
@@ -24,7 +33,7 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
+    "typecheck": "node --test build/typecheck-projects.test.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs",
     "build:harness": "vite build -c vite.harness.config.ts",
     "test:vendor": "vitest run -c vitest.vendor.config.ts"
   },

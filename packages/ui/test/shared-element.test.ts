@@ -8,7 +8,7 @@ import {
   isImageArrivalPending,
   runSharedImageTransition,
   skipSharedImageTransition,
-} from "../src/index.js";
+} from "../src/image-transition.js";
 
 type Fake = {
   callback(): void;

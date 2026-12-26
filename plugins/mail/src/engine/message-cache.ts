@@ -1216,6 +1216,9 @@ export function registerMessageCache(
       mailboxChanged ? [] : cachedEntries(oldImap ?? null).map((entry) => [entry.summary.uid, entry]),
     );
     const entries: z.infer<typeof imapEntry>[] = [];
+    // Newly observed undated mail in one fetch shares one fallback timestamp.
+    // Otherwise processing a later row can make an older UID look newer.
+    const observedAt = new Date().toISOString();
     for (const row of result.messages.sort((a, b) => b.uid - a.uid)) {
       const existing = previous.get(row.uid);
       if (row.deleted || entries.length >= maxCachedMessages || (!existing && !row.source && !row.pending)) continue;
@@ -1245,7 +1248,7 @@ export function registerMessageCache(
         ...(projection && { publicMail: projection }),
         ...(localRead && { localRead: true }),
         ...(existing?.localUnread && !localRead && row.seen && { localUnread: true }),
-        cachedAt: existing?.cachedAt ?? new Date().toISOString(),
+        cachedAt: existing?.cachedAt ?? observedAt,
       });
     }
     budgetImapSources(entries);

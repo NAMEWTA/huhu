@@ -1,0 +1,54 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-slide-drawer[data-variant="navigation"] {
+    inline-size: min(332px, calc(100vw - 32px));
+    border: 0;
+    border-inline-end: 1px solid var(--line);
+    border-radius: 0 var(--radius-popover) var(--radius-popover) 0;
+    background: var(--rail-base);
+  }
+  .hu-slide-drawer[data-variant="navigation"]::backdrop {
+    --motion-enter: var(--motion-move);
+    --motion-exit: var(--motion-peer);
+    background: color-mix(in srgb, var(--shadow-ink) 36%, transparent);
+  }
+  .hu-slide-drawer[data-variant="navigation"] > .hu-slide-drawer-body {
+    padding: 10px;
+    scroll-padding-block: 4px;
+    overscroll-behavior: contain;
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav button {
+    min-inline-size: 0;
+    block-size: auto;
+    scroll-margin-block: 4px;
+    color: var(--text);
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav .shell-nav-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav button:not([aria-current]):hover {
+    background: var(--rail-over);
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"] {
+    background: var(--rail-active);
+    color: var(--text);
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"] .shell-nav-icon {
+    color: var(--accent-strong);
+  }
+  .hu-slide-drawer[data-variant="navigation"] .shell-section-nav [aria-current="page"]::after {
+    content: "";
+    margin-inline-start: auto;
+    inline-size: 6px;
+    block-size: 6px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--accent-strong);
+  }
+}

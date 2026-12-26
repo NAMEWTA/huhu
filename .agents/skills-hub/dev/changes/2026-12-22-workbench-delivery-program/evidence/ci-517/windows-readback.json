@@ -1,0 +1,797 @@
+{
+  "host": "win32",
+  "artifact": 17836726806,
+  "zipSha256": "eb9af242c799986a3611fade6d028276cac1258ed1f7a55c0ec915dde94bcbe4",
+  "zipBytes": 145345,
+  "zipEntries": 46,
+  "crcVerified": true,
+  "run": 51750625657,
+  "attempt": 1,
+  "qa": "2a00a4d7fc5d004151f5fbf26b64d35604e1d848",
+  "product": "f07aceb641d8a5f6932e9056b8ec68f0555ace35",
+  "tree": "a30334cbfa56f83996a21379ac21cc0cc134d903",
+  "workflowOnlyPathsCount": 7,
+  "aggregate": {
+    "registered": 403,
+    "passed": 395,
+    "skipped": 2,
+    "failed": 6,
+    "todo": 0
+  },
+  "plannedGroups": 9,
+  "observedGroups": 9,
+  "notRunStages": [],
+  "allStages": [
+    {
+      "stage": "create-product",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 3,
+        "minAvailableGiB": 13.127662658691406,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "pnpm-version",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 2,
+        "minAvailableGiB": 13.169658660888672,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "pnpm-store",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 2,
+        "minAvailableGiB": 13.20748519897461,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "frozen-install",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 6,
+        "minAvailableGiB": 11.582881927490234,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "vitest-version",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 2,
+        "minAvailableGiB": 12.125728607177734,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "unit-windows-focus",
+      "status": "incomplete",
+      "exitCode": 1,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 1,
+        "rootExitCode": 1,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 58,
+        "minAvailableGiB": 11.580265045166016,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 125,
+        "passed": 123,
+        "skipped": 0,
+        "failed": 2,
+        "todo": 0
+      },
+      "fileCounts": {
+        "apps/engine/test/plugin-manifests.test.mjs": {
+          "registered": 75,
+          "passed": 75,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/backup-engine.test.ts": {
+          "registered": 5,
+          "passed": 5,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/ledger/test/import-engine.test.ts": {
+          "registered": 4,
+          "passed": 4,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-ownership.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-journal.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-preview-ui.test.tsx": {
+          "registered": 10,
+          "passed": 10,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-preview.test.ts": {
+          "registered": 3,
+          "passed": 3,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-receive-session.test.ts": {
+          "registered": 2,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-restore-journal.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-send.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/versioning/test/sync-scope-snapshot.test.ts": {
+          "registered": 6,
+          "passed": 5,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        },
+        "plugins/versioning/test/workbench-discard.test.ts": {
+          "registered": 8,
+          "passed": 8,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": null,
+      "caseMultisetSha256": "f8ca0dbe3ce07b971753be126fb5d1ab788cb8434f1ee2c12eb3630e0134e378",
+      "officialReportSha256": "41843b464e52d8483527801578f4f04d2beaeb722921b12477aa689046d3bf07",
+      "staticInventoryMismatch": [],
+      "failures": [
+        {
+          "file": "plugins/versioning/test/sync-scope-receive-session.test.ts",
+          "titleId": "287e289a65faaec1c5ca497dd3088aa706982f2d3faeb84679d3d8bbd017d2a9",
+          "line": 83,
+          "declaredLine": null,
+          "kind": "other",
+          "diagnostic": null
+        },
+        {
+          "file": "plugins/versioning/test/sync-scope-snapshot.test.ts",
+          "titleId": "0684e7cc96001720997e46108c4ab44d4763965e79fd89ac17a4756aa27547f1",
+          "line": 282,
+          "declaredLine": null,
+          "kind": "other",
+          "diagnostic": null
+        }
+      ]
+    },
+    {
+      "stage": "unit-windows-mcp-owner",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 8,
+        "minAvailableGiB": 12.082145690917969,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 55,
+        "passed": 55,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "plugins/mcp/test/mcp-sources.test.ts": {
+          "registered": 55,
+          "passed": 55,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": null,
+      "caseMultisetSha256": "38c983273b88cfb59323eb335e2040ef6e6ce0b004711c84da1da5e6aeead73f",
+      "officialReportSha256": "ce1b24bc5b418c799f49489f300a68e3740c907e65cc97119e61fd211e22557b",
+      "staticInventoryMismatch": [],
+      "failures": []
+    },
+    {
+      "stage": "unit-cli-local",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 6,
+        "minAvailableGiB": 11.875335693359375,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 2,
+        "passed": 1,
+        "skipped": 1,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "apps/cli/test/mcp-aggregate.test.ts": {
+          "registered": 2,
+          "passed": 1,
+          "skipped": 1,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipCount": 1,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": null,
+      "caseMultisetSha256": "5bc676414e546fb0b77c44ee4a2a83caf05459b6045ddf1d4bb078d1ebdc3168",
+      "officialReportSha256": "5bcafbe03a6b1fd06d928f1e38c56c62dee220d4d4dc6047d47f0c046453d52f",
+      "staticInventoryMismatch": [],
+      "failures": []
+    },
+    {
+      "stage": "unit-windows-package-owner",
+      "status": "incomplete",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 10,
+        "minAvailableGiB": 11.229957580566406,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 82,
+        "passed": 82,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "packages/kernel/test/browser-package.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/package-digest.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/package-progress.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/transfer-handles.test.ts": {
+          "registered": 1,
+          "passed": 1,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/kernel/test/transfer-http.test.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/vault/test/package-progress.test.ts": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/vault/test/package.test.ts": {
+          "registered": 58,
+          "passed": 58,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/browser-packages.test.tsx": {
+          "registered": 6,
+          "passed": 6,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/package-transfer-progress.test.tsx": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/storage-package-progress.test.tsx": {
+          "registered": 2,
+          "passed": 2,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": false,
+      "independentZeroUnhandled": true,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": null,
+      "caseMultisetSha256": "217d65b593468e863b87c59e8dafae52c47d3ccaf7495d10578d4e8e759f099d",
+      "officialReportSha256": "fec963b78a5de94fd5276b48201574e3095bad9ad66e8c322abeeb8b978710a1",
+      "staticInventoryMismatch": [
+        {
+          "file": "packages/vault/test/package.test.ts",
+          "bound": 53,
+          "actual": 58
+        }
+      ],
+      "failures": []
+    },
+    {
+      "stage": "unit-navigation-owner",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 9,
+        "minAvailableGiB": 11.879627227783203,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 82,
+        "passed": 82,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "packages/workbench-app/test/system-motion.test.tsx": {
+          "registered": 22,
+          "passed": 22,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "plugins/automations/test/motion-adoption.test.tsx": {
+          "registered": 27,
+          "passed": 27,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/ssh-host-grants-readback.test.tsx": {
+          "registered": 8,
+          "passed": 8,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        },
+        "packages/workbench/test/web-location.test.ts": {
+          "registered": 25,
+          "passed": 25,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": true,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": null,
+      "caseMultisetSha256": "420391bc34c87fb0f8b2a01075efb1d399ff4187973933bc005b5f9a10217714",
+      "officialReportSha256": "75131ad45c550fc26c4583245bd2bee2a0b07f8a8400ff98b6b194b610ad6e64",
+      "staticInventoryMismatch": [],
+      "failures": []
+    },
+    {
+      "stage": "product-build",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 7,
+        "minAvailableGiB": 10.119071960449219,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "web-build",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 5,
+        "minAvailableGiB": 10.518688201904297,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "chromium",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 4,
+        "minAvailableGiB": 11.789318084716797,
+        "diskUnqualifiedSamples": 0
+      }
+    },
+    {
+      "stage": "browser-desktop-scope",
+      "status": "incomplete",
+      "exitCode": 1,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 1,
+        "rootExitCode": 1,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 8,
+        "minAvailableGiB": 11.095043182373047,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 2,
+        "passed": 0,
+        "skipped": 0,
+        "failed": 2,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/versioning-explicit-scope.spec.ts": {
+          "registered": 2,
+          "passed": 0,
+          "skipped": 0,
+          "failed": 2,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": null,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": true,
+      "caseMultisetSha256": "5508b9aa4b9d1f174ebfe24d1088806a1194ba475d9a999f684211a5329ca50c",
+      "officialReportSha256": "e4fee5aceffc791e2a9e0fb1111067f58b573b32d9da3139358b1d4a59f7d9bd",
+      "staticInventoryMismatch": [],
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "titleId": "ee0006eb4a24e83588ad68d58616d9b0a6111c73e2c1b7c056a192f31ce614f6",
+          "line": 194,
+          "declaredLine": 135,
+          "kind": "assertion",
+          "diagnostic": null
+        },
+        {
+          "file": "tests/e2e/workflows/versioning-explicit-scope.spec.ts",
+          "titleId": "42def84a7cc389c654d2fb7dd9609ed8c532e3ee1eb3116d4d1e5f2016d63b13",
+          "line": 372,
+          "declaredLine": 309,
+          "kind": "assertion",
+          "diagnostic": null
+        }
+      ]
+    },
+    {
+      "stage": "browser-desktop-versioning",
+      "status": "passed",
+      "exitCode": 0,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 0,
+        "rootExitCode": 0,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 25,
+        "minAvailableGiB": 11.72915267944336,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 7,
+        "passed": 7,
+        "skipped": 0,
+        "failed": 0,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/versioning-ux11.spec.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": null,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": true,
+      "caseMultisetSha256": "0f51c87fe3aa63a7e81cb9dd9f6cc2d7ccc238dab9c34b860cc9a744ee97bec6",
+      "officialReportSha256": "e55e9a9c5c64a45e523c2cee8ee143ef0f2b6aea5e3993ca3d905c355fa4e9fe",
+      "staticInventoryMismatch": [],
+      "failures": []
+    },
+    {
+      "stage": "browser-desktop-ledger",
+      "status": "incomplete",
+      "exitCode": 1,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 1,
+        "rootExitCode": 1,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 70,
+        "minAvailableGiB": 11.496452331542969,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 35,
+        "passed": 34,
+        "skipped": 0,
+        "failed": 1,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/ledger.spec.ts": {
+          "registered": 28,
+          "passed": 27,
+          "skipped": 0,
+          "failed": 1,
+          "todo": 0
+        },
+        "tests/e2e/workflows/ledger-ux10.spec.ts": {
+          "registered": 7,
+          "passed": 7,
+          "skipped": 0,
+          "failed": 0,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": null,
+      "expectedSkipCount": 0,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": true,
+      "caseMultisetSha256": "35a7d3abbc1d7762e1b8b8f3c9b32f6ecd000e5b85037d87b98e4da0910bfff9",
+      "officialReportSha256": "aabbe6b02eb59c7beb9a8649b4814fd7ca5fc5ea30ba95f0cb5312ef435ca4d6",
+      "staticInventoryMismatch": [],
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/ledger.spec.ts",
+          "titleId": "5ed61af71b7ca6f64513e88354705a7db348dd09433994cc21ed1fb76be30fc4",
+          "line": 1779,
+          "declaredLine": 1658,
+          "kind": "assertion",
+          "diagnostic": null
+        }
+      ]
+    },
+    {
+      "stage": "browser-desktop-mcp",
+      "status": "incomplete",
+      "exitCode": 1,
+      "signal": null,
+      "supervisor": {
+        "exitCode": 1,
+        "rootExitCode": 1,
+        "reaped": null,
+        "drained": true,
+        "outcome": "child-exit"
+      },
+      "resources": {
+        "samples": 37,
+        "minAvailableGiB": 11.381752014160156,
+        "diskUnqualifiedSamples": 0
+      },
+      "counts": {
+        "registered": 13,
+        "passed": 11,
+        "skipped": 1,
+        "failed": 1,
+        "todo": 0
+      },
+      "fileCounts": {
+        "tests/e2e/workflows/mcp-aggregation.spec.ts": {
+          "registered": 13,
+          "passed": 11,
+          "skipped": 1,
+          "failed": 1,
+          "todo": 0
+        }
+      },
+      "exactInventory": true,
+      "independentZeroUnhandled": null,
+      "expectedSkipCount": 1,
+      "skipIdentitiesVerified": true,
+      "nativeTitleMultisetVerified": true,
+      "caseMultisetSha256": "729f1468a34f520b583bdcfe012286cc54909143400d6b51c8be9b372a4e1c61",
+      "officialReportSha256": "729bc94b75899e02fa47fd71d95311ee6ea48ed6495a44833f576d9db14cdaa2",
+      "staticInventoryMismatch": [],
+      "failures": [
+        {
+          "file": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "titleId": "46f73a436b55921f8ce83645dd96fa27a12c0e5d764aff95ccd11bbb4b8e3816",
+          "line": 468,
+          "declaredLine": 372,
+          "kind": "assertion",
+          "diagnostic": {
+            "area": "mcp-host-save",
+            "source": "no-status",
+            "revision": "expected",
+            "knowledgePresent": "yes",
+            "sshPresent": "yes"
+          }
+        }
+      ]
+    }
+  ],
+  "runnerAdmissionQualified": true,
+  "fixtureSocketPathAdmission": null,
+  "desktopBuild": {
+    "commit": "f07aceb641d8a5f6932e9056b8ec68f0555ace35",
+    "version": "0.0.23"
+  },
+  "officialOverall": "incomplete",
+  "screenshotsInArtifact": 0
+}

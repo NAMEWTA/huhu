@@ -2,6 +2,8 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { ModuleReadsActive } from "@huhu/workbench";
+import type { HuhuEvent } from "@huhu/contracts";
 import { act, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate, type FakeAnimation } from "../../../packages/ui/test/fake-animate.js";
@@ -10,14 +12,26 @@ import { MailSearch } from "../src/ui/MailSearch.js";
 import { prepareMailHtml } from "../src/ui/mail-html.js";
 
 const fixture = vi.hoisted(() => ({
-  engine: { call: vi.fn(), endpoint: { baseUrl: "http://fixture.test" } },
+  engine: {
+    call: vi.fn(),
+    endpoint: { baseUrl: "http://fixture.test" },
+    connectionGeneration: 1,
+    vaultId: "owned-vault",
+  },
+  listener: undefined as ((event: HuhuEvent) => void) | undefined,
   target: { source: "received", accountId: "account", folder: "INBOX", localMessageId: "message" },
 }));
-vi.mock("@huhu/workbench", () => ({
-  useEngine: () => fixture.engine,
-  host: () => undefined,
-  useEngineEvents: () => undefined,
-}));
+vi.mock("@huhu/workbench", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@huhu/workbench")>();
+  return {
+    ...actual,
+    useEngine: () => fixture.engine,
+    host: () => undefined,
+    useEngineEvents: (listener: (event: HuhuEvent) => void) => {
+      fixture.listener = listener;
+    },
+  };
+});
 vi.mock("../src/ui/MailAiAssistant.js", () => ({ MailAiAssistant: () => null }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -33,6 +47,9 @@ let animations: FakeAnimation[];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  fixture.listener = undefined;
+  fixture.engine.connectionGeneration = 1;
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
       this.open = true;
@@ -58,6 +75,7 @@ afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
   removeFakeAnimate();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -193,5 +211,211 @@ test("阅读大信只展示摘要，离线失败可在原处重试并回读正�
     ["mail.messages.downloadSource", identity],
     ["mail.messages.downloadSource", identity],
     ["mail.conversations.loadBody", identity],
+  ]);
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((accept) => (resolve = accept));
+  return { promise, resolve };
+}
+
+const searchPage = (subject: string) => ({
+  cachedMessages: 1,
+  total: 1,
+  nextOffset: null,
+  hits: [{ target: fixture.target, subject, participants: [], senderNames: [], date: "2026-12-16T11:09:00Z" }],
+});
+
+test("邮件搜索停放时取消真实在途本地读取，迟到结果不显示，恢复同一查询且健康空闲六十秒零重复", async () => {
+  const pending = deferred<ReturnType<typeof searchPage>>();
+  fixture.engine.call.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValueOnce(searchPage("恢复结果"));
+  function Harness({ active }: { active: boolean }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+      <ModuleReadsActive.Provider value={active}>
+        <MotionProvider preference="reduced">
+          <button ref={trigger}>返回</button>
+          <MailSearch
+            open
+            zone="Asia/Taipei"
+            accounts={[]}
+            sourceRevision="unchanged"
+            returnFocusRef={trigger}
+            onClose={() => undefined}
+            onLocate={async () => null}
+          />
+        </MotionProvider>
+      </ModuleReadsActive.Provider>
+    );
+  }
+  const render = (active: boolean) => act(() => root.render(<Harness active={active} />));
+  await render(true);
+  const input = host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "同一查询");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  const first = fixture.engine.call.mock.calls[0]![2].signal as AbortSignal;
+  await render(false);
+  expect(first.aborted).toBe(true);
+  await act(async () => pending.resolve(searchPage("迟到旧结果")));
+  expect(host.textContent).not.toContain("迟到旧结果");
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  await render(true);
+  await act(async () => vi.advanceTimersByTime(250));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  expect(fixture.engine.call.mock.calls[1]![1]).toEqual({ text: "同一查询", offset: 0, limit: 8 });
+  expect(host.querySelector('[role="option"]')?.textContent).toContain("恢复结果");
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+});
+
+const body = (text: string) => ({
+  state: "ready",
+  body: { text, attachments: [], untrustedHtml: null },
+  sourceDigest: text,
+});
+const localIdentity = { accountId: "account", folder: "INBOX", localMessageId: "ordinary" };
+function installReaderGeometry() {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.callback([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+}
+const ordinaryEvent = (id: string): HuhuEvent =>
+  ({
+    type: "entity.changed",
+    epoch: "owned",
+    seq: 1,
+    vaultId: "owned-vault",
+    id: "normal-change",
+    at: "2026-12-25T04:00:00Z",
+    payload: { kind: "mail-message", id, op: "updated" },
+  }) as HuhuEvent;
+function ReaderFixture({ active }: { active: boolean }) {
+  return (
+    <ModuleReadsActive.Provider value={active}>
+      <MotionProvider preference="reduced">
+        <MailReader
+          view="conversation"
+          message={{ ...localIdentity, readState: "synced", subject: "普通信" }}
+          readOnly
+          onRead={async () => ({ isError: false })}
+          onCompose={() => undefined}
+          onRefresh={async () => undefined}
+        />
+      </MotionProvider>
+    </ModuleReadsActive.Provider>
+  );
+}
+
+test("阅读正文停放时在途已取消，恢复同一邮件；只响应该账号普通邮件事件且不写", async () => {
+  installReaderGeometry();
+  const pending = deferred<ReturnType<typeof body>>();
+  fixture.engine.call
+    .mockReset()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce(body("恢复正文"))
+    .mockResolvedValueOnce(body("新信正文"));
+  const render = (active: boolean) => act(async () => root.render(<ReaderFixture active={active} />));
+  await render(true);
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  const prior = fixture.engine.call.mock.calls[0]![2].signal as AbortSignal;
+  await render(false);
+  expect(prior.aborted).toBe(true);
+  await act(async () => pending.resolve(body("迟到正文")));
+  expect(host.textContent).not.toContain("迟到正文");
+  await act(() => fixture.listener?.(ordinaryEvent("account")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(1);
+  await render(true);
+  expect(host.textContent).toContain("恢复正文");
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await act(() => fixture.listener?.(ordinaryEvent("another-account")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(2);
+  await act(async () => fixture.listener?.(ordinaryEvent("account")));
+  expect(fixture.engine.call).toHaveBeenCalledTimes(3);
+  expect(host.textContent).toContain("新信正文");
+  expect(fixture.engine.call.mock.calls.map(([name, input]) => [name, input])).toEqual(
+    Array.from({ length: 3 }, () => ["mail.conversations.loadBody", localIdentity]),
+  );
+});
+
+test("同一邮件在新引擎连接代次先撤旧正文及原文并以当前身份重新读取，不接受旧在途", async () => {
+  installReaderGeometry();
+  const late = deferred<ReturnType<typeof body>>();
+  fixture.engine.call
+    .mockReset()
+    .mockResolvedValueOnce(body("原连接正文"))
+    .mockResolvedValueOnce({ state: "ready", source: btoa("prior-source") })
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(body("新连接正文"));
+  await act(async () => root.render(<ReaderFixture active />));
+  expect(host.textContent).toContain("原连接正文");
+  const original = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "查看原文")!;
+  await act(async () => original.click());
+  expect(host.textContent).toContain("prior-source");
+  await act(() => fixture.listener?.(ordinaryEvent("account")));
+  const prior = fixture.engine.call.mock.calls[2]![2].signal as AbortSignal;
+  fixture.engine.connectionGeneration++;
+  await act(async () => root.render(<ReaderFixture active />));
+  expect(prior.aborted).toBe(true);
+  expect(host.textContent).not.toContain("原连接正文");
+  expect(host.textContent).not.toContain("prior-source");
+  expect(host.textContent).toContain("新连接正文");
+  await act(async () => late.resolve(body("过时连接正文")));
+  expect(host.textContent).not.toContain("过时连接正文");
+  expect(fixture.engine.call.mock.calls.map(([name]) => name)).toEqual([
+    "mail.conversations.loadBody",
+    "mail.messages.loadSource",
+    "mail.conversations.loadBody",
+    "mail.conversations.loadBody",
+  ]);
+});
+
+test("用户已打开原文时停车取消其在途本地读取，恢复只续读该原文；不会接受停车期间的旧源", async () => {
+  installReaderGeometry();
+  const pending = deferred<{ state: "ready"; source: string }>();
+  let sourceCalls = 0;
+  fixture.engine.call.mockReset().mockImplementation((name: string) => {
+    if (name === "mail.conversations.loadBody") return Promise.resolve(body("同一正文"));
+    if (name === "mail.messages.loadSource")
+      return ++sourceCalls === 1 ? pending.promise : Promise.resolve({ state: "ready", source: btoa("fresh-source") });
+    throw new Error("unexpected capability");
+  });
+  const render = (active: boolean) => act(async () => root.render(<ReaderFixture active={active} />));
+  await render(true);
+  const original = Array.from(host.querySelectorAll("button")).find((button) => button.textContent === "查看原文")!;
+  await act(() => original.click());
+  expect(sourceCalls).toBe(1);
+  const request = fixture.engine.call.mock.calls[1]![2].signal as AbortSignal;
+  await render(false);
+  expect(request.aborted).toBe(true);
+  await act(async () => pending.resolve({ state: "ready", source: btoa("parked-old-source") }));
+  expect(host.textContent).not.toContain("parked-old-source");
+  await render(true);
+  expect(sourceCalls).toBe(2);
+  expect(host.textContent).toContain("fresh-source");
+  expect(fixture.engine.call.mock.calls.map(([name]) => name)).toEqual([
+    "mail.conversations.loadBody",
+    "mail.messages.loadSource",
+    "mail.conversations.loadBody",
+    "mail.messages.loadSource",
   ]);
 });

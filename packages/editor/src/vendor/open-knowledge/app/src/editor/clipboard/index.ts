@@ -1,5 +1,2 @@
-import './copy-image.ts';
-
-export { OPT_OUT_ATTR } from './clipboard-sanitize.ts';
-export { buildClipboardState } from './wysiwyg.ts';
+export { OPT_OUT_ATTR, buildClipboardState } from './rich.ts';
 export { createSourceClipboardExtension } from './source-clipboard.ts';

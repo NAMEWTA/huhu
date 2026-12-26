@@ -8,13 +8,15 @@ import {
   type DesktopWorkbenchEndpoint,
   type Settings,
 } from "@huhu/contracts";
-import { MotionProvider, appearanceController } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider, appearanceController } from "@huhu/ui";
 import { QueryClient, QueryClientProvider, defaultScheduler, notifyManager } from "@tanstack/react-query";
-import { act, type ReactNode } from "react";
+import { Activity, act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SettingsPagesContext, type SettingsPageContribution } from "../src/contributions.js";
 import { invalidateForEvent, queryKey } from "../src/engine-client/query.js";
+import { ModuleReadsActive } from "../src/engine-client/react.js";
 import { AppearancePage } from "../src/settings/AppearancePage.js";
+import { RangeField } from "../src/settings/RangeField.js";
 import { t } from "../src/i18n/zh-CN.js";
 import { ThemeToggle } from "../src/shell/ShellBars.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
@@ -40,14 +42,18 @@ const fixtures = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../src/engine-client/react.js", async () => {
+vi.mock("../src/engine-client/react.js", async (importOriginal) => {
   const { useQuery, useQueryClient } = await import("@tanstack/react-query");
+  const { useContext } = await import("react");
+  const actual = await importOriginal<typeof import("../src/engine-client/react.js")>();
   return {
+    ...actual,
     useEngine: () => fixtures.engine,
     useCapability: (name: string, input: unknown) =>
       useQuery({
         queryKey: queryKey(fixtures.engine.vaultId, name, input),
         queryFn: () => fixtures.read(fixtures.engine.vaultId),
+        enabled: useContext(actual.ModuleReadsActive),
       }),
     useQueryClient,
   };
@@ -392,4 +398,308 @@ test("指针取消会恢复导航宽度，不会保存预览值", async () => {
   expect(preview()).toBe("220px");
   expect(slider.value).toBe("220");
   expect(fixtures.write).not.toHaveBeenCalled();
+});
+
+
+test("键盘字号保存期间恢复默认，即使重置回旧 prop，滑块和首帧应用值仍一致", async () => {
+  const first = deferredSettings();
+  const reset = deferredSettings();
+  const read = deferredSettings();
+  fixtures.write
+    .mockReturnValueOnce(first.promise)
+    .mockReturnValueOnce(reset.promise)
+    .mockImplementation(async (vault, patch) => persist(vault, patch));
+  // No intervening read may expose the first font size before the real
+  // queued reset publishes the same default value as the original prop.
+  fixtures.read.mockReturnValue(read.promise);
+  await mount();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
+  const resetButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent?.trim() === t.settings.reset,
+  )!;
+  expect(resetButton).toBeTruthy();
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const keyChange = (next: number) => {
+    setRange.call(slider, String(next));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const applied = () => document.documentElement.style.getPropertyValue("--font-size");
+
+  await act(() => {
+    slider.focus();
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    keyChange(18);
+  });
+  // Blur is the real keyboard commit path in RangeField.
+  await act(async () => slider.blur());
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { fontSize: 18 } });
+  expect(slider.value).toBe("18");
+  expect(applied()).toBe("18px");
+  await act(() => {
+    resetButton.focus();
+    resetButton.click();
+  });
+  expect(fixtures.write).toHaveBeenCalledTimes(1);
+  try {
+    await act(async () => first.resolve(persist("a", { appearance: { fontSize: 18 } })));
+    expect(fixtures.write).toHaveBeenLastCalledWith("a", {
+      appearance: SettingsSchema.shape.appearance.parse(undefined),
+    });
+    await act(async () => reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })));
+    expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(14);
+    expect(applied()).toBe("14px");
+  } finally {
+    // The originally delayed refresh arrives only after the latest actual
+    // durable reset, then the prior RangeField Promise may finish.
+    await act(async () => read.resolve(fixtures.persisted.get("a")!));
+  }
+  expect(slider.value).toBe("14");
+  expect(slider.parentElement?.textContent).toContain("14px");
+  expect(fixtures.write).toHaveBeenCalledTimes(2);
+
+  fixtures.read.mockImplementation(async (vault) => fixtures.persisted.get(vault)!);
+  await act(() => {
+    slider.focus();
+    keyChange(15);
+  });
+  await act(async () => slider.blur());
+  expect(fixtures.write).toHaveBeenLastCalledWith("a", { appearance: { fontSize: 15 } });
+  expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(15);
+  expect(applied()).toBe("15px");
+  expect(slider.value).toBe("15");
+});
+
+test("成功保存先于父级 controlled prop 渲染时不回跳，发布后使用正常受控值", async () => {
+  let resolve!: (saved: boolean) => void;
+  const saved = new Promise<boolean>((done) => {
+    resolve = done;
+  });
+  const onCommit = vi.fn(() => saved);
+  const onCancel = vi.fn();
+  const render = (value: number) =>
+    act(() =>
+      root.render(
+        <RangeField label="独立原生字号" value={value} min={12} max={18} onCommit={onCommit} onCancel={onCancel} />,
+      ),
+    );
+  await render(14);
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="独立原生字号"]')!;
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(() => {
+    slider.focus();
+    setRange.call(slider, "18");
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => slider.blur());
+  expect(onCommit).toHaveBeenCalledExactlyOnceWith(18);
+  await act(async () => resolve(true));
+  expect(slider.value).toBe("18");
+  expect(onCancel).not.toHaveBeenCalled();
+  await render(18);
+  expect(slider.value).toBe("18");
+  await render(16);
+  expect(slider.value).toBe("16");
+});
+
+test("上次键盘保存的真实持久回执经过第二次拖动时不夺取预览，取消恢复到该回执", async () => {
+  const write = deferredSettings();
+  fixtures.write.mockReturnValueOnce(write.promise);
+  await mount();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const change = (next: number) => {
+    setRange.call(slider, String(next));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const applied = () => document.documentElement.style.getPropertyValue("--font-size");
+  await act(() => {
+    slider.focus();
+    change(16);
+  });
+  await act(async () => slider.blur());
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { fontSize: 16 } });
+  await act(() => {
+    slider.focus();
+    slider.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    change(18);
+  });
+  expect(applied()).toBe("18px");
+  await act(async () => write.resolve(persist("a", { appearance: { fontSize: 16 } })));
+  expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(16);
+  expect(slider.value).toBe("18");
+  expect(applied()).toBe("18px");
+  expect(document.activeElement).toBe(slider);
+  await act(() => slider.dispatchEvent(new MouseEvent("pointercancel", { bubbles: true })));
+  expect(slider.value).toBe("16");
+  expect(applied()).toBe("16px");
+  expect(fixtures.write).toHaveBeenCalledTimes(1);
+});
+
+
+async function mountRetained(kind: "crossfade" | "activity", visible: boolean) {
+  const view = (
+    <ModuleReadsActive.Provider value={visible}>
+      <SettingsModule section="appearance" onSection={() => undefined} />
+    </ModuleReadsActive.Provider>
+  );
+  const layer =
+    kind === "crossfade" ? (
+      <CrossfadeSwitch
+        activeKey={visible ? "settings" : "other"}
+        panes={[
+          { key: "settings", node: view },
+          { key: "other", node: <div>另一工作区</div> },
+        ]}
+      />
+    ) : (
+      <Activity mode={visible ? "visible" : "hidden"}>{view}</Activity>
+    );
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queries}>
+        <SettingsPagesContext.Provider value={pages}>
+          <MotionProvider preference="reduced">{layer}</MotionProvider>
+        </SettingsPagesContext.Provider>
+      </QueryClientProvider>,
+    ),
+  );
+}
+
+// Settings uses the first (ordinary inert retained pane) in the actual
+// workbench. Activity variants deliberately exercise a real effect disconnect,
+// without claiming that Settings currently runs inside Activity in AppShell.
+test.each([
+  { kind: "crossfade", firstSettledBeforeHide: false },
+  { kind: "activity", firstSettledBeforeHide: false },
+  { kind: "activity", firstSettledBeforeHide: true },
+] as const)(
+  "范围写入与重置交错：$kind 保留原DOM，先成功=$firstSettledBeforeHide，重开保持真实持久值并可继续输入",
+  async ({ kind, firstSettledBeforeHide }) => {
+    const first = deferredSettings();
+    const reset = deferredSettings();
+    const read = deferredSettings();
+    fixtures.write
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(reset.promise)
+      .mockImplementation(async (vault, patch) => persist(vault, patch));
+    if (!firstSettledBeforeHide) fixtures.read.mockReturnValue(read.promise);
+    await mountRetained(kind, true);
+    const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
+    const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (item) => item.textContent?.trim() === t.settings.reset,
+    )!;
+    const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const change = (next: number) => {
+      setRange.call(slider, String(next));
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const applied = () => document.documentElement.style.getPropertyValue("--font-size");
+    await act(() => {
+      slider.focus();
+      change(18);
+    });
+    await act(async () => slider.blur());
+    expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { fontSize: 18 } });
+    expect(applied()).toBe("18px");
+    await act(() => button.click());
+    expect(fixtures.write).toHaveBeenCalledTimes(1);
+
+    if (firstSettledBeforeHide) {
+      await act(async () => first.resolve(persist("a", { appearance: { fontSize: 18 } })));
+      expect(fixtures.write).toHaveBeenCalledTimes(2);
+      expect(queries.getQueryData<Settings>(queryKey("a", "settings.get", {}))?.appearance.fontSize).toBe(18);
+    }
+    await mountRetained(kind, false);
+    if (kind === "crossfade") expect(slider.closest("[hidden]")).not.toBeNull();
+    if (!firstSettledBeforeHide) {
+      await act(async () => first.resolve(persist("a", { appearance: { fontSize: 18 } })));
+    }
+    expect(fixtures.write).toHaveBeenLastCalledWith("a", {
+      appearance: SettingsSchema.shape.appearance.parse(undefined),
+    });
+    try {
+      await act(async () => reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })));
+      expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(14);
+      expect(applied()).toBe("14px");
+    } finally {
+      await act(async () => read.resolve(fixtures.persisted.get("a")!));
+    }
+    // Inactive settings reads are invalidated, not replaced by a new hidden-view
+    // cache writer. Reveal must use the genuine stored result through settings.get.
+    fixtures.read.mockImplementation(async (vault) => fixtures.persisted.get(vault)!);
+    const beforeReopenReads = fixtures.read.mock.calls.length;
+    await mountRetained(kind, true);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    // The actual Activity disconnect case must re-enable/refetch the original
+    // repository query; no directly injected query value repairs the slider.
+    if (kind === "activity") expect(fixtures.read.mock.calls.length).toBeGreaterThan(beforeReopenReads);
+    expect(container.querySelector('input[aria-label="界面字号"]')).toBe(slider);
+    expect(slider.value).toBe("14");
+    expect(slider.parentElement?.textContent).toContain("14px");
+    expect(applied()).toBe("14px");
+    expect(fixtures.write).toHaveBeenCalledTimes(2);
+
+    await act(() => {
+      slider.focus();
+      change(15);
+    });
+    expect(document.activeElement).toBe(slider);
+    await act(async () => slider.blur());
+    expect(fixtures.write).toHaveBeenLastCalledWith("a", { appearance: { fontSize: 15 } });
+    expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(15);
+    expect(applied()).toBe("15px");
+    expect(slider.value).toBe("15");
+  },
+);
+
+test("同 Vault 新 Engine 身份回接时，旧字号保存不会覆盖当前根值或卡住新输入", async () => {
+  const oldWrite = deferredSettings();
+  fixtures.write.mockReturnValueOnce(oldWrite.promise).mockImplementation(async (vault, patch) => persist(vault, patch));
+  await mount();
+  const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
+  const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const change = (next: number) => {
+    setRange.call(slider, String(next));
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const applied = () => document.documentElement.style.getPropertyValue("--font-size");
+  await act(() => {
+    slider.focus();
+    change(18);
+  });
+  await act(async () => slider.blur());
+  expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { fontSize: 18 } });
+
+  // An adversarial retained fixture reuses the test cache but replaces the
+  // Engine identity at the same Vault id. Production EngineProvider actually
+  // gives each connectionGeneration a separate QueryClient.
+  const next = mergeSettings(defaults, { appearance: { fontSize: 16 } });
+  fixtures.persisted.set("a", next);
+  await act(() => {
+    switchEngine("a");
+    queries.setQueryData(queryKey("a", "settings.get", {}), next);
+    appearanceController().set(next.appearance);
+  });
+  await mount();
+  expect(slider.value).toBe("16");
+  expect(applied()).toBe("16px");
+
+  // Only the detached response is released; it cannot modify the replacement
+  // fixture's actual persistent settings.
+  await act(async () => oldWrite.resolve(mergeSettings(defaults, { appearance: { fontSize: 18 } })));
+  expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(16);
+  expect(queries.getQueryData<Settings>(queryKey("a", "settings.get", {}))?.appearance.fontSize).toBe(16);
+  expect(slider.value).toBe("16");
+  expect(applied()).toBe("16px");
+  await act(() => {
+    slider.focus();
+    change(15);
+  });
+  await act(async () => slider.blur());
+  expect(fixtures.write).toHaveBeenLastCalledWith("a", { appearance: { fontSize: 15 } });
+  expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(15);
+  expect(applied()).toBe("15px");
+  expect(slider.value).toBe("15");
 });

@@ -1,0 +1,37 @@
+# B01 · B01 进入项目提交图并浏览拓扑 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/01-graph-navigation.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation partial（非当前已通过）。原要求：真实图首屏/390px、1000/1001与父关系、键盘/滚动/换库。
+- 当前具体收口：冻结含默认真实工作树图与分页布局，#483 graph/model/selection/target/local 普通 scoped pass；真实 workspace/sync U01 两case未跑。旧#477 workspace U01实际断言红，不能用旧sync成功冒称新分页/窄栏。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b01-graph-default-entry-20261225 → [b4d4487305f7698fa97c0895f907d293bce5a3c9](https://github.com/NAMEWTA/huhu/commit/b4d4487305f7698fa97c0895f907d293bce5a3c9)；tree d02ce70ab75ffdd5d47af048ebe35345bbcfde15；Git原始父链顺序 54e266fbfbfe91d5b29ebd2f4c7b2718a3bcbb20；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [b4d4487305f7](https://github.com/NAMEWTA/huhu/commit/b4d4487305f7698fa97c0895f907d293bce5a3c9) 的普通测试登记：plugins/versioning/test/workbench-motion.test.tsx；登记不代表执行。
+  - 叶/直接前置提交 [54e266fbfbfe](https://github.com/NAMEWTA/huhu/commit/54e266fbfbfe91d5b29ebd2f4c7b2718a3bcbb20) 的普通测试登记：plugins/versioning/test/versioning-entry.test.tsx；登记不代表执行。
+- 实际本机 remote-tracking feat/b01-graph-layout-and-paging-20261225 → [f408436248a2a06e5a6f124af4bb8e7e545061ba](https://github.com/NAMEWTA/huhu/commit/f408436248a2a06e5a6f124af4bb8e7e545061ba)；tree 04dafceeeb77bde7fddef20f86c0de9ab10f672d；Git原始父链顺序 f8fccb74d0394f5cd42a13551bf0aa02e8024aa3；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [f408436248a2](https://github.com/NAMEWTA/huhu/commit/f408436248a2a06e5a6f124af4bb8e7e545061ba) 的普通测试登记：packages/ui/test/commit-graph-resize.test.tsx, packages/ui/test/commit-graph-selection.test.tsx, packages/ui/test/commit-graph.test.ts, packages/workbench-app/test/keepalive-business.test.tsx, plugins/homecli/test/target-workspaces.test.ts, plugins/homecli/test/workbench-motion.test.tsx, plugins/homecli/test/workbench-tools.test.ts, plugins/versioning/test/workbench-motion.test.tsx；登记不代表执行。
+  - 叶/直接前置提交 [f8fccb74d039](https://github.com/NAMEWTA/huhu/commit/f8fccb74d0394f5cd42a13551bf0aa02e8024aa3) 的普通测试登记：plugins/versioning/test/git-history-pagination.engine.test.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-graph-model：passed；total=5，passed=5，failed=0，skippedOrOther=0；packages/ui/test/commit-graph.test.ts（源码 SHA256 6daffbe6b798fa123aece2f8b3a90f29840adf1f9b4d6e6467df43129bb0d42c）。
+  - unit-graph-selection：passed；total=8，passed=8，failed=0，skippedOrOther=0；packages/ui/test/commit-graph-selection.test.tsx（源码 SHA256 643a3b2df0dc68b2d987812881df87df6cfe9893ebd5c6491bac06b115acbe16）。
+  - unit-versioning-motion：passed；total=30，passed=30，failed=0，skippedOrOther=0；plugins/versioning/test/workbench-motion.test.tsx（源码 SHA256 d4512dc48597bd857b9c2aa78dc35a8ca3f858429b92ec06ef887214675bd3a8）。
+  - unit-graph-local-worktree：passed；total=1，passed=1，failed=0，skippedOrOther=0；plugins/homecli/test/workbench-tools.test.ts（源码 SHA256 4b3b7ac54e9fd05644f37d825fcb68339fd4ec00f94dde8de2bfd43186a46048）；另 3 个原登记未选中/未执行。
+  - unit-graph-target-worktree：passed；total=1，passed=1，failed=0，skippedOrOther=0；plugins/homecli/test/target-workspaces.test.ts（源码 SHA256 06893c587c76913520f2bedcb97275fb5dcbdb42aeaf460c59f2c3c9ef0e2b16）；另 22 个原登记未选中/未执行。
+  - browser-workbench-graph：not run；原选择 2 项，实际0；agents/u01-commit-graph.spec.ts（源码 SHA256 1a513e8f8d60a3daf9e03a84751ae2326f517ed70a3d5531d1bd5bf9d6c16dec）。
+
+## 历史独立回执（用途受限，不替代当前）
+[历史 Linux #477](https://github.com/NAMEWTA/huhu/actions/runs/51715831891) 总结 failure；产品 fe4fa6a76859cd9b51d3dff878534b32eda891b6，不是 f542 或5ebc。[历史原件](https://github.com/NAMEWTA/huhu/blob/f542d45abaeb841534f616477c29c57863d7afee/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/evidence/linux-476-477/477.zip) SHA256 662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff。仅引用已真实运行的范围：
+- unit-graph-model：passed；total=4、passed=4、failed=0、skippedOrOther=0；exactInventory=True。
+- unit-graph-selection：passed；total=7、passed=7、failed=0、skippedOrOther=0；exactInventory=True。
+- browser-workbench-graph：incomplete；原见证 2/2；real Electron two independent ordinary entry cases；exactInventory=True。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/ui/test/commit-graph-selection.test.tsx；versioning-ux11/U01原普通入口；B01新真实大图夹具。
+- 原后续缺口（历史记录，不替代已知新事实）：独立 B01 正在推进；待确切新候选原生入口和全部页；可与B02同产品普通图入口。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

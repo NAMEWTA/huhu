@@ -1,0 +1,42 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .hu-main-shell,
+  .shell-main-body {
+    min-width: 0;
+    min-height: 0;
+  }
+  .shell-page-surface {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* 工作区由外壳定高宽，隐藏的保留页不参与布局。 */
+  .shell-page-surface > .hu-crossfade-pane {
+    position: absolute;
+    inset: 0;
+  }
+  .shell-page-surface > .hu-crossfade-pane > .hu-module-layout,
+  .shell-page-surface > .hu-crossfade-pane > .knowledge-container {
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+  }
+  .shell-card-head {
+    padding: 16px 20px;
+    gap: 12px;
+  }
+  .shell-card-head h2 {
+    font-size: var(--fs-heading);
+    font-weight: 600;
+    gap: 9px;
+  }
+  @media (max-width: 900px) {
+    .shell-system-layout .hu-resource-pane {
+      width: 196px;
+      flex-basis: 196px;
+    }
+  }
+}

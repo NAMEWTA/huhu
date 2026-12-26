@@ -1,0 +1,70 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-home-scroll {
+    padding: 0 var(--page-gutter) var(--space-6);
+  }
+  .shell-activity-feed {
+    padding: 18px 20px;
+  }
+  .shell-activity-feed.compact {
+    padding: 0 18px 13px;
+  }
+  .shell-activity-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+  }
+  .shell-activity-marker {
+    align-self: stretch;
+    position: relative;
+    width: 9px;
+    flex-shrink: 0;
+  }
+  .shell-activity-marker:before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 1px;
+    background: var(--line);
+  }
+  .shell-activity-row:first-child .shell-activity-marker:before {
+    top: 50%;
+  }
+  .shell-activity-row:last-child .shell-activity-marker:before {
+    bottom: 50%;
+  }
+  .shell-activity-marker > span {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    transform: translateY(-50%);
+    height: 9px;
+    width: 9px;
+    border: 2px solid var(--panel);
+    background: var(--line);
+    border-radius: 50%;
+    z-index: 1;
+  }
+  .shell-activity-row strong {
+    font-size: var(--fs-label);
+    font-weight: 450;
+    display: block;
+  }
+  .shell-activity-row .hu-flex-fill > div {
+    color: var(--faint);
+    font-size: var(--fs-label);
+    margin-top: 3px;
+  }
+  .shell-activity-row .hu-flex-fill > div span {
+    margin: 0 4px;
+  }
+  .hu-home-content {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 1480px;
+  }
+}

@@ -3,7 +3,7 @@ import { Extension } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { appendTableColumn, appendTableRow, findTablePosFromDom } from './table-insert-commands.ts';
 
 const PLUS_ICON = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>`;

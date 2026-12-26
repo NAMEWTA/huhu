@@ -11,8 +11,6 @@ import {
 } from "../host/markdown-file-envelope";
 import { managedKnowledgePropertyKeys, type EditorPort, type KnowledgePassage } from "@huhu/contracts";
 import { readFmRegionWithError } from "@inkeep/open-knowledge-core/bridge";
-import { Compartment, EditorState, StateEffect } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
 import { useLingui } from "@lingui/react/macro";
 import {
   Component,
@@ -33,20 +31,20 @@ import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
 import { EmojiInsertPopover } from "@/editor/components/EmojiInsertPopover";
-import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-landing";
+import { captureModeSwitchAnchor, requestViewInSource } from "@/editor/mode-switch-anchor";
 import { peekPendingSourceNavigation } from "@/editor/source-editor-navigation";
 import { VIEW_IN_SOURCE_EVENT, type ViewInSourceDetail } from "@/editor/view-in-source-event";
 import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { InlineFind, type FindHandle } from "./InlineFind";
 import { Button } from "@huhu/ui";
-import { getMarkdownSourceViewForDoc, subscribeFullPageCmViewRegistry } from "@/editor/full-page-cm-views";
+import { getMarkdownSourceViewForDoc } from "@/editor/full-page-cm-views";
 import { PropertyPanel } from "@/components/PropertyPanel";
 import { documentHistory } from "@/editor/document-history";
 import { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
 import { getSharedMarkdownManager } from "@/editor/utils/md-singleton";
 import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
-import { SourceEditor } from "@/editor/SourceEditor";
+import { useSourceView } from "./use-source-view";
 import { TiptapEditor } from "@/editor/TiptapEditor";
 import { openFilePickerAndUpload } from "@/editor/slash-command/component-items";
 import { replaceRawBody } from "../vendor/open-knowledge/server-bridge/bridge-intake";
@@ -60,7 +58,6 @@ import { useRememberedPassages } from "./remembered-passages";
 
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
-const SOURCE_READ_ONLY = new Compartment();
 
 export interface OutlineHeading {
   level: number;
@@ -107,6 +104,7 @@ function ReadonlyProperties({
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {
+  comparisonFocusTarget?(): HTMLElement | null;
   openFind?(): void;
   pickAttachment?(): void;
   getSourceSelection(): { quote: string; prefix: string; suffix: string; start?: number; end?: number } | null;
@@ -120,6 +118,7 @@ export interface RichEditorPort extends EditorPort {
   canRedo(): boolean;
   /** 组合开始至最终文本交付期间为 true。 */
   isComposing(): boolean;
+  onCompositionStarted(listener: () => void): () => void;
   onCompositionSettled(listener: () => void): () => void;
 }
 
@@ -186,7 +185,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     docName,
     value,
     onChange,
-    mode = "rich",
+    mode: requestedMode = "rich",
     variant = "document",
     readOnly = false,
     placeholder,
@@ -198,7 +197,32 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     referenceSearch,
     ariaLabel,
   } = props;
-  const [provider, setProvider] = useState<LocalDocProvider | null>(null);
+  const composing = useRef(false);
+  const compositionStartListeners = useRef(new Set<() => void>());
+  const compositionListeners = useRef(new Set<() => void>());
+  const compositionDoc = useRef<string | null>(null);
+  const compositionGate = useMemo(
+    () => ({
+      active: (name: string) => composing.current && compositionDoc.current === name,
+      subscribe(update: () => void) {
+        const listeners = compositionListeners.current;
+        listeners.add(update);
+        return () => {
+          listeners.delete(update);
+        };
+      },
+    }),
+    [],
+  );
+  const {
+    Frame: SourceFrame,
+    mode,
+    waiting: sourceWaiting,
+    failed: sourceFailed,
+    retry: retrySource,
+  } = useSourceView(requestedMode, docName, compositionGate);
+  const [owned, setOwned] = useState<{ docName: string; provider: LocalDocProvider } | null>(null);
+  const provider = owned?.docName === docName ? owned.provider : null;
   useRememberedPassages(docName, mode, value, props.rememberedPassages);
   const find = useRef<FindHandle>(null);
   const editorScope = useRef<HTMLDivElement>(null);
@@ -278,13 +302,14 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   const lastDeliveredFile = useRef<string | undefined>(undefined);
   const mixedEnvelope = useRef<string | null>(null);
   // 会话即时接收事务。组合结束通知只控制后台读盘和保存时机。
-  const composing = useRef(false);
-  const compositionListeners = useRef(new Set<() => void>());
+
   const ytextRef = useRef<Y.Text | null>(null);
   const providerRef = useRef<LocalDocProvider | null>(null);
   // 源码优先打开的大文档：富文本表示（解析 + Y.XmlFragment）延后到第一次需要时才构建（P-S3：F09）
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  const entryMode = useRef(requestedMode);
+  entryMode.current = requestedMode;
   const [richReady, setRichReady] = useState(false);
 
   const deliver = useCallback(() => {
@@ -315,7 +340,11 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     const start = (e: Event) => {
       if (!inEditor(e)) return;
       clearTimeout(settleTimer);
+      // 先交付开始组合前已提交但仍在桥内的事务，不能将普通编辑算成输入法候选。
+      if (!composing.current) emitNow();
       composing.current = true;
+      compositionDoc.current = providerRef.current?.configuration.name ?? null;
+      for (const listener of compositionStartListeners.current) listener();
     };
     const end = (e: Event) => {
       if (!inEditor(e)) return;
@@ -324,6 +353,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       settleTimer = setTimeout(() => {
         emitNow();
         composing.current = false;
+        compositionDoc.current = null;
         for (const listener of compositionListeners.current) listener();
       }, 0);
     };
@@ -339,7 +369,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
   // 创建 / 销毁 provider（每个 docName 一个；park 的编辑器 DOM 由 vendor 的 editor-cache 管）
   useEffect(() => {
     const pooled = acquireProvider(docName, () => markdownFileBody(valueRef.current), {
-      lazyRich: modeRef.current === "source",
+      lazyRich: entryMode.current === "source",
       park: variant === "document",
       retainSession: retainSession.current,
     });
@@ -368,7 +398,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
         stopFileHistory();
         yt.unobserve(observer);
       };
-      setProvider(p);
+      setOwned({ docName, provider: p });
     };
     const cancelSync = pooled.whenSynced(onSynced);
     return () => {
@@ -378,7 +408,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       providerRef.current = null;
       disposeObserve?.();
       ytextRef.current = null;
-      setProvider(null);
+      setOwned(null);
       setRichReady(false);
       pooled.release();
     };
@@ -391,13 +421,13 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       setRichReady(true);
       return;
     }
-    if (mode === "source") return;
+    if (requestedMode === "source") return;
     let live = true;
     void provider.ensureRich().then(() => live && setRichReady(true));
     return () => {
       live = false;
     };
-  }, [provider, mode]);
+  }, [provider, requestedMode]);
 
   // 切到源码前先结算被推迟的桥，使 CodeMirror 看到最新的 Y.Text
   useEffect(() => {
@@ -510,26 +540,11 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     return subscribeEditorRegistry(apply);
   }, [docName, readOnly, mode, provider, ariaLabel]);
 
-  useEffect(() => {
-    if (mode !== "source") return;
-    const apply = () => {
-      const view = getMarkdownSourceViewForDoc(docName);
-      if (!view || view.state.readOnly === readOnly) return;
-      const config = readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [];
-      const effect =
-        SOURCE_READ_ONLY.get(view.state) === undefined
-          ? StateEffect.appendConfig.of(SOURCE_READ_ONLY.of(config))
-          : SOURCE_READ_ONLY.reconfigure(config);
-      view.dispatch({ effects: effect });
-    };
-    apply();
-    return subscribeFullPageCmViewRegistry(apply);
-  }, [docName, mode, readOnly]);
-
+  const portAvailable = mode !== "source" || SourceFrame !== undefined;
   // EditorPort
   useEffect(() => {
     if (!onPort) return;
-    if (!provider) {
+    if (!provider || !portAvailable) {
       onPort(null);
       return;
     }
@@ -555,6 +570,13 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       },
       get readOnly() {
         return isRead();
+      },
+      comparisonFocusTarget() {
+        return mode === "read"
+          ? editorScope.current
+          : mode === "source"
+            ? (cm()?.contentDOM ?? null)
+            : (tip()?.view.dom ?? null);
       },
       focus() {
         if (mode === "source") cm()?.focus();
@@ -682,6 +704,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       canUndo: () => !isRead() && documentHistory(provider.document).canUndo(),
       canRedo: () => !isRead() && documentHistory(provider.document).canRedo(),
       isComposing: () => composing.current,
+      onCompositionStarted(listener) {
+        compositionStartListeners.current.add(listener);
+        return () => compositionStartListeners.current.delete(listener);
+      },
       onCompositionSettled(listener) {
         compositionListeners.current.add(listener);
         return () => compositionListeners.current.delete(listener);
@@ -689,7 +715,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     };
     onPort(port);
     return () => onPort(null);
-  }, [provider, docName, mode, readOnly, onPort, emitNow]);
+  }, [provider, docName, mode, readOnly, onPort, emitNow, portAvailable]);
 
   const showSource = mode === "source";
   return (
@@ -699,6 +725,7 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
       data-editor-link-shortcut={linkShortcut ? "" : undefined}
       ref={editorScope}
       data-mode={mode}
+      tabIndex={mode === "read" ? -1 : undefined}
       style={{
         height: "100%",
         minHeight: 0,
@@ -712,6 +739,18 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
     >
       <Boundary key={docName} value={value} mode={mode} {...(props.onError ? { onError: props.onError } : {})}>
         <Suspense fallback={null}>
+          {sourceWaiting ? (
+            <div role={sourceFailed ? "alert" : "status"}>
+              {sourceFailed
+                ? isChinese
+                  ? "源码编辑器未能加载。"
+                  : "The source editor could not load."
+                : isChinese
+                  ? "正在打开源码编辑器…"
+                  : "Opening the source editor…"}
+              {sourceFailed ? <Button onClick={retrySource}>{isChinese ? "重试" : "Retry"}</Button> : null}
+            </div>
+          ) : null}
           {variant === "document" && props.assetActions && mode !== "source" ? (
             <EditorAssetMenu key={docName} scope={editorScope} docName={docName} actions={props.assetActions} />
           ) : null}
@@ -778,9 +817,10 @@ export function RichMarkdownEditor(props: RichMarkdownEditorProps) {
                 ) : null}
               </div>
               {richReady && enableEmojiPicker ? <EmojiInsertPopover scope={editorScope} /> : null}
-              {showSource ? (
+              {showSource && SourceFrame ? (
                 <div data-testid="editor-scroll-container" style={{ height: "100%", overflow: "auto" }}>
-                  <SourceEditor
+                  <SourceFrame
+                    readOnly={readOnly}
                     key={`s-${docName}`}
                     docName={docName}
                     ytext={provider.document.getText("source")}

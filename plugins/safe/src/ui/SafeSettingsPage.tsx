@@ -1,4 +1,4 @@
-import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, Field, Select } from "@huhu/ui";
+import { SettingsGroup, SettingsRow, Button, ChoiceSwitch, Field, Select, useCrossfadePaneActive } from "@huhu/ui";
 import { CapabilityError, useEngine } from "@huhu/workbench";
 import type { ModuleProps } from "@huhu/workbench";
 import { Info, Lock, Unlock } from "lucide-react";
@@ -7,6 +7,11 @@ import { damagedSafeMessage, useSafeStatus, type SafeStatus } from "./useSafeSta
 
 /** 保险箱设置页（safe 插件）：锁定策略与主密码。 */
 export function SafeSettingsPage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
+  const active = useCrossfadePaneActive();
+  return active ? <SafeSettingsSession {...(onNavigate && { onNavigate })} /> : null;
+}
+
+function SafeSettingsSession({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
   const engine = useEngine();
   const { status, refresh, reread, locked, lock, lockSession } = useSafeStatus();
   const [error, setError] = useState<string | null>(null);

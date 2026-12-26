@@ -112,11 +112,15 @@ export async function fixture(root: string, size = 100, seedRecords = 0) {
     const started = performance.now();
     index.refreshPaths(docs.map((doc) => doc.path));
     const ingestMs = performance.now() - started;
-    const config = { state: policy(50), exposed: true };
+    const config = {
+      state: policy(50),
+      exposed: true,
+      selected: Object.freeze(["scope-examplea", "scope-exampleb"]) as readonly string[],
+    };
     const gate = new KnowledgeAccessGate(
       root,
       () => config.state,
-      () => ["scope-examplea", "scope-exampleb"],
+      () => config.selected,
     );
     const session: McpSessionPrincipal = {
       signal: new AbortController().signal,

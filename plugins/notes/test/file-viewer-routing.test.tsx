@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { EngineProvider } from "@huhu/workbench";
+import { EngineProvider, browserSessionLifetime } from "@huhu/workbench";
 import { createRequire } from "node:module";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL as FileURL } from "node:url";
@@ -36,7 +36,10 @@ type Call = { capability: string; input: Record<string, unknown> };
 let root: ReturnType<typeof createRoot>;
 let container: HTMLDivElement;
 let calls: Call[];
-let handlers: Record<string, (input: Record<string, unknown>) => Response | Promise<Response>>;
+let handlers: Record<
+  string,
+  (input: Record<string, unknown>, signal?: AbortSignal | null) => Response | Promise<Response>
+>;
 const opened = vi.fn();
 let serial = 0;
 let vault = "";
@@ -65,7 +68,16 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability, input } = JSON.parse(String(init.body)) as Call;
     calls.push({ capability, input });
-    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input));
+    return Promise.resolve((handlers[capability] ?? (() => ok(null)))(input, init.signal));
+  });
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+      this.querySelector<HTMLElement>("[autofocus]")?.focus();
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
   });
   container = document.createElement("div");
   document.body.append(container);
@@ -103,7 +115,7 @@ async function waitFor(assert: () => void) {
   });
 }
 
-it("routes an image to the folding image viewer and shows its size in the details", async () => {
+it("routes an image directly to the native viewer and shows its size in the right information area", async () => {
   handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
   await show(<FileViewer path="pics/a.png" size={2048} mtimeMs={5} ownsCommands onOpenFile={opened} />);
   await waitFor(() =>
@@ -114,7 +126,7 @@ it("routes an image to the folding image viewer and shows its size in the detail
   expect(container.querySelector('[data-testid="file-card"]')!.getAttribute("data-viewer")).toBe("image");
   expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect([...container.querySelectorAll("dd")].map((cell) => cell.textContent)).toContain("2.0 KiB");
-  expect(container.querySelector(".hu-collapsible-header")).not.toBeNull();
+  expect(container.querySelector<HTMLDialogElement>('[data-testid="notes-image-viewer"]')?.open).toBe(true);
 });
 
 it("shows an oversized image as an unpreviewable file without reading it", async () => {
@@ -125,9 +137,7 @@ it("shows an oversized image as an unpreviewable file without reading it", async
   await waitFor(() =>
     expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("12月16日 19:09"),
   );
-  expect(container.querySelector('[data-testid="file-size-footer"]')?.parentElement?.textContent).toContain(
-    "12月16日 19:09",
-  );
+  expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("文件超过 10 MiB");
   expect(container.querySelector(".hu-collapsible-header")).toBeNull();
   expect(reads()).toEqual([]);
@@ -218,4 +228,272 @@ it("reports a file that vanished without reading anything", async () => {
   await show(<UnindexedFileViewer path="pics/gone.png" ownsCommands />);
   await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
   expect(reads()).toEqual([]);
+});
+
+it("B10 can retry a vanished unindexed picture from the real parent directory without speculative binary reads", async () => {
+  handlers["vault.list"] = () => ok({ entries: [] });
+  handlers["vault.readBinary"] = () => ok({ base64: "NEWW" });
+  await show(<UnindexedFileViewer path="pics/gone.png" ownsCommands />);
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  expect(reads()).toEqual([]);
+  const retry = container.querySelector<HTMLButtonElement>('[data-testid="file-lookup-error"] button');
+  expect(retry?.textContent).toBe("重新读取");
+  let settle!: (response: Response) => void;
+  handlers["vault.list"] = () =>
+    new Promise<Response>((resolve) => {
+      settle = resolve;
+    });
+  await act(() => retry!.click());
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("正在读取…");
+  expect(reads()).toEqual([]);
+  expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.dir)).toEqual([
+    "pics",
+    "pics",
+  ]);
+  await act(() =>
+    settle(ok({ entries: [{ name: "gone.png", path: "pics/gone.png", kind: "file", size: 10, mtimeMs: 5 }] })),
+  );
+  await waitFor(() =>
+    expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
+      "data:image/png;base64,NEWW",
+    ),
+  );
+  expect(reads()).toEqual(["pics/gone.png"]);
+  expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeNull();
+});
+
+it("B10 transient unindexed directory failure retries without offering an external action for a protected result", async () => {
+  const native = vi.fn();
+  vi.stubGlobal("huhuHost", { openVaultFile: native });
+  handlers["vault.list"] = () => Promise.reject(new Error("synthetic directory request failure"));
+  await show(<UnindexedFileViewer path="docs/private.txt" ownsCommands />);
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("无法打开"));
+  expect(container.querySelector('[data-testid="file-open-external"]')).toBeNull();
+  expect(reads()).toEqual([]);
+  handlers["vault.list"] = () =>
+    ok({ entries: [{ name: "private.txt", path: "docs/private.txt", kind: "file", protected: "internal" }] });
+  const retry = container.querySelector<HTMLButtonElement>('[data-testid="file-lookup-error"] button');
+  expect(retry?.textContent).toBe("重新读取");
+  await act(() => retry!.click());
+  await waitFor(() => expect(container.querySelector('[data-viewer="protected"]')).toBeTruthy());
+  expect(container.querySelector('[data-testid="file-open-external"]')).toBeNull();
+  expect(container.querySelector('[data-testid="text-view"]')).toBeNull();
+  expect(native).not.toHaveBeenCalled();
+  expect(reads()).toEqual([]);
+  expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.dir)).toEqual([
+    "docs",
+    "docs",
+  ]);
+});
+
+it("B10 returning to a path while another lookup is pending cannot revive earlier metadata before the fresh lookup", async () => {
+  const endpoint = {
+    baseUrl: "http://viewer-routing.test",
+    vaultId: vault,
+    host: {
+      kind: "browser" as const,
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  };
+  const render = (path: string) =>
+    act(() =>
+      root.render(
+        <EngineProvider endpoint={endpoint}>
+          <UnindexedFileViewer path={path} ownsCommands />
+        </EngineProvider>,
+      ),
+    );
+  const entry = (name: string) => ({ entries: [{ name, path: "docs/" + name, kind: "file", size: 10, mtimeMs: 5 }] });
+  let count = 0;
+  let settleB!: (response: Response) => void;
+  let settleA!: (response: Response) => void;
+  handlers["vault.list"] = () => {
+    count++;
+    if (count === 1) return ok(entry("a.txt"));
+    return new Promise<Response>((resolve) => {
+      if (count === 2) settleB = resolve;
+      else settleA = resolve;
+    });
+  };
+  await render("docs/a.txt");
+  await waitFor(() => expect(container.querySelector('[data-testid="text-view"]')?.textContent).toBe("docs/a.txt"));
+  await render("docs/b.txt");
+  expect(container.querySelector('[data-testid="text-view"]')).toBeNull();
+  await render("docs/a.txt");
+  expect(container.querySelector('[data-testid="text-view"]')).toBeNull();
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("正在读取…");
+  await act(() => settleB(ok(entry("b.txt"))));
+  expect(container.querySelector('[data-testid="text-view"]')).toBeNull();
+  await act(() => settleA(ok({ entries: [] })));
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  expect(container.querySelector('[data-testid="text-view"]')).toBeNull();
+  expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.dir)).toEqual([
+    "docs",
+    "docs",
+    "docs",
+  ]);
+  expect(reads()).toEqual([]);
+});
+
+it("B10 closing a lookup while its explicit retry is in flight never opens the returned stale image", async () => {
+  handlers["vault.list"] = () => ok({ entries: [] });
+  handlers["vault.readBinary"] = () => ok({ base64: "STALE" });
+  await show(<UnindexedFileViewer path="pics/late.png" ownsCommands />);
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  let settle!: (result: Response) => void;
+  handlers["vault.list"] = () =>
+    new Promise<Response>((resolve) => {
+      settle = resolve;
+    });
+  await act(() => container.querySelector<HTMLButtonElement>('[data-testid="file-lookup-error"] button')!.click());
+  await show(<div data-testid="closed-viewer" />);
+  await act(() =>
+    settle(ok({ entries: [{ name: "late.png", path: "pics/late.png", kind: "file", size: 10, mtimeMs: 5 }] })),
+  );
+  expect(container.querySelector('[data-testid="closed-viewer"]')).toBeTruthy();
+  expect(container.querySelector('[data-testid="file-image"]')).toBeNull();
+  expect(reads()).toEqual([]);
+});
+
+it("B10 same relative path in a replacement Engine session must respect the replacement directory result", async () => {
+  let settle!: (result: Response) => void;
+  handlers["vault.list"] = () =>
+    new Promise<Response>((resolve) => {
+      settle = resolve;
+    });
+  handlers["vault.readBinary"] = () => ok({ base64: "OLD" });
+  await show(<UnindexedFileViewer path="pics/duplicate.png" ownsCommands />);
+  const oldAnswer = settle;
+  vault += "-replacement";
+  handlers["vault.list"] = () => ok({ entries: [] });
+  await show(<UnindexedFileViewer path="pics/duplicate.png" ownsCommands />);
+  await waitFor(() => expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在"));
+  await act(() =>
+    oldAnswer(
+      ok({ entries: [{ name: "duplicate.png", path: "pics/duplicate.png", kind: "file", size: 10, mtimeMs: 5 }] }),
+    ),
+  );
+  expect(container.querySelector('[data-testid="file-image"]')).toBeNull();
+  expect(container.querySelector('[role="alert"]')?.textContent).toBe("文件已不存在");
+  expect(reads()).toEqual([]);
+});
+
+it("B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read", async () => {
+  const openVaultFile = vi.fn().mockResolvedValueOnce("failed").mockResolvedValueOnce("revealed");
+  vi.stubGlobal("huhuHost", { openVaultFile, revealVault: vi.fn() });
+  const path = "docs/普通样本.cmd";
+  await show(
+    <FileViewer
+      path={path}
+      size={37}
+      mtimeMs={5}
+      ownsCommands
+      inspector={<button data-testid="inspector">详情</button>}
+    />,
+  );
+  const card = container.querySelector('[data-testid="file-unknown"]')!;
+  expect(card).toBeTruthy();
+  expect(card.textContent).toContain(path);
+  expect(card.querySelector('[data-testid="inspector"]')).not.toBeNull();
+  expect(container.querySelector('[data-testid="file-toolbar"], [data-testid="file-size-footer"]')).toBeNull();
+  const actions = container.querySelectorAll<HTMLButtonElement>('[data-testid="file-open-external"]');
+  expect(actions).toHaveLength(1);
+  expect(card.contains(actions[0]!)).toBe(true);
+  expect(actions[0]!.getAttribute("aria-label")).toBe("在系统文件管理器中显示");
+  await act(async () => actions[0]!.click());
+  expect(feedback).toHaveBeenCalledWith("无法打开", "error");
+  await act(async () => actions[0]!.click());
+  expect(openVaultFile.mock.calls).toEqual([
+    [path, true],
+    [path, true],
+  ]);
+  expect(feedback).toHaveBeenLastCalledWith("这种文件不会被直接运行，已在文件夹中显示", "info");
+  expect(reads()).toEqual([]);
+});
+it("B10 keeps the original supported desktop archive opening action but Web only offers its relative path", async () => {
+  const openVaultFile = vi.fn().mockResolvedValue("opened");
+  vi.stubGlobal("huhuHost", { openVaultFile });
+  await show(<FileViewer path="docs/样本.zip" size={25} mtimeMs={5} ownsCommands />);
+  const action = container.querySelector<HTMLButtonElement>('[data-testid="file-open-external"]')!;
+  expect(action.getAttribute("aria-label")).toBe("用系统应用打开");
+  await act(async () => action.click());
+  expect(openVaultFile.mock.calls).toEqual([["docs/样本.zip"]]);
+  vi.stubGlobal("huhuHost", undefined);
+  await show(<FileViewer path="docs/其它.bin" size={35} mtimeMs={5} ownsCommands />);
+  expect(container.querySelector('[data-testid="file-open-external"]')).toBeNull();
+  const buttons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label="复制相对路径"]')];
+  expect(buttons).toHaveLength(1);
+  expect(container.querySelector('[data-testid="file-unknown"]')?.contains(buttons[0]!)).toBe(true);
+  expect(openVaultFile).toHaveBeenCalledTimes(1);
+  expect(reads()).toEqual([]);
+});
+
+it("B10 abandons only the old unindexed metadata request when switching files within the same live session", async () => {
+  const endpoint = {
+    baseUrl: "http://viewer-routing.test",
+    vaultId: vault,
+    host: {
+      kind: "browser" as const,
+      sessionId: "test-session",
+      draftScopeId: "test-draft-scope",
+      generation: "test-generation",
+    },
+  };
+  const render = (path: string) =>
+    act(() =>
+      root.render(
+        <EngineProvider endpoint={endpoint}>
+          <UnindexedFileViewer path={path} ownsCommands />
+        </EngineProvider>,
+      ),
+    );
+  const old = Promise.withResolvers<Response>();
+  const next = Promise.withResolvers<Response>();
+  let oldSignal: AbortSignal | null | undefined;
+  let nextSignal: AbortSignal | null | undefined;
+  const aborted = vi.fn();
+  handlers["vault.list"] = (input, signal) => {
+    if (input.dir === "old") {
+      oldSignal = signal;
+      signal?.addEventListener(
+        "abort",
+        () => {
+          aborted();
+          old.reject(signal.reason);
+        },
+        { once: true },
+      );
+      return old.promise;
+    }
+    nextSignal = signal;
+    return next.promise;
+  };
+  handlers["vault.readBinary"] = () => ok({ base64: "NEXT" });
+  try {
+    await render("old/a.png");
+    await waitFor(() => expect(oldSignal?.aborted).toBe(false));
+    const lifetime = browserSessionLifetime(endpoint)!.signal;
+    expect(lifetime.aborted).toBe(false);
+    await render("new/b.png");
+    await waitFor(() => expect(nextSignal?.aborted).toBe(false));
+    expect(browserSessionLifetime(endpoint)?.signal).toBe(lifetime);
+    expect(lifetime.aborted).toBe(false);
+    expect(oldSignal?.aborted).toBe(true);
+    expect(aborted).toHaveBeenCalledOnce();
+    expect(reads()).toEqual([]);
+    await act(() => next.resolve(ok({ entries: [{ name: "b.png", path: "new/b.png", kind: "file", size: 10, mtimeMs: 5 }] })));
+    await waitFor(() =>
+      expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
+        "data:image/png;base64,NEXT",
+      ),
+    );
+    expect(nextSignal?.aborted).toBe(false);
+    expect(container.querySelector('[data-testid="file-lookup-error"]')).toBeNull();
+    expect(reads()).toEqual(["new/b.png"]);
+  } finally {
+    old.resolve(ok({ entries: [] }));
+    next.resolve(ok({ entries: [] }));
+  }
 });

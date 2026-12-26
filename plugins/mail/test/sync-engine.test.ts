@@ -451,15 +451,15 @@ test("notification routing accepts only Mail notices from the mounted Vault and 
   const scope = { vaultId: "vault-fixture", endpoint: "engine-first" };
   const open = vi.fn();
   const show = vi.fn(() => true);
-  expect(await requestMailNotification({ ...scope, id }, show)).toBe(true);
+  expect(await requestMailNotification({ ...scope, id }, show, () => true)).toBe(true);
   const wrong = onMailNotificationRequest({ ...scope, endpoint: "engine-second" }, open);
   expect(open).not.toHaveBeenCalled();
   wrong();
   const current = onMailNotificationRequest(scope, open);
   try {
-    expect(await requestMailNotification({ ...scope, id }, show)).toBe(true);
+    expect(await requestMailNotification({ ...scope, id }, show, () => true)).toBe(true);
     expect(open).toHaveBeenCalledExactlyOnceWith(id);
-    expect(await requestMailNotification({ ...scope, id: "ntf-unrelated" }, show)).toBe(false);
+    expect(await requestMailNotification({ ...scope, id: "ntf-unrelated" }, show, () => true)).toBe(false);
   } finally {
     current();
   }

@@ -268,7 +268,7 @@
 ### Task05 本地编辑器右键与模板导入
 
 - `app/src/editor/plugins/asset-context-menu.ts`：识别 File 组件的本地文件目标（包括 .txt）及已带扩展名的双链。通过临时地址显示本地图片时，菜单使用已解析的资料库路径。
-- `app/src/components/FileTargetMenuItems.tsx`：宿主可把模板导入显示为仅保留原文件的单项操作。
+- `app/src/components/FileTargetMenuItems.tsx`：宿主可把模板导入显示为仅保留原文件的单项操作。 B09 允许无可信本地根的宿主省略完整路径项，原通用菜单保留。
 - `app/src/components/FileTargetMenuItems.dom.test.tsx`：迁入菜单行为测试。
 - `app/src/components/PropertyDisclosure.dom.test.tsx`：迁入属性折叠测试。
 
@@ -626,7 +626,7 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 - `app/src/components/PropertyDisplayRow.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/ReadonlyPropertyPanel.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/components/file-tree-problem-indicators.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
-- `app/src/components/file-tree-refresh.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
+- `app/src/components/file-tree-refresh.dom.test.tsx`：基于固定上游 `44a2e0a`，增加 B10 选中附件的回车重开与输入隔离用例。覆盖真实有焦点树行、重复按键不重复打开、修饰键、输入法、多选及非该行输入。
 - `app/src/editor/components/ExcalidrawEmbed.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/editor/editor-cache-visible-scroll-container.test.ts`：固定上游 `44a2e0a` 测试原样迁入。
 - `app/src/editor/extensions/JsxComponentView.mirror.dom.test.tsx`：固定上游 `44a2e0a` 测试原样迁入。
@@ -693,11 +693,110 @@ OP-D04 将 OK 请求改用模块内入口。B05 共用文档撤销管理器，�
 
 ## 工作台操作与属性编辑
 
-- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起、展开和定位请求。批量展开限制目录读取并发，收起后不再处理过期队列。
+- `app/src/components/FileTree.tsx` 和 `app/src/components/use-file-tree-listing.ts` 接收一次性收起和定位请求。B08 移除 HUHU 文件视图的全部展开命令与后续列举自动展开状态；保留共用树原有 imperative API、按需读取、并发限制与收起后取消过期队列。
 - `app/src/components/use-selection-mirror.ts` 在首次导航和显式定位时按需展开祖先，定位等虚拟行就绪后移入键盘焦点。`FileTree.tsx` 在列表刷新、单击、键盘或子树收起时保留手动折叠结果。
-- `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
+- `app/src/components/FileTree.tsx` 使用本次选择事件中的路径和同名文件的精确点击路径；B09 HUHU 宿主复制以本次菜单逻辑选区的默认树序快照为准，复验可见/受限状态，不折叠父子。虚拟行尚未重绘时，点目录不再重开上一份文档或误关窄屏抽屉。
 - `app/src/components/ArrayOfObjectsWidget.tsx` 与 `app/src/components/ObjectWidget.tsx` 在折叠行展示值摘要，展开后仍使用原编辑器。
 - `app/src/components/PropertyWidgets.tsx` 日期选择器从当月开始，支持手动输入、相对日期及返回原值。打开面板不写入。
 - `app/src/comments/CommentSelectionAffordance.tsx` 将输入层挂到编辑器主题容器。线程仅支持正文选区和具体属性，移除无选区的整篇入口。
 - P-S5-17 `app/src/components/FileTree.tsx`、`app/src/components/NewItemDialog.tsx`。文件树新建笔记与从模板新建均先确认名称，使用宿主提供的日期前缀，光标停在前缀末尾。仅新建文件夹沿用树内就地命名。
 - P-S5-18 `app/src/components/file-tree-icon-sprite.ts`、`app/src/env.d.ts`。编辑器与工作台统一使用 lucide-react 1.70.0。该版本的图标子路径只声明默认导出，补充三个图标的 `__iconData` 类型，读取 `__iconData.node` 生成链接、Agent 和受限标识，保留原有符号 ID 与样式。
+
+- B11 `app/src/editor/extensions/wiki-link.doc-activation.test.ts`：紧凑任务链接走当前授权条目的真实节点状态和激活见证，完整编辑器保持原解析。
+- B11 `app/src/lib/host-features.ts`、`app/src/editor/extensions/wiki-link.ts`、`app/src/editor/extensions/WikiLinkPropPanel.tsx`：任务紧凑文档实例持有独立授权解析，保留原始目标及精确扩展名。加载与失败不冒充缺页，重名显示获准候选，通用编辑器保持原流程。
+
+## A14：按编辑器实际配置加载本地校验引擎
+
+- 编辑器只从同步元数据与异步验证入口取所需能力；配置、默认值及问题计数仍可直接读取：`app/src/components/ProblemsPanel.tsx`、`app/src/components/handoff/compose-lint-fix-prompt.ts`、`app/src/editor/SourceEditor.tsx`、`app/src/editor/extensions/markdown-lint-decorations.ts`、`app/src/editor/lint-config-client.ts`、`app/src/editor/source-lint/markdown-lint-source.ts`、`app/src/editor/useDocDiagnostics.ts`、`app/src/editor/useFrontmatterDiagnostics.ts`、`app/src/editor/validation-audit-client.ts`、`app/src/lib/frontmatter-enum-constraints.ts`、`app/src/lib/frontmatter-schema-fields.ts`、`app/src/lib/validation-store.ts`。
+- 校验源优先级、参数、范围、严重度与失败回报保持原语义；仅对已启用的异步后端加载实现，完整 API 的同步修复不延迟：`core/src/markdown/lint/config-schemas.ts`、`core/src/markdown/lint/editor.ts`、`core/src/markdown/lint/failure-message.ts`、`core/src/markdown/lint/frontmatter-selection.ts`、`core/src/markdown/lint/frontmatter-validate.ts`、`core/src/markdown/lint/index.ts`、`core/src/markdown/lint/okf-frontmatter/metadata.ts`、`core/src/markdown/lint/okf-frontmatter/registry.ts`、`core/src/markdown/lint/plugin-definitions.ts`、`core/src/markdown/lint/plugins.ts`、`core/src/markdown/lint/run-frontmatter.ts`、`core/src/markdown/lint/run-markdownlint.ts`、`core/src/markdown/lint/run-okf.ts`、`core/src/markdown/lint/run-selected.ts`、`core/src/markdown/lint/validation-run-sources.ts`。
+
+## B10：选中活动附件的键盘重开
+
+- `app/src/components/FileTree.tsx`：仅当本树内实际有焦点的文件行为唯一选中且对应活动附件时，无修饰回车才调用已有打开入口。自动重复不二次打开；输入法、对话框、拖动、禁用行和多选均不接管。
+
+## A14：代码与 JSX 预览编辑对话框的首次打开
+
+- `app/src/editor/extensions/CodeBlockView.tsx`、`app/src/editor/extensions/JsxComponentView.tsx`：默认预览继续原样渲染；只有实际点击编辑才请求对话框，记录触发按钮及所属文档，保留已有保存与取消逻辑。
+- `app/src/editor/components/DeferredCodePreviewEditModal.tsx`：保留每个文档的单一对话框，等待时支持退出与切换；已关闭、被替代或节点已更换的请求不再显示。加载失败可取消或重试。
+- `app/src/editor/components/CodePreviewEditModal.tsx`：沿用原有 CodeMirror、Radix 及草稿生命周期；由预览打开时尝试将焦点还给同一个已连接的按钮。
+- `app/src/editor/components/CodePreviewEditModal.dom.test.tsx`、`app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx`：现有编辑器测试保留，并增加实际编辑、取消、重开、保存和焦点回返，以及延迟解析、替代、卸载与重试的回归。
+
+## B10：重新打开时保留活动附件视图
+
+- `app/src/components/FileTree.tsx`：用户在文件树中重开已选中的活动附件时，保持附件查看器；即使该格式首次打开默认用文档编辑器，也不改写本次明确的附件目标。原有键盘条件与首次打开的文件分类均不变。
+
+## A14：描述符占位的指针与键盘激活
+
+- `app/src/editor/components/DescriptorPlaceholder.tsx`、`app/src/editor/extensions/JsxComponentView.tsx`：单击标签或图标、按回车或空格时均将真实占位元素交给源码编辑入口；不依赖事件对象在回调之后仍有效，保持节点拖动以及既有属性面板操作。
+
+## B06 根技能路径复制
+
+- `app/src/components/FileTree.tsx`：宿主可在原受限行的当次复制选区提供精确已授权路径标记；捕获及执行前只对复制重新核对，不更改普通受限理由、重命名、删除、复制副本、系统定位等操作。最终整批路径授权和剪贴板仍由宿主完成。 仅宿主已实际获准的根技能行显示准确的受控查看/复制提示，所有普通受限操作仍禁用。
+
+## A14：按节点意图启用真实属性控件
+
+- `app/src/editor/components/NodePropertyPanel.tsx` 是属性面板按需入口；块 JSX、行内 JSX 和行内数学在原触发器或节点选中后才启用原 `PropPanel` 与语言控件。加载期间不抢正文焦点，离开、切换、取消、失败重试及已缓存的同手势均受原节点和原编辑视图约束。
+- 接入：`app/src/editor/extensions/JsxComponentView.tsx`、`app/src/editor/extensions/JsxInlineView.tsx`、`app/src/editor/extensions/MathInlineView.tsx`。保留原字段、Radix 退出与选择、原 LaTeX CodeMirror 和其他语言能力；不改变默认渲染、用户笔记或桌面/Web 的正式初用验收口径。
+
+## A14：预览加载失败的恢复操作归属
+
+- `app/src/editor/components/DeferredCodePreviewEditModal.tsx` 的重试与取消使用共享 `@huhu/ui/controls` Button，保留行内错误的可访问名称、原触发器焦点、非提交语义及原生模态首次打开时的加载边界。
+- `app/src/editor/components/DeferredCodePreviewEditModal.dom.test.tsx` 独立遍历两个真实失败动作，核验不提交表单、原打开焦点，以及重试和取消各自的请求与保存次数。
+
+## A14：按实际节点挂载原生编辑器，拆分富文本与源码资源入口
+
+普通笔记不预取未使用的 Raw MDX 原生视图。遇到该节点时，文档保有可编辑的 ProseMirror 内容区，并沿用原 Yjs 历史；界面资源到达后，在不抢占输入法和焦点的前提下接入原 CodeMirror。富文本的定位、预览标签意图和图片剪贴板仍同步可用；源码编辑器继续使用原搜索、语言、原生剪贴板和定位高亮。保留键盘、重试、撤销/重做、两种语言及 FileTree 的原资产选择行为。
+
+- `app/src/components/FileTree.tsx`
+- `app/src/components/PropertyPanel.tsx`
+- `app/src/editor/TiptapEditor.tsx`
+- `app/src/editor/apply-lint-fix.ts`
+- `app/src/editor/bubble-menu/ViewInSourceBubbleButton.tsx`
+- `app/src/editor/clipboard/index.ts`
+- `app/src/editor/clipboard/rich.ts`
+- `app/src/editor/components/CodeMirrorPropInput.tsx`
+- `app/src/editor/extensions/CodeBlockView.tsx`
+- `app/src/editor/extensions/JsxComponentView.tsx`
+- `app/src/editor/extensions/JsxInlineView.tsx`
+- `app/src/editor/extensions/RawMdxFallbackCMView.tsx`
+- `app/src/editor/extensions/RawMdxFallbackFrame.tsx`
+- `app/src/editor/extensions/drag-handle.ts`
+- `app/src/editor/extensions/raw-mdx-fallback.ts`
+- `app/src/editor/extensions/raw-mdx-text-change.ts`
+- `app/src/editor/extensions/raw-mdx-view-commands.ts`
+- `app/src/editor/extensions/raw-mdx-view-owner.dom.test.tsx`
+- `app/src/editor/extensions/raw-mdx-view-owner.tsx`
+- `app/src/editor/extensions/raw-mdx-view-runtime.ts`
+- `app/src/editor/extensions/table-insert-controls.ts`
+- `app/src/editor/extensions/trailing-affordance.ts`
+- `app/src/editor/mode-switch-anchor.ts`
+- `app/src/editor/mode-switch-landing.ts`
+- `app/src/editor/preview-tab-intent.ts`
+- `app/src/editor/preview-tab-promotion.ts`
+- `app/src/locales/en/messages.po`
+- `app/src/locales/zh-Hans/messages.po`
+
+## 工作台 A14：编辑器属性面板的失败恢复
+
+- `app/src/editor/components/NodePropertyPanel.tsx` 的错误面板使用宿主共享的紧凑按钮。重试仍由原节点触发当前请求，取消仍走原面板关闭与焦点回还；不改变加载、编辑、缓存或上游文件归属。
+
+## 工作台 A14：编辑器按真实查询装入维基链接与提及排名
+
+编辑器注册、普通文档、空候选及空标题沿用原顺序；出现非空查询才加载原 Open Knowledge 搜索实现，复用同一个页面/标题局部缓存。属性组件的同步 API 不变。过时的异步请求不能替换当前候选或复活关闭的菜单。
+
+- `app/src/editor/components/DocumentAutocomplete.tsx`
+- `app/src/editor/composer-mention/composer-mention.ts`
+- `app/src/editor/composer-mention/mention-rank-slow.dom.test.tsx`
+- `app/src/editor/extensions/use-headings.ts`
+- `app/src/editor/extensions/wiki-link-cold-owner.dom.test.ts`
+- `app/src/editor/extensions/wiki-link-data.ts`
+- `app/src/editor/extensions/wiki-link-defaults.ts`
+- `app/src/editor/extensions/wiki-link-demand-lifecycle.test.ts`
+- `app/src/editor/extensions/wiki-link-items.ts`
+- `app/src/editor/extensions/wiki-link-rank-demand.ts`
+- `app/src/editor/extensions/wiki-link-ranking.ts`
+- `app/src/editor/extensions/wiki-link-suggestion-plugin.ts`
+- `app/src/editor/extensions/wiki-link-suggestion.ts`
+- `app/src/editor/extensions/wiki-link.ts`
+- `app/src/editor/plugins/wiki-link-completion-demand.dom.test.ts`
+- `app/src/editor/plugins/wiki-link-source.ts`

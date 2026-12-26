@@ -1,0 +1,12 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  /* 08 展开搜索：放大镜留在原位，输入框以放大镜为右缘向左展开，宽度随标题栏容器收缩，不越过原生窗控。 */
+  .shell-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    -webkit-app-region: no-drag;
+  }
+}

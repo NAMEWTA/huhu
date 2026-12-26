@@ -1,0 +1,663 @@
+{
+  "source": "f017accd2d12dbe210552377aa1c625097774428",
+  "tree": "59463bf6eb4ade92c34b39c3319ea0aea12e8364",
+  "handoffEvidence": "b6ab2ecd322dd0bf806dc1e2522e0ba78de304fb",
+  "ordinaryScopeOnly": true,
+  "readOnlyReview": true,
+  "testsLaunched": false,
+  "note": "Statuses are evidence classifications at this source snapshot; no final signoff, no claim final completion counts or same-product three-platform coverage. Historical report checkmarks and official CI scope do not substitute the final actual candidate; special reproduction stays excluded.",
+  "entries": [
+    {
+      "ticket": "A01",
+      "status": "historical partial",
+      "requiredOrdinaryScope": "原 E1 L1/L2/L3 六点与双宿字节,RSS；E2 10k五档、单读/输入、5k SFTP、2k watcher、包；E3两宿互动和空闲",
+      "existingOrdinaryEntrypoints": "原 reproduction/e13-assets-d7/run.mjs 与 reproduction/e2/run.mjs；已有同机E1专门候选",
+      "referenceProduct": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "currentEvidence": "E1 #457 真实字节门不合格；旧编辑20/20完整。E3历史文档非新同SHA。",
+      "remaining": "专门 A01，不纳入一般重跑；缺完整基线与可比终版",
+      "cluster": "P0-performance",
+      "officialHistorical": [
+        {
+          "run": 51708986853,
+          "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+          "status": "failure; old E1 ineligible, E2 editor success internally",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708986853"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/01-perf-baselines-e1-e3.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/01-perf-baselines-e1-e3.md"
+    },
+    {
+      "ticket": "A02",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "Windows旧53单测, build/ok-css 与中文宏；实际两宿开窗",
+      "existingOrdinaryEntrypoints": "apps/desktop/test/workbench-lingui-filter.test.ts；tests/e2e/knowledge/i18n-zh-hans.spec.ts；共享 build 与 check:ok-css",
+      "referenceProduct": "4c4800fe99c692d84eb3a25a090021156e1dc6cb",
+      "currentEvidence": "历史 Windows 53/53；旧H03 2/3→定向修后通过。#475 新A15构建不能认证A02新宏。",
+      "remaining": "A14处理单构建及真实四入口后，加入普通i18n和跨平台构建；禁止用旧直引字节替代真实首次传输",
+      "cluster": "wave1-notes",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/02-desktop-minify-and-babel-scope.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/02-desktop-minify-and-babel-scope.md"
+    },
+    {
+      "ticket": "A03",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "五共享组件原行为；语义焦点/自动填充/IME；样式边界与代码归属",
+      "existingOrdinaryEntrypoints": "packages/ui/test/{password-input,confirm-dialog,conflict-resolver,key-value-grid,shortcut-kbd}.test.tsx；原普通 shell/automation-forms/hc10/U01 入口",
+      "referenceProduct": "0169d534dabb672d5949a4e146a07b5797c412f2",
+      "currentEvidence": "历史Windows 404通过+1显式skip；部分 UI 通过、窄栏图谱旧失败。",
+      "remaining": "共享组件小单测+真正用户焦点；原 Windows自动填充与原生IME应分别记实；与A13/B01已在任务内分工",
+      "cluster": "wave1-shell",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/03-shared-ui-primitives-and-css-baseline.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/03-shared-ui-primitives-and-css-baseline.md"
+    },
+    {
+      "ticket": "A04",
+      "status": "official scoped pass",
+      "requiredOrdinaryScope": "常规合成邮件双轨,大信占位,草稿/分栏结算,重开回执",
+      "existingOrdinaryEntrypoints": "完整 plugins/mail/test 原文件与 tests/e2e/workflows/mail.spec.ts 普通路径；各宿主独立fixture",
+      "referenceProduct": "2c4dc2cedd47b2c9cb6d9ca82797b68fe67fd74e",
+      "currentEvidence": "Windows #456 79163c6d 24/24 E2E、182/182 unit；Linux #462 a4db63b9 7/7 真实IMAP修复切片。",
+      "remaining": "已专门验证两个旧不同SHA；不要单独重开旧 #456/#462，同整合产品最终运行普通邮件并确认各宿主",
+      "cluster": "wave1-mail-existing",
+      "officialHistorical": [
+        {
+          "run": 51708797856,
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "status": "scope success Windows",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+        },
+        {
+          "run": 51709691826,
+          "product": "a4db63b956bf297419d9f76275f8580c0f0c7298",
+          "status": "scope success Linux",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709691826"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/04-mail-richtext-oversized-and-outbox-recovery.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/04-mail-richtext-oversized-and-outbox-recovery.md"
+    },
+    {
+      "ticket": "A05",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "常规更改主密码/复制与自动清理/锁定/回收；三宿主独立合成身份",
+      "existingOrdinaryEntrypoints": "plugins/safe 的既有测试与 tests/e2e/workflows/safe-tags.spec.ts；tests/e2e/shell.spec.ts 普通 Safe 入口",
+      "referenceProduct": "1a4595a7ee4f149191b4a7150842cbf30c3ec8e2",
+      "currentEvidence": "旧 Windows Safe 10/10+shell1/1；早期独立回归有恢复、事件问题。#463 fde01b81 24/24仅是计划退出许可切片且总run红，不能当Safe认证。",
+      "remaining": "包装凭据原例 v0.0.23 三平台均跳过；Linux独立候选、Mac/Win独立身份，不触及本机真实存储",
+      "cluster": "wave1-vault",
+      "officialHistorical": [
+        {
+          "run": 51710019840,
+          "product": "fde01b815233bf517be79a45d6699637b2574464",
+          "status": "job failure; current planned-exit function slice passed only, not Safe",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51710019840"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/05-safe-master-pw-gc-and-legacy-removal.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/05-safe-master-pw-gc-and-legacy-removal.md"
+    },
+    {
+      "ticket": "A06",
+      "status": "official scoped pass",
+      "requiredOrdinaryScope": "多视图查找/替换、读写编码、原事务、引用/评论回收；真实两宿",
+      "existingOrdinaryEntrypoints": "packages/editor/src/rich/inline-find.test.tsx；plugins/notes/test/document-session.test.ts；tests/e2e/knowledge/editor-parity-closeout.spec.ts、workflows/u04-notes.spec.ts、viewers.spec.ts普通功能",
+      "referenceProduct": "c4f3040f76515a12c131f716e2ea93d6b859e9b7",
+      "currentEvidence": "历史Windows E2E 25/25、6/6，#456 79163c6d Notes文档会话138/138。不等于所有编辑器E2E和当前SHA。",
+      "remaining": "与 A02 Notes 同源一次 build+原入口；原生当前 IME 归 A13",
+      "cluster": "wave1-notes",
+      "officialHistorical": [
+        {
+          "run": 51708797856,
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "status": "scope success notes document-session units only",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/06-notes-inline-find-plaintext-and-editor-fixes.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/06-notes-inline-find-plaintext-and-editor-fixes.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/06-notes-inline-find-plaintext-and-editor-fixes.md"
+    },
+    {
+      "ticket": "A07",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "真实任务冲突字段、未决草稿离场/重开、同一回执；双宿普通身份切换",
+      "existingOrdinaryEntrypoints": "plugins/tasks/test/task-drafts-engine.test.ts；tests/e2e/workflows/tasks-conflict-drafts.spec.ts、alignment-workbench.spec.ts",
+      "referenceProduct": "3c7e6e2ea7ac5c87c78fac087924073331384324",
+      "currentEvidence": "旧 Windows tasks-conflict-drafts 3/3；旧单测记录。",
+      "remaining": "与 A19/B11/B12 Tasks 同一产品一批；禁止由合成夹具替代真实重开",
+      "cluster": "wave1-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/07-tasks-visual-conflict-and-host-drafts.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/07-tasks-visual-conflict-and-host-drafts.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/07-tasks-visual-conflict-and-host-drafts.md"
+    },
+    {
+      "ticket": "A08",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "跨页5秒撤销、原版冲突、存储与派生重建回读",
+      "existingOrdinaryEntrypoints": "plugins/ledger/test/derived-index.test.ts；tests/e2e/workflows/ledger-ux10.spec.ts",
+      "referenceProduct": "57606868070778fb367bc4966820d7dfdff296f6",
+      "currentEvidence": "历史Windows ledger E2E7/7；8/8派生索引等历史记录。",
+      "remaining": "与A21 Ledger普通功能同SHA；补真实各宿主与派生异常矩阵",
+      "cluster": "wave1-ledger",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/08-ledger-cross-page-undo-and-q8a-derived-index.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/08-ledger-cross-page-undo-and-q8a-derived-index.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/08-ledger-cross-page-undo-and-q8a-derived-index.md"
+    },
+    {
+      "ticket": "A09",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "常规来源配置、状态/撤销和重新授权、三页签；防御门按原票记录但不另行构造特殊复现",
+      "existingOrdinaryEntrypoints": "tests/e2e/workflows/mcp-aggregation.spec.ts 和 gateway-availability.spec.ts 中普通用户入口；原 settings/pages/motion 单测",
+      "referenceProduct": "9edc7f0db19388e0c207ae8baf46c55a360d65d6",
+      "currentEvidence": "历史 Windows 普通 MCP 12个可执行通过+1原生凭据项skip；后续合成真实组合11/11历史资料。",
+      "remaining": "正式跨平台候选常规交互与本机隔离需实际结果，特殊安全重现不纳入本轮",
+      "cluster": "wave1-gateway",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/09-mcp-redacted-stderr-policy-and-reauth.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/09-mcp-redacted-stderr-policy-and-reauth.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/09-mcp-redacted-stderr-policy-and-reauth.md"
+    },
+    {
+      "ticket": "A10",
+      "status": "official scoped pass",
+      "requiredOrdinaryScope": "启动回滚及取消、watcher 有界与正常恢复、HTTP/WS 正常入口、流式包导入及退出清理",
+      "existingOrdinaryEntrypoints": "packages/vault、apps/engine 原定向正常功能；public-host-routing.spec.ts；linux-server-package.spec.ts；A12 watcher专用",
+      "referenceProduct": "93f1da5fa9f119e61cad325baa9b2ee67411c31a",
+      "currentEvidence": "旧Windows真实构建及 E2E 组合；Linux #468 2a2c6b08 watcher/健康71/71，未测改动性能。",
+      "remaining": "与A12共享watch功能，不重复；包装适用检查最后同SHA和真实三平台。",
+      "cluster": "wave1-vault",
+      "officialHistorical": [
+        {
+          "run": 51711174841,
+          "product": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+          "status": "watcher/health functional scope success",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711174841"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/10-engine-vault-and-transport-hardening.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/10-engine-vault-and-transport-hardening.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/10-engine-vault-and-transport-hardening.md"
+    },
+    {
+      "ticket": "A11",
+      "status": "historical checked",
+      "requiredOrdinaryScope": "注册/生命周期/内置清单、boot拆解、格式新基线",
+      "existingOrdinaryEntrypoints": "builtin-ui-lifecycle.test.tsx、builtin-ui-registry.test.ts、apps/engine/test/plugin-manifests.test.mjs；scripts/check-plugin-manifests.mjs；plugin-cold-start/center-layout 普通入口",
+      "referenceProduct": "48f5a830c75279547f6d5261c0cb5d25e14bb65d",
+      "currentEvidence": "旧Win内置UI13/13+1、清单75/75、质量门曾通过，历史vendor格式偏差另有修复。",
+      "remaining": "与A21插件中心同SHA；完整format/typecheck/build与来源清单放A23/A24一次",
+      "cluster": "wave1-gateway",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/11-builtin-plugin-registry-and-format-baseline.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/11-builtin-plugin-registry-and-format-baseline.md"
+    },
+    {
+      "ticket": "A12",
+      "status": "official partial red",
+      "requiredOrdinaryScope": "五档BM25和权限等价、源读/失效、存储故障、p95≤25ms与watch max<50ms",
+      "existingOrdinaryEntrypoints": "原10k dispatcher、search和watch原入口（正在专门车道）、read models",
+      "referenceProduct": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "currentEvidence": "#454旧组A/B各255/255功能，性能失败；#468功能71/71，未复测性能。",
+      "remaining": "独立活跃车道，不再启动10k或watch重复；最终必须等真实门全过",
+      "cluster": "P0-performance",
+      "officialHistorical": [
+        {
+          "run": 51707315497,
+          "product": [
+            "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+            "de2478550586b0e8396e98651f52a128c255b4ad"
+          ],
+          "status": "original 10k function 255/255 twice; performance red",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51707315497"
+        },
+        {
+          "run": 51711174841,
+          "product": "2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797",
+          "status": "function-only green",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711174841"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/12-restricted-search-bm25-and-read-models.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/12-restricted-search-bm25-and-read-models.md"
+    },
+    {
+      "ticket": "A13",
+      "status": "official scoped pass",
+      "requiredOrdinaryScope": "WS首连补齐、四槽/第5受保护结算、终端不断连、换身份归属；真实IME",
+      "existingOrdinaryEntrypoints": "tests/e2e/knowledge/session-flush.spec.ts 原专门收据、当前 workbench/engine unit；最终正常双宿",
+      "referenceProduct": "79163c6d1e267bd68b934fa502fc456e6189023b",
+      "currentEvidence": "Windows #456 full session-flush35/35，Notes138/138，不证明当前同SHA全平台。",
+      "remaining": "复用专门已验证，最终同SHA并入一次；不要重复旧原件",
+      "cluster": "wave1-shell",
+      "officialHistorical": [
+        {
+          "run": 51708797856,
+          "product": "79163c6d1e267bd68b934fa502fc456e6189023b",
+          "status": "scope success Windows",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708797856"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/13-ws-subscribe-first-and-safe-keepalive.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/13-ws-subscribe-first-and-safe-keepalive.md"
+    },
+    {
+      "ticket": "A14",
+      "status": "official partial red",
+      "requiredOrdinaryScope": "600k gzip JS、120k raw CSS，真实四入口+CSP/独立 server/asar，E1冷启动对照",
+      "existingOrdinaryEntrypoints": "原 renderer-entry receipt、官方三投影图、pnpm build+check:ok-css、asar、Linux独立包",
+      "referenceProduct": "25028f992134c1ee4b70204bdbebb215fde29556",
+      "currentEvidence": "Linux #470 必要CSS174478/175923/175908B未达；图和定向347/347不能替代真实入口或类型；最新入口改动49546ae8未在此核原件。",
+      "remaining": "专门 CSS/A01 车道；native最终一组按实际首屏取字节与职责图，不引入新 build",
+      "cluster": "P0-performance",
+      "officialHistorical": [
+        {
+          "run": 51711981860,
+          "product": "25028f992134c1ee4b70204bdbebb215fde29556",
+          "status": "failure real first path absent, necessary CSS over target and typecheck red",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51711981860"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/14-single-graph-dual-entry-and-lazy-chunks.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/14-single-graph-dual-entry-and-lazy-chunks.md"
+    },
+    {
+      "ticket": "A15",
+      "status": "official scoped pass",
+      "requiredOrdinaryScope": "八主题/字阶/真实代码及SSH/Mono原件、0死变量和样式冲突",
+      "existingOrdinaryEntrypoints": "theme/density/terminal-font原单测及A15现有 glyphs/controls/materials/布局",
+      "referenceProduct": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+      "currentEvidence": "#471旧0/24字形、SSH3/3；#475新84/84、24/24实际字体、SSH3/3、38/38材质、20/20palette，冷登录0Mono。",
+      "remaining": "专门旧新完整；最终整合与A14样式所有权调整后需同SHA影响范围归A24，不重跑旧构建",
+      "cluster": "wave1-shell",
+      "officialHistorical": [
+        {
+          "run": 51712690477,
+          "product": "f37df94efadb6704eeeb29db055f42db9f60b3e2",
+          "status": "old targeted font red; native old SSH green; new not run",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51712690477"
+        },
+        {
+          "run": 51714235919,
+          "product": "5a0b0553174256b9e4ad5cc14651055f167f0091",
+          "status": "new scoped all passed, not integrated SHA",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51714235919"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/15-design-system-v2-themes-and-typography.md",
+      "referenceIsAncestor": true,
+      "repositoryHistoricalReport": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/evidences/15-design-system-v2-themes-and-typography.md"
+    },
+    {
+      "ticket": "A16",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "shell及7混杂CSS拆解、27旧重叠逐项复核、真实1920右外缘滚动",
+      "existingOrdinaryEntrypoints": "shell/shell.css、7 `*-etc.css`、scripts/check-css-{classes,duplicates}.mjs、设置及健康真实入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "没有独立本票官方验收报告；A14 CSS图不替代A16。当前shell LF2185，7/etc仍存，重复baseline27。",
+      "remaining": "先按所有权拆CSS、普通窄宽滚动实证；与A17依赖组，禁止盲删动态样式",
+      "cluster": "A16-A17-shell",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/16-css-architecture-cleanup-and-outer-scroll.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A17",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "顶栏/底栏、悬浮Rail、日月/恢复、启动/登录、首页工作室事务",
+      "existingOrdinaryEntrypoints": "tests/e2e/window-chrome.spec.ts；普通workbench shell、standalone-web、dashboard原入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "无本票独立证据；AppShell仍977LF；旧Shell入口与Dashboard仅部分已在。",
+      "remaining": "A16样式前置；顶栏及恢复独立真实平台+真实prototype，兼管B15",
+      "cluster": "A16-A17-shell",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A18",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "四前缀CommandPalette，通知抽屉真实手势、减少动效12类、E3",
+      "existingOrdinaryEntrypoints": "packages/workbench/test/command-palette-search.test.tsx；现有motion-perf及原通知/command普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "CommandPalette基础搜索在；本票精确四前缀和通知手势同原型未验，612LF为结构观察非票门。",
+      "remaining": "先补入口与真实交互，之后单次 E3；与B08工具栏共享",
+      "cluster": "A18-overlays",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/18-command-palette-q2a-dynamic-island-and-motion.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A19",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "Notes精确失效/隐藏停取、Tasks列表虚拟、Automations统一控件/普通操作、11大文件拆解",
+      "existingOrdinaryEntrypoints": "Notes/Tasks/Automations 常规单测与原 viewer、tasks/automation-forms、explorer-keyboard等普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "NotesModule1621、TasksModule1670；任务 UI 搜未见既定虚拟化库标记，仅静态线索；旧 A06/A07测试不等于新交付。",
+      "remaining": "Notes树 B06–10及Tasks B11/12可跟随产品拆解；单一测试批，不并行重活",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/19-flagship-notes-tasks-automations-polish-and-split.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A20",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "HomeCLI/SSH分离、SFTP5000首屏≤50ms、书签/滚动菜单/续传、10大文件拆解",
+      "existingOrdinaryEntrypoints": "普通 SSH FileTable/FilesPanel 与 tests/e2e/ssh/client-files.spec.ts；HomeCLI普通工作区与现有SFTP E2",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "HomecliModule4320、sessions2075、SSH manager2342/SshModule1654/FilesPanel1336；FileTable:189 仍对完整sorted.map，不是可见窗口。",
+      "remaining": "独立Terminal/SFTP owner；性能走同输入专门E2；无需运行特殊安全复现",
+      "cluster": "A20-terminals",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/20-terminals-homecli-and-ssh-virtual-sftp-split.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A21",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "Mail/Ledger/Safe/PluginCenter 统一布局和状态、去轮询、4大文件拆解",
+      "existingOrdinaryEntrypoints": "原 Mail、Ledger、Safe、插件中心普通入口与单测",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "MailModule2316、message-cache1856、mail.css998、PersonalWorkspace1184；A04/A05/A08旧票功能不可代替精修。",
+      "remaining": "独立按插件拆解、不跨A19/20；普通同SHA组合；已有邮件原收据仅作回归对照",
+      "cluster": "A21-daily",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/21-daily-plugins-mail-ledger-safe-plugins-center.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A22",
+      "status": "implementation partial",
+      "requiredOrdinaryScope": "明确预览同步与只推真实提交、受控历史普通恢复、导入导出和真实进度、同步拆解",
+      "existingOrdinaryEntrypoints": "Versioning原普通 Git/sync/history入口；普通导入导出；已有普通B02/B05 QA",
+      "referenceProduct": "15c584dceece763109c13e298bba23f863638b4a",
+      "currentEvidence": "历史第一修切片已保留；特殊安全复现记录不作为本轮执行。sync.ts1384，VersioningModule1212仍超老目标。",
+      "remaining": "先补可见普通事务、B03/B04依赖和数据包UI；不迁移特殊复现进一般验收",
+      "cluster": "A22-git",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/22-versioning-explicit-git-sync-and-backup-polish.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A23",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "根/各项目TS覆盖,全仓只降ratchet,ASAR/extraResources和CI4分片、三台+server",
+      "existingOrdinaryEntrypoints": "pnpm typecheck、lint、format:check、knip、build、check:ok-css；scripts/check-plugin-manifests.mjs、check-asar-contents.mjs；适用精确安装包",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "Node清单修复 e75a318f 已本机26/26，已集成；根仅tsconfig.base.json，CI macos-15/没有shard，release macos-26但无asar检查，未见ratchet。",
+      "remaining": "大文件拆解后收紧；最终未授权提前发行；普通 CI 及真实三平台产品+Linux server",
+      "cluster": "A23-gates",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/23-repo-gates-ts-coverage-and-ci-sharding.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "A24",
+      "status": "not ready",
+      "requiredOrdinaryScope": "同一最终产品全仓+E1-3+原型真实三宿+发布资产+知识复盘和工作树清理",
+      "existingOrdinaryEntrypoints": "完整原票清单、一次性普通CI与非发行候选安装包",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "无最终验收；此前历史运行不同SHA、明确skip。",
+      "remaining": "等39与两原型及所有噪音清理/两推、真实发行门；禁止把历史绿拼终验",
+      "cluster": "A24-final",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-product-perfection-overhaul/tasks/24-docs-skills-sync-and-final-acceptance.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B01",
+      "status": "implementation partial",
+      "requiredOrdinaryScope": "真实图首屏/390px、1000/1001与父关系、键盘/滚动/换库",
+      "existingOrdinaryEntrypoints": "packages/ui/test/commit-graph-selection.test.tsx；versioning-ux11/U01原普通入口；B01新真实大图夹具",
+      "referenceProduct": "5d17f6819a530a4f3fa73fb5df0b83d858ed88fc",
+      "currentEvidence": "新 B01 原候选已合；现有后续测试分支不等同新实现；未在此取得官方完整B01。",
+      "remaining": "独立 B01 正在推进；待确切新候选原生入口和全部页；可与B02同产品普通图入口",
+      "cluster": "A22-git",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/01-graph-navigation.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B02",
+      "status": "implementation partial",
+      "requiredOrdinaryScope": "双父切列表和差异,根/重命名/快速切换,原Git与字节不变",
+      "existingOrdinaryEntrypoints": "commit-history-parent-comparison、commit-graph、commit-graph-selection；普通versioning-ux11真Desktop/Web与U01",
+      "referenceProduct": "51b087dc3a127f38fd7d024095584b3cecb791b0",
+      "currentEvidence": "新产品有实现，fe4fa6a7 94+7独立QA已准备，当前未记录终态，不以测试草案签过。",
+      "remaining": "与B01合流后按最终SHA真实入口，旧 fe4 QA不冒充f017",
+      "cluster": "A22-git",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/02-commit-diff.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B03",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "普通工作树部分暂存/撤销、确认同一索引/内容、不丢草稿、不暗丢业务数据",
+      "existingOrdinaryEntrypoints": "plugins/versioning/test/workbench-motion.test.tsx；普通版本历史原入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "已有既存 Git 工作树/确认控件；未见专门原票实施与正式证据。",
+      "remaining": "同 A22/B04事务责任，不再依赖只测mock；按普通正向用户路径做真实回读",
+      "cluster": "A22-git",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/03-working-tree.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B04",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "本地bare同步指定已提交、范围确认/取消、原refs/index与内容不变",
+      "existingOrdinaryEntrypoints": "plugins/versioning/test/sync.test.ts；versioning-ux11普通同步入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "已有A22历史及现成同步控件；B04整套独立未验。",
+      "remaining": "与A22/B03共享事务边界，合成普通本地远端，不触及用户远端",
+      "cluster": "A22-git",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/04-push-and-sync.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B05",
+      "status": "implementation partial",
+      "requiredOrdinaryScope": "当前文稿/保存历史，改名+来回焦点保稿，现有统一历史",
+      "existingOrdinaryEntrypoints": "plugins/notes/test/note-saved-timeline.test.tsx；plugins/versioning/test/workbench-motion.test.tsx；普通versioning-ux11:204",
+      "referenceProduct": "959b42d68862e02ec2b3e28aa34b5282a1331125",
+      "currentEvidence": "新实现与普通单测已提交，待fe4候选94+7原件；B05原位草稿通过真实新spec尚缺。",
+      "remaining": "A19/B05/A22衔接后补真实当前文稿+版本返回；不把旧两版快照冒为新原位",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/05-note-timeline.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B06",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "授权自建技能打开编辑和普通外改回读、受管内容正确状态",
+      "existingOrdinaryEntrypoints": "packages/vault/test/list.test.ts现有；新增真实agents-files普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "filesDeps.ts:141过滤受管和点目录；list已有基础标记，无该普通E2E文件。",
+      "remaining": "A19 Notes树单 owner，正常技能样例；防御条款另记，不构造特殊复现",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/06-agents-tree.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B07",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "逐行显示规则、预览/保存/清空、移动跟随、10k+200只编译一次",
+      "existingOrdinaryEntrypoints": "plugins/notes/test/service.test.ts；tests/e2e/knowledge/journey.spec.ts:292为旧hiddenPaths旅程",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "notes manifest settingsPages=[]；ResourceTree旧notes.hidden.set；新.notesshowignore真源未见。",
+      "remaining": "和B06共享树、B08视图，先确规范再同一真实窗口测试",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/07-display-ignore.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B08",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "按需标签浮层，原树操作、焦点/键盘/窄屏；计数一致",
+      "existingOrdinaryEntrypoints": "plugins/notes/test/explorer-deps.test.ts；tests/e2e/knowledge/explorer-keyboard.spec.ts 旧普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "NoteExplorer:175仍全部展开、:268常驻TagFilter，不是目标；旧入口有基础回归。",
+      "remaining": "等A18/A19共用浮层，合成小树普通场景一次采证",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/08-tree-tools.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B09",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "五项跨视口选区复制，锚点目录定位不启动文件，普通无权限/失败不假成功",
+      "existingOrdinaryEntrypoints": "packages/editor/test/file-tree-feedback.test.tsx；explorer-keyboard原普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "现有 vendor FileTree:734–748 只复制相对/绝对单路径、非整选区。",
+      "remaining": "同 Notes tree owner+host adapter 普通路径回读，Web只相对",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/09-batch-paths.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B10",
+      "status": "implementation missing",
+      "requiredOrdinaryScope": "图片一步进入/右侧完整信息/原图/焦点、一处无预览操作、其他查看器回归",
+      "existingOrdinaryEntrypoints": "plugins/notes/test/image-view.test.tsx；viewers.spec.ts:750、48、172旧普通图片/TXT/PDF入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "ImageAndUnknown旧编辑面详情+独立原图；UnknownView仍外部工具栏；已有一般viewer不证明新设计。",
+      "remaining": "独立媒体 owner，补 attachment-viewer 原生/独立Web；不构造特殊防御复现",
+      "cluster": "A19-media",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/10-attachment-viewer.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B11",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "任务正文和相关资源同一链接、歧义正常显示、已有笔记和普通创建/draft回读",
+      "existingOrdinaryEntrypoints": "plugins/tasks/test/task-references.test.tsx、TaskReferences.tsx 现有；task-journey普通入口",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "有基本 TaskReferences/shared references；未见原计划 task-links 文件及新精确入口/正式证据。",
+      "remaining": "A19 Tasks与Notes公共契约，补真实已存在笔记点击与草稿",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/11-task-links.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B12",
+      "status": "implementation partial",
+      "requiredOrdinaryScope": "贴边空态/长提醒/两窄宽、单滚动/回焦、业务操作回读",
+      "existingOrdinaryEntrypoints": "plugins/tasks/test/task-reminder-plans.test.tsx；tasks-layout.spec.ts:1531 原生一例两宽",
+      "referenceProduct": "691f2767a076fed6d8e4add86ac93ca90ef68753",
+      "currentEvidence": "产品修复已合；fe4独立QA计划20 unit+原生1，尚未取终态。",
+      "remaining": "跟任务当前整合；不要把旧两窄宽算两个宿主，补真实Web仅如规格需",
+      "cluster": "A19-notes-tasks",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/12-reminder-layout.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B13",
+      "status": "official partial red",
+      "requiredOrdinaryScope": "B2时弧四状态、旋转/吸附、数字时间/手势、原生DST、6图",
+      "existingOrdinaryEntrypoints": "packages/ui/test/date-fields.test.tsx 与原tasks-motion-combo 真实驱动，已有专门QA",
+      "referenceProduct": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+      "currentEvidence": "#473 unit24/24+4/4，Web真实手势断言495红，原生第13步超时，只1/6原图；非全过。",
+      "remaining": "由现专门 agent推进真实输入和DST、原型；不启动重复旧证据",
+      "cluster": "B13-special",
+      "officialHistorical": [
+        {
+          "run": 51713427666,
+          "product": "fbb9e8e2c6f2cb20a6793ff31a13a98f1038eeee",
+          "status": "unit pass; two original actual journeys fail/incomplete",
+          "url": "https://github.com/NAMEWTA/huhu/actions/runs/51713427666"
+        }
+      ],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/13-time-arc.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B14",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "四分区宽两卡+第三跨列、窄单列、各旧状态与重开",
+      "existingOrdinaryEntrypoints": "StoragePage、storage.css；ux-system-settings.spec.ts:171及旧storage正常入口；新增storage-layout真实 spec",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "旧四tab已存在；storage.css:190–193明确宽三列，缺新宽窄布局、精确新spec文件。",
+      "remaining": "A16/A22依赖；独立 storage owner，普通真实按钮回读并可与A17设置组合",
+      "cluster": "A16-A17-storage",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/14-storage-layout.md",
+      "referenceIsAncestor": true
+    },
+    {
+      "ticket": "B15",
+      "status": "implementation incomplete",
+      "requiredOrdinaryScope": "标题/尺寸/复制/移除分组、窄屏及取消整板、保存回读",
+      "existingOrdinaryEntrypoints": "packages/workbench/test/dashboard-draft.test.tsx；dashboard-appearance-package 原两个候选用例仅包模式；新增精确普通原生/候选",
+      "referenceProduct": "f017accd2d12dbe210552377aa1c625097774428",
+      "currentEvidence": "Dashboard.tsx:485–552已有效事务但动作同一row、无目标分层与窄屏证据；package原 spec须显式独立模式。",
+      "remaining": "与A17首页绑定，一次候选真实产品普通case + 最终包，保留取消后恢复业务对象",
+      "cluster": "A16-A17-shell",
+      "officialHistorical": [],
+      "ticketPath": ".agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md",
+      "ticketUrl": "https://github.com/NAMEWTA/huhu/blob/f017accd2d12dbe210552377aa1c625097774428/.agents/skills-hub/dev/changes/2026-12-22-git-graph-and-vault-files/tasks/15-card-settings.md",
+      "referenceIsAncestor": true
+    }
+  ]
+}

@@ -12,6 +12,13 @@ import type { CapabilityDefinition, CapabilityRegistry } from "./capabilities/de
 
 export { Context };
 
+/** Internal coalescing boundary for a single already-committed native creation batch.
+ * Not a wire payload, permission, or public publish option. */
+export interface PreparedFilePublication {
+  afterPublication(callback: () => unknown): void;
+}
+const preparedFilePublications = new WeakMap<HuhuEvent, PreparedFilePublication>();
+
 /** 事件总线：Engine 在提交成功后发布；订阅者（WS 推送、插件）自行过滤。 */
 export class EventBus {
   private readonly listeners = new Set<(e: HuhuEvent) => void>();
@@ -28,9 +35,60 @@ export class EventBus {
   }
 
   publish<T extends EventType>(type: T, payload: EventPayload<T>): HuhuEvent<T> {
+    return this.deliver(type, payload);
+  }
+
+  /** Only the prepared watcher creation path owns this call. Every event is
+   * still constructed, sequenced and delivered through the ordinary bus at
+   * publication time, including the actual current subscriber filters. */
+  async publishPreparedFiles(paths: readonly string[], beforeFile: (path: string) => void): Promise<void> {
+    const callbacks = new Set<() => unknown>();
+    let completed = false;
+    const failed = () => console.error("[huhu] prepared file publication completion failed");
+    const notify = (callback: () => unknown) => {
+      try {
+        const result = callback();
+        if (result && typeof result === "object") void Promise.resolve(result).catch(failed);
+      } catch {
+        failed();
+      }
+    };
+    const batch: PreparedFilePublication = Object.freeze({
+      afterPublication(callback: () => unknown) {
+        if (completed) queueMicrotask(() => notify(callback));
+        else callbacks.add(callback);
+      },
+    });
+    let started = performance.now();
+    let rows = 0;
+    try {
+      for (let i = 0; i < paths.length; i++) {
+        const path = paths[i]!;
+        beforeFile(path);
+        this.deliver("vault.fileChanged", { path, change: "created" }, batch);
+        rows++;
+        if (i + 1 < paths.length && (rows >= 32 || performance.now() - started >= 8)) {
+          await new Promise<void>((resolve) => setImmediate(resolve));
+          started = performance.now();
+          rows = 0;
+        }
+      }
+    } finally {
+      completed = true;
+      for (const callback of callbacks) notify(callback);
+      callbacks.clear();
+    }
+  }
+
+  private deliver<T extends EventType>(
+    type: T,
+    payload: EventPayload<T>,
+    batch?: PreparedFilePublication,
+  ): HuhuEvent<T> {
     const id = `evt-${++this.counter}`;
     const diagnosticType = typeof type === "string" && Object.hasOwn(EVENT_PAYLOADS, type) ? type : "unknown";
     const event: HuhuEvent<T> = { id, vaultId: this.vaultId(), type, at: this.now().toISOString(), payload };
+    if (batch) preparedFilePublications.set(event as HuhuEvent, batch);
     // 只记录事件类型和序号，不泄露载荷或订阅者异常中的凭据。
     const failed = () => console.error(`[huhu] event subscriber failed (${diagnosticType}, ${id})`);
     for (const l of this.listeners) {
@@ -67,7 +125,9 @@ export interface HuhuApi {
     setup: (service: T, binding: ScopedServiceBinding) => void | ServiceCleanup | Promise<void | ServiceCleanup>,
   ): ServiceCleanup;
   defineCapability<I, O>(def: CapabilityDefinition<I, O>): void;
-  events: Pick<EventBus, "publish" | "subscribe">;
+  events: Pick<EventBus, "publish"> & {
+    subscribe(fn: (event: HuhuEvent, prepared?: PreparedFilePublication) => void): () => void;
+  };
   call(capability: string, input: unknown, opts?: { idempotencyKey?: string; signal?: AbortSignal }): Promise<unknown>;
 }
 
@@ -199,7 +259,7 @@ export function createHuhuContext(deps: RootDeps): {
           throw errors.permissionDenied("发布计划变更");
         return deps.events.publish(type, payload);
       },
-      subscribe: (fn: (e: HuhuEvent) => void) => {
+      subscribe: (fn: (e: HuhuEvent, prepared?: PreparedFilePublication) => void) => {
         let off: (() => void) | undefined;
         ctx.effect(() => {
           off = deps.events.subscribe((event) => {
@@ -211,7 +271,11 @@ export function createHuhuContext(deps: RootDeps): {
               )
                 return;
             }
-            return fn(event);
+            // Only the built-in Notes consumer owns this coalescing hint.
+            // External/plugin subscribers keep their exact ordinary event callback.
+            const prepared =
+              pluginId === "notes" && authority?.origin === "builtin" ? preparedFilePublications.get(event) : undefined;
+            return prepared ? fn(event, prepared) : fn(event);
           });
           return () => off?.();
         });

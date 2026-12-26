@@ -155,16 +155,24 @@ test.runIf(process.env["HUHU_F11_BENCH"] === "1")(
       const check = vi.spyOn(TaskDispatch.prototype, "check").mockImplementation(function (this: TaskDispatch) {
         return (startup = realCheck.call(this));
       });
+      // Recovery schedules the public check on the original event loop. boot
+      // can resolve before it runs; awaiting an unset promise is not readiness.
+      const observeRecovery = async () => {
+        await vi.waitFor(() => assert(startup), { timeout: 5_000, interval: 10 });
+        const observed = startup;
+        assert(observed);
+        await observed;
+      };
       try {
         engine = await boot({ vaultPath: root, create: true });
-        await startup;
+        await observeRecovery();
         await engine.shutdown();
         const seedStore = await seed(engine, closed);
         // Indexing implementations may attach a watcher while populating the fixture.
         Reflect.get(seedStore, "close")?.call(seedStore);
         startup = undefined;
         engine = await boot({ vaultPath: root });
-        await startup;
+        await observeRecovery();
         const runtime = check.mock.contexts.at(-1);
         assert(runtime);
         const warmStart = performance.now();

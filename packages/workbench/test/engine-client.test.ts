@@ -54,6 +54,37 @@ describe("工作台 ID", () => {
 });
 
 describe("EngineClient", () => {
+  test("布局意图只采用当前授权、当前代次的显式发现标记", async () => {
+    const update = [{ name: "home.dashboard.update" }];
+    const reply = (flag: string, allowed = true) =>
+      Response.json(allowed ? update : [], { headers: { "x-huhu-dashboard-intent": flag } });
+    let finish!: (response: Response) => void;
+    const request = vi.fn(async () => reply("1"));
+    const client = new EngineClient(endpoint, request);
+    const signal = new AbortController().signal;
+    const read = () => client.capabilities(signal);
+    await read();
+    expect(client.dashboardIntentSupported()).toBe(true);
+    request.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const pending = read();
+    request.mockResolvedValueOnce(reply("0"));
+    await read();
+    finish(reply("1"));
+    await pending;
+    expect(client.dashboardIntentSupported()).toBe(false);
+    for (const response of [reply("1", false), reply("?"), Response.json(update)]) {
+      request.mockResolvedValueOnce(response);
+      await read();
+      expect(client.dashboardIntentSupported()).toBeUndefined();
+    }
+    await read();
+    client.resetDiscovery();
+    expect(client.dashboardIntentSupported()).toBeUndefined();
+  });
   test.each([
     [endpoint, "Bearer t"],
     [browserEndpoint, null],
@@ -264,6 +295,26 @@ class FakeWS {
 }
 
 describe("EventStream", () => {
+  test.each([
+    ["a", 8, "history-gap", true],
+    ["a", 3, "history-gap", false],
+    ["a", 8, undefined, false],
+    ["b", 8, "history-gap", false],
+    ["a", 4.5, "history-gap", false],
+  ] as const)("历史缺口必须同代向前 %s %s %s", (epoch, seq, reason, valid) => {
+    FakeWS.instances = [];
+    const onResync = vi.fn();
+    const stream = new EventStream(endpoint, { WebSocketImpl: FakeWS as never, onEvent: () => {}, onResync });
+    stream.start();
+    try {
+      const ws = FakeWS.instances[0]!;
+      ws.onmessage?.({ data: JSON.stringify({ type: "hello", epoch: "a", seq: 3 }) });
+      ws.onmessage?.({ data: JSON.stringify({ type: "resync", epoch, seq, reason }) });
+      expect(onResync.mock.calls).toEqual([valid ? [{ epoch, seq }] : []]);
+    } finally {
+      stream.close();
+    }
+  });
   test("重连通知中同步关闭事件流，不再安排重连定时器", () => {
     vi.useFakeTimers();
     FakeWS.instances = [];
@@ -906,6 +957,86 @@ describe("查询失效", () => {
       }
     }
   });
+  test("Mail 事件只更新受影响同库读取，停放查询标记失效而复活后才读取", async () => {
+    const qc = new QueryClient();
+    const global = queryKey("vault-a", "mail.accounts.list", { includeMailboxSummary: true });
+    const active = queryKey("vault-a", "mail.conversations.list", { accountId: "a" });
+    const parked = queryKey("vault-a", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const otherAccount = queryKey("vault-a", "mail.conversations.list", { accountId: "b" });
+    const otherVault = queryKey("vault-b", "mail.conversations.list", { accountId: "a" });
+    const delivery = queryKey("vault-a", "mail.outbox.list");
+    for (const key of [global, active, parked, otherAccount, otherVault, delivery]) qc.setQueryData(key, "old");
+    const readActive = vi.fn(async () => "new");
+    const readParked = vi.fn(async () => "new");
+    const activeWatch = new QueryObserver(qc, { queryKey: active, staleTime: Infinity, queryFn: readActive });
+    const parkedOptions = { queryKey: parked, staleTime: Infinity, enabled: false, queryFn: readParked };
+    const parkedWatch = new QueryObserver(qc, parkedOptions);
+    const stopActive = activeWatch.subscribe(() => {});
+    const stopParked = parkedWatch.subscribe(() => {});
+    try {
+      await invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-message", id: "a", op: "updated" },
+      });
+      expect(readActive).toHaveBeenCalledTimes(1);
+      expect(qc.getQueryData(active)).toBe("new");
+      expect(readParked).not.toHaveBeenCalled();
+      expect(qc.getQueryState(parked)?.isInvalidated).toBe(true);
+      expect(qc.getQueryState(global)?.isInvalidated).toBe(true);
+      for (const key of [otherAccount, otherVault, delivery]) expect(qc.getQueryState(key)?.isInvalidated).toBe(false);
+      parkedWatch.setOptions({ ...parkedOptions, enabled: true });
+      await vi.waitFor(() => expect(qc.getQueryData(parked)).toBe("new"));
+      expect(readParked).toHaveBeenCalledTimes(1);
+      const schedule = queryKey("vault-a", "mail.sync.settings");
+      const otherSchedule = queryKey("vault-b", "mail.sync.settings");
+      qc.setQueryData(schedule, {});
+      qc.setQueryData(otherSchedule, {});
+      await invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-sync", id: "schedule", op: "updated" },
+      });
+      expect(qc.getQueryState(schedule)?.isInvalidated).toBe(true);
+      expect(qc.getQueryState(otherSchedule)?.isInvalidated).toBe(false);
+      expect(readActive).toHaveBeenCalledTimes(1);
+      expect(readParked).toHaveBeenCalledTimes(1);
+    } finally {
+      stopActive();
+      stopParked();
+      qc.clear();
+    }
+  });
+
+  test("Mail缓存清理立即丢弃停放的已缓存读取，未激活时不重新请求", async () => {
+    const qc = new QueryClient();
+    const mailbox = queryKey("vault-a", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const other = queryKey("vault-b", "mail.conversations.messages", { accountId: "a", conversationId: "c" });
+    const draft = queryKey("vault-a", "mail.drafts.list");
+    qc.setQueryData(mailbox, { synthetic: "old mail" });
+    qc.setQueryData(other, { synthetic: "other Vault" });
+    qc.setQueryData(draft, { synthetic: "draft" });
+    const read = vi.fn(async () => ({ synthetic: "fresh mail" }));
+    const options = { queryKey: mailbox, enabled: false, staleTime: Infinity, queryFn: read };
+    const observer = new QueryObserver(qc, options);
+    const stop = observer.subscribe(() => {});
+    try {
+      const event = invalidateForEvent(qc, "vault-a", {
+        type: "entity.changed",
+        payload: { kind: "mail-cache", id: "all", op: "updated" },
+      });
+      expect(qc.getQueryData(mailbox)).toBeUndefined();
+      await event;
+      expect(read).not.toHaveBeenCalled();
+      expect(qc.getQueryData(other)).toEqual({ synthetic: "other Vault" });
+      expect(qc.getQueryData(draft)).toEqual({ synthetic: "draft" });
+      observer.setOptions({ ...options, enabled: true });
+      await vi.waitFor(() => expect(qc.getQueryData(mailbox)).toEqual({ synthetic: "fresh mail" }));
+      expect(read).toHaveBeenCalledTimes(1);
+    } finally {
+      stop();
+      qc.clear();
+    }
+  });
+
   test("entity.changed(mail-ai-settings) 让同 Vault 的邮件 AI 设置读取失效，邮件列表不动", async () => {
     const qc = new QueryClient();
     qc.setQueryData(queryKey("vault-a", "mail.ai.getSettings"), {});
@@ -939,6 +1070,28 @@ describe("查询失效", () => {
     });
     expect(qc.getQueryState(queryKey("vault-a", "home.summary"))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(queryKey("vault-a", "health.run"))?.isInvalidated).toBe(true);
+  });
+  test("通知与笔记事件不会连带刷新无关的首页数据", async () => {
+    const qc = new QueryClient();
+    const keys = ["home.summary", "home.notes.recent", "home.habits.get", "home.focus.get", "home.dashboard.get"].map(
+      (name) => queryKey("v", name),
+    );
+    for (const key of keys) qc.setQueryData(key, {});
+    const stale = () => keys.map((key) => qc.getQueryState(key)?.isInvalidated);
+    await invalidateForEvent(qc, "v", {
+      type: "notification.created",
+      payload: { id: "n", title: "notice", module: "notes" },
+    });
+    expect(stale()).toEqual([false, false, false, false, false]);
+    await invalidateForEvent(qc, "v", {
+      type: "entity.changed",
+      payload: { kind: "home-habits", id: "home", op: "updated" },
+    });
+    expect(stale()).toEqual([false, false, true, false, false]);
+    qc.setQueryData(keys[2]!, {});
+    await invalidateForEvent(qc, "v", { type: "entity.changed", payload: { kind: "note", id: "new", op: "created" } });
+    expect(stale()).toEqual([true, true, false, false, false]);
+    qc.clear();
   });
 });
 

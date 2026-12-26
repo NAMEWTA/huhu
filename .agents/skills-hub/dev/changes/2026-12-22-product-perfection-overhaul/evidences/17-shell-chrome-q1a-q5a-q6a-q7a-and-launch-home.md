@@ -1,0 +1,21 @@
+# A17 · 17 壳层 Q1-A/Q5-A/Q6-A/Q7-A、启动页 Q4-A、独立 Web 登录、无桥接恢复页与首页工作室 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/17-shell-chrome-q1a-q5a-q6a-q7a-and-launch-home.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation incomplete（非当前已通过）。原要求：顶栏/底栏、悬浮Rail、日月/恢复、启动/登录、首页工作室事务。
+- 当前具体收口：Recovery 原文候选在历史 f542；#483没有 A17 专有真实旅程。首页草稿 B15 测试不是 A17 顶栏/一级导航/启动页/恢复原型验收；需工作台与原型同状态核对。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a17-recovery-original-document-20261225 → [6b1ec1bc4197d9642d5f24d11f6f0b59ccbcc95a](https://github.com/NAMEWTA/huhu/commit/6b1ec1bc4197d9642d5f24d11f6f0b59ccbcc95a)；tree d39e9f23995a32f32be563ce91d973f35fd32eaa；Git原始父链顺序 9d676e41b7f73f62bd83873be1f7444b81d87783；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [9d676e41b7f7](https://github.com/NAMEWTA/huhu/commit/9d676e41b7f73f62bd83873be1f7444b81d87783) 的普通测试登记：apps/desktop/test/window-recovery.test.ts, tests/e2e/window-chrome.spec.ts, tests/e2e/workflows/recovery-startup.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：tests/e2e/window-chrome.spec.ts；普通workbench shell、standalone-web、dashboard原入口。
+- 原后续缺口（历史记录，不替代已知新事实）：A16样式前置；顶栏及恢复独立真实平台+真实prototype，兼管B15。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

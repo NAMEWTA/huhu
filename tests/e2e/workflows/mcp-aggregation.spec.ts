@@ -16,7 +16,7 @@ import {
 } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { localUpstream } from "../../../plugins/mcp/test/fixtures/mcp-upstream.js";
 import { loopbackOAuth } from "../../../plugins/mcp/test/fixtures/mcp-oauth.js";
-import { openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, root, rmTree, USER_DATA_ARG, withPluginChoices } from "../helpers/launch.js";
 import { openModuleFromDrawer } from "../helpers/workbench-navigation.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 import { fixtureProcessRunning } from "../../../plugins/homecli/test/fixtures/core-cli.js";
@@ -414,25 +414,128 @@ test("U08 网关工具写入与独立 SSH 授权保留知识资源组", async ()
     const hostCheckbox = hosts.getByRole("checkbox", { name: /^U08 主机夹具/ });
     await hostCheckbox.check();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();
-    await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
-    expect(await policy()).toMatchObject({
-      toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } },
-    });
+    try {
+      await expect(hosts.getByRole("status")).toContainText("已保存 SSH 主机授权");
+      expect(await policy()).toMatchObject({
+        toolAccess: { revision: seedPreview.revision + 2, resources: { ...resources, "ssh.hosts": [host.hostId] } },
+      });
+    } catch {
+      // Only diagnostic categories from this ordinary synthetic journey. Read
+      // the actual owner once without retrying or exposing policy contents.
+      const ui = await hosts
+        .evaluate(
+          (form) => {
+            const alert = Array.from(form.querySelectorAll('[role="alert"]'), (node) => node.textContent ?? "").join(
+              " ",
+            );
+            const status = Array.from(form.querySelectorAll('[role="status"]'), (node) => node.textContent ?? "").join(
+              " ",
+            );
+            if (alert.includes("授权策略已变化")) return "conflict";
+            if (alert.includes("尚未核实") || alert.includes("结果未知")) return "unconfirmed";
+            if (alert) return "other-alert";
+            if (status.includes("已保存 SSH 主机授权")) return "saved";
+            if (form.querySelector("fieldset")?.disabled) return "disabled";
+            return "no-status";
+          },
+          undefined,
+          { timeout: 500 },
+        )
+        .catch(() => "unavailable");
+      let revision = "unknown";
+      let knowledge = "unknown";
+      let ssh = "unknown";
+      try {
+        const readback = await call<{
+          toolAccess: { revision: number; resources?: Record<string, string[]> };
+        }>(page, "gateway.get", {}, undefined, 1500);
+        const actual = readback.toolAccess;
+        if (Number.isSafeInteger(actual.revision)) {
+          revision =
+            actual.revision === seedPreview.revision + 2
+              ? "expected"
+              : actual.revision === seedPreview.revision + 1
+                ? "seeded"
+                : actual.revision <= seedPreview.revision
+                  ? "earlier"
+                  : "later";
+          knowledge = actual.resources?.["knowledge.scopes"]?.includes(scope.scopeId) ? "yes" : "no";
+          ssh = actual.resources?.["ssh.hosts"]?.includes(host.hostId) ? "yes" : "no";
+        }
+      } catch {
+        // A lost readback is unknown; do not infer the original write.
+      }
+      throw Error("A22_MCP_SAVE_DIAGNOSTIC " + [ui, revision, knowledge, ssh].join(" "));
+    }
     await page.getByRole("tab", { name: "工具目录", exact: true }).click();
     await expect(tools).toBeVisible();
     await expect(tools.getByText("U08 主机夹具")).toHaveCount(0);
     await page.getByRole("textbox", { name: "筛选能力" }).fill("notes.list");
     const toggle = tools.getByRole("switch", { name: "暴露 notes.list", exact: true });
     await toggle.click();
-    await expect(toggle).toBeChecked();
-    await expect(toggle).toBeEnabled();
-    expect(await policy()).toMatchObject({
-      toolAccess: {
-        revision: seedPreview.revision + 3,
-        choices: { "notes.list": true },
-        resources: { ...resources, "ssh.hosts": [host.hostId] },
-      },
-    });
+    try {
+      await expect(toggle).toBeChecked();
+      await expect(toggle).toBeEnabled();
+      expect(await policy()).toMatchObject({
+        toolAccess: {
+          revision: seedPreview.revision + 3,
+          choices: { "notes.list": true },
+          resources: { ...resources, "ssh.hosts": [host.hostId] },
+        },
+      });
+    } catch (failure) {
+      // A checked switch may be only the optimistic write. Inspect its real
+      // pending state and read the existing owner once; never repeat the write.
+      const presentation = await toggle
+        .evaluate(
+          (element: HTMLButtonElement) => ({
+            ui:
+              element.closest(".hu-tool-switch")?.getAttribute("aria-busy") === "true"
+                ? "pending"
+                : element.disabled
+                  ? "disabled"
+                  : "enabled",
+            checked: element.getAttribute("aria-checked") === "true" ? "yes" : "no",
+          }),
+          undefined,
+          { timeout: 500 },
+        )
+        .catch(() => ({ ui: "unavailable", checked: "unknown" }));
+      let revision = "unknown";
+      let choice = "unknown";
+      let knowledge = "unknown";
+      let ssh = "unknown";
+      try {
+        const { toolAccess: actual } = await call<{
+          toolAccess: { revision: number; choices?: Record<string, boolean>; resources?: Record<string, string[]> };
+        }>(page, "gateway.get", {}, undefined, 1500);
+        if (Number.isSafeInteger(actual.revision)) {
+          revision =
+            actual.revision === seedPreview.revision + 3
+              ? "expected"
+              : actual.revision === seedPreview.revision + 2
+                ? "host-saved"
+                : actual.revision < seedPreview.revision + 2
+                  ? "earlier"
+                  : "later";
+          choice =
+            actual.choices?.["notes.list"] === true
+              ? "yes"
+              : actual.choices?.["notes.list"] === false
+                ? "no"
+                : "absent";
+          knowledge = actual.resources?.["knowledge.scopes"]?.includes(scope.scopeId) ? "yes" : "no";
+          ssh = actual.resources?.["ssh.hosts"]?.includes(host.hostId) ? "yes" : "no";
+        }
+      } catch {
+        // An absent read acknowledgement cannot establish the operation.
+      }
+      throw new Error(
+        "A22_MCP_TOOL_TOGGLE_DIAGNOSTIC " +
+          [presentation.ui, presentation.checked, revision, choice, knowledge, ssh].join(" "),
+        { cause: failure },
+      );
+    }
     await page.getByRole("tab", { name: "服务与策略", exact: true }).click();
     await hostCheckbox.uncheck();
     await hosts.getByRole("button", { name: "保存主机授权" }).click();

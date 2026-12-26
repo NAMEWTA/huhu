@@ -20,7 +20,9 @@ huhu plugins list --json
 
 `huhu tasks create --title <标题>` 创建未完成的人工待办。可重复指定 `--prerequisite <id>`。创建可派发任务须使用获授权的 `tasks.agent.create` 并提供可用执行目标。创建来源由网关记录。
 
-关系通过 `tasks.dependencies.graph` 取图版本，再调用 `tasks.dependencies.add` 或 `tasks.dependencies.remove`，参数为 `beforeId`、`afterId`、`expectedGraphVersion`。用 `huhu tasks status <id> completed` 完成，用 `huhu tasks status <id> open` 重开。等待中的任务需用户明确同意后才加 `--confirm-early-completion`。
+关系通过 `tasks.dependencies.graph` 取图版本，再调用 `tasks.dependencies.add` 或 `tasks.dependencies.remove`，参数为 `beforeId`、`afterId`、`expectedGraphVersion`。用 `huhu tasks status <id> completed` 完成，用 `huhu tasks status <id> open` 重开。
+
+提前完成时，先用 `tasks.read` 读取任务，向用户展示全部等待原因。用户明确同意后，用 `--confirm-early-completion <json>` 传入当时的 `waitingReasons` 非空 JSON 字符串数组，保留每项原文和 ID。直接调用 `tasks.setStatus` 时传相同数组到 `confirmEarlyCompletion`。固定当时的 `--expected-version` 和本次的 `--intent-key`。若收到 `early_completion_required`，重新读取并展示变化，获得新的确认后再提交。等待已解除时按普通完成处理。结果未知时用 `huhu operation --capability tasks.setStatus --intent-key <原键> --json` 查原回执，核实前不要再次写入。
 
 有权限时用 `huhu call tasks.folders.list --input-json '{}' --json` 获取分类 ID。
 创建或查询时用 `--folder <folderId|root>` 选择已有分类或根目录。查询可用 `--include-descendants` 纳入所选分类的子孙，或用 `--query` 搜索分类路径。通过 MCP 查询时用 `folderId: null` 表示根目录。

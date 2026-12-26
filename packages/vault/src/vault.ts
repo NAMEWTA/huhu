@@ -22,6 +22,7 @@ import os from "node:os";
 import path from "node:path";
 import { HuhuError, newVaultId, errors } from "@huhu/contracts";
 import { z } from "zod";
+import { ReadOnlyRoot } from "./identity.js";
 import { ReceiptLog } from "./receipts.js";
 import { publishDirectory, stagedDirectory } from "./package/publish-directory.js";
 import { VaultFiles } from "./write.js";
@@ -418,7 +419,8 @@ export class Vault {
   static async open(root: string, opts: OpenOptions = {}): Promise<Vault> {
     if (!existsSync(root) || !statSync(root).isDirectory()) throw errors.notFound(`目录不存在：${root}`);
     const real = path.resolve(root);
-    const metaPath = path.join(real, HUHU_DIR, "vault.json");
+    const readOnlyRoot = opts.readOnly ? new ReadOnlyRoot(real) : undefined;
+    const metaPath = path.join(readOnlyRoot?.physical ?? real, HUHU_DIR, "vault.json");
     let info: VaultJson;
     let stateDir: string | undefined;
     if (existsSync(metaPath)) {
@@ -473,7 +475,10 @@ export class Vault {
         throw notWritable(e, real) ?? e;
       }
     }
-    if (!writer) return new Vault(real, info, true, new VaultFiles(real, new ReceiptLog(), true), null, stateDir);
+    if (!writer) {
+      readOnlyRoot?.assertCurrent();
+      return new Vault(real, info, true, new VaultFiles(real, new ReceiptLog(), true, readOnlyRoot), null, stateDir);
+    }
     const { files } = writer;
     const release = writer.close;
     return new Vault(real, info, false, files, () => files.shutdown(release), stateDir);

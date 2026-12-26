@@ -214,9 +214,26 @@ export class KnowledgeWriter {
     return op?.kind === COMMIT_KIND && op.state === "committed" && op.steps.at(-1)?.afterVersion === raw.version;
   }
 
+  private emptySnapshot(): KnowledgeSnapshot {
+    return new KnowledgeSnapshot(this.files, null, { commitSeq: 0, files: [], collections: [] });
+  }
+
   snapshot(): KnowledgeSnapshot {
+    return this.readPublishedSnapshot() ?? this.emptySnapshot();
+  }
+
+  /** Still inspect the current publication and all its real proof. Only absence
+   *  of the publication permits constructing the empty view on demand. */
+  authoritySnapshot() {
+    const view = this.readPublishedSnapshot();
+    return view
+      ? { kind: "published" as const, view }
+      : { kind: "unpublished" as const, emptyView: () => this.emptySnapshot() };
+  }
+
+  private readPublishedSnapshot(): KnowledgeSnapshot | undefined {
     const raw = this.readPublication();
-    if (!raw) return new KnowledgeSnapshot(this.files, null, { commitSeq: 0, files: [], collections: [] });
+    if (!raw) return undefined;
     if (!this.hasCommitted(raw)) throw publicationPending();
     const { publication } = raw;
     const manifest = this.files.read(publication.manifest.path);

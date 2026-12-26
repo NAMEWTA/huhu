@@ -1,3 +1,4 @@
+import "./menus.css";
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 const controls = "button, input, select, [role='button']";

@@ -1,0 +1,33 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-vault-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-inline-size: 0;
+    min-block-size: 28px;
+    border-radius: 6px;
+    padding: 4px 8px;
+    max-width: 34vw;
+    white-space: nowrap;
+    font-size: var(--fs-label);
+    color: var(--muted);
+  }
+  [data-vault-switch-trigger] {
+    min-block-size: max(28px, var(--control-min));
+    font-size: var(--fs-list);
+    font-weight: 600;
+    min-inline-size: 0;
+    max-width: 34vw;
+    white-space: nowrap;
+  }
+  :is([data-vault-switch-trigger], .shell-vault-title) svg {
+    flex: none;
+  }
+  :is([data-vault-switch-trigger], .shell-vault-title) span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

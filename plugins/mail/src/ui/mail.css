@@ -307,7 +307,7 @@
   }
 
   .hu-mail-account-empty-card h3 {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
     line-height: 1.54;
   }
 

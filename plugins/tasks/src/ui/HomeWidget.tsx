@@ -1,3 +1,4 @@
+import "./home-widget.css";
 import { ContentButton } from "@huhu/ui/controls";
 import { t } from "./i18n.js";
 import type { Settings, TaskDto } from "@huhu/contracts";

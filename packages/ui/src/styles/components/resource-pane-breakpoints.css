@@ -1,0 +1,33 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  @media (max-width: 1080px) {
+    .hu-resource-pane {
+      width: 210px;
+      flex-basis: 210px;
+    }
+  }
+  @media (max-width: 900px) {
+    .hu-resource-pane {
+      width: 180px;
+      flex-basis: 180px;
+    }
+  }
+  @media (max-width: 700px) {
+    .hu-resource-pane {
+      width: 170px;
+      flex-basis: 170px;
+    }
+  }
+  @media (max-width: 520px) {
+    .hu-resource-pane {
+      width: 146px;
+      flex-basis: 146px;
+    }
+  }
+  .hu-resource-head .row > strong {
+    white-space: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

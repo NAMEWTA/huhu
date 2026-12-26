@@ -1,0 +1,24 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .workbench {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    position: relative;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hu-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .hu-flex-fill {
+    flex: 1;
+    min-width: 0;
+  }
+}

@@ -21,7 +21,7 @@ test("提交图谱仅跟随发起拖动的触点，失去捕获后仍可用键�
     branch: null,
     refs: [],
     commits: [],
-    more: false,
+    next: null,
   });
   try {
     await act(async () =>

@@ -1,0 +1,456 @@
+{
+  "result": {
+    "passed": 33,
+    "failed": 2,
+    "skipped": 0,
+    "todo": 0,
+    "total": 35
+  },
+  "cases": [
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 170,
+      "name": "C06 手动保存回执在途时继续输入，下一次点击才写入新内容",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5324
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 171,
+      "name": "C06 两次手动保存重叠时，各自只写入触发时的正文",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5443
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 246,
+      "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 11455,
+          "failureLines": [
+            287
+          ]
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 314,
+      "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+      "status": "unexpected",
+      "outcomes": [
+        {
+          "status": "failed",
+          "duration": 11937,
+          "failureLines": [
+            371
+          ]
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 401,
+      "name": "C06 对账无法读取且缓冲等于原文时，笔记仍可保留修改并确认重载",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5457
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 471,
+      "name": "C06 保存新笔记正文保留未知草稿，恢复后确认放弃才删除",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5592
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 514,
+      "name": "C06 档案记录页可以恢复未知草稿，也可以直接丢弃",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6308
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 565,
+      "name": "应用菜单保存当前文档，关窗先处理看板草稿再结算文档",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6947
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 666,
+      "name": "W05-W06 关闭时保存看板草稿，结算笔记并暂停专注",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5703
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 666,
+      "name": "W05-W06 关闭时放弃看板草稿，结算笔记并暂停专注",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5258
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 738,
+      "name": "B09：等待富文本和源码写入回执才切模式，三种视图共用属性和正文",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5576
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 788,
+      "name": "B09 / F10：关闭载入中的文件后，迟到回执不能改写另一篇或重开的同路径文档",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6724
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 834,
+      "name": "B09：工具栏切换富文本、源码与阅读时保留当前章节",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4496
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 863,
+      "name": "A08：移父目录前结算活动 TXT，后台 Markdown 与 JSON 草稿迁至新路径",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 9432
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 931,
+      "name": "A08：文件操作结果返回前暂停编辑，返回后输入写入新路径",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6658
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 982,
+      "name": "C06：正文写入失败可重试；外部移动后保留脏稿并可恢复",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6533
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 982,
+      "name": "C06：正文写入失败可重试；外部删除后保留脏稿并可恢复",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6423
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1033,
+      "name": "C06 结算待定时退出并重启（自动保存）",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 8273
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1033,
+      "name": "C06 结算待定时退出并重启（恢复草稿）",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 9888
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1075,
+      "name": "C06 切笔记排空待结算文本，无编辑重开保留字节和 mtime",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4880
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1099,
+      "name": "C06 切换资料库前从尚未报告修改的编辑器收集输入",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 11131
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1143,
+      "name": "C06 两篇笔记切换资料库时，回执待定且已撤销的笔记也保留草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 10823
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1247,
+      "name": "C06 手动保存模式：打开设置留下全文草稿，显式重开后可以恢复",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5222
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1247,
+      "name": "C06 手动保存模式：切换笔记留下全文草稿，显式重开后可以恢复",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5128
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1247,
+      "name": "C06 手动保存模式：关闭标签留下全文草稿，显式重开后可以恢复",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5548
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1295,
+      "name": "C06 设置返回：notes.draft.save 在途的新输入留在编辑器和草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6134
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1295,
+      "name": "C06 设置返回：notes.read 在途的新输入留在编辑器和草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 6086
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1369,
+      "name": "C06 退出前草稿写入失败时保留窗口，可再次关闭并保存草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 7104
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1423,
+      "name": "TB-14/15 关窗缺少保存回执时保留编辑和 Engine",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 12010
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1472,
+      "name": "TB-15 顶层重载结束旧一轮关窗检查",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 2909
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1516,
+      "name": "TB-15 应用退出接管在途关窗，另一窗口取消时保留已确认窗口",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4797
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1582,
+      "name": "TB-15 参与者失败或超时保留窗口，旧许可不能结束当前检查",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5407
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1636,
+      "name": "TB-15 工作台失联时可重新加载，仍保留窗口和 Vault",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 5795
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1664,
+      "name": "TB-15 启动页资源加载失败且无 Vault 时可关闭",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 1404
+        }
+      ]
+    },
+    {
+      "file": "knowledge/session-flush.spec.ts",
+      "line": 1681,
+      "name": "F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向新引擎保存",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 11584
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 35,
+    "originalCount": 35,
+    "actualCaseCount": 35,
+    "notSelectedByDesign": 0,
+    "witnesses": [
+      {
+        "file": "knowledge/session-flush.spec.ts",
+        "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+        "line": 246
+      },
+      {
+        "file": "knowledge/session-flush.spec.ts",
+        "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+        "line": 314
+      }
+    ],
+    "verified": true
+  }
+}

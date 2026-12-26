@@ -1,0 +1,303 @@
+{
+  "purpose": "scoped A12 original witness and correctness, not performance or full acceptance",
+  "origin": "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+  "old": "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+  "a": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+  "b": "de2478550586b0e8396e98651f52a128c255b4ad",
+  "candidate": "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816",
+  "run": "51706310686",
+  "attempt": "1",
+  "thresholds": {
+    "startMemoryGiB": 10,
+    "startVolumeGiB": 40,
+    "stopMemoryGiB": 3,
+    "consecutiveLow": 2,
+    "stopVolumeGiB": 10,
+    "maximumUsedPercent": 85,
+    "maximumInodePercent": 90,
+    "sampleIntervalMs": 4000
+  },
+  "stages": [
+    {
+      "name": "create-product",
+      "before": null,
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:48.482Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "de2478550586b0e8396e98651f52a128c255b4ad"
+    },
+    {
+      "name": "pnpm-version",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:49.857Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "de2478550586b0e8396e98651f52a128c255b4ad"
+    },
+    {
+      "name": "pnpm-store",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:50.636Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "de2478550586b0e8396e98651f52a128c255b4ad"
+    },
+    {
+      "name": "frozen-install",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:51.035Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "de2478550586b0e8396e98651f52a128c255b4ad"
+    },
+    {
+      "name": "vitest-version",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:59.370Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      },
+      "observedAfter": "de2478550586b0e8396e98651f52a128c255b4ad"
+    },
+    {
+      "name": "switch-old",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+      "selection": null,
+      "expectedRed": false,
+      "status": "passed",
+      "at": "2026-12-25T02:03:59.796Z",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      },
+      "observedAfter": "6c8c6769eb4af0e04d7ab95610971c58167aacf6"
+    },
+    {
+      "name": "old-stages",
+      "before": "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+      "expectedAfter": "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+      "selection": "packages/kernel/test/search-restricted-stages.test.ts",
+      "expectedRed": true,
+      "status": "failed",
+      "at": "2026-12-25T02:04:00.219Z",
+      "testSourceSha256": "4aa068d45bbf897fd98d6afb3e2e04a873c0ea799093875aaf27ad8a73a6531b",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "reason": "ENOENT"
+    },
+    {
+      "name": "switch-a",
+      "before": "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+      "expectedAfter": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "selection": null,
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.001Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "a-stages",
+      "before": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "expectedAfter": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "selection": "packages/kernel/test/search-restricted-stages.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.025Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "a-dispatcher",
+      "before": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "expectedAfter": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "selection": "packages/kernel/test/search-restricted.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.103Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "a-path-syntax",
+      "before": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "expectedAfter": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "selection": "packages/kernel/test/search-path-syntax.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.126Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "a-fts",
+      "before": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "expectedAfter": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "selection": "packages/vault/test/search-restricted.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.128Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "switch-b",
+      "before": "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": null,
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.139Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "b-stages",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": "packages/kernel/test/search-restricted-stages.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.142Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "b-dispatcher",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": "packages/kernel/test/search-restricted.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.143Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "b-path-syntax",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": "packages/kernel/test/search-path-syntax.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.147Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "b-fts",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": "packages/vault/test/search-restricted.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.152Z",
+      "reason": "hard stop or interruption"
+    },
+    {
+      "name": "b-live-source-key",
+      "before": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "expectedAfter": "de2478550586b0e8396e98651f52a128c255b4ad",
+      "selection": "packages/vault/test/search-source-key.test.ts",
+      "expectedRed": false,
+      "status": "not run",
+      "at": "2026-12-25T02:04:03.154Z",
+      "reason": "hard stop or interruption"
+    }
+  ],
+  "workflowOnlyPaths": [
+    ".github/scripts/workbench-a12-report.mjs",
+    ".github/scripts/workbench-admission.mjs",
+    ".github/scripts/workbench-owned-command.py",
+    ".github/scripts/workbench-platform-probes.mjs",
+    ".github/workflows/ci.yml"
+  ],
+  "ancestry": [
+    "c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96",
+    "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+    "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+    "de2478550586b0e8396e98651f52a128c255b4ad",
+    "a463c3fc90eccc5fcb0643ff0c49ea447d1b8816"
+  ],
+  "runner": {
+    "release": "6.8.0-1077-azure",
+    "imageOS": "ubuntu22",
+    "imageVersion": "20261213.390.1",
+    "node": "v24.24.0",
+    "sqlite": "3.54.1"
+  },
+  "pnpm": "12.10.1",
+  "dependencyStore": {
+    "owned": true,
+    "actualPathDigest": "bd9db80a1eac6242fcd6631689f134200422dab5fccb52fd19cd6c27b011e744"
+  },
+  "lockfile": "e1102d9bbab43e6461a8e0455d8b0a4bb3e0fb52d1e30c7f0fab91c27e8f2e06",
+  "vitest": "3.2.7",
+  "status": "incomplete",
+  "ownedWorktreeDisposition": "ephemeral hosted runner teardown, no other worktree touched"
+}

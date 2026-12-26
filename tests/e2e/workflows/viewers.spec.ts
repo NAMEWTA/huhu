@@ -747,7 +747,7 @@ test("F06：树、标签、引用与详情的本地图标一致，搜索打开�
   }
 });
 
-test("图片查看器：折叠头图保留返回，返回图片目录恢复缩略图焦点，两张图轮流打开不串图，超限图有稳定说明", async () => {
+test("图片查看器：直接原生查看、同层信息和返回目录恢复缩略图焦点，两张图轮流打开不串图，超限图有稳定说明", async () => {
   const { page, vault, close } = await launch();
   try {
     writeFileSync(`${vault}/甲.png`, PNG_1PX);
@@ -756,7 +756,7 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     await openKnowledge(page);
     await page.setViewportSize({ width: 390, height: 700 });
 
-    const image = (name: string) => page.getByRole("region", { name: `${name} 图片详情` });
+    const image = (name: string) => page.getByRole("dialog", { name: `${name} 图片详情` });
     const tile = (name: string) => page.locator(`[data-image-tile][data-image-path="${name}"]`);
     const back = page.getByRole("button", { name: "返回图片目录" });
     const openImageFromList = async (name: string) => {
@@ -776,23 +776,23 @@ test("图片查看器：折叠头图保留返回，返回图片目录恢复缩�
     await expect(image("甲.png")).toBeVisible();
     await expectSource("甲.png", PNG_1PX, 1);
 
-    // 折叠头图：滚到底后封面收起，标题栏吸顶，窄屏下返回按钮仍在视口内
-    const cover = image("甲.png").locator(".hu-collapsible-header-cover");
-    await expect(cover).toHaveCSS("opacity", "1");
-    await image("甲.png").evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-    await expect.poll(() => cover.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeLessThan(0.01);
-    await expect(back).toBeInViewport();
-    await expect(image("甲.png").locator("header h1")).toBeInViewport();
-    // 键盘滚动：焦点在滚动区域内，Home 回到顶部并恢复封面
-    await image("甲.png").focus();
-    await page.keyboard.press("Home");
-    await expect(cover).toHaveCSS("opacity", "1");
-    // 查看原图仍然可用，并把焦点还给按钮
-    const original = page.getByRole("button", { name: "查看原图" });
+    // S10: the first click opens one native viewer. Narrow information expands within it.
+    const surface = image("甲.png").getByTestId("notes-image-surface");
+    const info = image("甲.png").getByTestId("notes-image-info");
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(info).not.toHaveAttribute("open", /.*/u);
+    await info.locator("summary").click();
+    await expect(info).toHaveAttribute("open", "");
+    await expect(info).toContainText("甲.png");
+    await expect(info).toContainText("1 × 1 px");
+    const original = image("甲.png").getByRole("button", { name: "查看原图" });
     await original.click();
-    await expect(page.getByRole("dialog", { name: "甲.png" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(original).toBeFocused();
+    await expect(surface).toHaveAttribute("data-original", "true");
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(original.or(image("甲.png").getByRole("button", { name: "适应窗口" }))).toBeFocused();
+    await image("甲.png").getByRole("button", { name: "适应窗口" }).click();
+    await expect(surface).not.toHaveAttribute("data-original", /.*/u);
+    await expect(back).toBeInViewport();
 
     // 返回图片目录：同目录的图都在，自己的缩略图拿到焦点，超限图只给说明
     await back.click();

@@ -1,0 +1,54 @@
+{
+  "node": "24.18.1",
+  "old": "d1d50a0cfd398f3d6edada689642ab3e1f237297",
+  "product": "7b6d161960d47f625d3a4807e2029cdbebc6727b",
+  "coverage": "Mac Node real tests and CLI on synthetic reports only. No package, native browser or release executed.",
+  "oldResults": {
+    "scripts/check-candidate-report.test.mjs": {
+      "exit": 0,
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failedTitles": []
+    },
+    "scripts/check-candidate-report-dashboard.test.mjs": {
+      "exit": 1,
+      "tests": 26,
+      "pass": 23,
+      "fail": 3,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failedTitles": [
+        "current dashboard selector matches the three original packaged dashboard source titles",
+        "historical two-case dashboard report cannot qualify the new selector",
+        "actual CLI accepts the current exact dashboard report and rejects the old two-case report"
+      ]
+    }
+  },
+  "newResults": {
+    "scripts/check-candidate-report.test.mjs": {
+      "exit": 0,
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failedTitles": []
+    },
+    "scripts/check-candidate-report-dashboard.test.mjs": {
+      "exit": 0,
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "failedTitles": []
+    }
+  }
+}

@@ -14,10 +14,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { LocalReferenceContext, type LocalReferenceHost } from "@/editor/components/live-doc-pool";
 import { resetInternalDocPreviewCache } from "@/editor/link-preview/internal-doc-preview";
 import { linkLabel } from "@/editor/registry/block-labels";
-import { dynamicActivate, getRequestedLocale } from "@/lib/activate-locale";
+import { getRequestedLocale, i18n } from "#huhu-editor-locale";
+import { useEditorLanguage } from "../host/use-editor-language";
+import { EditorLanguageNotice } from "../host/editor-language-notice";
 import { assetPathFromHash, clearHashWithoutNavigation, docNameFromHash } from "@/lib/doc-hash";
 import { setHostLintAvailable } from "@/lib/host-features";
-import { i18n } from "@/lib/i18n";
 import { OkFetchContext } from "@/lib/ok-fetch";
 import { hasSidebarDragType, navigationForSidebarDragPayload, parseSidebarDragPayload } from "@/lib/sidebar-drag";
 import { HostConfigProvider, linkPreviewRoutes, type HostEditorConfig } from "../host/config-provider";
@@ -27,11 +28,13 @@ import { createHostFetch, type HostRoutes } from "../host/host-fetch";
 import { DEFAULT_FEATURES, type OkHost } from "../host/ok-host";
 import { listenForDocumentHash } from "./host-lifetime";
 import { resetProviderPool } from "../host/provider-pool";
+import { bindDocumentProviderScope } from "../host/document-provider-lifetime";
 
 export interface OkRootProps {
   children: ReactNode;
   /** Huhu 语言：zh-Hans / en（其它回退 en） */
-  locale?: string;
+  /** null waits for a persisted host choice; omitted preserves the standalone default. */
+  locale?: string | null;
   host?: Partial<OkHost>;
   /** 宿主路由（页面清单、文档清单等，来自 plugins/notes 的资源能力） */
   routes?: HostRoutes;
@@ -55,15 +58,6 @@ function desktopOpenExternal(): OkHost["openExternal"] | undefined {
 async function openDesktopExternal(url: string): Promise<void> {
   const host = (globalThis as { huhuHost?: { openExternal?(url: string): Promise<boolean> } }).huhuHost;
   await host?.openExternal?.(url);
-}
-
-let lastPoolKey: string | undefined;
-
-export function releaseDocumentProviders(poolKey: string): void {
-  if (lastPoolKey !== poolKey) return;
-  lastPoolKey = undefined;
-  resetInternalDocPreviewCache();
-  resetProviderPool();
 }
 
 /** Huhu 用 html[data-mode="dark|light"] 表示明暗；OK 的 dark 变体是 `.dark *`，这里把两者接起来。 */
@@ -99,7 +93,8 @@ export function OkRoot({
 }: OkRootProps) {
   const dark = useHuhuDarkClass();
   const target = locale ? (locale.toLowerCase().startsWith("zh") ? "zh-Hans" : "en") : getRequestedLocale();
-  const [ready, setReady] = useState(() => i18n.locale === target);
+  const language = useEditorLanguage(target, locale !== null);
+  const { ready, active } = language;
   const root = useRef<HTMLDivElement>(null);
   const features = useMemo(() => ({ ...DEFAULT_FEATURES, ...host?.features }), [host?.features]);
   const openExternal = host?.openExternal ?? desktopOpenExternal();
@@ -137,66 +132,65 @@ export function OkRoot({
   useLayoutEffect(() => {
     // 没有 poolKey 的 OkRoot（如详情栏的批注页）不参与池的所有权：否则它挂载就会把另一处正在编辑的编辑器销毁
     if (poolKey === undefined) return;
-    if (lastPoolKey !== undefined && lastPoolKey !== poolKey) releaseDocumentProviders(lastPoolKey);
-    lastPoolKey = poolKey;
+    bindDocumentProviderScope(poolKey, () => {
+      resetInternalDocPreviewCache();
+      resetProviderPool();
+    });
   }, [poolKey]);
   useEffect(() => {
-    let live = true;
-    void dynamicActivate(target).then(() => {
-      if (!live) return;
-      for (const link of root.current?.querySelectorAll(".footnote-backref") ?? [])
-        link.setAttribute("aria-label", t`Back to reference`);
-      for (const link of root.current?.querySelectorAll("[data-link]") ?? [])
-        link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
-      setReady(true);
-    });
-    return () => {
-      live = false;
-    };
-  }, [target]);
-  if (!ready) return null;
+    if (!ready || !active) return;
+    for (const link of root.current?.querySelectorAll(".footnote-backref") ?? [])
+      link.setAttribute("aria-label", t`Back to reference`);
+    for (const link of root.current?.querySelectorAll("[data-link]") ?? [])
+      link.setAttribute("aria-label", linkLabel(link.getAttribute("href") ?? ""));
+  }, [active, ready]);
+  const notice = <EditorLanguageNotice target={target} error={language.error} ready={ready} retry={language.retry} />;
+  if (!ready) return notice;
   return (
-    <div
-      ref={root}
-      className={okRootClassName(dark, className)}
-      style={style}
-      data-ok-root
-      lang={locale ?? getRequestedLocale()}
-      onDragOverCapture={(event) => {
-        if (!acceptSidebarDrop || !hasSidebarDragType(event.dataTransfer)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "copy";
-      }}
-      onDropCapture={(event) => {
-        if (!acceptSidebarDrop || !hasSidebarDragType(event.dataTransfer)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const payload = parseSidebarDragPayload(event.dataTransfer);
-        if (payload) documentHost?.openTarget?.(navigationForSidebarDragPayload(payload).target);
-      }}
-    >
-      <I18nProvider i18n={i18n}>
-        {/* 'next-themes' 在 vendor 里是别名到 host/next-themes-shim 的替身：只给 useTheme() 提供值，不往 DOM 注入 <script> */}
-        <ThemeProvider forcedTheme={dark ? "dark" : "light"}>
-          <QueryClientProvider client={queryClient}>
-            <TooltipProvider>
-              <HostConfigProvider config={config ?? {}}>
-                <DocumentProvider {...(documentHost ? { host: documentHost } : {})}>
-                  <OkFetchContext value={request}>
-                    <PageListProvider>
-                      <PropertyProvider>
-                        <CommentScopeProvider scope={commentScope}>
-                          <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>
-                        </CommentScopeProvider>
-                      </PropertyProvider>
-                    </PageListProvider>
-                  </OkFetchContext>
-                </DocumentProvider>
-              </HostConfigProvider>
-            </TooltipProvider>
-          </QueryClientProvider>
-        </ThemeProvider>
-      </I18nProvider>
-    </div>
+    <>
+      {notice}
+      <div
+        ref={root}
+        className={okRootClassName(dark, className)}
+        style={style}
+        data-ok-root
+        lang={active ?? target}
+        onDragOverCapture={(event) => {
+          if (!acceptSidebarDrop || !hasSidebarDragType(event.dataTransfer)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }}
+        onDropCapture={(event) => {
+          if (!acceptSidebarDrop || !hasSidebarDragType(event.dataTransfer)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const payload = parseSidebarDragPayload(event.dataTransfer);
+          if (payload) documentHost?.openTarget?.(navigationForSidebarDragPayload(payload).target);
+        }}
+      >
+        <I18nProvider i18n={i18n}>
+          {/* 'next-themes' 在 vendor 里是别名到 host/next-themes-shim 的替身：只给 useTheme() 提供值，不往 DOM 注入 <script> */}
+          <ThemeProvider forcedTheme={dark ? "dark" : "light"}>
+            <QueryClientProvider client={queryClient}>
+              <TooltipProvider>
+                <HostConfigProvider config={config ?? {}}>
+                  <DocumentProvider {...(documentHost ? { host: documentHost } : {})}>
+                    <OkFetchContext value={request}>
+                      <PageListProvider>
+                        <PropertyProvider>
+                          <CommentScopeProvider scope={commentScope}>
+                            <LocalReferenceContext value={localReferences ?? null}>{children}</LocalReferenceContext>
+                          </CommentScopeProvider>
+                        </PropertyProvider>
+                      </PageListProvider>
+                    </OkFetchContext>
+                  </DocumentProvider>
+                </HostConfigProvider>
+              </TooltipProvider>
+            </QueryClientProvider>
+          </ThemeProvider>
+        </I18nProvider>
+      </div>
+    </>
   );
 }

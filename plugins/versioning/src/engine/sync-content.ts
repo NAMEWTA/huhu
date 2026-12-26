@@ -1,0 +1,198 @@
+import { lstatSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { errors } from "@huhu/contracts";
+import { resolveInVault } from "@huhu/vault";
+import { gitCancelled, type GitRunner } from "./git.js";
+import { gitTree, isSafePath, safeTree, type SafeGit } from "./safe-git.js";
+import { classify, matchingExclude } from "./sync-policy.js";
+
+export interface KnowledgeSyncPolicy {
+  known(path: string): boolean;
+  inspect(path: string): boolean;
+  check(path: string, bytes: Uint8Array, direction: "outbound" | "inbound"): string | undefined;
+  assertCurrent(): void;
+}
+
+/** Owns the default sync content plan and tree checks. VaultSync retains its
+ * existing exclusive queue, lock ownership, candidate transactions and transport. */
+export class SyncContent {
+  constructor(
+    private readonly root: string,
+    private readonly git: GitRunner,
+    private readonly safeGit: SafeGit,
+    private readonly knowledgeSync: () => KnowledgeSyncPolicy | undefined,
+  ) {}
+
+  /** 解析 `status --porcelain=v1 -z`：重命名/复制条目后面紧跟一个"旧路径"条目，需要跳过。 */
+  async changedPaths(): Promise<string[]> {
+    const parts = (await this.git.run(["status", "--porcelain=v1", "-z", "--untracked-files=all"])).stdout
+      .split("\0")
+      .filter(Boolean);
+    const out: string[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      const e = parts[i] as string;
+      out.push(e.slice(3));
+      if (e[0] === "R" || e[0] === "C") {
+        // 重命名的旧路径也要算作"变更"（它的删除要被提交，否则远端留下旧文件）；复制的来源没有改动
+        if (e[0] === "R" && parts[i + 1]) out.push(parts[i + 1] as string);
+        i++;
+      }
+    }
+    return out;
+  }
+
+  async planIncluded(head: string | null, exclude: readonly string[], policy = this.knowledgeSync?.()) {
+    const snapshot = this.safeGit.capture();
+    const tree = await gitTree(this.git, head);
+    const previousSafe = safeTree(tree);
+    const safeRule = [...snapshot.keys()]
+      .map((file) => matchingExclude(file, exclude))
+      .find((rule) => rule !== undefined);
+    const keepSafe = safeRule === undefined;
+    const blocked =
+      previousSafe.size > 0 && !snapshot.size
+        ? "已跟踪保险箱缺少当前整代快照，已保留本地资料"
+        : previousSafe.size > 0 && !keepSafe
+          ? `排除规则 ${safeRule} 会破坏已跟踪保险箱整代同步`
+          : undefined;
+    const safeChanged = keepSafe && !blocked && !(await this.safeGit.matches(previousSafe, snapshot));
+    const files: string[] = [];
+    const skipped = new Map<string, string>();
+    for (const file of await this.changedPaths()) {
+      if (snapshot.has(file)) continue;
+      const verdict = classify(file, exclude);
+      if (!verdict.include) {
+        skipped.set(file, verdict.reason);
+        continue;
+      }
+      // Git can report literal POSIX filenames (including "*") outside the portable Vault namespace.
+      const inspect = policy?.inspect(file);
+      const location = inspect ? resolveInVault(this.root, file) : path.join(this.root, file);
+      const stat = lstatSync(location, { throwIfNoEntry: false });
+      if (stat?.isFile() && stat.nlink > 1) {
+        skipped.set(file, "跳过硬链接文件");
+        continue;
+      }
+      const denied =
+        inspect &&
+        stat?.isFile() &&
+        (stat.size > 10 * 1024 * 1024
+          ? "文本超过同步治理核查上限"
+          : policy!.check(file, readFileSync(location), "outbound"));
+      if (denied) skipped.set(file, denied);
+      else files.push(file);
+    }
+    if (!keepSafe || blocked) {
+      for (const file of new Set([...snapshot.keys(), ...previousSafe.keys()]))
+        skipped.set(file, blocked ?? `排除规则 ${safeRule} 命中保险箱成员，跳过整个保险箱`);
+    }
+    for (const file of previousSafe.keys()) {
+      if (safeChanged && !snapshot.has(file)) skipped.set(file, "已脱离保险箱当前代，将移出同步树并保留本地文件");
+    }
+    const pruned: string[] = [];
+    const included = new Set(files);
+    for (const [file, entry] of tree) {
+      if (isSafePath(file)) continue;
+      const base = classify(file, []);
+      const configured = classify(file, exclude);
+      const reason = !base.include
+        ? base.reason
+        : policy?.known(file) && !configured.include
+          ? configured.reason
+          : policy && !included.has(file)
+            ? await this.checkKnowledgeBlob(policy, file, entry, "outbound")
+            : undefined;
+      if (!reason) continue;
+      pruned.push(file);
+      skipped.set(file, reason + "，将移出同步树并保留本地文件");
+    }
+    policy?.assertCurrent();
+    return {
+      files,
+      push: [...files, ...(safeChanged ? snapshot.keys() : [])],
+      skipped: [...skipped].map(([path, reason]) => ({ path, reason })),
+      previousSafe,
+      selectedSafe: keepSafe ? snapshot : new Map<string, Buffer>(),
+      safeChanged,
+      pruned,
+      blocked,
+    };
+  }
+
+  verifyAllowed(tree: Awaited<ReturnType<typeof gitTree>>): void {
+    const forbidden = [...tree.keys()].find((file) => !isSafePath(file) && !classify(file, []).include);
+    if (forbidden) throw errors.invalidInput("待推送的 Git 树含同步白名单外的资料，请检查本地提交和暂存区");
+  }
+
+  private async checkKnowledgeBlob(
+    policy: KnowledgeSyncPolicy,
+    file: string,
+    entry: { mode: string; oid: string },
+    direction: "outbound" | "inbound",
+  ) {
+    if (!policy.inspect(file)) return;
+    if (!["100644", "100755"].includes(entry.mode)) return policy.known(file) ? "受管文件不再是普通文件" : undefined;
+    const size = Number((await this.git.run(["cat-file", "-s", entry.oid])).stdout);
+    if (size > 10 * 1024 * 1024) return "文本超过同步治理核查上限";
+    const bytes = await this.git.runBuffer(["cat-file", "blob", entry.oid]);
+    return policy.check(file, bytes, direction);
+  }
+
+  async verifyKnowledgeTree(
+    tree: Awaited<ReturnType<typeof gitTree>>,
+    policy: KnowledgeSyncPolicy | undefined,
+    exclude: readonly string[],
+    checked = new Set<string>(),
+  ) {
+    if (!policy) return;
+    for (const [file, entry] of tree) {
+      const key = JSON.stringify([file, entry.mode, entry.oid]);
+      if (checked.has(key)) continue;
+      const rule = policy.known(file) && matchingExclude(file, exclude);
+      const reason = rule ? `匹配排除规则 ${rule}` : await this.checkKnowledgeBlob(policy, file, entry, "outbound");
+      if (reason) throw errors.permissionDenied(`待推送的 Git 提交包含受限路径 ${file}（${reason}）`);
+      checked.add(key);
+    }
+    policy.assertCurrent();
+  }
+
+  async verifyIncomingKnowledge(tree: string, base: string | null, policy: KnowledgeSyncPolicy | undefined) {
+    if (!policy) return;
+    const before = await gitTree(this.git, base);
+    const after = await gitTree(this.git, tree);
+    for (const file of new Set([...before.keys(), ...after.keys()])) {
+      const prior = before.get(file),
+        next = after.get(file);
+      if (prior?.oid === next?.oid && prior?.mode === next?.mode) continue;
+      const denied = next
+        ? await this.checkKnowledgeBlob(policy, file, next, "inbound")
+        : policy.known(file) && "远端删除需要保全本机受管内容";
+      if (denied) throw errors.permissionDenied(`无法接纳远端路径 ${file}（${denied}）`);
+    }
+    policy.assertCurrent();
+  }
+
+  async verifyOutbound(
+    head: string,
+    upstream: string | null,
+    exclude: readonly string[],
+    signal: AbortSignal,
+    policy: KnowledgeSyncPolicy | undefined,
+    strictExclude = false,
+  ): Promise<void> {
+    const { stdout } = await this.git.run(["rev-list", head, ...(upstream ? [`^${upstream}`] : [])], { signal });
+    const checked = new Set<string>();
+    for (const oid of new Set([head, ...stdout.trim().split("\n").filter(Boolean)])) {
+      if (signal.aborted) throw gitCancelled();
+      const tree = await gitTree(this.git, oid);
+      this.verifyAllowed(tree);
+      if (strictExclude && [...tree.keys()].some((file) => matchingExclude(file, exclude)))
+        throw errors.invalidInput("待推送的 Git 历史含排除范围内的文件，不能只推送其中一部分");
+      await this.verifyKnowledgeTree(tree, policy, exclude, checked);
+      const safe = safeTree(tree);
+      if ([...safe.keys()].some((file) => matchingExclude(file, exclude)))
+        throw errors.invalidInput("待推送的 Git 提交含已排除的保险箱成员，无法推送整代资料");
+      await this.safeGit.validate(safe);
+    }
+  }
+}

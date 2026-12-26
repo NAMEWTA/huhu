@@ -1,3 +1,4 @@
+import "./about.css";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Disclosure, SettingsGroup, SettingsRow, Badge } from "@huhu/ui";
 import { BookOpen, ExternalLink } from "lucide-react";

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { act, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
-import { TerminalView, type TerminalViewProps } from "../src/components/TerminalView.js";
+import { TerminalView, type TerminalInput, type TerminalViewProps } from "../src/components/TerminalView.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -13,6 +13,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
 
 const xterm = vi.hoisted(() => ({
   input: undefined as ((value: string) => void) | undefined,
+  key: undefined as ((value: { key: string }) => void) | undefined,
   write: vi.fn(),
   focus: vi.fn(),
   dispose: vi.fn(),
@@ -32,7 +33,8 @@ vi.mock("@xterm/xterm", () => ({
       xterm.input = callback;
       return { dispose() {} };
     }
-    onKey() {
+    onKey(callback: (value: { key: string }) => void) {
+      xterm.key = callback;
       return { dispose() {} };
     }
     onBell() {
@@ -230,6 +232,150 @@ test("pausing keeps the renderer and its output, then resumes only through a fre
     expect(exit).not.toHaveBeenCalled();
     xterm.input?.("after-grant");
     expect(freshSocket.send.mock.calls).toEqual([[new TextEncoder().encode("after-grant")]]);
+  } finally {
+    await close();
+  }
+});
+
+// Node's TextEncoder can produce a Uint8Array from a different realm than
+// jsdom's Uint8Array. Keep the real byte frame contract; never silently drop
+// either a foreign-realm byte view or an unexpected non-binary frame.
+function sentKeyFrames(calls: readonly unknown[][]): string[] {
+  const keys: string[] = [];
+  for (const [frame, ...extra] of calls) {
+    expect(extra).toEqual([]);
+    if (typeof frame === "string") {
+      expect(JSON.parse(frame)).toEqual({ type: "resize", cols: 80, rows: 24 });
+      continue;
+    }
+    expect(ArrayBuffer.isView(frame)).toBe(true);
+    expect(Object.prototype.toString.call(frame)).toBe("[object Uint8Array]");
+    if (!ArrayBuffer.isView(frame) || Object.prototype.toString.call(frame) !== "[object Uint8Array]")
+      throw new Error("Unexpected terminal transport frame");
+    keys.push(new TextDecoder().decode(frame as Uint8Array));
+  }
+  return keys;
+}
+
+test("changing the committed input receiver hands over a fresh handle without rebuilding the terminal or socket", async () => {
+  const { el, sockets, render, fit, close } = terminalFixture();
+  const first = vi.fn<(input: TerminalInput | undefined) => void>();
+  const second = vi.fn<(input: TerminalInput | undefined) => void>();
+  // In Vitest 3.2.7, terminalFixture.close() restores all mocks after the real
+  // React unmount; this resets even standalone vi.fn histories. Keep only the
+  // receiver's actual deliveries so the post-unmount assertion remains observable.
+  const delivered: (TerminalInput | undefined)[] = [];
+  const third = vi.fn((input: TerminalInput | undefined) => {
+    delivered.push(input);
+  });
+  let countWhileMounted = -1;
+  let finalInput: TerminalInput | undefined;
+  const control = { data: JSON.stringify({ type: "mode", mode: "control", controlId: "ordinary" }) };
+  const observe = { data: JSON.stringify({ type: "mode", mode: "observe", controlId: "ordinary" }) };
+  try {
+    await render({ onTerminalInput: first });
+    await fit();
+    const socket = sockets[0]!,
+      renderer = el.querySelector(".hu-terminal");
+    await act(() => {
+      socket.onopen?.();
+      socket.onmessage?.(control);
+    });
+    const initial = first.mock.calls.at(-1)?.[0];
+    expect(initial).toBeTypeOf("function");
+    socket.send.mockClear();
+    initial?.sendKeys?.("one");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one"]);
+    await render({ onTerminalInput: second });
+    await fit();
+    expect(first).toHaveBeenLastCalledWith(undefined);
+    expect(first).toHaveBeenCalledTimes(2);
+    const next = second.mock.calls.at(-1)?.[0];
+    expect(next).toBeTypeOf("function");
+    expect(next).not.toBe(initial);
+    expect(sockets).toHaveLength(1);
+    expect(socket.close).not.toHaveBeenCalled();
+    expect(xterm.dispose).not.toHaveBeenCalled();
+    expect(el.querySelector(".hu-terminal")).toBe(renderer);
+    expect(initial?.("old", false)).toBe("unavailable");
+    initial?.sendKeys?.("old");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one"]);
+    next?.sendKeys?.("two");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two"]);
+    await render({});
+    await fit();
+    expect(second).toHaveBeenLastCalledWith(undefined);
+    next?.sendKeys?.("retired");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two"]);
+    await render({ onTerminalInput: third });
+    await fit();
+    const reattached = third.mock.calls.at(-1)?.[0];
+    expect(reattached).toBeTypeOf("function");
+    reattached?.sendKeys?.("three");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three"]);
+    await act(() => socket.onmessage?.(observe));
+    expect(third).toHaveBeenLastCalledWith(undefined);
+    expect(reattached?.("demoted", false)).toBe("unavailable");
+    await act(() => socket.onmessage?.(control));
+    reattached?.sendKeys?.("before-new-grant");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three"]);
+    const latest = third.mock.calls.at(-1)?.[0];
+    expect(latest).not.toBe(reattached);
+    latest?.sendKeys?.("four");
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three", "four"]);
+    await render({ sessionId: "fresh-ordinary", onTerminalInput: third });
+    await fit();
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(sockets).toHaveLength(2);
+    expect(latest?.("wrong-session", false)).toBe("unavailable");
+    expect(third).toHaveBeenLastCalledWith(undefined);
+    await act(() => socket.onmessage?.(control));
+    expect(third).toHaveBeenLastCalledWith(undefined);
+    const newSocket = sockets[1]!;
+    await act(() => {
+      newSocket.onopen?.();
+      newSocket.onmessage?.(control);
+    });
+    const fresh = third.mock.calls.at(-1)?.[0];
+    latest?.sendKeys?.("wrong");
+    fresh?.sendKeys?.("new");
+    expect(sentKeyFrames(newSocket.send.mock.calls)).toEqual(["new"]);
+    expect(sentKeyFrames(socket.send.mock.calls)).toEqual(["one", "two", "three", "four"]);
+    expect(fresh).toBeTypeOf("function");
+    expect(delivered.at(-1)).toBe(fresh);
+    finalInput = fresh;
+    countWhileMounted = delivered.length;
+  } finally {
+    await close();
+  }
+  expect(delivered).toHaveLength(countWhileMounted + 1);
+  expect(delivered.at(-1)).toBeUndefined();
+  expect(finalInput?.("after-unmount", false)).toBe("unavailable");
+});
+
+test("ordinary terminal key notifications require a committed receiver for the currently granted input", async () => {
+  const { sockets, render, fit, close } = terminalFixture();
+  const observer = vi.fn(),
+    receiver = vi.fn<(input: TerminalInput | undefined) => void>();
+  try {
+    await render({ onTerminalKey: observer });
+    await fit();
+    const socket = sockets[0]!;
+    await act(() => {
+      socket.onopen?.();
+      socket.onmessage?.({ data: JSON.stringify({ type: "mode", mode: "control", controlId: "test" }) });
+    });
+    xterm.key?.({ key: "without-receiver" });
+    expect(observer).not.toHaveBeenCalled();
+    await render({ onTerminalInput: receiver, onTerminalKey: observer });
+    await fit();
+    xterm.key?.({ key: "with-receiver" });
+    expect(observer).toHaveBeenCalledExactlyOnceWith("with-receiver");
+    await render({ onTerminalKey: observer });
+    await fit();
+    xterm.key?.({ key: "detached" });
+    expect(observer).toHaveBeenCalledTimes(1);
+    expect(sockets).toHaveLength(1);
   } finally {
     await close();
   }

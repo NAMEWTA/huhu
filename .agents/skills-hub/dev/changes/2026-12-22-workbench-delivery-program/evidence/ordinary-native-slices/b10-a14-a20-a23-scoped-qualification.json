@@ -1,0 +1,89 @@
+{
+  "product": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+  "tree": "fcdb39aff72d7a865759d593eab52d8d585c0fd5",
+  "b10": {
+    "base": "a27ce7e8a40c5502c05973efbde888a18d09277b",
+    "tests": "b8faab42674e6fa8b7c9478c6f43298c6b908495",
+    "product": "8e81adffe6ffa129f05490c14dd320c744688f00",
+    "isolatedDiagnosticOnly": "8fcdf796d9356bdf52cd2724dd858e7773a329d4",
+    "integration": "2f0649472b81f5672f8f90bcaa138e82c56f533d",
+    "tree": "9d672682f9c0a7c49f3994244911f5a79dbadd5f",
+    "unchangedOriginalBrowserSpecBlob": "802b66ec6dceb478842545366c8ae39b72a119c3",
+    "ordinary": {
+      "newPass": 81,
+      "actualFocusControls": 2,
+      "imageViewer": 37,
+      "originalNeighbors": 42,
+      "nativeAck": false
+    },
+    "note": "The optional report intercepts only two synthetic instance methods, but can still change scheduling. It is neither included in the product nor allowed to stand in for the unchanged original browser journey.",
+    "scope": "Original case still requires post-fix Desktop and Web browser execution; ordinary counts are separate."
+  },
+  "a14": {
+    "vendor": "f6f6de02f086affa5b6e4af1aa81844d14e54c8a",
+    "typedRed": "766db8362f2607d16240937a39a1d7555abe8876",
+    "typedProduct": "194990a0c2a8f279df25c8551c926fa7a053b32e",
+    "source": "2f0649472b81f5672f8f90bcaa138e82c56f533d",
+    "integration": "abe0b3585e075a49d556bf6476709c03870cba09",
+    "tree": "ca44fb54ce7c0f585c87cb559e362cb126efd5e4",
+    "localeObserverIncluded": false,
+    "allOriginalEntryBudgetsSigned": false,
+    "ordinaryProjectDiagnostics": {
+      "ordinaryBefore": 400,
+      "ordinaryAfter": 0,
+      "hostAfter": 0,
+      "vendorAfter": 0,
+      "productionBudgetSigned": false
+    }
+  },
+  "a20": {
+    "source": "02f60da27741ff901808fb0cdb836dc27adae7b2",
+    "product": "8e53155f46eb90ca3f149d4cf16e576ac4301e09",
+    "integration": "a4cb4bdcb7f621413acd83cb72ce25f4609ae0a7",
+    "tree": "fcdb39aff72d7a865759d593eab52d8d585c0fd5",
+    "unitActual": 31,
+    "strictTypecheckActualExit": 0,
+    "lockedFormatterOnNewFixture": false,
+    "rawSha256": "ae520989b8881fa7e493a2417176df6e20e7d5777229b9271d492fb883432c09",
+    "budgetSigned": false,
+    "scope": "Only the two fixture typing changes, unchanged actual 31 tests plus scoped tsc. No 50 ms signature."
+  },
+  "a23IsolatedDevelopmentOnly": {
+    "lineage": [
+      "6e99fe4a59a44576373938dd119091646e92e2c9",
+      "7874b1a7be1a77ead25698fd380f90a4995fa0ca",
+      "e2739439ac157608c38c040c559454de43aa3aba"
+    ],
+    "source": "e274352d323d56b35db9b7adec89d23f2bd0fc59",
+    "sourceTree": "18ca4f6b57335b10367f10642be2a34f4830e6c1",
+    "verifiedTree": "888ec9e31bbbce92cf501c6497508ef4250e46b6",
+    "physicalMembership": 32,
+    "rootMembers": 429,
+    "exactFourScoped": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0
+    },
+    "ordinaryAllSemanticCompile": false,
+    "testedRegistration03And04": false,
+    "notA24": true
+  },
+  "a01PureOnly": {
+    "status": "A01-R421-PURE-CONTROLS-PASSED-NOT-NATIVE",
+    "newRef": "refs/heads/qa/workbench-delivery-a01-e1-owned-worker-r4-2-1-20261225",
+    "originalDeltaSha256": "e4066f5cf0a659309d8a584a5661e12cf75812e4f94bc1dc22ddb61529ad6c92",
+    "candidateSourceBindingSha256": "c1e2b35faa7ac52a42abc0a0a07bb6cdbf34673e0f30e7c68221792b8388abf0",
+    "realOldTapSha256": "c9ab0e1a9e536a4b190731d9839623621930471fca639f5c8a39b01543dc05a0",
+    "realNewTapSha256": "5ee3d019a9e1f3efbe76d257157d656137a9b99697ef8354646cfbc7af58dc72",
+    "tests": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0,
+    "actualBrowserRuns": 0,
+    "actualNativeClockMetricQualified": false
+  },
+  "officialA24": "not achieved"
+}

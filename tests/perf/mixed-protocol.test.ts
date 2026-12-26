@@ -144,9 +144,9 @@ test("拒绝渲染器覆盖与错误页面，制品摘要包含实际桌面和 W
   for (const value of ["", "http://127.0.0.1:3000"]) {
     expect(() => rejectRendererOverride({ ELECTRON_RENDERER_URL: value })).toThrow();
   }
-  verifyRenderer("huhu-app://workbench/index.html");
-  expect(() => verifyRenderer("huhu-app://workbench.invalid/index.html")).toThrow();
-  expect(() => verifyRenderer("http://127.0.0.1:3000/index.html")).toThrow();
+  verifyRenderer("huhu-app://workbench/desktop.html");
+  expect(() => verifyRenderer("huhu-app://workbench.invalid/desktop.html")).toThrow();
+  expect(() => verifyRenderer("http://127.0.0.1:3000/desktop.html")).toThrow();
   verifyWebOrigin("http://127.0.0.1:3000/tasks", "http://127.0.0.1:3000");
   expect(() => verifyWebOrigin("http://127.0.0.1:3001/", "http://127.0.0.1:3000")).toThrow();
   expect(() => verifyWebOrigin("about:blank", "null")).toThrow();
@@ -157,15 +157,15 @@ test("拒绝渲染器覆盖与错误页面，制品摘要包含实际桌面和 W
     const web = path.join(dir, "web", "dist");
     mkdirSync(renderer, { recursive: true });
     mkdirSync(web, { recursive: true });
-    writeFileSync(path.join(renderer, "index.html"), "desktop");
+    writeFileSync(path.join(renderer, "desktop.html"), "desktop");
     expect(() => buildDigests(root)).toThrow();
-    writeFileSync(path.join(web, "index.html"), "web");
+    writeFileSync(path.join(web, "web.html"), "web");
     const builds = buildDigests(root);
     expect(buildDigests(root)).toEqual(builds);
     writeFileSync(path.join(renderer, "asset.js"), "changed");
     expect(buildDigests(root).desktopOut).not.toBe(builds.desktopOut);
     expect(buildDigests(root).webDist).toBe(builds.webDist);
-    writeFileSync(path.join(web, "index.html"), "changed");
+    writeFileSync(path.join(web, "web.html"), "changed");
     expect(buildDigests(root).webDist).not.toBe(builds.webDist);
   } finally {
     rmSync(dir, { recursive: true, force: true });

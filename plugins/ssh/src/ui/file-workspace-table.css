@@ -1,0 +1,146 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .ssh-remote-preview-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .ssh-file-window {
+    height: 100%;
+    display: flex;
+  }
+
+  .ssh-file-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+
+  .ssh-file-columns > section {
+    min-inline-size: 0;
+  }
+
+  .ssh-file-table {
+    overflow-x: auto;
+  }
+
+  .ssh-file-table table {
+    table-layout: fixed;
+  }
+  /* The virtual rows have one real vertical scroll owner. Parent file lists
+   * remain scrollable, including any existing content following the table. */
+  .ssh-file-table[data-file-virtual] {
+    max-block-size: min(60vh, 36rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .ssh-file-list:has(> .ssh-file-table[data-file-virtual]) {
+    max-block-size: min(60vh, 36rem);
+  }
+  .ssh-file-list > .ssh-file-table[data-file-virtual] {
+    max-block-size: none;
+    overflow-y: visible;
+    /* Horizontal overflow establishes a scroll container even when overflow-y
+       is visible. At its vertical boundary let real wheel/touch chaining
+       reach the actual list owner; that outer owner still contains scrolling. */
+    overscroll-behavior-y: auto;
+  }
+  .ssh-file-table[data-file-virtual] table {
+    border-collapse: collapse;
+    border-spacing: 0;
+  }
+  .ssh-file-table .ssh-file-spacer > td {
+    padding: 0;
+    border: 0;
+    line-height: 0;
+  }
+
+  .ssh-file-value-header {
+    position: relative;
+    padding-inline-end: 16px;
+  }
+
+  .ssh-file-value-header button {
+    max-inline-size: 100%;
+    white-space: normal;
+  }
+
+  .ssh-file-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ssh-file-col-resizer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: 16px;
+    display: grid;
+  }
+  @media (pointer: coarse) {
+    .ssh-file-table table:has(.ssh-file-col-resizer) {
+      min-inline-size: var(--ssh-file-fit-min, 0px);
+      border-spacing: 0;
+    }
+
+    .ssh-file-value-header:has(.ssh-file-col-resizer) {
+      padding-inline: 0;
+    }
+
+    /* 窄至 64px 时调宽手柄换到下一行，排序按钮仍可独立操作。 */
+    .ssh-file-heading:has(.ssh-file-col-resizer) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .ssh-file-col-resizer {
+      position: static;
+      flex: none;
+      margin-inline-start: auto;
+      inline-size: var(--pane-separator-size);
+      block-size: var(--pane-separator-size);
+    }
+  }
+
+  .ssh-file-table caption {
+    text-align: start;
+  }
+
+  .ssh-file-selection {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ssh-file-drag-handle {
+    display: inline-flex;
+    padding: 4px;
+    color: var(--muted);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .ssh-file-drag-handle[data-drag-enabled="true"] {
+    color: inherit;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .ssh-file-drag-handle[data-drag-enabled="true"]:active {
+    cursor: grabbing;
+  }
+
+  .ssh-file-columns > [data-file-batch-over="true"] {
+    outline: var(--focus-width) solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .ssh-file-drag-handle > svg {
+    pointer-events: none;
+  }
+}

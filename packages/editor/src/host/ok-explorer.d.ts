@@ -2,6 +2,14 @@
 // 实现（explorer.tsx）依赖 Vite 的 `@/` 别名与 Lingui 宏，只能被 vendor tsconfig 检查；消费者（plugins/notes）靠这份声明获得类型。
 import type { ComponentType } from "react";
 
+export interface HostTreePathActions {
+  copyFull: boolean;
+  canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
+  copy(paths: readonly string[], kind: "full" | "relative"): Promise<void>;
+  reveal?: ((path: string) => Promise<void>) | undefined;
+  revealLabel: string;
+}
+
 export interface HostFsEntry {
   name: string;
   path: string;
@@ -16,7 +24,7 @@ export interface HostFsEntry {
 export interface FilesRouteDeps {
   list(dir: string): Promise<{ entries: HostFsEntry[]; truncated?: boolean }>;
   listDocumentPaths?(): Promise<HostFsEntry[]>;
-  hiddenPaths(): readonly string[];
+  isDisplayHidden(path: string, kind: HostFsEntry["kind"]): boolean;
   showHidden(): boolean;
   rename(input: {
     kind: "file" | "folder" | "asset";
@@ -38,19 +46,21 @@ export interface FilesRouteDeps {
 }
 
 export interface OkExplorerProps {
+  hostPathActions?: HostTreePathActions | undefined;
   newNotePrefix?: (() => string) | undefined;
-  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
+  treeCommand?: { kind: "collapse" | "locate" } | undefined;
   deps: FilesRouteDeps;
   visibleFilePaths: ReadonlySet<string> | null;
   folderCount(path: string): { text: string; description: string } | undefined;
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
   onDelete(paths: string[]): void;
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
-  locale?: "en" | "zh-Hans";
+  locale?: "en" | "zh-Hans" | null;
   refreshToken?: number;
   mode?: "light" | "dark";
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
   activePath?: string | null;
+  activeFolderPath?: string | null | undefined;
 }
 
 export const OkExplorer: ComponentType<OkExplorerProps>;

@@ -1,0 +1,12 @@
+.hu-collapsible-row[data-collapsing] {
+  overflow: hidden;
+}
+.hu-collapsible-row[data-collapse-detached] {
+  position: absolute;
+  width: var(--hu-collapse-width);
+  height: var(--hu-collapse-height);
+  transform-origin: top center;
+}
+.hu-collapsible-row[data-collapse-finished] {
+  display: none;
+}

@@ -1,3 +1,4 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -95,7 +96,7 @@ test("四种入口共享 homecli 能力与 Space 修订，撤权后拒绝原意�
   const assets = path.join(base, "web");
   const root = path.join(base, "project");
   for (const directory of [vault, assets, root]) mkdirSync(directory);
-  writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>homecli fixture</title>");
+  writeWebFixture(assets, fixtureEntry("homecli fixture"));
   const engine = await start(vault, true, undefined, assets);
   const { manage, tool: cli, token, configure } = await gateway(engine, "CLI");
   const mcp = await external("HTTP MCP", engine, token);

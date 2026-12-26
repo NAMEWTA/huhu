@@ -24,16 +24,21 @@ import { AutoSync } from "./auto-sync.js";
 import { versioningTools as caps } from "./descriptors.js";
 import { FileHistory } from "./history.js";
 import type { ResolveManagedHistory } from "./managed-history.js";
+import { readSelectedNoteCheckpoint } from "./selected-note-checkpoint.js";
 import { PendingHistory } from "./pending-history.js";
 import { allowToolPath, assertToolPath, VaultGit, type RepositoryBaseline } from "./repo.js";
 import { GitRemoteCredentials, httpTarget, type GitAuthSummary, type GitCredentialHost } from "./remote-auth.js";
 import type { SafeGitSnapshots } from "./safe-git.js";
-import { VaultSync, type KnowledgeSyncPolicy, type SyncTreeValidation } from "./sync.js";
+import { VaultSync, type KnowledgeSyncPolicy, type PushHeadResult, type SyncTreeValidation } from "./sync.js";
 import { GitSyncPlans } from "./sync-plans.js";
+import type { SyncScopeSources } from "./sync-scope-preview.js";
+import { ScopeSendJournal } from "./sync-scope-journal.js";
+import { ScopeRestorePointerJournal } from "./sync-scope-restore-journal.js";
 
 export { versioningCapabilityDescriptors } from "./descriptors.js";
 export { FileHistory } from "./history.js";
-import { gitInstalled } from "./git.js";
+import { GitRunner, gitInstalled } from "./git.js";
+import { discardWorkbenchFile, previewWorkbenchDiscard } from "./workbench-discard.js";
 export { GitRunner } from "./git.js";
 export { VaultGit } from "./repo.js";
 const DEBOUNCE_MS = 2000;
@@ -45,6 +50,7 @@ export interface VersioningOptions {
   safeSnapshots?: SafeGitSnapshots;
   knowledgeSync?: () => KnowledgeSyncPolicy;
   candidateValidation?: SyncTreeValidation;
+  scopeSources?: SyncScopeSources;
   notifyHistoryFailure?: (id: string, title: string) => void;
   /** 恢复任务文件后通知 automations：该输入不应被重复处理（缺省时从 `automations` 服务取）。 */
   holdRestoredInput?: (taskId: string, inputHash: string) => void;
@@ -138,7 +144,33 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
+    bindCapability(caps.historyTimelinePage, async (c, i) => {
+      if (!isWorkbenchCaller(c.caller) || c.delegatedBy)
+        throw errors.capabilityNotExposed(caps.historyTimelinePage.name);
+      const rel = historyPath(c, i.path);
+      const guard = c.currentKnowledge?.() ?? c.knowledge;
+      const owner = JSON.stringify([c.caller, c.subject ?? c.caller, guard?.stamp ?? null]);
+      const assertCurrent = () => {
+        c.signal.throwIfAborted();
+        c.assertCapabilityCurrent?.();
+        check(c, caps.historyTimeline.name);
+        if ((c.currentKnowledge?.() ?? c.knowledge)?.stamp !== guard?.stamp)
+          throw errors.versionConflict("文件历史可见范围已变化，请重新读取时间线。");
+      };
+      assertCurrent();
+      return history.timelinePage(rel, {
+        owner,
+        ...(i.cursor !== undefined && { cursor: i.cursor }),
+        ...(i.anchor !== undefined && { anchor: i.anchor }),
+        signal: c.signal,
+        check: assertCurrent,
+        visible: (entry) => protectedKindOf(entry.path) !== "agents" && (!guard?.active || guard.allowPath(entry.path)),
+      });
+    }),
+  );
+  api.defineCapability(
     bindCapability(caps.historyRead, async (c, i) => {
+      if (i.currentDocument) return readSelectedNoteCheckpoint(c, files.root, history, i.path, i.entryId);
       const rel = historyPath(c, i.path);
       if (!external(c)) return { text: await history.read({ id: i.entryId, path: rel }) };
       const entry = (await history.timeline(rel)).find(({ id }) => id === i.entryId);
@@ -200,7 +232,17 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       // 这台电脑没有 git：界面给出安装说明，而不是一个看不懂的错误
       if (!(await gitInstalled())) return { isRepo: false, installed: false, branch: null, files: [] };
       if (!git.isRepo()) return { isRepo: false, installed: true, branch: null, files: [] };
-      if (!external(c)) return { isRepo: true, installed: true, ...(await git.status()) };
+      if (!external(c))
+        return sync.exclusive(async () => {
+          const assertCurrent = () => {
+            check(c, caps.gitStatus.name);
+            c.assertCapabilityCurrent?.();
+          };
+          assertCurrent();
+          const status = await git.workbenchStatus(c.signal);
+          assertCurrent();
+          return { isRepo: true, installed: true, ...status };
+        });
       return sync.exclusive(async () => {
         const repository = await git.baseline();
         const status = await git.status(true);
@@ -229,7 +271,16 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       return git.log(i.limit, "HEAD", external(c));
     }),
   );
-  api.defineCapability(bindCapability(caps.gitHistory, ({ signal }, { request }) => git.history(request, signal)));
+  api.defineCapability(
+    bindCapability(caps.gitHistory, (context, { request }) => {
+      if (request.kind === "document-commits" || request.kind === "document-file") {
+        if (!isWorkbenchCaller(context.caller) || context.delegatedBy)
+          throw errors.capabilityNotExposed(caps.gitHistory.name);
+        return git.documentVersion(request, context, history);
+      }
+      return git.history(request, context);
+    }),
+  );
   api.defineCapability(
     bindCapability(caps.gitDiff, async (c, i) => {
       let rel = i.path;
@@ -246,6 +297,61 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
       });
       check(c, caps.gitDiff.name);
       return { diff };
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitStagedPreview, (c, { path, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitStagedPreview.name);
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          check(c, caps.gitStagedPreview.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        const result = await git.stagedPreview(path, expected, c.signal);
+        assertCurrent();
+        return result;
+      });
+    }),
+  );
+  // Workbench-only single path discard. The read does not confer write
+  // authority; the approved mutation repeats the live permission and byte pin.
+  const discardGit = new GitRunner({ workTree: files.root });
+  api.defineCapability(
+    bindCapability(caps.gitDiscardPreview, (c, { path, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitDiscardPreview.name);
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          check(c, caps.gitDiscardPreview.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return previewWorkbenchDiscard(files, discardGit, path, expected, assertCurrent, c.signal);
+      });
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitDiscardApproved, (c, approval) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitDiscardApproved.name);
+      if (!c.intentKey || !c.parentOperationId) throw errors.invalidInput("放弃未暂存更改需要原明确确认和操作回执。");
+      const operationId = "git-discard-" + c.parentOperationId;
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitDiscardApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return discardWorkbenchFile(
+          files,
+          api.vault.repo.operations,
+          discardGit,
+          approval,
+          operationId,
+          assertCurrent,
+          c.signal,
+        );
+      });
     }),
   );
   const editIndex = (
@@ -272,9 +378,40 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     ),
   );
   api.defineCapability(
-    bindCapability(caps.gitUnstage, (c, i) =>
-      editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths)),
-    ),
+    bindCapability(caps.gitUnstage, (c, i) => {
+      if (!external(c)) throw errors.invalidInput("请通过已核对的暂存区取消暂存。");
+      return editIndex(c, caps.gitUnstage.name, i.paths, i.expected, (paths) => git.unstage(paths));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitUnstageApproved, (c, { paths, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitUnstageApproved.name);
+      if (!c.intentKey) throw errors.invalidInput("取消暂存需要原操作意图。");
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitUnstageApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return git.unstageApproved(paths, expected, assertCurrent, c.signal);
+      });
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.gitCommitApproved, (c, { message, paths, expected }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.gitCommitApproved.name);
+      if (!c.intentKey) throw errors.invalidInput("提交需要原操作意图。");
+      return sync.exclusive(async () => {
+        const assertCurrent = () => {
+          files.assertWritable();
+          check(c, caps.gitCommitApproved.name);
+          c.assertCapabilityCurrent?.();
+        };
+        assertCurrent();
+        return git.commitApproved(message, paths, expected, assertCurrent, c.signal);
+      });
+    }),
   );
   api.defineCapability(
     bindCapability(caps.gitCommit, (c, i) =>
@@ -314,6 +451,13 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     () => plans.config(),
     opts.knowledgeSync,
     opts.candidateValidation,
+    opts.scopeSources,
+    new ScopeSendJournal(
+      path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-scope-receipts.ndjson"),
+    ),
+    new ScopeRestorePointerJournal(
+      path.join(api.vault.stateDir, "runtime", machineId(), "versioning-explicit-restore-pointer.ndjson"),
+    ),
   );
   let publishStatus = () => {};
   const auto = new AutoSync({
@@ -453,9 +597,212 @@ export function apply(ctx: Context, api: HuhuApi, opts: VersioningOptions = {}):
     }),
   );
   api.defineCapability(
+    bindCapability(caps.syncScopePreview, async (c, selection) => {
+      if (c.caller !== "desktop") throw errors.capabilityNotExposed(caps.syncScopePreview.name);
+      check(c, caps.syncScopePreview.name);
+      c.assertCapabilityCurrent?.();
+      const result = await sync.previewScope(selection, c.signal);
+      check(c, caps.syncScopePreview.name);
+      c.assertCapabilityCurrent?.();
+      return result;
+    }),
+  );
+  const scopeOwner = (c: CapabilityContext) => JSON.stringify([c.caller, c.subject ?? c.caller]);
+  const checkScope = (c: CapabilityContext, id: string) => {
+    if (c.caller !== "desktop") throw errors.capabilityNotExposed(id);
+    check(c, id);
+    c.assertCapabilityCurrent?.();
+  };
+  api.defineCapability(
+    bindCapability(caps.syncScopePrepare, (c, draft) => {
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopePrepare.name);
+      };
+      assertCurrent();
+      return sync.prepareScopeSend(draft, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeCancel, (c, { id }) => {
+      checkScope(c, caps.syncScopeCancel.name);
+      return sync.cancelScopeSend(id, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeSend, (c, { id }) => {
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopeSend.name);
+      };
+      assertCurrent();
+      return sync.sendApprovedScope(id, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceipt, (c) => {
+      checkScope(c, caps.syncScopeReceipt.name);
+      return sync.readScopeReceipt(scopeOwner(c), () => checkScope(c, caps.syncScopeReceipt.name));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReadback, (c) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReadback.name);
+      assertCurrent();
+      return sync.readBackScopeSend(c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceivePreview, (c) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReceivePreview.name);
+      assertCurrent();
+      return sync.previewScopeReceive(c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceiveBook, (c, { id, bookId }) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeReceiveBook.name);
+      assertCurrent();
+      return sync.prepareScopeReceiveBook(id, bookId, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeReceiveCancel, (c, { id }) => {
+      checkScope(c, caps.syncScopeReceiveCancel.name);
+      return sync.cancelScopeReceive(id, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestoreTrack, (c, { id, bookId, previewId }) => {
+      const assertCurrent = () => {
+        files.assertWritable();
+        checkScope(c, caps.syncScopeRestoreTrack.name);
+      };
+      assertCurrent();
+      return sync.trackScopeRestore(id, bookId, previewId, c.signal, assertCurrent, scopeOwner(c));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestorePointer, (c) => {
+      checkScope(c, caps.syncScopeRestorePointer.name);
+      return sync.readScopeRestorePointer(scopeOwner(c), () => checkScope(c, caps.syncScopeRestorePointer.name));
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncScopeRestoreClear, (c, { previewId, decision }) => {
+      const assertCurrent = () => checkScope(c, caps.syncScopeRestoreClear.name);
+      assertCurrent();
+      return sync.clearScopeRestorePointer(scopeOwner(c), previewId, decision, c, assertCurrent);
+    }),
+  );
+  api.defineCapability(
     bindCapability(caps.syncPreviewFile, ({ signal }, input) =>
       sync.previewFile(input.comparison, input.direction, input.path, signal),
     ),
+  );
+  const pushHeadReceipts = new OperationReceipts(
+    path.join(api.vault.stateDir, "runtime", machineId(), "versioning-push-head-intents.ndjson"),
+  );
+  const runningPushHeads = new Map<string, Promise<PushHeadResult>>();
+  const pushHeadOwner = (c: CapabilityContext) => JSON.stringify([c.caller, c.subject ?? c.caller]);
+  const checkPushHead = (c: CapabilityContext, id: string) => {
+    check(c, id);
+    c.assertCapabilityCurrent?.();
+  };
+  api.defineCapability(
+    bindCapability(caps.syncPushHeadPreview, async (c) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHeadPreview.name);
+      const assertCurrent = () => checkPushHead(c, caps.syncPushHeadPreview.name);
+      assertCurrent();
+      try {
+        const result = await sync.previewPushHead(c.signal, assertCurrent, pushHeadOwner(c));
+        assertCurrent();
+        return result;
+      } catch (e) {
+        auto.noteManualFailure(e);
+        throw e;
+      }
+    }),
+  );
+  api.defineCapability(
+    bindCapability(caps.syncPushHead, async (c, { approval }) => {
+      if (external(c)) throw errors.capabilityNotExposed(caps.syncPushHead.name);
+      files.assertWritable();
+      const owner = pushHeadOwner(c);
+      const capability = caps.syncPushHead.name;
+      const assertCurrent = () => checkPushHead(c, capability);
+      assertCurrent();
+      // A newly fetched preview for exactly the same approved snapshots still refers to the same intent.
+      // It must never turn an accepted-but-unknown operation into a new send.
+      const { id: _previewId, ...coordinates } = approval;
+      const intentKey = JSON.stringify(coordinates);
+      const claim = pushHeadReceipts.claim(owner, capability, intentKey, coordinates);
+      if (claim.mismatch) throw errors.idempotencyMismatch();
+      if (!claim.fresh) {
+        if (claim.entry.phase === "completed" && claim.entry.result.ok)
+          return caps.syncPushHead.output.parse(claim.entry.result.data);
+        if (claim.entry.phase === "failed" && !claim.entry.result.ok) {
+          const { code, message, retryable, details, recovery } = claim.entry.result.error;
+          throw new HuhuError(code, message, {
+            retryable,
+            ...(details !== undefined && { details }),
+            ...(recovery !== undefined && { recovery }),
+          });
+        }
+        const running = runningPushHeads.get(claim.entry.operationId);
+        if (running) {
+          const result = await running;
+          assertCurrent();
+          return result;
+        }
+        if (claim.entry.phase !== "accepted") throw errors.invalidInput("当前推送意图不能再次执行");
+        const accepted = claim.entry;
+        const checking = sync.inspectPushHead(approval, c.signal, assertCurrent).then((result) => {
+          pushHeadReceipts.complete(accepted, "completed", { ok: true, data: result });
+          return result;
+        });
+        runningPushHeads.set(accepted.operationId, checking);
+        try {
+          const result = await checking;
+          assertCurrent();
+          return result;
+        } finally {
+          runningPushHeads.delete(accepted.operationId);
+          publishStatus();
+        }
+      }
+      if (claim.entry.phase !== "accepted") throw new Error("Invalid push-head operation");
+      const accepted = claim.entry;
+      const running = sync.pushHead(approval, c.signal, assertCurrent, owner).then(
+        (result) => {
+          pushHeadReceipts.complete(accepted, "completed", { ok: true, data: result });
+          return result;
+        },
+        (error: unknown) => {
+          if (error instanceof HuhuError && error.details?.outcome !== "unknown") {
+            auto.noteManualFailure(error);
+            const data = error.toJSON();
+            const failure = { ...data, details: { ...data.details, outcome: "not-sent" } };
+            pushHeadReceipts.complete(accepted, "failed", { ok: false, error: failure });
+            throw new HuhuError(failure.code, failure.message, {
+              retryable: failure.retryable,
+              details: failure.details,
+              ...(failure.recovery !== undefined && { recovery: failure.recovery }),
+            });
+          }
+          throw error;
+        },
+      );
+      runningPushHeads.set(accepted.operationId, running);
+      try {
+        const result = await running;
+        assertCurrent();
+        return result;
+      } finally {
+        runningPushHeads.delete(accepted.operationId);
+        publishStatus();
+      }
+    }),
   );
   api.defineCapability(
     bindCapability(caps.syncRun, async (c, i) => {

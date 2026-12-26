@@ -7,7 +7,7 @@ import { Kbd } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatShortcut, formatShortcutLabel } from '@/lib/keyboard-shortcuts';
 import { getEditorDocName } from '../extensions/doc-context';
-import { requestViewInSource } from '../mode-switch-landing';
+import { requestViewInSource } from '../mode-switch-anchor';
 import { getYDoc } from '../utils/get-ydoc';
 
 export function ViewInSourceBubbleButton({

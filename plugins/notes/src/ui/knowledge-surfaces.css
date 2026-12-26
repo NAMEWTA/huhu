@@ -1,0 +1,20 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@import "./knowledge-list-details.css";
+@import "./knowledge-wiki-content.css";
+@import "./knowledge-review-evidence.css";
+
+@layer modules {
+  @container knowledge-workspace (width < 43rem) {
+    .notes-kn-wiki-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .notes-kn-wiki-nav {
+      max-block-size: min(13rem, 28vh);
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--line);
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,14 +20,23 @@ type ProbeWindow = Window & {
 
 function instrumentChunk(assets: string, prefix: string, marker: string, replacement: string): void {
   const matches = readdirSync(assets)
-    .filter((name) => name.startsWith(`${prefix}-`) && name.endsWith(".js"))
+    .filter((name) => name.endsWith(".js"))
     .map((name) => path.join(assets, name))
     .map((file) => ({ file, content: readFileSync(file, "utf8") }))
     .filter(({ content }) => content.includes(marker));
   expect(matches, `探针应只在一个 ${prefix} chunk 命中：${marker}`).toHaveLength(1);
   const { file, content } = matches[0]!;
   expect(content.split(marker)).toHaveLength(2);
-  writeFileSync(file, content.replace(marker, replacement));
+  const changed = content.replace(marker, replacement);
+  writeFileSync(file, changed);
+  // Only this temporary instrumented app copy changes; production graph and checksums remain intact.
+  const manifestPath = path.join(assets, "..", "renderer-assets.json");
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const name = `assets/${path.basename(file)}`;
+  expect(manifest.files[name]).toBeDefined();
+  manifest.files[name].size = Buffer.byteLength(changed);
+  manifest.files[name].sha256 = createHash("sha256").update(changed).digest("hex");
+  writeFileSync(manifestPath, JSON.stringify(manifest));
 }
 
 test("首次挂载与新建完成同批时，真实根目录列举和树都显示新笔记", async () => {
@@ -55,7 +65,7 @@ test("首次挂载与新建完成同批时，真实根目录列举和树都显�
     );
     const createCompletion = /setDialog\(null\);\s*openNote\(r\.path\);/;
     const completionCode = readdirSync(assets)
-      .filter((name) => /^index-.*\.js$/.test(name))
+      .filter((name) => name.endsWith(".js"))
       .flatMap((name) => readFileSync(path.join(assets, name), "utf8").match(createCompletion) ?? []);
     expect(completionCode).toHaveLength(1);
     instrumentChunk(

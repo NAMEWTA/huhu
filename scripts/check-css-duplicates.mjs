@@ -3,6 +3,7 @@
 // 历史遗留（合并会改变同特异性规则的覆盖顺序）登记在 scripts/css-duplicates-baseline.json；新增的重复、或已登记的重复变多，检查失败。
 // 用法：node scripts/check-css-duplicates.mjs [--write]   --write 重新生成登记表（只在确认合并无法进行时使用）
 import fs from "node:fs";
+import path from "node:path";
 import { execFileSync } from "node:child_process";
 import postcss from "postcss";
 
@@ -23,7 +24,21 @@ const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "--"
       f !== "packages/editor/src/ok/ok-globals.css",
   );
 const found = {};
-const groupOf = (f) => (f.startsWith("packages/ui/src/styles/components/") ? "packages/ui/src/styles/components/*" : f);
+// Preserve a single duplicate namespace for all synchronously imported shell owners: moving identical rules to separate files must never silence this check.
+const shellEntry = "packages/workbench/src/shell/shell.css";
+function localSheetFamily(entry, result = new Set()) {
+  if (result.has(entry)) return result;
+  result.add(entry);
+  postcss.parse(fs.readFileSync(entry, "utf8"), { from: entry }).walkAtRules("import", (rule) => {
+    const source = /^["\x27](\.[^"\x27]+)["\x27]/.exec(rule.params)?.[1];
+    if (source) localSheetFamily(path.posix.join(path.posix.dirname(entry), source), result);
+  });
+  return result;
+}
+const shellFamily = localSheetFamily(shellEntry);
+const uiFamily = localSheetFamily("packages/ui/src/styles/index.css");
+const componentGroup = "packages/ui/src/styles/components/";
+const groupOf = (f) => (f.startsWith(componentGroup) ? componentGroup + "*" : shellFamily.has(f) ? shellEntry : f);
 const counts = new Map();
 for (const f of files) {
   const root = postcss.parse(fs.readFileSync(f, "utf8"));
@@ -32,7 +47,14 @@ for (const f of files) {
     if (a.nodes && !a.name.endsWith("keyframes")) containers.push(a);
   });
   for (const c of containers) {
-    const ctx = c.type === "root" ? "" : `@${c.name} ${c.params}`;
+    // A direct @layer components owner is equivalent to the previous @import ... layer(components).
+    const implicitComponents =
+      f.startsWith(componentGroup) &&
+      uiFamily.has(f) &&
+      c.type === "atrule" &&
+      c.name === "layer" &&
+      c.params === "components";
+    const ctx = c.type === "root" || implicitComponents ? "" : `@${c.name} ${c.params}`;
     c.each((n) => {
       if (n.type === "rule") {
         const k = `${groupOf(f)}|${ctx}|${norm(n.selector)}`;

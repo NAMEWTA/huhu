@@ -2,8 +2,19 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
-import { errors } from "@huhu/contracts";
+import {
+  gitHistoryEnvironment,
+  GitHistoryPager,
+  gitHistoryProjectScope,
+  readGitHistory,
+  type GitHistoryRequest,
+  type DocumentCommitsRequest,
+  type DocumentFileRequest,
+  type DocumentCommitsResponse,
+  type HistoryFileContent,
+} from "@huhu/contracts/git-history";
+import type { CapabilityContext } from "@huhu/kernel";
+import { errors, HuhuError } from "@huhu/contracts";
 import {
   AUTOMATION_DATABASE_FILES,
   CREATION_STAGE_PREFIX,
@@ -15,7 +26,17 @@ import {
   protectedKindOf,
   resolveInVault,
 } from "@huhu/vault";
-import { GitRunner } from "./git.js";
+import { readDocumentCommits } from "./document-commits.js";
+import type { FileHistory } from "./history.js";
+import { GitRunner, gitSignal, gitInstalled } from "./git.js";
+import {
+  captureWorkbenchBaseline,
+  readWorkbenchStable,
+  workbenchBaselineChanged,
+  type WorkbenchRepositoryBaseline,
+} from "./workbench-baseline.js";
+import { unstageWorkbenchIndex } from "./workbench-index.js";
+import { commitWorkbenchIndex } from "./workbench-commit.js";
 
 export interface GitFileStatus {
   path: string;
@@ -82,6 +103,7 @@ const toolReadOptions = {
 /** Vault 根目录下用户自己的 Git 仓库（与文件历史的 shadow 仓库无关）。 */
 export class VaultGit {
   private git: GitRunner;
+  private readonly historyPager = new GitHistoryPager();
 
   constructor(
     private readonly root: string,
@@ -124,6 +146,32 @@ export class VaultGit {
     return JSON.stringify(instance);
   }
 
+  /** Read-only comparison token. It does not authorize or lock a later write. */
+  workbenchBaseline(signal?: AbortSignal): Promise<WorkbenchRepositoryBaseline> {
+    return captureWorkbenchBaseline(this.root, this.git, signal);
+  }
+
+  async workbenchStatus(signal?: AbortSignal) {
+    const { value, workbenchRepository } = await readWorkbenchStable(
+      this.root,
+      this.git,
+      () => this.status(false, signal),
+      { ...gitSignal(signal), listOnlyFallback: true },
+    );
+    return { ...value, workbenchRepository };
+  }
+
+  async stagedPreview(path: string, expected: WorkbenchRepositoryBaseline, signal?: AbortSignal) {
+    const { value, workbenchRepository } = await readWorkbenchStable(
+      this.root,
+      this.git,
+      () => this.diff({ path, staged: true, stablePreview: true, ...gitSignal(signal) }),
+      { ...gitSignal(signal), expected },
+    );
+    if (!workbenchRepository) throw workbenchBaselineChanged();
+    return { diff: value, workbenchRepository };
+  }
+
   async baseline(): Promise<RepositoryBaseline> {
     const id = await this.toolIdentity();
     const head =
@@ -153,7 +201,7 @@ export class VaultGit {
     return { created: true, gitignore: DEFAULT_GITIGNORE };
   }
 
-  async status(tool = false): Promise<{ branch: string | null; files: GitFileStatus[] }> {
+  async status(tool = false, signal?: AbortSignal): Promise<{ branch: string | null; files: GitFileStatus[] }> {
     this.assertRepo();
     const out = (
       await this.git.run(
@@ -165,7 +213,7 @@ export class VaultGit {
           "--untracked-files=all",
           ...(tool ? ["--ignore-submodules=all"] : []),
         ],
-        tool ? toolReadOptions : {},
+        { ...(tool ? toolReadOptions : {}), ...gitSignal(signal) },
       )
     ).stdout;
     const parts = out.split("\0").filter(Boolean);
@@ -191,13 +239,109 @@ export class VaultGit {
     };
   }
 
-  async history(request: GitHistoryRequest, signal: AbortSignal) {
+  /** The NoteInspector uses the existing project authority but never enumerates unrelated commits or changed files. */
+  async documentVersion(
+    request: DocumentCommitsRequest | DocumentFileRequest,
+    context: CapabilityContext,
+    history: FileHistory,
+  ): Promise<DocumentCommitsResponse | { kind: "document-file"; id: string; content: HistoryFileContent }> {
+    const { caller, subject, requestId, signal } = context;
+    const current = () => {
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+    };
+    const guard = () => context.currentKnowledge?.() ?? context.knowledge;
+    const canRead = (p: string) => {
+      current();
+      const now = guard();
+      return allowToolPath(p) && history.canReference(p) && (now ? now.allowPath(p, "evidence") : caller === "desktop");
+    };
+    current();
+    assertToolPath(this.root, request.path);
+    if (!canRead(request.path)) throw errors.notFound("此文档的项目历史不可读");
+    const available = await gitInstalled();
+    current();
+    if (!available || !this.isRepo()) {
+      if (request.kind === "document-file") throw errors.notFound("项目仓库不再可用");
+      return {
+        kind: "document-commits",
+        state: available ? "not-repository" : "git-unavailable",
+        head: null,
+        entries: [],
+        next: null,
+        boundary: "complete",
+      };
+    }
+    const git = (args: string[], input?: string) =>
+      this.git.run(args, {
+        signal,
+        env: gitHistoryEnvironment,
+        okCodes: [1, 128],
+        ...(input !== undefined && { input }),
+      });
+    const owner = {
+      pager: this.historyPager,
+      current: async () => {
+        current();
+        this.assertRepo();
+        const now = guard();
+        const scope = await gitHistoryProjectScope(git, [
+          "document",
+          caller,
+          subject ?? requestId,
+          this.root,
+          now?.policyStamp ?? null,
+          now?.deletionEpoch ?? null,
+        ]);
+        current();
+        return { scope, canContinue: !!subject };
+      },
+    };
+    if (request.kind === "document-commits") return readDocumentCommits(git, request, canRead, owner);
+    const listRequest: DocumentCommitsRequest = {
+      kind: "document-commits",
+      path: request.path,
+      limit: request.limit,
+      ...(request.cursor ? { cursor: request.cursor } : {}),
+    };
+    const locate = async () => {
+      const page = await readDocumentCommits(git, listRequest, canRead, owner, false);
+      const entry = page.entries.find((row) => row.id === request.id);
+      if (request.head !== page.head || !entry) throw errors.notFound("此文件的所选项目版本不再可读");
+      return entry;
+    };
+    const entry = await locate();
+    const selected = await readGitHistory(git, { kind: "file", id: entry.id, path: entry.path }, canRead, owner);
+    if (selected.kind !== "file" || selected.id !== entry.id || selected.path !== entry.path)
+      throw errors.notFound("此项目版本不再可读");
+    const final = await locate();
+    if (entry.path !== final.path || entry.oldPath !== final.oldPath) throw errors.notFound("此项目版本不再可读");
+    current();
+    if (selected.after.kind === "text" && !history.canRecord(entry.path, Buffer.from(selected.after.text)))
+      return { kind: "document-file", id: entry.id, content: { kind: "restricted" } };
+    return { kind: "document-file", id: entry.id, content: selected.after };
+  }
+
+  async history(request: GitHistoryRequest, context: CapabilityContext) {
+    const { signal, caller, subject, requestId } = context;
     this.assertRepo();
-    return readGitHistory(
-      (args) => this.git.run(args, { signal, env: gitHistoryEnvironment, okCodes: [1, 128] }),
-      request,
-      allowToolPath,
-    );
+    const git = (args: string[], input?: string) =>
+      this.git.run(args, {
+        signal,
+        env: gitHistoryEnvironment,
+        okCodes: [1, 128],
+        ...(input !== undefined && { input }),
+      });
+    const current = async () => {
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      this.assertRepo();
+      const scope = await gitHistoryProjectScope(git, ["vault", caller, subject ?? requestId, this.root]);
+      signal.throwIfAborted();
+      context.assertCapabilityCurrent?.();
+      return { scope, canContinue: !!subject };
+    };
+    return readGitHistory(git, request, allowToolPath, { pager: this.historyPager, current });
   }
 
   async log(limit = 50, ref = "HEAD", tool = false): Promise<GitCommit[]> {
@@ -222,23 +366,35 @@ export class VaultGit {
   }
 
   /** 差异：`staged` 比较暂存区与 HEAD，否则工作区与暂存区；`commit` 给出某次提交的变更。 */
-  async diff(opts: { path?: string; staged?: boolean; commit?: string; tool?: boolean }): Promise<string> {
+  async diff(opts: {
+    path?: string;
+    staged?: boolean;
+    commit?: string;
+    tool?: boolean;
+    stablePreview?: boolean;
+    signal?: AbortSignal;
+  }): Promise<string> {
     this.assertRepo();
     if (opts.commit !== undefined && !/^[0-9a-f]{40,64}$/.test(opts.commit)) throw errors.invalidInput("提交 id 无效");
     const p = opts.path !== undefined ? normalizeRelPath(opts.path) : undefined;
     if (p && isVaultLocalPath(p)) throw errors.permissionDenied(p);
     const flags = [
       "--no-color",
-      ...(opts.tool ? ["--no-ext-diff", "--no-textconv", "--ignore-submodules=all", "--no-renames"] : []),
+      ...(opts.tool || opts.stablePreview ? ["--no-ext-diff", "--no-textconv"] : []),
+      ...(opts.tool ? ["--ignore-submodules=all", "--no-renames"] : []),
     ];
     const args = opts.commit
       ? ["show", "--format=", ...flags, opts.commit]
-      : ["diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
+      : // Porcelain diff may otherwise write refreshed stat data into the user's
+        // index after a confirmed worktree-only restore, even with optional locks off.
+        // Scope the setting to this one observer; never change repository config.
+        ["-c", "diff.autoRefreshIndex=false", "diff", ...flags, ...(opts.staged ? ["--cached"] : [])];
     return (
       await this.git.run(
         [...args, "--", ...(p ? [":(top,literal)" + p] : []), ":(top,literal,icase,exclude).huhu/local"],
         {
           ...(opts.tool ? toolReadOptions : {}),
+          ...gitSignal(opts.signal),
           env: { ...(opts.tool ? toolReadOptions.env : {}), GIT_LITERAL_PATHSPECS: "0" },
         },
       )
@@ -275,6 +431,10 @@ export class VaultGit {
     );
   }
 
+  unstageApproved(paths: string[], expected: WorkbenchRepositoryBaseline, check: () => void, signal?: AbortSignal) {
+    return unstageWorkbenchIndex(this.root, this.git, paths, expected, check, signal);
+  }
+
   async unstage(paths: string[]): Promise<void> {
     this.assertRepo();
     if (paths.length === 0) return;
@@ -286,6 +446,27 @@ export class VaultGit {
     await this.git.run(
       hasHead ? ["reset", "--quiet", "HEAD", "--", ...ps] : ["rm", "--cached", "--quiet", "-r", "--", ...ps],
     );
+  }
+
+  async commitApproved(
+    message: string,
+    paths: string[],
+    expected: WorkbenchRepositoryBaseline,
+    check: () => void,
+    signal?: AbortSignal,
+  ): Promise<GitCommit> {
+    this.assertRepo();
+    const id = await commitWorkbenchIndex(this.root, this.git, this.identity, message, paths, expected, check, signal);
+    try {
+      const committed = (await this.log(1, id))[0];
+      if (!committed || committed.id !== id) throw workbenchBaselineChanged();
+      return committed;
+    } catch {
+      throw new HuhuError("WRITE_PARTIAL", "提交已发布，但回执未核验，请回查原操作。", {
+        retryable: false,
+        details: { outcome: "unknown" },
+      });
+    }
   }
 
   async commit(message: string): Promise<GitCommit> {

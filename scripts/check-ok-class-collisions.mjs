@@ -138,12 +138,7 @@ function walk(dir, exts, acc = []) {
 
 const parseCss = (file) => postcss.parse(readFileSync(file, "utf8"), { from: file });
 const assets = resolve(process.argv[3] ?? join(ROOT, "apps/desktop/out/renderer/assets"));
-const inputs = desktop
-  ? readdirSync(assets)
-      .filter((name) => name.endsWith(".css"))
-      .sort()
-      .map((name) => join(assets, name))
-  : [resolve(builtPath)];
+const inputs = desktop ? walk(assets, [".css"], []).sort() : [resolve(builtPath)];
 // The PostCSS plugin marks OK output with explicit layer names. Every asset is
 // scanned because the bundler can extract these layers into any chunk.
 function isOkLayer(name) {

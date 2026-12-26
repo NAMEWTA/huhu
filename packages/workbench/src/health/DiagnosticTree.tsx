@@ -1,4 +1,5 @@
-import { Badge, Button, IconButton, StatusBranch, StatusTree } from "@huhu/ui";
+import { Badge, Button, IconButton } from "@huhu/ui";
+import { StatusBranch, StatusTree } from "@huhu/ui/status-tree";
 import { ArrowUpRight, HeartPulse } from "lucide-react";
 import { tHome } from "../i18n/zh-CN.js";
 import "./health.css";

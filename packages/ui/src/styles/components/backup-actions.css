@@ -1,0 +1,11 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .data-backup-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 3px 0 5px;
+  }
+}

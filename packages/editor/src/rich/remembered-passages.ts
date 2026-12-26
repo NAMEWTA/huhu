@@ -1,9 +1,10 @@
-import { Decoration as SourceDecoration, EditorView } from "@codemirror/view";
 import type { KnowledgePassage } from "@huhu/contracts";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { useMemo } from "react";
 import { markLayer, useMarks, useSurface } from "./editor-marks";
+import { isSourceSurface } from "./editor-surface";
+import { sourceOverlays } from "./source-view";
 import { buildTextIndex, findRangeInIndex } from "@/comments/anchor-search";
 import { commentQuoteText } from "@inkeep/open-knowledge-core/comments/leaf-text";
 import { findAllPassages } from "@inkeep/open-knowledge-core/comments/passage-match";
@@ -40,10 +41,11 @@ export function useRememberedPassages(
     if (!surface) return null;
     const matching =
       passages?.filter(({ exact, start, end }) => end > start && value.slice(start, end) === exact) ?? [];
-    if (!(surface instanceof EditorView))
+    if (!isSourceSurface(surface))
       return !surface.isDestroyed && matching.length
         ? rememberedPassageDecorations(surface.state.doc, matching)
         : DecorationSet.empty;
+    const { Decoration: SourceDecoration } = sourceOverlays();
     if (!matching.length) return SourceDecoration.none;
     const crlf = value.includes("\r");
     const offset = (pos: number) =>

@@ -1,6 +1,6 @@
 import { noteTemplateInput, type VaultListEntry, type VaultListOutput } from "@huhu/contracts";
 import { attachFile } from "../attach.js";
-import { isHiddenPath } from "./hiddenPaths.js";
+import type { DisplayHidden } from "./displayRules.js";
 
 /** 资源管理器的宿主依赖（OK 文件树 → Huhu 能力）。纯逻辑，可单测；React 与 vendor 都不在这里。 */
 export interface EngineLike {
@@ -14,19 +14,20 @@ export interface HostFsEntry {
   size?: number;
   mtimeMs?: number;
   protected?: string;
+  agentsAccess?: VaultListEntry["agentsAccess"];
   linkOutside?: boolean;
   linkCycle?: boolean;
 }
 
 export interface ListedDirState {
-  entries: { path: string; kind: "file" | "dir" | "symlink" }[];
+  entries: Pick<HostFsEntry, "path" | "kind" | "agentsAccess">[];
   truncated: boolean;
 }
 
 /** 每份快照只扫描一次文件，再按目录汇总到祖先。点文件可见，点目录及其后代不可见。 */
 export function indexedFolderCounts(
   entries: readonly { path: string; type: "file" | "dir" }[],
-  hidden: readonly string[],
+  hidden: DisplayHidden,
   visibleFilePaths: ReadonlySet<string> | null = null,
 ) {
   const direct = new Map<string, number>();
@@ -34,7 +35,7 @@ export function indexedFolderCounts(
     if (type === "file" && visibleFilePaths && !visibleFilePaths.has(path)) continue;
     const dir = type === "dir" ? path : dirOf(path);
     if (!dir || dir.startsWith(".") || dir.includes("/.")) continue;
-    if (hidden.length && isHiddenPath(path, hidden)) continue;
+    if (hidden(path, type)) continue;
     direct.set(dir, (direct.get(dir) ?? 0) + Number(type === "file"));
   }
   const counts = new Map<string, number>();
@@ -48,7 +49,7 @@ export function indexedFolderCounts(
 export function folderFileCounts(
   indexed: ReadonlyMap<string, number> | undefined,
   loaded: ReadonlyMap<string, ListedDirState>,
-  hidden: readonly string[],
+  hidden: DisplayHidden,
   visibleFilePaths: ReadonlySet<string> | null,
 ) {
   type Count = { files: number; partial: boolean };
@@ -58,11 +59,16 @@ export function folderFileCounts(
     if (cached) return cached;
     const listing = loaded.get(dir);
     // 索引由文件反推目录，因此已知快照中不含任何文件的目录没有条目。
-    if (!listing) return indexed && { files: indexed.get(dir) ?? 0, partial: false };
+    if (!listing) {
+      // .agents is intentionally excluded from the index; an unread branch
+      // is not an empty one.
+      if (dir === ".agents" || dir.startsWith(".agents/")) return { files: 0, partial: true };
+      return indexed && { files: indexed.get(dir) ?? 0, partial: false };
+    }
     let files = 0;
     let partial = listing.truncated;
     for (const entry of listing.entries) {
-      if (hidden.length && isHiddenPath(entry.path, hidden)) continue;
+      if (hidden(entry.path, entry.kind)) continue;
       if (entry.kind === "dir") {
         const child = count(entry.path);
         files += child?.files ?? 0;
@@ -81,7 +87,7 @@ export function folderFileCounts(
 
 export interface FilesDepsOptions {
   engine: EngineLike;
-  getHidden(): readonly string[];
+  isDisplayHidden: DisplayHidden;
   getShowHidden(): boolean;
   /** A08：移动 / 重命名 / 复制 / 删除之前，把打开着的相关文档落盘；返回 false 表示失败（不继续、不丢草稿）。 */
   beforeMutate(paths: string[]): Promise<boolean>;
@@ -116,6 +122,7 @@ const toFs = (e: VaultListEntry): HostFsEntry => ({
   ...(e.size !== undefined ? { size: e.size } : {}),
   ...(e.mtimeMs !== undefined ? { mtimeMs: e.mtimeMs } : {}),
   ...(e.protected ? { protected: e.protected } : {}),
+  ...(e.agentsAccess ? { agentsAccess: e.agentsAccess } : {}),
   ...(e.linkTarget && !e.linkTarget.inside ? { linkOutside: true } : {}),
   ...(e.linkTarget?.cycle ? { linkCycle: true } : {}),
 });
@@ -126,24 +133,41 @@ export function createFilesDeps(o: FilesDepsOptions) {
   };
   return {
     async list(dir: string) {
-      const entries: HostFsEntry[] = [];
+      const entriesByPath = new Map<string, HostFsEntry | null>();
       let cursor: string | undefined;
       let truncated = false;
+      let repeated = false;
       for (let page = 0; page < LIST_MAX_PAGES; page++) {
         const r = await o.engine.call<VaultListOutput>("vault.list", {
           dir,
           includeProtected: false,
+          purpose: "workbench-files",
           limit: LIST_PAGE_LIMIT,
           ...(cursor ? { cursor } : {}),
         });
-        entries.push(
-          ...r.entries
-            .filter((entry) => !entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")))
-            .map(toFs),
-        );
+        for (const entry of r.entries) {
+          if (entriesByPath.has(entry.path)) {
+            // The same path may change kind between cursor pages. Even a
+            // filtered receipt makes this an observed incomplete snapshot.
+            repeated = true;
+            truncated = true;
+          }
+          const visible =
+            (entry.protected === "agents" && !!entry.agentsAccess) ||
+            (!entry.protected && (entry.kind !== "dir" || !entry.name.startsWith(".")));
+          // Keep the path identity, but never retain metadata from an earlier
+          // visible receipt if this one fails the existing projection.
+          entriesByPath.set(entry.path, visible ? toFs(entry) : null);
+        }
         cursor = r.nextCursor;
         if (!cursor) break;
         if (page === LIST_MAX_PAGES - 1) truncated = true;
+      }
+      const entries = [...entriesByPath.values()].filter((entry): entry is HostFsEntry => entry !== null);
+      if (repeated) {
+        // Match listDir's directory-first, code-point order for the latest kind.
+        const key = (entry: HostFsEntry) => `${entry.kind === "dir" ? 0 : 1}:${entry.name}`;
+        entries.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
       }
       o.onListed?.(dir, { entries, truncated });
       return { entries, truncated };
@@ -160,7 +184,7 @@ export function createFilesDeps(o: FilesDepsOptions) {
         )
         .map((n) => ({ name: baseOf(n.path), path: n.path, kind: "file" as const }));
     },
-    hiddenPaths: () => o.getHidden(),
+    isDisplayHidden: o.isDisplayHidden,
     showHidden: () => o.getShowHidden(),
     async rename(i: { kind: "file" | "folder" | "asset"; fromPath: string; toPath: string }) {
       const rename = async () => {

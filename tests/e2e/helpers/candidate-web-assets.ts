@@ -16,8 +16,8 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
   const root = await mkdtemp("/tmp/hc-wa-");
   const assets = path.join(root, "web");
   const vault = path.join(root, "vault");
-  const index = path.join(assets, "index.html");
-  const held = path.join(root, "index.html.held");
+  const index = path.join(assets, "web.html");
+  const held = path.join(root, "web.html.held");
   const archive = path.join(resources, "app.asar");
   const relativeEntry = "out/main/engine.js";
   const entry = path.join(archive, relativeEntry);
@@ -143,7 +143,7 @@ export async function verifyCandidateMissingWebEntry({ app, resources, confirmEn
       body: JSON.stringify({
         archive,
         engineEntry: relativeEntry,
-        indexSource: path.join(source, "index.html"),
+        indexSource: path.join(source, "web.html"),
         assetRoot: assets,
         indexSha256: createHash("sha256").update(expectedIndex).digest("hex"),
         pid,

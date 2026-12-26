@@ -59,6 +59,8 @@ export interface DispatcherDeps {
 const NEEDS_IDEMPOTENCY = new Set(["write", "execute"]);
 
 type Invocation = {
+  readDefinition?: CapabilityDefinition;
+  verifySearch?: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean;
   caller: Caller;
   subject: string;
   session?: McpSessionIdentity | undefined;
@@ -192,12 +194,13 @@ export class Dispatcher {
     const started = (this.d.now ?? Date.now)();
     const raw = await this.run(invocation, req, signal);
     const def = this.d.registry.get(req.capability);
-    const result = this.projectKnowledge(
+    const projected = this.projectKnowledge(
       invocation,
       req.capability,
       bindKnowledgeResources(req.capability, req.input, def?.scope !== "read"),
       raw,
     );
+    const result = this.deliverRead(invocation, invocation.readDefinition, projected);
     if (!isWorkbenchCaller(caller) && !caller.startsWith("plugin:")) {
       try {
         this.d.audit.add({
@@ -234,18 +237,21 @@ export class Dispatcher {
   }
 
   private projectKnowledge(
-    actor: KnowledgeActor,
+    actor: KnowledgeActor & Pick<Invocation, "verifySearch">,
     capability: string,
     binding: KnowledgeBinding | undefined,
     result: CapabilityResult<unknown>,
+    executing = false,
   ): CapabilityResult<unknown> {
     const knowledge = this.d.knowledgeAccess;
     if (!knowledge || !knowledgeSurface(capability)) return result;
-    const guard = knowledge.guard(actor);
-    if (!guard.active) return result;
-    if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
+    const guard = knowledge.guard(actor, executing);
     try {
-      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data) };
+      if (result.ok && capability === "vault.search" && actor.verifySearch && !actor.verifySearch(guard))
+        return this.fail(errors.notFound("资料不存在或不可访问"));
+      if (!guard.active) return result;
+      if (result.ok && completedDesktopNoteDeletion(actor, capability, binding, result.data)) return result;
+      if (result.ok) return { ...result, data: knowledge.project(actor, capability, binding, result.data, executing) };
       guard.assert(binding);
       const authorizedRevision =
         capability === "knowledge.read" && result.error.details?.["reason"] === "REVISION_UNAVAILABLE";
@@ -359,8 +365,8 @@ export class Dispatcher {
     mode: "ordinary" | "command" | "step" = "ordinary",
   ): Promise<CapabilityResult<unknown>> {
     const ledger = this.d.operations?.ledger;
-    if (!ledger)
-      return this.fail(this.d.readOnly ? errors.readOnlyVault() : errors.invalidInput("此能力需要可写的持久操作记录"));
+    if (this.d.readOnly) return this.fail(errors.readOnlyVault());
+    if (!ledger) return this.fail(errors.invalidInput("此能力需要可写的持久操作记录"));
     if (signal.aborted) return this.cancelled();
     try {
       const { entry, mismatch, fresh } = ledger.claim(
@@ -536,6 +542,30 @@ export class Dispatcher {
     );
   }
 
+  private assertCurrent(invocation: Invocation, def: CapabilityDefinition) {
+    const { caller, subject, commandContext, automation } = invocation;
+    if (commandContext) this.assertCommandCurrent(commandContext);
+    const denied =
+      this.commandAuthorization(commandContext ? { caller, subject } : invocation, def) ||
+      this.commandDependencies(caller, def, automation);
+    if (denied) throw denied;
+  }
+
+  // 工具选择、插件实例或委派链可以在读取期间改变。已经产生的写入有自己的回执语义。
+  private deliverRead(
+    invocation: Invocation,
+    def: CapabilityDefinition | undefined,
+    result: CapabilityResult<unknown>,
+  ) {
+    if (!result.ok || def?.scope !== "read") return result;
+    try {
+      this.assertCurrent(invocation, def);
+      return result;
+    } catch (error) {
+      return this.fail(error instanceof HuhuError ? error : errors.permissionDenied(def.name));
+    }
+  }
+
   private currentAuthorization(caller: Caller, def: CapabilityDefinition): HuhuError | null {
     if (!this.d.isPluginEnabled(def.plugin)) return errors.pluginDisabled(def.plugin);
     if (this.d.registry.get(def.name) !== def) return errors.capabilityNotFound(def.name);
@@ -630,22 +660,32 @@ export class Dispatcher {
       commandContext: context,
       delegatedBy: { pluginId: def.plugin, command: def.name, caller, subject: prior.subject, vaultInstance },
     };
+    const knowledge = bindKnowledgeResources(target.name, parsed.data, target.scope !== "read");
+    const deliver = (result: CapabilityResult<unknown>) =>
+      this.deliverRead(delegated, target, this.projectKnowledge(delegated, target.name, knowledge, result));
     if (target.scope === "read" && step === undefined)
-      return this.execute(target, delegated, req, parsed.data, signal, parentOperationId);
+      return deliver(await this.execute(target, delegated, req, parsed.data, signal, parentOperationId));
     const slot = CapabilityIntentKeySchema.safeParse(step);
     if (!parentOperationId || !slot.success)
       return this.fail(errors.invalidInput("持久步骤需要写入命令的父意图和稳定的步骤标识"));
     const key = intentDigest([parentOperationId, slot.data]);
     const owner = JSON.stringify(["extension-step", this.d.operations?.vaultInstance, parentOperationId]);
-    const knowledge = bindKnowledgeResources(target.name, parsed.data, target.scope !== "read");
+    // 步骤名仍由原账本校验输入。只读排名的本次授权证明不能从回执或并发调用继承。
+    let executedHere = false;
+    const execute = () => {
+      executedHere = true;
+      return this.execute(target, delegated, { ...req, idempotencyKey: key }, parsed.data, signal, parentOperationId);
+    };
     const result = await this.durable(
       target,
       { owner, capability: def.name, key, input: [target.name, parsed.data], ...(knowledge && { knowledge }) },
       signal,
-      () => this.execute(target, delegated, { ...req, idempotencyKey: key }, parsed.data, signal, parentOperationId),
+      execute,
       "step",
     );
-    return this.projectKnowledge(delegated, target.name, knowledge, result);
+    if (result.ok && !executedHere && target.scope === "read" && target.name === "vault.search")
+      return deliver(await execute());
+    return deliver(result);
   }
 
   private async run(
@@ -733,6 +773,8 @@ export class Dispatcher {
       if (currentDenial) return this.fail(currentDenial);
       if (this.closing && def.scope !== "read") return this.fail(errors.engineClosing());
     }
+    if (def.scope === "read") invocation.readDefinition = def;
+    else delete invocation.readDefinition;
     const command = typeof def.commandInvocation === "object" ? def.commandInvocation : undefined;
     if (
       invocation.recovered &&
@@ -891,7 +933,7 @@ export class Dispatcher {
       outer.addEventListener("abort", cancel, { once: true });
     });
     timeout.catch(() => undefined); // 避免 handler 先完成时的未处理拒绝
-    const knowledge = this.d.knowledgeAccess?.guard(invocation);
+    const knowledge = this.d.knowledgeAccess?.guard(invocation, true);
     const binding = bindKnowledgeResources(def.name, input, def.scope !== "read");
     const directSsh = def.plugin === "ssh" && !invocation.forwarder && !delegatedBy && !invocation.taskScoped;
     const sshSubject = !directSsh
@@ -916,16 +958,17 @@ export class Dispatcher {
       },
       ...(sshSubject && { sshManagementGrant: () => sshManagementGrant() }),
       ...(knowledge?.active && { knowledge }),
-      ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation) }),
+      ...(knowledge &&
+        def.name === "vault.search" && {
+          bindSearchVisibility: (verify: NonNullable<Invocation["verifySearch"]>) => {
+            invocation.verifySearch = verify;
+          },
+        }),
+      ...(this.d.knowledgeAccess && { currentKnowledge: () => this.d.knowledgeAccess!.guard(invocation, true) }),
       assertCapabilityCurrent: () => {
         ac.signal.throwIfAborted();
-        const { commandContext, automation } = invocation;
-        if (commandContext) this.assertCommandCurrent(commandContext);
-        const denied =
-          this.commandAuthorization(commandContext ? { caller, subject } : invocation, def) ||
-          this.commandDependencies(caller, def, automation);
-        if (denied) throw denied;
-        this.d.knowledgeAccess?.guard(invocation).assert(binding);
+        this.assertCurrent(invocation, def);
+        this.d.knowledgeAccess?.guard(invocation, true).assert(binding);
       },
       ...(session && { session }),
       ...(delegatedBy && { delegatedBy }),
@@ -961,7 +1004,7 @@ export class Dispatcher {
       ) {
         // Publishing a managed page changes its own revision. Only acknowledge the
         // exact bytes supplied by the owner. projectKnowledge rechecks the path.
-        const current = this.d.knowledgeAccess?.guard(invocation);
+        const current = this.d.knowledgeAccess?.guard(invocation, true);
         if (current?.stamp !== knowledge.stamp) {
           const text = (input as { text?: unknown } | undefined)?.text;
           if (
@@ -981,6 +1024,7 @@ export class Dispatcher {
         def.name,
         binding,
         this.projectOutput(def, { ok: true, data }, parentOperationId),
+        true,
       );
     } catch (e) {
       if (!interrupted && e instanceof HuhuError) return this.fail(e);

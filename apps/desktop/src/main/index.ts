@@ -49,6 +49,7 @@ import { EngineSupervisor } from "./engine-supervisor.js";
 import { acknowledgeExitSaveFeedback, readExitSaveFeedback, showExitSaveFeedback } from "./exit-feedback.js";
 import { registerMailAttachmentPicker } from "./mail-attachment-picker.js";
 import { handleVaultMediaRequest } from "./preview-protocol.js";
+import { desktopAssetStore } from "./renderer-assets.js";
 import {
   hardenWindowForPreview,
   previewSchemePrivileges,
@@ -130,8 +131,12 @@ let preview: PreviewController | null = null;
 
 const recoveryPages = new WeakMap<BrowserWindow, string>();
 const workbenchAddresses = new WeakMap<BrowserWindow, string>();
+const retryingRecovery = new WeakSet<BrowserWindow>();
 const showingRecovery = (win: BrowserWindow) =>
   !win.isDestroyed() && recoveryPages.get(win) === win.webContents.getURL();
+// Keep the close guard during the transition to/from the independent document.
+// Only a successful, trusted workbench navigation releases this marker.
+const recoveringWindow = (win: BrowserWindow) => !win.isDestroyed() && recoveryPages.has(win);
 
 function automationNotice(value: unknown) {
   if (!value || typeof value !== "object" || !("id" in value) || !("title" in value) || !("occurrence" in value))
@@ -268,12 +273,17 @@ function requestWindowExit(win: BrowserWindow) {
 }
 
 function rendererAddress(): string {
-  return process.env["ELECTRON_RENDERER_URL"] ?? `${APP_ORIGIN}/index.html`;
+  const devOrigin = process.env["ELECTRON_RENDERER_URL"];
+  return devOrigin ? new URL("/desktop.html", devOrigin).href : `${APP_ORIGIN}/desktop.html`;
 }
 
-async function recoverUnresponsiveWindow(win: BrowserWindow): Promise<boolean> {
+async function recoverUnresponsiveWindow(win: BrowserWindow, signal: AbortSignal): Promise<boolean> {
   if (win.isDestroyed()) return false;
   const recovery = showingRecovery(win);
+  const document = win.webContents.getURL();
+  // A renderer may have already crashed before the close check finished. A
+  // still-live attempt must remain cancellable (including app-wide quit).
+  const cancellable = !signal.aborted;
   const answer = await dialog.showMessageBox(win, {
     type: "warning",
     title: "无法确认退出",
@@ -284,8 +294,22 @@ async function recoverUnresponsiveWindow(win: BrowserWindow): Promise<boolean> {
     buttons: recovery ? ["保留窗口", "重新加载工作台", "未确认保存，仍关闭"] : ["保留窗口", "重新加载工作台"],
     defaultId: 0,
     cancelId: 0,
+    ...(cancellable && { signal }),
   });
-  if (answer.response === 1 && !win.isDestroyed()) await win.loadURL(workbenchAddresses.get(win) ?? rendererAddress());
+  if (win.isDestroyed() || (cancellable && signal.aborted) || win.webContents.getURL() !== document) return false;
+  if (answer.response === 1) {
+    // Reload means stay, never permission to discard. Even while quitting, a
+    // failed explicit reload must recreate the independent recovery document.
+    retryingRecovery.add(win);
+    try {
+      await win.loadURL(workbenchAddresses.get(win) ?? rendererAddress());
+    } catch {
+      // did-fail-load owns the actual failure page. Keep the window retryable.
+    } finally {
+      retryingRecovery.delete(win);
+    }
+    return false;
+  }
   return recovery && answer.response === 2 && showingRecovery(win);
 }
 
@@ -298,7 +322,7 @@ function canCloseWindow(win: BrowserWindow): WindowExit {
   const decision = (async () => {
     const result = await request.result;
     if (result === "unavailable") {
-      return recoverUnresponsiveWindow(win);
+      return recoverUnresponsiveWindow(win, request.signal);
     }
     if (request.signal.aborted || result === "stay") return false;
     if (result === "timeout") console.warn("退出前保存未在 3 秒内回执");
@@ -374,7 +398,7 @@ function createWindow(
   // 点窗口 X：窗口销毁后 before-quit 已经没有可通知的界面了，所以在这里先落盘再关
   let closing = false;
   win.on("close", (event) => {
-    if (flushedForQuit || (!supervisor && !quitting)) return;
+    if (flushedForQuit || (!supervisor && !quitting && !recoveringWindow(win))) return;
     event.preventDefault();
     if (closing || quitting) return;
     closing = true;
@@ -401,22 +425,44 @@ function createWindow(
     (nonce) => preview?.grants.get(nonce) !== undefined,
   );
   let workbenchDocument = false;
+  const rememberWorkbenchAddress = (url: string) => {
+    if (!chrome.trustedDocument(url)) return false;
+    workbenchAddresses.set(win, url);
+    return true;
+  };
   win.webContents.on("did-navigate", (_event, url) => {
-    workbenchDocument = chrome.trustedDocument(url);
+    workbenchDocument = rememberWorkbenchAddress(url);
+    if (workbenchDocument) recoveryPages.delete(win);
   });
+  // Desktop deep links are replaced by the real workbench navigation. Read
+  // only the current main-document URL; a subframe cannot set the retry target.
+  win.webContents.on("did-navigate-in-page", () => rememberWorkbenchAddress(win.webContents.getURL()));
   const showRecovery = (detail: string) => {
-    if (win.isDestroyed() || quitting || flushedForQuit) return;
-    const recovery = windowErrorPage(detail, app.getPath("logs"), address, chrome.colors(win));
+    if (win.isDestroyed() || flushedForQuit || (quitting && !retryingRecovery.has(win))) return;
+    const recovery = windowErrorPage(
+      detail,
+      app.getPath("logs"),
+      workbenchAddresses.get(win) ?? address,
+      chrome.colors(win),
+    );
     recoveryPages.set(win, recovery);
     void win.loadURL(recovery).catch(() => undefined);
   };
   // 只为工作台主框架的实际失败显示错误页。新导航取消旧加载时会报告 ERR_ABORTED。
   win.webContents.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3 || !isTrustedUrl(url)) return;
+    // For an actual new failed workbench load, remember its trusted target. A
+    // repeated recovery retry keeps the exact previously captured target.
+    if (!recoveringWindow(win)) rememberWorkbenchAddress(url);
     showRecovery(`${desc} (${code})`);
   });
   win.webContents.on("render-process-gone", (_event, { reason }) => {
-    if (reason !== "clean-exit" && workbenchDocument) setImmediate(() => showRecovery(`工作台进程已退出（${reason}）`));
+    if (reason === "clean-exit" || !workbenchDocument) return;
+    rememberWorkbenchAddress(win.webContents.getURL());
+    setImmediate(() => {
+      if (workbenchDocument && !win.isDestroyed() && win.webContents.isCrashed())
+        showRecovery(`工作台进程已退出（${reason}）`);
+    });
   });
   void win.loadURL(address).catch(() => undefined);
   return win;
@@ -440,25 +486,32 @@ if (!gotLock) {
     // macOS 开发模式没有 .app 包，Dock 图标需要手动设置；打包后由 icns 提供
     if (process.platform === "darwin" && !app.isPackaged) app.dock?.setIcon(iconPath);
     const root = path.join(import.meta.dirname, "../renderer");
+    const assets = desktopAssetStore(
+      root,
+      app.isPackaged ? path.join(process.resourcesPath, "web") : undefined,
+      async (file) => {
+        const response = await net.fetch(pathToFileURL(file).href);
+        if (!response.ok) throw new Error("Renderer file unavailable");
+        return new Uint8Array(await response.arrayBuffer());
+      },
+    );
     protocol.handle("huhu-app", async (request) => {
       const url = new URL(request.url);
-      const rel = path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, "");
-      const file = path.join(root, rel || "index.html");
-      if (!file.startsWith(root)) return new Response("forbidden", { status: 403 });
-      // 渲染器资源里没有的子资源请求（笔记里的 <img src="docs/attachments/a.png">）→ 当作 Vault 相对路径读取（路径守卫同 HTML 预览）
-      if (!existsSync(file)) {
-        const media = await handleVaultMediaRequest(
-          {
-            url: request.url,
-            method: request.method,
-            accept: request.headers.get("accept"),
-            range: request.headers.get("range"),
-          },
-          current?.path ?? null,
-        );
-        if (media) return media;
-      }
-      return net.fetch(pathToFileURL(file).toString());
+      if (url.protocol !== "huhu-app:" || url.host !== "workbench") return new Response("not found", { status: 404 });
+      const asset = await assets(url.pathname, request.method);
+      if (asset) return asset;
+      // A genuinely unregistered relative media request may refer to the current Vault.
+      // An already-declared asset that is missing never enters this fallback.
+      const media = await handleVaultMediaRequest(
+        {
+          url: request.url,
+          method: request.method,
+          accept: request.headers.get("accept"),
+          range: request.headers.get("range"),
+        },
+        current?.path ?? null,
+      );
+      return media ?? new Response("not found", { status: 404 });
     });
     const broadcast = (state: string) => {
       for (const w of BrowserWindow.getAllWindows()) w.webContents.send("huhu:engineState", state);
@@ -876,8 +929,10 @@ if (!gotLock) {
       ".wav",
       ".zip",
     ]);
-    ipcMain.handle("huhu:openVaultFile", async (event, rel: unknown, reveal?: unknown) => {
+    ipcMain.handle("huhu:openVaultFile", async (event, rel: unknown, reveal?: unknown, vaultId?: unknown) => {
       assertTrusted(event.senderFrame?.url);
+      if (vaultId !== undefined && (typeof vaultId !== "string" || supervisor?.activeVaultId !== vaultId))
+        return "denied";
       if (!current || typeof rel !== "string" || rel.length === 0 || rel.length > 1000) return "denied";
       const root = realpathSync(current.path);
       let abs: string;
@@ -914,12 +969,16 @@ if (!gotLock) {
       clipboardQueue = result.catch(() => undefined);
       return result;
     };
-    ipcMain.handle("huhu:copyText", (event, value: unknown, clearAfterMs: unknown) => {
+    ipcMain.handle("huhu:copyText", (event, value: unknown, clearAfterMs: unknown, vaultId?: unknown) => {
       assertTrusted(event.senderFrame?.url);
       if (typeof value !== "string" || value.length > 100_000) return;
       const ms = typeof clearAfterMs === "number" && clearAfterMs > 0 ? Math.min(clearAfterMs, 600_000) : 0;
       // Serialize writes and expiry checks so an old read cannot clear a newer copy.
       return queueClipboard(async () => {
+        // A path-copy queued in a previous Vault must not succeed in the new one.
+        // Existing non-Vault text/secret copy callers retain their semantics.
+        if (vaultId !== undefined && (typeof vaultId !== "string" || supervisor?.activeVaultId !== vaultId))
+          throw new Error("原 Vault 已关闭或已切换。");
         await clipboard.writeText(value);
         if (clipboardTimer) clearTimeout(clipboardTimer);
         clipboardTimer = null;
@@ -1052,15 +1111,17 @@ if (!gotLock) {
       e.preventDefault();
       return;
     }
-    // 没有打开 Vault 时让启动页正常关闭。
+    // 普通无 Vault 启动页可直接退出；独立恢复页不能确认是否有未保存内容。
     const engine = supervisor;
-    if (!engine) {
+    const windows = BrowserWindow.getAllWindows();
+    const participants = engine ? windows : windows.filter(recoveringWindow);
+    if (!engine && participants.length === 0) {
       flushedForQuit = true;
       return;
     }
     e.preventDefault();
     quitting = true;
-    const exits = BrowserWindow.getAllWindows().map(canCloseWindow);
+    const exits = participants.map(canCloseWindow);
     const cancel = () => {
       for (const exit of exits) exit.signal.removeEventListener("abort", cancel);
       for (const exit of exits) exit.release();
@@ -1076,6 +1137,14 @@ if (!gotLock) {
       if (!allowed.every(Boolean) || exits.some((exit) => exit.signal.aborted) || supervisor !== engine) {
         cancel();
         quitting = false;
+        return;
+      }
+      // There is no engine to flush/stop in the failed initial launch, but the
+      // real recovery participant has now supplied a current, explicit decision.
+      if (!engine) {
+        for (const exit of exits) exit.signal.removeEventListener("abort", cancel);
+        flushedForQuit = true;
+        app.quit();
         return;
       }
       const resume = engine.current === "ready" || engine.current === "starting";

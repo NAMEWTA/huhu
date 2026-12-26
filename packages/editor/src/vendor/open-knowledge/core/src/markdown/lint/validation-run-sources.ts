@@ -1,4 +1,4 @@
-import { isLintPluginSelected, LINT_PLUGINS, type LinterConfig } from './plugins.ts';
+import { isLintPluginSelected, LINT_PLUGIN_DEFINITIONS, type LinterConfig } from './plugin-definitions.ts';
 import type { LinksValidationSetting, LintPluginId, ValidationSource } from './types.ts';
 
 export type ValidationRunMode =
@@ -17,7 +17,7 @@ export function deriveValidationRunSources(
   config: LinterConfig,
   run: ValidationRunMode,
 ): ValidationSource[] {
-  const sources: ValidationSource[] = LINT_PLUGINS.filter((plugin) =>
+  const sources: ValidationSource[] = LINT_PLUGIN_DEFINITIONS.filter((plugin) =>
     isLintPluginSelected(config, plugin.id),
   ).map((plugin) => plugin.id);
 

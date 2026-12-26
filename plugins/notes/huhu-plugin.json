@@ -11,7 +11,7 @@
   "activation": "vault-open",
   "contributes": {
     "modules": ["notes"],
-    "settingsPages": [],
+    "settingsPages": ["notes"],
     "homeWidgets": ["recent"],
     "commands": ["notes.new"],
     "capabilities": [
@@ -96,6 +96,7 @@
       "notes.preview.grant",
       "notes.previewEncoding",
       "notes.read",
+      "notes.referenceCreate",
       "notes.rename",
       "notes.save",
       "notes.setFavorite",

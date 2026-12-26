@@ -79,10 +79,12 @@ export function allowOrdinaryFile(
   deleted: readonly MemoryTombstone[],
   outbound = false,
   linked?: CheckLink,
+  observe?: (relative: string, sha256: string) => void,
 ) {
   if (!knowledgeTextPath.test(relative)) return true;
   const file = view.live(relative);
   if (!file) return true;
+  observe?.(relative, file.sha256);
   const text = file.bytes.toString("utf8");
   return (
     !checkCopy(relative, text, deleted, linked, file.sha256) && (!outbound || safeEvidenceText(relative + "\n" + text))

@@ -1,0 +1,13 @@
+{
+  "node": "24.18.1",
+  "git": "git version 2.50.1 (Apple Git-155)",
+  "ruleLists": 7,
+  "ordinaryEntries": 19,
+  "gitAndDisplayAgree": 19,
+  "generatedLiteralRoundtrip": 14,
+  "movedAndPreservedLines": 11,
+  "nonExpressionDelta": true,
+  "scope": "isolated ordinary data and real Git oracle; no actual Vault, UI or user files used",
+  "product": "d10be1e0c83b639fa562197c404bd4e90afb7f5f",
+  "tree": "5864418dd8cc615038b1587ec860538099716c50"
+}

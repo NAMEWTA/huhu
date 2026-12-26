@@ -1,6 +1,6 @@
 import { closeSync, lstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { DOMAIN_AUTOMATION_ACTIONS, errors, HuhuError, TASK_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import { AUTOMATION_DATABASE_PATH, type VaultFiles } from "@huhu/vault";
 import { drainPlanChanges, observePlanWrites, type PlanChange } from "./plan-changes.js";
@@ -118,6 +118,9 @@ function storageError(reason: string, retryable = false): HuhuError {
 function sqliteFailure(error: unknown): HuhuError {
   if (error instanceof HuhuError) return error;
   const failure = error as { code?: string; errcode?: number };
+  if (failure.code === "ENOSPC" || (failure.errcode !== undefined && (failure.errcode & 0xff) === 13))
+    return storageError("disk-full");
+  if (failure.code === "EBUSY") return storageError("busy", true);
   if (failure.errcode === 776) return storageError("hot-journal");
   if (failure.errcode !== undefined) {
     const primary = failure.errcode & 0xff;
@@ -159,6 +162,27 @@ function transaction<T>(database: DatabaseSync, write: boolean, run: (database: 
   }
 }
 
+// 事务仅同步使用 get/all/run，不跨 await 保留游标。限制动态 SQL 的驻留数量。
+class PlanConnection extends DatabaseSync {
+  private readonly statements = new Map<string, StatementSync>();
+
+  override prepare(...args: Parameters<DatabaseSync["prepare"]>): StatementSync {
+    if (args.length !== 1) return super.prepare(...args);
+    const [sql] = args;
+    const previous = this.statements.get(sql);
+    if (previous) return previous;
+    const statement = super.prepare(sql);
+    if (this.statements.size >= 128) this.statements.delete(this.statements.keys().next().value!);
+    this.statements.set(sql, statement);
+    return statement;
+  }
+
+  override close() {
+    this.statements.clear();
+    super.close();
+  }
+}
+
 /** The plan manager and scheduler share this connection. Transaction callbacks are synchronous. */
 export class PlanDatabase {
   readonly readOnly: boolean;
@@ -195,7 +219,7 @@ export class PlanDatabase {
     if (entry) checkHeader(file);
     else mkdirSync(path.dirname(file), { recursive: true });
 
-    const database = new DatabaseSync(file, { readOnly: this.readOnly });
+    const database = new PlanConnection(file, { readOnly: this.readOnly });
     try {
       const mode = database.prepare(this.readOnly ? "PRAGMA journal_mode" : "PRAGMA journal_mode=DELETE").get()?.[
         "journal_mode"

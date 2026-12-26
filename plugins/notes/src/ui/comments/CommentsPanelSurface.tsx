@@ -3,7 +3,7 @@ import { host, useEngine } from "@huhu/workbench";
 import { useMemo, useRef } from "react";
 import { docNameOf } from "./commentAdapter.js";
 import { useCommentsBridge } from "./useCommentsBridge.js";
-import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
+import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 
 export interface CommentsPanelSurfaceProps {
   path: string;
@@ -16,7 +16,8 @@ export interface CommentsPanelSurfaceProps {
 
 /** 详情栏“批注”页（经动态 import 加载，OK 评论 UI 不进首屏）。 */
 export default function CommentsPanelSurface(props: CommentsPanelSurfaceProps) {
-  const locale = useKnowledgeLocale();
+  const chosenLocale = useKnowledgeEditorLocale();
+  const locale = chosenLocale ?? "zh-Hans";
   const { vaultId } = useEngine();
   const { commentRoutes } = useCommentsBridge({ paths: props.paths, flush: props.flush });
   const known = useRef(props.paths);
@@ -51,7 +52,7 @@ export default function CommentsPanelSurface(props: CommentsPanelSurfaceProps) {
             },
           }
         : {})}
-      locale={locale}
+      locale={chosenLocale}
       readOnly={props.readOnly}
       readOnlyReason={locale === "en" ? "This note is read-only" : props.readOnlyReason}
     />

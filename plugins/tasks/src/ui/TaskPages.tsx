@@ -9,7 +9,7 @@ import {
   type VirtualRowGroup,
 } from "@huhu/ui";
 import { Ellipsis, ListTodo, PanelLeft, SlidersHorizontal } from "lucide-react";
-import { memo, useMemo, useRef, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useRef, type ReactNode } from "react";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { RailList, RailNote, useRail } from "./TaskFolderViews.js";
 import { TaskCalendar } from "./TaskCalendar.js";
@@ -313,6 +313,121 @@ export function NextBody({
   );
 }
 
+/** These result pages share the existing task scrollport and stable keyboard/focus
+ * retention. A non-Next result does not opt into its successor-chain UI. */
+function TaskResultRows({
+  tasks,
+  ctx,
+  layoutAnchor,
+}: {
+  tasks: readonly TaskDto[];
+  ctx: RowContext;
+  layoutAnchor?: number | undefined;
+}) {
+  const batches = useStableRowGroups(tasks, 2, 2);
+  const selectedIndex = useMemo(
+    () => (ctx.selectedId === null ? -1 : tasks.findIndex((task) => task.id === ctx.selectedId)),
+    [tasks, ctx.selectedId],
+  );
+  return (
+    <VirtualRowGroups
+      batches={batches}
+      selectedIndex={selectedIndex}
+      windowed={tasks.length > 80}
+      layoutAnchor={layoutAnchor}
+      scrollSelector=".tasks-scroll"
+      rowSelector=".tasks-row"
+      headingSelector="h2"
+      rowGap={1}
+      estimatedRowHeight={58}
+      groupClassName="tasks-next-row-batch"
+      renderBatch={({ key, start, end }) =>
+        tasks
+          .slice(start, end)
+          .map((task, offset) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              ctx={ctx}
+              batchKey={key}
+              position={start + offset + 1}
+              setSize={tasks.length}
+            />
+          ))
+      }
+    />
+  );
+}
+
+/** The per-day task window is insufficient when hundreds of dates have only
+ * one or two rows. Keep a second window over stable date identities; folds,
+ * logical selection and the chosen task remain owned by TasksModule. */
+function CompletedDays({
+  days,
+  today,
+  ctx,
+  folds,
+}: {
+  days: readonly CompletedDay[];
+  today: string;
+  ctx: RowContext;
+  folds: FoldState;
+}) {
+  const batches = useMemo(() => days.map(({ day }, index) => ({ key: day, start: index, end: index + 1 })), [days]);
+  const selectedIndex = useMemo(
+    () => days.findIndex(({ tasks }) => tasks.some(({ id }) => id === ctx.selectedId)),
+    [days, ctx.selectedId],
+  );
+  const pinnedKeys = useMemo(
+    () => new Set(days.filter(({ tasks }) => tasks.some(({ id }) => ctx.removing.has(id))).map(({ day }) => day)),
+    [days, ctx.removing],
+  );
+  const folded = days
+    .filter(({ day }) => folds.isCollapsed(`done-${day}`))
+    .map(({ day }) => day)
+    .join("\n");
+  const collapsed = useMemo(() => new Set(folded.split("\n")), [folded]);
+  const estimateBatchHeight = useCallback(
+    ({ key, start }: VirtualRowGroup<string>, sampledRowHeight: number) => {
+      const closed = collapsed.has(key);
+      return 48 + (closed ? 0 : days[start]!.tasks.length * sampledRowHeight);
+    },
+    [days, collapsed],
+  );
+  const windowed = days.length > 80;
+  return (
+    <VirtualRowGroups
+      batches={batches}
+      selectedIndex={selectedIndex}
+      windowed={windowed}
+      scrollSelector=".tasks-scroll"
+      rowSelector=".tasks-row"
+      rowGap={1}
+      estimatedRowHeight={58}
+      groupClassName="tasks-completed-day-batch"
+      {...(windowed ? { groupStyle: { display: "flow-root" as const } } : {})}
+      containerRole="presentation"
+      nestedFocus
+      pinnedKeys={pinnedKeys}
+      estimateBatchHeight={estimateBatchHeight}
+      renderBatch={({ start }, offset) => {
+        const { day, tasks: rows } = days[start]!;
+        return (
+          <TaskGroup
+            id={`done-${day}`}
+            label={`${relativeDay(day, today)} · ${day}`}
+            count={rows.length}
+            collapsed={folds.isCollapsed(`done-${day}`)}
+            onToggle={() => folds.toggle(`done-${day}`)}
+          >
+            <TaskResultRows tasks={rows} ctx={ctx} layoutAnchor={offset} />
+          </TaskGroup>
+        );
+      }}
+    />
+  );
+}
+
 export function CompletedBody({
   days,
   today,
@@ -334,20 +449,7 @@ export function CompletedBody({
       {days.length === 0 ? (
         <EmptyNote text={t.completedEmpty} />
       ) : (
-        days.map(({ day, tasks: rows }) => (
-          <TaskGroup
-            key={day}
-            id={`done-${day}`}
-            label={`${relativeDay(day, today)} · ${day}`}
-            count={rows.length}
-            collapsed={folds.isCollapsed(`done-${day}`)}
-            onToggle={() => folds.toggle(`done-${day}`)}
-          >
-            {rows.map((task) => (
-              <TaskRow key={task.id} task={task} ctx={ctx} />
-            ))}
-          </TaskGroup>
-        ))
+        <CompletedDays days={days} today={today} ctx={ctx} folds={folds} />
       )}
     </Content>
   );
@@ -387,9 +489,7 @@ export function SearchBody({
           collapsed={folds.isCollapsed("hits")}
           onToggle={() => folds.toggle("hits")}
         >
-          {results.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} />
-          ))}
+          <TaskResultRows tasks={results} ctx={ctx} />
         </TaskGroup>
       )}
     </Content>
@@ -451,9 +551,7 @@ export function FolderBody({
           collapsed={folds.isCollapsed(ended, true)}
           onToggle={() => folds.toggle(ended)}
         >
-          {done.map((task) => (
-            <TaskRow key={task.id} task={task} ctx={ctx} />
-          ))}
+          <TaskResultRows tasks={done} ctx={ctx} />
         </TaskGroup>
       ) : null}
       {open.length === 0 && done.length === 0 ? <EmptyNote text={t.folderEmpty} /> : null}

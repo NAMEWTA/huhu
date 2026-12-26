@@ -1,0 +1,223 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .ssh-workbench {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    container: ssh-module / inline-size;
+    min-inline-size: 0;
+    min-block-size: 0;
+    block-size: 100%;
+    background: var(--bg);
+  }
+
+  .ssh-workbench-grid {
+    flex: 1;
+    position: relative;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    min-block-size: 0;
+  }
+
+  .ssh-workbench-main,
+  .ssh-workbench-content,
+  .ssh-tab-pane:not([hidden]) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .ssh-workbench-content {
+    overflow: hidden;
+  }
+
+  .ssh-sidebar:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    background: var(--sidebar);
+    border-inline-end: 1px solid var(--line);
+  }
+
+  .ssh-sidebar-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: 10px;
+    min-block-size: 36px;
+  }
+
+  .ssh-sidebar-head h2 {
+    flex: 1;
+    margin: 0;
+    font-size: var(--fs-page);
+  }
+
+  .ssh-connected {
+    display: grid;
+    gap: var(--space-1);
+    max-block-size: 32%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 var(--space-2) var(--space-2);
+  }
+
+  .ssh-host-search {
+    display: grid;
+    inline-size: auto;
+    margin: 0 10px 8px;
+  }
+
+  .ssh-host-tree {
+    flex: 1;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 8px 8px;
+  }
+
+  .ssh-host-tree ul,
+  .ssh-route-chain,
+  .ssh-progress-hops,
+  .ssh-session-route,
+  .ssh-command-results {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .ssh-group-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: var(--control-compact-h);
+    inline-size: 100%;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--muted);
+    font: 500 var(--fs-meta) / 1.3 var(--font-ui);
+    text-align: start;
+  }
+
+  .ssh-group-count {
+    margin-inline-start: auto;
+  }
+
+  .ssh-host-row {
+    display: flex;
+    align-items: center;
+    position: relative;
+    border-radius: var(--radius-control);
+  }
+
+  .ssh-host-select {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .ssh-host-select :is(strong, code) {
+    grid-column: 2;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ssh-host-select strong {
+    font-size: var(--fs-list);
+    font-weight: 500;
+  }
+
+  .ssh-host-select code {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+
+  .ssh-host-select .ssh-dot {
+    grid-row: 1 / span 2;
+  }
+
+  .ssh-dot {
+    display: inline-block;
+    flex: none;
+    inline-size: 8px;
+    block-size: 8px;
+    border-radius: 50%;
+    background: var(--line-strong);
+  }
+
+  .ssh-dot[data-tone="on"] {
+    background: var(--success);
+  }
+  .ssh-dot[data-tone="busy"] {
+    background: var(--warning);
+  }
+  .ssh-dot[data-tone="off"] {
+    background: var(--danger);
+  }
+
+  .ssh-sidebar-foot {
+    display: grid;
+    gap: 2px;
+    padding: 8px;
+    border-block-start: 1px solid var(--line);
+  }
+
+  .ssh-sidebar-foot kbd {
+    margin-inline-start: auto;
+    padding-inline: 4px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+
+  .ssh-settings-view nav [aria-current="true"] {
+    color: var(--accent-text);
+    background: var(--accent-soft);
+  }
+
+  .ssh-workbench:is([data-narrow="true"], [data-collapsed="true"]) .ssh-workbench-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ssh-sidebar-toggle {
+    display: flex;
+    padding: var(--space-1) var(--page-gutter);
+    border-block-end: 1px solid var(--line);
+  }
+  dialog[data-testid="ssh-sidebar-drawer"] .ssh-sidebar {
+    height: 100%;
+    border: 0;
+    background: transparent;
+  }
+
+  .ssh-module-status {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 4px 8px;
+    border-block-start: 1px solid var(--line);
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+
+  .ssh-status-hosts {
+    margin-inline-start: auto;
+  }
+
+  .ssh-module-notice {
+    padding: 4px 12px;
+  }
+}

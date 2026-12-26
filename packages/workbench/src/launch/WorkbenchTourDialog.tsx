@@ -1,11 +1,11 @@
-import { Button, Dialog, IconButton, useMotionPolicy } from "@huhu/ui";
+import { Button, Dialog, IconButton, ShortcutKbd, useMotionPolicy } from "@huhu/ui";
 import { BookOpen, Circle, CircleDot, FolderOpen, NotebookPen, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 interface TourPage {
   icon: LucideIcon;
   title: string;
-  body: string;
+  body: ReactNode;
 }
 
 const PAGES: readonly TourPage[] = [
@@ -14,7 +14,15 @@ const PAGES: readonly TourPage[] = [
     title: "从一个资料库开始",
     body: "一个文件夹承载笔记、附件和工作台设置。工作台可以在桌面打开，也可以通过邀请在浏览器使用。",
   },
-  { icon: NotebookPen, title: "用速记收集想法", body: "按 Mod+Shift+N 打开速记收集模板，保存后可在知识库继续编辑。" },
+  {
+    icon: NotebookPen,
+    title: "用速记收集想法",
+    body: (
+      <>
+        按 <ShortcutKbd keys="Mod+Shift+N" /> 打开速记收集模板，保存后可在知识库继续编辑。
+      </>
+    ),
+  },
   {
     icon: BookOpen,
     title: "从记录回到资料",

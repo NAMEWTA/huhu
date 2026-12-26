@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
   checkPluginManifests,
   extractDirectCapabilities,
@@ -8,7 +9,35 @@ import {
 
 let declarations;
 beforeAll(async () => {
-  declarations = await readDeclarations();
+  let stage = "start";
+  try {
+    declarations = await readDeclarations((next) => {
+      stage = next;
+    });
+  } catch (error) {
+    const code = error?.code;
+    const message = error instanceof Error ? error.message : "";
+    const nativeCode = new Set([
+      "ERR_MODULE_NOT_FOUND",
+      "MODULE_NOT_FOUND",
+      "ERR_DLOPEN_FAILED",
+      "EACCES",
+      "EPERM",
+      "ENOENT",
+      "ERR_UNKNOWN_FILE_EXTENSION",
+    ]);
+    const kind = nativeCode.has(code)
+      ? code
+      : /Cannot find module|Failed to load url|Failed to resolve import/i.test(message)
+        ? "MODULE_RESOLUTION"
+        : error instanceof SyntaxError
+          ? "SYNTAX"
+          : /timed out|TimeoutError/i.test(message)
+            ? "TIMEOUT"
+            : "OTHER";
+    // Emit only fixed classifications, never raw file paths or module error content.
+    throw Error("A22_MANIFEST_SETUP_DIAGNOSTIC " + stage + " " + kind);
+  }
 }, 90_000);
 
 function run(snapshot) {
@@ -18,6 +47,11 @@ function run(snapshot) {
 }
 
 test("the real desktop, engine, UI and CSS registrations agree with all ten builtin manifests", () => {
+  const require = createRequire(import.meta.url);
+  const nativeDictionary = require.resolve("../../../packages/vault/src/index/knowledge-dictionary.cjs");
+  // The runner must import the real checked-in CJS entry, not a fabricated
+  // default. Registration has no reason to call it or parse dictionary data.
+  expect(require.cache[nativeDictionary]?.exports).toBeTypeOf("function");
   expect(declarations.engine).toHaveLength(10);
   expect(run(declarations)).toEqual({ status: 0, issues: [] });
   expect(declarations.manifests.safe.contributes.commands).toEqual(["safe.lock"]);
@@ -33,8 +67,20 @@ test("the real desktop, engine, UI and CSS registrations agree with all ten buil
   }
   expect(declarations.manifests.homecli.contributes.capabilities).toContain("homecli.runs.dispatch");
   expect(declarations.manifests.versioning.contributes.capabilities).toEqual(
-    expect.arrayContaining(["git.history", "sync.preview.file"]),
+    expect.arrayContaining([
+      "git.history",
+      "history.timelinePage",
+      "sync.preview.file",
+      "git.commit.approved",
+      "git.discard.approved",
+      "git.discard.preview",
+    ]),
   );
+  for (const id of ["git.commit.approved", "git.discard.approved", "git.discard.preview", "history.timelinePage"])
+    expect(
+      capabilities.filter((entry) => entry.id === id),
+      id,
+    ).toHaveLength(1);
 });
 
 test.each([

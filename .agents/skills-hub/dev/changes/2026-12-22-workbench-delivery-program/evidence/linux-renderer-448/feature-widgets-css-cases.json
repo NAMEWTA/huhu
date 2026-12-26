@@ -1,0 +1,37 @@
+{
+  "result": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "total": 1
+  },
+  "cases": [
+    {
+      "file": "workflows/feature-widgets-css.spec.ts",
+      "line": 9,
+      "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 393
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 1,
+    "originalCount": 1,
+    "actualCaseCount": 1,
+    "notSelectedByDesign": 0,
+    "witnesses": [
+      {
+        "file": "workflows/feature-widgets-css.spec.ts",
+        "line": 9,
+        "name": "A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三个真实根入口"
+      }
+    ],
+    "verified": true
+  }
+}

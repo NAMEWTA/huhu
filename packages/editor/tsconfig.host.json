@@ -5,6 +5,7 @@
     "src/host/**/*",
     "test/core-routes.test.ts",
     "test/compact-agent-highlight.test.tsx",
+    "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/host-feedback.test.tsx",
@@ -12,7 +13,15 @@
     "test/file-tree-feedback.test.tsx",
     "test/provider-pool.test.ts",
     "test/clipboard-instrument.test.ts",
-    "test/document-images.test.tsx"
+    "test/document-images.test.tsx",
+    "test/document-modal-focus.test.tsx",
+    "test/clipboard-preview-runtime.test.ts",
+    "test/descriptor-placeholder-activation.test.tsx",
+    "test/direct-raw-mdx-inflight.test.tsx",
+    "test/hosted-editor-language.test.tsx",
+    "test/node-property-panel-intent.test.tsx",
+    "test/source-overlay-lifetime.test.tsx",
+    "test/source-view-admission.test.tsx"
   ],
   "exclude": ["src/host/**/*.test.ts"]
 }

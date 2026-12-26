@@ -1,0 +1,13 @@
+.hu-shortcut-kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  vertical-align: middle;
+}
+.hu-shortcut-kbd > kbd {
+  min-inline-size: 1.4em;
+  text-align: center;
+  color: var(--text);
+  background: var(--panel);
+  border-block-end-width: 2px;
+}

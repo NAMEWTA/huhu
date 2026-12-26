@@ -1,0 +1,25 @@
+# A16 · 16 CSS 零债务拆解、活重复/死类核实收敛与 1920px 外缘滚动修复 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/16-css-architecture-cleanup-and-outer-scroll.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：shell及7混杂CSS拆解、27旧重叠逐项复核、真实1920右外缘滚动。
+- 当前具体收口：f542 已含组件 CSS ownership 与 settings/health outer-scroll 候选；#483 真实外缘滚动入口未运行（两构建前置失败）。勿以 A14 首屏字节或 A15 单测替代 A16 文件拆解及真实两宿滚动；需原1920、窄宽、真实滚动容器及动态 CSS 守恒。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a16-component-css-ownership-20261225 → [76eb8143c140edcd6b2420e74937dff6c34211ff](https://github.com/NAMEWTA/huhu/commit/76eb8143c140edcd6b2420e74937dff6c34211ff)；tree 8e252e38d565bd2799414d61a587b24bc32a2ce6；Git原始父链顺序 f28a9dac725657835d992001fc790e4da67b0e54；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [76eb8143c140](https://github.com/NAMEWTA/huhu/commit/76eb8143c140edcd6b2420e74937dff6c34211ff) 的普通测试登记：apps/desktop/test/retired-renderer-css.test.ts, packages/ui/test/theme.test.ts；登记不代表执行。
+  - 叶/直接前置提交 [f28a9dac7256](https://github.com/NAMEWTA/huhu/commit/f28a9dac725657835d992001fc790e4da67b0e54) 的普通测试登记：packages/ui/test/style-sheet-architecture.test.ts；登记不代表执行。
+- 实际本机 remote-tracking fix/a16-settings-health-outer-scroll-20261225 → [97c2e86f20fdb7c19f10428f3116757d3d231482](https://github.com/NAMEWTA/huhu/commit/97c2e86f20fdb7c19f10428f3116757d3d231482)；tree 7d238e0a8a936312060e21fe701a1b0673b0c733；Git原始父链顺序 3f09a76731a70375f250dd25d3a86ff5b64cc0d6；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [3f09a76731a7](https://github.com/NAMEWTA/huhu/commit/3f09a76731a70375f250dd25d3a86ff5b64cc0d6) 的普通测试登记：tests/e2e/workflows/storage-layout.spec.ts, tests/e2e/workflows/workbench-baseline.spec.ts, tests/e2e/workflows/workbench-outer-scroll.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - browser-outer-scroll：not run；原选择 1 项，实际0；workflows/workbench-outer-scroll.spec.ts（源码 SHA256 8fec1503584e6c14e57d5f42281ce9bca6fd4a60bdbda3c9f3e13be8bb6c3d15）。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：shell/shell.css、7 `*-etc.css`、scripts/check-css-{classes,duplicates}.mjs、设置及健康真实入口。
+- 原后续缺口（历史记录，不替代已知新事实）：先按所有权拆CSS、普通窄宽滚动实证；与A17依赖组，禁止盲删动态样式。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

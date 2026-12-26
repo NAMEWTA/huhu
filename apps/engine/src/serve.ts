@@ -27,7 +27,7 @@ export async function serve(options: ServeOptions, ready: (status: ForegroundRea
     mode: "resident",
     moduleCredentialRoot: stateRoot,
     moduleCredentialProtection: protection,
-    webAssetsDir: process.env["HUHU_WEB_ASSETS_DIR"] || path.resolve(import.meta.dirname, "../../web/dist"),
+    webAssetsDir: process.env["HUHU_WEB_ASSETS_DIR"] || path.resolve(import.meta.dirname, "../../web/out/standalone"),
     publicHost: { mode: "required", ...(options.overrides && { overrides: options.overrides }) },
     onReady(engine) {
       const status = engine.publicHost.status();

@@ -1,6 +1,7 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { EVENT_PAYLOADS, PluginManifestSchema, type Caller, type CapabilityResult } from "@huhu/contracts";
@@ -92,7 +93,7 @@ async function fixture(options: FakeSshOptions = {}) {
   const vaultRoot = path.join(root, "vault");
   const privateRoot = path.join(root, "device");
   for (const directory of [assetRoot, vaultRoot, privateRoot]) mkdirSync(directory);
-  writeFileSync(path.join(assetRoot, "index.html"), "<!doctype html><title>SSH download fixture</title>");
+  writeWebFixture(assetRoot, fixtureEntry("SSH download fixture"));
   const vault = await Vault.open(vaultRoot, { create: true });
   const credentials = createModuleCredentialHost(vault, privateRoot, new TestProtection(privateRoot));
   if (!credentials) throw new Error("SSH credential fixture did not initialize");

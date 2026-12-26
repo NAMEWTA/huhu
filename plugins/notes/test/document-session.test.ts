@@ -96,6 +96,39 @@ class FakeEngine implements SessionEngine {
 const mk = (eng: FakeEngine, path = "a.md", extra: Partial<ConstructorParameters<typeof DocumentSession>[0]> = {}) =>
   new DocumentSession({ id: { vaultId: "v", path, epoch: 1 }, engine: eng, pollMs: 0, ...extra });
 
+/** 与生产 RichEditorPort 同形的组合生命周期，正文仍通过真实 DocumentSession 同步交付。 */
+function compositionFixture() {
+  let composing = false;
+  let started: (() => void) | undefined;
+  let settled: (() => void) | undefined;
+  const editor = {
+    isComposing: () => composing,
+    onCompositionStarted(listener: () => void) {
+      started = listener;
+      return () => {
+        started = undefined;
+      };
+    },
+    onCompositionSettled(listener: () => void) {
+      settled = listener;
+      return () => {
+        settled = undefined;
+      };
+    },
+  };
+  return {
+    editor,
+    begin() {
+      composing = true;
+      started?.();
+    },
+    end() {
+      composing = false;
+      settled?.();
+    },
+  };
+}
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
@@ -1771,6 +1804,156 @@ describe("DocumentSession：保存 / 冲突 / 草稿 / flush", () => {
     detach();
   });
 
+  test("仅候选字从已确认正文开始，实时缓冲仍脏，结算时即使文本不变也结束候选提示", async () => {
+    const eng = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(eng, "a.md", { autosave: () => false });
+    await session.load();
+    const ime = compositionFixture();
+    const detach = session.attachDrainer(() => {}, ime.editor);
+    try {
+      ime.begin();
+      const revision = session.getSnapshot().dirtyRevision;
+      session.setText("原稿nihao", "editor", undefined, ime.editor);
+      expect(session.getSnapshot()).toMatchObject({
+        preeditOnly: true,
+        state: "dirty",
+        hasUnsaved: true,
+        text: "原稿nihao",
+        dirtyRevision: revision + 1,
+        baseVersion: "1",
+      });
+      expect(eng.disk("a.md")).toBe("原稿");
+      expect(eng.calls).not.toContain("notes.save");
+      // 最终中文或英文可以恰好与末次候选字相同，并不产生额外正文事务。
+      ime.end();
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "dirty", hasUnsaved: true });
+      expect(await session.flush()).toBe(true);
+      expect(eng.disk("a.md")).toBe("原稿nihao");
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "saved" });
+    } finally {
+      detach();
+    }
+  });
+
+  test.each(["dirty", "conflict"] as const)("进入组合前已有 %s 时不将其展示为已确认正文", async (before) => {
+    const eng = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(eng, "a.md", { autosave: () => false });
+    await session.load();
+    session.setText("此前未保存的普通输入");
+    if (before === "conflict") {
+      eng.externalWrite("a.md", "第三方正文");
+      session.notifyExternalChange();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(session.getSnapshot().state).toBe(before);
+    const ime = compositionFixture();
+    const detach = session.attachDrainer(() => {}, ime.editor);
+    try {
+      ime.begin();
+      session.setText("此前未保存的普通输入nihao", "editor", undefined, ime.editor);
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: before, hasUnsaved: true });
+      session.setText("此前未保存的普通输入", "editor", undefined, ime.editor);
+      ime.end();
+      expect(session.getSnapshot()).toMatchObject({
+        preeditOnly: false,
+        state: before,
+        text: "此前未保存的普通输入",
+        baseVersion: "1",
+        hasUnsaved: true,
+      });
+      expect(eng.disk("a.md")).toBe(before === "conflict" ? "第三方正文" : "原稿");
+      expect(eng.calls).not.toContain("notes.save");
+    } finally {
+      detach();
+    }
+  });
+
+  test.each(["另一个编辑器", "普通外部更新", "组合未结算再次开始"] as const)(
+    "同一组合中有独立内容来源（%s）时不再显示仅候选字",
+    async (source) => {
+      const eng = new FakeEngine({ "a.md": "原稿" });
+      const session = mk(eng, "a.md", { autosave: () => false });
+      await session.load();
+      const ime = compositionFixture();
+      const another = compositionFixture();
+      const detach = session.attachDrainer(() => {}, ime.editor);
+      const detachAnother = session.attachDrainer(() => {}, another.editor);
+      try {
+        ime.begin();
+        session.setText("原稿ni", "editor", undefined, ime.editor);
+        expect(session.getSnapshot().preeditOnly).toBe(true);
+        if (source === "另一个编辑器") session.setText("其它编辑事务", "editor", undefined, another.editor);
+        else if (source === "普通外部更新") session.setText("独立正文更新", "external");
+        else {
+          ime.begin();
+          expect(session.getSnapshot().preeditOnly).toBe(false);
+          session.setText("新的组合事务", "editor", undefined, ime.editor);
+        }
+        expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "dirty", hasUnsaved: true });
+        ime.end();
+        expect(session.getSnapshot().preeditOnly).toBe(false);
+        expect(eng.disk("a.md")).toBe("原稿");
+        expect(eng.calls).not.toContain("notes.save");
+      } finally {
+        detach();
+        detachAnother();
+      }
+    },
+  );
+
+  test("显式保存改变确认版本和回执状态后不能重新显示仅候选字", async () => {
+    const eng = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(eng, "a.md", { autosave: () => false });
+    await session.load();
+    const ime = compositionFixture();
+    const detach = session.attachDrainer(() => {}, ime.editor);
+    const receipt = Promise.withResolvers<void>();
+    try {
+      ime.begin();
+      session.setText("原稿ni", "editor", undefined, ime.editor);
+      expect(session.getSnapshot().preeditOnly).toBe(true);
+      // 显式保存仍遵循原协议，自动写盘门禁不改变用户明确触发的保存。
+      eng.saveReceiptGate = receipt.promise;
+      const saved = session.flush();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "saving" });
+      receipt.resolve();
+      expect(await saved).toBe(true);
+      expect(eng.disk("a.md")).toBe("原稿ni");
+      session.setText("原稿nihao", "editor", undefined, ime.editor);
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "dirty", baseVersion: "2" });
+      ime.end();
+      expect(eng.calls.filter((call) => call === "notes.save")).toHaveLength(1);
+    } finally {
+      receipt.resolve();
+      detach();
+    }
+  });
+
+  test("编辑器卸下后不保留上一次的候选状态，重开不丢缓冲", async () => {
+    const eng = new FakeEngine({ "a.md": "原稿" });
+    const session = mk(eng, "a.md", { autosave: () => false });
+    await session.load();
+    const ime = compositionFixture();
+    const detach = session.attachDrainer(() => {}, ime.editor);
+    ime.begin();
+    session.setText("原稿ni", "editor", undefined, ime.editor);
+    expect(session.getSnapshot().preeditOnly).toBe(true);
+    detach();
+    expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "dirty", text: "原稿ni" });
+    const reopened = compositionFixture();
+    const detachReopened = session.attachDrainer(() => {}, reopened.editor);
+    try {
+      reopened.begin();
+      session.setText("原稿nihao", "editor", undefined, reopened.editor);
+      reopened.end();
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: false, state: "dirty", hasUnsaved: true });
+      expect(eng.calls).not.toContain("notes.save");
+    } finally {
+      detachReopened();
+    }
+  });
+
   test("每笔编辑立即进入会话，撤销回基线停止轮询，再编辑后断流仍能发现冲突", async () => {
     const engine = new FakeEngine({ "a.md": "原稿" });
     const session = mk(engine, "a.md", { pollMs: 500, autosave: () => false });
@@ -2812,6 +2995,210 @@ describe("DocumentSessionRegistry：按 (vaultId, path) 引用计数", () => {
         expect(session.getSnapshot()).toMatchObject({ text: "取消后重新读取的磁盘正文", state: "saved" });
         expect(eng.calls).not.toContain("notes.save");
       }
+    } finally {
+      read.resolve();
+      detach();
+      await Promise.all([resumed.release(), evict()]);
+    }
+  });
+
+  test.each([
+    ["提交", "先回执"],
+    ["提交", "先结算"],
+    ["取消", "先回执"],
+    ["取消", "先结算"],
+  ] as const)("同步候选在停放恢复期间%s，%s仍重新取样而不提交候选", async (finish, order) => {
+    const path = "a.md";
+    const eng = new FakeEngine({ [path]: "原稿" });
+    const original = eng.files.get(path)!;
+    const reg = new DocumentSessionRegistry();
+    const before = await reg.acquire("v", path, make(eng));
+    await before.session.load();
+    const evict = reg.retainForPark(before.session);
+    await before.release();
+
+    eng.externalWrite(path, "待回执的旧外部正文");
+    const read = Promise.withResolvers<void>();
+    eng.readGate = read.promise;
+    eng.calls.length = 0;
+    const resumed = await reg.acquire("v", path, make(eng));
+    const session = resumed.session;
+    const ime = compositionFixture();
+    const drain = vi.fn();
+    const detach = session.attachDrainer(drain, ime.editor);
+    const readCount = () => eng.calls.filter((call) => call === "notes.read").length;
+    const writes = () => eng.calls.filter((call) => call === "notes.save").length;
+    const finalText = finish === "提交" ? "原稿你好" : "取消后真正的磁盘正文";
+    try {
+      expect(readCount()).toBe(1);
+      ime.begin();
+      session.setText("原稿nihao", "editor", undefined, ime.editor);
+      expect(session.getSnapshot()).toMatchObject({
+        text: "原稿nihao",
+        state: "dirty",
+        hasUnsaved: true,
+        preeditOnly: true,
+        baseVersion: "1",
+      });
+      // 旧在途读已经取样，但组合仍未结算；后续调用才能读到磁盘真正状态。
+      if (finish === "提交") eng.files.set(path, original);
+      else eng.externalWrite(path, finalText);
+      eng.readGate = null;
+      if (order === "先回执") read.resolve();
+      await vi.advanceTimersByTimeAsync(801);
+      expect(readCount()).toBe(1);
+      expect(writes()).toBe(0);
+      expect(drain).not.toHaveBeenCalled();
+      expect(eng.disk(path)).toBe(finish === "提交" ? "原稿" : finalText);
+      expect(session.getSnapshot()).toMatchObject({ text: "原稿nihao", preeditOnly: true, baseVersion: "1" });
+
+      session.setText(finish === "提交" ? finalText : "原稿", "editor", undefined, ime.editor);
+      ime.end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(readCount()).toBe(2);
+      expect(session.getSnapshot()).toMatchObject({
+        text: finalText,
+        state: finish === "提交" ? "dirty" : "saved",
+        preeditOnly: false,
+      });
+      if (order === "先结算") {
+        const fresh = session.getSnapshot();
+        read.resolve();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(session.getSnapshot()).toEqual(fresh);
+      }
+      await vi.advanceTimersByTimeAsync(801);
+      expect(eng.disk(path)).toBe(finalText);
+      expect(writes()).toBe(finish === "提交" ? 1 : 0);
+      expect(session.getSnapshot()).toMatchObject({ state: "saved", preeditOnly: false, hasUnsaved: false });
+    } finally {
+      read.resolve();
+      detach();
+      await Promise.all([resumed.release(), evict()]);
+    }
+  });
+
+  test.each(["磁盘仍是外部新版", "磁盘恢复原字节"] as const)(
+    "组合结束后复读仍无回执而自动保存先到达：%s，以旧基线条件写且不接纳迟到读数",
+    async (disk) => {
+      const path = "a.md";
+      const eng = new FakeEngine({ [path]: "原稿" });
+      const original = eng.files.get(path)!;
+      const session = mk(eng, path, { autosave: () => true, autosaveMs: 500 });
+      await session.load();
+      const ime = compositionFixture();
+      const detach = session.attachDrainer(() => {}, ime.editor);
+      const firstRead = Promise.withResolvers<void>();
+      const nextRead = Promise.withResolvers<void>();
+      const spy = vi.spyOn(eng, "call");
+      const writes = () =>
+        spy.mock.calls.filter(([capability]) => capability === "notes.save").map(([, input]) => input);
+      try {
+        eng.externalWrite(path, "外部新版");
+        eng.readGate = firstRead.promise;
+        session.notifyExternalChange("modified");
+        ime.begin();
+        session.setText("原稿nihao", "editor", undefined, ime.editor);
+        eng.readGate = nextRead.promise;
+        firstRead.resolve();
+        await vi.advanceTimersByTimeAsync(501);
+        expect(writes()).toEqual([]);
+        expect(session.getSnapshot()).toMatchObject({ preeditOnly: true, baseVersion: "1" });
+        expect(eng.disk(path)).toBe("外部新版");
+
+        session.setText("原稿你好", "editor", undefined, ime.editor);
+        ime.end();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(spy.mock.calls.filter(([capability]) => capability === "notes.read")).toHaveLength(2);
+        // 结算后的第二次读已取样但还未返回；真正条件写只能依据已确认的旧版本。
+        if (disk === "磁盘恢复原字节") eng.files.set(path, original);
+        await vi.advanceTimersByTimeAsync(501);
+        expect(writes()).toEqual([{ path, text: "原稿你好", expectedVersion: "1", writeId: expect.any(String) }]);
+        const expected = disk === "磁盘恢复原字节" ? "saved" : "conflict";
+        const expectedVersion = disk === "磁盘恢复原字节" ? "2" : "1";
+        const expectedDisk = disk === "磁盘恢复原字节" ? "原稿你好" : "外部新版";
+        expect(eng.disk(path)).toBe(expectedDisk);
+        expect(session.getSnapshot()).toMatchObject({
+          state: expected,
+          baseVersion: expectedVersion,
+          text: "原稿你好",
+          preeditOnly: false,
+        });
+
+        eng.readGate = null;
+        nextRead.resolve();
+        await vi.advanceTimersByTimeAsync(501);
+        // 即使复读曾看到外版，条件写的已确认回执使此旧结果失效；冲突时也不能重新提交。
+        expect(writes()).toHaveLength(1);
+        expect(eng.disk(path)).toBe(expectedDisk);
+        expect(session.getSnapshot()).toMatchObject({
+          state: expected,
+          baseVersion: expectedVersion,
+          text: "原稿你好",
+          preeditOnly: false,
+        });
+      } finally {
+        eng.readGate = null;
+        firstRead.resolve();
+        nextRead.resolve();
+        detach();
+      }
+    },
+  );
+
+  test("同步候选提交后确认外部新版本，保留原条件写基线直至用户明确选择", async () => {
+    const path = "a.md";
+    const eng = new FakeEngine({ [path]: "原稿" });
+    const reg = new DocumentSessionRegistry();
+    const manual = (id: DocumentSession["id"]) =>
+      new DocumentSession({ id, engine: eng, autosave: () => false, pollMs: 0 });
+    const before = await reg.acquire("v", path, manual);
+    await before.session.load();
+    const evict = reg.retainForPark(before.session);
+    await before.release();
+    eng.externalWrite(path, "磁盘新版");
+    eng.calls.length = 0;
+    const read = Promise.withResolvers<void>();
+    eng.readGate = read.promise;
+    const resumed = await reg.acquire("v", path, manual);
+    const session = resumed.session;
+    const ime = compositionFixture();
+    const detach = session.attachDrainer(() => {}, ime.editor);
+    try {
+      ime.begin();
+      session.setText("原稿nihao", "editor", undefined, ime.editor);
+      expect(session.getSnapshot()).toMatchObject({ preeditOnly: true, baseVersion: "1", state: "dirty" });
+      eng.readGate = null;
+      read.resolve();
+      await vi.advanceTimersByTimeAsync(801);
+      expect(eng.calls.filter((call) => call === "notes.read")).toHaveLength(1);
+      expect(eng.calls).not.toContain("notes.save");
+      expect(eng.disk(path)).toBe("磁盘新版");
+      session.setText("原稿你好", "editor", undefined, ime.editor);
+      ime.end();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(eng.calls.filter((call) => call === "notes.read")).toHaveLength(2);
+      expect(session.getSnapshot()).toMatchObject({
+        text: "原稿你好",
+        baseVersion: "1",
+        state: "conflict",
+        preeditOnly: false,
+        hasUnsaved: true,
+      });
+      const call = vi.spyOn(eng, "call");
+      expect(await session.flush()).toBe(false);
+      const writes = () =>
+        call.mock.calls.filter(([capability]) => capability === "notes.save").map(([, input]) => input);
+      expect(writes()).toEqual([{ path, text: "原稿你好", expectedVersion: "1", writeId: expect.any(String) }]);
+      expect(eng.disk(path)).toBe("磁盘新版");
+      await session.keepMine();
+      expect(await session.flush()).toBe(true);
+      expect(writes()).toEqual([
+        { path, text: "原稿你好", expectedVersion: "1", writeId: expect.any(String) },
+        { path, text: "原稿你好", expectedVersion: "2", writeId: expect.any(String) },
+      ]);
+      expect(eng.disk(path)).toBe("原稿你好");
+      expect(session.getSnapshot()).toMatchObject({ state: "saved", preeditOnly: false, hasUnsaved: false });
     } finally {
       read.resolve();
       detach();

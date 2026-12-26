@@ -1,0 +1,31 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .violet {
+    background: var(--tag-4-bg);
+    color: var(--tag-4-text);
+  }
+  .blue {
+    background: var(--info-bg);
+    color: var(--info-text);
+  }
+  .green {
+    background: var(--success-bg);
+    color: var(--success-text);
+  }
+  .hu-note-symbol-0 {
+    color: var(--tag-4-text);
+    background: var(--tag-4-bg);
+    border-color: transparent;
+  }
+  .hu-note-symbol-1 {
+    color: var(--warning-text);
+    background: var(--warning-bg);
+    border-color: transparent;
+  }
+  .hu-note-symbol-2 {
+    color: var(--success-text);
+    background: var(--success-bg);
+    border-color: transparent;
+  }
+}

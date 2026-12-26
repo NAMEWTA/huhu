@@ -114,6 +114,8 @@ const manualIntent = z.strictObject({ trigger: z.literal("manual"), intentId: z.
 export const OccurrenceSchema = z.strictObject({
   occurrenceId: automationId,
   plan: PlanRefSchema,
+  // Captured at admission; old journal entries did not record a title.
+  planTitle: z.string().optional(),
   actionVersion: automationId,
   definitionVersion: automationId.nullable(),
   createdBy: PlanPrincipalSchema,
@@ -362,7 +364,12 @@ export const AutomationHomeSummarySchema = z.strictObject({
   blocked: z.int().nonnegative(),
   next: AutomationPlanSummarySchema.nullable(),
 });
-export const PlanListPageSchema = z.strictObject({ plans: z.array(planRow), nextCursor: automationId.nullable() });
+export const PlanPagePermissionSchema = PlanRefSchema.extend({ allowedOperations: z.array(PlanOperationSchema) });
+export const PlanListPageSchema = z.strictObject({
+  plans: z.array(planRow),
+  nextCursor: automationId.nullable(),
+  permissions: z.array(PlanPagePermissionSchema),
+});
 export const PlanHistoryInputSchema = z.strictObject({
   ...page,
   planId: automationId.optional(),
@@ -371,6 +378,15 @@ export const PlanHistoryInputSchema = z.strictObject({
 export const PlanHistoryPageSchema = z.strictObject({
   occurrences: z.array(OccurrenceSchema),
   nextCursor: automationId.nullable(),
+  // A current-name projection of only authorized plan IDs on this page,
+  // plus its explicitly requested plan (including an empty scoped history).
+  planTitles: z.array(
+    z.strictObject({
+      planId: automationId,
+      title: z.string(),
+      knowledgeConsolidation: z.boolean(),
+    }),
+  ),
 });
 export const OccurrenceDetailSchema = z.strictObject({ occurrence: OccurrenceSchema, effects: z.array(EffectSchema) });
 

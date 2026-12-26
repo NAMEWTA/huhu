@@ -276,6 +276,18 @@ export class LedgerStore {
     });
   }
 
+  /** Check the durable owner receipt even if a previously restored book was
+   * later removed. A missing live Book is not proof of no historical restore. */
+  scopeRestoreRecorded(previewId: string, owner: string): boolean {
+    this.requireReady();
+    this.inspectRecovery();
+    this.requireReady();
+    const receipt = this.index().data.restores[previewId];
+    if (!receipt) return false;
+    if (receipt.owner !== owner) throw errors.notFound("找不到原账本恢复回执");
+    return true;
+  }
+
   restoredBook(previewId: string, owner: string): Book | null {
     const index = this.index().data;
     const receipt = index.restores[previewId];

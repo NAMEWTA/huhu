@@ -1,5 +1,6 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -36,7 +37,7 @@ test("公开监听把当前 Vault、工作台、Key 管理和 MCP 接到同一�
   const vaultInstance = JSON.stringify([vault.id, ...directoryInstance(vault.root)!]);
   const assets = path.join(files.path, "web");
   mkdirSync(assets);
-  writeFileSync(path.join(assets, "index.html"), "Huhu");
+  writeWebFixture(assets, fixtureEntry("Huhu"));
   const registry = new CapabilityRegistry();
   const events = new EventBus(() => vault.id);
   const updates: string[] = [];

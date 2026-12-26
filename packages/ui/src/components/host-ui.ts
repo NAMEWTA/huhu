@@ -1,9 +1,14 @@
-import { createContext } from "react";
+import { createContext, useContext } from "react";
 import { z } from "zod";
 import { isValidVaultTimeZone } from "@huhu/contracts/vault-time";
 
 /** Nested modals can join the top layer once their containing dialog is open. */
 export const NativeDialogActive = createContext(true);
+
+/** A retained child may retire its own interaction when its containing native dialog no longer owns the screen. */
+export function useContainingDialogActive(): boolean {
+  return useContext(NativeDialogActive);
+}
 
 /** A child surface stays within the workbench or its nearest open dialog. */
 export function overlayContainer(workbench: HTMLElement, invoker: HTMLElement): HTMLElement | null {

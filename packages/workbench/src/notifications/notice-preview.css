@@ -1,0 +1,23 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-notice-copy {
+    flex: 1;
+    display: grid;
+    min-inline-size: 0;
+  }
+  .shell-notice-copy strong {
+    font-size: var(--fs-list);
+    font-weight: 500;
+  }
+  .shell-notice-dot {
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    background: var(--line);
+    margin-top: 6px;
+  }
+  .shell-notice-row [data-read="false"] .shell-notice-dot {
+    background: var(--tag-4);
+  }
+}

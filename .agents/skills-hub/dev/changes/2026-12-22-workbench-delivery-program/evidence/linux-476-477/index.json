@@ -1,0 +1,52 @@
+[
+  {
+    "number": 476,
+    "run": 51714801796,
+    "qa": "f2c95c5569e495eb65ce38eb605be2fc61c36b7d",
+    "artifactId": 17820519805,
+    "sha256": "2ea37f8eac606b632692bce2ad8cb5b07113dd91b7d8063874db3c9f832d0287",
+    "bytes": 146115,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51714801796",
+    "conclusion": "failure",
+    "old": "dc42f6dd0c0cbe7c65aed8ffeb7cb34d9757490f",
+    "new": "f7d9fd95a88d07b29976e79dd7fbd06c1000259e",
+    "p95": [
+      {
+        "pct": 0,
+        "oldMs": 40.84,
+        "newMs": 46.04
+      },
+      {
+        "pct": 1,
+        "oldMs": 69.14,
+        "newMs": 61.82
+      },
+      {
+        "pct": 10,
+        "oldMs": 199.31,
+        "newMs": 190.94
+      },
+      {
+        "pct": 50,
+        "oldMs": 708.36,
+        "newMs": 705.79
+      },
+      {
+        "pct": 100,
+        "oldMs": 1348.28,
+        "newMs": 1345.5
+      }
+    ]
+  },
+  {
+    "number": 477,
+    "run": 51715831891,
+    "qa": "a4fe5ee0449e451a8b9ccedb37614cd86032be16",
+    "artifactId": 17821585379,
+    "sha256": "662feca7edb8bb4acc41f6f75e03f7089c70610ac4cecf6897e4e8be5cb121ff",
+    "bytes": 73694,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51715831891",
+    "conclusion": "failure",
+    "product": "fe4fa6a76859cd9b51d3dff878534b32eda891b6"
+  }
+]

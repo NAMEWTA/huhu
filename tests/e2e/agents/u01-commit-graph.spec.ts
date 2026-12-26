@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { seedCommitGraph } from "../../../packages/ui/test/commit-graph-fixture.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 
@@ -14,6 +14,40 @@ function fingerprint(root: string) {
     git("diff", "--no-ext-diff"),
     readFileSync(join(root, "uncommitted.md"), "utf8"),
   ];
+}
+
+async function expectInspectorGutter(separator: Locator, minWidth: number) {
+  await expect
+    .poll(() =>
+      separator.evaluate((node, minimum) => {
+        const handle = node.getBoundingClientRect();
+        const inspector = node.parentElement!.getBoundingClientRect();
+        const content = node
+          .closest(".homecli-space-body")!
+          .querySelector(":scope > .homecli-space-content")!
+          .getBoundingClientRect();
+        const midpoint = handle.top + handle.height / 2;
+        return (
+          handle.width >= minimum &&
+          handle.height >= 44 &&
+          handle.left >= content.right - 0.5 &&
+          handle.right <= inspector.left + 0.5 &&
+          [handle.left + 1, handle.right - 1].every((x) => node.contains(document.elementFromPoint(x, midpoint)))
+        );
+      }, minWidth),
+    )
+    .toBe(true);
+}
+
+async function graphRowHits(button: Locator) {
+  return button.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return [2, rect.width / 2, rect.width - 2].flatMap((x) =>
+      [2, rect.height / 2, rect.height - 2].map((y) =>
+        element.contains(document.elementFromPoint(rect.left + x, rect.top + y)),
+      ),
+    );
+  });
 }
 
 for (const surface of ["工作区", "同步"] as const) {
@@ -105,15 +139,8 @@ for (const surface of ["工作区", "同步"] as const) {
       await button.focus();
       const offset = await list.evaluate((element) => element.scrollTop);
       expect(offset).toBeGreaterThan(0);
-      const hits = await button.evaluate((element) => {
-        const rect = element.getBoundingClientRect();
-        return [2, rect.width / 2, rect.width - 2].flatMap((x) =>
-          [2, rect.height / 2, rect.height - 2].map((y) =>
-            element.contains(document.elementFromPoint(rect.left + x, rect.top + y)),
-          ),
-        );
-      });
-      expect(hits).toEqual(Array(9).fill(true));
+      expect(await graphRowHits(button)).toEqual(Array(9).fill(true));
+      if (surface === "工作区") await expectInspectorGutter(inspector, 12);
       await button.press("Enter");
       await expect(details).toContainText(`第一父提交 ${ids.base.slice(0, 12)}`);
       await expect(details.getByRole("region", { name: "差异 main.md" })).toContainText("第二行");
@@ -153,6 +180,37 @@ for (const surface of ["工作区", "同步"] as const) {
         graph.getByRole("button", { name: surface === "同步" ? "返回同步对比" : "返回工作区变更", exact: true }),
       ).toBeFocused();
       await expect(search).toHaveValue("主线");
+      if (surface === "工作区") {
+        const coarse = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
+        const cdp = await page.context().newCDPSession(page);
+        try {
+          await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+          await expect.poll(() => page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+          await expect(inspector).toHaveAttribute("aria-valuenow", "324");
+          await expect(pane).toHaveCSS("width", "324px");
+          await expectInspectorGutter(inspector, 44);
+          await restored.focus();
+          await expect.poll(() => graphRowHits(restored)).toEqual(Array(9).fill(true));
+          const box = (await inspector.boundingBox())!;
+          const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+          try {
+            await cdp.send("Input.dispatchTouchEvent", {
+              type: "touchMove",
+              touchPoints: [{ x: start.x + 32, y: start.y }],
+            });
+            await expect(inspector).toHaveAttribute("aria-valuenow", "292");
+          } finally {
+            await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+          }
+          await expect(inspector).toHaveAttribute("aria-valuenow", "324");
+          await expect(pane).toHaveCSS("width", "324px");
+          await expectInspectorGutter(inspector, 44);
+        } finally {
+          if (!coarse) await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+          await cdp.detach();
+        }
+      }
       expect(fingerprint(vault)).toEqual(before);
     } finally {
       await close();

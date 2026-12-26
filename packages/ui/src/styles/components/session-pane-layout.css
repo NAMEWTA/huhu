@@ -1,0 +1,12 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-v9-session-main > .hu-empty-state {
+    flex: 1;
+  }
+  @media (max-width: 1199px) {
+    .hu-v9-terminal-heading .hu-badge {
+      display: none;
+    }
+  }
+}

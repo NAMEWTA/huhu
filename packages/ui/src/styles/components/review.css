@@ -27,7 +27,7 @@
   min-width: 0;
 }
 .hu-review-file strong {
-  font-size: var(--fs-page-title);
+  font-size: var(--fs-heading);
   max-width: 360px;
   white-space: nowrap;
   overflow: hidden;

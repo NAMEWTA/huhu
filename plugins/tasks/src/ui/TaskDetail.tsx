@@ -1,18 +1,20 @@
 import { Button, ContentButton } from "@huhu/ui/controls";
 import type { RichEditorPort } from "@huhu/editor/rich";
 import { flushTaskDetail, taskDetailDrafts } from "./detail-draft.js";
-import type { TaskDispatchSummary, TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
+import type { TaskFolderTree, TaskDto, TaskStatus } from "@huhu/contracts";
 import { TaskEditor } from "./TaskEditor.js";
+import { TaskRelatedReferences } from "./TaskReferenceRows.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { AnchoredPopover, Badge, IconButton, controlMotion } from "@huhu/ui";
 import { SystemDeleteDialog, useCapability, useEngine, type ModuleProps, type TaskDestination } from "@huhu/workbench";
-import { Ellipsis, Copy, Paperclip, Trash2, X } from "lucide-react";
+import { Ellipsis, Copy, Trash2, X } from "lucide-react";
 import { useDeferredValue, useLayoutEffect, useRef, useState } from "react";
 import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { TaskCompletion } from "./TaskRows.js";
 import { readableReason, relativeDay } from "./format.js";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
+import type { DispatchSummaryView } from "./task-summary-query.js";
 import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
 import { TaskReminderPlans } from "./TaskReminderPlans.js";
@@ -54,6 +56,7 @@ function stateLabel(task: TaskDto, previewStatus: TaskStatus | undefined): strin
 export function TaskDetail({
   id,
   task,
+  dispatchSummary,
   tasks,
   today,
   writable,
@@ -80,6 +83,7 @@ export function TaskDetail({
 }: {
   id: string;
   task: TaskDto;
+  dispatchSummary: DispatchSummaryView;
   tasks: readonly TaskDto[];
   today: string;
   writable: boolean;
@@ -100,7 +104,7 @@ export function TaskDetail({
   keepDraft: boolean;
   onOpenFolder(id: string | null): void;
   onOpenRelated(id: string): void;
-  onOpenNotes(target: string): void;
+  onOpenNotes(target: string, stillCurrent?: () => boolean): void;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
 }) {
@@ -108,18 +112,14 @@ export function TaskDetail({
   const engine = useEngine();
   const [more, setMore] = useState<HTMLButtonElement | null>(null);
   const [deleting, setDeleting] = useState<TaskDto | null>(null);
-  const summary = useCapability<TaskDispatchSummary[]>(
-    "tasks.dispatch.summaries",
-    { inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }] },
-    { enabled: task.type === "agent" },
-  );
-  const occupied = summary.data?.[0]?.occupied;
-  const locked = task.type === "agent" && (!!occupied || summary.isLoading || !!summary.error);
+  const { value: summary, loading: summaryLoading, error: summaryError } = dispatchSummary;
+  const occupied = summary?.occupied;
+  const locked = task.type === "agent" && (occupied === true || summaryLoading || !!summaryError || !summary);
   const lockReason = occupied ? (
     <Button
       variant="ghost"
       onClick={() => {
-        const target = summary.data?.[0]?.latest?.runId;
+        const target = summary?.latest?.runId;
         const run = target ? detail.current?.querySelector<HTMLElement>(`[data-run-id="${CSS.escape(target)}"]`) : null;
         (run ?? detail.current?.querySelector<HTMLElement>(".tasks-task-run"))?.focus();
       }}
@@ -127,7 +127,9 @@ export function TaskDetail({
       任务正在运行，查看运行记录
     </Button>
   ) : locked ? (
-    <span role="status">{summary.error ? "无法核对运行状态，暂时不能更换目标。" : "正在核对运行状态…"}</span>
+    <span role="status">
+      {summaryError || (!summary && !summaryLoading) ? "无法核对运行状态，暂时不能更换目标。" : "正在核对运行状态…"}
+    </span>
   ) : null;
 
   useLayoutEffect(() => {
@@ -150,8 +152,8 @@ export function TaskDetail({
   const spaces = useCapability<Space[]>("homecli.workspaces.local.list", {}, { enabled: task.type === "agent" });
   const space = agent ? (spaces.data ?? []).find((s) => s.id === agent.spaceId) : undefined;
   const zone = useCapability<{ dateTime: { zone: string } }>("settings.get", {}).data?.dateTime.zone;
-  const openWiki = (target: string) => {
-    onOpenNotes(target);
+  const openWiki = (target: string, stillCurrent?: () => boolean) => {
+    onOpenNotes(target, stillCurrent);
   };
   const previewing = !pending && previewStatus === "completed" && task.status !== "completed";
   const reasons = [...task.dependencyProblems, ...task.waitingReasons];
@@ -331,22 +333,12 @@ export function TaskDetail({
             </ul>
           ) : null}
           {task.references.length > 0 ? (
-            <section className="tasks-detail-section" data-testid="detail-references">
-              <div className="tasks-detail-section-head">
-                <h3>相关资源</h3>
-              </div>
-              <ul className="tasks-detail-card tasks-detail-links">
-                {task.references.map((r) => (
-                  <li key={`${r.from}:${r.path}`} title={r.path}>
-                    <ContentButton variant="link" disabled={!r.exists} onClick={() => openWiki(r.path)}>
-                      <Paperclip size={14} aria-hidden />
-                      {r.path}
-                    </ContentButton>
-                    {!r.exists ? <small data-testid="reference-missing">{t.detail.missing}</small> : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <TaskRelatedReferences
+              key={task.id}
+              references={task.references}
+              onOpen={onOpenNotes}
+              canCreate={writable && !task.readOnly}
+            />
           ) : null}
           {task.type === "agent" ? (
             <section className="tasks-detail-section" data-testid="detail-agent">
@@ -354,6 +346,7 @@ export function TaskDetail({
                 <h3>{t.detail.agentSection}</h3>
               </div>
               <RunRecords
+                dispatchSummary={dispatchSummary}
                 task={writable ? task : { ...task, readOnly: true }}
                 zone={zone}
                 destination={destination}
@@ -393,7 +386,7 @@ export function TaskDetail({
               />
             </>
           )}
-          <section className="hu-tw-detail-section" data-testid="detail-activity">
+          <section className="tasks-detail-subsection" data-testid="detail-activity">
             <h3>{t.detail.activity}</h3>
             <dl className="tasks-detail-facts">
               <div>
@@ -427,10 +420,18 @@ export function TaskDetail({
 }
 
 /** 评论时间线：评论、系统事件、请求卡片、结果卡片都来自任务文件里的 `<comments>`（外部编辑器改了也会刷新）。 */
-function Timeline({ task, zone, onOpen }: { task: TaskDto; zone: string | undefined; onOpen(target: string): void }) {
+function Timeline({
+  task,
+  zone,
+  onOpen,
+}: {
+  task: TaskDto;
+  zone: string | undefined;
+  onOpen(target: string, stillCurrent?: () => boolean): void;
+}) {
   if (task.comments.length === 0) return null;
   return (
-    <section className="hu-tw-detail-section tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
+    <section className="tasks-detail-subsection tw-timeline" data-testid="task-timeline" aria-label={t.detail.timeline}>
       <h3>{t.detail.timeline}</h3>
       {task.comments.map((c) => (
         <article
@@ -526,7 +527,7 @@ function CommentComposer({
           void submit(false);
         }
       }}
-      className="hu-tw-detail-section tw-composer"
+      className="tasks-detail-subsection tw-composer"
       data-testid="comment-composer"
     >
       <h3>{t.detail.addComment}</h3>
@@ -565,6 +566,7 @@ function CommentComposer({
 }
 
 function RunRecords({
+  dispatchSummary,
   task,
   zone,
   onOpenAgent,
@@ -572,6 +574,7 @@ function RunRecords({
   destination,
 }: {
   task: TaskDto;
+  dispatchSummary: DispatchSummaryView;
   zone: string | undefined;
   onOpenAgent(): void;
   onNavigate?: ModuleProps["onNavigate"];
@@ -581,6 +584,7 @@ function RunRecords({
   const managed = useCapability<TaskDispatchView[]>("tasks.dispatch.list", { taskId: task.id });
   return (
     <TaskDispatchPanel
+      dispatchSummary={dispatchSummary}
       task={task}
       zone={zone}
       destination={destination}

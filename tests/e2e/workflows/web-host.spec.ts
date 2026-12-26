@@ -263,18 +263,27 @@ test("两把 Key 与三个会话：按 Key 撤销与看板保存重开", async (
           ? path.join(process.resourcesPath, "web")
           : path.resolve(app.getAppPath(), "../web/dist");
         return {
-          web: fs.readFileSync(path.join(web, "index.html"), "utf8"),
-          desktop: fs.readFileSync(path.join(app.getAppPath(), "out", "renderer", "index.html"), "utf8"),
+          web: fs.readFileSync(path.join(web, "web.html"), "utf8"),
+          desktop: fs.readFileSync(path.join(app.getAppPath(), "out", "renderer", "desktop.html"), "utf8"),
         };
       });
       expect(output.web).not.toBe(output.desktop);
+      expect(output.web).toContain("frame-src 'self'");
+      expect(output.desktop).toContain("frame-src huhu-preview:");
       for (const route of ["/", "/notes/" + encodeURIComponent(noteName)]) {
         const response = await fetch(new URL(route, webOrigin), { signal: AbortSignal.timeout(10_000) });
         expect(response.status).toBe(200);
         expect(response.headers.get("content-type")).toMatch(/^text\/html\b/u);
         expect(await response.text()).toBe(output.web);
       }
-      const entry = output.web.match(/<script\b[^>]*\bsrc="([^"]+)"/u)?.[1];
+      expect(output.web).toMatch(/<script\b[^>]*\bsrc="\/appearance-init\.js"/u);
+      const firstPaint = await fetch(new URL("/appearance-init.js", webOrigin), {
+        signal: AbortSignal.timeout(10_000),
+      });
+      expect(firstPaint.status).toBe(200);
+      expect(firstPaint.headers.get("content-type")).toMatch(/javascript/u);
+      expect((await firstPaint.arrayBuffer()).byteLength).toBeGreaterThan(0);
+      const entry = output.web.match(/<script\b(?=[^>]*\btype="module")[^>]*\bsrc="([^"]+)"/u)?.[1];
       expect(entry).toMatch(/^\/assets\/.+\.js$/u);
       const script = await fetch(new URL(entry!, webOrigin), { signal: AbortSignal.timeout(10_000) });
       expect(script.status).toBe(200);

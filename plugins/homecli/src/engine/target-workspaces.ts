@@ -1,5 +1,12 @@
 import { protectedKindOf } from "@huhu/vault";
-import { gitHistoryEnvironment, readGitHistory, type GitHistoryRequest } from "@huhu/contracts/git-history";
+import {
+  gitHistoryEnvironment,
+  GitHistoryPager,
+  gitHistoryProjectScope,
+  readGitHistory,
+  type GitHistoryRequest,
+} from "@huhu/contracts/git-history";
+import type { CapabilityContext } from "@huhu/kernel";
 import { agentById, type AgentId } from "../shared/catalog.js";
 import { worktreeContent } from "./worktree-content.js";
 import { isDeepStrictEqual } from "node:util";
@@ -90,6 +97,7 @@ export function readAcceptedTargetLayout(files: VaultFiles, device: string, docu
 }
 
 export class TargetWorkspaces {
+  private readonly historyPager = new GitHistoryPager();
   private readonly launching = new Map<string, { intent: string; result: Promise<TargetLaunchResult> }>();
 
   constructor(
@@ -897,11 +905,36 @@ export class TargetWorkspaces {
     );
   }
 
-  async gitHistory(input: CheckoutSelection, request: GitHistoryRequest, signal?: AbortSignal) {
-    const { cwd, target } = await this.gitContext(input, signal);
-    const git = (args: string[]) =>
-      target.run(["git", "-c", "core.fsmonitor=false", ...args], cwd, 15, undefined, gitHistoryEnvironment);
-    return readGitHistory(git, request, (name) => !protectedKindOf(name));
+  async gitHistory(input: CheckoutSelection, request: GitHistoryRequest, capability: CapabilityContext) {
+    const { signal, caller, subject, requestId } = capability;
+    const selected = await this.gitContext(input, signal);
+    const reader =
+      ({ cwd, target }: typeof selected) =>
+      (args: string[], stdin?: string) =>
+        target.run(["git", "-c", "core.fsmonitor=false", ...args], cwd, 15, stdin, gitHistoryEnvironment);
+    const current = async () => {
+      signal.throwIfAborted();
+      capability.assertCapabilityCurrent?.();
+      const checkout = await this.gitContext(input, signal);
+      const scope = await gitHistoryProjectScope(reader(checkout), [
+        "homecli-target",
+        caller,
+        subject ?? requestId,
+        this.vaultId,
+        checkout.space.id,
+        checkout.space.revision,
+        checkout.target.binding.coreId,
+        checkout.target.machineId,
+        checkout.cwd,
+      ]);
+      signal.throwIfAborted();
+      capability.assertCapabilityCurrent?.();
+      return { scope, canContinue: !!subject };
+    };
+    return readGitHistory(reader(selected), request, (name) => !protectedKindOf(name), {
+      pager: this.historyPager,
+      current,
+    });
   }
 
   async changes(input: CheckoutSelection, signal?: AbortSignal) {

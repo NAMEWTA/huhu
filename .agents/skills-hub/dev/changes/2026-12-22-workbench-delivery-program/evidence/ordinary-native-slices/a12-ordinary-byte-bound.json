@@ -1,0 +1,239 @@
+{
+  "scope": "Real isolated native watcher, not the end-to-end 2,000 change or 10k permission-search timing qualification.",
+  "sourcePrior": "b062dcde4ee94b4abf6d533d32868a430e4ca874",
+  "sourceTreePrior": "29259e34df1f1e1624071e9a8612af021eb40d98",
+  "testsOnly": "a98f9bfa43fbf7cd7100a59e88244bdd9897eda6",
+  "product": "a24c63d346e6be66b389e9326ba661f65ef6e9ec",
+  "mergedOnDevelopmentOnly": "7906bb4dac167cfaac2241a63174f64b5ed57276",
+  "realFixture": "fully written ordinary 65 KiB file and 257 x 64 KiB ordinary files outside the watched directory, then native moves; paired unchanged R2 and R3 input. Both old assertions failed only because the oversized file was read twice; new reads each only once (fallback); native event cardinality/order, bytes, prior rows, and two lstat observations retained. First draft used direct writes, produced additional real backend updates, did not exercise the intended cohort, and was not counted as a qualified run.",
+  "qualifiedSourceSha256": "19f3c1e25f8857f09d7c1d631d76eb477bfc2706fd4b633afbab08dd7d6daa40",
+  "sourceBundleSha256": "577b47a7b4eedc43059a150dd97f55ad1f12e1f3deff2216103022aae0777210",
+  "reports": {
+    "r3-old-r2-focus": {
+      "total": 2,
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "realReporterSha256": "a223fdd558fde465dcc8d7dbc5bb613644a8297544020d05147068e610e4d3b4",
+      "suites": [
+        {
+          "file": "watch-fresh-byte-bound.test.ts",
+          "cases": [
+            {
+              "title": "正常65KiB文本超过私有单件预算，拒绝前无discarded hash，原整批同步回退仍完整",
+              "status": "failed"
+            },
+            {
+              "title": "正常257×64KiB新建超过私有总预算，最后一件同次lstat拒绝再走原完整回退",
+              "status": "failed"
+            }
+          ]
+        }
+      ]
+    },
+    "r3-new-focus": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "realReporterSha256": "af78da8e9438e88f156e2636111bb4e365fc6759d1c5ea5e477011d8d8622e92",
+      "suites": [
+        {
+          "file": "watch-fresh-byte-bound.test.ts",
+          "cases": [
+            {
+              "title": "正常65KiB文本超过私有单件预算，拒绝前无discarded hash，原整批同步回退仍完整",
+              "status": "passed"
+            },
+            {
+              "title": "正常257×64KiB新建超过私有总预算，最后一件同次lstat拒绝再走原完整回退",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    },
+    "r3-original-direct": {
+      "total": 35,
+      "passed": 35,
+      "failed": 0,
+      "skipped": 0,
+      "realReporterSha256": "3247c9d0eb4a7c31f05ec78a24976a16a6f23e692b53586691805216ef056405",
+      "suites": [
+        {
+          "file": "watch-final-relative.test.ts",
+          "cases": [
+            {
+              "title": "普通新建逐文件的最终真实路径读取保持两次，仅省去两端已经完全相同的相对路径格式化",
+              "status": "passed"
+            },
+            {
+              "title": "普通目录原始拼写与真实根不完全相同时保留最终实际相对路径运算",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "watch-native-fresh-snapshot.test.ts",
+          "cases": [
+            {
+              "title": "真实原生普通新建批的首轮全字节观察每个有界片让出且仍按实际事件顺序恰一次发布",
+              "status": "passed"
+            },
+            {
+              "title": "首轮私有快照让出期间真实普通自写与取消回执令部分观察失效，原批不漏且自写不回声",
+              "status": "passed"
+            },
+            {
+              "title": "真实原生重复事件合流保留第一轮原同步顺序与实际最新字节",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "watch-prepared-lane.test.ts",
+          "cases": [
+            {
+              "title": "实际原生监听保留待处理批次顺序、后续文件和目录通知不得提前、close真实等待",
+              "status": "passed"
+            },
+            {
+              "title": "真实监听批次准备拒绝不会伪造文件通知或下一批确认，关闭回读原失败",
+              "status": "passed"
+            },
+            {
+              "title": "同一次真实原生待处理批次的并发关闭保留发布/退订双错，随后关闭不再次退订",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "watch-staged-creation.test.ts",
+          "cases": [
+            {
+              "title": "准备中的普通新文件没有半批树、笔记、持久索引或排名；一次确认后整批同代可见",
+              "status": "passed"
+            },
+            {
+              "title": "普通同名文件在准备读取后被新文件替换，即使监听尚未通知也不能提交旧正文",
+              "status": "passed"
+            },
+            {
+              "title": "下一批/自写/明确撤回使私有候选失效，原移除不被旧创建恢复",
+              "status": "passed"
+            },
+            {
+              "title": "真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和反链、查询代次隔离",
+              "status": "passed"
+            },
+            {
+              "title": "已有千篇普通笔记的树和元数据私有复制先分片完成，最终文件确认不阻塞整库复制",
+              "status": "passed"
+            },
+            {
+              "title": "私有树复制途中真实普通自写使旧候选取消，既有新正文和完整新批均留在有效代次",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "watcher-local-comparison.test.ts",
+          "cases": [
+            {
+              "title": "普通新文件整批原子入索引时原物理目录及文件字节核验完全保留，等字符串不重复解析",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "watcher.test.ts",
+          "cases": [
+            {
+              "title": "没有有效回执时不为判断回声读取大附件",
+              "status": "passed"
+            },
+            {
+              "title": "系统回收站立即还原同一文件会在 native 模式上报新建事件",
+              "status": "passed"
+            },
+            {
+              "title": "系统回收站立即还原同一文件会在 polling 模式上报新建事件",
+              "status": "passed"
+            },
+            {
+              "title": "目录删除事件补报该目录内仍在快照中的文件删除",
+              "status": "passed"
+            },
+            {
+              "title": "外部创建 / 删除空目录触发 onDirChanges，且不产生文件事件",
+              "status": "passed"
+            },
+            {
+              "title": "原生监听已被内核移除时仍能关闭，且重复关闭不会再次退订",
+              "status": "passed"
+            },
+            {
+              "title": "暂扣创建后轮询发现改名时，只用仍存在的新名配对删除记录",
+              "status": "passed"
+            },
+            {
+              "title": "补订阅期间新页消失后再次报告父目录",
+              "status": "passed"
+            },
+            {
+              "title": "移入完整目录后继续监听所有子目录里的文件",
+              "status": "passed"
+            },
+            {
+              "title": "外部创建/修改/删除在 1 秒内反映",
+              "status": "passed"
+            },
+            {
+              "title": "外部重命名按 inode 配对为 renamed",
+              "status": "passed"
+            },
+            {
+              "title": "自写不回声",
+              "status": "passed"
+            },
+            {
+              "title": "忽略 .huhu、.git 与 .DS_Store",
+              "status": "passed"
+            },
+            {
+              "title": "原生订阅先于单次枚举，首建中的同尺寸同时间写、删除和改名均补齐",
+              "status": "passed"
+            },
+            {
+              "title": "原生订阅失败后轮询检出恢复原时间的同尺寸改写",
+              "status": "passed"
+            },
+            {
+              "title": "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 true",
+              "status": "passed"
+            },
+            {
+              "title": "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 false",
+              "status": "passed"
+            },
+            {
+              "title": "只有路径修订被改动时必须拒绝与句柄不符的内容，恢复后一致才可索引",
+              "status": "passed"
+            },
+            {
+              "title": "首建和退订同时失败保留原始原因，关闭不二次退订",
+              "status": "passed"
+            },
+            {
+              "title": "强制轮询：通知 degraded，poll() 发现变化与重命名",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "nextProduct": "4f312523a8ff449fedcb2c8bc3bc7bb735721f05",
+  "nextTree": "81b0ef41955a2c7d5dbd54e7217fc41e2da55902",
+  "all39": false
+}

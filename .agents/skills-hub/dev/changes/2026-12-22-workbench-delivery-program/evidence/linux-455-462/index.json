@@ -1,0 +1,72 @@
+[
+  {
+    "number": 455,
+    "run": 51708330734,
+    "ciSha": "6fdb784ad9049352a0e987f3ff7148b8e546baa3",
+    "artifactId": 17818556075,
+    "bytes": 54735,
+    "sha256": "8f950f072680e22b81ec8641ffb2bd32fa4d0d0593b3019a99cb6af6261f5c7f",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708330734"
+  },
+  {
+    "number": 457,
+    "run": 51708986853,
+    "ciSha": "e5e7bf05ed870f7b3c3e55bfa228c57502a37977",
+    "artifactId": 17818701483,
+    "bytes": 49203,
+    "sha256": "2b170fa9c72a880a608e540888dba9eb319b3d4056e2460e4eff6fb29609a803",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51708986853"
+  },
+  {
+    "number": 458,
+    "run": 51709037665,
+    "ciSha": "93bc5a35c4eae673e4b656931888f84332b2c36f",
+    "artifactId": 17817814861,
+    "bytes": 5504,
+    "sha256": "9b293256edf696c9cb75da6e72b441f9795025f362829da4e2f445616f552472",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709037665"
+  },
+  {
+    "number": 459,
+    "run": 51709127764,
+    "ciSha": "f8ae15761cdecfedeec23b9cc90dfd1a907b3a0a",
+    "artifactId": 17818358257,
+    "bytes": 55140,
+    "sha256": "2982d6495681ad305d9c383cf864a8ccbc5392a9bfba2112e25a9ff3044d1bd9",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709127764"
+  },
+  {
+    "number": 460,
+    "run": 51709470339,
+    "ciSha": "53e4656248eacbea67641cf44f9fab7c4bdd4c96",
+    "artifactId": 17819085580,
+    "bytes": 5498,
+    "sha256": "704d94dbf60b916775f75f6907aa955e26368757b28a7d5370ab4541788a572b",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709470339"
+  },
+  {
+    "number": 461,
+    "run": 51709484048,
+    "ciSha": "9ba30383258242ee57cb09d1967738d9703cff18",
+    "artifactId": 17818667407,
+    "bytes": 22542,
+    "sha256": "2093beb39cc640340029a39ca8734a9b8dedca1e5fc990965d724d23e3611adf",
+    "conclusion": "failure",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709484048"
+  },
+  {
+    "number": 462,
+    "run": 51709691826,
+    "ciSha": "64a6c89a7eb56438945d7111d152e99c11edce25",
+    "artifactId": 17817704294,
+    "bytes": 28290,
+    "sha256": "276d62a2910d6ff49837e2524b27297b06fa801b9619785f5b85959b5057bb02",
+    "conclusion": "success",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51709691826"
+  }
+]

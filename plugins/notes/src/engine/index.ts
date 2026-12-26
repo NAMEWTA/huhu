@@ -3,9 +3,15 @@ import { dailyNotePath } from "../shared/daily.js";
 import { legacyTextEncodings } from "../shared/text-encoding.js";
 import {
   archiveSegments,
+  DisplayRulePreferences,
+  DisplayRuleWrite,
+  LiteralDisplayPreferences,
+  LiteralDisplayWrite,
   errors,
   isKnowledgeWikiPath,
   isWorkbenchCaller,
+  NoteReferenceCreateInput,
+  NoteReferenceCreateResult,
   PermanentDeletionConfirmation,
   SystemDeletionResult,
 } from "@huhu/contracts";
@@ -16,6 +22,7 @@ import {
   defineCapabilityDescriptor as descriptor,
   durableExternal,
   systemDeletionOptions,
+  type PreparedFilePublication,
 } from "@huhu/kernel";
 import {
   MAX_PREVIEW_RESOURCES,
@@ -35,6 +42,8 @@ import { archiveCapabilityDescriptors, registerArchiveCapabilities } from "./arc
 import { MAX_ATTACH_BYTES } from "../shared/attachments.js";
 import { assertUnlinkedPath, ordinaryNotePath } from "./vault-path.js";
 import { NotesService } from "./service.js";
+import { NoteReferenceCreation } from "./reference-create.js";
+import { authorizedDisplayEntry, visibleDisplayEntries } from "./display-external.js";
 import { KnowledgeForget, type HistoryCleanup } from "./knowledge/forget.js";
 import { KnowledgeCatalog } from "./knowledge/catalog.js";
 import { KnowledgeIngestion } from "./knowledge/ingestion.js";
@@ -73,8 +82,12 @@ const Draft = z.object({
 const StoredDraft = Draft.extend({ recordId: z.string().optional() });
 const VersionedPath = Path.extend({ expectedVersion: z.string().optional() });
 const DraftView = Draft.extend({ version: z.string().optional() });
-const HiddenPreferences = z.object({ hiddenPaths: z.array(z.string()), version: z.string().optional() });
-const HiddenSetResult = z.union([HiddenPreferences, z.object({ version: z.string() })]);
+const DisplayPreferenceRead = z.discriminatedUnion("kind", [DisplayRulePreferences, LiteralDisplayPreferences]);
+const DisplayPreferenceWrite = z.discriminatedUnion("kind", [DisplayRuleWrite.strict(), LiteralDisplayWrite.strict()]);
+const DisplayPreferenceResult = z.discriminatedUnion("kind", [
+  DisplayRulePreferences,
+  LiteralDisplayPreferences.omit({ paths: true }),
+]);
 const NoteRef = z.object({
   path: z.string(),
   id: z.string().nullable(),
@@ -164,6 +177,17 @@ const noteTools = {
       body: z.string().optional(),
     }),
     output: z.object({ path: z.string(), id: z.string() }),
+  }),
+  referenceCreate: descriptor({
+    name: "notes.referenceCreate",
+    title: "确认任务引用目标的新建",
+    description: "工作台本人核对普通明确 Markdown 路径，只有明确确认、当前已有可写父目录且真实缺失时创建。",
+    ...publicTool,
+    scope: "write",
+    exposable: false,
+    defaultExposed: false,
+    input: NoteReferenceCreateInput,
+    output: NoteReferenceCreateResult,
   }),
   templatesList: descriptor({
     name: "notes.templates.list",
@@ -290,22 +314,22 @@ const noteTools = {
   }),
   hiddenGet: descriptor({
     name: "notes.hidden.get",
-    title: "读取隐藏路径",
-    description: "读取隐藏路径。",
+    title: "读取文件显示规则",
+    description: "工作台读当前库有序文本和版本；已授权外部调用仅列出可操作的具体路径。",
     ...publicTool,
     scope: "read",
     input: z.object({}),
-    output: HiddenPreferences,
+    output: DisplayPreferenceRead,
   }),
   hiddenSet: descriptor({
     name: "notes.hidden.set",
-    title: "更新隐藏路径",
-    description: "更新隐藏路径。",
+    title: "更新文件显示规则",
+    description: "按当前版本更新仅影响文件树的显示规则；已授权外部调用只接受具体路径增删，不接受整份文本。",
     ...publicTool,
     scope: "write",
     ...durableExternal,
-    input: HiddenPreferences.omit({ version: true }).extend({ expectedVersion: z.string().optional() }),
-    output: HiddenSetResult,
+    input: DisplayPreferenceWrite,
+    output: DisplayPreferenceResult,
   }),
   setFavorite: descriptor({
     name: "notes.setFavorite",
@@ -666,7 +690,33 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       knowledge.reconcileFailed = true;
     });
   const directoryHints = new Set<string>();
-  api.events.subscribe((event) => {
+  let fileHints: string[][] = [];
+  const preparedHints = new WeakMap<PreparedFilePublication, string[][]>();
+  const collectFileHints = (groups: string[][]) => {
+    const pending = fileHints.length > 0;
+    fileHints.push(...groups);
+    if (!pending)
+      void knowledgeReady
+        .then(async () => {
+          const groups = fileHints;
+          fileHints = [];
+          if (lifetime.signal.aborted) return;
+          // Reconcile examines the current authoritative files, not historical
+          // event payloads. Keep both sides of ordinary direct rename hints.
+          if (groups.length === 1) return knowledge.reconcile(groups[0]);
+          try {
+            await knowledge.reconcile([...new Set(groups.flat())]);
+          } catch {
+            // Preserve the original per-event failure isolation.
+            for (const paths of groups) {
+              if (lifetime.signal.aborted) return;
+              await knowledge.reconcile(paths).catch(() => undefined);
+            }
+          }
+        })
+        .catch(() => undefined);
+  };
+  api.events.subscribe((event, batch) => {
     if (event.type === "knowledge.policyChanged") recall.invalidateForgotten();
     if (
       event.type === "plugin.stateChanged" &&
@@ -698,7 +748,18 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
     }
     if (event.type !== "vault.fileChanged") return;
     const { path, from } = event.payload as { path: string; from?: string };
-    void knowledgeReady.then(() => knowledge.reconcile(from ? [from, path] : [path])).catch(() => undefined);
+    const group = from ? [from, path] : [path];
+    if (!batch) return collectFileHints([group]);
+    const pending = preparedHints.get(batch);
+    if (pending) pending.push(group);
+    else {
+      const groups = [group];
+      preparedHints.set(batch, groups);
+      batch.afterPublication(() => {
+        preparedHints.delete(batch);
+        collectFileHints(groups);
+      });
+    }
   });
   const author = (caller: string) => (isWorkbenchCaller(caller) ? "我" : caller);
   const changed = (id: string | null, op: "created" | "updated" | "deleted") =>
@@ -730,6 +791,10 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       changed(r.id, "created");
       return r;
     }),
+  );
+  const referenceCreation = new NoteReferenceCreation(svc);
+  api.defineCapability(
+    bind(noteTools.referenceCreate, (c, i) => referenceCreation.run(c, i, (id) => changed(id, "created"))),
   );
   api.defineCapability(
     bind(noteTools.templatesList, (c) =>
@@ -850,23 +915,49 @@ export function apply(ctx: Context, api: HuhuApi, opts: NotesOptions = {}): Note
       return result;
     }),
   );
+  const directDisplayRules = (c: CapabilityContext) => workbench(c) && !c.delegatedBy && !c.parentOperationId;
   api.defineCapability(
-    bind(noteTools.hiddenGet, (c) => (workbench(c) ? { hiddenPaths: svc.hiddenPaths() } : svc.hiddenPreferences())),
+    bind(noteTools.hiddenGet, (c) => {
+      c.signal.throwIfAborted();
+      c.assertCapabilityCurrent?.();
+      const prefs = svc.displayPreferences();
+      if (directDisplayRules(c)) return prefs;
+      return {
+        kind: "literalPaths" as const,
+        version: prefs.version,
+        paths: visibleDisplayEntries(c, files, prefs.displayIgnore),
+      };
+    }),
   );
   api.defineCapability(
     bind(noteTools.hiddenSet, async (c, i) => {
-      if (!workbench(c)) {
-        for (const rel of i.hiddenPaths) {
-          if (protectedKindOf(normalizeRelPath(rel))) throw errors.permissionDenied(rel);
-          resolveReadableAsset(files.root, rel);
-        }
-        checkVersion(c, i.expectedVersion, svc.hiddenPreferences().version);
+      const current = () => {
+        c.signal.throwIfAborted();
+        c.assertCapabilityCurrent?.();
+      };
+      current();
+      if (directDisplayRules(c)) {
+        if (i.kind !== "displayRules") throw errors.invalidInput("请提交带版本的文件显示规则。");
+        const next = await svc.setDisplayRules(i.displayIgnore, i.expectedVersion, current);
+        changed(null, "updated");
+        return next;
       }
-      const hiddenPaths = await svc.setHiddenPaths(i.hiddenPaths);
+      if (i.kind !== "literalPaths") throw errors.permissionDenied("仅可增删已授权的具体路径。");
+      const verify = () => {
+        current();
+        for (const item of [...i.add, ...i.remove]) {
+          const live = authorizedDisplayEntry(c, files, item.path);
+          if (live.kind !== item.kind) throw errors.invalidInput("所选条目类型已变化，请刷新。");
+        }
+      };
+      verify();
+      const next = await svc.changeDisplayLiterals(i.add, i.remove, i.expectedVersion, verify);
       changed(null, "updated");
-      return workbench(c) && !c.parentOperationId ? { hiddenPaths } : { version: svc.hiddenPreferences().version };
+      // Durable external receipts never persist another rule, path list, or workbench text.
+      return { kind: "literalPaths" as const, version: next.version };
     }),
   );
+
   api.defineCapability(
     bind(noteTools.setFavorite, async (c, i) => {
       const rel = writePath(c, i.path);

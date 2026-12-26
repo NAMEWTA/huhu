@@ -304,19 +304,38 @@ test("after a destructive action the dialog returns focus to the surviving folde
   expect(document.activeElement).toBe(host.querySelector("[data-testid=parent]"));
 });
 
-test("Esc, the close button and the backdrop ask once; the backdrop only when allowed", async () => {
+test("a normal Dialog only dismisses after the same pointer presses and releases its enabled backdrop", async () => {
   const onClose = vi.fn();
   await act(() => root.render(<Harness onClose={onClose} />));
   click("invoker");
   const body = dialog()!;
-  act(() => void body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
+  const point = (target: Element, type: string, x: number, id = 1) =>
+    act(() => {
+      target.dispatchEvent(
+        new PointerEvent(type, { pointerId: id, button: 0, bubbles: true, clientX: x, clientY: 50 }),
+      );
+    });
+  vi.spyOn(body, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 20, 100, 100));
+  point(body, "pointerdown", 10);
+  point(body, "pointerup", 10);
   expect(onClose).not.toHaveBeenCalled();
   await act(() => root.render(<Harness onClose={onClose} dismissOnBackdrop />));
-  act(() => void dialog()!.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
-  expect(onClose).toHaveBeenCalledTimes(1);
+  point(body, "pointerdown", 10);
+  point(body, "pointerup", 50);
+  point(body.querySelector("h2")!, "pointerdown", 10);
+  point(body, "pointerup", 10);
+  point(body, "pointerdown", 10);
+  point(body, "pointercancel", 10);
+  point(body, "pointerup", 10);
+  point(body, "pointerdown", 10);
+  point(body, "pointerup", 10, 2);
+  point(body, "pointerdown", 10);
+  expect(onClose).not.toHaveBeenCalled();
+  point(body, "pointerup", 10);
+  expect(onClose).toHaveBeenCalledOnce();
 });
 
-test("a regular Dialog still dismisses on press even with the confirmation layout", async () => {
+test("a confirmation layout without the ConfirmDialog wrapper also waits for a full outside click", async () => {
   const onClose = vi.fn();
   await act(() =>
     root.render(
@@ -326,10 +345,16 @@ test("a regular Dialog still dismisses on press even with the confirmation layou
     ),
   );
   const body = dialog()!;
-  expect(body.hasAttribute("closedby")).toBe(false);
-  act(() => void body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: -10, clientY: -10 })));
-  expect(onClose).toHaveBeenCalledOnce();
-  act(() => void body.dispatchEvent(new MouseEvent("pointerup", { bubbles: true, clientX: -10, clientY: -10 })));
+  expect(body.getAttribute("closedby")).toBe("any");
+  const pointer = (name: string) =>
+    act(() => {
+      body.dispatchEvent(
+        new PointerEvent(name, { pointerId: 1, button: 0, bubbles: true, clientX: -10, clientY: -10 }),
+      );
+    });
+  pointer("pointerdown");
+  expect(onClose).not.toHaveBeenCalled();
+  pointer("pointerup");
   expect(onClose).toHaveBeenCalledOnce();
 });
 

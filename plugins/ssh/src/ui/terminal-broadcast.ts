@@ -1,4 +1,4 @@
-import type { TerminalInput } from "@huhu/ui";
+import type { TerminalInput } from "@huhu/ui/terminal";
 
 export type TerminalTarget = { id: string; label: string; sessionId: string; send: TerminalInput | undefined };
 

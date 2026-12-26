@@ -1442,6 +1442,10 @@ test("J14 追加移除、网址校验、第二账号三种密码处理与相邻�
 
     await accounts.nth(1).press("Enter");
     await expect(accounts.nth(1)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("safe-account-swipe-row").nth(1).locator(".hu-swipe-row-scroller")).toHaveCSS(
+      "scroll-snap-type",
+      "x mandatory",
+    );
     await expect(page.getByTestId("safe-account-swipe-row").nth(1).locator(".hu-swipe-row-face")).toHaveCSS(
       "box-shadow",
       /inset/,

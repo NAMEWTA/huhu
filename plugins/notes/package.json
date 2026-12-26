@@ -7,7 +7,11 @@
     "./engine": "./src/engine/index.ts",
     "./shared": "./src/shared/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./manifest": "./huhu-plugin.json"
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx",
+    "./ui-widget": "./src/ui/widget-entry.ts",
+    "./ui-settings": "./src/ui/settings-entry.ts",
+    "./ui-runtime": "./src/ui/runtime-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -20,6 +24,7 @@
     "@huhu/ui": "workspace:*",
     "@huhu/vault": "workspace:*",
     "@huhu/workbench": "workspace:*",
+    "ignore": "7.0.14",
     "lucide-react": "^1.70.0",
     "node-diff3": "^3.2.1",
     "pdfjs-dist": "6.3.289",

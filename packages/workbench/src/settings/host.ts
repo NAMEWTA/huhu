@@ -47,7 +47,11 @@ export interface HostApi {
   }>;
   revealVault(): Promise<void>;
   /** 用系统应用打开 Vault 里的文件（主进程校验路径在 Vault 内并按扩展名白名单放行；其余只在文件夹中显示）。 */
-  openVaultFile?(rel: string, reveal?: boolean): Promise<"opened" | "revealed" | "denied" | "missing" | "failed">;
+  openVaultFile?(
+    rel: string,
+    reveal?: boolean,
+    vaultId?: string,
+  ): Promise<"opened" | "revealed" | "denied" | "missing" | "failed">;
   openExternal?(url: string): Promise<boolean>;
   externalLinkPreview?(url: string): Promise<unknown>;
   /** HTML 预览（主进程校验路径、签发一次一页的 `huhu-preview://` URL）；浏览器里单独运行界面时不存在。 */
@@ -59,7 +63,7 @@ export interface HostApi {
   /** 弹出保存对话框并写出文本（扩展命令返回 saveFile 时用）；用户取消返回 false。 */
   saveTextFile(name: string, content: string): Promise<boolean>;
   /** 复制文本；clearAfterMs 到点后若剪贴板仍是这段文本则清除（用于秘密值）。 */
-  copyText(value: string, opts?: { clearAfterMs?: number }): Promise<void>;
+  copyText(value: string, opts?: { clearAfterMs?: number; vaultId?: string }): Promise<void>;
   cliStatus(): Promise<unknown>;
   cliInstall(): Promise<unknown>;
   cliUninstall(): Promise<unknown>;

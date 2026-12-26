@@ -1,0 +1,3211 @@
+{
+  "run": 51834445140,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51834445140",
+  "qa": "186399933c0d17ad7de64cb0826a491ff65ae6b4",
+  "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+  "conclusion": "failure",
+  "official": {
+    "17866694946": {
+      "runNumber": 581,
+      "githubArtifactId": 17866694946,
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-581-582/official-17866694946.zip",
+      "bytes": 74957,
+      "entries": 53,
+      "sha256": "b76fca752801c3f95ceea1933e8b37b04230ac88dc2cb13c1dbadd8e84bf609f"
+    },
+    "17867556805": {
+      "runNumber": 581,
+      "githubArtifactId": 17867556805,
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-581-582/official-17867556805.zip",
+      "bytes": 83932,
+      "entries": 29,
+      "sha256": "a9fd875bccef2c8f1ee44775023f67c4aac31608c586e983eec1b5a56a6e423e"
+    },
+    "17868340106": {
+      "runNumber": 581,
+      "githubArtifactId": 17868340106,
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-581-582/official-17868340106.zip",
+      "bytes": 100856,
+      "entries": 70,
+      "sha256": "387433e660bafa8d1ac9074feb9bbcc5267d3becd6cea6772d1b6bc7983a6aea"
+    },
+    "17867138467": {
+      "runNumber": 581,
+      "githubArtifactId": 17867138467,
+      "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261226-581-582/official-17867138467.zip",
+      "bytes": 26419,
+      "entries": 15,
+      "sha256": "65ca97ff285612bcdce8e50d94f343aff824044a13040f90abd5dc421088c67a"
+    }
+  },
+  "fixedArchiveCommit": "54e96e23e3a02c2f9f41d3da6aa6acb57257d625",
+  "sourceWasNotFinal": true,
+  "matchedOrdinary": {
+    "b-knowledge-matched-path-projection": {
+      "file": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+      "counts": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 4
+      },
+      "expectedCount": 4,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+          "status": "passed",
+          "durationMs": 122.87017200000014
+        },
+        {
+          "name": "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+          "status": "passed",
+          "durationMs": 203.4373210000001
+        },
+        {
+          "name": "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存",
+          "status": "passed",
+          "durationMs": 39.01741100000004
+        },
+        {
+          "name": "无匹配路径仍应用原来源分类，已有匹配子树仍拒绝整组操作",
+          "status": "passed",
+          "durationMs": 27.940675000000056
+        }
+      ]
+    },
+    "b-search-confirmed-relative": {
+      "file": "packages/kernel/test/search-confirmed-relative.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "expectedCount": 3,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "获准普通索引路径三次真实身份检查只消除已证明相同的重复相对路径运算",
+          "status": "passed",
+          "durationMs": 84.98266100000001
+        },
+        {
+          "name": "普通目录末尾分隔符导致真实根与输入不同，仍逐次使用原相对路径解析",
+          "status": "passed",
+          "durationMs": 33.122059000000036
+        },
+        {
+          "name": "三档获准合成语料仍由真实 Dispatcher 提供原 BM25 分数、同分顺序和截断",
+          "status": "passed",
+          "durationMs": 86.24391000000014
+        }
+      ]
+    },
+    "b-search-observation-lifetime": {
+      "file": "packages/kernel/test/search-observation-lifetime.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "expectedCount": 3,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "普通许可及未许可文档逐次访问当前真实路径，保留原生查询次数与顺序",
+          "status": "passed",
+          "durationMs": 117.66890999999987
+        },
+        {
+          "name": "普通文档在真实搜索入口中保持三次完整授权覆盖、冷暖排名及授权更新，仅明确否定组可不逐文件",
+          "status": "passed",
+          "durationMs": 234.80633899999998
+        },
+        {
+          "name": "同一普通文档的动态读回执在单次核验内共用观察函数，下一次核验独立",
+          "status": "passed",
+          "durationMs": 61.3860430000002
+        }
+      ]
+    },
+    "b-search-parent-denial": {
+      "file": "packages/kernel/test/search-parent-denial.test.ts",
+      "counts": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 5
+      },
+      "expectedCount": 5,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "当前祖先逻辑拒绝包含后代具体许可，范围变化后重新检查整个可见语料",
+          "status": "passed",
+          "durationMs": 86.98091999999997
+        },
+        {
+          "name": "一般普通编辑不改变已拒绝目录的排名，重新许可时原真实内容核验仍成立",
+          "status": "passed",
+          "durationMs": 105.43878299999983
+        },
+        {
+          "name": "动态普通读证场景不启用静态组裁剪，三次原候选身份核验及真实回读均保留",
+          "status": "passed",
+          "durationMs": 63.064252000000124
+        },
+        {
+          "name": "重新装载普通动态策略后未确认的旧拒绝组沿原全局次序重新逐文件核验",
+          "status": "passed",
+          "durationMs": 64.0098489999998
+        },
+        {
+          "name": "权威发布不可变逻辑快照后动态正文读取只用于当前获准文件，保存选择撤销仍即时生效",
+          "status": "passed",
+          "durationMs": 90.82382099999995
+        }
+      ]
+    },
+    "b-search-path-policy-parity": {
+      "file": "packages/kernel/test/search-path-policy-parity.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "expectedCount": 1,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "仅复用纯路径描述：当前读者、原位策略变化、精确子项和树操作与无语法提示相同",
+          "status": "passed",
+          "durationMs": 10.395600000000059
+        }
+      ]
+    },
+    "b-search-projected-hit-native": {
+      "file": "packages/kernel/test/search-projected-hit-native.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "真实受限搜索两次返回投影仅对普通POSIX命中采用独立native文件与根观察",
+          "status": "passed",
+          "durationMs": 150.367164
+        },
+        {
+          "name": "原普通回调与实际字节核对仍按命中顺序执行，非标准根和非检索保留原解析",
+          "status": "passed",
+          "durationMs": 86.53911399999993
+        }
+      ]
+    },
+    "b-search-restricted": {
+      "file": "packages/kernel/test/search-restricted.test.ts",
+      "counts": {
+        "passed": 22,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 22
+      },
+      "expectedCount": 22,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "检索身份逐次通过原生实际路径查询并保留普通文件核验",
+          "status": "passed",
+          "durationMs": 51.27747999999997
+        },
+        {
+          "name": "静态修订不变，current 在评分后撤权时整页失效",
+          "status": "passed",
+          "durationMs": 78.83663000000001
+        },
+        {
+          "name": "静态修订不变，externalRestricted 在评分后撤权时整页失效",
+          "status": "passed",
+          "durationMs": 76.8548229999999
+        },
+        {
+          "name": "静态修订不变，permits 在评分后撤权时整页失效",
+          "status": "passed",
+          "durationMs": 69.89988999999991
+        },
+        {
+          "name": "静态修订不变，allowUnregistered 在评分后撤权时整页失效",
+          "status": "passed",
+          "durationMs": 156.66767300000015
+        },
+        {
+          "name": "非命中行在评分后被同内容原子替换，授权不变也拒绝交付旧页",
+          "status": "passed",
+          "durationMs": 137.58727199999998
+        },
+        {
+          "name": "显式开放、守卫分支、两主体各自的可见语料与合法空集",
+          "status": "passed",
+          "durationMs": 241.69493799999987
+        },
+        {
+          "name": "对照会拒绝相同集合错序、错分、错字段、少行及错误状态",
+          "status": "passed",
+          "durationMs": 49.55223700000033
+        },
+        {
+          "name": "同大小替换、硬链接、真实路径跨域和恢复均重验，撤权发生在扫描期间",
+          "status": "passed",
+          "durationMs": 183.6858790000001
+        },
+        {
+          "name": "同一次外部检索的 499、500、501 条审计，保留最近窗口、失败码和重开顺序",
+          "status": "passed",
+          "durationMs": 104.39729099999977
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 current",
+          "status": "passed",
+          "durationMs": 64.4818949999999
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 21 benchfixture00000000 50 replace",
+          "status": "passed",
+          "durationMs": 58.95655499999975
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 21 common 50 static",
+          "status": "passed",
+          "durationMs": 59.70730599999979
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 0 common 100 title",
+          "status": "passed",
+          "durationMs": 95.3909520000002
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 21 common 100 kind",
+          "status": "passed",
+          "durationMs": 74.58198099999981
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 masked",
+          "status": "passed",
+          "durationMs": 57.045828999999685
+        },
+        {
+          "name": "入库源不匹配时在评分前拒绝 0 benchfixture00000000 50 callback",
+          "status": "passed",
+          "durationMs": 82.77952400000004
+        },
+        {
+          "name": "入库源静态热查询不复读正文，弱身份仅核本路径，授权回调摘要不跨文档",
+          "status": "passed",
+          "durationMs": 66.97518900000023
+        },
+        {
+          "name": "入库源不可见项变化不影响当前主体，移走和同域链接不能授权旧行",
+          "status": "passed",
+          "durationMs": 47.41110299999991
+        },
+        {
+          "name": "S3 cli 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复",
+          "status": "passed",
+          "durationMs": 97.7547199999999
+        },
+        {
+          "name": "S3 http 只关搜索工具，在途读取失效且审计拒绝，重新开放后恢复",
+          "status": "passed",
+          "durationMs": 85.80544899999995
+        },
+        {
+          "name": "相同可见语料按当前主体和政策描述隔离评分分区，仍逐次核验权限",
+          "status": "passed",
+          "durationMs": 54.73177399999986
+        }
+      ]
+    },
+    "b-search-restricted-stages": {
+      "file": "packages/kernel/test/search-restricted-stages.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "expectedCount": 1,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "已预热的排序语句按调用归属计数，实际授权复核与冷分区复制独立计量",
+          "status": "passed",
+          "durationMs": 104.83428900000013
+        }
+      ]
+    },
+    "b-search-source-key": {
+      "file": "packages/vault/test/search-source-key.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "排序来源验证返回本次文件键，包括同内容替换与回调摘要",
+          "status": "passed",
+          "durationMs": 7.462133999999992
+        },
+        {
+          "name": "仅路径索引和超大文本也使用当前文件键，超大文本缩小后不再匹配旧来源",
+          "status": "passed",
+          "durationMs": 1.8559739999999465
+        }
+      ]
+    },
+    "old-matched": {
+      "file": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 3,
+        "skipped": 0,
+        "todo": 0,
+        "total": 4
+      },
+      "expectedCount": 4,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedOldRed": true,
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "50% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+          "status": "failed",
+          "durationMs": 75.31995499999994,
+          "failure": {
+            "kind": "AssertionError"
+          },
+          "firstSourceAssertionLine": 51
+        },
+        {
+          "name": "100% 普通目录已有匹配规则时不再分类，每次索引候选仍真正刷新物理名与文件身份",
+          "status": "failed",
+          "durationMs": 66.44208800000001,
+          "failure": {
+            "kind": "AssertionError"
+          },
+          "firstSourceAssertionLine": 51
+        },
+        {
+          "name": "匹配路径仍执行每次原动态文件检查，普通外部编辑与重新取得授权不被缓存",
+          "status": "failed",
+          "durationMs": 36.58108900000002,
+          "failure": {
+            "kind": "AssertionError"
+          },
+          "firstSourceAssertionLine": 96
+        },
+        {
+          "name": "无匹配路径仍应用原来源分类，已有匹配子树仍拒绝整组操作",
+          "status": "passed",
+          "durationMs": 32.94849399999998
+        }
+      ]
+    }
+  },
+  "renewalOrdinary": {
+    "b-creation-transaction": {
+      "file": "packages/vault/test/watcher-creation-transaction.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "expectedCount": 3,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "一组按原次序产生的普通新文件一次提交 FTS，重复通知不重复行或改变原有评分",
+          "status": "passed",
+          "durationMs": 63.25831399999993
+        },
+        {
+          "name": "普通新文件批次无法确认内存提交 (before-commit)：不返回部分结果，完整重建后按原磁盘内容可查",
+          "status": "passed",
+          "durationMs": 42.78889000000004
+        },
+        {
+          "name": "普通新文件批次无法确认内存提交 (after-commit)：不返回部分结果，完整重建后按原磁盘内容可查",
+          "status": "passed",
+          "durationMs": 44.03381300000001
+        }
+      ]
+    },
+    "b-engine-watch-index-health": {
+      "file": "apps/engine/test/watch-index-health.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "expectedCount": 1,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "真实 Engine 监听遇单文件读取失败时提示索引不完整，保留已知结果，重建后同源回读",
+          "status": "passed",
+          "durationMs": 367.74488100000053
+        }
+      ]
+    },
+    "b-final-relative": {
+      "file": "packages/vault/test/watch-final-relative.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "普通新建逐文件的最终真实路径读取保持两次，仅省去两端已经完全相同的相对路径格式化",
+          "status": "passed",
+          "durationMs": 40.39704299999994
+        },
+        {
+          "name": "普通目录原始拼写与真实根不完全相同时保留最终实际相对路径运算",
+          "status": "passed",
+          "durationMs": 38.08251599999994
+        }
+      ]
+    },
+    "b-fresh-byte-bound": {
+      "file": "packages/vault/test/watch-fresh-byte-bound.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "正常65KiB文本超过私有单件预算，拒绝前无discarded hash，原整批同步回退仍完整",
+          "status": "passed",
+          "durationMs": 541.388694
+        },
+        {
+          "name": "正常257×64KiB新建超过私有总预算，最后一件同次lstat拒绝再走原完整回退",
+          "status": "passed",
+          "durationMs": 651.0364690000001
+        }
+      ]
+    },
+    "b-fresh-fts-multirow": {
+      "file": "packages/vault/test/watch-fresh-fts-multirow.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "普通私有新建批原逐条回读与完整可见评分不变，SQLite实际按原rowid顺序有界合并插入",
+          "status": "passed",
+          "durationMs": 131.94935800000007
+        },
+        {
+          "name": "第二段真实FTS插入失败时首段实际写入仍整体回滚，持久词表与旧代次安全隔离",
+          "status": "passed",
+          "durationMs": 139.2088470000001
+        }
+      ]
+    },
+    "b-fresh-search-syntax": {
+      "file": "packages/kernel/test/search-path-syntax-integration.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "expectedCount": 1,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "真实 Dispatcher 每个新检索只复用本次路径纯语法，不跨请求复用",
+          "status": "passed",
+          "durationMs": 125.83743200000004
+        }
+      ]
+    },
+    "b-index-health": {
+      "file": "packages/kernel/test/index-health.test.ts",
+      "counts": {
+        "passed": 17,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 17
+      },
+      "expectedCount": 17,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 refresh",
+          "status": "passed",
+          "durationMs": 80.6484919999998
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 watch",
+          "status": "passed",
+          "durationMs": 50.691625999999815
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 pair",
+          "status": "passed",
+          "durationMs": 70.31249900000012
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 idle",
+          "status": "passed",
+          "durationMs": 44.00444800000014
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 echo",
+          "status": "passed",
+          "durationMs": 49.435641999999916
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 commit",
+          "status": "passed",
+          "durationMs": 46.724964999999884
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 purge",
+          "status": "passed",
+          "durationMs": 47.74240299999974
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 withdraw",
+          "status": "passed",
+          "durationMs": 41.828618000000006
+        },
+        {
+          "name": "S8 取消候选后按在用语料的持久进度报告 readonly",
+          "status": "passed",
+          "durationMs": 39.99604899999986
+        },
+        {
+          "name": "S4 只读同名根的索引健康状态单列告警，原实例回归重建才恢复",
+          "status": "passed",
+          "durationMs": 7.863702999999987
+        },
+        {
+          "name": "S4 首次恢复摘要缺项时索引健康保持告警 poll",
+          "status": "passed",
+          "durationMs": 10.674827999999707
+        },
+        {
+          "name": "S4 首次恢复摘要缺项时索引健康保持告警 manual",
+          "status": "passed",
+          "durationMs": 9.543097000000216
+        },
+        {
+          "name": "S4 恢复交接摘要缺项只告警监听，保留已完成首建 retry",
+          "status": "passed",
+          "durationMs": 10.32928400000037
+        },
+        {
+          "name": "S4 恢复交接摘要缺项只告警监听，保留已完成首建 root-loss",
+          "status": "passed",
+          "durationMs": 11.457348999999795
+        },
+        {
+          "name": "S4 正文缺项时索引健康保持告警 once",
+          "status": "passed",
+          "durationMs": 11.019762000000355
+        },
+        {
+          "name": "S4 正文缺项时索引健康保持告警 persistent",
+          "status": "passed",
+          "durationMs": 12.707620000000134
+        },
+        {
+          "name": "真实原生监听批次失败后健康入口报告未确认错误而不是原生或轮询正常",
+          "status": "passed",
+          "durationMs": 64.27023199999985
+        }
+      ]
+    },
+    "b-local-comparison": {
+      "file": "packages/vault/test/watcher-local-comparison.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "expectedCount": 1,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "普通新文件整批原子入索引时原物理目录及文件字节核验完全保留，等字符串不重复解析",
+          "status": "passed",
+          "durationMs": 39.071076000000176
+        }
+      ]
+    },
+    "b-native-fresh-snapshot": {
+      "file": "packages/vault/test/watch-native-fresh-snapshot.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "expectedCount": 3,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "真实原生普通新建批的首轮全字节观察每个有界片让出且仍按实际事件顺序恰一次发布",
+          "status": "passed",
+          "durationMs": 457.1129749999998
+        },
+        {
+          "name": "首轮私有快照让出期间真实普通自写与取消回执令部分观察失效，原批不漏且自写不回声",
+          "status": "passed",
+          "durationMs": 455.216686
+        },
+        {
+          "name": "真实原生重复事件合流保留第一轮原同步顺序与实际最新字节",
+          "status": "passed",
+          "durationMs": 2439.3776500000004
+        }
+      ]
+    },
+    "b-prepared-fanout": {
+      "file": "apps/engine/test/watch-prepared-fanout.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "原生准备批次后通知真实让出事件循环，完整投影、WS风格水位接续与Notes同批折叠保持",
+          "status": "passed",
+          "durationMs": 1256.807913999999
+        },
+        {
+          "name": "准备批次通知进行中真实关闭仍待本次已承诺的普通创建顺序排空",
+          "status": "passed",
+          "durationMs": 704.7523089999995
+        }
+      ]
+    },
+    "b-prepared-lane": {
+      "file": "packages/vault/test/watch-prepared-lane.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "expectedCount": 3,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "实际原生监听保留待处理批次顺序、后续文件和目录通知不得提前、close真实等待",
+          "status": "passed",
+          "durationMs": 93.98938799999996
+        },
+        {
+          "name": "真实监听批次准备拒绝不会伪造文件通知或下一批确认，关闭回读原失败",
+          "status": "passed",
+          "durationMs": 45.76425500000005
+        },
+        {
+          "name": "同一次真实原生待处理批次的并发关闭保留发布/退订双错，随后关闭不再次退订",
+          "status": "passed",
+          "durationMs": 36.461771
+        }
+      ]
+    },
+    "b-staged-creation": {
+      "file": "packages/vault/test/watch-staged-creation.test.ts",
+      "counts": {
+        "passed": 4,
+        "failed": 2,
+        "skipped": 0,
+        "todo": 0,
+        "total": 6
+      },
+      "expectedCount": 6,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "incomplete",
+      "reason": "independent unhandled-error receipt missing or unverified",
+      "unhandledReceipt": {
+        "verified": false,
+        "zeroUnhandled": false,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "准备中的普通新文件没有半批树、笔记、持久索引或排名；一次确认后整批同代可见",
+          "status": "passed",
+          "durationMs": 74.3202819999999
+        },
+        {
+          "name": "普通同名文件在准备读取后被新文件替换，即使监听尚未通知也不能提交旧正文",
+          "status": "passed",
+          "durationMs": 60.44478000000004
+        },
+        {
+          "name": "下一批/自写/明确撤回使私有候选失效，原移除不被旧创建恢复",
+          "status": "passed",
+          "durationMs": 49.301025999999865
+        },
+        {
+          "name": "真实FTS写入中途失败回滚磁盘词表、从不暴露半批树和反链、查询代次隔离",
+          "status": "passed",
+          "durationMs": 50.18820000000005
+        },
+        {
+          "name": "已有千篇普通笔记的树和元数据私有复制先分片完成，最终文件确认不阻塞整库复制",
+          "status": "failed",
+          "durationMs": 333.719196,
+          "failure": {
+            "kind": "TypeError"
+          }
+        },
+        {
+          "name": "私有树复制途中真实普通自写使旧候选取消，既有新正文和完整新批均留在有效代次",
+          "status": "failed",
+          "durationMs": 312.116268,
+          "failure": {
+            "kind": "TypeError"
+          }
+        }
+      ]
+    },
+    "b-watch-renewed-fresh-owner": {
+      "file": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "后一真实原生普通文件事件只让已认领的新建批次私有观察续期一次，不同步重放整批或提前发布",
+          "status": "passed",
+          "durationMs": 723.381132
+        },
+        {
+          "name": "原生批次续期只消费一次，正在等待时下一次真实轮询与stop仍否决且保持真实文件通知",
+          "status": "passed",
+          "durationMs": 85.27456999999981
+        }
+      ]
+    },
+    "b-watcher": {
+      "file": "packages/vault/test/watcher.test.ts",
+      "counts": {
+        "passed": 20,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 20
+      },
+      "expectedCount": 20,
+      "exactFiles": true,
+      "exactTitles": false,
+      "verdict": "incomplete",
+      "reason": "original report incomplete or different selection",
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "没有有效回执时不为判断回声读取大附件",
+          "status": "passed",
+          "durationMs": 9.314890999999989
+        },
+        {
+          "name": "系统回收站立即还原同一文件会在 native 模式上报新建事件",
+          "status": "passed",
+          "durationMs": 119.85295599999995
+        },
+        {
+          "name": "系统回收站立即还原同一文件会在 polling 模式上报新建事件",
+          "status": "passed",
+          "durationMs": 5.480622999999923
+        },
+        {
+          "name": "目录删除事件补报该目录内仍在快照中的文件删除",
+          "status": "passed",
+          "durationMs": 27.19254100000012
+        },
+        {
+          "name": "外部创建 / 删除空目录触发 onDirChanges，且不产生文件事件",
+          "status": "passed",
+          "durationMs": 180.20408500000008
+        },
+        {
+          "name": "原生监听已被内核移除时仍能关闭，且重复关闭不会再次退订",
+          "status": "passed",
+          "durationMs": 1.7797109999999066
+        },
+        {
+          "name": "暂扣创建后轮询发现改名时，只用仍存在的新名配对删除记录",
+          "status": "passed",
+          "durationMs": 4.349005000000034
+        },
+        {
+          "name": "补订阅期间新页消失后再次报告父目录",
+          "status": "passed",
+          "durationMs": 27.078968999999915
+        },
+        {
+          "name": "移入完整目录后继续监听所有子目录里的文件",
+          "status": "passed",
+          "durationMs": 129.1459809999999
+        },
+        {
+          "name": "外部创建/修改/删除在 1 秒内反映",
+          "status": "passed",
+          "durationMs": 1358.875744
+        },
+        {
+          "name": "外部重命名按 inode 配对为 renamed",
+          "status": "passed",
+          "durationMs": 206.4812039999997
+        },
+        {
+          "name": "自写不回声",
+          "status": "passed",
+          "durationMs": 356.77730299999985
+        },
+        {
+          "name": "忽略 .huhu、.git 与 .DS_Store",
+          "status": "passed",
+          "durationMs": 305.295032
+        },
+        {
+          "name": "原生订阅先于单次枚举，首建中的同尺寸同时间写、删除和改名均补齐",
+          "status": "passed",
+          "durationMs": 2.473504999999932
+        },
+        {
+          "name": "原生订阅失败后轮询检出恢复原时间的同尺寸改写",
+          "status": "passed",
+          "durationMs": 21.6489160000001
+        },
+        {
+          "name": "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 true",
+          "status": "passed",
+          "durationMs": 7.5992300000002615
+        },
+        {
+          "name": "无事件且所有修订字段不变时补扫可更新搜索正文，初始轮询 false",
+          "status": "passed",
+          "durationMs": 3.384845999999925
+        },
+        {
+          "name": "只有路径修订被改动时必须拒绝与句柄不符的内容，恢复后一致才可索引",
+          "status": "passed",
+          "durationMs": 2.828618000000006
+        },
+        {
+          "name": "首建和退订同时失败保留原始原因，关闭不二次退订",
+          "status": "passed",
+          "durationMs": 0.9826240000002144
+        },
+        {
+          "name": "强制轮询：通知 degraded，poll() 发现变化与重命名",
+          "status": "passed",
+          "durationMs": 0.8524710000001505
+        }
+      ]
+    },
+    "old-renewal": {
+      "file": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+      "counts": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "expectedCount": 2,
+      "exactFiles": true,
+      "exactTitles": true,
+      "verdict": "passed",
+      "expectedOldRed": true,
+      "reason": null,
+      "unhandledReceipt": {
+        "verified": true,
+        "zeroUnhandled": true,
+        "counts": {
+          "onFinished": 0,
+          "onTestRunEnd": 0,
+          "finalState": 0
+        }
+      },
+      "cases": [
+        {
+          "name": "后一真实原生普通文件事件只让已认领的新建批次私有观察续期一次，不同步重放整批或提前发布",
+          "status": "failed",
+          "durationMs": 737.4961000000001,
+          "failure": {
+            "kind": "AssertionError"
+          },
+          "firstSourceAssertionLine": 184
+        },
+        {
+          "name": "原生批次续期只消费一次，正在等待时下一次真实轮询与stop仍否决且保持真实文件通知",
+          "status": "failed",
+          "durationMs": 92.27841999999987,
+          "failure": {
+            "kind": "AssertionError"
+          },
+          "firstSourceAssertionLine": 252
+        }
+      ]
+    }
+  },
+  "renewalStages": [
+    {
+      "name": "create-product",
+      "selection": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "selection": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "selection": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "frozen-install",
+      "selection": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vitest-version",
+      "selection": "vitest-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "old-renewal",
+      "selection": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 4,
+        "drained": true
+      }
+    },
+    {
+      "name": "switch-product",
+      "selection": "switch-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 0,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-watch-renewed-fresh-owner",
+      "selection": "packages/vault/test/watch-renewed-fresh-owner.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 4,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-prepared-lane",
+      "selection": "packages/vault/test/watch-prepared-lane.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 5,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-staged-creation",
+      "selection": "packages/vault/test/watch-staged-creation.test.ts",
+      "status": "incomplete",
+      "reason": "independent unhandled-error receipt missing or unverified",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-index-health",
+      "selection": "packages/kernel/test/index-health.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-creation-transaction",
+      "selection": "packages/vault/test/watcher-creation-transaction.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-local-comparison",
+      "selection": "packages/vault/test/watcher-local-comparison.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-watcher",
+      "selection": "packages/vault/test/watcher.test.ts",
+      "status": "incomplete",
+      "reason": "original report incomplete or different selection",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 10,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-prepared-fanout",
+      "selection": "apps/engine/test/watch-prepared-fanout.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 4,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-final-relative",
+      "selection": "packages/vault/test/watch-final-relative.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-engine-watch-index-health",
+      "selection": "apps/engine/test/watch-index-health.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 3,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-native-fresh-snapshot",
+      "selection": "packages/vault/test/watch-native-fresh-snapshot.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 5,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-fresh-byte-bound",
+      "selection": "packages/vault/test/watch-fresh-byte-bound.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 4,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-fresh-fts-multirow",
+      "selection": "packages/vault/test/watch-fresh-fts-multirow.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "b-fresh-search-syntax",
+      "selection": "packages/kernel/test/search-path-syntax-integration.test.ts",
+      "status": "passed",
+      "reason": null,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 2,
+        "drained": true
+      }
+    },
+    {
+      "name": "format",
+      "selection": "format",
+      "status": "failed",
+      "reason": "actual scoped quality command returned nonzero",
+      "exit": {
+        "code": 1,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 1,
+        "exitCode": 1,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "lint",
+      "selection": "lint",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vendor-types",
+      "selection": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "vault-typecheck",
+      "selection": "vault-typecheck",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    },
+    {
+      "name": "engine-typecheck",
+      "selection": "engine-typecheck",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "supervisor": {
+        "outcome": "child-exit",
+        "rootExitCode": 0,
+        "exitCode": 0,
+        "reaped": 1,
+        "drained": true
+      }
+    }
+  ],
+  "referenceOriginalCasesPerSide": 255,
+  "observations": {
+    "A": {
+      "product": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+      "counts": {
+        "ok": 255,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0,
+        "unverified": 0
+      },
+      "hotByTier": [
+        {
+          "pct": 0,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 43.411427
+        },
+        {
+          "pct": 1,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 71.57543500000065
+        },
+        {
+          "pct": 10,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 175.10025200000018
+        },
+        {
+          "pct": 50,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 601.3335880000013
+        },
+        {
+          "pct": 100,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 1050.919431000002
+        }
+      ],
+      "rawReportSha256": "d5aca5ae8738abf3a0b2b29febc4cb621adc3854b84750148ecca1049a3860ae",
+      "originalUtcBoundaries": {
+        "expected": 255,
+        "observed": 255,
+        "clock": "original worker measurement UTC, durations remain original monotonic ms; this is not a second stopwatch"
+      }
+    },
+    "B": {
+      "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+      "counts": {
+        "ok": 255,
+        "failed": 0,
+        "timeout": 0,
+        "skipped": 0,
+        "unverified": 0
+      },
+      "hotByTier": [
+        {
+          "pct": 0,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 0.8394609999995737
+        },
+        {
+          "pct": 1,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 25.151646000000255
+        },
+        {
+          "pct": 10,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 160.66804899999988
+        },
+        {
+          "pct": 50,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 721.4423020000031
+        },
+        {
+          "pct": 100,
+          "attempts": 40,
+          "valid": 40,
+          "p95Ms": 1425.9041050000087
+        }
+      ],
+      "rawReportSha256": "8583152ec65899a0b1f0da1bfb544cc52e22d6f63da48e1051bd06824a167a35",
+      "originalUtcBoundaries": {
+        "expected": 255,
+        "observed": 255,
+        "clock": "original worker measurement UTC, durations remain original monotonic ms; this is not a second stopwatch"
+      }
+    },
+    "families": {
+      "0": {
+        "A": {
+          "rare": {
+            "hot5Ms": [
+              41.49777600000016,
+              41.57205499999964,
+              40.48191399999996,
+              41.36340400000017,
+              40.99040599999989
+            ],
+            "maxEqualsNearestRankP95Ms": 41.57205499999964
+          },
+          "wide": {
+            "hot5Ms": [
+              42.24361499999986,
+              42.3856380000002,
+              42.326978000000054,
+              41.670460000000276,
+              42.0965970000002
+            ],
+            "maxEqualsNearestRankP95Ms": 42.3856380000002
+          },
+          "miss": {
+            "hot5Ms": [
+              42.573079000000234,
+              43.07554899999968,
+              43.411427,
+              42.91885600000023,
+              42.86593600000015
+            ],
+            "maxEqualsNearestRankP95Ms": 43.411427
+          },
+          "prefix": {
+            "hot5Ms": [
+              45.25145999999995,
+              42.707110000000284,
+              42.786117000000104,
+              41.88356900000008,
+              42.74046200000021
+            ],
+            "maxEqualsNearestRankP95Ms": 45.25145999999995
+          },
+          "multi": {
+            "hot5Ms": [
+              42.69126000000006,
+              44.25514599999951,
+              42.72765700000036,
+              42.2119330000005,
+              42.3682859999999
+            ],
+            "maxEqualsNearestRankP95Ms": 44.25514599999951
+          },
+          "boundary": {
+            "hot5Ms": [
+              43.3305849999997,
+              42.97113300000001,
+              42.766380999999456,
+              42.05687300000045,
+              42.55260999999973
+            ],
+            "maxEqualsNearestRankP95Ms": 43.3305849999997
+          },
+          "wide1": {
+            "hot5Ms": [
+              42.18232800000078,
+              42.96893900000032,
+              42.749297999999726,
+              42.1850629999999,
+              42.62461600000006
+            ],
+            "maxEqualsNearestRankP95Ms": 42.96893900000032
+          },
+          "wide200": {
+            "hot5Ms": [
+              42.56995300000017,
+              42.11272699999972,
+              42.751673000000665,
+              42.40622600000006,
+              41.99189100000058
+            ],
+            "maxEqualsNearestRankP95Ms": 42.751673000000665
+          }
+        },
+        "B": {
+          "rare": {
+            "hot5Ms": [
+              0.8394609999995737,
+              0.7749409999996715,
+              0.9419629999993049,
+              0.6445569999996223,
+              0.5754669999996622
+            ],
+            "maxEqualsNearestRankP95Ms": 0.9419629999993049
+          },
+          "wide": {
+            "hot5Ms": [
+              0.845843999999488,
+              0.7402959999999439,
+              0.5006069999999454,
+              0.4695689999998649,
+              0.4556030000003375
+            ],
+            "maxEqualsNearestRankP95Ms": 0.845843999999488
+          },
+          "miss": {
+            "hot5Ms": [
+              0.5781420000002981,
+              0.5125799999996161,
+              0.47287499999947613,
+              0.4523859999999331,
+              0.5681629999999132
+            ],
+            "maxEqualsNearestRankP95Ms": 0.5781420000002981
+          },
+          "prefix": {
+            "hot5Ms": [
+              0.4448019999999815,
+              0.41301300000031915,
+              0.4376489999995101,
+              0.4420669999999518,
+              0.41979600000013306
+            ],
+            "maxEqualsNearestRankP95Ms": 0.4448019999999815
+          },
+          "multi": {
+            "hot5Ms": [
+              0.42734999999993306,
+              0.41499600000042847,
+              0.4402939999999944,
+              0.4393929999996544,
+              0.49939500000073167
+            ],
+            "maxEqualsNearestRankP95Ms": 0.49939500000073167
+          },
+          "boundary": {
+            "hot5Ms": [
+              0.5086119999996299,
+              0.4474270000000615,
+              0.683910000000651,
+              0.466232000000673,
+              0.4291330000005473
+            ],
+            "maxEqualsNearestRankP95Ms": 0.683910000000651
+          },
+          "wide1": {
+            "hot5Ms": [
+              0.4142050000000381,
+              0.5008780000007391,
+              0.49724999999943975,
+              0.5157459999991261,
+              0.687286999999742
+            ],
+            "maxEqualsNearestRankP95Ms": 0.687286999999742
+          },
+          "wide200": {
+            "hot5Ms": [
+              0.40855499999997846,
+              0.3974840000000768,
+              0.4253159999998388,
+              0.4259069999998246,
+              0.42057699999986653
+            ],
+            "maxEqualsNearestRankP95Ms": 0.4259069999998246
+          }
+        }
+      },
+      "1": {
+        "A": {
+          "rare": {
+            "hot5Ms": [
+              55.39419799999996,
+              55.24760400000014,
+              54.66823999999997,
+              57.503875999999764,
+              52.79371199999969
+            ],
+            "maxEqualsNearestRankP95Ms": 57.503875999999764
+          },
+          "wide": {
+            "hot5Ms": [
+              54.11496400000033,
+              53.68582100000003,
+              53.46386600000005,
+              54.168274999999994,
+              54.591065000000526
+            ],
+            "maxEqualsNearestRankP95Ms": 54.591065000000526
+          },
+          "miss": {
+            "hot5Ms": [
+              52.95407300000079,
+              52.18817900000067,
+              54.20443199999954,
+              57.31328900000062,
+              52.316399000000274
+            ],
+            "maxEqualsNearestRankP95Ms": 57.31328900000062
+          },
+          "prefix": {
+            "hot5Ms": [
+              62.075260000000526,
+              57.191570999999385,
+              69.30619999999999,
+              57.05087800000001,
+              53.73103599999922
+            ],
+            "maxEqualsNearestRankP95Ms": 69.30619999999999
+          },
+          "multi": {
+            "hot5Ms": [
+              54.90228799999932,
+              53.532053999999334,
+              53.87491499999942,
+              54.307034000000385,
+              55.93270600000051
+            ],
+            "maxEqualsNearestRankP95Ms": 55.93270600000051
+          },
+          "boundary": {
+            "hot5Ms": [
+              52.6492819999994,
+              53.60559100000046,
+              54.629277,
+              52.460339000000204,
+              52.43564200000037
+            ],
+            "maxEqualsNearestRankP95Ms": 54.629277
+          },
+          "wide1": {
+            "hot5Ms": [
+              53.15785399999913,
+              52.84071099999983,
+              52.49533499999961,
+              54.206796000000395,
+              52.681712999999945
+            ],
+            "maxEqualsNearestRankP95Ms": 54.206796000000395
+          },
+          "wide200": {
+            "hot5Ms": [
+              71.57543500000065,
+              70.6609639999997,
+              71.76419799999985,
+              72.27898199999981,
+              71.29459000000043
+            ],
+            "maxEqualsNearestRankP95Ms": 72.27898199999981
+          }
+        },
+        "B": {
+          "rare": {
+            "hot5Ms": [
+              16.789224000000104,
+              15.444997999999941,
+              15.602042000000438,
+              17.73538499999995,
+              15.857531000000563
+            ],
+            "maxEqualsNearestRankP95Ms": 17.73538499999995
+          },
+          "wide": {
+            "hot5Ms": [
+              15.549753999999666,
+              16.41334999999981,
+              15.521571000000222,
+              15.435349999999744,
+              16.359048999999686
+            ],
+            "maxEqualsNearestRankP95Ms": 16.41334999999981
+          },
+          "miss": {
+            "hot5Ms": [
+              15.017198999999891,
+              14.862817999999606,
+              15.009773000000678,
+              14.800140999999712,
+              14.758232999999564
+            ],
+            "maxEqualsNearestRankP95Ms": 15.017198999999891
+          },
+          "prefix": {
+            "hot5Ms": [
+              15.67889600000035,
+              16.464756999999736,
+              15.889569999999367,
+              15.823446000000331,
+              15.736062999999376
+            ],
+            "maxEqualsNearestRankP95Ms": 16.464756999999736
+          },
+          "multi": {
+            "hot5Ms": [
+              15.544112999999925,
+              16.319524999999885,
+              15.660972000000584,
+              18.055883999999423,
+              15.82143300000007
+            ],
+            "maxEqualsNearestRankP95Ms": 18.055883999999423
+          },
+          "boundary": {
+            "hot5Ms": [
+              14.912180999999691,
+              15.004253000000062,
+              15.748687000000245,
+              14.966151999999965,
+              14.923893000000135
+            ],
+            "maxEqualsNearestRankP95Ms": 15.748687000000245
+          },
+          "wide1": {
+            "hot5Ms": [
+              15.001336999999694,
+              18.930812000000515,
+              14.984236000000237,
+              14.858820999999807,
+              15.666431999999986
+            ],
+            "maxEqualsNearestRankP95Ms": 18.930812000000515
+          },
+          "wide200": {
+            "hot5Ms": [
+              26.795742999999675,
+              24.62428799999998,
+              24.747137999999723,
+              25.349396000000525,
+              25.151646000000255
+            ],
+            "maxEqualsNearestRankP95Ms": 26.795742999999675
+          }
+        }
+      },
+      "10": {
+        "A": {
+          "rare": {
+            "hot5Ms": [
+              143.13120300000082,
+              144.10565699999825,
+              145.3560860000016,
+              142.61121099999946,
+              145.5869279999988
+            ],
+            "maxEqualsNearestRankP95Ms": 145.5869279999988
+          },
+          "wide": {
+            "hot5Ms": [
+              142.61476699999912,
+              142.9498540000004,
+              144.06091300000116,
+              143.2388749999991,
+              143.36711500000092
+            ],
+            "maxEqualsNearestRankP95Ms": 144.06091300000116
+          },
+          "miss": {
+            "hot5Ms": [
+              147.68317599999864,
+              142.060343000001,
+              142.4553620000006,
+              141.78005799999846,
+              146.86565599999994
+            ],
+            "maxEqualsNearestRankP95Ms": 147.68317599999864
+          },
+          "prefix": {
+            "hot5Ms": [
+              143.90176000000065,
+              142.75498200000038,
+              143.44892400000026,
+              143.73033100000066,
+              144.14469500000087
+            ],
+            "maxEqualsNearestRankP95Ms": 144.14469500000087
+          },
+          "multi": {
+            "hot5Ms": [
+              144.90823400000045,
+              146.90235500000017,
+              142.52140800000052,
+              147.09431499999846,
+              143.9577960000006
+            ],
+            "maxEqualsNearestRankP95Ms": 147.09431499999846
+          },
+          "boundary": {
+            "hot5Ms": [
+              143.56613300000026,
+              142.90852300000006,
+              164.0427150000014,
+              137.75577300000077,
+              137.9385340000008
+            ],
+            "maxEqualsNearestRankP95Ms": 164.0427150000014
+          },
+          "wide1": {
+            "hot5Ms": [
+              136.92627099999845,
+              144.0653970000003,
+              138.80844199999956,
+              137.49042599999848,
+              138.24035899999944
+            ],
+            "maxEqualsNearestRankP95Ms": 144.0653970000003
+          },
+          "wide200": {
+            "hot5Ms": [
+              177.34700499999963,
+              175.10025200000018,
+              180.44827799999985,
+              175.0357299999996,
+              175.020853
+            ],
+            "maxEqualsNearestRankP95Ms": 180.44827799999985
+          }
+        },
+        "B": {
+          "rare": {
+            "hot5Ms": [
+              140.58825500000057,
+              140.85365100000035,
+              139.26664999999957,
+              138.65761199999997,
+              139.0465089999998
+            ],
+            "maxEqualsNearestRankP95Ms": 140.85365100000035
+          },
+          "wide": {
+            "hot5Ms": [
+              141.50084199999947,
+              144.07292700000016,
+              142.4325260000005,
+              140.34314600000016,
+              141.63717799999995
+            ],
+            "maxEqualsNearestRankP95Ms": 144.07292700000016
+          },
+          "miss": {
+            "hot5Ms": [
+              139.3060349999996,
+              140.48911900000076,
+              144.77578300000005,
+              143.24508800000058,
+              144.4346540000006
+            ],
+            "maxEqualsNearestRankP95Ms": 144.77578300000005
+          },
+          "prefix": {
+            "hot5Ms": [
+              145.0169330000008,
+              142.79905300000064,
+              145.41223400000126,
+              153.92645900000025,
+              149.43164700000125
+            ],
+            "maxEqualsNearestRankP95Ms": 153.92645900000025
+          },
+          "multi": {
+            "hot5Ms": [
+              140.6099950000007,
+              142.3791369999999,
+              141.91317499999968,
+              200.62079600000106,
+              142.35426000000007
+            ],
+            "maxEqualsNearestRankP95Ms": 200.62079600000106
+          },
+          "boundary": {
+            "hot5Ms": [
+              139.9405940000015,
+              138.59402899999986,
+              139.35900000000038,
+              139.73268899999857,
+              140.5940410000003
+            ],
+            "maxEqualsNearestRankP95Ms": 140.5940410000003
+          },
+          "wide1": {
+            "hot5Ms": [
+              144.0674369999997,
+              139.5803049999995,
+              140.53985899999861,
+              139.19256999999925,
+              139.79577699999936
+            ],
+            "maxEqualsNearestRankP95Ms": 144.0674369999997
+          },
+          "wide200": {
+            "hot5Ms": [
+              160.66804899999988,
+              163.88533800000005,
+              159.44780600000013,
+              159.12679599999865,
+              160.63872400000037
+            ],
+            "maxEqualsNearestRankP95Ms": 163.88533800000005
+          }
+        }
+      },
+      "50": {
+        "A": {
+          "rare": {
+            "hot5Ms": [
+              531.6183039999996,
+              527.1707510000015,
+              530.4428249999983,
+              534.9862380000013,
+              532.7736819999991
+            ],
+            "maxEqualsNearestRankP95Ms": 534.9862380000013
+          },
+          "wide": {
+            "hot5Ms": [
+              531.6667559999987,
+              534.0542849999983,
+              532.7101790000015,
+              538.7965189999995,
+              532.432549000001
+            ],
+            "maxEqualsNearestRankP95Ms": 538.7965189999995
+          },
+          "miss": {
+            "hot5Ms": [
+              531.7939839999999,
+              530.4397099999987,
+              533.8428999999996,
+              529.3165380000028,
+              530.8076990000009
+            ],
+            "maxEqualsNearestRankP95Ms": 533.8428999999996
+          },
+          "prefix": {
+            "hot5Ms": [
+              539.5001359999987,
+              643.313055999999,
+              601.3335880000013,
+              536.8577330000007,
+              534.766421999997
+            ],
+            "maxEqualsNearestRankP95Ms": 643.313055999999
+          },
+          "multi": {
+            "hot5Ms": [
+              533.3271510000013,
+              536.461220000001,
+              543.9762810000029,
+              534.2348190000012,
+              537.5508930000033
+            ],
+            "maxEqualsNearestRankP95Ms": 543.9762810000029
+          },
+          "boundary": {
+            "hot5Ms": [
+              533.3140469999998,
+              605.9559860000008,
+              528.8190459999969,
+              531.6598920000033,
+              531.7378729999982
+            ],
+            "maxEqualsNearestRankP95Ms": 605.9559860000008
+          },
+          "wide1": {
+            "hot5Ms": [
+              531.0976949999967,
+              537.7633490000007,
+              532.1431620000003,
+              535.1506000000008,
+              532.1531810000015
+            ],
+            "maxEqualsNearestRankP95Ms": 537.7633490000007
+          },
+          "wide200": {
+            "hot5Ms": [
+              568.3452719999987,
+              568.2976840000047,
+              575.927119,
+              567.3257850000009,
+              570.2175750000024
+            ],
+            "maxEqualsNearestRankP95Ms": 575.927119
+          }
+        },
+        "B": {
+          "rare": {
+            "hot5Ms": [
+              699.8042400000013,
+              697.6780229999986,
+              699.0448089999991,
+              703.0853380000008,
+              696.6706110000014
+            ],
+            "maxEqualsNearestRankP95Ms": 703.0853380000008
+          },
+          "wide": {
+            "hot5Ms": [
+              706.8883100000021,
+              702.7463590000007,
+              706.5842010000015,
+              707.0419580000016,
+              703.205578000001
+            ],
+            "maxEqualsNearestRankP95Ms": 707.0419580000016
+          },
+          "miss": {
+            "hot5Ms": [
+              712.1474620000008,
+              699.3818319999991,
+              696.8396649999995,
+              698.6564750000034,
+              714.5397370000028
+            ],
+            "maxEqualsNearestRankP95Ms": 714.5397370000028
+          },
+          "prefix": {
+            "hot5Ms": [
+              709.8773010000004,
+              704.871492000002,
+              701.225859000002,
+              707.6367170000012,
+              706.8329830000002
+            ],
+            "maxEqualsNearestRankP95Ms": 709.8773010000004
+          },
+          "multi": {
+            "hot5Ms": [
+              728.4451230000013,
+              714.5462289999996,
+              708.1541159999979,
+              702.9206389999963,
+              707.8132310000001
+            ],
+            "maxEqualsNearestRankP95Ms": 728.4451230000013
+          },
+          "boundary": {
+            "hot5Ms": [
+              696.8049580000006,
+              703.529650000004,
+              705.9486610000022,
+              704.6777300000031,
+              701.2713310000036
+            ],
+            "maxEqualsNearestRankP95Ms": 705.9486610000022
+          },
+          "wide1": {
+            "hot5Ms": [
+              708.001814999996,
+              703.6454670000021,
+              706.175215999996,
+              706.2504050000061,
+              707.9356489999991
+            ],
+            "maxEqualsNearestRankP95Ms": 708.001814999996
+          },
+          "wide200": {
+            "hot5Ms": [
+              725.3484319999989,
+              720.3536060000042,
+              719.1164599999975,
+              720.8237169999993,
+              721.4423020000031
+            ],
+            "maxEqualsNearestRankP95Ms": 725.3484319999989
+          }
+        }
+      },
+      "100": {
+        "A": {
+          "rare": {
+            "hot5Ms": [
+              1014.060986000004,
+              1021.5414640000017,
+              1021.7540420000005,
+              1007.4015560000043,
+              1015.5406550000043
+            ],
+            "maxEqualsNearestRankP95Ms": 1021.7540420000005
+          },
+          "wide": {
+            "hot5Ms": [
+              1025.4314400000003,
+              1019.2967290000015,
+              1018.670778000007,
+              1023.1923190000016,
+              1021.6708509999953
+            ],
+            "maxEqualsNearestRankP95Ms": 1025.4314400000003
+          },
+          "miss": {
+            "hot5Ms": [
+              1012.6226890000034,
+              1017.6507259999998,
+              1010.3692329999976,
+              1026.013242000001,
+              1021.6066399999982
+            ],
+            "maxEqualsNearestRankP95Ms": 1026.013242000001
+          },
+          "prefix": {
+            "hot5Ms": [
+              1022.7688380000036,
+              1020.2972349999982,
+              1017.531536999988,
+              1017.8295950000029,
+              1018.7137940000102
+            ],
+            "maxEqualsNearestRankP95Ms": 1022.7688380000036
+          },
+          "multi": {
+            "hot5Ms": [
+              1020.8223790000047,
+              1018.586163999993,
+              1018.500172,
+              1030.6894969999994,
+              1027.155092999994
+            ],
+            "maxEqualsNearestRankP95Ms": 1030.6894969999994
+          },
+          "boundary": {
+            "hot5Ms": [
+              1015.9220990000031,
+              1018.5257619999902,
+              1026.3748530000012,
+              1024.7263150000072,
+              1019.6509559999977
+            ],
+            "maxEqualsNearestRankP95Ms": 1026.3748530000012
+          },
+          "wide1": {
+            "hot5Ms": [
+              1028.8433300000033,
+              1025.680852999998,
+              1032.7474779999902,
+              1016.4735500000097,
+              1023.4668970000057
+            ],
+            "maxEqualsNearestRankP95Ms": 1032.7474779999902
+          },
+          "wide200": {
+            "hot5Ms": [
+              1073.109759999992,
+              1050.919431000002,
+              1049.8138609999878,
+              1050.490764000002,
+              1052.3856280000036
+            ],
+            "maxEqualsNearestRankP95Ms": 1073.109759999992
+          }
+        },
+        "B": {
+          "rare": {
+            "hot5Ms": [
+              1401.786970000001,
+              1402.4575140000015,
+              1403.3751520000005,
+              1408.4002069999988,
+              1400.203373000004
+            ],
+            "maxEqualsNearestRankP95Ms": 1408.4002069999988
+          },
+          "wide": {
+            "hot5Ms": [
+              1417.5347840000031,
+              1415.337311000003,
+              1422.7394940000013,
+              1414.0428889999966,
+              1412.4826769999927
+            ],
+            "maxEqualsNearestRankP95Ms": 1422.7394940000013
+          },
+          "miss": {
+            "hot5Ms": [
+              1396.4488849999907,
+              1404.0032310000097,
+              1403.1420890000009,
+              1401.8697079999984,
+              1397.464512999999
+            ],
+            "maxEqualsNearestRankP95Ms": 1404.0032310000097
+          },
+          "prefix": {
+            "hot5Ms": [
+              1405.6393039999966,
+              1420.1054860000004,
+              1415.517101999998,
+              1427.5169289999903,
+              1412.0573730000033
+            ],
+            "maxEqualsNearestRankP95Ms": 1427.5169289999903
+          },
+          "multi": {
+            "hot5Ms": [
+              1416.0142179999966,
+              1417.4702939999988,
+              1422.5865300000005,
+              1418.668920000011,
+              1425.5325000000012
+            ],
+            "maxEqualsNearestRankP95Ms": 1425.5325000000012
+          },
+          "boundary": {
+            "hot5Ms": [
+              1393.7028210000135,
+              1408.0599900000088,
+              1396.769981000005,
+              1394.2415110000002,
+              1418.1319099999964
+            ],
+            "maxEqualsNearestRankP95Ms": 1418.1319099999964
+          },
+          "wide1": {
+            "hot5Ms": [
+              1403.6348099999886,
+              1408.931024999998,
+              1403.281004000004,
+              1404.779607999997,
+              1408.142571000004
+            ],
+            "maxEqualsNearestRankP95Ms": 1408.931024999998
+          },
+          "wide200": {
+            "hot5Ms": [
+              1425.4319959999993,
+              1427.9710680000135,
+              1424.822352999996,
+              1424.9022600000026,
+              1425.9041050000087
+            ],
+            "maxEqualsNearestRankP95Ms": 1427.9710680000135
+          }
+        }
+      }
+    },
+    "singleSameHostRawMeasurementsOnly": true,
+    "pairedQualification": {
+      "comparable": false,
+      "pairedRuns": 0,
+      "evidenceType": "single same-host unchanged driver, original A01 baseline and candidate independently frozen locks; not final acceptance",
+      "targetP95Ms": 25,
+      "BWithinTarget": null
+    },
+    "reason": "The inner summarizer pins B to 51bb708c instead of this 7d43c621. No complete B raw report was published; cannot recover the other inner checks or sign the pair from sanitized observations."
+  },
+  "watchOriginal": {
+    "product": "7d43c621c56014a6c293248b75b13f67d6fba7df",
+    "driverSha256": "ba5c052f88a3b5b6ef2eae9caa99ebb6dd24a6f8b360117506bc56d0df22f2ac",
+    "rawReportSha256": "e5e1db8a256473fcae7b3937ff382b51efdec223ae65dc90261146748d7f03ba",
+    "cases": [
+      {
+        "name": "setup.seed",
+        "status": "ok",
+        "ms": 470.65719399999944,
+        "operationWallMs": 470.65719399999944,
+        "verificationMs": 247.25000799999998
+      },
+      {
+        "name": "setup.boot",
+        "status": "ok",
+        "ms": 4266.068331000001,
+        "operationWallMs": 4266.068331000001,
+        "verificationMs": 0.03656799999953364
+      },
+      {
+        "name": "setup.waitIndex",
+        "status": "ok",
+        "ms": 1.0150729999986652,
+        "operationWallMs": 1.0150729999986652,
+        "verificationMs": 0.0615349999989121
+      },
+      {
+        "name": "preflight.notes.list",
+        "status": "ok",
+        "ms": 88.5478149999999,
+        "operationWallMs": 88.5478149999999,
+        "verificationMs": 3.86914600000091
+      },
+      {
+        "name": "preflight.tasks.list",
+        "status": "ok",
+        "ms": 736.720292,
+        "operationWallMs": 736.720292,
+        "verificationMs": 2.080249000000549
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 8.547242000000551,
+        "operationWallMs": 8.547242000000551,
+        "verificationMs": 0.1185910000003787
+      },
+      {
+        "name": "preflight.notes.read",
+        "status": "ok",
+        "ms": 6.347959999999148,
+        "operationWallMs": 6.347959999999148,
+        "verificationMs": 0.19927199999983713
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 38.403581000000486,
+        "operationWallMs": 38.403581000000486,
+        "verificationMs": 0.07455899999877147
+      },
+      {
+        "name": "preflight.tasks.read",
+        "status": "ok",
+        "ms": 4.431785999999192,
+        "operationWallMs": 4.431785999999192,
+        "verificationMs": 0.018484000000171363
+      },
+      {
+        "name": "watch.untilAllEvents",
+        "status": "ok",
+        "ms": 2049.7588410000008,
+        "operationWallMs": 2078.9553829999986,
+        "verificationMs": 0.10636900000099558
+      },
+      {
+        "name": "watch.searchable",
+        "status": "ok",
+        "ms": 2091.163074,
+        "operationWallMs": 12.025021000001288,
+        "verificationMs": 33.04672399999981
+      }
+    ],
+    "seen": 2000,
+    "indexVerified": 2000,
+    "duplicates": 0,
+    "missing": 0,
+    "firstEventMs": 1355.9764319999995,
+    "allEventsMs": 2049.7588410000008,
+    "searchableMs": 2091.163074,
+    "writerMs": 133.508178,
+    "ticks": [
+      {
+        "atMs": 20.223227000000406,
+        "intervalMs": 20.223227000000406,
+        "lagMs": 0.2232270000004064
+      },
+      {
+        "atMs": 40.36573599999974,
+        "intervalMs": 20.142508999999336,
+        "lagMs": 0.14250899999933608
+      },
+      {
+        "atMs": 60.48589399999946,
+        "intervalMs": 20.12015799999972,
+        "lagMs": 0.12015799999971932
+      },
+      {
+        "atMs": 80.97816600000078,
+        "intervalMs": 20.49227200000132,
+        "lagMs": 0.49227200000132143
+      },
+      {
+        "atMs": 101.10156000000097,
+        "intervalMs": 20.12339400000019,
+        "lagMs": 0.12339400000018941
+      },
+      {
+        "atMs": 121.27870400000029,
+        "intervalMs": 20.177143999999316,
+        "lagMs": 0.1771439999993163
+      },
+      {
+        "atMs": 141.26586400000087,
+        "intervalMs": 19.987160000000586,
+        "lagMs": 0
+      },
+      {
+        "atMs": 160.5783850000007,
+        "intervalMs": 19.312520999999833,
+        "lagMs": 0
+      },
+      {
+        "atMs": 180.74824600000102,
+        "intervalMs": 20.16986100000031,
+        "lagMs": 0.16986100000031001
+      },
+      {
+        "atMs": 212.19380300000012,
+        "intervalMs": 31.4455569999991,
+        "lagMs": 11.445556999999098
+      },
+      {
+        "atMs": 232.4007130000009,
+        "intervalMs": 20.20691000000079,
+        "lagMs": 0.2069100000007893
+      },
+      {
+        "atMs": 252.4995510000008,
+        "intervalMs": 20.098837999999887,
+        "lagMs": 0.09883799999988696
+      },
+      {
+        "atMs": 272.5881900000004,
+        "intervalMs": 20.088638999999603,
+        "lagMs": 0.08863899999960267
+      },
+      {
+        "atMs": 292.67608800000016,
+        "intervalMs": 20.087897999999768,
+        "lagMs": 0.08789799999976822
+      },
+      {
+        "atMs": 312.76656,
+        "intervalMs": 20.090471999999863,
+        "lagMs": 0.09047199999986333
+      },
+      {
+        "atMs": 332.8578740000012,
+        "intervalMs": 20.091314000001148,
+        "lagMs": 0.09131400000114809
+      },
+      {
+        "atMs": 352.94966899999963,
+        "intervalMs": 20.091794999998456,
+        "lagMs": 0.09179499999845575
+      },
+      {
+        "atMs": 373.03877900000043,
+        "intervalMs": 20.0891100000008,
+        "lagMs": 0.08911000000080094
+      },
+      {
+        "atMs": 393.307925000001,
+        "intervalMs": 20.269146000000546,
+        "lagMs": 0.26914600000054634
+      },
+      {
+        "atMs": 412.4183000000012,
+        "intervalMs": 19.110375000000204,
+        "lagMs": 0
+      },
+      {
+        "atMs": 432.57837199999994,
+        "intervalMs": 20.160071999998763,
+        "lagMs": 0.1600719999987632
+      },
+      {
+        "atMs": 452.7394060000006,
+        "intervalMs": 20.161034000000654,
+        "lagMs": 0.1610340000006545
+      },
+      {
+        "atMs": 474.3572170000007,
+        "intervalMs": 21.617811000000074,
+        "lagMs": 1.6178110000000743
+      },
+      {
+        "atMs": 495.53926599999977,
+        "intervalMs": 21.182048999999097,
+        "lagMs": 1.1820489999990968
+      },
+      {
+        "atMs": 515.770982,
+        "intervalMs": 20.231716000000233,
+        "lagMs": 0.23171600000023318
+      },
+      {
+        "atMs": 535.9116480000012,
+        "intervalMs": 20.140666000001147,
+        "lagMs": 0.14066600000114704
+      },
+      {
+        "atMs": 556.0125000000007,
+        "intervalMs": 20.100851999999577,
+        "lagMs": 0.10085199999957695
+      },
+      {
+        "atMs": 576.1068800000012,
+        "intervalMs": 20.094380000000456,
+        "lagMs": 0.09438000000045577
+      },
+      {
+        "atMs": 596.2031729999999,
+        "intervalMs": 20.096292999998695,
+        "lagMs": 0.09629299999869545
+      },
+      {
+        "atMs": 616.2969620000003,
+        "intervalMs": 20.09378900000047,
+        "lagMs": 0.09378900000046997
+      },
+      {
+        "atMs": 636.3822149999996,
+        "intervalMs": 20.085252999999284,
+        "lagMs": 0.08525299999928393
+      },
+      {
+        "atMs": 656.4738900000011,
+        "intervalMs": 20.091675000001487,
+        "lagMs": 0.0916750000014872
+      },
+      {
+        "atMs": 676.5715760000003,
+        "intervalMs": 20.097685999999158,
+        "lagMs": 0.0976859999991575
+      },
+      {
+        "atMs": 696.6674579999999,
+        "intervalMs": 20.09588199999962,
+        "lagMs": 0.09588199999961944
+      },
+      {
+        "atMs": 716.7573900000007,
+        "intervalMs": 20.089932000000772,
+        "lagMs": 0.08993200000077195
+      },
+      {
+        "atMs": 736.9283020000003,
+        "intervalMs": 20.17091199999959,
+        "lagMs": 0.17091199999958917
+      },
+      {
+        "atMs": 757.0718840000009,
+        "intervalMs": 20.143582000000606,
+        "lagMs": 0.14358200000060606
+      },
+      {
+        "atMs": 787.4670260000003,
+        "intervalMs": 30.395141999999396,
+        "lagMs": 10.395141999999396
+      },
+      {
+        "atMs": 807.7994300000009,
+        "intervalMs": 20.33240400000068,
+        "lagMs": 0.33240400000067893
+      },
+      {
+        "atMs": 828.1373739999999,
+        "intervalMs": 20.33794399999897,
+        "lagMs": 0.33794399999896996
+      },
+      {
+        "atMs": 848.9883150000005,
+        "intervalMs": 20.850941000000603,
+        "lagMs": 0.8509410000006028
+      },
+      {
+        "atMs": 869.8949100000009,
+        "intervalMs": 20.90659500000038,
+        "lagMs": 0.9065950000003795
+      },
+      {
+        "atMs": 890.6791059999996,
+        "intervalMs": 20.7841959999987,
+        "lagMs": 0.7841959999987012
+      },
+      {
+        "atMs": 910.4059010000001,
+        "intervalMs": 19.726795000000493,
+        "lagMs": 0
+      },
+      {
+        "atMs": 936.5364090000003,
+        "intervalMs": 26.13050800000019,
+        "lagMs": 6.130508000000191
+      },
+      {
+        "atMs": 963.4817770000009,
+        "intervalMs": 26.9453680000006,
+        "lagMs": 6.945368000000599
+      },
+      {
+        "atMs": 989.2296420000002,
+        "intervalMs": 25.747864999999365,
+        "lagMs": 5.747864999999365
+      },
+      {
+        "atMs": 1008.4939630000008,
+        "intervalMs": 19.264321000000564,
+        "lagMs": 0
+      },
+      {
+        "atMs": 1035.407059000001,
+        "intervalMs": 26.913096000000223,
+        "lagMs": 6.913096000000223
+      },
+      {
+        "atMs": 1061.343836,
+        "intervalMs": 25.936776999998983,
+        "lagMs": 5.936776999998983
+      },
+      {
+        "atMs": 1082.254178000001,
+        "intervalMs": 20.910342000001037,
+        "lagMs": 0.9103420000010374
+      },
+      {
+        "atMs": 1102.1093110000002,
+        "intervalMs": 19.855132999999114,
+        "lagMs": 0
+      },
+      {
+        "atMs": 1121.5690780000004,
+        "intervalMs": 19.459767000000284,
+        "lagMs": 0
+      },
+      {
+        "atMs": 1147.4831730000005,
+        "intervalMs": 25.91409500000009,
+        "lagMs": 5.9140950000000885
+      },
+      {
+        "atMs": 1173.482626000001,
+        "intervalMs": 25.999453000000358,
+        "lagMs": 5.999453000000358
+      },
+      {
+        "atMs": 1199.3452450000004,
+        "intervalMs": 25.86261899999954,
+        "lagMs": 5.86261899999954
+      },
+      {
+        "atMs": 1363.3950690000001,
+        "intervalMs": 164.04982399999972,
+        "lagMs": 144.04982399999972
+      },
+      {
+        "atMs": 1391.0738849999998,
+        "intervalMs": 27.678815999999642,
+        "lagMs": 7.678815999999642
+      },
+      {
+        "atMs": 1415.784525000001,
+        "intervalMs": 24.71064000000115,
+        "lagMs": 4.710640000001149
+      },
+      {
+        "atMs": 1440.4821410000004,
+        "intervalMs": 24.69761599999947,
+        "lagMs": 4.697615999999471
+      },
+      {
+        "atMs": 1464.7303680000005,
+        "intervalMs": 24.248227000000043,
+        "lagMs": 4.248227000000043
+      },
+      {
+        "atMs": 1489.6597760000004,
+        "intervalMs": 24.929407999999967,
+        "lagMs": 4.929407999999967
+      },
+      {
+        "atMs": 1514.1067949999997,
+        "intervalMs": 24.447018999999273,
+        "lagMs": 4.447018999999273
+      },
+      {
+        "atMs": 1538.6887750000005,
+        "intervalMs": 24.58198000000084,
+        "lagMs": 4.58198000000084
+      },
+      {
+        "atMs": 1563.1689750000005,
+        "intervalMs": 24.480199999999968,
+        "lagMs": 4.480199999999968
+      },
+      {
+        "atMs": 1587.7938950000007,
+        "intervalMs": 24.624920000000202,
+        "lagMs": 4.624920000000202
+      },
+      {
+        "atMs": 1612.6647140000005,
+        "intervalMs": 24.870818999999756,
+        "lagMs": 4.870818999999756
+      },
+      {
+        "atMs": 1637.1878140000008,
+        "intervalMs": 24.52310000000034,
+        "lagMs": 4.5231000000003405
+      },
+      {
+        "atMs": 1662.0699640000003,
+        "intervalMs": 24.882149999999456,
+        "lagMs": 4.882149999999456
+      },
+      {
+        "atMs": 1686.8021640000006,
+        "intervalMs": 24.732200000000375,
+        "lagMs": 4.732200000000375
+      },
+      {
+        "atMs": 1713.9500700000008,
+        "intervalMs": 27.147906000000148,
+        "lagMs": 7.147906000000148
+      },
+      {
+        "atMs": 1738.6086530000011,
+        "intervalMs": 24.658583000000363,
+        "lagMs": 4.6585830000003625
+      },
+      {
+        "atMs": 1763.6172690000003,
+        "intervalMs": 25.008615999999165,
+        "lagMs": 5.008615999999165
+      },
+      {
+        "atMs": 1788.115683,
+        "intervalMs": 24.498413999999684,
+        "lagMs": 4.498413999999684
+      },
+      {
+        "atMs": 1812.3086780000012,
+        "intervalMs": 24.192995000001247,
+        "lagMs": 4.192995000001247
+      },
+      {
+        "atMs": 1837.020359,
+        "intervalMs": 24.711680999998862,
+        "lagMs": 4.711680999998862
+      },
+      {
+        "atMs": 1861.6456900000012,
+        "intervalMs": 24.625331000001097,
+        "lagMs": 4.625331000001097
+      },
+      {
+        "atMs": 1886.1369009999999,
+        "intervalMs": 24.491210999998657,
+        "lagMs": 4.491210999998657
+      },
+      {
+        "atMs": 1910.8334250000007,
+        "intervalMs": 24.696524000000863,
+        "lagMs": 4.6965240000008635
+      },
+      {
+        "atMs": 1935.242282000001,
+        "intervalMs": 24.408857000000353,
+        "lagMs": 4.408857000000353
+      },
+      {
+        "atMs": 1960.0226120000007,
+        "intervalMs": 24.780329999999594,
+        "lagMs": 4.780329999999594
+      },
+      {
+        "atMs": 1984.4598060000008,
+        "intervalMs": 24.43719400000009,
+        "lagMs": 4.4371940000000905
+      },
+      {
+        "atMs": 2009.3960399999996,
+        "intervalMs": 24.936233999998876,
+        "lagMs": 4.936233999998876
+      },
+      {
+        "atMs": 2034.0054049999999,
+        "intervalMs": 24.609365000000253,
+        "lagMs": 4.609365000000253
+      },
+      {
+        "atMs": 2054.050817000001,
+        "intervalMs": 20.045412000001306,
+        "lagMs": 0.045412000001306296
+      },
+      {
+        "atMs": 2073.7318589999995,
+        "intervalMs": 19.681041999998342,
+        "lagMs": 0
+      }
+    ],
+    "intervalMs": {
+      "n": 86,
+      "min": 19.110375000000204,
+      "p50": 20.7841959999987,
+      "p95": 27.147906000000148,
+      "max": 164.04982399999972
+    },
+    "lagMs": {
+      "n": 86,
+      "min": 0,
+      "p50": 0.7841959999987012,
+      "p95": 7.147906000000148,
+      "max": 144.04982399999972
+    },
+    "absoluteIntervalUnder50Ms": false,
+    "maxLateBeyond20Under50Ms": false
+  },
+  "independentFixtureRepairNotYetRun": "d630a0a3705c8481a274ba0be6f10e0aea41d998",
+  "notA24": true
+}

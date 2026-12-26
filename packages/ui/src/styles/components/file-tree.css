@@ -25,7 +25,7 @@
   gap: 6px;
   align-items: center;
   margin-block-end: 4px;
-  font-size: var(--fs-section);
+  font-size: var(--fs-label);
 }
 .hu-change-tree-title-compact {
   min-block-size: 36px;

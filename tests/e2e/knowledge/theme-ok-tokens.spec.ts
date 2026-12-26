@@ -148,7 +148,28 @@ test("F08：四主题的明暗色、紧凑与减少动效", async () => {
         await treeSettled(page);
         const file = treeItem(page, "主题样本");
         await file.click();
-        await expect(page.getByTestId("markdown-editor").locator(".ProseMirror")).toContainText("主题样本");
+        const markdown = page.getByTestId("markdown-editor").locator(".ProseMirror");
+        await expect(markdown).toContainText("主题样本");
+        if (theme === "vercel") {
+          const tokenMap = await markdown.evaluate((editor) => {
+            const root = getComputedStyle(document.documentElement);
+            const host = getComputedStyle(editor.closest(".ok-root")!);
+            return {
+              primary: host.getPropertyValue("--primary").trim(),
+              primaryForeground: host.getPropertyValue("--primary-foreground").trim(),
+              link: host.getPropertyValue("--link-color").trim(),
+              expectedPrimary: root.getPropertyValue("--accent-strong").trim(),
+              expectedForeground: root.getPropertyValue("--accent-fg").trim(),
+              expectedLink: root.getPropertyValue("--link").trim(),
+            };
+          });
+          expect(tokenMap.primary).toBe(tokenMap.expectedPrimary);
+          expect(tokenMap.primaryForeground).toBe(tokenMap.expectedForeground);
+          expect(tokenMap.link).toBe(tokenMap.expectedLink);
+          expect(tokenMap.primary).not.toBe(tokenMap.link);
+          const link = markdown.locator("a, [data-link]").filter({ hasText: "链接" }).first();
+          await expect(link).toHaveCSS("color", mode === "浅色" ? "rgb(0, 85, 204)" : "rgb(104, 181, 255)");
+        }
         const detail = page.getByTestId("note-inspector");
         if (await detail.isVisible()) await detail.getByTestId("note-inspector-close").click();
         const panel = await openNoteProperties(page);

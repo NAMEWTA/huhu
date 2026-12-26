@@ -1,0 +1,27 @@
+{
+  "number": 524,
+  "run": 51762058211,
+  "job": 160019339718,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51762058211",
+  "source": "4cf46349553351d630df3f3aed0234b4c6b15ac7",
+  "qa": "a895ebb484b836e98f33e694b61898c1f14b006b",
+  "official": "failure",
+  "stage": "Real resource admission before tool setup",
+  "caseExecution": false,
+  "intended": {
+    "originalUnits": 102,
+    "originalGui": 7,
+    "independentB11Units": 5,
+    "independentB11Gui": 1
+  },
+  "actualUnits": 0,
+  "actualGui": 0,
+  "artifactCount": 0,
+  "ordinaryMainChecks": "not run",
+  "classOfFailure": "fixed scope rejected before tools",
+  "observedError": "joint exact ordinary scope invalid",
+  "fourNewKeyNamesIncludeDigits": true,
+  "originalAcceptedScopeLettersAndHyphenOnly": true,
+  "notHardwareExhaustionEvidence": true,
+  "followup": "use four alphabetic identifiers; preserve original allowed grammar, workloads and resource floor; validate full preflight before rerun"
+}

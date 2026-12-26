@@ -9,16 +9,8 @@ import {
   type RefObject,
 } from "react";
 import { FolderOpen, Plus } from "lucide-react";
-import {
-  DialogPresence,
-  Button,
-  Dialog,
-  EmptyState,
-  Field,
-  TabStrip,
-  stripTabId,
-  type TerminalControl,
-} from "@huhu/ui";
+import { DialogPresence, Button, Dialog, EmptyState, Field, TabStrip, stripTabId } from "@huhu/ui";
+import { type TerminalControl } from "@huhu/ui/terminal";
 import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
 import {

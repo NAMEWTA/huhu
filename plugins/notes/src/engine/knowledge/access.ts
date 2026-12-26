@@ -14,6 +14,7 @@ import {
   bindCapability,
   defineCapabilityDescriptor,
   durableExternal,
+  publishKnowledgeSearchRules,
   type CapabilityContext,
   type HuhuApi,
   type KnowledgeAccessState,
@@ -27,7 +28,7 @@ import { allowOrdinaryFile, documentPolicy, unregisteredCopy } from "./document-
 import { residentTargets } from "./lexical.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import { containsFingerprint, knowledgeIsolated, RESTORE_ISOLATION, tombstones } from "./tombstones.js";
-import { KNOWLEDGE_DIR, KnowledgeWriter, type KnowledgeSnapshot } from "./publication.js";
+import { KNOWLEDGE_DIR, KnowledgeWriter, publicationPending, type KnowledgeSnapshot } from "./publication.js";
 import {
   initialKnowledgePolicy,
   knowledgePolicyPath,
@@ -88,21 +89,25 @@ export function knowledgeAccessState(
   writer: KnowledgeWriter,
   notesEnabled: boolean,
 ): KnowledgeAccessState {
-  const view = writer.snapshot();
+  const authority = writer.authoritySnapshot();
   const pending: KnowledgePathRule[] = writer
     .pendingPaths()
     .map((path) => ({ path, scope: {}, purposes: [], state: "pending" }));
-  if (!view.publication) {
+  if (authority.kind === "unpublished") {
     if (files.exists(`${KNOWLEDGE_DIR}/commits`)) throw errors.notFound("知识发布凭据不可用");
+    let empty: KnowledgeSnapshot | undefined;
     return {
       active: pending.length > 0 || files.exists(KNOWLEDGE_BASE),
       available: true,
       roots: [],
       paths: pending,
       grants: [],
-      allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, [], false, linked),
+      allowUnregistered: (path, linked, observe) =>
+        allowOrdinaryFile((empty ??= authority.emptyView()), path, [], false, linked, observe),
     };
   }
+  const view = authority.view;
+  if (!view.publication) throw publicationPending();
   const forgotten = tombstones(view);
   const isolated = knowledgeIsolated(view);
   const roots = Object.values(readKnowledgeRecord(view, ROOTS_PATH, Roots)?.data ?? {});
@@ -121,12 +126,16 @@ export function knowledgeAccessState(
     .parse(JSON.parse(files.read(".huhu/notes/identities.json")?.bytes.toString("utf8") ?? "{}"));
   const permits = documentPolicy(view, authorities, sourceById, (id, hash) => residentTargets(files, id, hash));
   const pathsById = new Map(Object.entries(identities).map(([rel, id]) => [id, rel]));
-  const verified = (relative: string, contentHash: string) => () => {
-    const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });
-    if (!stat?.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) return false;
-    const bytes = files.read(relative)?.bytes;
-    return !!bytes && hashKnowledgeBytes(bytes) === contentHash;
-  };
+  const verified =
+    (relative: string, contentHash: string): NonNullable<KnowledgePathRule["current"]> =>
+    (observe) => {
+      const stat = lstatSync(files.abs(relative), { throwIfNoEntry: false });
+      if (!stat?.isFile() || stat.nlink !== 1 || stat.size > 10 * 1024 * 1024) return false;
+      const file = files.read(relative, "sha256");
+      if (!file || file.sha256 !== contentHash) return false;
+      observe?.(relative, file.sha256);
+      return true;
+    };
   const memoryState = z.object({
     id: z.string(),
     revision: z.string(),
@@ -262,11 +271,11 @@ export function knowledgeAccessState(
     if (paths.some((rule) => rule.path === relative)) continue;
     paths.push({ path: relative, scope: {}, purposes: [], state: "withdrawn" });
   }
-  return {
+  return publishKnowledgeSearchRules({
     active: true,
     available: true,
     revision: view.commitSeq,
-    allowUnregistered: (path, linked) => allowOrdinaryFile(view, path, forgotten, false, linked),
+    allowUnregistered: (path, linked, observe) => allowOrdinaryFile(view, path, forgotten, false, linked, observe),
     policyEpoch: view.publication.policyEpoch,
     deletionEpoch: view.publication.deletionEpoch,
     roots: notesEnabled ? roots : [...new Set([...roots, ...Object.values(DEFAULT_MANAGED_ROOTS)])],
@@ -283,7 +292,7 @@ export function knowledgeAccessState(
             ? KnowledgePurpose.options.filter((purpose) => source.permissions[purpose])
             : [],
       })),
-  };
+  });
 }
 
 const base = { plugin: "notes", exposable: false, defaultExposed: false, desktopOnly: true } as const;

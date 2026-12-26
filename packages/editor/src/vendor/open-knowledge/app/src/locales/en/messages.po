@@ -12791,3 +12791,7 @@ msgstr "Resize from the left"
 
 msgid "Notifications"
 msgstr "Notifications"
+
+#: src/editor/extensions/raw-mdx-view-owner.tsx
+msgid "The enhanced source editor could not load. You can still edit this block."
+msgstr "The enhanced source editor could not load. You can still edit this block."

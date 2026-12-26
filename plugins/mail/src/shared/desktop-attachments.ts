@@ -1,7 +1,4 @@
-import type { Draft } from "../engine/drafts.js";
-
-export const MAX_DRAFT_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-export type DraftAttachmentState = Pick<Draft, "draftId" | "revision" | "attachments">;
+import type { DraftAttachmentState } from "./draft-attachment-schema.js";
 
 export interface SelectDraftAttachment {
   operationId: string;

@@ -1,0 +1,22 @@
+# B08 · B08 标签按需上浮并精简工具栏 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/08-tree-tools.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation missing（非当前已通过）。原要求：按需标签浮层，原树操作、焦点/键盘/窄屏；计数一致。
+- 当前具体收口：冻结含标签按需浮层、逐层目录候选，精确原 native入口未运行。宽窄标签、键盘/触控与真实逐层读取预算仍要原 spec；B09 scoped unit不能替代本票。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b08-notes-tree-tag-popup-20261225 → [f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979](https://github.com/NAMEWTA/huhu/commit/f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979)；tree 05a3ec02ba8a6b14d3b33f803999ba8a508c0331；Git原始父链顺序 14eedb7f6556668abc90343553a406f2b8e3ad96；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [14eedb7f6556](https://github.com/NAMEWTA/huhu/commit/14eedb7f6556668abc90343553a406f2b8e3ad96) 的普通测试登记：tests/e2e/knowledge/editor-parity-shell-mounts.spec.ts, tests/e2e/knowledge/editor-s3-properties.spec.ts, tests/e2e/knowledge/explorer-keyboard.spec.ts, tests/e2e/knowledge/knowledge-combined.spec.ts, tests/e2e/visual-audit.spec.ts, tests/e2e/workflows/acceptance.spec.ts, tests/e2e/workflows/p7-knowledge.spec.ts, tests/e2e/workflows/ui09-touch-targets.spec.ts, tests/e2e/workflows/ux-matrix.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - browser-tree-tags：not run；原选择 1 项，实际0；knowledge/explorer-keyboard.spec.ts（源码 SHA256 f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc）。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/notes/test/explorer-deps.test.ts；tests/e2e/knowledge/explorer-keyboard.spec.ts 旧普通入口。
+- 原后续缺口（历史记录，不替代已知新事实）：等A18/A19共用浮层，合成小树普通场景一次采证。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

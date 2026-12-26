@@ -10,7 +10,7 @@ import type { Node as PmNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ASK_COMPOSER_HEIGHT_VAR } from '../ask-composer-inset.ts';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { insertParagraphAt } from '../selection/place-caret.ts';
 import { GUTTER_PLUS_SVG } from './gutter-plus-icon.ts';
 

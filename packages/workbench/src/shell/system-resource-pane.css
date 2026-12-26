@@ -1,0 +1,97 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer shell {
+  .shell-system-card {
+    gap: var(--space-3);
+  }
+  .shell-system-card > .shell-card-head {
+    padding: 0;
+    flex-wrap: wrap;
+  }
+  .shell-system-card > .shell-tw-empty-group {
+    padding: var(--space-2) 0;
+  }
+  .shell-system-section {
+    margin-top: 20px;
+  }
+  .shell-system-note {
+    margin-top: 18px;
+  }
+  .hu-system-pane-search {
+    padding: 0 13px 13px;
+  }
+  .shell-system-resource-list {
+    padding: 0 8px 12px;
+  }
+  .shell-resource-footer {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 13px 14px;
+    font-size: var(--fs-meta);
+    color: var(--faint);
+    border-top: 1px solid var(--line);
+    line-height: 1.6;
+    flex-shrink: 0;
+  }
+  .shell-settings-content {
+    inline-size: 100%;
+    max-inline-size: none;
+  }
+  .hu-page-gutter > .hu-panel-frame > table {
+    min-width: 580px;
+  }
+  .shell-system-layout .hu-resource-pane {
+    width: 222px;
+    flex-basis: 222px;
+  }
+  @media (max-width: 1250px) {
+    .shell-system-layout .hu-resource-pane {
+      width: 200px;
+      flex-basis: 200px;
+    }
+  }
+  @media (max-width: 1000px) {
+    .shell-system-layout .hu-resource-pane {
+      width: 176px;
+      flex-basis: 176px;
+    }
+  }
+  @media (max-width: 760px) {
+    .shell-system-layout .hu-resource-pane {
+      width: 150px;
+      flex-basis: 150px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-system-layout .hu-resource-pane {
+      width: 125px;
+      flex-basis: 125px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-system-resource-list {
+      padding-left: 4px;
+      padding-right: 4px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-system-layout .hu-resource-head {
+      font-size: var(--fs-label);
+      padding-left: 10px;
+      padding-right: 10px;
+    }
+  }
+  @media (max-width: 520px) {
+    .hu-system-pane-search {
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+  }
+  @media (max-width: 520px) {
+    .shell-resource-footer {
+      font-size: var(--fs-meta);
+      padding: 10px;
+    }
+  }
+}

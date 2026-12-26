@@ -1,4 +1,13 @@
-import { createTwoFilesPatch, diffLines, diffWordsWithSpace, parsePatch } from "diff";
+import { createTwoFilesPatch, diffWordsWithSpace } from "diff";
+import "../styles/review-entry.css";
+import {
+  buildPatchRows,
+  prepareTextReview,
+  type DiffResult,
+  type PreparedTextReview,
+  type SplitRow,
+  type UnifiedRow,
+} from "./review-diff-model.js";
 import { ArrowDown, ArrowUp, Download, GitCompareArrows } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileIcon } from "./FileIcon.js";
@@ -6,108 +15,6 @@ import { CopyFeedbackButton } from "./feedback.js";
 import type { ClipboardWriter } from "./clipboard.js";
 import { Segmented } from "./Segmented.js";
 import { Badge, Button } from "./ui.js";
-
-interface SplitRow {
-  kind: "same" | "change" | "remove" | "add";
-  left?: number | null;
-  right?: number | null;
-  old?: string | undefined;
-  new?: string | undefined;
-}
-interface UnifiedRow {
-  kind: "same" | "remove" | "add";
-  left?: number;
-  right?: number;
-  text: string;
-}
-export interface DiffResult {
-  split: SplitRow[];
-  unified: UnifiedRow[];
-  added: number;
-  removed: number;
-}
-
-const lines = (value: string): string[] => {
-  const a = value.split("\n");
-  if (value.endsWith("\n")) a.pop();
-  return a;
-};
-
-function diffRowBuilder() {
-  const result: DiffResult = { split: [], unified: [], added: 0, removed: 0 };
-  let left = 1;
-  let right = 1;
-  return {
-    result,
-    seek(oldStart: number, newStart: number) {
-      left = oldStart;
-      right = newStart;
-    },
-    same(text: string) {
-      result.split.push({ kind: "same", left, right, old: text, new: text });
-      result.unified.push({ kind: "same", left: left++, right: right++, text });
-    },
-    change(before: readonly string[], after: readonly string[]) {
-      result.removed += before.length;
-      result.added += after.length;
-      before.forEach((text, index) => result.unified.push({ kind: "remove", left: left + index, text }));
-      after.forEach((text, index) => result.unified.push({ kind: "add", right: right + index, text }));
-      for (let index = 0; index < Math.max(before.length, after.length); index++) {
-        const old = before[index];
-        const next = after[index];
-        result.split.push({
-          kind: old === undefined ? "add" : next === undefined ? "remove" : "change",
-          left: old === undefined ? null : left++,
-          right: next === undefined ? null : right++,
-          old,
-          new: next,
-        });
-      }
-    },
-  };
-}
-
-/** 行级差异（并排 + 统一两种行表）。逻辑取自原型 review-components.jsx。 */
-export function buildDiffRows(before: string, after: string, ignoreWhitespace = false): DiffResult {
-  const parts = diffLines(before, after, { ignoreWhitespace, maxEditLength: 12000 });
-  if (!parts) throw new Error("差异超过计算预算，请导出两个版本后使用本地差异工具查看。");
-  const rows = diffRowBuilder();
-  for (let index = 0; index < parts.length; index++) {
-    const part = parts[index]!;
-    if (part.removed) rows.change(lines(part.value), parts[index + 1]?.added ? lines(parts[++index]!.value) : []);
-    else if (part.added) rows.change([], lines(part.value));
-    else lines(part.value).forEach(rows.same);
-  }
-  return rows.result;
-}
-
-/** 只渲染 Git 提供的 hunk，保留原文件行号和 hunk 之间的空档。 */
-export function buildPatchRows(patch: string): DiffResult {
-  const rows = diffRowBuilder();
-  for (const file of parsePatch(patch)) {
-    for (const hunk of file.hunks) {
-      rows.seek(hunk.oldStart, hunk.newStart);
-      const before: string[] = [];
-      const after: string[] = [];
-      function flush() {
-        rows.change(before, after);
-        before.length = 0;
-        after.length = 0;
-      }
-      for (const line of hunk.lines) {
-        const text = line.slice(1);
-        if (line.startsWith("-")) before.push(text);
-        else if (line.startsWith("+")) after.push(text);
-        else if (line.startsWith(" ")) {
-          flush();
-          rows.same(text);
-        }
-      }
-      flush();
-    }
-  }
-  return rows.result;
-}
 
 function Inline({
   oldText,
@@ -146,26 +53,57 @@ type Comparison = { labels: readonly [string, string]; notes?: readonly string[]
 export type ReviewDiffProps = {
   path?: string;
   writeClipboard?: ClipboardWriter | undefined;
+  /** Defaults to the original export actions; a new view can opt out. */
+  allowFileExport?: boolean;
   mode?: "split" | "unified";
   onLineSelect?(s: { side: "old" | "new"; line: number; path: string }): void;
 } & (
-  | { gitPatch?: never; comparison?: Comparison; before?: string; after?: string }
-  | { gitPatch: string; comparison: Comparison; before?: never; after?: never }
+  | {
+      gitPatch?: never;
+      comparison?: Comparison;
+      before?: string;
+      after?: string;
+      prepared?: never;
+      onIgnoreWhitespaceChange?: never;
+    }
+  | {
+      gitPatch?: never;
+      comparison?: Comparison;
+      prepared: PreparedTextReview;
+      onIgnoreWhitespaceChange(ignore: boolean): void;
+      before?: never;
+      after?: never;
+    }
+  | {
+      gitPatch: string;
+      comparison: Comparison;
+      before?: never;
+      after?: never;
+      prepared?: never;
+      onIgnoreWhitespaceChange?: never;
+    }
 );
 
 /** 差异审查（原型 ReviewDiff）：并排 / 统一，忽略空白，折叠未更改上下文，逐处跳转，选择行号，复制 / 导出补丁。 */
 export function ReviewDiff({
-  before = "",
-  after = "",
+  before: ownBefore = "",
+  after: ownAfter = "",
+  prepared,
+  onIgnoreWhitespaceChange,
   path = "document.md",
   mode = "split",
   comparison,
   gitPatch,
   onLineSelect,
   writeClipboard,
+  allowFileExport = true,
 }: ReviewDiffProps) {
+  const before = prepared?.before ?? ownBefore;
+  const after = prepared?.after ?? ownAfter;
   const [layout, setLayout] = useState<"split" | "unified">(mode);
-  const [ignoreWhitespace, setIgnore] = useState(false);
+  const [ownIgnore, setOwnIgnore] = useState(false);
+  const ignoreWhitespace = prepared?.ignoreWhitespace ?? ownIgnore;
+  const setIgnore = onIgnoreWhitespaceChange ?? setOwnIgnore;
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const [selected, setSelected] = useState<{ side: "old" | "new"; line: number } | null>(null);
@@ -178,18 +116,15 @@ export function ReviewDiff({
     setCursor(-1);
   }, [before, after, path, gitPatch]);
   const result = useMemo<DiffResult | { error: string }>(() => {
-    try {
-      if (gitPatch !== undefined) return buildPatchRows(gitPatch);
-      if (before.length + after.length > 800000)
-        return { error: "文档较大，双版本合计超过 800,000 字符；请下载原文，使用本地差异工具审阅。" };
-      return buildDiffRows(before, after, ignoreWhitespace);
-    } catch (e) {
-      return {
-        error:
-          gitPatch !== undefined ? "Git 差异超出预览范围或格式不完整。" : e instanceof Error ? e.message : String(e),
-      };
+    if (gitPatch !== undefined) {
+      try {
+        return buildPatchRows(gitPatch);
+      } catch {
+        return { error: "Git 差异超出预览范围或格式不完整。" };
+      }
     }
-  }, [before, after, ignoreWhitespace, gitPatch]);
+    return prepared?.result ?? prepareTextReview(before, after, ignoreWhitespace).result;
+  }, [prepared, before, after, ignoreWhitespace, gitPatch]);
   const error = "error" in result ? result.error : null;
   const ok = "error" in result ? null : result;
   const rows: (SplitRow | UnifiedRow)[] = ok ? ok[layout] : [];
@@ -312,8 +247,8 @@ export function ReviewDiff({
       ))}
       {error ? (
         <div className="hu-review-large" role="alert">
-          <p>{error}</p>
-          {gitPatch === undefined ? (
+          <p>{allowFileExport ? error : "此处无法完整生成文本差异，请查看上方两侧已读取的原文。"}</p>
+          {gitPatch === undefined && allowFileExport ? (
             <>
               <Button onClick={() => save(`before-${fileName}`, before)}>下载旧版本</Button>
               <Button onClick={() => save(`after-${fileName}`, after)}>下载新版本</Button>
@@ -433,21 +368,25 @@ export function ReviewDiff({
             {cursor >= 0 && changed.length ? ` · 更改 ${cursor + 1}/${changed.length}` : ""}
           </span>
           <div className="hu-flex-fill" />
-          <CopyFeedbackButton
-            label="复制补丁"
-            text="复制补丁"
-            value={patch}
-            writeText={writeClipboard}
-            disabled={!!error}
-            successMessage="已复制补丁。"
-          />
-          <Button
-            icon={Download}
-            disabled={!!error}
-            onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}
-          >
-            导出补丁
-          </Button>
+          {allowFileExport ? (
+            <>
+              <CopyFeedbackButton
+                label="复制补丁"
+                text="复制补丁"
+                value={patch}
+                writeText={writeClipboard}
+                disabled={!!error}
+                successMessage="已复制补丁。"
+              />
+              <Button
+                icon={Download}
+                disabled={!!error}
+                onClick={() => save(`${path.replaceAll("/", "_")}.patch`, patch())}
+              >
+                导出补丁
+              </Button>
+            </>
+          ) : null}
         </footer>
       )}
     </section>

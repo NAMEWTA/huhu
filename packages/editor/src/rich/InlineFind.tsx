@@ -1,4 +1,3 @@
-import { EditorView } from "@codemirror/view";
 import { Button, IconButton } from "@huhu/ui";
 import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from "lucide-react";
 import {
@@ -15,6 +14,8 @@ import { matchesKeyboardShortcut } from "@/lib/keyboard-shortcuts";
 import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { highlight, markLayer, useMarks, useSurface } from "./editor-marks";
 import { findRanges, normalizeLines, replaceRanges } from "./inline-find";
+import { isSourceSurface } from "./editor-surface";
+import { sourceOverlays } from "./source-view";
 
 const layer = markLayer("huhu-inline-find");
 export type FindHandle = { open(): void };
@@ -49,7 +50,7 @@ export function InlineFind({
   const find = useRef<HTMLTextAreaElement>(null);
   const replace = useRef<HTMLTextAreaElement>(null);
   const focusReplace = useRef(false);
-  const active = open && surface && (surface instanceof EditorView || !surface.isDestroyed) ? surface : null;
+  const active = open && surface && (isSourceSurface(surface) || !surface.isDestroyed) ? surface : null;
   const doc = active?.state.doc;
   const hits = useMemo(() => {
     if (!doc || !query) return [];
@@ -61,8 +62,7 @@ export function InlineFind({
   const hit = hits[current];
   useLayoutEffect(() => {
     if (!active || !hit) return;
-    if (active instanceof EditorView)
-      active.dispatch({ effects: EditorView.scrollIntoView(hit.from, { y: "nearest" }) });
+    if (isSourceSurface(active)) sourceOverlays().scrollNearest(active, hit.from);
     else active.view.dom.querySelector(".editor-find-match-active")?.scrollIntoView?.({ block: "nearest" });
   }, [active, hit]);
   function search(text: string) {
@@ -82,10 +82,10 @@ export function InlineFind({
     focusReplace.current = withReplace;
     if (open) return focusInput();
     if (surface) {
-      const selected = surface instanceof EditorView ? surface.state.selection.main : surface.state.selection;
+      const selected = isSourceSurface(surface) ? surface.state.selection.main : surface.state.selection;
       if (!selected.empty)
         search(
-          surface instanceof EditorView
+          isSourceSurface(surface)
             ? surface.state.sliceDoc(selected.from, selected.to)
             : surface.state.doc.textBetween(selected.from, selected.to, "\n"),
         );
@@ -97,7 +97,7 @@ export function InlineFind({
     composing.current = false;
     setOpen(false);
     if (!surface) return;
-    const target = surface instanceof EditorView ? surface.contentDOM : surface.view.dom;
+    const target = isSourceSurface(surface) ? surface.contentDOM : surface.view.dom;
     if (!target.isContentEditable && !target.hasAttribute("tabindex")) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   }
@@ -110,7 +110,7 @@ export function InlineFind({
     if (all) setIndex(0);
     else {
       const next = findRanges(
-        active instanceof EditorView ? active.state.doc.toString() : active.state.doc,
+        isSourceSurface(active) ? active.state.doc.toString() : active.state.doc,
         query,
         sensitive,
         whole,

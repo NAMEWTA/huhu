@@ -3100,6 +3100,7 @@ test("AR-16 随包 demo vault：通讯录、双链、被链接和 YAML 标签可
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await page.getByRole("button", { name: "知识库", exact: true }).first().click();
     await page.getByTestId("notes-section-tags").click();
+    await page.getByTestId("notes-tags-full-view").click();
     const tagged = page
       .getByTestId("notes-explorer-tree")
       .locator(".hu-knowledge-tree-line")

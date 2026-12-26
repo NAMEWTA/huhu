@@ -105,16 +105,23 @@ test("底部标签就地筛文件，空目录和展开状态保留，清除筛�
     const dir = treeFolder(page, "分类");
     await dir.click();
     await expect(treeItem(page, "其他.md")).toBeVisible();
-    const tag = page.getByRole("group", { name: "按标签筛选文件" }).getByRole("button", { name: "材料", exact: true });
+    const picker = page.getByRole("dialog", { name: "标签筛选", exact: true });
+    const trigger = page.getByTestId("notes-section-tags");
+    await trigger.press("Enter");
+    const tag = picker.getByRole("button", { name: "材料", exact: true });
     await tag.press("Enter");
+    await expect(picker).toBeHidden();
+    await expect(trigger).toHaveAccessibleName("标签列表 · 材料");
+    await trigger.press("Enter");
     await expect(tag).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
     await expect(dir).toHaveAttribute("aria-expanded", "true");
     await expect(dir).toHaveAttribute("aria-description", "1 个文件（含子目录）");
     await expect(treeItem(page, "保留.md")).toBeVisible();
     await expect(treeItem(page, "其他.md")).toHaveCount(0);
     await expect(treeItem(page, "附件.txt")).toHaveCount(0);
     await expect(tree.locator('[data-item-path="没有命中/"]')).toBeVisible();
-    await tag.press("Enter");
+    await page.getByRole("button", { name: "清除标签", exact: true }).press("Enter");
     await expect(treeItem(page, "其他.md")).toBeVisible();
     await expect(treeItem(page, "附件.txt")).toBeVisible();
   } finally {
@@ -133,6 +140,7 @@ test("YAML 标签筛选列出匹配笔记并能跳转", async () => {
     await expect(editor(page)).toContainText("正文井号 #project");
     await expect(editor(page).locator("[data-tag]")).toHaveCount(0);
     await page.getByTestId("notes-section-tags").press("Enter");
+    await page.getByTestId("notes-tags-full-view").press("Enter");
     const explorer = page.getByRole("complementary", { name: "知识库", exact: true });
     const rows = explorer.getByTestId("notes-explorer-tree");
     await expect(rows.getByTestId("note-item")).toHaveCount(2);

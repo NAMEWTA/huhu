@@ -20,7 +20,7 @@ ui aceeaddf9a42bba4164acece1542432ae9584d9422b6aa741ce9cdc729049648
 HASHES
 git rev-parse HEAD > "$out/candidate.sha"
 cp apps/desktop/out/build-info.json "$out/build-info.json"
-sha256sum apps/web/dist/index.html apps/web/dist/assets/*.js > "$out/web.sha256"
+sha256sum apps/web/dist/web.html apps/web/dist/assets/*.js > "$out/web.sha256"
 status=0
 pnpm exec playwright test tests/e2e/workflows/a09-screen-pairs.spec.ts tests/e2e/agents/homecli-ordinary-environment.spec.ts tests/e2e/workflows/ui09-focus-token.spec.ts --workers=1 --retries=0 --reporter=list --output="$out/results" 2>&1 | tee "$out/run.log" || status=1
 node --test scripts/ui-author-fixtures.test.mjs 2>&1 | tee "$out/ui-author-fixtures.log" || status=1

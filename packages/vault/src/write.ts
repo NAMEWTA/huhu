@@ -23,7 +23,7 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { errors, HuhuError } from "@huhu/contracts";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
-import { filesystemIdentity } from "./identity.js";
+import { filesystemIdentity, type ReadOnlyRoot } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
 import { publishByMove, renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
@@ -44,6 +44,11 @@ export interface WriteOptions {
   expectedVersion?: string | null;
   /** Check a live authorization or equivalent invariant at publication. */
   beforeCommit?: () => void;
+  /** An already-confirmed existing parent for an exclusive new file.
+   * This opt-in must never create or re-create directories. */
+  expectedParentIdentity?: string;
+  /** Internal transaction creation: use the existing native no-replace move or fail closed. */
+  exclusiveCreateMove?: true;
 }
 
 /** File birth time also guards against reuse of a previously released inode. */
@@ -92,6 +97,22 @@ export function directoryIdentity(directory: string): string {
   return identity;
 }
 
+/** No allocation or new check for ordinary writes. Only the opt-in caller
+ * chooses this no-mkdir path and supplies its earlier parent identity. */
+function confirmedExistingParent(requested: string, expected: string) {
+  try {
+    if (directoryIdentity(requested) === expected) {
+      const directory = replacementPath(requested);
+      const identity = directoryIdentity(directory);
+      if (identity === expected) return { directory, identity };
+    }
+  } catch {
+    // Missing parents and parents whose identity cannot be established both
+    // require the user to check the intended folder again.
+  }
+  throw new HuhuError("VERSION_CONFLICT", "已确认的父目录发生变化，请重新核对");
+}
+
 function matchesStage(stage: Stage, target?: string): boolean {
   if (directoryIdentity(path.dirname(stage.path)) !== stage.parent) return false;
   const info = lstatSync(stage.path, { bigint: true, throwIfNoEntry: false });
@@ -107,6 +128,7 @@ export class VaultFiles {
     readonly root: string,
     readonly receipts: ReceiptLog = new ReceiptLog(),
     readonly readOnly = false,
+    readonly readOnlyRoot?: ReadOnlyRoot,
   ) {}
 
   private loss?: { cause: unknown };
@@ -150,7 +172,8 @@ export class VaultFiles {
   }
 
   abs(rel: string): string {
-    return resolveInVault(this.root, rel);
+    this.readOnlyRoot?.assertCurrent();
+    return resolveInVault(this.readOnlyRoot?.physical ?? this.root, rel);
   }
 
   exists(rel: string): boolean {
@@ -162,7 +185,9 @@ export class VaultFiles {
   read(rel: string, result?: "sha256"): { bytes: Buffer; version: string; sha256?: string } | null {
     const p = this.abs(rel);
     if (!existsSync(p) || !statSync(p).isFile()) return null;
+    this.readOnlyRoot?.assertCurrent();
     const bytes = readFileSync(p);
+    this.readOnlyRoot?.assertCurrent();
     const sha256 = sha256Of(bytes);
     const version = versionFromDigest(sha256);
     return result === "sha256" ? { bytes, version, sha256 } : { bytes, version };
@@ -399,12 +424,14 @@ export class VaultFiles {
   private *stageWrite(
     rel: string,
     bytes: Buffer,
-    { expectedVersion, beforeCommit }: WriteOptions,
+    { expectedVersion, beforeCommit, exclusiveCreateMove, expectedParentIdentity }: WriteOptions,
     check: () => void,
     transaction?: TransactionWrite,
   ): Generator<Promise<unknown>, { version: string }, unknown> {
     const create = expectedVersion === null;
     const sync = create && !!beforeCommit;
+    if (expectedParentIdentity !== undefined && (!sync || !expectedParentIdentity))
+      throw errors.invalidInput("必须使用有当前许可的独占创建来核对已有父目录");
     const authorize = () => {
       check();
       try {
@@ -416,15 +443,20 @@ export class VaultFiles {
     const absolute = this.abs(rel);
     this.checkVersion(rel, expectedVersion);
     check();
-    mkdirSync(path.dirname(absolute), { recursive: true });
+    if (expectedParentIdentity === undefined) mkdirSync(path.dirname(absolute), { recursive: true });
+    else confirmedExistingParent(path.dirname(absolute), expectedParentIdentity);
     if (sync) authorize();
     const previous = create ? undefined : statSync(absolute, { throwIfNoEntry: false });
     const target = previous ? replacementPath(absolute) : absolute;
-    const directory = replacementPath(path.dirname(target));
+    const confirmed =
+      expectedParentIdentity === undefined
+        ? undefined
+        : confirmedExistingParent(path.dirname(target), expectedParentIdentity);
+    const directory = confirmed?.directory ?? replacementPath(path.dirname(target));
     const name = transaction ? path.posix.basename(transaction.stage) : CREATION_STAGE_PREFIX + randomUUID();
     const stage = path.join(directory, name);
     const relative = normalizeRelPath(path.relative(realpathSync(this.root), stage).split(path.sep).join("/"));
-    const parent = directoryIdentity(directory);
+    const parent = confirmed?.identity ?? directoryIdentity(directory);
     const version = versionOf(bytes);
     check();
     transaction?.prepare(relative, parent);
@@ -507,7 +539,8 @@ export class VaultFiles {
         try {
           check();
           if (create) {
-            if (!publishByMove(stage, target, rel)) {
+            if (exclusiveCreateMove) renameNoReplace(stage, target, rel);
+            else if (!publishByMove(stage, target, rel)) {
               validate();
               try {
                 linkSync(stage, target);

@@ -1,9 +1,9 @@
 import type { LucideIcon } from "lucide-react";
-import { Fragment, useId, useLayoutEffect, useRef } from "react";
+import { Fragment, useContext, useId, useLayoutEffect, useRef } from "react";
 import type { AnchoredPopoverProps } from "./AnchoredPopover.js";
 import { ContextMenu } from "./ContextMenu.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
-import { restoreOverlayFocus } from "./host-ui.js";
+import { NativeDialogActive, restoreOverlayFocus } from "./host-ui.js";
 
 export interface MenuAction {
   id: string;
@@ -14,8 +14,9 @@ export interface MenuAction {
   testId?: string;
   disabled?: boolean;
   tone?: "danger";
+  checked?: boolean | "mixed";
   run(): void;
-  /** A command that moves focus after it commits can provide its new destination. */
+  /** A command opening a second surface can defer until this menu has exited, then resolve its actual focus. Other commands run in the original activation event. */
   resolveNextFocus?(): HTMLElement | null;
 }
 
@@ -26,13 +27,16 @@ interface MenuActionGroup {
   emptyMessage?: string;
 }
 
+export type MenuCommandItem = MenuAction | MenuActionGroup;
+type MenuDecoration = { kind: "separator"; id: string } | { kind: "heading"; id: string; label: string };
+
 export interface ActionMenuProps extends Pick<
   AnchoredPopoverProps,
-  "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus"
+  "anchor" | "point" | "align" | "open" | "onOpenChange" | "onClosed" | "resolveReturnFocus" | "onBlur" | "onKeyDown"
 > {
   id?: string;
   "data-testid"?: string;
-  items: readonly (MenuAction | MenuActionGroup)[];
+  items: readonly (MenuCommandItem | MenuDecoration)[];
   label: string;
 }
 
@@ -47,12 +51,21 @@ export function ActionMenu({
   resolveReturnFocus,
   ...props
 }: ActionMenuProps) {
-  const pending = useRef<{ item: MenuAction; restoreFocus(): void } | null>(null);
+  const pending = useRef<{ kind: "dispatched" } | { kind: "handoff"; item: MenuAction; restoreFocus(): void } | null>(
+    null,
+  );
   const active = useCrossfadePaneActive();
+  const dialogActive = useContext(NativeDialogActive);
   const menuId = useId();
   useLayoutEffect(() => {
     if (open && pending.current) onOpenChange(false);
   }, [open, onOpenChange]);
+
+  const alignChecks = items.some((item) =>
+    "items" in item
+      ? item.items.some((action) => action.checked !== undefined)
+      : !("kind" in item) && item.checked !== undefined,
+  );
 
   function renderItem(item: MenuAction, position: string) {
     const { id, label, icon: Icon, tone, disabled, description, testId } = item;
@@ -61,7 +74,8 @@ export function ActionMenu({
       <button
         key={id}
         type="button"
-        role="menuitem"
+        role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+        aria-checked={item.checked}
         data-menu-action={id}
         data-testid={testId}
         data-tone={tone}
@@ -69,14 +83,39 @@ export function ActionMenu({
         aria-describedby={descriptionId}
         disabled={disabled}
         tabIndex={-1}
+        onPointerMove={(event) => {
+          if (
+            event.pointerType === "mouse" &&
+            !disabled &&
+            event.currentTarget !== event.currentTarget.ownerDocument.activeElement
+          )
+            event.currentTarget.focus({ preventScroll: true });
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== " " || item.checked === undefined) return;
+          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+          // Prevent a second synthetic click on keyup. Space toggles in place; Enter/click chooses and closes.
+          event.preventDefault();
+          if (!event.repeat && open && active && dialogActive && !disabled && !pending.current) item.run();
+        }}
         onClick={() => {
-          if (!open || disabled || pending.current) return;
-          pending.current = { item, restoreFocus: () => restoreOverlayFocus(anchor, resolveReturnFocus) };
+          if (!open || !active || !dialogActive || disabled || pending.current) return;
+          const handoff = item.resolveNextFocus;
+          // Reserve before notifying the owner: repeated activation and reentrant opens must not dispatch twice.
+          pending.current = handoff
+            ? { kind: "handoff", item, restoreFocus: () => restoreOverlayFocus(anchor, resolveReturnFocus) }
+            : { kind: "dispatched" };
           onOpenChange(false);
+          if (!handoff) item.run();
         }}
       >
+        {alignChecks ? (
+          <span className="hu-action-menu-mark" aria-hidden="true">
+            {item.checked === true ? "✓" : item.checked === "mixed" ? "–" : ""}
+          </span>
+        ) : null}
         {Icon ? <Icon className="hu-control-icon" aria-hidden /> : null}
-        {label}
+        <span className="hu-action-menu-label">{label}</span>
         {descriptionId ? (
           <span id={descriptionId} hidden>
             {description}
@@ -98,13 +137,21 @@ export function ActionMenu({
         const chosen = pending.current;
         pending.current = null;
         onClosed?.();
-        if (!chosen || !active) return;
+        if (chosen?.kind !== "handoff" || !active || !dialogActive) return;
         chosen.restoreFocus();
         chosen.item.run();
         if (chosen.item.resolveNextFocus) queueMicrotask(() => restoreOverlayFocus(chosen.item.resolveNextFocus?.()));
       }}
     >
       {items.map((item, index) => {
+        if ("kind" in item)
+          return item.kind === "separator" ? (
+            <hr key={item.id} role="separator" />
+          ) : (
+            <p key={item.id} className="hu-action-menu-heading">
+              {item.label}
+            </p>
+          );
         if (!("items" in item)) return renderItem(item, String(index));
         const headingId = `${menuId}-heading-${index}`;
         return (

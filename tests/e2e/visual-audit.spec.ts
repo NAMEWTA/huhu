@@ -459,6 +459,7 @@ test.describe("已确认工作台修复", () => {
       async ({ page }) => {
         await openNotes(page);
         await page.getByTestId("notes-section-tags").click();
+        await page.getByTestId("notes-tags-full-view").click();
         const list = page.getByTestId("notes-explorer-tree");
         if (empty) await expect(list.getByTestId("note-item")).toHaveCount(0);
         else

@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { CapabilityResult, KnowledgeCapabilityName, KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { OperationLog, VaultFiles, importPackage } from "@huhu/vault";
 import { expect, test, vi } from "vitest";
@@ -364,6 +365,7 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
   const call = invoke(engine);
   const refresh = engine.index.refreshPaths.bind(engine.index);
   const fault = vi.spyOn(engine.index, "refreshPaths");
+  let lock: DatabaseSync | undefined;
   try {
     const source = (await k("knowledge.search", { view: "raw", query: "Source.md" })).hits[0]!;
     const one = await k("memory.remember", {
@@ -419,6 +421,21 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     engine.index.refreshPaths([index]);
     const matches = (term: string) => engine.index.query(term).hits.map((hit) => hit.path);
     expect(matches(item.id)).toContain(index);
+    const database = path.join(vault, ".huhu/cache/search.sqlite");
+    const terms = () => {
+      const reader = new DatabaseSync(database, { readOnly: true });
+      try {
+        return String(reader.prepare("SELECT terms FROM corpus WHERE path=?").get(index)?.terms ?? "");
+      } finally {
+        reader.close();
+      }
+    };
+    const initialTerms = terms();
+    const token = (id: string) => id.split("-").at(-1)!.toLowerCase();
+    expect(initialTerms).toContain(token(item.id));
+    lock = new DatabaseSync(database);
+    lock.exec("BEGIN IMMEDIATE");
+    expect(engine.index.invalidateVisibility(null)).toBe(false);
     const disk = await vi.importActual<typeof import("node:fs")>("node:fs");
     let injected = false;
     fault.mockImplementation((paths) => {
@@ -455,17 +472,26 @@ test("forgetting removes unreviewed skill bytes and only the affected row of the
     expect(injected).toBe(true);
     expect(await indexState()).toBe("failed");
     expect(matches(item.id)).not.toContain(index);
+    expect(engine.index.searchCleanupPending).toBe(true);
+    expect(terms()).toEqual(initialTerms);
+    lock.close();
+    lock = undefined;
     await k("memory.cleanup.retry", { cleanupId });
     await expect.poll(indexState, { timeout: 10_000 }).toBe("cleared");
     expect(matches(item.id)).not.toContain(index);
     expect(matches("annotation")).toContain(index);
+    expect(terms()).not.toContain(token(item.id));
+    expect(terms()).toContain(token(other.id));
+    expect(terms()).toContain("annotation");
+    expect(engine.index.searchCleanupPending).toBe(false);
     const targetDir = path.join(tmp.path, "restored");
     success(await call("vault.importPackage", { zipPath, targetDir }));
     expect(readFileSync(path.join(targetDir, index), "utf8")).toContain(other.id);
     expect(readFileSync(path.join(targetDir, index), "utf8")).not.toContain(item.id);
     expect(existsSync(path.join(targetDir, skillPath))).toBe(false);
   } finally {
+    lock?.close();
     fault.mockRestore();
     await engine.shutdown();
   }
-}, 25_000);
+}, 60_000);

@@ -1,0 +1,7 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-capabilities-toolbar > .hu-search-box {
+    width: 260px;
+  }
+}

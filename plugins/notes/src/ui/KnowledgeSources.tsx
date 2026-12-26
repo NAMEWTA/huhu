@@ -1,3 +1,4 @@
+import "./knowledge-surfaces.css";
 import {
   encodeKnowledgeRef,
   KnowledgePurpose,
@@ -11,14 +12,13 @@ import {
   Banner,
   Button,
   ChoiceSwitch,
-  DataTable,
   EmptyState,
   Field,
   FormDialog,
   Select,
   type BadgeTone,
-  type DataTableColumn,
 } from "@huhu/ui";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { Database, Plus, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";

@@ -1,0 +1,112 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@import "@xterm/xterm/css/xterm.css" layer(vendor);
+
+/* Only the shared terminal renderer owns these rules. Keep the original layers. */
+@layer base {
+  .hu-terminal-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 240px;
+    padding: var(--space-2);
+    background: var(--term-bg);
+    border-radius: var(--radius-control);
+    overflow: hidden;
+  }
+  .hu-split .hu-terminal-wrap {
+    min-height: 0; /* 分屏的格子由网格决定高度，不要被 240px 的下限撑出格子 */
+  }
+  .hu-terminal {
+    flex: 1 1 0;
+    min-block-size: 0;
+    font-size: calc(var(--font-size, 14px) - 1px);
+  }
+  .hu-terminal-highlight-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .hu-terminal-highlight-layer > span {
+    position: absolute;
+    outline: 1px solid var(--warning-text);
+    outline-offset: -1px;
+    background: var(--warning-bg);
+    opacity: 0.42;
+  }
+  .hu-terminal-overlay {
+    position: absolute;
+    inset: auto 0 0 0;
+    padding: var(--space-2) var(--space-4);
+    background: var(--chrome);
+    color: var(--text);
+    text-align: center;
+  }
+  .hu-terminal-wrap[data-state="paused"] > .hu-terminal-overlay {
+    pointer-events: none;
+    text-align: start;
+  }
+  /* 浮在终端右上角：打开或关闭查找都不改变终端网格，原进程不会因查找收到尺寸变化。 */
+  .hu-terminal-search {
+    position: absolute;
+    inset-block-start: var(--space-2);
+    inset-inline-end: var(--space-2);
+    z-index: 2;
+    min-inline-size: 0;
+    max-inline-size: calc(100% - 2 * var(--space-2));
+    color: var(--text);
+  }
+  .hu-terminal-search > .hu-icon-btn {
+    --control-h: var(--control-micro-h);
+    padding: 0;
+    background: var(--chrome);
+  }
+  .hu-terminal-search
+    :is(form, button, input:where(:not([type="radio"], [type="checkbox"], [type="range"], [type="hidden"]))) {
+    border-radius: var(--radius-control);
+    background: var(--chrome);
+    color: inherit;
+  }
+  .hu-terminal-search form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+  .hu-terminal-search form :is(button, input[type="search"]) {
+    border: 1px solid var(--line);
+    padding: var(--space-1) var(--space-2);
+  }
+  .hu-terminal-search input[type="search"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .hu-terminal-search p {
+    flex-basis: 100%;
+    min-block-size: 1lh; /* 结果出现前预留一行，读屏的状态区域保持在场 */
+    margin: 0;
+  }
+}
+
+@layer components {
+  .hu-terminal-dark {
+    --term-bg: var(--terminal-surface);
+    --term-fg: var(--terminal-ink);
+    --term-cursor: var(--terminal-ink);
+    --term-selection: var(--terminal-highlight);
+  }
+
+  .hu-terminal-mobile-controls {
+    flex: none;
+    max-block-size: 45%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1, 4px);
+    padding-inline: max(4px, env(safe-area-inset-left)) max(4px, env(safe-area-inset-right));
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+}

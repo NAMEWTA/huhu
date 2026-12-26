@@ -9,21 +9,32 @@ import {
   useCommentsReadOnlySync,
   uploadRoutes,
   type EditorAssetActions,
+  type EditorAssetOpenOrigin,
   type EditorViewMode,
   type HostRoutes,
   type ReferenceCandidate,
   type RichEditorPort,
 } from "@huhu/editor/rich";
 import { useTextCopy } from "@huhu/ui";
-import { host, useCapability, useEngine, useEngineEvents, requestOpenPath, useReferenceIndex } from "@huhu/workbench";
+import {
+  host,
+  useCapability,
+  useEngine,
+  useEngineEvents,
+  requestOpenPath,
+  captureOpenRequestSource,
+  useReferenceIndex,
+} from "@huhu/workbench";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { extensionOf, hasProtectedSegment, MAX_ATTACH_BYTES } from "../../shared/attachments.js";
 import { attachFile } from "../attach.js";
 import { useCommentsBridge } from "../comments/useCommentsBridge.js";
-import { useKnowledgeLocale } from "../useKnowledgeLocale.js";
+import { useKnowledgeEditorLocale } from "../useKnowledgeLocale.js";
 import { IMAGE_MIME } from "../viewers/dispatch.js";
 import { documentProviderScope, documentSessions } from "./useDocumentSession.js";
 import type { MarkdownEquivalence } from "./DocumentSession.js";
+
+export { preloadSourceMode } from "@huhu/editor/rich";
 
 /** 编辑面所需的最小笔记引用（来自 notes.list；不依赖 NoteExplorer 的类型，避免循环）。 */
 export interface SurfaceNoteRef {
@@ -44,7 +55,7 @@ export interface NoteEditorSurfaceProps {
   onRevealSource(): void;
   notes: readonly SurfaceNoteRef[];
   /** 编辑器内点击 wiki-link / 内部链接：交给笔记模块打开 */
-  onOpen(path: string): void;
+  onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onPort(port: RichEditorPort | null): void;
   fontSize?: number;
@@ -73,7 +84,14 @@ function assertReferencePath(path: string): void {
  */
 export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const engine = useEngine();
-  const locale = useKnowledgeLocale();
+  const requestLive = useRef(false);
+  useLayoutEffect(() => {
+    requestLive.current = true;
+    return () => {
+      requestLive.current = false;
+    };
+  }, [engine]);
+  const locale = useKnowledgeEditorLocale();
   const requestLinkPreview = host()?.externalLinkPreview;
   const config =
     requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;
@@ -214,7 +232,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
           direct?.path ?? notes.current.find((entry) => entry.path === `${docNameOf(path)}/index.md`)?.path ?? null
         );
       },
-      open: (path) => onOpen.current(path),
+      open: (path, origin) => (origin ? onOpen.current(path, origin) : onOpen.current(path)),
       reveal: (path) => onRevealPath.current(path),
       copy: (path) => void copyPath(path),
     }),
@@ -290,6 +308,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
         onOpen.current(have.has(direct) ? direct : have.has(folder) ? folder : direct);
       },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
+        if (!requestLive.current || !captureOpenRequestSource(engine, "notes")()) return;
         if ((t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file") && t.docName) {
           const path = notes.current.find((entry) => docNameOf(entry.path) === t.docName)?.path;
           onOpen.current(path ?? `${t.docName}.md`);

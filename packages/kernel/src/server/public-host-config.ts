@@ -24,7 +24,8 @@ import {
 } from "@huhu/contracts";
 import { endpointRootBinding, type Vault } from "@huhu/vault";
 import { z } from "zod";
-import { webEntryAssetsAvailable } from "./web-assets.js";
+import type { RendererManifest } from "@huhu/contracts/renderer-assets";
+import { loadWebEntryManifest } from "./web-assets.js";
 import { WebListener, type ExplicitWebListenerConfig } from "./web-listener.js";
 
 const Settings = z.strictObject({
@@ -97,7 +98,9 @@ export class PublicHostConfigService {
   private readonly rootBinding: string;
   private requested: PublicHostConfig | null = null;
   private inactive: InactiveHost = { state: "stopped", reason: "not-configured" };
-  private binding: { listener: WebListener<ExplicitWebListenerConfig>; config: PublicHostConfig } | undefined;
+  private binding:
+    | { listener: WebListener<ExplicitWebListenerConfig>; config: PublicHostConfig; assets: RendererManifest }
+    | undefined;
   private pending: Promise<unknown> = Promise.resolve();
   private closing: Promise<PublicHostStatus> | undefined;
 
@@ -107,6 +110,10 @@ export class PublicHostConfigService {
   ) {
     this.vaultId = vault.id;
     this.rootBinding = endpointRootBinding(vault.root);
+  }
+
+  rendererManifest(): RendererManifest | undefined {
+    return this.binding?.assets;
   }
 
   status(): PublicHostStatus {
@@ -230,11 +237,17 @@ export class PublicHostConfigService {
       await this.transition(hostError("settings-unavailable"));
       return;
     }
-    if (!webEntryAssetsAvailable(this.options.assetRoot)) {
+    const assets = loadWebEntryManifest(this.options.assetRoot);
+    if (!assets) {
       await this.transition(hostError("assets-unavailable"));
       return;
     }
-    if (this.binding && sameConfig(this.binding.config, config)) return;
+    if (
+      this.binding &&
+      sameConfig(this.binding.config, config) &&
+      JSON.stringify(this.binding.assets) === JSON.stringify(assets)
+    )
+      return;
 
     await this.transition({ state: "starting" });
     if (this.inactive.state === "error") return;
@@ -246,7 +259,7 @@ export class PublicHostConfigService {
       onBound && ((server, generation) => onBound(server, generation, { ...config })),
     );
     const state = await listener.start({ mode: "explicit", bind: config.bind, port: config.port });
-    if (state.state === "running") this.binding = { listener, config };
+    if (state.state === "running") this.binding = { listener, config, assets };
     else this.inactive = hostError(state.state === "error" ? state.reason : "bind-failed");
   }
 

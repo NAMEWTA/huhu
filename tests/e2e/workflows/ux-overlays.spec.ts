@@ -125,6 +125,8 @@ test("UX03 公开 Web H5 抽屉拖动取消和左缘返回", async () => {
         await row.click();
         const pane = page.getByTestId("task-pane");
         const detail = pane.locator(".hu-master-detail-detail");
+        await expect(pane).toHaveCSS("display", "flex");
+        await expect(detail).toHaveCSS("position", "absolute");
         await expect(pane).toHaveAttribute("data-layout", "stack");
         await expect(pane).toHaveAttribute("data-detail", "open");
         await expect.poll(async () => (await detail.boundingBox())?.x ?? -1).toBeCloseTo(0, 0);

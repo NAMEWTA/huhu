@@ -1,18 +1,21 @@
 import {
+  ActionMenuButton,
+  type ActionMenuEntry,
   useRetainedValue,
   DialogPresence,
   type DialogPresentation,
   Select,
-  SwipeActionRow,
   Button,
   ChoiceSwitch,
   Dialog,
   EmptyState,
   Field,
 } from "@huhu/ui";
+import { SwipeActionRow } from "@huhu/ui/swipe-row";
 import { Plus } from "lucide-react";
-import { useCapability, useEngine, useEngineEvents } from "@huhu/workbench";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { FORWARD_RULES, FORWARD_RUNS, useForwardingTraffic, useTrafficVisible } from "./use-forwarding-traffic.js";
+import { useCapability, useEngine } from "@huhu/workbench";
+import { useId, useRef, useState, type FormEvent } from "react";
 import {
   FORWARD_BIND,
   ForwardMode,
@@ -22,13 +25,11 @@ import {
   type ForwardRun,
 } from "../shared/forwarding.js";
 import type { HostKeyPrompt } from "../shared/trust.js";
-import { FloatingMenu, type MenuEntry } from "./FloatingMenu.js";
 import { HostKeyDialog, hostEndpoint } from "./HostKeyDialog.js";
 import type { Host } from "./host-record.js";
 import { useRemovedRows } from "./useRemovedRows.js";
+import { formatSshBytes } from "./transfer-bytes.js";
 
-const RULES = "ssh.forwarding.rules.list";
-const RUNS = "ssh.forwarding.runs.list";
 const phases: Record<ForwardRun["state"], string> = {
   starting: "正在启动",
   waiting: "等待核对主机指纹",
@@ -40,7 +41,28 @@ const phases: Record<ForwardRun["state"], string> = {
   stopped: "已停止",
 };
 
+const knownTrafficCount = (value: number) => Number.isSafeInteger(value) && value >= 0;
+const trafficCount = (value: number) => knownTrafficCount(value) ? value : "未知";
+
+/** A rounded display is never substituted for the exact engine counter. */
+function TrafficBytes({ value, direction }: { value: number; direction: "uploaded" | "downloaded" }) {
+  const known = knownTrafficCount(value);
+  const exact = known ? `${value} B` : "字节未知";
+  const summary = known ? formatSshBytes(value) : "—";
+  return (
+    <span data-testid={`ssh-forward-${direction}`} title={exact}>
+      {summary === exact ? summary : (
+        <>
+          <span aria-hidden="true">{summary}</span>
+          <span className="ssh-visually-hidden">{exact}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 function RunningState({ run }: { run?: ForwardRun | undefined }) {
+  const accepted = run && knownTrafficCount(run.accepted) ? run.accepted : undefined;
   return (
     <>
       <p role="status">
@@ -69,12 +91,13 @@ function RunningState({ run }: { run?: ForwardRun | undefined }) {
           {run.connection.kind === "borrowed" ? "借用会话连接" : "专用隧道连接"} · {run.connection.holders} 条规则持有
         </p>
       )}
-      {run && (run.listener || run.accepted > 0) && (
+      {run && (run.listener || (accepted !== undefined && accepted > 0)) && (
         <p>
-          活动 {run.active} · 累计 {run.accepted} · 上传 {run.uploaded} B · 下载 {run.downloaded} B
+          活动 {trafficCount(run.active)} · 累计 {trafficCount(run.accepted)} · 上传 <TrafficBytes value={run.uploaded} direction="uploaded" /> · 下载{" "}
+          <TrafficBytes value={run.downloaded} direction="downloaded" />
         </p>
       )}
-      {run?.state === "running" && <p>{run.accepted > 0 ? "已有连接到达目的地" : "监听已建立，尚未确认目的地可达"}</p>}
+      {run?.state === "running" && <p>{accepted === undefined ? "连接计数未知" : accepted > 0 ? "已有连接到达目的地" : "监听已建立，尚未确认目的地可达"}</p>}
       {run?.message && <p role="alert">{run.message}</p>}
       {run?.lastError && run.state === "running" && <p>{run.lastError}</p>}
     </>
@@ -306,17 +329,20 @@ function RuleEditor({
 export function ForwardingPanel({
   hosts,
   hostId,
+  shown = true,
   onReview,
   onPlan,
 }: {
   hosts: Host[];
   hostId?: string | undefined;
+  shown?: boolean;
   onReview(prompt: HostKeyPrompt): void;
   onPlan?: ((planId: string) => void) | undefined;
 }) {
   const engine = useEngine();
-  const rules = useCapability<ForwardRule[]>(RULES, {});
-  const runs = useCapability<ForwardRun[]>(RUNS, {});
+  const visible = useTrafficVisible(shown);
+  const rules = useCapability<ForwardRule[]>(FORWARD_RULES, {}, { enabled: visible });
+  const runs = useCapability<ForwardRun[]>(FORWARD_RUNS, {}, { enabled: visible });
   const [editor, setEditor] = useState<ForwardRule | "new">();
   const [draft, setDraft] = useState<ForwardDraft>();
   const cancelDelete = useRef<HTMLButtonElement>(null);
@@ -340,16 +366,7 @@ export function ForwardingPanel({
       (run) => run.ruleId === id && ["running", "starting", "waiting", "stopping", "stop-failed"].includes(run.state),
     ) ?? false;
 
-  useEngineEvents((event) => {
-    if (event.type !== "entity.changed" || !("kind" in event.payload)) return;
-    if (event.payload.kind === "ssh-forward") void rules.refetch();
-    if (event.payload.kind === "ssh-forward" || event.payload.kind === "ssh-forward-run") void refreshRuns();
-  });
-  useEffect(() => {
-    if (!watching) return;
-    const timer = setInterval(() => void refreshRuns(), 1000);
-    return () => clearInterval(timer);
-  }, [watching, refreshRuns]);
+  useForwardingTraffic(visible, Boolean(watching), refreshRuns);
   async function change(name: string, input: object) {
     if (busy) return;
     setBusy(true);
@@ -435,7 +452,7 @@ export function ForwardingPanel({
           const running = active(rule.id);
           const action = running ? "stop" : run?.state === "interrupted" ? "resume" : "start";
           const stopFailed = run?.state === "stop-failed";
-          const menu: MenuEntry[] = [
+          const menu: ActionMenuEntry[] = [
             ...(run?.prompt ? [{ label: "核对主机指纹…", run: () => setReviewId(run.id) }] : []),
             ...(!!rule.listenPort && run?.state === "failed" && /端口.*占用/.test(run.message ?? "")
               ? [{ label: "改用自动分配端口并启动", disabled: busy, run: () => void startWithAutomaticPort(rule) }]
@@ -500,7 +517,7 @@ export function ForwardingPanel({
                       void change(`ssh.forwarding.runs.${action}`, { id: rule.id, expectedRevision: rule.revision })
                     }
                   />
-                  <FloatingMenu label={`操作 ${rule.name}`} entries={menu} />
+                  <ActionMenuButton label={`操作 ${rule.name}`} entries={menu} />
                   {stopFailed && <span className="ssh-rule-note muted">尚未确认端口释放，再次切换会重查释放。</span>}
                 </div>
               </SwipeActionRow>

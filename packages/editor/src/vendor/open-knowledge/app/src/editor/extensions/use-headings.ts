@@ -1,6 +1,6 @@
 import type { HeadingEntry } from '@inkeep/open-knowledge-core/utils/slug';
 import { useEffect, useState } from 'react';
-import { fetchHeadings } from './wiki-link-suggestion';
+import { fetchHeadings } from './wiki-link-data';
 
 export function useHeadings(docName: string, enabled: boolean): HeadingEntry[] | null {
   const [headings, setHeadings] = useState<HeadingEntry[] | null>(null);

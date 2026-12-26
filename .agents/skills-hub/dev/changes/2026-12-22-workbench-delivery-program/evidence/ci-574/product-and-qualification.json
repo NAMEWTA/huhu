@@ -1,0 +1,109 @@
+{
+  "official": {
+    "number": 574,
+    "id": 51830364824,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51830364824",
+    "qa": "39a10279a26aa327c334619d03e0ab2d34fa6851",
+    "status": "failure",
+    "ordinaryMainCI": false
+  },
+  "artifact": {
+    "id": 17864754608,
+    "sha256": "e425634f407b6ce2fd03ac39e5598b6fe1fd6a09718300221e8e9828f1b4b589",
+    "bytes": 69583,
+    "crcEntries": 51
+  },
+  "source": "1e852c0bed4ca17084aa9764623c1ff4a3f9d8d0",
+  "sourceTree": "56513a9891ce3eb42b02a29870d36ed010acd456",
+  "oldDiagnosticOnly": "b4b17fc3aefd38c0da78f2d3d0b3eef88e6e8216",
+  "oldSingleSelection": {
+    "counts": {
+      "total": 84,
+      "passed": 0,
+      "failed": 1,
+      "unselected": 83
+    },
+    "sourceLine": 1571,
+    "allowlisted": {
+      "beforeSelection": {
+        "total": 1,
+        "byCapability": {
+          "homecli.runtime.prepare": 1
+        },
+        "other": 0
+      },
+      "afterSelection": {
+        "total": 0,
+        "byCapability": {},
+        "other": 0
+      }
+    },
+    "rawOmitted": true
+  },
+  "newOrdinary": {
+    "plugins/homecli/test/workbench-motion.test.tsx": {
+      "total": 84,
+      "passed": 83,
+      "failed": 1,
+      "skippedOrOther": 0
+    },
+    "packages/vault/test/watch-staged-creation.test.ts": {
+      "total": 6,
+      "passed": 6,
+      "failed": 0,
+      "skippedOrOther": 0
+    }
+  },
+  "onlyUnresolvedOriginal": [
+    {
+      "id": "3cbc9dbda22310d0b8f3072344891e90da0c54280dd3c1e41d2ef1d49e2a90c1",
+      "failure": {
+        "kind": "assertion",
+        "sourceLine": 1527,
+        "expectedAssertion": false
+      }
+    }
+  ],
+  "zeroUnhandled": true,
+  "quality": {
+    "vendor-types-diagnostics.json": {
+      "exitCode": 0,
+      "package": null,
+      "diagnostics": [],
+      "truncated": false
+    },
+    "type-owner-3-diagnostics.json": {
+      "exitCode": 0,
+      "package": "@huhu/workbench-app",
+      "diagnostics": [],
+      "truncated": false
+    },
+    "type-owner-4-diagnostics.json": {
+      "exitCode": 0,
+      "package": "@huhu/plugin-homecli",
+      "diagnostics": [],
+      "truncated": false
+    },
+    "format-diagnostics.json": {
+      "exitCode": 1,
+      "package": null,
+      "diagnostics": [],
+      "truncated": false
+    },
+    "lint-diagnostics.json": {
+      "exitCode": 0,
+      "package": null,
+      "diagnostics": [],
+      "truncated": false
+    }
+  },
+  "newFollowUp": {
+    "testsFirst": "f8cbfc862ae3999f73f6cdd56b447bd045bf3d71",
+    "source": "8db432f7b3b7ad7740e723d3d3814e6e2a7ae235",
+    "tree": "32753e9006931658d232ee50f32e973a241ef429",
+    "preservesOriginal84": true,
+    "adds": 3,
+    "unverifiedProductSource": true
+  },
+  "completeTicket": false
+}

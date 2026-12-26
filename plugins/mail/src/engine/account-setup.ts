@@ -10,7 +10,8 @@ import {
 } from "@huhu/kernel";
 import { z } from "zod";
 import type { MailWebPrincipalLookup } from "./web-attachments.js";
-import { accountSettingsSchema, mailFolderSchema } from "./account-definition.js";
+import { accountSettingsSchema } from "./account-definition.js";
+import { mailFolderSchema } from "../shared/mail-folder-visibility.js";
 import { accountVersion } from "./account-removals.js";
 import type { MailAccountDraft, openMailAccounts } from "./accounts.js";
 import { MailAccountError, type MailAccountErrorCode } from "./discovery.js";

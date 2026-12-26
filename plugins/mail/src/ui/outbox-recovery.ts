@@ -22,6 +22,14 @@ export function submissionPending(vaultId: string, draftId: string, revision: st
   }
 }
 
+export function submissionPersisted(vaultId: string, draftId: string, revision: string) {
+  try {
+    return localStorage.getItem(pendingKey(vaultId, draftId, revision)) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function markSubmission(vaultId: string, draftId: string, revision: string, pending: boolean) {
   const key = pendingKey(vaultId, draftId, revision);
   if (pending) memoryOnly.add(key);

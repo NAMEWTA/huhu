@@ -11,7 +11,9 @@ asarUnpack:
 files:
   - out/main/**
   - out/preload/**
-  - out/renderer/**
+  - from: dist/renderer
+    to: out/renderer
+    filter: ["**/*"]
   - out/build-info.json
   - package.json
   - "!**/*.{test,spec,test-helper,test-helpers}.*"

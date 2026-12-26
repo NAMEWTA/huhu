@@ -22,4 +22,4 @@
 
 拟新增单测，实施者逐个文件运行 `pnpm exec vitest run packages/workbench/test/storage-layout.test.tsx`。拟新增 spec，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/workflows/storage-layout.spec.ts -g '四个存储分区重排与回读'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/14-storage-layout.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[#487 固定回执](https://github.com/NAMEWTA/huhu/blob/6605bea89fe9cb8077099cb308ce518dfd486424/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-487/receipt.json)（5ebc8c5）实际 Linux 的四分区重排与回读原真实入口 1/1（过渡后包含块、宽窄卡片布局、焦点、索引区及原文件保持），不是业务全项。仍缺最终同 SHA 的四页完整切换、重建/取消/失败重试、导入拒同名、导出/提示开关重开与真实操作读回。 [本票证据](../evidences/14-storage-layout.md)由[计划](../plan.md)回查。

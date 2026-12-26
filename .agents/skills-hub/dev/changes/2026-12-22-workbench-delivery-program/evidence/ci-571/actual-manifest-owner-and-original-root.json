@@ -1,0 +1,314 @@
+{
+  "official": {
+    "run": 571,
+    "id": 51828941490,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51828941490",
+    "job": 160232997320,
+    "head": "2755c5d29abd194fb33c2386fd94f0222f8c1403",
+    "status": "failure",
+    "artifact": 17865615828,
+    "sha256": "e11939fb3a224646a3083c936585d8beb45457e3578027b021a6b1fa5ab787ad",
+    "size": 124541,
+    "crcEntries": 39
+  },
+  "source": "c47a2395dac7fa48b69b39bc21d426f1e4b1883e",
+  "sourceTree": "8f47bda75f3f9db2a2f834d47ae7ec81b9f8015a",
+  "control": "1d347620fffe153ae543377d045d2be1406863ef",
+  "controlTree": "e2f7d075814483ac3fc7eaf73001ad11e928d940",
+  "bothSourceParents": {
+    "c47a2395dac7fa48b69b39bc21d426f1e4b1883e": [
+      "8a29997febb89b1a2110ac06d751a32114c7447d",
+      "1d347620fffe153ae543377d045d2be1406863ef"
+    ],
+    "1d347620fffe153ae543377d045d2be1406863ef": [
+      "9472b7097289e743b13ff7bfddd6b13b9da0c562",
+      "f6327370958d909ca433df94284395a29d1916ea"
+    ]
+  },
+  "newRoot": {
+    "mode": "plain",
+    "node": "24.24.0",
+    "compiler": "5.9.3",
+    "nodeOptions": "--max-old-space-size=4096",
+    "project": "tsconfig.json",
+    "exactOriginalFlags": true,
+    "additionalFlags": [],
+    "elapsedMs": 32227.845707,
+    "exit": {
+      "code": 2,
+      "signal": null
+    },
+    "cause": "nonzero-with-compiler-diagnostics",
+    "diagnosticsByCode": {
+      "TS18048": 2,
+      "TS2322": 1,
+      "TS2345": 4
+    },
+    "diagnosticRows": [
+      {
+        "file": "apps/desktop/test/fixtures/editor-lint-consumer.mjs",
+        "line": 123,
+        "column": 58,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "apps/desktop/test/fixtures/editor-lint-consumer.mjs",
+        "line": 130,
+        "column": 52,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "apps/desktop/test/fixtures/notice-presentation-owners.mjs",
+        "line": 110,
+        "column": 22,
+        "code": "TS18048",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "packages/editor/test/fixtures/source-view-ownership.mjs",
+        "line": 85,
+        "column": 24,
+        "code": "TS18048",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/test/fixtures/codex-receipts-provider.cjs",
+        "line": 28,
+        "column": 28,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "plugins/homecli/test/fixtures/codex-receipts-provider.cjs",
+        "line": 47,
+        "column": 31,
+        "code": "TS2345",
+        "registryMention": false,
+        "contractRegistryMention": false
+      },
+      {
+        "file": "tests/perf/scale-baseline-run.mjs",
+        "line": 51,
+        "column": 3,
+        "code": "TS2322",
+        "registryMention": false,
+        "contractRegistryMention": false
+      }
+    ],
+    "markers": {
+      "heapFatal": 0,
+      "workerOutOfMemory": 0,
+      "signalTextAbort": 0,
+      "signalTextKill": 0,
+      "killedText": 0,
+      "externalGraphFiles": 0,
+      "graphGeneratedOrDependencyFiles": 0,
+      "graphUnexpectedLines": 0,
+      "cappedLineCount": 0
+    }
+  },
+  "oldOwner": {
+    "project": "packages/workbench-app/tsconfig.json",
+    "elapsedMs": 24341.585249,
+    "exit": {
+      "code": 2,
+      "signal": null
+    },
+    "cause": "nonzero-with-compiler-diagnostics",
+    "diagnosticRows": [
+      {
+        "file": "packages/workbench-app/test/builtin-ui-manifest-contract.test.ts",
+        "line": 11,
+        "column": 41,
+        "code": "TS2322",
+        "registryMention": true,
+        "contractRegistryMention": true
+      }
+    ]
+  },
+  "newOwner": {
+    "project": "packages/workbench-app/tsconfig.json",
+    "elapsedMs": 24346.457843,
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "cause": "completed-exit-zero",
+    "diagnosticRows": []
+  },
+  "rootAndOwnerGraphs": {
+    "root": 1307,
+    "owner": 1175,
+    "accountingOfHistorical1786": {
+      "stillAtRoot": 1301,
+      "onlyObservedInOwner": 485,
+      "neitherObserved": 0,
+      "noLongerTracked": 0
+    },
+    "newlyObservedAtRoot": [
+      "packages/vault/src/index/index-file-source.ts",
+      "packages/vault/src/index/index-projection.ts",
+      "packages/vault/src/index/index-publication.ts",
+      "packages/vault/src/index/index-read-recovery.ts",
+      "packages/vault/src/index/index-watch-preparation.ts",
+      "packages/workbench-app/src/builtin-ui-manifest-contract.ts"
+    ],
+    "typedDirectCoverageNotCertified": true
+  },
+  "sourceManifestCases": [
+    {
+      "file": "apps/engine/test/plugin-manifests.test.mjs",
+      "counts": {
+        "passed": 75,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 75
+      },
+      "exactFiles": true,
+      "exactTitles": true,
+      "unhandled": false,
+      "verdict": "passed"
+    },
+    {
+      "file": "packages/workbench-app/test/builtin-ui-manifest-contract.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "exactFiles": true,
+      "exactTitles": true,
+      "unhandled": false,
+      "verdict": "passed"
+    }
+  ],
+  "stages": [
+    {
+      "name": "create-product",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-version",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "pnpm-store",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "frozen-install",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "vendor-types",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-root",
+      "status": "failed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-root-graph",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-owner-graph",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "switch-old",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "old-owner",
+      "status": "passed",
+      "exit": {
+        "code": 1,
+        "signal": null
+      }
+    },
+    {
+      "name": "switch-new",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "new-owner",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "manifest-original",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "owner-contract",
+      "status": "passed",
+      "exit": {
+        "code": 0,
+        "signal": null
+      }
+    },
+    {
+      "name": "aggregate",
+      "status": "not run"
+    }
+  ],
+  "qualification": "Full pnpm typecheck intentionally not run because the real original root was still red. Earlier #565 heap failure on c334 is historical, not same-revision A/B; these timings do not prove a sole cause. No A23/A24/publication."
+}

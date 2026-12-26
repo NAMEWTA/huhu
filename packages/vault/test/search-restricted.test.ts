@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test, vi } from "vitest";
 import { SearchIndex, type SearchDoc, type SearchHit } from "../src/index.js";
 
 // 固定等长文档，插入次序与路径排序不同。每个查询词在正文恰好出现一次，
@@ -104,6 +105,206 @@ test("全库前五均隐藏，更新隐藏词频不改可见分数，改名、�
     allowed.delete(docs[1]!.path);
     compare();
     expect(search()[0]!.path).toBe(docs[2]!.path);
+  } finally {
+    index.close();
+  }
+});
+
+test.each([0, 1, 10, 50, 100])("异长文档可见 %i%% 与纯净 FTS5 逐项相等，缩权后旧分区清空", (percent) => {
+  const index = new SearchIndex();
+  const visible = new SearchIndex();
+  const paths = new Set<string>();
+  const allow = (path: string) => paths.has(path);
+  try {
+    for (const [i, row] of docs.entries()) {
+      const item = {
+        ...row,
+        body: row.body + " " + Array.from({ length: i % 7 }, (_, j) => "term" + j).join(" "),
+        title: i % 5 === 0 ? "common project" : row.title,
+        tags: i % 4 === 0 ? "common" : row.tags,
+      };
+      index.upsert(item);
+      if ((i * 37) % 100 < percent) {
+        paths.add(item.path);
+        visible.upsert(item);
+      }
+    }
+    const context = { allow, scopeKey: "reader", policyStamp: "p1" };
+    for (const term of ["common", "term3", "知识 proj", "marker00", "project common"]) {
+      for (const limit of [1, 8, 101]) {
+        for (const options of [{ limit }, { limit, kind: "task" }]) {
+          const expected = visible.query(term, options);
+          expect(index.query(term, { ...options, ...context })).toStrictEqual(expected);
+          expect(index.query(term, { ...options, allow })).toStrictEqual(expected);
+          expect(index.query(term, { ...options, allow })).toStrictEqual(expected);
+        }
+      }
+    }
+    index.query("common", context);
+    paths.clear();
+    expect(index.query("common", context)).toEqual([]);
+    expect(index.query("common", { ...context, allow: (p) => p === docs[42]!.path })).toMatchObject([
+      { path: docs[42]!.path },
+    ]);
+    index.invalidateVisibility();
+    expect(index.query("common", { ...context, policyStamp: "p2" })).toEqual([]);
+    index.clear();
+    expect(index.query("common", { allow: () => true })).toEqual([]);
+  } finally {
+    index.close();
+    visible.close();
+  }
+});
+
+test("只复用实际FTS连接的两种排序语句，所有查询重新检查整个集合且缩权重建语句", () => {
+  const index = new SearchIndex();
+  const partial = docs.slice(0, 10);
+  const reduced = partial.slice(1);
+  const pure = (items: SearchDoc[]) => {
+    const reference = new SearchIndex();
+    try {
+      for (const item of items) reference.upsert(item);
+      return {
+        all: reference.query("common", { limit: 5 }),
+        notes: reference.query("project", { kind: "note", limit: 3 }),
+        tasks: reference.query("知识库", { kind: "task", limit: 2 }),
+        missing: reference.query("absent"),
+      };
+    } finally {
+      reference.close();
+    }
+  };
+  const fullExpected = pure(docs);
+  const partialExpected = pure(partial);
+  const reducedExpected = pure(reduced);
+  const changed = { ...reduced[0]!, title: "新的标题", body: "changed 唯一新内容" };
+  const changedExpected = pure([changed, ...reduced.slice(1)]);
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  const rankingCount = () => prepare.mock.calls.filter(([sql]) => sql.includes("bm25(docs")).length;
+  const allPaths = docs.map(({ path }) => path);
+  let allowed = new Set(partial.map(({ path }) => path));
+  const visits: string[] = [];
+  const allow = (path: string) => {
+    visits.push(path);
+    return allowed.has(path);
+  };
+  const run = (term: string, expected: SearchHit[], options = {}, restricted = true) => {
+    visits.length = 0;
+    expect(
+      index.query(term, { ...(restricted && { allow, scopeKey: "reader", policyStamp: "one" }), ...options }),
+    ).toStrictEqual(expected);
+    expect(visits).toStrictEqual(restricted ? allPaths : []);
+  };
+  try {
+    for (const doc of docs) index.upsert(doc);
+    for (let i = 0; i < 2; i++) {
+      run("common", fullExpected.all, { limit: 5 }, false);
+      run("project", fullExpected.notes, { kind: "note", limit: 3 }, false);
+      run("知识库", fullExpected.tasks, { kind: "task", limit: 2 }, false);
+      run("absent", fullExpected.missing, {}, false);
+    }
+    expect(rankingCount()).toBe(2);
+    for (let i = 0; i < 2; i++) {
+      run("common", partialExpected.all, { limit: 5 });
+      run("project", partialExpected.notes, { kind: "note", limit: 3 });
+      run("知识库", partialExpected.tasks, { kind: "task", limit: 2 });
+      run("absent", partialExpected.missing);
+    }
+    expect(rankingCount()).toBe(4);
+
+    // The current visible set changes while the context and query remain the same.
+    allowed = new Set(reduced.map(({ path }) => path));
+    run("common", reducedExpected.all, { limit: 5 });
+    run("project", reducedExpected.notes, { kind: "note", limit: 3 });
+    expect(rankingCount()).toBe(6);
+
+    // A real write invalidates the previous partition. The main connection's
+    // statements still execute against its current table; the new partition
+    // compiles only its own statement shapes.
+    index.upsert(changed);
+    // Re-insertion retains rowid for same-score order, but Map iteration moves
+    // the changed path to the end. Every current row must still be checked.
+    const position = allPaths.indexOf(changed.path);
+    allPaths.splice(position, 1);
+    allPaths.push(changed.path);
+    run("common", changedExpected.all, { limit: 5 });
+    run("project", changedExpected.notes, { kind: "note", limit: 3 });
+    expect(rankingCount()).toBe(8);
+
+    allowed.clear();
+    run("common", []);
+    expect(rankingCount()).toBe(8);
+    allowed = new Set(allPaths);
+    run("absent", []);
+    expect(rankingCount()).toBe(8);
+  } finally {
+    index.close();
+    prepare.mockRestore();
+  }
+});
+
+test("只裁剪明确拒绝的规范父组，维护插入删除恢复及原全局行顺序，其余路径仍逐项检查", () => {
+  const index = new SearchIndex();
+  const sample = [
+    { ...docs[0]!, path: "A/one.md" },
+    { ...docs[1]!, path: "B/two.md" },
+    { ...docs[2]!, path: "A/three.md" },
+    { ...docs[3]!, path: "B/four.md" },
+    { ...docs[4]!, path: "根/文件.md" },
+    // The original generic SearchIndex accepts this input. It is deliberately
+    // not a canonical Vault path, so it must not enter any shortcut group.
+    { ...docs[5]!, path: "B/./other.md" },
+  ];
+  const observed: string[] = [];
+  const groups: string[] = [];
+  const denied = new Set(["B"]);
+  const options = {
+    allow: (relative: string) => {
+      observed.push(relative);
+      return !relative.startsWith("B/");
+    },
+    denyParent: (parent: string) => {
+      groups.push(parent);
+      return denied.has(parent);
+    },
+  };
+  const verify = (live: SearchDoc[], expectedVisits: string[]) => {
+    groups.length = 0;
+    observed.length = 0;
+    const actual = index.query("common", options);
+    expect(observed).toEqual(expectedVisits);
+    const reference = new SearchIndex();
+    try {
+      for (const doc of live.filter(({ path }) => !path.startsWith("B/"))) reference.upsert(doc);
+      expect(actual).toStrictEqual(reference.query("common"));
+    } finally {
+      reference.close();
+    }
+  };
+  try {
+    for (const doc of sample) index.upsert(doc);
+    verify(sample, [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path]);
+    expect(groups).toEqual(["A", "B", "根"]);
+    // Repeated normal replacement retains the same rowid and group membership.
+    // A duplicate count could incorrectly classify the whole corpus as denied.
+    for (let i = 0; i < 4; i++) index.upsert(sample[1]!);
+    verify(sample, [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path]);
+    expect(groups).toEqual(["A", "B", "根"]);
+    index.removePath(sample[1]!.path);
+    index.withdraw(sample[3]!.path);
+    verify(
+      sample.filter((_, i) => i !== 1 && i !== 3),
+      [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path],
+    );
+    expect(groups).toEqual(["A", "根"]);
+    expect(index.restoreMissing(sample[3]!, { kind: "path", fileKey: "ordinary-fixture" }, () => true)).toBe(true);
+    verify(
+      sample.filter((_, i) => i !== 1),
+      [sample[0]!.path, sample[2]!.path, sample[4]!.path, sample[5]!.path],
+    );
+    expect(groups).toEqual(["A", "根", "B"]);
+    index.clear();
+    expect(index.query("common", options)).toEqual([]);
   } finally {
     index.close();
   }

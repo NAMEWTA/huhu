@@ -1,3 +1,4 @@
+import "./vault-summary.css";
 import { SettingsGroup, SettingsRow, Button, CopyFeedbackButton, Field } from "@huhu/ui";
 import { Folder, FolderOpen } from "lucide-react";
 import { useContext, useRef, useState } from "react";
@@ -31,7 +32,7 @@ export function VaultPage() {
   const saveInFlight = useRef(false);
   if (info.isError)
     return (
-      <div role="alert" className="hu-overdue">
+      <div role="alert" className="shell-vault-status-danger">
         {info.error instanceof Error ? info.error.message : String(info.error)}
       </div>
     );

@@ -12,7 +12,8 @@ import {
   type DateRange,
 } from "../src/components/DateFields.js";
 import { Dialog } from "../src/components/Dialog.js";
-import { MonthCalendar } from "../src/components/MonthCalendar.js";
+import { MonthCalendar } from "../src/month-calendar.js";
+import { deferredUi } from "../src/components/deferred-ui.js";
 import { ScheduledInstantField } from "../src/components/ScheduleSummary.js";
 import {
   readHostDate,
@@ -574,6 +575,23 @@ test.each(["date", "instant"] as const)("%s 日历从属性按钮打开并在 Es
   expect(document.activeElement).toBe(internal);
 });
 
+test("B2 实时时刻的空闲大读数保留两位小时，但仍使用原可编辑的无障碍段", async () => {
+  const changed = vi.fn();
+  await act(() => root.render(<ClockField label="执行时间" value="07:15" onChange={changed} />));
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择执行时间"]')!;
+  await act(() => trigger.click());
+  const readout = document.querySelector<HTMLElement>(".hu-arc-readout")!;
+  const hour = readout.querySelector<HTMLElement>('[data-segment="hour"]')!;
+  const minute = readout.querySelector<HTMLElement>('[data-segment="minute"]')!;
+  expect(hour.textContent).toBe("07");
+  expect(minute.textContent).toBe("15");
+  expect(hour.getAttribute("aria-valuenow")).toBe("7");
+  await act(() => hour.focus());
+  expect(document.activeElement).toBe(hour);
+  await press(hour, "ArrowUp");
+  expect(changed).toHaveBeenLastCalledWith("08:15");
+});
+
 test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后焦点返回", async () => {
   function Clock() {
     const [value, setValue] = useState<string | null>("07:15");
@@ -583,7 +601,7 @@ test("时刻滑尺支持吸附、逐分钟编辑和整天的边界，关闭后�
   const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择执行时间"]')!;
   await act(() => trigger.click());
   const range = document.querySelector<HTMLInputElement>('input[type="range"]')!;
-  expect([range.min, range.max]).toEqual(["300", "540"]);
+  expect([range.min, range.max]).toEqual(["0", "1439"]);
   const slide = (minute: number) =>
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(range, String(minute));
@@ -667,10 +685,65 @@ test("重复时刻在弹层选择较早或较晚，写回消歧选项且不暴�
   expect(popup.textContent).toContain("较早（第一次）");
   expect(popup.textContent).toContain("较晚（第二次）");
   expect(container.textContent).not.toMatch(/UTC|GMT|America/);
-  await act(() => options[1]!.click());
+  const laterLabel = options[1]!.closest("label")!;
+  expect(laterLabel).not.toBeNull();
+  expect(laterLabel.querySelector('input[type="radio"]')).toBe(options[1]);
+  expect(laterLabel.textContent).toContain("较晚（第二次）");
+  expect(options[1]!.checked).toBe(false);
+  await act(() => laterLabel.click());
+  expect(options[1]!.checked).toBe(true);
   expect(changed).toHaveBeenLastCalledWith({
     kind: "local-date-time",
     zone: newYork,
     value: { local: "2026-11-01T01:30:00", disambiguation: "later" },
   });
+});
+
+test("日历合成加载失败后程序重试保留属性，随后可正常键盘选日和切换中英文按钮", async () => {
+  let rejectLoad!: (error: Error) => void;
+  const load = vi
+    .fn<() => Promise<typeof MonthCalendar>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectLoad = reject;
+        }),
+    )
+    .mockResolvedValueOnce(MonthCalendar);
+  const { component: DailyCalendar } = deferredUi("日记日历", load);
+  const change = vi.fn();
+  const props = {
+    value: "2026-08-30",
+    today: "2026-08-31",
+    availableDates: new Set(["2026-08-30"]),
+    onChange: change,
+  };
+  expect(load).not.toHaveBeenCalled();
+  await act(() => root.render(<DailyCalendar language="zh-CN" {...props} />));
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("正在加载日记日历…");
+  expect(container.querySelector(".hu-month-calendar")).toBeNull();
+  await act(() => rejectLoad(new Error("synthetic lazy-load failure")));
+  expect(container.textContent).toContain("日记日历加载失败");
+  expect(container.textContent).not.toContain("synthetic lazy-load failure");
+  const retry = [...container.querySelectorAll("button")].find((button) => button.textContent === "重试")!;
+  await act(() => retry.click());
+  expect(load).toHaveBeenCalledTimes(2);
+  const grid = container.querySelector<HTMLElement>('.hu-calendar-scroll > [role="grid"]')!;
+  const active = () => grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')!;
+  expect(active().dataset.date).toBe(props.value);
+  expect(active().dataset.hasNote).toBe("true");
+  expect(container.querySelector('button[aria-label="上个月"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="下个月"]')).not.toBeNull();
+  await act(() => active().focus());
+  await press(active(), "ArrowRight");
+  expect(active().dataset.date).toBe(props.today);
+  expect(document.activeElement).toBe(active());
+  await act(() => root.render(<DailyCalendar language="en-US" {...props} />));
+  expect(container.querySelector('button[aria-label="Previous month"]')).not.toBeNull();
+  expect(container.querySelector('button[aria-label="Next month"]')).not.toBeNull();
+  expect(active().dataset.date).toBe(props.today);
+  expect(document.activeElement).toBe(active());
+  expect(change).not.toHaveBeenCalled();
+  await act(() => active().click());
+  expect(change).toHaveBeenLastCalledWith(props.today);
 });

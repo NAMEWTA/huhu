@@ -14,8 +14,8 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(element: Element): { render(node: ReactNode): void; unmount(): void };
 };
 
-vi.mock("@huhu/ui", async (original) => ({
-  ...(await original<typeof import("@huhu/ui")>()),
+vi.mock("@huhu/ui/terminal", async (original) => ({
+  ...(await original<typeof import("@huhu/ui/terminal")>()),
   TerminalView: ({ ariaLabel, visible, paused }: { ariaLabel: string; visible: boolean; paused?: boolean }) => (
     <textarea
       className="xterm-helper-textarea"

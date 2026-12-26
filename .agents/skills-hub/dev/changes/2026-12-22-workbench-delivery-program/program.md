@@ -1,6 +1,39 @@
 # 双 Change 实施编排
 
+Windows #456 和 Linux #463–465 的[正式原件与范围](evidence/windows-456-linux-463-465/README.md)：Windows 五套定向全过；A05 旧首败行未证；A15 禁用色即时恢复；A22 首次包装测试未开始。这些不是主线或发行验收。
+
 ## 当前接续点
+
+[Linux #480–482 原件](evidence/linux-480-482/README.md)：B13 已出2/6张图，原默认2k监听最大超额172.094ms且无丢失，另一物理探针在产生任何样本前停止。不是最终验收。
+
+
+[Linux #478–479：真实入口预算与历史仪器](evidence/linux-478-479/README.md)。四种入口均实测而 CSS 未达标；两种200笔记仪器真实保存，但都无合格基线。另有两组 Mac Node 24 局部证据，非同 SHA 最终验收。
+
+
+[Linux #476–477、原件和三十九票审计快照](evidence/linux-476-477/README.md)：10k A/B 五档均未达标；整合候选已有 6/7 个普通旅程通过，仍保留逐名缺口和一项真实图谱失败。没有最终 A24、主线或发行签收。
+
+
+新收据 [Linux #471、472、473、475](evidence/linux-471-475/README.md)：A15 旧版 0/24 实际目标字形，新版 24/24；B13 晨间 07:15 已更正但 1/6 图且两项真实旅程仍失败；#472 未起任何 job。分开看每个产品 SHA，不能替代 A24。
+
+
+先读 [#467–470 正式证据、失败与未测范围](evidence/linux-467-470/README.md)。这些均不是统一提交 A24 或正式发行。
+
+最新 Linux 证据先读 [#455–462 精确原件](evidence/linux-455-462/README.md)。以下各历史开发基线不作为完成门槛；三端 CSS、完整平台及 39 票仍需最终实证。
+
+当前 Mac 分支和逐提交在[交接首表](handoff.md)。A14 原 d788 的 Linux 真实三投影已绿但 CSS 仍超额，见[精确产物回执](evidence/linux-renderer-448/README.md)；A04/A13 的新原生候选及 A12 真实比较三提交分别登记，尚不能签整批。
+
+**2026-12-25 09:40 UTC+8 · 已在用户指定 Mac 恢复开发。** 原产品、Windows [#447](https://github.com/NAMEWTA/huhu/actions/runs/51702913488) 三条原用例 0/3 通过，首次定位实际断言 Mail 1867、session 237/322；[正式报告和两份原生回执](evidence/windows-native-original-447/README.md)。先独立修复并在新 SHA 完整复验，不以诊断代替同 SHA 全量。主线暂不合入，先保全未验叶；A12/A14、A01 基线、其余39票以及A24仍待验证。
+
+2026-12-25 09:18 UTC+8 跨电脑接续：从[最新 handoff](handoff.md)及[恢复包说明](reproduction/cross-computer-2026-12-25/README.md)开始。原A14叶 d7889f244 已正常推送对应真实ref并回读SHA/tree（未验收）；29/29个原分支的原SHA/有序父/13个真实远端ref见[branch-map](reproduction/cross-computer-2026-12-25/branch-map.tsv)，原A14增量bundle独立真恢复通过，100份待验候选原字节保全。最新#446两原见证2/2、完整Mail Vitest24文件181/181，完整native Mail23/24、session-flush33/35，三原case实际失败见handoff与[官方脱敏验收原件](reproduction/cross-computer-2026-12-25/windows-native-v2-51570193849-artifact17762591325.zip)。先复现并修这三条，且A12性能、A14完整构建、39票及同源A24三安装器/Linux server仍未完成。本次交接分支不合main。保留原双main推送、反馈/复盘/清理门槛；不发行、升版、标签、部署、归档或提前删 reproduction。
+
+
+**2026-12-24 16:39 · A12 实际 E2、真实三平台资源资格及 A14 双宿主投影。** 见 [最新交接首节](handoff.md)。A12 尚有 M2 检索/外改性能红线，A14 仅宿主构建子片实际通过，10 插件/系统页懒分包、A15–A24/B 及全部跨 Change 门禁仍待验证。两次 admission-only QA 远端资格均失败，未运行产品 CI；用户许可隔离 Mac 原685编译已通过，真桌面受目录及资源边界阻止。不以局部构建代替 A24。正式 main 两次推送和收尾均未开始。
+
+**2026-12-24 15:43 · 实际同机试合并进展与性能首败。** [最新 handoff](handoff.md)记录 QA `ffaf7c751` 五双亲试合并、全原始lint/format/knip/typecheck/vendor/build实证及154组合回归；E2新侧数字、两早期探针口径首败与真实M2性能未达标均保留。A14、A15、A16独立可做子切片未签整票；目标宿主/权限恢复条件仍开，正式两次main推送均未发生。
+
+**2026-12-24 15:16 · 真实本机红绿、构建、性能旧侧推进。** 以[最新 handoff 首节](handoff.md)的逐分支真实状态为准。A12/A13本地相应定向门禁已广泛复验，原 native/IPv6/浏览器平台缺口仍须实证；A01旧端基线与普通构建已真实取证；A15独立主题部分未合入。任何早期“已完成”不得代表整批通过。
+
+**2026-12-24 14:39 · Dot 云端重新接续。** 最新实际状态、唯一临时资源预算、首败与复验见 [云端交接首节](handoff.md#2026-12-24-1439-utc8--dot-云端继续用户授权本批临时资源预算)。A12/S6/S7 和 S5 已实际红绿，S1 仍超时；A12 原分支不合入直到余项验证；W1、A01、A13及后续仍开。首败修正已双亲合回本地整合线（非 main）；两次主线推送均未开始。旧暂停记录只供历史追溯。
 
 **最新交付范围**。开发成果合回 `main` 并推送后，继续复盘、提升长期知识并清理临时交接材料。收尾改动再次提交并推送 `main`，回读核验后保留三份 Change 待用户审核。旧记录中的发布及归档安排已取消。
 
@@ -68,6 +101,16 @@
 | `feat/a11-builtin-registry-and-boot-split` | `feat/workbench-delivery-integration` | `8087068201d5e5eab9fe4d6e467f7732ccc20293` | `temp/skills-hub/worktree/wt-slot-1`（已复用） | 已合入整合线 · 终提交 `064676183e4079acd23d28c24144c683cad50163` · 合并 `48f5a830c75279547f6d5261c0cb5d25e14bb65d` |
 | `feat/a12-restricted-search-and-read-models` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-1` | 暂停 `7004475a1321d7a0e2d7995918c49f365c9dc916`，删除恢复等问题待修，未合入 |
 | `feat/a13-ws-subscribe-first-and-keepalive` | `feat/workbench-delivery-integration` | `a4a190e3ea43e696263e3464df6e663187f1db19` | `temp/skills-hub/worktree/wt-slot-2` | 暂停 `c698df8ca646542d6def1300505802f6c1b8316b`，组合复验失败，试合并已撤回 |
+
+
+| `qa/workbench-delivery-w12` | `feat/workbench-delivery-integration`（组合取证，不推进正式父线） | `7eb0d39973a33c21c51992a94bc55fb08242ca95` | Dot 单槽共享检出，顺序切换 | 最新叶双亲 `1fe4e9612fc877a682a97d0c2cc29681260f1a21`；未合正式父线/主线 |
+| `fix/a13-navigation-settlement-exception` | `qa/workbench-delivery-w12` | `7eb0d39973a33c21c51992a94bc55fb08242ca95` | 同单槽顺序使用，交回时干净 | 终提交 `d5a482744eba9a9b4831c9d4a56fd7a1d309bbff`，双亲合并 `1fe4e9612fc877a682a97d0c2cc29681260f1a21`，66/66 定向通过 |
+| `fix/a04-mail-lifecycle-guards` | `qa/workbench-delivery-w12` | 原 QA `b15b52830`（后吸收 7eb0d3997） | 同单槽顺序使用 | 当前 `29c9892498176474e1a00fffa1cb0e8c003a437c`；8 新例待真实 fixture 复现及 V4，未合 |
+
+
+| `fix/a04-global-exit-current` | `fix/a04-mail-lifecycle-guards` | `775f1f0bf9b5cc8754b9483ebe514ba39bcfac9e` | 单槽开发，独立积分树收回 | 叶终 `b86983cd3a4995afb356e19c84ccde1690c8c8b9`（双亲吸收 d51487d6+d6b8142e），直接父双亲 `684dd41d947ceefb0c5e5488801960f2898c2878`，A04远端保全 `c5a28890949248b1041a5c0bfd44ad3568b2f12f` |
+| `fix/a12-rank-statement-reuse` | `feat/a12-restricted-search-and-read-models` | `a7d226c35068e6f9f65b9b18ac5ce2432f98cd53` | 单槽顺序切换 | 叶终 `bb2b6f0864135a52aea1b7f03c184283ace0787c`，双亲 `7e0c74259ab947be26c8f9ec0767d68527358727`，原远端 `c9ffe5f1b356aa12f2217faf3f8af6a9d6026e96`（E2未过） |
+| `qa/workbench-delivery-w12` 当前产品 | `feat/workbench-delivery-integration`（组合取证） | 旧 QA `d6b8142e0d0f8b7f9609aa29f25235ac99886705` | `temp/skills-hub/worktree/a04-final-integration` 独立实际组合 | 双亲 `523fa320b963da51cc24b3e5ce7dcf6f1d7fea2c`=d6b8142e+c5a28890；同树237/237+build/strict/quality，native待验，未合正式父/main |
 
 | 成员 | 权威记录 | 进入实施前的核对 |
 | --- | --- | --- |
@@ -157,10 +200,24 @@ A23、A24 的产品、文档及随包技能整合后，保留当前版本，用 
 git ls-tree -r --name-only origin/main -- .agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/reproduction/
 ```
 
-报告产品与收尾两次推送的提交、CI、长期知识路径、清理结果及三份 Change 的审核入口。到此停止，全程不升版、不打标签、不触发发行工作流、不创建或公开 Release、不部署。A、B 和总编排均留在 `dev/changes/` 原位置，不执行归档。
+记录产品与收尾两次主线推送的提交、普通 CI、长期知识路径、清理结果及三份 Change 的审核入口。直到两次 CI 真实结束、A24 全部通过且清理验证成立前，不升版、不打标签、不触发发行工作流。
+
+### 7. 仅在上述验收完结后：主线 patch 正式发行与分支回收
+
+自 2026-12-25 09:56 UTC+8 起，本批在两次主线推送之后**不停止**。核对当时最新公开稳定 Release、标签实际指向与 main 版本，再按仓库正式[发行技能](../../../../skills/ops-deploy/SKILL.md)提升一个 patch，不能硬编码降版。以 2026-12-25 的远端快照 v0.0.23 为例，若发行时基线仍相同，下一版是 v0.0.24。提交版本变化到 main、推送回读，确保版本同步、普通 CI 和最终版本化提交的构建/必要复验通过，然后从该提交走正式发行流程；不移动已有标签。记录签出提交、实际 tag 解引用、workflow URL/终态、Release ID/链接以及公开、非预发行、latest 状态。下载并核验正式检查清单中的每个安装包和服务包、校验文件及 SHA-256；不把裸构建或较旧版本包当作正式成品。不得把发行流程作 A24 的替代，也不部署或预览。
+
+逐个列出分支、worktree、父、子和两父合并提交，核对收尾期间新出现的分支、开放 PR、保护规则及未提交工作。每个候选（含 CI-only、handoff 和修复叶）须在 main 和最新 origin/main 都通过祖先检查；只把当前应交付内容带到产品树，临时诊断仍要保留真实合并历史并在收尾还原非产品配置。先验证备份和权属、对每个远端头做并发变更保护，再收回已合并分支及自有 worktree。不要用强推、重置用户主检出或销毁未合并的他人工作来实现“只剩 main”。若新分支、在用检出或既有用户修改阻塞，应记录保护状态和恢复条件。最终复点远端与本地 branch 仅 main、全批最终提交均可达、用户原有未交付修改保持原状、三份 Change 仍在原目录且审核文件和链接有效。未完整满足任一项，不签全批完成。
 
 ## 资源和证据
 
-Lead 统一遵守[根指令](../../../../../AGENTS.md)与[环境复测](../../context/environment.md)。本轮未另开工作树或代理，旧测量不代表下一轮预算。一次只运行一项验证或重负载。每次核对进程、内存、实际写入卷和缓存。定向单测等至少 12 GiB，重负载至少 20 GiB，相关卷至少 40 GiB 且使用率不超过 85%，inode 使用率不超过 90%，运行中触发根限额即停止本任务高负载。整机上限含主检出 4 worktree、含 Lead 7 个 CLI。另行派发须有相应授权、资源与独立写入边界，先核对实际会话、进程和预留。优先串行。
+**本批 Dot 单次资源准入例外以 [最新 handoff](handoff.md) 为准；其他宿主和本批结束后仍适用下述原始限制。** Lead 统一遵守[根指令](../../../../../AGENTS.md)与[环境复测](../../context/environment.md)。本轮未另开工作树或代理，旧测量不代表下一轮预算。一次只运行一项验证或重负载。每次核对进程、内存、实际写入卷和缓存。定向单测等至少 12 GiB，重负载至少 20 GiB，相关卷至少 40 GiB 且使用率不超过 85%，inode 使用率不超过 90%，运行中触发根限额即停止本任务高负载。整机上限含主检出 4 worktree、含 Lead 7 个 CLI。另行派发须有相应授权、资源与独立写入边界，先核对实际会话、进程和预留。优先串行。
 
 组合运行原件归 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/`。结束时复核 `git worktree list --porcelain`、活动会话、进程和磁盘。已验收且不再复用的临时终端、集成树、分支及可再生文件依归属安全回收。保留的对象记路径、占用、原因和恢复条件。
+
+## 历史接续记录 · 2026-12-24（不替代当前验收）
+
+**2026-12-24 17:49 · 开发中六条远端真实保全。** 见[最新接续点与20叶确切可达表](handoff.md)，原A12/A13直接QA双亲不丢，新A14/15/QA/integration分别远端保全且无 main 推进。A14第一批实际122/122与CSS6个非required owner证据，结构预算CSS仍失败。所有开发checkpoint仅保护工作，正式A24与普通main CI仍必验。
+
+**2026-12-24 17:41 · 官方 scoped CI 可核的逐项结果。** [最新接续点](handoff.md) 同619/da500/attempt2 Linux45/45、Windows157/157非mail、mail22/24且两真实失败保持开放；本地QA `c202e7a` 双亲修复，A14 bb32 Linux非发布真实服务端包747文件/CLI真实 smoke，可按范围继承但非A24；未进行main推送/发行。
+
+**2026-12-24 17:37 · A14 懒分包/字体实际构建与平台 CI 修复。** [最新接续点](handoff.md) 明确本地 QA `4935381`、原源 `6198693`、A14 `529bfd670`、已推QA修复 `da500145e`；原正式两次main推送未开始。实际A14静态required JS≤600但CSS仍大于120，真实路由、M2、原生跨平台、三安装器/服务端与39票整验未完成。CI首败/内部故障/同SHA一次重试独立记录。

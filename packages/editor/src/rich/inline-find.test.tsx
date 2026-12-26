@@ -2,7 +2,8 @@
 import { cleanup, act, fireEvent, render, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
-import { OkRoot, releaseDocumentProviders } from "./OkRoot";
+import { OkRoot } from "./OkRoot";
+import { releaseDocumentProviders } from "../host/document-provider-lifetime";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { mdManager, schema } from "../vendor/open-knowledge/server-bridge/md-manager";
 import type { Surface } from "./editor-marks";

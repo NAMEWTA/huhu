@@ -1,7 +1,8 @@
+import { matchesTaskRecovery, type DispatchSummaryView } from "./task-summary-query.js";
 import { useExecutionTargets } from "./execution-targets.js";
 import { flushTaskDetail } from "./detail-draft.js";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import { isTaskAvailable, type TaskDispatchSummary, type TaskDto } from "@huhu/contracts";
+import { isTaskAvailable, type TaskDto } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { DialogPresence, Badge, Dialog, Field } from "@huhu/ui";
 import {
@@ -12,6 +13,7 @@ import {
   requestOpenMailDelivery,
   useCapability,
   useEngine,
+  useEngineEventStreamState,
   useQueryClient,
   type ModuleProps,
   type TaskDestination,
@@ -33,6 +35,7 @@ import type { resultDeliveryDescriptors } from "../engine/result-delivery.js";
 import { TaskRunMarkdownView } from "./compact.js";
 import { readableReason } from "./format.js";
 import { t } from "./i18n.js";
+import { taskRunLabel } from "./task-run-label.js";
 import { TaskMcpAuthorization } from "./TaskMcpAuthorization.js";
 import { NewTaskRoundDialog } from "./NewTaskRoundDialog.js";
 import { TASK_DISPATCH_LABEL } from "./TaskRows.js";
@@ -43,17 +46,6 @@ type Supplement = z.infer<typeof TaskSupplementView>;
 type GitHubDelivery = z.output<typeof resultDeliveryDescriptors.githubReadDelivery.output>;
 type MailDelivery = z.output<typeof resultDeliveryDescriptors.readMailDelivery.output>;
 
-const receiptState: Record<DispatchReceipt["state"], string> = {
-  pending: "等待调度",
-  claimed: "派遣排队",
-  sending: "正在确认发送",
-  running: "执行已开始",
-  unknown: "待核实",
-  cancelled: "已取消",
-  stale_input: "任务输入已更新",
-  expired: "派遣窗口已过",
-  blocked: "无法派遣",
-};
 const receiptReason: Record<NonNullable<DispatchReceipt["reason"]>, string> = {
   waiting_resource: "等待派遣名额或原会话可用。",
   waiting_schedule: "等最早派遣时间。",
@@ -85,13 +77,8 @@ const stopStates: Record<StopReceipt["status"], string> = {
   unsupported: "原会话不支持停止本轮",
 };
 
-export function taskRunLabel(row: TaskDispatchView, run: TaskRunSummary | null | undefined) {
-  if (row.stop?.status === "stopped") return "本轮已停止";
-  if (run?.state === "unknown" && run.finishedAt) return "执行已结束，结果待核实";
-  return row.superseded ? "已失败" : ((run ? t.detail.runState[run.state] : undefined) ?? receiptState[row.state]);
-}
-
 export function TaskDispatchPanel({
+  dispatchSummary,
   task,
   zone,
   runs,
@@ -101,6 +88,7 @@ export function TaskDispatchPanel({
   onNavigate,
   destination,
 }: {
+  dispatchSummary: DispatchSummaryView;
   destination?: TaskDestination | undefined;
   task: TaskDto;
   zone: string | undefined;
@@ -118,10 +106,9 @@ export function TaskDispatchPanel({
     { category: "all" },
     { enabled: false },
   );
-  const { data: summaries, error: summaryError } = useCapability<TaskDispatchSummary[]>("tasks.dispatch.summaries", {
-    inputs: [{ taskId: task.id, inputRevision: task.inputRevision, inputHash: task.inputHash }],
-  });
-  const summary = summaries?.[0];
+  const { value: summary, error: summaryError } = dispatchSummary;
+  const stream = useEngineEventStreamState();
+  const { id: taskId, inputRevision, inputHash } = task;
   const [opened, setOpened] = useState<string | null>(null);
   const runList = useRef<HTMLElement>(null);
   const destinationUsed = useRef<TaskDestination>(null);
@@ -197,18 +184,16 @@ export function TaskDispatchPanel({
   else if (ready) eligibility = "可派发";
 
   useEffect(() => {
-    if (!busyTask) return;
+    if (!busyTask || stream === "connected") return;
+    const identity = { id: taskId, inputRevision, inputHash };
     const timer = setInterval(() => {
       void qc.invalidateQueries({
-        predicate: ({ queryKey: [vault, capability] }) =>
-          vault === engine.vaultId &&
-          ["tasks.dispatch.summaries", "tasks.dispatch.list", "tasks.questions.list", "tasks.runs"].includes(
-            String(capability),
-          ),
+        type: "active",
+        predicate: ({ queryKey }) => matchesTaskRecovery(queryKey, engine.vaultId, identity),
       });
     }, 1_500);
     return () => clearInterval(timer);
-  }, [busyTask, engine.vaultId, qc]);
+  }, [busyTask, stream, taskId, inputRevision, inputHash, engine.vaultId, qc]);
 
   const refresh = () =>
     qc.invalidateQueries({

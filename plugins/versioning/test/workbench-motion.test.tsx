@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { MotionProvider } from "@huhu/ui";
+import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
+import { observedReviewLines } from "../../../packages/ui/test/review-line-spy.js";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VersioningModule } from "../src/ui/VersioningModule.js";
 import { GitAuthPanel } from "../src/ui/sync/GitAuthPanel.js";
 import { SyncSettingsPage } from "../src/ui/sync/SyncSettingsPage.js";
 import { ConflictView } from "../src/ui/conflicts/ConflictView.js";
+import { deferred } from "./deferred.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -15,6 +19,7 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   createRoot(container: Element): { render(node: ReactNode): void; unmount(): void };
 };
 const data = vi.hoisted(() => new Map<string, unknown>());
+const failedReads = vi.hoisted(() => new Set<string>());
 const call = vi.hoisted(() =>
   vi.fn(
     async (
@@ -24,7 +29,19 @@ const call = vi.hoisted(() =>
     ): Promise<unknown> => ({ ok: true }),
   ),
 );
-const connection = vi.hoisted(() => ({ engine: { vaultId: "fixture", connectionGeneration: 1, call } }));
+const readOperation = vi.hoisted(() =>
+  vi.fn<(_lookup: { capability: string; intentKey: string }, _signal?: AbortSignal) => Promise<unknown>>(),
+);
+const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: number) => ({
+  vaultId,
+  connectionGeneration,
+  call,
+  readOperation,
+  endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
+  onSessionObservation: () => () => {},
+}));
+const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
+const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const requestOpenPath = vi.hoisted(() => vi.fn());
@@ -34,6 +51,7 @@ const CapabilityError = vi.hoisted(
       constructor(
         readonly code: string,
         message: string,
+        readonly details?: Record<string, unknown>,
       ) {
         super(message);
       }
@@ -41,17 +59,30 @@ const CapabilityError = vi.hoisted(
 );
 vi.mock("@huhu/workbench", () => ({
   CapabilityError,
+  browserSessionLifetime: () => undefined,
+  verifySession: async () => "same",
+  createPlanIntentId,
   host: () => ({}),
   queryKey: (_vault: string, name: string) => [name],
   requestOpenPath,
   useEngine: () => connection.engine,
+  useEngineEvents: () => undefined,
   useQueryClient: () => ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
-    const value = data.get(`${name}:${input?.entryId ?? input?.path}`) ?? data.get(name);
+    const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
+    const raw = data.get(`${fixtureName}:${input?.entryId ?? input?.path}`) ?? data.get(fixtureName);
+    const value =
+      name === "history.timelinePage" && Array.isArray(raw)
+        ? { entries: raw, next: null, snapshot: createHash("sha256").update(JSON.stringify(raw)).digest("hex") }
+        : raw;
     return {
       data: value,
-      isSuccess: value !== undefined,
-      refetch: name === "git.status" ? refetchGitStatus : async () => undefined,
+      isSuccess: value !== undefined && !failedReads.has(fixtureName),
+      isError: failedReads.has(fixtureName),
+      refetch:
+        name === "git.status"
+          ? refetchGitStatus
+          : async () => ({ data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) }),
     };
   },
 }));
@@ -61,8 +92,15 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   data.clear();
+  failedReads.clear();
+  observedReviewLines.mockReset();
   data.set("vault.info", { readOnly: false });
-  connection.engine = { vaultId: "fixture", connectionGeneration: 1, call };
+  data.set("git.status", { isRepo: false, installed: true, branch: null, files: [] });
+  connection.engine = newEngine("fixture", 1);
+  createPlanIntentId.mockReset();
+  createPlanIntentId.mockReturnValue("11111111-1111-4111-8111-111111111111");
+  readOperation.mockReset();
+  readOperation.mockRejectedValue(new Error("no receipt fixture"));
   call.mockReset();
   call.mockResolvedValue({ ok: true });
   invalidateQueries.mockReset();
@@ -92,11 +130,11 @@ const click = (id: string) =>
   act(() => {
     container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
   });
-const mount = () =>
+const mount = (section = "") =>
   act(() =>
     root.render(
       <MotionProvider preference="reduced">
-        <VersioningModule section="" onSection={() => {}} />
+        <VersioningModule section={section} onSection={() => {}} />
       </MotionProvider>,
     ),
   );
@@ -109,9 +147,10 @@ const clickButton = (element: HTMLButtonElement) => act(async () => element.clic
 const dialog = () => container.querySelector<HTMLDialogElement>("dialog[open]")!;
 const render = (node: ReactNode) =>
   act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
-const fill = (field: HTMLInputElement, value: string) =>
+const fill = (field: HTMLInputElement | HTMLTextAreaElement, value: string) =>
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
@@ -119,7 +158,7 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   const path = "会议/记录 #1.md";
   const at = "2026-12-09T12:00:00Z";
   data.set("notes.list", [{ path, title: "记录 #1" }]);
-  data.set("history.timeline", [
+  data.set("history.timelinePage", [
     { id: "latest", path, title: "最新", at, source: "checkpoint" },
     { id: "old", path, title: "旧版", at, source: "checkpoint" },
   ]);
@@ -142,10 +181,47 @@ test("文件历史把含井号的确切路径交给 Notes 并在返回时保留�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("从 Notes 导航到当前文件的确切保存版本，旧路径记录仍保留当前文件选择", async () => {
+  const path = "会议/记录 #1.md";
+  const unrelated = "其它.md";
+  const at = "2026-12-09T12:00:00Z";
+  data.set("notes.list", [
+    { path: unrelated, title: "其它" },
+    { path, title: "记录 #1" },
+  ]);
+  data.set("history.timelinePage:" + unrelated, [
+    { id: "unrelated", path: unrelated, title: "其它版本", at, source: "checkpoint" },
+  ]);
+  data.set("history.timelinePage:" + path, [
+    { id: "latest", path, title: "最新", at, source: "checkpoint" },
+    { id: "old", path: "会议/改名前.md", title: "旧版", at, source: "checkpoint" },
+  ]);
+  const onSection = vi.fn();
+  const section = ["history", "revision", "old", path].join("/");
+  await render(<VersioningModule section={section} onSection={onSection} active />);
+  const rows = () => [...container.querySelectorAll<HTMLButtonElement>('[data-testid="history-entry"]')];
+  const row = (title: string) => rows().find((item) => item.textContent?.startsWith(title))!;
+  expect(row("旧版")?.getAttribute("aria-current")).toBe("true");
+  expect(row("其它版本")).toBeUndefined();
+  expect(onSection).toHaveBeenCalledExactlyOnceWith("");
+  await render(<VersioningModule section="" onSection={onSection} active />);
+  await clickButton(row("最新"));
+  await clickButton(row("旧版"));
+  expect(row("旧版")?.getAttribute("aria-current")).toBe("true");
+  expect(row("其它版本")).toBeUndefined();
+  await render(<VersioningModule section={"history/file/" + unrelated} onSection={onSection} active />);
+  expect(row("其它版本")?.getAttribute("aria-current")).toBe("true");
+  expect(row("旧版")).toBeUndefined();
+  expect(onSection).toHaveBeenCalledTimes(2);
+  expect(call).not.toHaveBeenCalled();
+});
+
 test("桌面取消恢复后把焦点还给所选历史修订", async () => {
   const path = "记录.md";
   data.set("notes.list", [{ path, title: "记录" }]);
-  data.set("history.timeline", [{ id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-09T12:00:00Z", source: "checkpoint" },
+  ]);
   data.set("history.read", { text: "旧版正文" });
   data.set("notes.read", { text: "当前正文", version: "v1" });
   await mount();
@@ -162,7 +238,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   const second = { ...first, id: "second", title: "复核版" };
   data.set("notes.list", [{ path }]);
   data.set("notes.read", { text: "初稿文字", version: "v1" });
-  data.set("history.timeline", []);
+  data.set("history.timelinePage", []);
   data.set("history.read:first", { text: "初稿文字" });
   data.set("history.read:second", { text: "复核文字" });
   await mount();
@@ -170,7 +246,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   await fill(name(), "  ");
   expect(button("保存当前版本").disabled).toBe(true);
   call.mockImplementationOnce(async () => {
-    data.set("history.timeline", [first]);
+    data.set("history.timelinePage", [first]);
     return first;
   });
   await fill(name(), " 初稿 ");
@@ -186,7 +262,7 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
 
   data.set("notes.read", { text: "复核文字", version: "v2" });
   call.mockImplementationOnce(async () => {
-    data.set("history.timeline", [second, first]);
+    data.set("history.timelinePage", [second, first]);
     return second;
   });
   await fill(name(), "复核版");
@@ -223,24 +299,318 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   );
 });
 
-test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支变化需重新核对", async () => {
+test("Git 提交列出筛选外的暂存文件，取消保留草稿，分支或实际暂存内容变化需重新核对", async () => {
   const files = ["one.md", "two.md"].map((path) => ({ path, index: "A", worktree: " " }));
-  const status = { isRepo: true, branch: "main", files };
+  const workbenchRepository = {
+    id: "a".repeat(64),
+    head: "1".repeat(40),
+    symbolicRef: "refs/heads/main",
+    index: "b".repeat(64),
+  };
+  const status = { isRepo: true, branch: "main", files, workbenchRepository };
   data.set("git.status", status);
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   await clickButton(button("暂存区"));
   await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
-  const message = container.querySelector<HTMLInputElement>('[aria-label="提交说明"]')!;
+  const message = container.querySelector<HTMLTextAreaElement>('[aria-label="提交说明"]')!;
   await fill(message, "说明");
   await clickButton(button("提交"));
   expect(dialog().textContent).toContain("two.md");
   await clickButton(button("取消", dialog()));
   expect(message.value).toBe("说明");
   await clickButton(button("提交"));
-  data.set("git.status", { ...status, branch: "another" });
+  data.set("git.status", { ...status, workbenchRepository: { ...workbenchRepository, index: "c".repeat(64) } });
   await mount();
   expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(message.value).toBe("说明");
+  await clickButton(button("提交"));
+  data.set("git.status", {
+    ...status,
+    branch: "another",
+    workbenchRepository: { ...workbenchRepository, symbolicRef: "refs/heads/another", index: "c".repeat(64) },
+  });
+  await mount();
+  expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(message.value).toBe("说明");
+  data.set("git.status", { ...status, workbenchRepository: null });
+  await mount();
+  expect(button("提交").disabled).toBe(true);
+  expect(container.textContent).toContain("暂存基线尚未核验");
+  expect(call).not.toHaveBeenCalled();
+});
+
+const commitApprovedFixture = () => {
+  const expected = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index: "2".repeat(64) };
+  const status = {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: [
+      { path: "one.md", from: "old.md", index: "R", worktree: "M" },
+      { path: "two.md", index: "A", worktree: " " },
+    ],
+  };
+  data.set("git.status", status);
+  return { expected, status };
+};
+const approvedCommitResponse = {
+  id: "3".repeat(40),
+  short: "3".repeat(7),
+  author: "Fixture",
+  at: "2026-12-25T00:00:00Z",
+  subject: "原说明",
+};
+const commitMessage = () => container.querySelector<HTMLTextAreaElement>('[aria-label="提交说明"]')!;
+const commitNotice = () => container.querySelector('[data-testid="git-commit-receipt"]')?.textContent;
+const commitLookup = { capability: "git.commit.approved", intentKey: "11111111-1111-4111-8111-111111111111" };
+const completedCommitReceipt = () => ({
+  operationId: "22222222-2222-4222-8222-222222222222",
+  capability: commitLookup.capability,
+  state: "completed",
+  result: { ok: true, data: approvedCommitResponse, opId: "22222222-2222-4222-8222-222222222222" },
+});
+test("已核对的提交收到版本冲突时，仍在退场动画中的原窗口不再拥有取消动作", async () => {
+  const animations = installFakeAnimate();
+  try {
+    commitApprovedFixture();
+    const message = "保留原批准说明";
+    call.mockRejectedValueOnce(new CapabilityError("VERSION_CONFLICT", "暂存内容已发生变化"));
+    await mount("git/staged");
+    await fill(commitMessage(), message);
+    await clickButton(button("提交"));
+    const owner = dialog();
+    expect(owner.hasAttribute("inert")).toBe(false);
+    await clickButton(button("确认提交", owner));
+    expect(commitNotice()).toContain("分支、HEAD 或暂存内容已变化");
+    expect(owner.open).toBe(true);
+    expect(owner.hasAttribute("data-closing")).toBe(true);
+    expect(owner.hasAttribute("inert")).toBe(true);
+    expect(owner.querySelector('[role="alert"]')?.textContent ?? "").not.toContain("请取消并重新核对");
+    expect(commitMessage().value).toBe(message);
+    expect(call).toHaveBeenCalledTimes(1);
+    const exit = animations.filter((entry) => entry.target === owner && entry.state === "running");
+    expect(exit.length).toBeGreaterThan(0);
+    await act(async () => {
+      for (const entry of exit) entry.finish();
+      await Promise.all(exit.map((entry) => entry.finished));
+    });
+    expect(owner.open).toBe(false);
+    expect(dialog()).toBeNull();
+    expect(commitNotice()).toContain("原提交未创建");
+    expect(commitMessage().value).toBe(message);
+    expect(call).toHaveBeenCalledTimes(1);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
+});
+
+test("整组提交展示并传递已核对的原生路径、HEAD/index、原意图，成功只刷新一次真实结果", async () => {
+  const { expected, status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(container.querySelector<HTMLInputElement>('[aria-label="搜索变更文件"]')!, "one");
+  const literalMessage = "原说明\n\n第二段正文  ";
+  expect(commitMessage()).toBeInstanceOf(HTMLTextAreaElement);
+  await act(() => commitMessage().focus());
+  expect(document.activeElement).toBe(commitMessage());
+  await act(() => {
+    commitMessage().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
+  expect(dialog()).toBeNull();
+  expect(call).not.toHaveBeenCalled();
+  await fill(commitMessage(), literalMessage);
+  await clickButton(button("提交"));
+  expect(dialog().querySelector('[data-testid="git-commit-message-review"]')?.textContent).toBe(literalMessage);
+  await clickButton(button("取消", dialog()));
+  expect(commitMessage().value).toBe(literalMessage);
+  await clickButton(button("提交"));
+  const pin = dialog().querySelector('[data-testid="git-commit-pin"]');
+  expect(pin?.textContent).toContain(expected.id);
+  expect(pin?.textContent).toContain(expected.head);
+  expect(pin?.textContent).toContain(expected.index);
+  expect(pin?.textContent).toContain(expected.symbolicRef);
+  expect(pin?.textContent).toContain(commitLookup.intentKey);
+  expect([...dialog().querySelectorAll('[data-testid="git-commit-paths"] li')].map((row) => row.textContent)).toEqual([
+    "old.md",
+    "one.md",
+    "two.md",
+  ]);
+  call.mockResolvedValueOnce(approvedCommitResponse);
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: [],
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id },
+    });
+  });
+  await clickButton(button("确认提交", dialog()));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    commitLookup.capability,
+    {
+      message: literalMessage,
+      paths: ["old.md", "one.md", "two.md"],
+      expected,
+    },
+    { write: true, intentKey: commitLookup.intentKey },
+  );
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(readOperation).not.toHaveBeenCalled();
+  expect(commitNotice()).toContain("已创建提交");
+  expect(commitMessage().value).toBe("");
+});
+
+test("提交结果未知只读原意图，当前状态又变化时保留说明且不降级重发", async () => {
+  const { expected, status } = commitApprovedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce({ ...completedCommitReceipt(), state: "accepted", result: undefined });
+  await mount("git/staged");
+  await fill(commitMessage(), "原说明");
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(commitNotice()).toContain("已受理");
+  expect(commitMessage().value).toBe("原说明");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  readOperation.mockResolvedValueOnce(completedCommitReceipt());
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id, index: "4".repeat(64) },
+    });
+  });
+  await click("git-commit-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([commitLookup, commitLookup]);
+  expect(commitNotice()).toContain("当前 Git 状态已变化");
+  expect(commitMessage().value).toBe("原说明");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+  createPlanIntentId.mockReturnValueOnce("44444444-4444-4444-8444-444444444444");
+  call.mockRejectedValueOnce(new CapabilityError("INVALID_INPUT", "不支持签名或钩子"));
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(call).toHaveBeenCalledTimes(2);
+  expect(call).toHaveBeenLastCalledWith(commitLookup.capability, expect.anything(), {
+    write: true,
+    intentKey: "44444444-4444-4444-8444-444444444444",
+  });
+  expect(commitNotice()).toContain("未通过原生提交条件");
+  expect(commitMessage().value).toBe("原说明");
+  expect(call.mock.calls.every(([name]) => name === commitLookup.capability)).toBe(true);
+});
+
+test("提交原回执刷新失败只重读；同Engine离开再入仍保留说明，换Engine不继承", async () => {
+  const { expected, status } = commitApprovedFixture();
+  call.mockResolvedValueOnce(approvedCommitResponse);
+  refetchGitStatus.mockRejectedValueOnce(new Error("刷新失败"));
+  await mount("git/staged");
+  await fill(commitMessage(), "原说明");
+  await clickButton(button("提交"));
+  await clickButton(button("确认提交", dialog()));
+  expect(commitNotice()).toContain("已创建提交");
+  expect(commitNotice()).toContain("刷新状态失败");
+  expect(commitMessage().value).toBe("原说明");
+  await render(null);
+  await mount("git/staged");
+  expect(commitMessage().value).toBe("原说明");
+  expect(button("提交").disabled).toBe(true);
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: [],
+      workbenchRepository: { ...expected, head: approvedCommitResponse.id },
+    });
+  });
+  await click("git-commit-refresh");
+  expect(commitMessage().value).toBe("");
+  expect(call).toHaveBeenCalledTimes(1);
+  expect(refetchGitStatus).toHaveBeenCalledTimes(2);
+  commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "另一个未提交说明");
+  connection.engine = newEngine("different", 2);
+  await mount("git/staged");
+  expect(commitMessage().value).toBe("");
+  expect(commitNotice()).toBeUndefined();
+});
+
+test("原提交确认遇实时只读或未解决冲突不发送批准", async () => {
+  const { status } = commitApprovedFixture();
+  await mount("git/staged");
+  await fill(commitMessage(), "保留说明");
+  await clickButton(button("提交"));
+  data.set("vault.info", { readOnly: true });
+  await mount("git/staged");
+  expect(button("确认提交", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  data.set("vault.info", { readOnly: false });
+  data.set("git.status", { ...status, files: [{ path: "one.md", index: "U", worktree: "U" }] });
+  await mount("git/staged");
+  expect(button("提交").disabled).toBe(true);
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(commitMessage().value).toBe("保留说明");
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(true);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test.each(["DD", "AU", "UD", "UA", "DU", "AA", "UU"] as const)(
+  "Git %s 未合并状态仍可浏览但禁止所有普通索引写入",
+  async (code) => {
+    const { status } = commitApprovedFixture();
+    data.set("git.status", { ...status, files: [{ path: "conflict.md", index: code[0], worktree: code[1] }] });
+    await mount("git/staged");
+    await fill(commitMessage(), "保留冲突前说明");
+    expect(container.querySelector('[data-testid="git-staged"]')?.textContent).toContain("conflict.md");
+    expect(button("提交").disabled).toBe(true);
+    expect(button("全部取消暂存").disabled).toBe(true);
+    expect(button("取消暂存").disabled).toBe(true);
+    await clickButton(button("全部取消暂存"));
+    await clickButton(button("工作区"));
+    expect(container.querySelector('[data-testid="git-change"]')?.textContent).toContain("conflict.md");
+    expect(button("全部暂存").disabled).toBe(true);
+    expect(button("暂存").disabled).toBe(true);
+    await clickButton(button("全部暂存"));
+    expect(call).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ["M ", true, false],
+  ["A ", true, false],
+  ["D ", true, false],
+  ["R ", true, false],
+  ["C ", true, false],
+  ["T ", true, false],
+  ["MM", true, true],
+  [" M", false, true],
+  ["??", false, true],
+  ["clean", false, false],
+] as const)("普通Git %s 的暂存区/工作区能力不被冲突门误伤", async (code, hasStaged, hasWorktree) => {
+  const { status } = commitApprovedFixture();
+  data.set("git.status", {
+    ...status,
+    files:
+      code === "clean"
+        ? []
+        : [
+            {
+              path: "ordinary.md",
+              index: code[0],
+              worktree: code[1],
+              ...(code === "R " || code === "C " ? { from: "before.md" } : {}),
+            },
+          ],
+  });
+  await mount("git/staged");
+  await fill(commitMessage(), "普通说明");
+  expect(button("提交").disabled).toBe(!hasStaged);
+  expect(button("全部取消暂存").disabled).toBe(!hasStaged);
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(!hasWorktree);
   expect(call).not.toHaveBeenCalled();
 });
 
@@ -250,40 +620,81 @@ test("Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替�
   const commits = [newer, older];
   let finish!: (data: unknown) => void;
   const delayed = new Promise((resolve) => (finish = resolve));
-  const version = (text: string) => ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } });
+  const version = (id: string, text: string) => ({
+    kind: "file",
+    id,
+    parent: id === newer.id ? older.id : null,
+    path: "draft.md",
+    oldPath: null,
+    before: { kind: "absent" },
+    after: { kind: "text", text },
+  });
   data.set("git.status", { isRepo: true, branch: "main", files: [] });
   call.mockImplementation(async (_, input) => {
     const { request } = input as { request: { kind: string; id: string } };
     if (request.kind === "history")
-      return { kind: "history", commits, refs: [], branch: "main", head: newer.id, more: false };
+      return { kind: "history", commits, refs: [], branch: "main", head: newer.id, next: null };
     if (request.kind === "commit") {
       const changes = [{ path: "draft.md", oldPath: null, status: "A", additions: 1, deletions: 0 }];
       return {
         kind: "commit",
         commit: commits.find(({ id }) => id === request.id),
+        parent: request.id === newer.id ? older.id : null,
         changes,
         truncated: false,
         restricted: false,
       };
     }
-    return request.id === newer.id ? delayed : version("根文件正文");
+    return request.id === newer.id ? delayed : version(older.id, "根文件正文");
   });
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   await clickButton(button("提交历史"));
   const graph = container.querySelector('[data-testid="commit-graph"]')!;
   expect(call).toHaveBeenLastCalledWith(
     "git.history",
-    { request: { kind: "file", id: newer.id, path: "draft.md", oldPath: null } },
+    { request: { kind: "file", id: newer.id, path: "draft.md", parent: older.id } },
     { signal: expect.any(AbortSignal) },
   );
   const signal = call.mock.calls.at(-1)?.[2]?.signal;
   await clickButton(button("根提交", graph));
   expect(signal?.aborted).toBe(true);
-  await act(async () => finish(version("迟到内容")));
+  await act(async () => finish(version(newer.id, "迟到内容")));
   expect(graph.textContent).toContain("根文件正文");
   expect(graph.textContent).not.toContain("迟到内容");
   expect(call.mock.calls.every(([name]) => name === "git.history")).toBe(true);
+});
+
+test("只推送仅在明确确认后调用固定预览，取消不推送，原按范围推送入口保留", async () => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "rev" });
+  const approval = {
+    id: "11111111-1111-4111-8111-111111111111",
+    revision: "rev",
+    repositoryId: "repo",
+    remote: "fixture",
+    branch: "main",
+    localBranch: "main",
+    authRevision: null,
+    head: "a".repeat(40),
+    upstream: "b".repeat(40),
+  };
+  call.mockImplementation(async (capability) =>
+    capability === "sync.pushHead.preview"
+      ? { approval, commits: [approval.head], paths: ["Notes/a.md"] }
+      : { head: approval.head, remoteHead: approval.head, pushed: true, committed: false, pulled: false },
+  );
+  await mount("sync");
+  await click("sync-push-head");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.pushHead.preview"]);
+  expect(container.querySelector('[data-testid="push-head-preview"]')?.textContent).toContain("Notes/a.md");
+  expect(container.querySelector('[data-testid="push-head-preview"]')?.textContent).toContain("未提交");
+  await click("push-head-cancel");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.pushHead.preview"]);
+  await click("sync-push-head");
+  await click("push-head-confirm");
+  expect(call).toHaveBeenLastCalledWith("sync.pushHead", { approval }, { write: true });
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toContain("远端已回读");
+  expect(container.querySelector('[data-testid="sync-push"]')?.textContent).toContain("按范围提交并推送");
 });
 
 test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引、同步或冲突写入", async () => {
@@ -299,8 +710,8 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
     kind: "blocks",
     segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }],
   });
-  call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, more: false });
-  await mount();
+  call.mockResolvedValue({ kind: "history", commits: [], refs: [], branch: "main", head: null, next: null });
+  await mount("history");
   expect(button("保存当前版本").disabled).toBe(true);
   await click("versioning-nav-git");
   expect(button("全部暂存").disabled).toBe(true);
@@ -311,6 +722,7 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
   expect(document.activeElement).toBe(history);
   await click("versioning-nav-sync");
   await click("sync-push");
+  await click("sync-push-head");
   await click("sync-preview");
   const graph = button("打开图谱");
   await clickButton(graph);
@@ -336,12 +748,14 @@ test("只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引
 });
 
 test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧", async () => {
-  const status = (files: unknown[]) => data.set("git.status", { isRepo: true, branch: "main", files });
+  const approved = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index: "2".repeat(64) };
+  const status = (files: unknown[]) =>
+    data.set("git.status", { isRepo: true, branch: "main", files, workbenchRepository: approved });
   status([
     { path: "alpha.md", index: " ", worktree: "M" },
     { path: "beta.md", index: "?", worktree: "?" },
   ]);
-  await mount();
+  await mount("history");
   await click("versioning-nav-git");
   const change = (path: string) =>
     container.querySelector<HTMLButtonElement>(`[data-testid="git-change"] button[title="${path}"]`)!;
@@ -370,8 +784,247 @@ test("Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命�
   expect(refetchGitStatus).toHaveBeenCalledOnce();
   expect(container.querySelectorAll('[data-testid="git-change"]')).toHaveLength(0);
   await clickButton(button("暂存区"));
+  call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
   await clickButton(button("全部取消暂存"));
-  expect(call).toHaveBeenLastCalledWith("git.unstage", { paths: ["alpha.md", "old.md", "beta.md"] }, { write: true });
+  expect(call).toHaveBeenLastCalledWith(
+    "git.unstage.approved",
+    { paths: ["alpha.md", "beta.md", "old.md"], expected: approved },
+    { write: true, intentKey: expect.any(String) },
+  );
+});
+
+const stagedFixture = (index = "2".repeat(64)) => {
+  const expected = { id: "a".repeat(64), head: "1".repeat(40), symbolicRef: "refs/heads/main", index };
+  data.set("git.status", {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: [{ path: "alpha.md", index: "M", worktree: "M" }],
+  });
+  return expected;
+};
+const originalIntent = "11111111-1111-4111-8111-111111111111";
+const operationId = "22222222-2222-4222-8222-222222222222";
+const originalLookup = { capability: "git.unstage.approved", intentKey: originalIntent };
+const receipt = (state: string, result?: unknown) => ({
+  capability: originalLookup.capability,
+  operationId,
+  state,
+  ...(result !== undefined ? { result } : {}),
+});
+const receiptNotice = () => container.querySelector('[data-testid="git-unstage-receipt"]')?.textContent;
+const completeReceipt = () =>
+  receipt("completed", { ok: true, opId: operationId, data: { ok: true, index: "3".repeat(64) } });
+
+test("取消暂存回执未知仅回查原意图，已受理时不因暂存基线变化发起第二笔写入", async () => {
+  const expected = stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce(receipt("accepted"));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "git.unstage.approved",
+    { paths: ["alpha.md"], expected },
+    { write: true, intentKey: originalIntent },
+  );
+  expect(readOperation).toHaveBeenCalledExactlyOnceWith(originalLookup, expect.any(AbortSignal));
+  expect(receiptNotice()).toContain("已受理");
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  stagedFixture("4".repeat(64));
+  await mount("git/staged");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  await clickButton(button("全部取消暂存"));
+  await clickButton(button("工作区"));
+  expect(button("全部暂存").disabled).toBe(true);
+  await clickButton(button("全部暂存"));
+  expect(call).toHaveBeenCalledTimes(1);
+  readOperation.mockResolvedValueOnce(completeReceipt());
+  await click("git-unstage-recheck");
+  expect(readOperation).toHaveBeenLastCalledWith(originalLookup, expect.any(AbortSignal));
+  expect(receiptNotice()).toContain("已取消暂存 1 个文件");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("确定成功后的 Git 状态刷新失败不变成写失败，仅可重新读取状态", async () => {
+  stagedFixture();
+  call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+  refetchGitStatus.mockRejectedValueOnce(new Error("状态暂不可读"));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(receiptNotice()).toContain("已取消暂存 1 个文件");
+  expect(receiptNotice()).toContain("刷新状态失败");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(readOperation).not.toHaveBeenCalled();
+  await click("git-unstage-refresh");
+  expect(refetchGitStatus).toHaveBeenCalledTimes(2);
+  expect(receiptNotice()).not.toContain("刷新状态失败");
+  expect(button("全部取消暂存").disabled).toBe(false);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("离开后旧回查即使迟到成功也不会结算，新页面只读原意图", async () => {
+  stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  let finish!: (value: unknown) => void;
+  readOperation.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  expect(readOperation).toHaveBeenCalledOnce();
+  const signal = readOperation.mock.calls[0]?.[1];
+  expect(signal?.aborted).toBe(false);
+  await click("versioning-nav-history");
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish(completeReceipt()));
+  expect(receiptNotice()).toBeUndefined();
+  await render(null);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  await mount("git/staged");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  expect(receiptNotice()).toContain("回执");
+  readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "没有可读回执"));
+  await click("git-unstage-recheck");
+  expect(receiptNotice()).not.toContain("未受理");
+  expect(button("全部取消暂存").disabled).toBe(true);
+  readOperation.mockResolvedValueOnce(
+    receipt("failed", {
+      ok: false,
+      error: { code: "INVALID_INPUT", message: "未受理", details: { outcome: "not-accepted" } },
+    }),
+  );
+  await click("git-unstage-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([originalLookup, originalLookup, originalLookup]);
+  expect(receiptNotice()).toContain("未受理");
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(button("全部取消暂存").disabled).toBe(false);
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+test("切换 Engine 后，旧回执既不能显示也不会在新资料库发起查询", async () => {
+  stagedFixture();
+  call.mockRejectedValueOnce(new Error("连接中断"));
+  let finish!: (value: unknown) => void;
+  readOperation.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await mount("git/staged");
+  await clickButton(button("全部取消暂存"));
+  const signal = readOperation.mock.calls[0]?.[1];
+  connection.engine = newEngine("other", 2);
+  await mount("git/staged");
+  expect(signal?.aborted).toBe(true);
+  await act(async () => finish(completeReceipt()));
+  expect(receiptNotice()).toBeUndefined();
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  expect(readOperation).toHaveBeenCalledOnce();
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
+function stagedReadback(remaining: boolean) {
+  const expected = stagedFixture("3".repeat(64));
+  data.set("git.status", {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: expected,
+    files: remaining
+      ? [{ path: "alpha.md", index: "M", worktree: "M" }]
+      : [{ path: "alpha.md", index: " ", worktree: "M" }],
+  });
+}
+const mountFullStaged = () =>
+  act(async () =>
+    root.render(
+      <MotionProvider preference="full">
+        <VersioningModule section="git/staged" onSection={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+const exitingStagedRows = () => [
+  ...container.querySelectorAll<HTMLElement>('ul[aria-label="暂存区文件"] li[data-collapsing]'),
+];
+test.each(["direct", "recovered"] as const)("取消暂存 %s 只在原回执与真实刷新一致后退出暂存行", async (mode) => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    if (mode === "direct") call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    else {
+      call.mockRejectedValueOnce(new Error("连接中断"));
+      readOperation.mockResolvedValueOnce(receipt("accepted"));
+    }
+    refetchGitStatus.mockRejectedValueOnce(new Error("状态暂不可读"));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    if (mode === "recovered") {
+      expect(receiptNotice()).toContain("已受理");
+      stagedReadback(false);
+      await mountFullStaged();
+      expect(exits()).toHaveLength(0);
+      readOperation.mockResolvedValueOnce(completeReceipt());
+      await click("git-unstage-recheck");
+      expect(readOperation).toHaveBeenCalledTimes(2);
+    }
+    expect(receiptNotice()).toContain("刷新状态失败");
+    expect(exits()).toHaveLength(0);
+    const refresh = deferred<void>();
+    refetchGitStatus.mockImplementationOnce(async () => {
+      stagedReadback(false);
+      await refresh.promise;
+    });
+    await click("git-unstage-refresh");
+    await mountFullStaged();
+    expect(exits()).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    await act(async () => refresh.resolve());
+    expect(exitingStagedRows()).toHaveLength(1);
+    expect(exitingStagedRows()[0]?.textContent).toContain("alpha.md");
+    expect(exits()).toHaveLength(1);
+    expect(exits()[0]?.target).toBe(exitingStagedRows()[0]);
+    expect(call).toHaveBeenCalledTimes(1);
+    await act(async () => exits()[0]!.finish());
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
+});
+
+test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽灵", async () => {
+  const animations = installFakeAnimate();
+  const exits = () =>
+    animations.filter(
+      ({ target, frames }) =>
+        target.matches('ul[aria-label="暂存区文件"] li') && frames.some((frame) => frame.scale === "1 0"),
+    );
+  try {
+    stagedFixture();
+    call.mockResolvedValueOnce({ ok: true, index: "3".repeat(64) });
+    refetchGitStatus.mockImplementationOnce(async () => stagedReadback(true));
+    await mountFullStaged();
+    await clickButton(button("全部取消暂存"));
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(1);
+    expect(exits()).toHaveLength(0);
+    const finish = deferred<unknown>();
+    call.mockReturnValueOnce(finish.promise);
+    await clickButton(button("全部取消暂存"));
+    await click("versioning-nav-history");
+    stagedReadback(false);
+    await act(async () => finish.resolve({ ok: true, index: "3".repeat(64) }));
+    expect(exits()).toHaveLength(0);
+    await click("versioning-nav-git");
+    expect(container.querySelectorAll('[data-testid="git-staged"]')).toHaveLength(0);
+    expect(exitingStagedRows()).toHaveLength(0);
+    expect(exits()).toHaveLength(0);
+    expect(call).toHaveBeenCalledTimes(2);
+  } finally {
+    await render(null);
+    removeFakeAnimate();
+  }
 });
 
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
@@ -642,6 +1295,183 @@ test("冲突选择删除文件时应用前先确认，取消保留选择且不�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("当前冲突文件批选仅尚未决定的文字块，保留自定义和其它文件，应用前不写", async () => {
+  const path = "draft.md";
+  data.set("conflicts.list", {
+    conflict: {
+      id: "batch-session",
+      files: [
+        { path, kind: "blocks", blocks: 3 },
+        { path: "photo.bin", kind: "whole", blocks: 0 },
+      ],
+    },
+  });
+  data.set("conflicts.read:draft.md", {
+    path,
+    kind: "blocks",
+    segments: [0, 1, 2].map((index) => ({
+      kind: "conflict",
+      index,
+      base: "基线\n",
+      ours: "本地 " + index + "\n",
+      theirs: "远端 " + index + "\n",
+    })),
+  });
+  data.set("conflicts.read:photo.bin", {
+    path: "photo.bin",
+    kind: "whole",
+    reason: "二进制",
+    ours: { exists: true, binary: true, size: 20 },
+    theirs: { exists: true, binary: true, size: 30 },
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const block = (index: number) => container.querySelectorAll<HTMLElement>('[data-testid="conflict-block"]')[index]!;
+  const pick = (index: number, choice: string) =>
+    block(index).querySelector<HTMLButtonElement>(`[data-testid="block-pick-${choice}"]`)!;
+  await clickButton(pick(0, "custom"));
+  await fill(block(0).querySelector("textarea")!, "手工确定\n");
+  await click("conflict-batch-theirs");
+  expect(pick(0, "custom").getAttribute("aria-checked")).toBe("true");
+  expect(block(0).querySelector("textarea")?.value).toBe("手工确定\n");
+  expect(pick(1, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(pick(2, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="conflict-batch-ours"]')?.disabled).toBe(true);
+  expect(container.querySelector('[data-testid="conflict-progress"]')?.textContent).toContain("3");
+  expect(call).not.toHaveBeenCalled();
+  await clickButton(button("photo.bin"));
+  expect(container.querySelector('[data-testid="conflict-batch-theirs"]')).toBeNull();
+  expect(container.querySelector('[data-testid="whole-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await click("whole-pick-ours");
+  await clickButton(button(path));
+  expect(block(0).querySelector("textarea")?.value).toBe("手工确定\n");
+  expect(pick(1, "theirs").getAttribute("aria-checked")).toBe("true");
+  expect(call).not.toHaveBeenCalled();
+  call.mockResolvedValueOnce({ commit: "fixture-commit", pushed: false });
+  await click("conflict-apply");
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "conflicts.resolve",
+    {
+      sessionId: "batch-session",
+      resolutions: [
+        { path, blocks: [{ custom: "手工确定\n" }, "theirs", "theirs"] },
+        { path: "photo.bin", whole: "ours" },
+      ],
+    },
+    { write: true },
+  );
+});
+
+test("冲突块细读按展开单次计算，块内行号和词差清楚，不增加导出动作或改变选择", async () => {
+  data.set("conflicts.list", {
+    conflict: { id: "review-session", files: [{ path: "draft.md", kind: "blocks", blocks: 2 }] },
+  });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [
+      { kind: "conflict", index: 0, base: "color\n", ours: "color red\n", theirs: "color blue\n" },
+      { kind: "conflict", index: 1, base: "shape\n", ours: "shape round\n", theirs: "shape square\n" },
+    ],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panels = () => container.querySelectorAll<HTMLElement>('[data-testid="conflict-word-diff"]');
+  expect(panels()).toHaveLength(2);
+  expect(container.querySelector(".hu-review-diff")).toBeNull();
+  expect(observedReviewLines).not.toHaveBeenCalled();
+  await clickButton(panels()[0]!.querySelector("button")!);
+  const first = panels()[0]!;
+  expect(first.textContent).toContain("块内行号");
+  expect(first.querySelector('[aria-label="旧版本第 1 行"]')).not.toBeNull();
+  expect(first.querySelector('[aria-label="新版本第 1 行"]')).not.toBeNull();
+  expect(first.querySelector(".hu-review-word-removed")?.textContent).toBe("red");
+  expect(first.querySelector(".hu-review-word-added")?.textContent).toBe("blue");
+  expect(observedReviewLines).toHaveBeenCalledTimes(1);
+  expect(first.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector('[data-testid="block-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await clickButton(panels()[1]!.querySelector("button")!);
+  expect(first.querySelector(".hu-review-diff")).toBeNull();
+  expect(panels()[1]!.querySelector(".hu-review-word-added")?.textContent).toBe("square");
+  expect(observedReviewLines).toHaveBeenCalledTimes(2);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("冲突批选择认当前资料库、会话、文件和普通可写状态，切换清除旧草稿", async () => {
+  const list = (id: string) =>
+    data.set("conflicts.list", { conflict: { id, files: [{ path: "draft.md", kind: "blocks", blocks: 1 }] } });
+  const read = (path: string) =>
+    data.set("conflicts.read", {
+      path,
+      kind: "blocks",
+      segments: [{ kind: "conflict", index: 0, base: "基线", ours: "本地", theirs: "远端" }],
+    });
+  const rerender = () => render(<ConflictView onBack={() => {}} />);
+  const batch = () => container.querySelector<HTMLButtonElement>('[data-testid="conflict-batch-ours"]');
+  list("session-a");
+  read("draft.md");
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  await click("conflict-batch-ours");
+  expect(batch()?.disabled).toBe(true);
+  list("session-b");
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  expect(container.querySelector('[data-testid="block-pick-ours"]')?.getAttribute("aria-checked")).toBe("false");
+  await click("conflict-batch-ours");
+  connection.engine = newEngine("other-vault", 2);
+  await rerender();
+  expect(batch()?.disabled).toBe(false);
+  data.set("vault.info", { readOnly: true });
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  data.set("vault.info", { readOnly: false });
+  read("other.md");
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  read("draft.md");
+  failedReads.add("conflicts.read");
+  await rerender();
+  expect(batch()?.disabled).not.toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("冲突细读超出共享预算时保留原逐块选择，不新提供原文下载动作", async () => {
+  data.set("conflicts.list", { conflict: { id: "large", files: [unit] } });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [{ kind: "conflict", index: 0, base: "", ours: "甲".repeat(400_001), theirs: "乙".repeat(400_001) }],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panel = container.querySelector<HTMLElement>('[data-testid="conflict-word-diff"]')!;
+  await clickButton(panel.querySelector("button")!);
+  expect(panel.querySelector('[role="alert"]')).not.toBeNull();
+  expect(panel.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="block-pick-ours"]')?.disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("共享原预算以内的440,000 UTF-16 code units正常只读细读，无新增导出或写入", async () => {
+  const ours = "甲".repeat(220_000),
+    theirs = "乙".repeat(220_000);
+  expect(ours.length + theirs.length).toBe(440_000);
+  data.set("conflicts.list", { conflict: { id: "within-budget", files: [unit] } });
+  data.set("conflicts.read", {
+    path: "draft.md",
+    kind: "blocks",
+    segments: [{ kind: "conflict", index: 0, base: "", ours, theirs }],
+  });
+  await render(<ConflictView onBack={() => {}} />);
+  const panel = container.querySelector<HTMLElement>('[data-testid="conflict-word-diff"]')!;
+  await clickButton(panel.querySelector("button")!);
+  expect(panel.querySelector('[role="alert"]')).toBeNull();
+  expect(panel.querySelector("[data-review-row]")).not.toBeNull();
+  expect(panel.textContent).toContain("甲".repeat(20));
+  expect(panel.textContent).toContain("乙".repeat(20));
+  expect(panel.textContent).not.toMatch(/复制补丁|导出补丁|下载旧版本|下载新版本/);
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="block-pick-ours"]')?.disabled).toBe(false);
+  expect(call).not.toHaveBeenCalled();
+});
+
 test.each(["查询刷新", "远端切换", "写入冲突"])(
   "Git 清除认证因%s失效，只有重新确认才可提交最新修订",
   async (change) => {
@@ -746,3 +1576,279 @@ test.each(["resolve", "cancel"] as const)(
     expect(container.querySelector('[data-testid="whole-pick-theirs"]')?.getAttribute("aria-checked")).toBe("true");
   },
 );
+
+test("文件历史同一真实正文只计算一次排序行，忽略空白与头部计数共用，读取失败不恢复旧缓存", async () => {
+  const path = "比较.md";
+  const old = "alpha\nbeta\n";
+  const live = "  alpha  \nnew\n";
+  data.set("notes.list", [{ path, title: "比较" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "可比较版本", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
+  data.set("history.read", { text: old });
+  data.set("notes.read", { text: live, version: "v1" });
+  const computed = () => observedReviewLines.mock.calls.filter(([before, after]) => before === old && after === live);
+  const counts = (added: number, removed: number) => {
+    const summary = container.querySelector('[data-testid="history-stats"]')!;
+    expect(summary.querySelector(".added")?.textContent).toBe("+" + added);
+    expect(summary.querySelector(".removed")?.textContent).toBe("−" + removed);
+    expect(container.querySelector(".hu-review-count-add")?.textContent).toBe("+" + added);
+    expect(container.querySelector(".hu-review-count-remove")?.textContent).toBe("−" + removed);
+  };
+  await mount();
+  await click("history-entry");
+  counts(2, 2);
+  expect(computed()).toHaveLength(1);
+  const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!
+    .querySelector<HTMLInputElement>("input")!;
+  await act(() => ignore.click());
+  counts(1, 1);
+  expect(computed()).toHaveLength(2);
+  expect(computed().map(([, , options]) => options)).toEqual([
+    { ignoreWhitespace: false, maxEditLength: 12000 },
+    { ignoreWhitespace: true, maxEditLength: 12000 },
+  ]);
+  expect(button("恢复到此版本").disabled).toBe(false);
+
+  await act(() => ignore.click());
+  counts(2, 2);
+  // Returning to the exact model should not re-run its shortest-path diff.
+  expect(computed()).toHaveLength(2);
+
+  const newer = "  alpha  \nnew\nextra\n";
+  data.set("notes.read", { text: newer, version: "v2" });
+  await mount();
+  counts(3, 2);
+  expect(observedReviewLines.mock.calls.filter(([before, after]) => before === old && after === newer)).toHaveLength(1);
+  expect(container.querySelector(".hu-review-body")?.textContent).toContain("extra");
+
+  // The mock deliberately retains last-known-good data on errors. Each read
+  // failure must hide both results and reject an already open confirmation.
+  await clickButton(button("恢复到此版本"));
+  for (const source of ["history.read", "notes.read", "history.timelinePage", "notes.list"]) {
+    const computedBefore = observedReviewLines.mock.calls.length;
+    failedReads.add(source);
+    await mount();
+    expect(container.querySelector('[data-testid="history-stats"]')).toBeNull();
+    expect(container.querySelector(".hu-review-body")).toBeNull();
+    expect(container.textContent).toContain("无法读取版本差异");
+    expect(observedReviewLines.mock.calls.length).toBe(computedBefore);
+    expect(button("恢复到此版本").disabled).toBe(true);
+    expect(button("确认恢复", dialog()).disabled).toBe(true);
+    await clickButton(button("确认恢复", dialog()));
+    expect(call).not.toHaveBeenCalled();
+    failedReads.delete(source);
+    await mount();
+    expect(button("确认恢复", dialog()).disabled).toBe(false);
+  }
+  await clickButton(button("取消", dialog()));
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("超原有双版本字数门槛时不计算也不提供恢复批准，即使切忽略空白", async () => {
+  const path = "长文.md";
+  data.set("notes.list", [{ path, title: "长文" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
+  data.set("history.read", { text: "旧".repeat(400_001) });
+  data.set("notes.read", { text: "新".repeat(400_001), version: "v1" });
+  await mount();
+  await click("history-entry");
+  expect(container.textContent).toContain("双版本合计超过 800,000 字符");
+  expect(container.querySelector('[data-testid="history-stats"]')).toBeNull();
+  expect(button("恢复到此版本").disabled).toBe(true);
+  const ignore = [...container.querySelectorAll<HTMLLabelElement>(".hu-review-check")]
+    .find((node) => node.textContent?.includes("忽略行首尾空白"))!
+    .querySelector<HTMLInputElement>("input")!;
+  await act(() => ignore.click());
+  expect(container.textContent).toContain("双版本合计超过 800,000 字符");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  expect(observedReviewLines).not.toHaveBeenCalled();
+  expect(call).not.toHaveBeenCalled();
+});
+
+test("正文差异计算超出精确预算后，空白视图的成功不得授予恢复权限", async () => {
+  const path = "预算.md";
+  const before = "  alpha  \nbeta\n";
+  const after = "alpha\nnew\n";
+  data.set("notes.list", [{ path, title: "预算" }]);
+  data.set("history.timelinePage", [
+    { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+  ]);
+  data.set("history.read", { text: before });
+  data.set("notes.read", { text: after, version: "v1" });
+  // jsdiff's actual maxEditLength contract returns undefined. Force that one
+  // outcome without making the integration test execute an enormous long task.
+  observedReviewLines.mockReturnValue(undefined);
+  await mount();
+  await click("history-entry");
+  expect(container.textContent).toContain("差异超过计算预算");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  observedReviewLines.mockReset();
+  const ignore = container.querySelector<HTMLInputElement>(".hu-review-check input")!;
+  await act(() => ignore.click());
+  expect(container.querySelector(".hu-review-body")?.textContent).toContain("new");
+  expect(container.querySelector('[data-testid="history-stats"] .added')?.textContent).toBe("+1");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  await clickButton(button("恢复到此版本"));
+  expect(call).not.toHaveBeenCalled();
+  await act(() => ignore.click());
+  expect(container.textContent).toContain("差异超过计算预算");
+  expect(button("恢复到此版本").disabled).toBe(true);
+});
+
+test.each(["只读资料库", "未确认权限", "权限读取失败"] as const)(
+  "%s 仍可阅读和忽略空白，但不会提供恢复审批入口",
+  async (permission) => {
+    const path = "可读.md";
+    if (permission === "只读资料库") data.set("vault.info", { readOnly: true });
+    else if (permission === "未确认权限") data.delete("vault.info");
+    else failedReads.add("vault.info");
+    data.set("notes.list", [{ path, title: "可读" }]);
+    data.set("history.timelinePage", [
+      { id: "old", path, title: "旧版", at: "2026-12-10T12:00:00Z", source: "checkpoint" },
+    ]);
+    data.set("history.read", { text: "  old  \n" });
+    data.set("notes.read", { text: "new\n", version: "v1" });
+    await mount();
+    await click("history-entry");
+    expect(container.querySelector(".hu-review-body")?.textContent).toContain("old");
+    const ignore = container.querySelector<HTMLInputElement>(".hu-review-check input")!;
+    await act(() => ignore.click());
+    expect(container.querySelector(".hu-review-body")?.textContent).toContain("new");
+    expect(button("恢复到此版本").disabled).toBe(true);
+    await clickButton(button("恢复到此版本"));
+    expect(dialog()).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  },
+);
+
+const discardFixture = () => {
+  const repository = {
+    id: "a".repeat(64),
+    head: "1".repeat(40),
+    symbolicRef: "refs/heads/main",
+    index: "2".repeat(64),
+  };
+  const status = {
+    isRepo: true,
+    branch: "main",
+    workbenchRepository: repository,
+    files: [
+      { path: "one.md", index: "M", worktree: "M" },
+      { path: "two.md", index: " ", worktree: "M" },
+      { path: "new.md", index: "?", worktree: "?" },
+    ],
+  };
+  const approval = {
+    path: "one.md",
+    repository,
+    parentIdentity: "b".repeat(64),
+    indexBlob: "3".repeat(40),
+    indexMode: "100644",
+    before: { sha256: "c".repeat(64), bytes: 25, identity: "d".repeat(64) },
+    restoredSha256: "e".repeat(64),
+    restoredBytes: 12,
+  };
+  data.set("git.status", status);
+  return { status, approval };
+};
+const discardNotice = () => container.querySelector('[data-testid="git-discard-receipt"]')?.textContent;
+const discardLookup = { capability: "git.discard.approved", intentKey: "11111111-1111-4111-8111-111111111111" };
+
+test("Git 弃用只从工作区当前文件打开独立确认，取消不写且成功按明确原意图回读", async () => {
+  const { status, approval } = discardFixture();
+  await mount("git/worktree/one.md");
+  call.mockResolvedValueOnce(approval);
+  await click("git-discard-preview");
+  expect(dialog().textContent).toContain("one.md");
+  expect(dialog().textContent).not.toContain("two.md");
+  expect(dialog().textContent).toContain("暂存区");
+  expect(
+    button("确认放弃未暂存更改", dialog()).dataset.variant ?? button("确认放弃未暂存更改", dialog()).className,
+  ).toContain("danger");
+  await clickButton(button("取消", dialog()));
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "git.discard.preview",
+    { path: "one.md", expected: approval.repository },
+    { signal: expect.anything() },
+  );
+  expect(readOperation).not.toHaveBeenCalled();
+  call.mockResolvedValueOnce(approval);
+  call.mockResolvedValueOnce({
+    ok: true,
+    path: approval.path,
+    index: approval.repository.index,
+    restoredSha256: approval.restoredSha256,
+  });
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", {
+      ...status,
+      files: status.files.map((f) => (f.path === approval.path ? { ...f, worktree: " " } : f)),
+    });
+  });
+  await click("git-discard-preview");
+  await clickButton(button("确认放弃未暂存更改", dialog()));
+  expect(call).toHaveBeenLastCalledWith(discardLookup.capability, approval, {
+    write: true,
+    intentKey: discardLookup.intentKey,
+  });
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
+  expect(refetchGitStatus).toHaveBeenCalledOnce();
+  expect(discardNotice()).toContain("已放弃未暂存更改");
+  expect(readOperation).not.toHaveBeenCalled();
+});
+
+test("Git 弃用未跟踪禁用，已核对index漂移则确认禁用；无写入", async () => {
+  const { status, approval } = discardFixture();
+  await mount("git/worktree/new.md");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="git-discard-preview"]')?.disabled).toBe(true);
+  expect(container.textContent).toContain("未跟踪文件不会由弃用操作删除");
+  await mount("git/worktree/one.md");
+  call.mockResolvedValueOnce(approval);
+  await click("git-discard-preview");
+  data.set("git.status", { ...status, workbenchRepository: { ...approval.repository, index: "f".repeat(64) } });
+  await mount();
+  expect(button("确认放弃未暂存更改", dialog()).disabled).toBe(true);
+  await clickButton(button("取消", dialog()));
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(0);
+});
+
+test("Git 弃用结果未知只回查原意图，原回执成功不覆盖后来工作区变化", async () => {
+  const { status, approval } = discardFixture();
+  call.mockResolvedValueOnce(approval).mockRejectedValueOnce(new Error("连接中断"));
+  readOperation.mockResolvedValueOnce({
+    capability: discardLookup.capability,
+    operationId: "22222222-2222-4222-8222-222222222222",
+    state: "accepted",
+  });
+  await mount("git/worktree/one.md");
+  await click("git-discard-preview");
+  await clickButton(button("确认放弃未暂存更改", dialog()));
+  expect(discardNotice()).toContain("已受理");
+  expect(container.querySelector<HTMLButtonElement>('[data-testid="git-discard-preview"]')?.disabled).toBe(true);
+  expect(refetchGitStatus).not.toHaveBeenCalled();
+  readOperation.mockResolvedValueOnce({
+    capability: discardLookup.capability,
+    operationId: "22222222-2222-4222-8222-222222222222",
+    state: "completed",
+    result: {
+      ok: true,
+      data: {
+        ok: true,
+        path: approval.path,
+        index: approval.repository.index,
+        restoredSha256: approval.restoredSha256,
+      },
+    },
+  });
+  refetchGitStatus.mockImplementationOnce(async () => {
+    data.set("git.status", status);
+  });
+  await click("git-discard-recheck");
+  expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([discardLookup, discardLookup]);
+  expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
+  expect(discardNotice()).toContain("当前工作文件或 Git 状态已变化");
+});

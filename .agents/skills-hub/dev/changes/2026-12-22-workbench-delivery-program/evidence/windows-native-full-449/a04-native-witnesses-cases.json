@@ -1,0 +1,54 @@
+{
+  "result": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0,
+    "total": 2
+  },
+  "cases": [
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1451,
+      "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 11401
+        }
+      ]
+    },
+    {
+      "file": "workflows/mail.spec.ts",
+      "line": 1691,
+      "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+      "status": "expected",
+      "outcomes": [
+        {
+          "status": "passed",
+          "duration": 4605
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "expectedCount": 2,
+    "originalCount": 24,
+    "actualCaseCount": 2,
+    "notSelectedByDesign": 22,
+    "witnesses": [
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+        "line": 1451
+      },
+      {
+        "file": "workflows/mail.spec.ts",
+        "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+        "line": 1691
+      }
+    ],
+    "verified": true
+  }
+}

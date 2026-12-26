@@ -1,4 +1,4 @@
-import { DirectoryFileTree, type FileTreeEntry, type LoadFileTreePage } from "@huhu/ui";
+import { DirectoryFileTree, type FileTreeEntry, type LoadFileTreePage } from "@huhu/ui/file-tree";
 import { useEngine } from "@huhu/workbench";
 import { useCallback, useState } from "react";
 import type { FileDirectory } from "../shared/files.js";

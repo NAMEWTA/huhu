@@ -1,17 +1,14 @@
 import type { TaskDto } from "@huhu/contracts";
-import { Banner, Button, Segmented } from "@huhu/ui";
-import { List, Network } from "lucide-react";
 import {
-  Component,
-  lazy,
-  Suspense,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+  Banner,
+  Button,
+  Segmented,
+  VirtualRowGroups,
+  type VirtualRowGroup,
+  type VirtualRowGroupGeometry,
+} from "@huhu/ui";
+import { List, Network } from "lucide-react";
+import { Component, lazy, Suspense, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { plainRail, railLayout, type RailRow } from "../shared/task-rail.js";
 import type { DependencyIndex } from "../shared/dependency-index.js";
 import { t } from "./i18n.js";
@@ -45,13 +42,11 @@ export function useRail(tasks: readonly TaskDto[], index: DependencyIndex<TaskDt
 }
 type Rail = NonNullable<ReturnType<typeof useRail>>;
 
-/** 标签折行后按实际行高绘制，轨道仍经过各行的完成圆圈。 */
+/** 一任务一测量组。轨道按同一窗口实测高度绘制，数据和选择在工作台持有。 */
 export function RailList({
   tasks,
   rail,
   ctx,
-  index,
-  lanes,
 }: {
   tasks: readonly TaskDto[];
   rail: Rail | null;
@@ -59,59 +54,62 @@ export function RailList({
   index: DependencyIndex<TaskDto>;
   lanes: number;
 }) {
-  const list = useRef<HTMLDivElement>(null);
-  const [heights, setHeights] = useState<number[]>([]);
-  const hasTracks = Boolean(rail?.paths.length) && !ctx.selection;
-  useLayoutEffect(() => {
-    if (!hasTracks || !list.current) return;
-    const rows = [...list.current.children].filter(
-      (element): element is HTMLElement =>
-        element instanceof HTMLElement && element.classList.contains("tasks-row-wrap"),
-    );
-    function measure() {
-      const measured = rows.map((row) => row.offsetHeight || 64);
-      setHeights((previous) =>
-        previous.length === measured.length && previous.every((height, i) => height === measured[i])
-          ? previous
-          : measured,
-      );
+  const windowed = tasks.length > 80;
+  const batches = useMemo<VirtualRowGroup<string>[]>(
+    () => tasks.map((task, start) => ({ key: task.id, start, end: start + 1 })),
+    [tasks],
+  );
+  const selectedIndex = tasks.findIndex(({ id }) => id === ctx.selectedId);
+  const renderRail = (geometry: VirtualRowGroupGeometry) => {
+    if (!rail?.routeCount || !geometry.totalHeight || !geometry.batch(tasks.length - 1)) return null;
+    function row(index: number): RailRow {
+      // getTotalSize has populated the same complete measurement cache used
+      // to position the mounted task groups (estimates only for unseen rows).
+      const { top, bottom } = geometry.batch(index)!;
+      return { top, mid: (top + bottom) / 2, bottom, clear: 12 };
     }
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    for (const row of rows) observer.observe(row);
-    return () => observer.disconnect();
-  }, [hasTracks, tasks]);
-  const measuredRail = useMemo(() => {
-    if (!hasTracks || heights.length !== tasks.length || heights.every((height) => height === 64)) return rail;
-    let top = 0;
-    const rows = heights.map((height): RailRow => {
-      const row = { top, mid: top + height / 2, bottom: top + height, clear: 12 };
-      top = row.bottom;
-      return row;
-    });
-    return railLayout(tasks, index, lanes, (i) => rows[i]!) ?? rail;
-  }, [hasTracks, heights, index, lanes, rail, tasks]);
-  if (ctx.selection) return tasks.map((task) => <TaskRow key={task.id} task={task} ctx={ctx} />);
-  const layout = measuredRail ?? { ...plainRail, x: () => plainRail.x, paths: [], height: 0 };
+    const paths = rail.drawRows(row, windowed ? geometry.mountedIndexes : undefined);
+    return (
+      <svg className="tasks-rail" width={rail.gutter} height={geometry.totalHeight} aria-hidden="true">
+        {paths.map((path) => (
+          <path key={path.key} d={path.d} className={path.live ? "is-live" : undefined} />
+        ))}
+      </svg>
+    );
+  };
   return (
     <div
-      ref={list}
-      className="tasks-rail-list"
-      data-testid="task-rail-list"
-      data-rail={rail ? "lines" : "plain"}
-      style={{ "--gutter": `${layout.gutter}px` } as CSSProperties}
+      className={ctx.selection ? "tasks-rail-selection" : "tasks-rail-list"}
+      data-testid={ctx.selection ? undefined : "task-rail-list"}
+      data-rail={ctx.selection ? undefined : rail ? "lines" : "plain"}
+      style={ctx.selection ? undefined : ({ "--gutter": `${rail?.gutter ?? plainRail.gutter}px` } as CSSProperties)}
     >
-      {layout.paths.length > 0 ? (
-        <svg className="tasks-rail" width={layout.gutter} height={layout.height} aria-hidden="true">
-          {layout.paths.map((path) => (
-            <path key={path.key} d={path.d} className={path.live ? "is-live" : undefined} />
-          ))}
-        </svg>
-      ) : null}
-      {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} ctx={ctx} railX={layout.x(task)} />
-      ))}
+      <VirtualRowGroups
+        batches={batches}
+        selectedIndex={selectedIndex}
+        pinnedKeys={ctx.removing}
+        windowed={windowed}
+        scrollSelector=".tasks-scroll"
+        rowSelector=".tasks-row-wrap"
+        headingSelector="h2"
+        estimatedRowHeight={ctx.selection ? 58 : 64}
+        groupClassName="tasks-rail-batch"
+        containerClassName="tasks-rail-window"
+        {...(!ctx.selection && rail?.routeCount ? { renderOverlay: renderRail } : {})}
+        renderBatch={({ start }) => {
+          const task = tasks[start]!;
+          return (
+            <TaskRow
+              key={task.id}
+              task={task}
+              ctx={ctx}
+              position={start + 1}
+              setSize={tasks.length}
+              {...(ctx.selection ? {} : { railX: rail?.x(task) ?? plainRail.x })}
+            />
+          );
+        }}
+      />
     </div>
   );
 }

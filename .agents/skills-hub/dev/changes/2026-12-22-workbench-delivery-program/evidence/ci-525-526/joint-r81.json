@@ -1,0 +1,951 @@
+{
+  "run": 526,
+  "url": "https://github.com/NAMEWTA/huhu/actions/runs/51763289860",
+  "officialArtifact": {
+    "id": 17839397804,
+    "bytes": 173956,
+    "sha256": "34e48c233c7eea3552f86938d702885f645246713cdf4eb4372ac107577ae57d",
+    "members": 86,
+    "zipCrc": "all verified"
+  },
+  "product": "4cf46349553351d630df3f3aed0234b4c6b15ac7",
+  "tree": "aaad2cb857fa1bc0b4ccabfb5e9dc4b23f786730",
+  "qa": "9fb6d70b0b964311c12c1063f321c87d91340650",
+  "platform": "hosted Ubuntu 22.04",
+  "status": "incomplete",
+  "qualifiesWholeTicketOrA24": false,
+  "summarySha256": "06e002932a0c1bbac6431af6cca1fda31aa64af4fbf4c73952d89e89658330b0",
+  "stages": {
+    "create-product": "passed",
+    "pnpm-version": "passed",
+    "pnpm-store": "passed",
+    "frozen-install": "passed",
+    "lint": "failed",
+    "typecheck": "failed",
+    "format": "failed",
+    "chromium": "passed",
+    "vitest-version": "passed",
+    "unit-image-view": "passed",
+    "unit-versioning-entry": "passed",
+    "unit-file-viewer-routing": "passed",
+    "unit-file-tree-feedback": "passed",
+    "unit-workbench-baseline": "passed",
+    "unit-workbench-discard": "passed",
+    "unit-discard-ui": "passed",
+    "unit-owned-close": "passed",
+    "unit-b-eleven-create-parent": "passed",
+    "unit-b-eleven-create-engine": "passed",
+    "unit-b-eleven-create-ui": "passed",
+    "product-build": "passed",
+    "web-build": "passed",
+    "browser-attachment-in-flight": "passed",
+    "browser-attachment-native-web": "incomplete",
+    "browser-versioning-desktop": "passed",
+    "browser-discard-native": "passed",
+    "browser-tree-desktop-paths": "incomplete",
+    "browser-task-links-narrow": "passed",
+    "browser-b-eleven-create-native": "passed",
+    "browser-dashboard-native-web": "passed"
+  },
+  "selectedUnits": {
+    "unit-b-eleven-create-engine": {
+      "memberSha256": "330b4c351ce40e38fc7661d61d266e7a12953ee3dc72d0527867584adb273d89",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 2,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-b-eleven-create-parent": {
+      "memberSha256": "ef5e3055d4261f55c69ca65b2086a78b625188db75d6ff83dcad3b2e9928758a",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 2,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-b-eleven-create-ui": {
+      "memberSha256": "b405950a4a99dd30eb67df29ad458ab2746ed816e354534c76ea2a500470571c",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 1,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-discard-ui": {
+      "memberSha256": "e386b08a2b28a4e254418925d310068b4b4ba47aabdd44dd1b1872bab67e84dd",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 3,
+      "outsideSelectionRegistered": 62
+    },
+    "unit-file-tree-feedback": {
+      "memberSha256": "12574710d57d70c38f53c1a972a08bbf5d9db310472705243ba2f7653d7c498a",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 12,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-file-viewer-routing": {
+      "memberSha256": "4a7f311bdc7f817fdecef95bf66d94b2dd57d6bd7995bc6a2c13af6ea263cf4a",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 16,
+        "passed": 16,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 16,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-image-view": {
+      "memberSha256": "cf289e9205c81fc076c38be53e7c898381c869dcf47dd0b574b0a0aeedad6fe8",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 31,
+        "passed": 31,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 31,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-owned-close": {
+      "memberSha256": "ce1c2fac8289768b3fb48362089c052c78f6ded3cebfa962b7beedc880e099d4",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 5,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-versioning-entry": {
+      "memberSha256": "4802cedc56bb9162fc01acc6c91562cabc1367c06afbdfd2a139c768d9fa4ada",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 8,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-workbench-baseline": {
+      "memberSha256": "2809f7aadccf4a532319600342c6a1bc2152d4f69a3a0527c0466382dc7d5dac",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 18,
+        "passed": 18,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 18,
+      "outsideSelectionRegistered": 0
+    },
+    "unit-workbench-discard": {
+      "memberSha256": "6c767d3c2c0480fab9bebf7a351ddd7faf55a3f80c34f702fe190fba05af44d3",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "counts": {
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "expected": 9,
+      "outsideSelectionRegistered": 0
+    }
+  },
+  "browserJourneys": {
+    "browser-attachment-in-flight": {
+      "memberSha256": "abaf1d18a860e0af9b3d5a84b14c605c072adf43c15e1f2c4db179c3041a88d3",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置",
+          "titleId": "bbae4a3bf0212aad862eb2719620dcc4bebafa3f30702163e2f1bd5c6f22c811",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-attachment-native-web": {
+      "memberSha256": "69224d39943e83bfe2e1dcf0f742a10b39e6ee794f5fdb29fb04efa418f8281d",
+      "inventoryExact": true,
+      "verdict": "incomplete",
+      "cases": [
+        {
+          "title": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+          "titleId": "d7e3eaaadf8327b4a7c792adb3ef10f9b57a9355e7744136b6969e0dbcd73ae8",
+          "state": "failed",
+          "failure": {
+            "kind": "assertion",
+            "category": "assertion",
+            "sourceLine": 366,
+            "sourceSymbols": [
+              "expect"
+            ]
+          },
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-b-eleven-create-native": {
+      "memberSha256": "2d616bac562b2177886391aa3ce6ae2b304a8a1906406334ae6cef2f65bee60b",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "B11 普通明确md引用真缺失经确认新建、取消无写，回任务原正文保留",
+          "titleId": "1c3c782ce470031fa1c72aadb3fe05e406432c86d7720a13e3904f506944287e",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-dashboard-native-web": {
+      "memberSha256": "590fa34522e3514927914346b4e64df9d474d3ff64141d919867ff73dd647ae1",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+          "titleId": "04d05f188a342b431df7f9cf497cb11c32565e63765dfe6cd205279abf89f61c",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-discard-native": {
+      "memberSha256": "b5b6006cedc667b2759d2092af7771a5e61154d60d88d107b7ecc83e3b05aec7",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到保存保留已暂存和所有邻项",
+          "titleId": "50f80ef04c2546bea05da0ee4c40aef27f0c6d376746a5d1b151092ff51065bb",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-task-links-narrow": {
+      "memberSha256": "503485448c4eeeafc7262147124d8b965fc78b1f71366f27e2dddd1de4edec79",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务",
+          "titleId": "33578ee4eb67f9cb37764c100560b4e71d4a1c04111859ac07f81dc1e67e29ca",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-tree-desktop-paths": {
+      "memberSha256": "f0ac7b7b4b263ddd51e63a281e4e0bd050ee7bfea85410138f8467b3dfd7fd86",
+      "inventoryExact": true,
+      "verdict": "incomplete",
+      "cases": [
+        {
+          "title": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+          "titleId": "b5e3d4c74c3ea616cb2b4de36b31e0e3b4917963a67a7824bc392eaff31c3bb0",
+          "state": "failed",
+          "failure": {
+            "kind": "assertion",
+            "category": "assertion",
+            "sourceLine": 614,
+            "sourceSymbols": [
+              "expect"
+            ]
+          },
+          "attempts": 1
+        }
+      ]
+    },
+    "browser-versioning-desktop": {
+      "memberSha256": "fba141c1bb96aba402dc220fb6312c715b26d14f0759ac38205066b0fc785b38",
+      "inventoryExact": true,
+      "verdict": "passed",
+      "cases": [
+        {
+          "title": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+          "titleId": "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3",
+          "state": "passed",
+          "attempts": 1
+        }
+      ]
+    }
+  },
+  "partitions": {
+    "originalR8": {
+      "units": [
+        102,
+        102
+      ],
+      "browsers": [
+        5,
+        7
+      ]
+    },
+    "additionalB11": {
+      "units": [
+        5,
+        5
+      ],
+      "browsers": [
+        1,
+        1
+      ]
+    }
+  },
+  "quality": {
+    "lint-diagnostics.json": {
+      "logBytes": 1067,
+      "observedLogSha256": "a763f0ed42eb5008b0ccc1afb4490155860fdf09b9769961104297bbe4616e81",
+      "scanTruncated": false,
+      "limitedRows": false,
+      "omittedUniqueDiagnostics": 0,
+      "diagnostics": [
+        {
+          "kind": "tool-error-code",
+          "code": "ELIFECYCLE"
+        }
+      ],
+      "lintChecks": [
+        {
+          "name": "oxlint",
+          "state": "passed",
+          "warnings": 0,
+          "errors": 0
+        },
+        {
+          "name": "lint-rules-fixtures",
+          "state": "passed"
+        },
+        {
+          "name": "check-ui-colors",
+          "state": "passed"
+        },
+        {
+          "name": "check-css-layers",
+          "state": "passed"
+        },
+        {
+          "name": "check-css-classes",
+          "state": "passed"
+        },
+        {
+          "name": "check-css-ownership",
+          "state": "passed"
+        },
+        {
+          "name": "check-css-duplicates",
+          "state": "failed",
+          "errors": 1
+        }
+      ],
+      "detailedLint": [
+        {
+          "kind": "repo-lint-source",
+          "checker": "check-css-duplicates",
+          "rule": "check-css-duplicates",
+          "file": "plugins/notes/src/ui/notes.css"
+        }
+      ],
+      "omittedLintRows": 0
+    },
+    "typecheck-diagnostics.json": {
+      "logBytes": 1263,
+      "observedLogSha256": "cea2faa28f1d7c1aa02bfda8eb9c8348cd3d6b6633a0e1c01ea789f14e63fca9",
+      "scanTruncated": false,
+      "limitedRows": false,
+      "omittedUniqueDiagnostics": 0,
+      "diagnostics": [
+        {
+          "kind": "typescript-error",
+          "code": "TS2322",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 266,
+          "column": 7,
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "code": "TS18048",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 272,
+          "column": 19,
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "code": "TS18048",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 273,
+          "column": 27,
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "code": "TS2345",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 276,
+          "column": 26,
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "tool-error-code",
+          "code": "ELIFECYCLE"
+        },
+        {
+          "kind": "tool-error-code",
+          "code": "ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL"
+        }
+      ],
+      "typeErrorLines": 4,
+      "detailedTypeErrors": [
+        {
+          "kind": "typescript-error",
+          "errorOrdinal": 1,
+          "code": "TS2322",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 266,
+          "column": 7,
+          "resolution": "serial-failed-workspace-relative-path",
+          "workspace": "packages/workbench",
+          "workspacePackage": "@huhu/workbench",
+          "workspaceEvidence": "verified-serial-failure-footer",
+          "workspaceScopeCounts": {
+            "vendor": 3,
+            "typecheck": 26,
+            "total": 27,
+            "observed": 2
+          },
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "errorOrdinal": 2,
+          "code": "TS18048",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 272,
+          "column": 19,
+          "resolution": "serial-failed-workspace-relative-path",
+          "workspace": "packages/workbench",
+          "workspacePackage": "@huhu/workbench",
+          "workspaceEvidence": "verified-serial-failure-footer",
+          "workspaceScopeCounts": {
+            "vendor": 3,
+            "typecheck": 26,
+            "total": 27,
+            "observed": 2
+          },
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "errorOrdinal": 3,
+          "code": "TS18048",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 273,
+          "column": 27,
+          "resolution": "serial-failed-workspace-relative-path",
+          "workspace": "packages/workbench",
+          "workspacePackage": "@huhu/workbench",
+          "workspaceEvidence": "verified-serial-failure-footer",
+          "workspaceScopeCounts": {
+            "vendor": 3,
+            "typecheck": 26,
+            "total": 27,
+            "observed": 2
+          },
+          "package": "@huhu/workbench"
+        },
+        {
+          "kind": "typescript-error",
+          "errorOrdinal": 4,
+          "code": "TS2345",
+          "file": "packages/workbench/src/settings/StoragePage.tsx",
+          "line": 276,
+          "column": 26,
+          "resolution": "serial-failed-workspace-relative-path",
+          "workspace": "packages/workbench",
+          "workspacePackage": "@huhu/workbench",
+          "workspaceEvidence": "verified-serial-failure-footer",
+          "workspaceScopeCounts": {
+            "vendor": 3,
+            "typecheck": 26,
+            "total": 27,
+            "observed": 2
+          },
+          "package": "@huhu/workbench"
+        }
+      ],
+      "omittedTypeRows": 0,
+      "allObservedTypeErrorsRetained": true
+    },
+    "format-diagnostics.json": {
+      "logBytes": 414,
+      "observedLogSha256": "7121659316cde272ee429f4166cd76e392d01641d99a04dabc2b2b35642ed983",
+      "scanTruncated": false,
+      "limitedRows": false,
+      "omittedUniqueDiagnostics": 0,
+      "diagnostics": [
+        {
+          "kind": "formatting",
+          "file": "apps/engine/src/boot-vault.ts"
+        },
+        {
+          "kind": "formatting",
+          "file": "apps/engine/test/watch-prepared-fanout.test.ts"
+        },
+        {
+          "kind": "formatting",
+          "file": "plugins/versioning/src/engine/repo.ts"
+        },
+        {
+          "kind": "tool-error-code",
+          "code": "ELIFECYCLE"
+        }
+      ]
+    }
+  },
+  "b10OriginalInline": {
+    "host": "desktop",
+    "savedY": 161.796875,
+    "reopenedY": 1538.796875,
+    "originalConnected": true,
+    "positions": [
+      {
+        "phase": "before-right-click",
+        "state": {
+          "connected": true,
+          "imageY": 161.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "other",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 1439,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      },
+      {
+        "phase": "after-right-click",
+        "state": {
+          "connected": true,
+          "imageY": 161.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "menu",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 1439,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      },
+      {
+        "phase": "viewer-requested",
+        "state": {
+          "connected": true,
+          "imageY": 161.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "menu",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 1439,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      },
+      {
+        "phase": "viewer-visible",
+        "state": {
+          "connected": true,
+          "imageY": 161.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "viewer",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 1439,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      },
+      {
+        "phase": "escape-sent",
+        "state": {
+          "connected": true,
+          "imageY": 161.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "other",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 153.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 1439,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      },
+      {
+        "phase": "viewer-closed",
+        "state": {
+          "connected": true,
+          "imageY": 1538.796875,
+          "imageWidth": 899.875,
+          "imageHeight": 674.90625,
+          "focus": "rich",
+          "scrollOwners": [
+            {
+              "depth": 3,
+              "owner": "other",
+              "top": 0,
+              "y": 1530.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 4,
+              "owner": "other",
+              "top": 0,
+              "y": 1530.796875,
+              "height": 705,
+              "scrollHeight": 709
+            },
+            {
+              "depth": 10,
+              "owner": "other",
+              "top": 62,
+              "y": 162,
+              "height": 632,
+              "scrollHeight": 2188
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "b09OriginalMiddle": {
+    "protocol": 1,
+    "phase": "middle-modifier-selection",
+    "before": {
+      "treeFound": true,
+      "scrollTop": 2028,
+      "scrollHeight": 4368,
+      "selectedFixtureRows": 1,
+      "flowSyntheticRows": 36,
+      "rows": {
+        "folder": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "child": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "first": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "middle": {
+          "mounted": 1,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 1
+        },
+        "last": {
+          "mounted": 1,
+          "selected": 1,
+          "ariaSelected": 1,
+          "focused": 1,
+          "parked": 1,
+          "inScrollViewport": 0
+        }
+      }
+    },
+    "after": {
+      "treeFound": true,
+      "scrollTop": 1846,
+      "scrollHeight": 4368,
+      "selectedFixtureRows": 0,
+      "flowSyntheticRows": 36,
+      "rows": {
+        "folder": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "child": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "first": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        },
+        "middle": {
+          "mounted": 1,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 1,
+          "parked": 0,
+          "inScrollViewport": 1
+        },
+        "last": {
+          "mounted": 0,
+          "selected": 0,
+          "ariaSelected": 0,
+          "focused": 0,
+          "parked": 0,
+          "inScrollViewport": 0
+        }
+      }
+    },
+    "events": [
+      {
+        "event": "pointerdown",
+        "target": "middle",
+        "ctrl": true,
+        "meta": false,
+        "shift": false,
+        "alt": false,
+        "button": 0,
+        "defaultPrevented": false,
+        "selected": false,
+        "ariaSelected": false,
+        "focused": false,
+        "parked": false
+      },
+      {
+        "event": "mousedown",
+        "target": "middle",
+        "ctrl": true,
+        "meta": false,
+        "shift": false,
+        "alt": false,
+        "button": 0,
+        "defaultPrevented": false,
+        "selected": false,
+        "ariaSelected": false,
+        "focused": false,
+        "parked": false
+      },
+      {
+        "event": "pointerup",
+        "target": "middle",
+        "ctrl": true,
+        "meta": false,
+        "shift": false,
+        "alt": false,
+        "button": 0,
+        "defaultPrevented": false,
+        "selected": false,
+        "ariaSelected": false,
+        "focused": true,
+        "parked": false
+      },
+      {
+        "event": "mouseup",
+        "target": "middle",
+        "ctrl": true,
+        "meta": false,
+        "shift": false,
+        "alt": false,
+        "button": 0,
+        "defaultPrevented": false,
+        "selected": false,
+        "ariaSelected": false,
+        "focused": true,
+        "parked": false
+      },
+      {
+        "event": "click",
+        "target": "none",
+        "ctrl": true,
+        "meta": false,
+        "shift": false,
+        "alt": false,
+        "button": 0,
+        "defaultPrevented": false,
+        "selected": null,
+        "ariaSelected": null,
+        "focused": null,
+        "parked": null
+      }
+    ],
+    "overflow": false
+  },
+  "boundary": "The exact source qualified the B03 discard and B11 missing-note create journeys on this host, not all of B03/B11. The later B11 focus assertion was not in this real native run. B09 middle Ctrl press did not produce the expected selected row. B10 ordinary document image changed viewport only during native close; its separate in-flight close-and-swap case passed."
+}

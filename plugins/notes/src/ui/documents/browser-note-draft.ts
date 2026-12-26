@@ -1,26 +1,24 @@
-import { browserDraftStorage, createRequestId, type EngineEndpoint } from "@huhu/workbench";
+import { browserDraftStorage, createRequestId, type EngineEndpoint, type RecordDraft } from "@huhu/workbench";
 import type { BrowserNoteDraft, SessionDraft } from "./DocumentSession.js";
 
 export function browserNoteDraft(endpoint: EngineEndpoint, path: string): BrowserNoteDraft | undefined {
   const storage = browserDraftStorage(endpoint, path);
   if (!storage) return undefined;
-  function read(): (SessionDraft & { version: string }) | null {
-    const raw = storage!.read();
-    if (!raw) return null;
-    let value: Partial<SessionDraft & { version: string }>;
-    try {
-      value = JSON.parse(raw) as typeof value;
-    } catch {
-      return null;
-    }
+  function read(record?: RecordDraft): (SessionDraft & { version: string }) | null {
+    const raw = storage!.read(record);
+    if (raw === null) return null;
+    const value = JSON.parse(raw) as Partial<SessionDraft & { version: string }>;
     if (
       !value ||
       typeof value.version !== "string" ||
       typeof value.text !== "string" ||
       typeof value.baseVersion !== "string" ||
-      typeof value.savedAt !== "string"
+      typeof value.savedAt !== "string" ||
+      !value.version ||
+      (value.outcome !== undefined && value.outcome !== "unknown") ||
+      (value.matchesSubmitted !== undefined && (value.outcome !== "unknown" || value.matchesSubmitted !== true))
     )
-      return null;
+      throw new Error("笔记草稿格式异常，请导出核对。");
     return {
       version: value.version,
       text: value.text,

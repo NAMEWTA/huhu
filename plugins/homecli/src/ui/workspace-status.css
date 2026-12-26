@@ -1,0 +1,181 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .homecli-relay-notice {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-inline-size: 0;
+    padding: 5px clamp(8px, 1.7cqi, 18px);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: var(--fs-list);
+  }
+  .homecli-relay-notice > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .homecli-relay-notice > svg {
+    flex: none;
+  }
+  .homecli-relay-notice > small {
+    flex-basis: 100%;
+    padding-inline-start: 24px;
+    overflow-wrap: anywhere;
+  }
+}
+
+@layer modules {
+  .homecli-graph-main {
+    background: var(--panel);
+    min-inline-size: 0;
+    min-block-size: 0;
+  }
+
+  .homecli-tools-scope {
+    font-size: var(--fs-list);
+    line-height: 1.4;
+    display: grid;
+    min-inline-size: 0;
+    gap: 2px 6px;
+    padding: 4px 0;
+  }
+  .homecli-tools-scope > code {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .homecli-change-branch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 7px;
+    background: var(--muted-bg);
+    border-radius: 4px;
+  }
+  .homecli-change-branch > svg {
+    flex: none;
+  }
+  .homecli-change-branch > strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .homecli-change-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: auto;
+  }
+
+  .homecli-file-preview {
+    min-inline-size: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--panel);
+  }
+  .homecli-file-preview-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 8px;
+    background: var(--muted-bg);
+    border-block-end: 1px solid var(--line);
+  }
+  .homecli-file-preview-heading h3 {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    font-size: var(--fs-list);
+  }
+  .homecli-file-preview :is(pre, p) {
+    padding: 6px 7px;
+  }
+}
+
+@layer modules {
+  .homecli-layout > .hu-adjustable-separator {
+    position: absolute;
+    z-index: 4;
+    inset-block: 0;
+    inset-inline-start: var(--agent-sidebar-width);
+    inline-size: 7px;
+    margin-inline: -3.5px;
+  }
+  .homecli-inspector {
+    display: grid;
+    position: relative;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    z-index: 3;
+    min-inline-size: 0;
+    min-block-size: 0;
+    background: var(--panel);
+  }
+  .homecli-inspector > .hu-adjustable-separator {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 100%;
+    inline-size: var(--pane-separator-size);
+    background: transparent;
+  }
+  .homecli-layout .hu-adjustable-separator:not(:hover, :focus-visible, [data-resizing])::before {
+    inset-inline: 50% auto;
+    inline-size: 1px;
+    background: var(--line);
+  }
+  .homecli-inspector > .homecli-workbench-auxiliary[hidden] {
+    display: none;
+  }
+  .homecli-inspector .homecli-panel-heading {
+    min-block-size: 34px;
+    font-size: var(--fs-list);
+  }
+  .homecli-space-body[data-overlay] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .homecli-space-body[data-overlay] > .homecli-inspector {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: min(100%, var(--inspector-width));
+  }
+  .homecli-project-checkouts {
+    padding-inline-start: 3px;
+    border-inline-start: 1px solid var(--line);
+  }
+  .homecli-agent-line {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+  }
+  .homecli-agent-line [data-testid="space-session"] {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  :is(.homecli-agent-line, .homecli-tools-tree-row) {
+    min-block-size: 30px;
+  }
+  .homecli-project-sessions:not(.homecli-branch *) {
+    max-block-size: 36dvh;
+    overflow: auto;
+  }
+  .homecli-branch {
+    border-inline-start: 1px solid var(--line);
+    margin-inline-start: 7px;
+  }
+  @media (pointer: coarse) {
+    .homecli-layout:not(.homecli-sidebar-hidden, .homecli-mobile-layout) > .homecli-spaces {
+      margin-inline-end: 22px;
+    }
+    .homecli-layout:not(.homecli-sidebar-hidden, .homecli-mobile-layout) > .homecli-main {
+      margin-inline-start: 22px;
+    }
+    .homecli-layout > .hu-adjustable-separator {
+      margin-inline: -22px;
+    }
+  }
+}

@@ -1,6 +1,7 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "./fixtures/plugin-preferences.js";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
@@ -107,7 +108,7 @@ test("C12base 桌面和 Web 按原路径、计划修订及派遣标识核实写�
     const webAssetsDir = path.join(root, "web");
     mkdirSync(vaultPath);
     mkdirSync(webAssetsDir);
-    writeFileSync(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
+    writeWebFixture(webAssetsDir, fixtureEntry("Workbench fixture"));
     seedPluginPreferences(vaultPath, { notes: true, tasks: true, automations: true, homecli: true });
     engine = await boot({ vaultPath, webAssetsDir, create: true, taskDispatchExecutor: null });
     const local = desktop(engine);

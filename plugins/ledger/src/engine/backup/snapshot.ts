@@ -295,7 +295,18 @@ export function requireAttachment(bytes: Uint8Array | undefined, metadata: Store
 }
 
 export function ledgerPackageSelection(files: VaultFiles, includeAttachments = true) {
+  return ledgerSelection(files, includeAttachments, false);
+}
+
+/** Explicit Git is separate from the normal full Vault backup. Local
+ * operation replay receipts must not migrate with financial facts. */
+export function ledgerScopeSelection(files: VaultFiles, includeAttachments: boolean) {
+  return ledgerSelection(files, includeAttachments, true);
+}
+
+function ledgerSelection(files: VaultFiles, includeAttachments: boolean, explicitScope: boolean) {
   const expected = new Map<string, string>();
+  const knownAttachmentPaths = new Set<string>();
   const computedFiles = new Map<string, Uint8Array>();
   function ledgerEntry(relative: string) {
     const key = relative.toLowerCase();
@@ -317,19 +328,31 @@ export function ledgerPackageSelection(files: VaultFiles, includeAttachments = t
     const index = indexSchema.parse(JSON.parse(read(indexPath).toString("utf8")));
     if (new Set(index.ids).size !== index.ids.length || (index.activeBookId && !index.ids.includes(index.activeBookId)))
       throw invalid("账本索引不一致");
+    if (explicitScope) {
+      const bytes = json({ ...index, restores: {} });
+      computedFiles.set(indexPath, bytes);
+      expected.set(indexPath, digest(bytes));
+    }
     for (const id of index.ids) {
       const relative = bookPath(id);
       const state = stateSchema.parse(JSON.parse(read(relative).toString("utf8")));
       if (state.book.id !== id) throw invalid("账本与索引身份不符");
       validateBookRelations(state);
-      if (includeAttachments) {
-        for (const attachment of state.attachments)
-          requireAttachment(read(attachmentPath(id, attachment.id)), attachment);
-      } else {
+      for (const attachment of state.attachments) {
+        const relative = attachmentPath(id, attachment.id);
+        knownAttachmentPaths.add(relative);
+        if (includeAttachments) requireAttachment(read(relative), attachment);
+      }
+      if (!includeAttachments || explicitScope) {
         const bytes = json({
           ...state,
-          attachments: [],
-          records: state.records.map((row) => ({ ...row, attachmentIds: [] })),
+          ...(!includeAttachments
+            ? {
+                attachments: [],
+                records: state.records.map((row) => ({ ...row, attachmentIds: [] })),
+              }
+            : {}),
+          ...(explicitScope ? { importReceipts: [] } : {}),
         });
         computedFiles.set(relative, bytes);
         expected.set(relative, digest(bytes));
@@ -337,7 +360,21 @@ export function ledgerPackageSelection(files: VaultFiles, includeAttachments = t
     }
   }
   return {
+    // The owner can describe its exact validated selection without exposing
+    // state or attachment bytes to a local range preview.
+    revision: digest(JSON.stringify([...expected].sort(([a], [b]) => a.localeCompare(b)))),
+    paths: [...expected.keys()].sort(),
+    attachmentPaths: [...knownAttachmentPaths].sort(),
     computedFiles,
+    // Access only the already validated snapshot selection. When attachments
+    // are detached, the projected bytes (never the raw state) are returned.
+    readSnapshotFile(relative: string): Buffer {
+      const expectedHash = expected.get(relative);
+      if (!expectedHash) throw invalid("此文件不在已选账本快照中");
+      const bytes = computedFiles.get(relative) ?? files.read(relative)?.bytes;
+      if (!bytes || digest(bytes) !== expectedHash) throw invalid("账本快照已变化，请重新预览");
+      return Buffer.from(bytes);
+    },
     includeFile(relative: string) {
       return !ledgerEntry(relative) || expected.has(relative);
     },

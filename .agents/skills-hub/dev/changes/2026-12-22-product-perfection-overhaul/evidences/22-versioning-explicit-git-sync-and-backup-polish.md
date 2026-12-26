@@ -1,0 +1,28 @@
+# A22 · 22 版本与备份：K02 显式 Git 同步预览勾选、受控历史还原与文件拆解 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/22-versioning-explicit-git-sync-and-backup-polish.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation partial（非当前已通过）。原要求：明确预览同步与只推真实提交、受控历史普通恢复、导入导出和真实进度、同步拆解。
+- 当前具体收口：历史源已含普通 Git 历史准备和 B03/B04 读取/事务切片；B03/B04 scoped green 不等于本票 Versioning/备份全部。旧特殊历史复现不迁入普通验收；保留实际分支父序和旧回执，不把单次 success 签整票。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a22-file-history-prepared-review-20261225 → [15c584dceece763109c13e298bba23f863638b4a](https://github.com/NAMEWTA/huhu/commit/15c584dceece763109c13e298bba23f863638b4a)；tree df33f1d78cabec2df7a4af456b48d54504cc157d；Git原始父链顺序 b76f503ac052b043b27355edf76d430f8a7e39f5；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [15c584dceece](https://github.com/NAMEWTA/huhu/commit/15c584dceece763109c13e298bba23f863638b4a) 的普通测试登记：plugins/versioning/test/sync.test.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- #483 无本票独立真实阶段；其它票 scoped pass 不能补齐本票。
+
+## 历史独立回执（用途受限，不替代当前）
+历史 #467–470 官方状态，仅来源保全，不作为本轮普通覆盖：
+- [467](https://github.com/NAMEWTA/huhu/actions/runs/51711007840) 产品 15c584dceece763109c13e298bba23f863638b4a，官方结论 failure，原件摘要 e349c9e7b6ee45bb6b80117b3c2675c45f0f66865d4354b483b4c910130bc66f。
+- [468](https://github.com/NAMEWTA/huhu/actions/runs/51711174841) 产品 2a2c6b0857b6f9e8e58fbed681f8a7059e0ec797，官方结论 success，原件摘要 edbb5cd74b8815d15e4813a09f6c3d0385395f30ac317b59e706f9e5202ab62b。
+- [469](https://github.com/NAMEWTA/huhu/actions/runs/51711200607) 产品 98e0a3158e65f99ecf52fd610fb9df3bf1dc6647，官方结论 failure，原件摘要 7d857931debf7889261740514e56c200882e35039c89705f488c7c451a8e99a6。
+- [470](https://github.com/NAMEWTA/huhu/actions/runs/51711981860) 产品 25028f992134c1ee4b70204bdbebb215fde29556，官方结论 failure，原件摘要 b9d8707067ff339f3fb0109d366b274947cbbf648da93463ef1dd0749339361c。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：Versioning原普通 Git/sync/history入口；普通导入导出；已有普通B02/B05 QA。
+- 原后续缺口（历史记录，不替代已知新事实）：先补可见普通事务、B03/B04依赖和数据包UI；不迁移特殊复现进一般验收。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

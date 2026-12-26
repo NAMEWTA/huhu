@@ -1,23 +1,30 @@
 import { useWorkbenchTimeZone } from "@huhu/workbench";
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
-import { GripVertical } from "lucide-react";
-import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Button, FileIcon } from "@huhu/ui";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
+import { FileTableDataRow } from "./FileTableDataRow.js";
+import { createVaultInstantFormatter } from "@huhu/contracts/vault-time";
+import { ActionMenu, Button, type MenuCommandItem, type MenuAction } from "@huhu/ui";
 import type { FileEntry } from "../shared/files.js";
 import type { FileBatchSelection } from "./FileBatch.js";
 import {
   fileColumnDefaults,
   fileColumnLimits,
   saveDevicePreferences,
-  saveFileColumnWidth,
   useDevicePreferences,
   type FileColumn,
 } from "./device-preferences.js";
-import { FileColumnResize } from "./FileColumnResize.js";
+import { FileTableColumnHeader } from "./FileTableColumnHeader.js";
 import { t } from "./i18n.js";
+import { useFileTableWindow } from "./file-table-window.js";
 
-const fmtSize = (n: number) =>
-  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 const columns = [
   { key: "name", label: t.files.name },
   { key: "size", label: t.files.size },
@@ -30,11 +37,42 @@ const compactWidths: Record<FileColumn, number> = { name: 0, size: 64, mtime: 10
 /** 并排双栏：名称列占剩余宽度，不显示权限列，默认不出现横向滚动；用户拖动过的列宽仍然生效。 */
 const fitWidths: Record<FileColumn, number> = { ...fileColumnDefaults, size: 72, mtime: 128 };
 
+function isSelectable(entry: FileEntry) {
+  return entry.type === "file" || entry.type === "dir";
+}
+
+/** 全选表头只需四态；初始空选择无需建立整份目录的名称集合。 */
+function selectionMark(entries: readonly FileEntry[], selected: ReadonlySet<string>) {
+  if (!selected.size) return entries.some(isSelectable) ? "none" : "empty";
+  let hit = false;
+  let miss = false;
+  for (const entry of entries) {
+    if (!isSelectable(entry)) continue;
+    if (selected.has(entry.name)) hit = true;
+    else miss = true;
+    if (hit && miss) return "mixed";
+  }
+  return hit ? "all" : miss ? "none" : "empty";
+}
+
+/** 仅在首个实际行定位动作时建立索引；每个排序结果拥有独立的缓存。 */
+function nameLookup(rows: readonly FileEntry[]) {
+  let index: Map<string, number> | undefined;
+  return (name: string) => {
+    if (!index) {
+      index = new Map<string, number>();
+      for (let i = 0; i < rows.length; i++) index.set(rows[i]!.name, i);
+    }
+    return index.get(name);
+  };
+}
+
 export function FileTable({
   caption,
   entries,
   onOpen,
-  actions,
+  menuActions,
+  menuScope = "",
   current,
   disabled,
   selection,
@@ -44,7 +82,8 @@ export function FileTable({
   caption: string;
   entries: FileEntry[];
   onOpen: (entry: FileEntry) => void;
-  actions?: (entry: FileEntry) => ReactNode;
+  menuActions?: (entry: FileEntry) => readonly MenuCommandItem[];
+  menuScope?: string;
   current?: string | null;
   disabled?: boolean;
   selection?: FileBatchSelection | undefined;
@@ -52,6 +91,7 @@ export function FileTable({
   fit?: boolean;
 }) {
   const { zone } = useWorkbenchTimeZone();
+  const formatModified = createVaultInstantFormatter(zone);
   const captionId = useId();
   const { fileSort, hiddenFileColumns, fileColumnWidths } = useDevicePreferences();
   const shown = columns.filter(
@@ -74,7 +114,7 @@ export function FileTable({
   const tableWidth =
     shown.reduce((total, { key }) => total + widthFor(key), 0) +
     (selection ? selectionWidth : 0) +
-    (actions ? actionWidth : 0);
+    (menuActions ? actionWidth : 0);
   // 其余列调宽后，弹性名称列仍需容纳排序和调宽两个独立操作。
   const fitMinimum = flexible("name") ? tableWidth - widthFor("name") + fileColumnLimits.min : tableWidth;
   const tableStyle = compact
@@ -82,27 +122,176 @@ export function FileTable({
     : fit
       ? ({ inlineSize: "100%", "--ssh-file-fit-min": `${fitMinimum}px` } as CSSProperties)
       : { inlineSize: tableWidth };
-  function persist(update: () => void) {
+  const persist = useCallback((update: () => void) => {
     try {
       update();
       setError("");
     } catch {
       setError("无法保存文件表列宽。");
     }
-  }
+  }, []);
   const sort = override ?? { key: fileSort === "modified" ? "mtime" : fileSort, desc: fileSort !== "name" };
-  const selectableNames = entries.filter(({ type }) => type === "file" || type === "dir").map(({ name }) => name);
-  const selected = new Set(selection?.names);
-  const selectedCount = selectableNames.filter((name) => selected.has(name)).length;
-  const sorted = [...entries].sort((left, right) => {
-    const { key, desc } = sort;
-    const result = key === "name" || key === "mode" ? left[key].localeCompare(right[key]) : left[key] - right[key];
-    return (
-      Number(right.type === "dir") - Number(left.type === "dir") ||
-      (desc ? -result : result) ||
-      left.name.localeCompare(right.name)
+  const selected = useMemo(() => new Set(selection?.names), [selection?.names]);
+  const canSelect = !!selection;
+  const mark = useMemo(() => (canSelect ? selectionMark(entries, selected) : "empty"), [entries, selected, canSelect]);
+  const { key: sortKey, desc: descending } = sort;
+  const sorted = useMemo(
+    () =>
+      [...entries].sort((left, right) => {
+        const result =
+          sortKey === "name" || sortKey === "mode"
+            ? left[sortKey].localeCompare(right[sortKey])
+            : left[sortKey] - right[sortKey];
+        return (
+          Number(right.type === "dir") - Number(left.type === "dir") ||
+          (descending ? -result : result) ||
+          left.name.localeCompare(right.name)
+        );
+      }),
+    [entries, sortKey, descending],
+  );
+  const indexOfName = useMemo(() => nameLookup(sorted), [sorted]);
+  const virtual = useFileTableWindow(sorted.length, compact, menuScope);
+  const { window: visible } = virtual;
+  type MenuTarget = { entry: FileEntry; scope: string; anchor: HTMLButtonElement; open: boolean };
+  const [menu, setMenu] = useState<MenuTarget>();
+  const menuId = useId();
+  const observed = { sorted, indexOfName, menuActions, menuScope, disabled };
+  const latest = useRef(observed);
+  useLayoutEffect(() => {
+    latest.current = { sorted, indexOfName, menuActions, menuScope, disabled };
+  }, [sorted, indexOfName, menuActions, menuScope, disabled]);
+  const rowFor = (name: string) =>
+    Array.from(virtual.regionRef.current?.querySelectorAll<HTMLElement>("[data-file-row-name]") ?? []).find(
+      (row) => row.dataset.fileRowName === name,
     );
+  const belongsTo = (target: MenuTarget, state: typeof observed) => {
+    if (state.disabled || state.menuScope !== target.scope || !target.anchor.isConnected) return false;
+    const index = state.indexOfName(target.entry.name);
+    return (
+      index !== undefined &&
+      state.sorted[index] === target.entry &&
+      target.anchor.closest<HTMLElement>("[data-file-row-name]")?.dataset.fileRowName === target.entry.name
+    );
+  };
+  const stillOwned = (target: MenuTarget) => belongsTo(target, latest.current);
+  const openMenu = useCallback(
+    (entry: FileEntry, anchor: HTMLButtonElement) => {
+      if (disabled || !menuActions) return;
+      setMenu((previous) =>
+        previous?.open && previous.entry === entry && previous.anchor === anchor
+          ? { ...previous, open: false }
+          : { entry, scope: menuScope, anchor, open: true },
+      );
+    },
+    [disabled, menuActions, menuScope],
+  );
+  const owned = !!menu && belongsTo(menu, observed);
+  const activeMenu = !!menu && menu.open && owned;
+  useLayoutEffect(() => {
+    if (menu?.open && !stillOwned(menu)) setMenu({ ...menu, open: false });
+  }, [menu, menuScope, disabled, sorted, visible.start, visible.end]);
+  const items = menu && owned && menuActions ? menuActions(menu.entry) : [];
+  const flatten = (list: readonly MenuCommandItem[]) => list.flatMap((item) => ("items" in item ? item.items : [item]));
+  const protect = (item: MenuAction): MenuAction => ({
+    ...item,
+    run: () => {
+      if (!menu || !stillOwned(menu)) return;
+      const current = latest.current.menuActions?.(menu.entry);
+      const live = current && flatten(current).find((action) => action.id === item.id);
+      if (live && !live.disabled) live.run();
+    },
   });
+  const guarded = items.map((item) => ("items" in item ? { ...item, items: item.items.map(protect) } : protect(item)));
+  const focus = useRef<{ entry: FileEntry; scope: string; part: "open" | "check" | "menu" } | undefined>(undefined);
+  useLayoutEffect(() => {
+    const pending = focus.current;
+    if (!pending) return;
+    const ix = indexOfName(pending.entry.name);
+    if (menuScope !== pending.scope || ix === undefined || sorted[ix] !== pending.entry) {
+      focus.current = undefined;
+      return;
+    }
+    const row = rowFor(pending.entry.name);
+    if (!row) return;
+    const target =
+      pending.part === "check"
+        ? row.querySelector<HTMLElement>('input[type="checkbox"]:not(:disabled)')
+        : pending.part === "menu"
+          ? row.querySelector<HTMLElement>('button[aria-haspopup="menu"]:not(:disabled)')
+          : row.querySelector<HTMLElement>('[data-testid="files-open"]:not(:disabled)');
+    (target ?? row).focus({ preventScroll: true });
+    focus.current = undefined;
+  }, [visible.start, visible.end, sorted, indexOfName, menuScope, selection]);
+  function keyboard(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("thead,[role=menu]")) return;
+    const forMenu = event.key === "ContextMenu" || (event.shiftKey && event.key === "F10");
+    if (
+      !forMenu &&
+      (!virtual.enabled || !["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"].includes(event.key))
+    )
+      return;
+    const row = target.closest<HTMLElement>("[data-file-row-name]");
+    const name = row?.dataset.fileRowName;
+    const index = name === undefined ? -1 : (indexOfName(name) ?? -1);
+    if (forMenu && index >= 0) {
+      const button = row?.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]:not(:disabled)');
+      if (button) {
+        event.preventDefault();
+        openMenu(sorted[index]!, button);
+      }
+      return;
+    }
+    if (!virtual.enabled) return;
+    let next = index;
+    const page = Math.max(1, visible.end - visible.start - 12);
+    if (event.key === "ArrowDown") next = index + 1;
+    else if (event.key === "ArrowUp") next = index - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = sorted.length - 1;
+    else if (event.key === "PageDown") next = index + page;
+    else if (event.key === "PageUp") next = index - page;
+    else return;
+    if (!sorted.length) return;
+    event.preventDefault();
+    next = Math.min(sorted.length - 1, Math.max(0, next));
+    const entry = sorted[next]!;
+    if (event.shiftKey && selection && !selection.disabled && index >= 0) {
+      const add = sorted
+        .slice(Math.min(index, next), Math.max(index, next) + 1)
+        .filter((x) => x.type === "dir" || x.type === "file")
+        .map((x) => x.name);
+      selection.setAll([...new Set([...selection.names, ...add])]);
+    }
+    const part = target.matches('input[type="checkbox"]')
+      ? "check"
+      : target.matches('button[aria-haspopup="menu"]')
+        ? "menu"
+        : "open";
+    const existing = rowFor(entry.name);
+    if (existing) {
+      const focusable =
+        part === "check"
+          ? existing.querySelector<HTMLElement>('input[type="checkbox"]:not(:disabled)')
+          : part === "menu"
+            ? existing.querySelector<HTMLElement>('button[aria-haspopup="menu"]:not(:disabled)')
+            : existing.querySelector<HTMLElement>('[data-testid="files-open"]:not(:disabled)');
+      (focusable ?? existing).focus({ preventScroll: true });
+      virtual.scrollTo(next);
+    } else {
+      focus.current = { entry, scope: menuScope, part };
+      virtual.scrollTo(next);
+    }
+  }
+  const colspan = shown.length + (selection ? 1 : 0) + (menuActions ? 1 : 0);
+  const spacer = (height: number) =>
+    height > 0 ? (
+      <tr aria-hidden="true" className="ssh-file-spacer">
+        <td colSpan={colspan} style={{ height }} />
+      </tr>
+    ) : null;
   return (
     <>
       {!compact && Object.keys(fileColumnWidths).length > 0 && (
@@ -115,8 +304,16 @@ export function FileTable({
         </Button>
       )}
       {error && <p role="alert">{error}</p>}
-      <div className="ssh-file-table" role="region" aria-labelledby={captionId} tabIndex={0}>
-        <table style={tableStyle}>
+      <div
+        className="ssh-file-table"
+        ref={virtual.regionRef}
+        data-file-virtual={virtual.enabled || undefined}
+        role="region"
+        aria-labelledby={captionId}
+        tabIndex={0}
+        onKeyDown={keyboard}
+      >
+        <table style={tableStyle} aria-rowcount={virtual.enabled ? sorted.length + 1 : undefined}>
           <caption id={captionId} className="ssh-visually-hidden">
             {caption}
           </caption>
@@ -129,9 +326,9 @@ export function FileTable({
                 {...(flexible(key) ? {} : { style: { inlineSize: widthFor(key) } })}
               />
             ))}
-            {actions && <col style={{ inlineSize: actionWidth }} />}
+            {menuActions && <col style={{ inlineSize: actionWidth }} />}
           </colgroup>
-          <thead>
+          <thead ref={virtual.headerRef}>
             <tr>
               {selection && (
                 <th scope="col" aria-label="选择" className="ssh-file-select-header">
@@ -139,46 +336,33 @@ export function FileTable({
                     type="checkbox"
                     aria-label="选择全部可见文件"
                     title="全选"
-                    checked={selectableNames.length > 0 && selectedCount === selectableNames.length}
+                    checked={mark === "all"}
                     ref={(element) => {
-                      if (element) element.indeterminate = selectedCount > 0 && selectedCount < selectableNames.length;
+                      if (element) element.indeterminate = mark === "mixed";
                     }}
-                    disabled={selection.disabled || selectableNames.length === 0}
-                    onChange={(event) => selection.setAll(event.target.checked ? selectableNames : [])}
+                    disabled={selection.disabled || mark === "empty"}
+                    onChange={(event) =>
+                      selection.setAll(
+                        event.target.checked ? entries.filter(isSelectable).map((entry) => entry.name) : [],
+                      )
+                    }
                   />
                 </th>
               )}
               {shown.map(({ key, label }) => (
-                <th
-                  className="ssh-file-value-header"
+                <FileTableColumnHeader
                   key={key}
-                  data-file-column={key}
-                  scope="col"
-                  aria-label={label}
-                  aria-sort={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
-                >
-                  <span className="ssh-file-heading">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      data-control-hit-box={!compact || undefined}
-                      controlSize={compact ? "compact" : "standard"}
-                      onClick={() => setSort({ key, desc: sort.key === key && !sort.desc })}
-                    >
-                      {label} {sort.key === key && <span aria-hidden="true">{sort.desc ? "↓" : "↑"}</span>}
-                    </Button>
-                    {!compact && (
-                      <FileColumnResize
-                        label={label}
-                        width={widthFor(key)}
-                        preview={(width) => setPreview(width === undefined ? undefined : { key, width })}
-                        save={(width) => persist(() => saveFileColumnWidth(key, width))}
-                      />
-                    )}
-                  </span>
-                </th>
+                  column={key}
+                  label={label}
+                  direction={sort.key === key ? (sort.desc ? "descending" : "ascending") : undefined}
+                  compact={compact}
+                  width={widthFor(key)}
+                  sort={setSort}
+                  preview={setPreview}
+                  persist={persist}
+                />
               ))}
-              {actions && (
+              {menuActions && (
                 <th scope="col" aria-label="操作">
                   {compact ? null : "操作"}
                 </th>
@@ -186,92 +370,46 @@ export function FileTable({
             </tr>
           </thead>
           <tbody>
-            {sorted.map((entry) => {
-              const modified = formatVaultInstant(entry.mtime, zone);
-              const selectable = entry.type === "file" || entry.type === "dir";
-              return (
-                <tr
-                  key={entry.name}
-                  data-row-actions=""
-                  data-testid="files-row"
-                  data-selected={selectable && selected.has(entry.name) ? "true" : undefined}
-                  onContextMenu={(event) => {
-                    const menu = event.currentTarget.querySelector<HTMLButtonElement>(
-                      'button[aria-haspopup="menu"]:not(:disabled)',
-                    );
-                    if (!menu || (event.target as HTMLElement).closest("[popover]")) return;
-                    event.preventDefault();
-                    menu.click();
-                  }}
-                >
-                  {selection && (
-                    <td>
-                      {selectable && (
-                        <div className="ssh-file-selection">
-                          <input
-                            type="checkbox"
-                            aria-label={`选择 ${entry.name}`}
-                            checked={selected.has(entry.name)}
-                            disabled={selection.disabled}
-                            onChange={() => selection.toggle(entry.name)}
-                          />
-                          {selection.handle && (
-                            <span
-                              aria-hidden="true"
-                              className="ssh-file-drag-handle"
-                              data-testid="ssh-file-drag-handle"
-                              data-drag-enabled={selection.canDrag}
-                              {...selection.handle(entry.name)}
-                            >
-                              <GripVertical size={14} />
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  )}
-                  <td className="ssh-file-value">
-                    {entry.type === "dir" || actions ? (
-                      <Button
-                        variant="ghost"
-                        type="button"
-                        layout="item"
-                        controlSize={compact ? "micro" : "compact"}
-                        disabled={disabled}
-                        aria-current={current === entry.name ? "location" : undefined}
-                        onClick={() => onOpen(entry)}
-                        title={entry.name}
-                        data-testid="files-open"
-                      >
-                        <FileIcon name={entry.name} dir={entry.type === "dir"} />
-                        <span>{entry.name}</span>
-                      </Button>
-                    ) : (
-                      entry.name
-                    )}
-                  </td>
-                  {!hiddenFileColumns.includes("size") && (
-                    <td className="ssh-file-value" data-file-column="size">
-                      {entry.type === "dir" ? "—" : fmtSize(entry.size)}
-                    </td>
-                  )}
-                  {!hiddenFileColumns.includes("mtime") && (
-                    <td className="ssh-file-value" data-file-column="mtime" title={modified}>
-                      {modified}
-                    </td>
-                  )}
-                  {!hiddenFileColumns.includes("mode") && !compact && !fit && (
-                    <td className="ssh-file-value">
-                      <code>{entry.mode}</code>
-                    </td>
-                  )}
-                  {actions && <td>{actions(entry)}</td>}
-                </tr>
-              );
-            })}
+            {virtual.enabled ? spacer(visible.before) : null}
+            {sorted.slice(visible.start, visible.end).map((entry, index) => (
+              <FileTableDataRow
+                key={menuScope + "\0" + entry.name}
+                entry={entry}
+                rowIndex={virtual.enabled ? visible.start + index + 2 : undefined}
+                measureRef={virtual.enabled && index === 0 ? virtual.firstRowRef : undefined}
+                selected={selected.has(entry.name)}
+                current={current === entry.name}
+                disabled={disabled}
+                compact={compact}
+                selection={selection}
+                hasMenu={!!menuActions}
+                expanded={activeMenu && menu?.entry === entry}
+                menuId={menuId}
+                showSize={!hiddenFileColumns.includes("size")}
+                showModified={!hiddenFileColumns.includes("mtime")}
+                showMode={!hiddenFileColumns.includes("mode") && !compact && !fit}
+                modified={hiddenFileColumns.includes("mtime") ? "" : formatModified(entry.mtime)}
+                openMenu={openMenu}
+                onOpen={onOpen}
+              />
+            ))}
+            {virtual.enabled ? spacer(visible.after) : null}
           </tbody>
         </table>
       </div>
+      {menuActions && menu ? (
+        <ActionMenu
+          id={menuId}
+          label={"操作 " + menu.entry.name}
+          items={guarded}
+          anchor={menu.anchor}
+          align="end"
+          open={activeMenu}
+          onOpenChange={(open) => setMenu((previous) => (previous ? { ...previous, open } : previous))}
+          onClosed={() => setMenu((previous) => (previous && !previous.open ? undefined : previous))}
+          resolveReturnFocus={() => (menu && stillOwned(menu) ? menu.anchor : virtual.regionRef.current)}
+        />
+      ) : null}
     </>
   );
 }

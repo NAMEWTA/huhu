@@ -1,0 +1,41 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-icon-btn:where(:not([data-control-size="compact"], [data-control-size="micro"])) {
+    --control-h: var(--control-icon-h);
+  }
+  .hu-icon-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: var(--control-h);
+    height: var(--control-h);
+    min-height: var(--control-h);
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    color: var(--muted);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [data-row-actions] .hu-icon-btn[data-row-action="on-interaction"] {
+      opacity: 0;
+      transition:
+        opacity var(--motion-opacity-fast) var(--ease-out),
+        background-color var(--motion-opacity-fast) var(--ease-out),
+        border-color var(--motion-opacity-fast) var(--ease-out),
+        color var(--motion-opacity-fast) var(--ease-out);
+    }
+    [data-row-actions]:is(:hover, :focus-within) .hu-icon-btn[data-row-action="on-interaction"],
+    [data-row-actions]
+      .hu-icon-btn[data-row-action="on-interaction"]:is([aria-pressed="true"], [aria-expanded="true"]) {
+      opacity: 1;
+    }
+  }
+  @media (pointer: coarse) {
+    .hu-icon-btn[data-row-action] {
+      min-inline-size: var(--control-hit-size);
+      min-block-size: var(--control-hit-size);
+    }
+  }
+}

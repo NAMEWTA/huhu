@@ -8,7 +8,8 @@ import {
   type HuhuApi,
 } from "@huhu/kernel";
 import { z } from "zod";
-import { accountSettingsSchema, mailAccountDefinitionSchema, mailFolderSchema } from "./account-definition.js";
+import { accountSettingsSchema, mailAccountDefinitionSchema } from "./account-definition.js";
+import { mailFolderSchema } from "../shared/mail-folder-visibility.js";
 import {
   AccountRemovals,
   accountRemovalDescriptors,

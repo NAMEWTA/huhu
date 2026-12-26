@@ -1,4 +1,13 @@
-import type { MailFolder } from "../engine/account-definition.js";
+import { z } from "zod";
+
+export const mailFolderSchema = z.strictObject({
+  path: z.string().min(1),
+  name: z.string(),
+  delimiter: z.string().nullable(),
+  specialUse: z.string().nullable(),
+  flags: z.array(z.string()),
+});
+export type MailFolder = z.infer<typeof mailFolderSchema>;
 
 const hiddenFolders = new Set([
   "hidden",

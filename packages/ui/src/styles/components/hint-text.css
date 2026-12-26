@@ -1,0 +1,10 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-hint-text {
+    font-size: var(--fs-meta);
+    line-height: 1.6;
+    color: var(--muted);
+    margin: 0;
+  }
+}

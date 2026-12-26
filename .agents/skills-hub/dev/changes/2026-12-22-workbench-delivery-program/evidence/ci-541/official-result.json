@@ -1,0 +1,783 @@
+{
+  "kind": "Verified actual official Linux joint run, not same-SHA A24 approval",
+  "official": "https://github.com/NAMEWTA/huhu/actions/runs/51787923308",
+  "runNumber": 541,
+  "attempt": "1",
+  "QA": "a0a0c26d87e76128fe93ed6eb2986eee5313935b",
+  "product": "5d43eeeb04b745bd9a6c78441aa636ba8ce71e05",
+  "tree": "3ba8428cd06ebd051b4a914bf69a804a6f2a2c43",
+  "officialArchive": {
+    "id": 17849736524,
+    "bytes": 234855,
+    "sha256": "cf5de5ee5a72ea07660a72ba83835ffc509217adcbac87d061392382e7310e8a",
+    "crcMembers": 110,
+    "actionsExpiry": "2027-01-08T12:57:15Z"
+  },
+  "realStages": [
+    [
+      "create-product",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "pnpm-version",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "pnpm-store",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "frozen-install",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "lint",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "typecheck",
+      "failed",
+      {
+        "code": 1,
+        "signal": null
+      }
+    ],
+    [
+      "format",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "chromium",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "vitest-version",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-image-view",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-versioning-entry",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-file-viewer-routing",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-file-tree-feedback",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-workbench-baseline",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-workbench-discard",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-discard-ui",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-owned-close",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-b-eleven-create-parent",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-b-eleven-create-engine",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-b-eleven-create-ui",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-image-view-menu-handoff",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-file-tree-pointer-focus",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-file-tree-shared",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-anchored-popover",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-task-reminder-plans",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-b-eleven-create-focus",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-image-view-document-handoff",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "unit-editor-document-focus",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "product-build",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "web-build",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-attachment-in-flight",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-attachment-native-web",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-versioning-desktop",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-discard-native",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-tree-desktop-paths",
+      "incomplete",
+      {
+        "code": 1,
+        "signal": null
+      }
+    ],
+    [
+      "browser-task-links-narrow",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-b-eleven-create-native",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ],
+    [
+      "browser-dashboard-native-web",
+      "passed",
+      {
+        "code": 0,
+        "signal": null
+      }
+    ]
+  ],
+  "scopeCounts": {
+    "ordinary": {
+      "total": 166,
+      "passed": 166,
+      "failed": 0,
+      "skippedOrOther": 0
+    },
+    "browserStates": {
+      "passed": 7,
+      "failed": 1
+    },
+    "stageStatuses": {
+      "passed": 36,
+      "failed": 1,
+      "incomplete": 1
+    }
+  },
+  "ordinaryGroups": [
+    {
+      "stage": "unit-anchored-popover",
+      "file": "packages/ui/test/anchored-popover.test.tsx",
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-b-eleven-create-engine",
+      "file": "plugins/notes/test/reference-create.engine.test.ts",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-b-eleven-create-focus",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-b-eleven-create-parent",
+      "file": "packages/vault/test/operations-existing-parent.test.ts",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-b-eleven-create-ui",
+      "file": "plugins/tasks/test/task-reference-create.test.tsx",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-discard-ui",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-editor-document-focus",
+      "file": "packages/editor/test/document-modal-focus.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-file-tree-feedback",
+      "file": "packages/editor/test/file-tree-feedback.test.tsx",
+      "counts": {
+        "total": 12,
+        "passed": 12,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-file-tree-pointer-focus",
+      "file": "packages/ui/test/file-tree-pointer-focus.test.ts",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-file-tree-shared",
+      "file": "packages/ui/test/file-tree.test.tsx",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "counts": {
+        "total": 16,
+        "passed": 16,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "counts": {
+        "total": 31,
+        "passed": 31,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-image-view-document-handoff",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "counts": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-image-view-menu-handoff",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-owned-close",
+      "file": "apps/desktop/test/owned-desktop-close.test.ts",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-task-reminder-plans",
+      "file": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "counts": {
+        "total": 22,
+        "passed": 22,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-versioning-entry",
+      "file": "plugins/versioning/test/versioning-entry.test.tsx",
+      "counts": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-workbench-baseline",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "counts": {
+        "total": 18,
+        "passed": 18,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    },
+    {
+      "stage": "unit-workbench-discard",
+      "file": "plugins/versioning/test/workbench-discard.test.ts",
+      "counts": {
+        "total": 9,
+        "passed": 9,
+        "failed": 0,
+        "skippedOrOther": 0
+      }
+    }
+  ],
+  "browserWitnesses": [
+    {
+      "stage": "browser-attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "line": 633,
+      "title": "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置",
+      "titleId": "bbae4a3bf0212aad862eb2719620dcc4bebafa3f30702163e2f1bd5c6f22c811",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "line": 414,
+      "title": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+      "titleId": "d7e3eaaadf8327b4a7c792adb3ef10f9b57a9355e7744136b6969e0dbcd73ae8",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-b-eleven-create-native",
+      "file": "workflows/task-reference-create.spec.ts",
+      "line": 8,
+      "title": "B11 普通明确md引用真缺失经确认新建、取消无写，回任务原正文保留",
+      "titleId": "1c3c782ce470031fa1c72aadb3fe05e406432c86d7720a13e3904f506944287e",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "line": 6,
+      "title": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+      "titleId": "04d05f188a342b431df7f9cf497cb11c32565e63765dfe6cd205279abf89f61c",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-discard-native",
+      "file": "workflows/git-discard-worktree.spec.ts",
+      "line": 12,
+      "title": "B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到保存保留已暂存和所有邻项",
+      "titleId": "50f80ef04c2546bea05da0ee4c40aef27f0c6d376746a5d1b151092ff51065bb",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "line": 2957,
+      "title": "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务",
+      "titleId": "33578ee4eb67f9cb37764c100560b4e71d4a1c04111859ac07f81dc1e67e29ca",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    },
+    {
+      "stage": "browser-tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "line": 429,
+      "title": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+      "titleId": "b5e3d4c74c3ea616cb2b4de36b31e0e3b4917963a67a7824bc392eaff31c3bb0",
+      "attempts": 1,
+      "state": "failed",
+      "verdict": "incomplete",
+      "failure": {
+        "kind": "assertion",
+        "category": "assertion",
+        "sourceLine": 691,
+        "sourceSymbols": [
+          "expect"
+        ]
+      }
+    },
+    {
+      "stage": "browser-versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "line": 116,
+      "title": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+      "titleId": "3c80b238cd28a0decb794082fb032b524b8f64ca575386ef8f7f750518d0dcd3",
+      "attempts": 1,
+      "state": "passed",
+      "verdict": "passed",
+      "failure": null
+    }
+  ],
+  "nativeFileTreeFailure": {
+    "originalLine": 691,
+    "officialEventBeforeAndAfter": {
+      "before": {
+        "sameViewport": true,
+        "scrollTop": 2028,
+        "listScrolling": true,
+        "rootScrolling": true,
+        "active": "last",
+        "middleSelected": false,
+        "middleVisible": true
+      },
+      "after": {
+        "sameViewport": true,
+        "scrollTop": 1846,
+        "listScrolling": false,
+        "rootScrolling": false,
+        "active": "other",
+        "middleSelected": false,
+        "middleVisible": true
+      },
+      "events": [
+        {
+          "event": "pointerdown",
+          "target": "middle",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": false,
+            "rootScrolling": false,
+            "active": "last",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        },
+        {
+          "event": "mousedown",
+          "target": "other",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": false,
+            "rootScrolling": false,
+            "active": "middle",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        },
+        {
+          "event": "pointerup",
+          "target": "middle",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": false,
+            "rootScrolling": false,
+            "active": "other",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        },
+        {
+          "event": "mouseup",
+          "target": "middle",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": false,
+            "rootScrolling": false,
+            "active": "other",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        },
+        {
+          "event": "click",
+          "target": "none",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": false,
+            "rootScrolling": false,
+            "active": "other",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        },
+        {
+          "event": "scroll",
+          "target": "none",
+          "state": {
+            "sameViewport": true,
+            "scrollTop": 1846,
+            "listScrolling": true,
+            "rootScrolling": true,
+            "active": "other",
+            "middleSelected": false,
+            "middleVisible": null
+          }
+        }
+      ]
+    },
+    "limit": "Original multi-selection assertion failed. The viewport had moved before captured pointerdown. No root cause is inferred from that temporal sequence."
+  },
+  "typecheckFirstFailingWorkspace": {
+    "workspace": "@huhu/kernel",
+    "scanTruncated": false,
+    "diagnostics": [
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 1,
+        "code": "TS2305",
+        "file": "packages/kernel/test/agents-fresh-skill-workbench.test.ts",
+        "line": 14,
+        "column": 8,
+        "resolution": "serial-failed-workspace-relative-path",
+        "workspace": "packages/kernel",
+        "workspacePackage": "@huhu/kernel",
+        "workspaceEvidence": "verified-serial-failure-footer",
+        "workspaceScopeCounts": {
+          "vendor": 3,
+          "typecheck": 26,
+          "total": 27,
+          "observed": 2
+        },
+        "package": "@huhu/kernel"
+      },
+      {
+        "kind": "typescript-error",
+        "errorOrdinal": 2,
+        "code": "TS2379",
+        "file": "packages/kernel/test/package-progress.test.ts",
+        "line": 85,
+        "column": 25,
+        "resolution": "serial-failed-workspace-relative-path",
+        "workspace": "packages/kernel",
+        "workspacePackage": "@huhu/kernel",
+        "workspaceEvidence": "verified-serial-failure-footer",
+        "workspaceScopeCounts": {
+          "vendor": 3,
+          "typecheck": 26,
+          "total": 27,
+          "observed": 2
+        },
+        "package": "@huhu/kernel"
+      }
+    ],
+    "limitation": "Only the first failing workspace ran in this serial phase. This is not a whole-repository count."
+  },
+  "durableArchive": {
+    "commit": "6567fe2f2fb36d39d922e3410e2857e7f0a4c827",
+    "path": ".agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-541/541.zip",
+    "url": "https://github.com/NAMEWTA/huhu/blob/6567fe2f2fb36d39d922e3410e2857e7f0a4c827/.agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/recovery/20261225-linux-541/541.zip",
+    "beforeDeletingRefs": "Require archive commit ancestor of actual final remote main and retrieve via fresh clone."
+  }
+}

@@ -6,7 +6,7 @@ import { DragHandlePlugin, normalizeNestedOptions } from '@tiptap/extension-drag
 import type { Node as PmNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { createDragMenuLifecycle } from '../bubble-menu/drag-menu-lifecycle.ts';
-import { OPT_OUT_ATTR } from '../clipboard/index.ts';
+import { OPT_OUT_ATTR } from '../clipboard/rich.ts';
 import { getDescriptor } from '../registry/index.ts';
 import { createChildNode, focusInsertedComponent } from '../slash-command/component-items.tsx';
 import { GUTTER_PLUS_SVG } from './gutter-plus-icon.ts';

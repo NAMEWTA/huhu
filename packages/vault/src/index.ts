@@ -20,6 +20,7 @@ export * from "./package/package.js";
 export * from "./package/bounded-zip.js";
 export * from "./system-deletion.js";
 export * from "./list.js";
+export * from "./workbench-agents.js";
 export * from "./read-asset.js";
 export {
   MAX_PREVIEW_FILE_BYTES,

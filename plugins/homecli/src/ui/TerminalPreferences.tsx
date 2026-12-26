@@ -1,4 +1,5 @@
-import { Select, Button, SettingsGroup, SettingsRow, type TerminalViewProps } from "@huhu/ui";
+import { Select, Button, SettingsGroup, SettingsRow } from "@huhu/ui";
+import { type TerminalViewProps } from "@huhu/ui/terminal";
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
@@ -53,12 +54,20 @@ export function useTerminalPreferences() {
   return useSyncExternalStore(subscribe, read, () => initial);
 }
 export function terminalDisplay(preferences: Preferences): NonNullable<TerminalViewProps["displayOptions"]> {
+  const fontFamily =
+    preferences.font === "system"
+      ? undefined
+      : preferences.font === "JetBrains Mono"
+        ? '"JetBrains Mono Variable", "JetBrains Mono", monospace'
+        : preferences.font === "monospace"
+          ? "monospace"
+          : `"${preferences.font}", monospace`;
   return {
     lineHeight: preferences.line,
     letterSpacing: preferences.spacing,
     scrollback: preferences.scrollback,
     fontWeight: preferences.weight,
-    ...(preferences.font !== "system" && { fontFamily: `"${preferences.font}", monospace` }),
+    ...(fontFamily !== undefined && { fontFamily }),
     ...(preferences.size !== initial.size && { fontSize: preferences.size }),
   };
 }

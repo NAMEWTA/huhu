@@ -22,6 +22,7 @@ export function registerBootHealth(
     index,
     vault: { readOnly: vault.readOnly, id: vault.id },
     watcherMode: () => watcher.mode,
+    watcherCatchupPending: () => watcher.recoveryCatchupPending,
     extra: async () => {
       const out: HealthCheck[] = [];
       const skillProblems = problems();

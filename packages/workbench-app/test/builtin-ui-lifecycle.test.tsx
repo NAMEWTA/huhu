@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
 import { builtinPluginMeta } from "@huhu/contracts/builtin-plugin-meta";
-import { contributions } from "@huhu/plugin-homecli/ui";
+import { createHomecliContributions } from "@huhu/plugin-homecli/ui-meta";
+import { HomecliModule } from "@huhu/plugin-homecli/ui";
+import { HomecliEntryHomeWidget } from "@huhu/plugin-homecli/ui-widget";
+import { HomecliSettingsPage } from "@huhu/plugin-homecli/ui-settings";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, test, vi } from "vitest";
 import { builtinUiModule, BuiltinUiRegistry } from "../src/builtin-ui-registry.js";
+
+const contributions = createHomecliContributions(
+  undefined,
+  { HomecliModule, HomecliEntryHomeWidget, HomecliSettingsPage },
+  () => () => true,
+);
 
 function fixture() {
   const registry = new BuiltinUiRegistry();
@@ -294,4 +303,25 @@ test("unregister during an import invalidates its result and an old disposer can
   expect(registry.getSnapshot().commands).toHaveLength(5);
   replacement();
   expect(registry.getSnapshot().commands).toHaveLength(0);
+});
+
+test("已捕获的页面意图仅在实际确认停用、撤权或来源切换后失效", () => {
+  const { registry, entry } = fixture();
+  let current = true;
+  const original = registry.captureIntent(entry.id, () => current);
+  expect(original()).toBe(true);
+  registry.setEnabledPlugins("pending");
+  expect(original()).toBe(false);
+  registry.setEnabledPlugins([entry.id]);
+  expect(original()).toBe(true);
+  registry.setEnabledPlugins([]);
+  registry.setEnabledPlugins([entry.id]);
+  expect(original()).toBe(false);
+  const next = registry.captureIntent(entry.id, () => current);
+  expect(next()).toBe(true);
+  registry.discardPendingIntents();
+  expect(next()).toBe(false);
+  const final = registry.captureIntent(entry.id, () => current);
+  current = false;
+  expect(final()).toBe(false);
 });

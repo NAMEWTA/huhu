@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ledgerBusinessDate, ledgerBusinessDayRange } from "../../../packages/contracts/src/ledger.js";
 import type { RecordsPage } from "../../../plugins/ledger/src/shared/entries.js";
-import { openApp, withPluginChoices } from "../helpers/launch.js";
+import { openOwnedApp as openApp, withPluginChoices } from "../helpers/launch.js";
 import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers/public-workbench.js";
 import { call, engineReady, waitForVaultSwitch } from "../knowledge/session-slow-bridge.js";
 

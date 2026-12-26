@@ -1,17 +1,9 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { mcpRequest, mcpRpc, openMcpSession } from "../../../packages/kernel/test/fixtures/mcp-http.js";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -599,7 +591,7 @@ engineTest(
     await fixture(async (open, temp) => {
       const assets = path.join(temp, "web");
       mkdirSync(assets);
-      writeFileSync(path.join(assets, "index.html"), "<!doctype html><title>Safe synthetic fixture</title>");
+      writeWebFixture(assets, fixtureEntry("Safe synthetic fixture"));
       const e = await open({ webAssetsDir: assets });
       const desktop = (name: string, input: unknown = {}) => request(e, e.rendererToken, name, input);
       const origin = success<{ addresses: { url: string }[] }>(

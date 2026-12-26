@@ -1,0 +1,101 @@
+{
+  "source": "d931405cb40b2cc9c0e32d0012aab91ed08c1f32",
+  "tree": "7d5d8ec5f8854b07be9f817685fc3cafe900a84d",
+  "patches": {
+    "01-tests-first.patch": "dd2931c4299621dd0e04e197a258efc9ef900169cdc449163f056696dead9259",
+    "02-product-responsibility.patch": "d33d9a8ad30f49d1ccf7acb0fc2bc97a321cd22a004dfc2c0edb35699f70b213",
+    "03-locked-format.patch": "a3fb882ee20dcc72f385d25f78250843e7949927904e7f4a625713cd648899c3"
+  },
+  "actualReceiptSha256": "bcdf4a02fb24b74ac10daf513692c49b58876f0db616d777d8811f2a922d7c87",
+  "sourceDependencyBindingSha256": "877b143b33b6a6d94b20646fab0a5ee62628677fc1a8ead8e05acfbf82faa936",
+  "vendorDeclarationsBindingSha256": "6311fe74071c035a97dd29246c657676309f20e5ed7a32f8c3396b2b53bedb21",
+  "lintSupportBindingSha256": "03c6dcd26407387b7d53e3882d0d0ced0c350a85b34e887afc40765bc60d22cb",
+  "actualFormattedSources": {
+    "plugins/homecli/src/engine/sessions.ts": {
+      "sha256": "5844ee8c9ccd47659cc7acd73b6cdc87f69d2712805087447ee8a07928fd18aa",
+      "lf": 916
+    },
+    "plugins/homecli/src/engine/session-record.ts": {
+      "sha256": "97b2e19a3ce8cc472b0d19ea997134ada884bf3f6c7b65effc7ccae8c738f46c",
+      "lf": 182
+    },
+    "plugins/homecli/src/engine/session-store.ts": {
+      "sha256": "04b3db4c1001b5bd4984ef17c548a6e7dd1445036164cf582e528f4cf1e91020",
+      "lf": 195
+    },
+    "plugins/homecli/src/engine/session-launcher.ts": {
+      "sha256": "a5e3a4f9d5ddb6e287b7ea7ecf2aa8dc60dcb7277b86833939fb9dff670e42f8",
+      "lf": 682
+    },
+    "plugins/homecli/src/engine/session-annotations.ts": {
+      "sha256": "097796eed25a4e6cddd00179590db6f2562f8156be2c40017d59bc20cda844a1",
+      "lf": 256
+    },
+    "plugins/homecli/src/engine/session-terminal-io.ts": {
+      "sha256": "619a819d88358e60c2f0bc1c3cc1a246caaf2c760634031c4de4da100824e025",
+      "lf": 145
+    },
+    "plugins/homecli/test/sessions.test.ts": {
+      "sha256": "8fd55aa92165cf2634adf50b4e1dd44f98521292bbcf7b0dbaf4a8f37a85081c",
+      "lf": 1090
+    }
+  },
+  "originalSessionAPI50Identical": true,
+  "nativeEvidenceContextSha256": "f974f3f2887403b288ca3180077e11018c36665def46e9c19bfa61e8dd39d06b",
+  "actualOldStructuralRedAndBusinessGreen": [
+    {
+      "title": "A20 会话职责模块全部在 950 行以内且根入口保留",
+      "status": "failed"
+    },
+    {
+      "title": "普通会话启动、等待、审查和重开共用唯一持久化归属",
+      "status": "passed"
+    }
+  ],
+  "actualNewCohorts": [
+    {
+      "stage": "new-sessions",
+      "selected": 29,
+      "outsideNotRun": 17,
+      "registered": 46
+    },
+    {
+      "stage": "launch-reconcile",
+      "selected": 9,
+      "outsideNotRun": 18,
+      "registered": 27
+    },
+    {
+      "stage": "waiting",
+      "selected": 4,
+      "outsideNotRun": 0,
+      "registered": 4
+    },
+    {
+      "stage": "native-answer-admission",
+      "selected": 4,
+      "outsideNotRun": 0,
+      "registered": 4
+    }
+  ],
+  "originalPriorFixtureLintFailurePreserved": true,
+  "actualLockedFormatLintScopedTSPassed": true,
+  "allOwnedProcessesDrained": true,
+  "wholeRepoGateAndNativeStillPending": true,
+  "developmentCustody": {
+    "01-tests-first.patch": "6fa5b893ef1ba484c528b49952451f476d62fde6",
+    "02-product-responsibility.patch": "d22adb5341140331a7b9a6ad461d60e617b07a86",
+    "userHunkReplay": {
+      "only": "plugins/homecli/src/engine/sessions.ts",
+      "contiguousEditGroups": 2,
+      "contextHunks": 1,
+      "insertions": 6,
+      "deletions": 2,
+      "dryRunOnFormattedSource": true,
+      "userIndexAndWorkingTreeNeverWritten": true
+    },
+    "03-locked-format.patch": "c840287eb4919c434c92ea5da9faa9ffd9dd58eb"
+  },
+  "integration": "76cf39787a008c1eea78bee1ec0187db6c0990c9",
+  "all39SameSourceAcceptance": false
+}

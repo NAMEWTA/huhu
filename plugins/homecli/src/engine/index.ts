@@ -8,6 +8,7 @@ import {
   isWorkbenchCaller,
   HcObservationTarget,
   type TaskFinalDispatchAdmission,
+  type TaskFinalAnswerAdmission,
 } from "@huhu/contracts";
 import { filesystemIdentity, machineId, protectedKindOf } from "@huhu/vault";
 import { lstatSync, statSync } from "node:fs";
@@ -323,6 +324,8 @@ export function apply(
       ...(driver === agy && agy.usesAcp && { acp: true }),
     };
   Object.assign(providers, opts.dispatchProviders);
+  const finalAnswerAdmission: TaskFinalAnswerAdmission = (input) =>
+    api.service<TaskFinalAnswerAdmission>("taskFinalAnswerAdmission")?.(input) === true;
   const finalAdmission: TaskFinalDispatchAdmission = (key) => {
     const authority = api.service<TaskFinalDispatchAdmission>("taskFinalDispatchAdmission");
     return authority ? authority(key) : "任务派发服务已停用";
@@ -345,6 +348,7 @@ export function apply(
     resumeAbandoned,
     taskMcpAvailable: () => codex.taskMcpAvailable,
     finalAdmission,
+    finalAnswerAdmission,
     signal: lifetime.signal,
   });
   const remoteDispatch = new RemoteTaskDispatch({
@@ -355,6 +359,7 @@ export function apply(
     vaultId,
     signal: lifetime.signal,
     finalAdmission,
+    finalAnswerAdmission,
     ...(dispatchOptions.helper && { helper: dispatchOptions.helper }),
   });
   registerDispatch(api, dispatch, remoteDispatch);

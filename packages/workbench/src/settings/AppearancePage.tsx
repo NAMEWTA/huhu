@@ -1,20 +1,13 @@
 import { APPEARANCE_DENSITIES, SettingsSchema } from "@huhu/contracts";
 import { Button, ContentButton } from "@huhu/ui/controls";
-import {
-  Segmented,
-  SettingsGroup,
-  SettingsRow,
-  resolveMode,
-  themeList,
-  useWorkbenchFeedback,
-  type ThemeId,
-} from "@huhu/ui";
+import { Segmented, SettingsGroup, SettingsRow, resolveMode, useWorkbenchFeedback } from "@huhu/ui";
+import { themeList, type ThemeId } from "@huhu/ui/theme-catalog";
 import { ArrowUpRight, Check, House, ListTodo, Moon, NotebookPen, Plus, RotateCcw, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ModuleProps } from "../contributions.js";
 import { t } from "../i18n/zh-CN.js";
 import { RangeField } from "./RangeField.js";
-import { useSettingsData } from "./SettingsModule.js";
+import { requireRangeWrites, useSettingsData } from "./settings-data.js";
 import "./appearance.css";
 
 const prefersDark = (): boolean =>
@@ -41,7 +34,9 @@ function ThemeMini({ theme, mode }: { theme: ThemeId; mode: "light" | "dark" }) 
 
 /** 外观：主题（Claude / Apple / Notion / Vercel）、明暗、字号、密度、动效、导航宽度。 */
 export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) {
-  const { s, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave } = useSettingsData();
+  const data = useSettingsData();
+  const { s, updateAppearance, previewAppearance, cancelAppearancePreview, densitySave } = data;
+  const rangeWrites = requireRangeWrites(data);
   const a = s.appearance;
   const feedback = useWorkbenchFeedback();
   const [resetting, setResetting] = useState(false);
@@ -119,11 +114,18 @@ export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) 
           <RangeField
             label={t.settings.fontSize}
             value={a.fontSize}
+            writeOwner={rangeWrites.owner}
+            {...(rangeWrites.publication && {
+              publication: {
+                sequence: rangeWrites.publication.sequence,
+                value: rangeWrites.publication.settings.appearance.fontSize,
+              },
+            })}
             min={12}
             max={18}
             onPreview={(n) => previewAppearance("fontSize", n)}
             onCancel={() => cancelAppearancePreview("fontSize")}
-            onCommit={(fontSize) => updateAppearance({ fontSize })}
+            onCommit={(fontSize) => rangeWrites.commit("fontSize", fontSize)}
           />
         </SettingsRow>
         <SettingsRow title={t.settings.motion} description="跟随系统或减少动态效果。系统要求减少时，标准模式也会遵循。">
@@ -142,12 +144,19 @@ export function AppearancePage({ onNavigate }: Pick<ModuleProps, "onNavigate">) 
           <RangeField
             label={t.settings.navWidth}
             value={a.navWidth}
+            writeOwner={rangeWrites.owner}
+            {...(rangeWrites.publication && {
+              publication: {
+                sequence: rangeWrites.publication.sequence,
+                value: rangeWrites.publication.settings.appearance.navWidth,
+              },
+            })}
             min={176}
             max={300}
             step={4}
             onPreview={(n) => previewAppearance("navWidth", n)}
             onCancel={() => cancelAppearancePreview("navWidth")}
-            onCommit={(navWidth) => updateAppearance({ navWidth })}
+            onCommit={(navWidth) => rangeWrites.commit("navWidth", navWidth)}
           />
         </SettingsRow>
       </SettingsGroup>

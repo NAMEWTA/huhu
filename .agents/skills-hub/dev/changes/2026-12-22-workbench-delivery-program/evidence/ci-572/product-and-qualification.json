@@ -1,0 +1,230 @@
+{
+  "official": {
+    "number": 572,
+    "id": 51829472740,
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51829472740",
+    "qa": "dfcf2f41bbd47eb7560e9a047fb2ac465818480c",
+    "status": "failure",
+    "ordinaryMainCI": false
+  },
+  "artifact": {
+    "id": 17865269678,
+    "sha256": "6732c2d2eed75169a3099924f0cc231c02d10c703fd05ecc10e97bd4b4b8f3cc",
+    "bytes": 65757,
+    "crcEntries": 47
+  },
+  "source": "888e12f33a56f058bb3d4955b417f1ab4529685e",
+  "tree": "8007c4c4149939dcbdb33e4288168913da54fa90",
+  "testOnly": "47d30839b47cca1e6c6037c3e6ee86e1065aaabe",
+  "oldOrdinary": {
+    "counts": {
+      "passed": 1,
+      "failed": 3,
+      "skipped": 0,
+      "todo": 0,
+      "total": 4
+    },
+    "actualNegativeLines": [
+      53,
+      53,
+      98
+    ],
+    "zeroUnhandled": true,
+    "receiptSHA256": "6ffbeb842a0ebd123ffcd8cb82d1d01a93a3635298fc9f054b18458d996f009c"
+  },
+  "newOrdinary": [
+    {
+      "file": "packages/kernel/test/knowledge-matched-path-projection.test.ts",
+      "counts": {
+        "passed": 4,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 4
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "2bb8a7b1d9e98e0c1ed82b8d8fa40c0a30372a2454ac72357ac3bee6a30470ed"
+    },
+    {
+      "file": "packages/kernel/test/search-confirmed-relative.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "f6f75235de82ad213c4fd6a784a118333103b41ee5bf9247a7a59aeefd917b6f"
+    },
+    {
+      "file": "packages/kernel/test/search-observation-lifetime.test.ts",
+      "counts": {
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 3
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "aeecc622d3d2db9fd472912c5c49268f2b2ac70f1401a8babfbd539d831f68b9"
+    },
+    {
+      "file": "packages/kernel/test/search-parent-denial.test.ts",
+      "counts": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 5
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "f7e7bb66c4ea326a926197572e1b2fa95e6c710db36b46926b026f873f6860fd"
+    },
+    {
+      "file": "packages/kernel/test/search-path-policy-parity.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "751e0f102a359498ded4a098f7ed9d30dbbc5c9c5b141f0200528e4ccb566b0a"
+    },
+    {
+      "file": "packages/kernel/test/search-projected-hit-native.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "813a11a196df09e4c01be3930f942bc5983718bed57f20adca0e35e59e6e8229"
+    },
+    {
+      "file": "packages/kernel/test/search-restricted.test.ts",
+      "counts": {
+        "passed": 22,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 22
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "37e858b1b4e4f80cbd0125df0494afd38f264dd1ffad57af71d39ba86440e894"
+    },
+    {
+      "file": "packages/kernel/test/search-restricted-stages.test.ts",
+      "counts": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 1
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "99ca5103acd2c5d97cef4ee97066261991fb2bfe38645b8d81eb887b7b41a72b"
+    },
+    {
+      "file": "packages/vault/test/search-source-key.test.ts",
+      "counts": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "todo": 0,
+        "total": 2
+      },
+      "zeroUnhandled": true,
+      "receiptSHA256": "d75ae1824d33d4fcd5b112ef59dd1b5aa375e22f86864dbca8ff2541ea698611"
+    }
+  ],
+  "stages": [
+    {
+      "name": "create-product",
+      "state": "passed"
+    },
+    {
+      "name": "pnpm-version",
+      "state": "passed"
+    },
+    {
+      "name": "pnpm-store",
+      "state": "passed"
+    },
+    {
+      "name": "frozen-install",
+      "state": "passed"
+    },
+    {
+      "name": "vitest-version",
+      "state": "passed"
+    },
+    {
+      "name": "old-matched",
+      "state": "passed"
+    },
+    {
+      "name": "switch-product",
+      "state": "passed"
+    },
+    {
+      "name": "b-knowledge-matched-path-projection",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-restricted",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-confirmed-relative",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-projected-hit-native",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-restricted-stages",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-observation-lifetime",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-parent-denial",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-path-policy-parity",
+      "state": "passed"
+    },
+    {
+      "name": "b-search-source-key",
+      "state": "passed"
+    },
+    {
+      "name": "format",
+      "state": "failed"
+    },
+    {
+      "name": "lint",
+      "state": "not run"
+    },
+    {
+      "name": "vendor-types",
+      "state": "not run"
+    },
+    {
+      "name": "kernel-typecheck",
+      "state": "not run"
+    }
+  ],
+  "format": "Joint two-path locked check exited 1; no per-file inference.",
+  "originalExpensivePair": "Skipped: neither new 10k search distributions nor 2k watcher acceptance.",
+  "completeTicket": false
+}

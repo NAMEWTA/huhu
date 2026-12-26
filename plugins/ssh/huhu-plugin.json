@@ -23,6 +23,8 @@
       "ssh.exec.cancel",
       "ssh.exec.run",
       "ssh.fileSessions.bindShell",
+      "ssh.fileSessions.bookmarks.get",
+      "ssh.fileSessions.bookmarks.set",
       "ssh.fileSessions.cancelSearch",
       "ssh.fileSessions.changeProperties",
       "ssh.fileSessions.close",

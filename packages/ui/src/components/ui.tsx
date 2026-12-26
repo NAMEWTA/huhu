@@ -133,7 +133,10 @@ export interface ButtonProps extends ActionProps {
     | "edit-area"
     | "pill"
     | "chip"
-    | "tab-overflow";
+    | "tab-overflow"
+    | "titlebar-search"
+    | "footer-action"
+    | "footer-link";
   rowAppearance?: "inset" | "navigation-link" | "search";
   active?: boolean;
   loading?: boolean;

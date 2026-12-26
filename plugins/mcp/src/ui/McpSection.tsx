@@ -6,27 +6,16 @@ import {
   type HostAccessStatus,
   type WorkbenchAccessKey,
   type McpEntryKind,
-  type ToolAccessSnapshot,
 } from "@huhu/contracts";
-import {
-  Badge,
-  Banner,
-  Button,
-  ChoiceSwitch,
-  CopyFeedbackButton,
-  Dialog,
-  KeyValueGrid,
-  Segmented,
-  useCrossfadePaneActive,
-} from "@huhu/ui";
+import { Badge, Banner, Button, ChoiceSwitch, CopyFeedbackButton, Dialog, KeyValueGrid, Segmented } from "@huhu/ui";
 import { Blocks, Plug, Settings, ShieldCheck } from "lucide-react";
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   host,
   type ContributionRegistry,
-  catalogReturn,
   tGateway as g,
   useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useHasCapability,
   useQueryClient,
@@ -35,15 +24,14 @@ import {
 } from "@huhu/workbench";
 import { mcpAvailability, toolDirectory, toolStatus } from "./tool-directory.js";
 import { McpSourcesPanel } from "./McpSourcesPanel.js";
+import { useMcpCatalogRoute, type McpGatewayRead, type Page, type McpTab } from "./use-public-catalog-route.js";
 import "./tool-directory.css";
 
-type Page = "policy" | "directory" | "sources";
 const pages: { value: Page; label: string }[] = [
   { value: "policy", label: "服务与策略" },
   { value: "directory", label: "工具目录" },
   { value: "sources", label: "外部来源" },
 ];
-type McpTab = "tools" | "resources" | "templates" | "prompts";
 const MCP_TABS: { value: McpTab; label: string }[] = [
   { value: "tools", label: "工具" },
   { value: "resources", label: "资源" },
@@ -63,13 +51,6 @@ export function McpSection({
 }: Pick<ModuleProps, "onNavigate"> & { registry: ContributionRegistry }) {
   const engine = useEngine();
   const { grantPanels } = useSyncExternalStore(registry.subscribe, registry.getSnapshot, registry.getSnapshot);
-  const active = useCrossfadePaneActive();
-  const [page, setPage] = useState<Page>(() => (catalogReturn.has(engine) ? "directory" : "policy"));
-  const [openedCatalog, setOpenedCatalog] = useState(page !== "policy");
-  function selectPage(next: Page) {
-    if (next !== "policy") setOpenedCatalog(true);
-    setPage(next);
-  }
   function inspectPlugin(plugin: string, capability: string) {
     pluginInspection.set(engine, { plugin, capability });
     onNavigate?.("plugins", "installed");
@@ -77,31 +58,45 @@ export function McpSection({
   const desktop = engine.endpoint.host.kind === "desktop";
   const canConfigure = useHasCapability("gateway.mcp.update");
   const canUpdatePolicy = useHasCapability("gateway.policy.update");
+  // The same discovered-capabilities query already used by both checks.
+  // Observe its readiness, rather than interpreting a missing value as denial.
+  const discovered = useDiscoveredCapabilities();
   const publicHost = useCapability<HostAccessStatus>("host.status");
   const qc = useQueryClient();
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
-  const gw = useCapability<{
-    mcp: GatewayMcpStatus;
-    tokens: number;
-    toolAccess: ToolAccessSnapshot;
-    canManageToolPolicy: boolean;
-  }>("gateway.get", {});
+  const gw = useCapability<McpGatewayRead>("gateway.get", {});
   const canManagePolicy = !gw.isError && canUpdatePolicy && gw.data?.canManageToolPolicy === true;
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const [error, setError] = useState<string | null>(null);
-  const [mcpTab, setMcpTab] = useState<McpTab>("tools");
-  useLayoutEffect(() => {
-    if (active && catalogReturn.has(engine)) {
-      selectPage("directory");
-      setMcpTab("tools");
-    }
-  }, [active, engine]);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });
   const mcp = gw.isError ? undefined : gw.data?.mcp;
   const hostStatus = publicHost.isError ? undefined : publicHost.data;
   const service = mcpAvailability(mcp, hostStatus);
   const canEditVault = !vault.isError && vault.data?.readOnly === false;
+  // Policy changes may reset vault.info before gateway.get has refreshed.
+  // Distinguish incomplete observations from definitive denial; neither is writable.
+  const authorizationPending =
+    !gw.isError &&
+    !vault.isError &&
+    !discovered.isError &&
+    (gw.data === undefined || gw.data.canManageToolPolicy === true) &&
+    (vault.data === undefined || vault.data.readOnly === false) &&
+    (discovered.data === undefined || canUpdatePolicy) &&
+    (gw.data === undefined || vault.data === undefined || discovered.data === undefined);
+
+  const { page, selectPage, mcpTab, setMcpTab, openedCatalog, restoredPublicQuery, rememberFilter } =
+    useMcpCatalogRoute({
+      engine,
+      qc,
+      vault,
+      gw,
+      caps,
+      discovered,
+      canManagePolicy,
+      canEditVault,
+    });
+
   const canEditMcp = canConfigure && canEditVault && !!mcp;
   const mcpPlugin = caps.isError
     ? undefined
@@ -302,6 +297,7 @@ export function McpSection({
               key={id}
               policy={gw.isError ? undefined : gw.data?.toolAccess}
               writable={canEditVault && canManagePolicy}
+              authorizationPending={authorizationPending}
               desktop={canManagePolicy}
               tokens={
                 keys.isError
@@ -416,6 +412,8 @@ export function McpSection({
               policy: gw.isError ? undefined : gw.data?.toolAccess,
               restriction: toolPolicyRestriction,
               onInspect: inspectPlugin,
+              onPublicFilter: rememberFilter,
+              ...(restoredPublicQuery !== undefined && { initialPublicQuery: restoredPublicQuery }),
             }}
           />
         </div>

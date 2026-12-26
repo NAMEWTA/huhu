@@ -73,7 +73,7 @@ export interface CommentsPanelHostProps {
   commentScope?: string;
   routes: HostRoutes;
   openExternal?(url: string): Promise<void>;
-  locale?: string;
+  locale?: string | null;
   readOnly?: boolean;
   /** 只读时显示在面板底部的原因 */
   readOnlyReason?: string;
@@ -92,7 +92,7 @@ export function CommentsPanelHost({
     <OkRoot
       routes={routes}
       {...(commentScope !== undefined ? { commentScope } : {})}
-      {...(locale ? { locale } : {})}
+      {...(locale === undefined ? {} : { locale })}
       style={{ height: "100%" }}
     >
       <CommentsReadOnly readOnly={readOnly} />

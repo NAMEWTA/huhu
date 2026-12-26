@@ -13,19 +13,15 @@ const fixture = vi.hoisted(() => ({
   setQueryData: vi.fn(),
 }));
 vi.mock("../src/engine-client/react.js", () => ({
-  useEngine: () => ({
-    call: fixture.call,
-    vaultId: "vault-1",
-    endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } },
-  }),
-  useQueryClient: () => ({ cancelQueries: async () => undefined, setQueryData: fixture.setQueryData }),
+  useEngine: () => engine,
+  useQueryClient: () => qc,
   useCapability: (name: string) => ({
     data: name === "home.dashboard.get" ? fixture.view : name === "plugins.list" ? [] : undefined,
     isSuccess: true,
     isError: false,
     refetch: vi.fn(),
   }),
-  useDiscoveredCapabilities: () => ({ data: [], isSuccess: true, refetch: vi.fn() }),
+  useDiscoveredCapabilities: () => ({ data: [{ name: "home.dashboard.update" }], isSuccess: true, refetch: vi.fn() }),
 }));
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -43,8 +39,9 @@ let root: ReturnType<typeof createRoot>;
 let api!: ReturnType<typeof useDashboard>;
 const ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
 
+let mode: (() => "durable" | "ordinary" | undefined) | undefined;
 function Probe() {
-  api = useDashboard(ui);
+  api = useDashboard(ui, undefined, mode);
   return null;
 }
 
@@ -64,7 +61,19 @@ const reorder = (board: DashboardBoard, next: string[]): DashboardBoard => ({
 const moved = ["default-metrics", "default-notes", "default-tasks", "default-focus"];
 const movedAgain = ["default-focus", "default-metrics", "default-notes", "default-tasks"];
 
+const mockEngine = () => ({
+  call: fixture.call,
+  capabilities: async () => [{ name: "home.dashboard.update" }],
+  dashboardIntentSupported: () => mode?.() === "durable",
+  readOperation: vi.fn(),
+  vaultId: "vault-1",
+  endpoint: { baseUrl: "http://dashboard.test", vaultId: "vault-1", host: { kind: "desktop", token: "token" } },
+});
+let engine: ReturnType<typeof mockEngine>;
+const qc = { cancelQueries: async () => undefined, setQueryData: fixture.setQueryData };
 beforeEach(async () => {
+  mode = undefined;
+  engine = mockEngine();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   fixture.call.mockReset();
   fixture.setQueryData.mockReset();
@@ -161,6 +170,131 @@ test("无法确认保存结果时不会再次提交，必须先核对已提交�
   expect(ids(api.draft!.board)).toEqual(moved);
 });
 
+test("发现标志缺失禁写，未受理的意图必须原键显式重试，不能降级重交", async () => {
+  let available: "durable" | "ordinary" | undefined;
+  mode = () => available;
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  const id = api.draft!.requestId;
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).not.toHaveBeenCalled();
+  available = "durable";
+  fixture.call.mockRejectedValueOnce(new Error("lost"));
+  await act(async () => {
+    await api.save();
+  });
+  engine.readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "无记录"));
+  fixture.call.mockResolvedValueOnce(view(original));
+  await act(async () => {
+    await api.checkLatest();
+  });
+  expect(engine.readOperation).toHaveBeenCalledWith({ capability: "home.dashboard.update", intentKey: id });
+  expect(api.retry).toBe(true);
+  await act(async () => api.update(reorder(original, movedAgain)));
+  expect(api.draft!.requestId).toBe(id);
+  available = "ordinary";
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+  available = "durable";
+  fixture.call.mockResolvedValueOnce(view({ ...api.draft!.board, revision: "new" }));
+  await act(async () => {
+    expect(await api.save()).toBe(true);
+  });
+  expect(fixture.call.mock.calls[0]?.[2]).toEqual({ write: true, idempotencyKey: id, intentKey: id });
+  expect(fixture.call.mock.calls[2]).toEqual(fixture.call.mock.calls[0]);
+});
+
+test("原操作号与回执必须相符，已完成也只回填最新布局", async () => {
+  mode = () => "durable";
+  await act(async () => root.render(<Probe />));
+  await act(async () => api.start());
+  await act(async () => api.update(reorder(original, moved)));
+  const key = api.draft!.requestId;
+  fixture.call.mockRejectedValueOnce(
+    new CapabilityError("VERSION_CONFLICT", "unknown", { outcome: "unknown", operationId: "original" }),
+  );
+  await act(async () => {
+    await api.save();
+  });
+  const reply = {
+    state: "completed",
+    operationId: "original",
+    capability: "home.dashboard.update",
+    result: { ok: true, data: view({ ...api.draft!.board, revision: "saved" }) },
+  };
+  engine.readOperation.mockRejectedValueOnce(new CapabilityError("NOT_FOUND", "无记录"));
+  for (const invalid of [
+    undefined,
+    { operationId: "other" },
+    { capability: "tasks.update" },
+    { state: "paused" },
+    { state: "invalid-output" },
+    { state: "unknown" },
+    { result: { ok: true, data: { ...view(original), vaultId: "other" } } },
+  ]) {
+    if (invalid) engine.readOperation.mockResolvedValueOnce({ ...reply, ...invalid });
+    await act(async () => {
+      await api.checkLatest();
+      expect(await api.save()).toBe(false);
+    });
+    expect(api.notice?.action).toBe("verify");
+    expect(api.draft!.requestId).toBe(key);
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+  }
+  engine.readOperation.mockResolvedValueOnce(reply);
+  const newer = view({ ...original, revision: "newer" });
+  fixture.call.mockResolvedValueOnce(newer);
+  await act(async () => {
+    await api.checkLatest();
+  });
+  expect(api.draft).toBeUndefined();
+  expect(fixture.setQueryData).toHaveBeenCalledWith(expect.anything(), newer);
+  expect(fixture.call).toHaveBeenCalledTimes(2);
+});
+
+test.each([true, false])("布局恢复写入单独核实，不会重放备份或转成布局保存 %s", async (hasId) => {
+  fixture.call.mockResolvedValueOnce({ confirmation: { vaultId: "vault-1" }, writable: true });
+  await act(async () => {
+    await api.previewRecovery({ action: "repair" });
+  });
+  fixture.call.mockRejectedValueOnce(
+    new CapabilityError("INTERNAL", "lost", { outcome: "unknown", ...(hasId && { operationId: "restore" }) }),
+  );
+  await act(async () => {
+    api.confirmRecovery();
+  });
+  expect(fixture.call.mock.calls[1]?.[0]).toBe("home.dashboard.recovery.commit");
+  expect(fixture.call.mock.calls[1]?.[2]).toEqual({ write: true, idempotencyKey: expect.any(String) });
+  expect(api.notice?.action).toBe("verify");
+  await act(async () => {
+    expect(await api.save()).toBe(false);
+  });
+  if (hasId)
+    engine.readOperation.mockResolvedValueOnce({
+      operationId: "restore",
+      state: "completed",
+      capability: "home.dashboard.recovery.commit",
+      result: { ok: true, data: { view: view(original), preservedPath: null } },
+    });
+  fixture.call.mockResolvedValueOnce(view(original));
+  await act(async () => {
+    await api.checkLatest();
+  });
+  if (hasId) expect(engine.readOperation).toHaveBeenCalledWith({ operationId: "restore" });
+  else expect(engine.readOperation).not.toHaveBeenCalled();
+  expect(api.locked).toBe(false);
+  expect(fixture.call.mock.calls.map(([name]) => name)).toEqual([
+    "home.dashboard.recovery.preview",
+    "home.dashboard.recovery.commit",
+    "home.dashboard.get",
+  ]);
+});
+
 test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已离开的干净编辑会话", async () => {
   const observers = new Map<Element, ResizeObserverCallback>();
   vi.stubGlobal(
@@ -220,5 +354,208 @@ test("保留的看板忽略隐藏时的零宽度，恢复测量，并结束已�
     expect(fixture.call).not.toHaveBeenCalled();
   } finally {
     initialWidth.mockRestore();
+  }
+});
+
+test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除只进入同一个看板草稿", async () => {
+  const { Dashboard } = await import("../src/home/Dashboard.js");
+  const { tasksHomeWidget } = await import("../../../plugins/tasks/src/shared/home-widget.js");
+  const { homeWidgetType, kernelHomeWidgets } = await import("@huhu/contracts");
+  const { appendPlacement } = await import("../src/home/dashboard-layout.js");
+  const { MotionProvider } = await import("@huhu/ui");
+  const task = original.instances.find((item) => item.instanceId === "default-tasks")!;
+  const duplicate = { ...task, instanceId: "same-name", title: "同名卡片", config: { filter: "today" } };
+  const startBoard: DashboardBoard = {
+    ...original,
+    instances: [
+      ...original.instances.map((item) =>
+        item.instanceId === task.instanceId ? { ...item, title: duplicate.title } : item,
+      ),
+      duplicate,
+    ],
+    layout: [...original.layout, appendPlacement(original.layout, { instanceId: duplicate.instanceId, w: 3, h: 3 })],
+  };
+  fixture.view = view(startBoard);
+  const definitions = new Map(
+    [tasksHomeWidget, ...Object.values(kernelHomeWidgets)].map((def) => [homeWidgetType(def.owner, def.id), def]),
+  );
+  let allowed = true;
+  let writable = true;
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+  const showModal = HTMLDialogElement.prototype.showModal;
+  const closeModal = HTMLDialogElement.prototype.close;
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+  });
+  function Cards() {
+    api = useDashboard(ui);
+    return (
+      <MotionProvider preference="reduced">
+        <Dashboard
+          state={api}
+          definitions={definitions}
+          definitionsReady
+          allowed={(type) => allowed || type !== task.widgetType}
+          unavailableReason={() => "暂不可用"}
+          sourceName={(owner) => owner}
+          renderWidget={() => <div>合成卡片内容</div>}
+          configureWidget={(item, update, disabled) =>
+            item.widgetType === task.widgetType && allowed ? (
+              <label>
+                任务范围
+                <select
+                  value={String(item.config["filter"] ?? "all")}
+                  disabled={disabled}
+                  onChange={(event) => update({ filter: event.target.value })}
+                >
+                  <option value="all">全部</option>
+                  <option value="today">今天</option>
+                </select>
+              </label>
+            ) : null
+          }
+        />
+      </MotionProvider>
+    );
+  }
+  const draw = () => act(async () => root.render(<Cards />));
+  const button = (parent: ParentNode, name: string) =>
+    [...parent.querySelectorAll<HTMLButtonElement>("button")].find(
+      (b) => b.textContent === name || b.getAttribute("aria-label") === name,
+    )!;
+  const opener = (id: string) =>
+    container.querySelector<HTMLButtonElement>(`[data-instance-id="${id}"] [data-dashboard-settings-trigger]`)!;
+  const dialog = () =>
+    container.querySelector<HTMLDialogElement>('dialog[data-testid="home-dashboard-card-settings"]')!;
+  const input = () => dialog().querySelector<HTMLInputElement>('input[aria-label="卡片标题"]')!;
+  const rename = (value: string) =>
+    act(async () => {
+      const field = input();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const click = (element: HTMLButtonElement) => act(async () => element.click());
+  const open = async (id: string) => {
+    const trigger = opener(id);
+    expect(trigger).toBeTruthy();
+    trigger.focus();
+    await click(trigger);
+    expect(dialog().open).toBe(true);
+    expect(document.activeElement).toBe(input());
+  };
+  try {
+    await draw();
+    await act(async () => api.start());
+    await open(task.instanceId);
+    const groups = [...dialog().querySelectorAll("fieldset")].map((el) => el.querySelector("legend")?.textContent);
+    expect(groups).toEqual(["标题", "插件配置", "卡片尺寸", "常用操作", "移除实例"]);
+    expect(button(dialog(), "移除卡片").closest("fieldset")?.querySelector("legend")?.textContent).toBe("移除实例");
+    expect(button(dialog(), "完成").closest(".hu-modal-footer")).not.toBeNull();
+    const initial = api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)!;
+    await rename("只改第一项");
+    const configuration = dialog().querySelector<HTMLSelectElement>("select")!;
+    await act(async () => {
+      configuration.value = "today";
+      configuration.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click(button(dialog(), "增大宽度"));
+    const resized = api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)!;
+    expect(resized.w).toBe(initial.w + 1);
+    expect(resized.h).toBe(initial.h);
+    expect(api.draft!.board.instances.find((p) => p.instanceId === duplicate.instanceId)).toEqual(duplicate);
+    await click(button(dialog(), "恢复推荐尺寸"));
+    expect(api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)).toMatchObject(
+      tasksHomeWidget.defaultSize,
+    );
+    expect(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)).toMatchObject({
+      title: "只改第一项",
+      config: { filter: "today" },
+    });
+    const savedDialog = dialog();
+    await click(button(savedDialog, "完成"));
+    expect(savedDialog.open).toBe(false);
+    expect(savedDialog.isConnected).toBe(false);
+    expect(container.querySelector('dialog[data-testid="home-dashboard-card-settings"]')).toBeNull();
+    expect(document.activeElement).toBe(opener(task.instanceId));
+    expect(fixture.call).not.toHaveBeenCalled();
+    await open(task.instanceId);
+    expect(input().value).toBe("只改第一项");
+    await click(button(dialog(), "复制卡片"));
+    const copied = api.draft!.board.instances.find(
+      (p) => !startBoard.instances.some((x) => x.instanceId === p.instanceId),
+    )!;
+    expect(copied).toMatchObject({ title: "只改第一项", config: { filter: "today" } });
+    expect(copied.instanceId).not.toBe(task.instanceId);
+    expect(copied.config).not.toBe(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)!.config);
+    await open(copied.instanceId);
+    await click(button(dialog(), "移除卡片"));
+    expect(api.draft!.board.instances.find((p) => p.instanceId === copied.instanceId)).toBeUndefined();
+    expect(api.draft!.board.instances.find((p) => p.instanceId === task.instanceId)).toBeTruthy();
+    expect(document.activeElement?.matches("[data-dashboard-settings-trigger]")).toBe(true);
+    await act(async () => api.cancel());
+    expect(fixture.call).not.toHaveBeenCalled();
+    await act(async () => api.start());
+    expect(api.draft!.board).toEqual(startBoard);
+
+    await open("default-metrics");
+    expect(button(dialog(), "复制卡片")).toBeUndefined();
+    await click(button(dialog(), "完成"));
+    await open(task.instanceId);
+    allowed = false;
+    await draw();
+    expect(button(dialog(), "复制卡片")).toBeUndefined();
+    expect(dialog().querySelector("select")).toBeNull();
+    allowed = true;
+    writable = false;
+    fixture.view = { ...view(startBoard), writable };
+    await draw();
+    expect(input().disabled).toBe(true);
+    expect(button(dialog(), "增大宽度").disabled).toBe(true);
+    expect(button(dialog(), "移除卡片").disabled).toBe(true);
+    expect(button(dialog(), "完成").disabled).toBe(false);
+    const readOnlyDialog = dialog();
+    await click(button(readOnlyDialog, "完成"));
+    expect(readOnlyDialog.open).toBe(false);
+    expect(readOnlyDialog.isConnected).toBe(false);
+    expect(container.querySelector('dialog[data-testid="home-dashboard-card-settings"]')).toBeNull();
+    expect(fixture.call).not.toHaveBeenCalled();
+    writable = true;
+    fixture.view = { ...view(startBoard), writable };
+    await draw();
+    await open(task.instanceId);
+    await rename("已保存的标题");
+    await click(button(dialog(), "增大宽度"));
+    await click(button(dialog(), "完成"));
+    const saved = { ...api.draft!.board, revision: "B15" };
+    fixture.call.mockResolvedValueOnce(view(saved));
+    await act(async () => void (await api.save()));
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+    expect(api.draft).toBeUndefined();
+    fixture.view = view(saved);
+    await draw();
+    await act(async () => api.start());
+    await open(task.instanceId);
+    expect(input().value).toBe("已保存的标题");
+    expect(api.draft!.board.layout.find((p) => p.instanceId === task.instanceId)?.w).toBe(initial.w + 1);
+    expect(api.draft!.board.instances.find((p) => p.instanceId === duplicate.instanceId)).toEqual(duplicate);
+    await click(button(dialog(), "完成"));
+    for (const instanceId of api.draft!.board.instances.map((item) => item.instanceId)) {
+      await open(instanceId);
+      await click(button(dialog(), "移除卡片"));
+    }
+    expect(api.draft!.board.instances).toEqual([]);
+    expect(api.draft!.board.layout).toEqual([]);
+    expect(document.activeElement).toBe(container.querySelector("[data-testid=home-dashboard-add]"));
+    await act(async () => api.cancel());
+    expect(fixture.call).toHaveBeenCalledTimes(1);
+  } finally {
+    width.mockRestore();
+    HTMLDialogElement.prototype.showModal = showModal;
+    HTMLDialogElement.prototype.close = closeModal;
   }
 });

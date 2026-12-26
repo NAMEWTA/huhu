@@ -38,7 +38,7 @@ dialog.hu-modal[open] {
 }
 .hu-modal-head > div > h2,
 .hu-slide-drawer-head > div > h2 {
-  font: 600 var(--fs-page-title) / 1.54 var(--font-ui);
+  font: 600 var(--fs-heading) / 1.54 var(--font-ui);
 }
 .hu-modal-head p {
   font-size: var(--fs-meta);
@@ -192,6 +192,26 @@ dialog.hu-modal[data-closing] {
   margin-inline: auto;
   border-radius: 26px;
   -webkit-app-region: no-drag;
+}
+.hu-island-grip {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  min-height: 28px;
+  flex: 0 0 auto;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.hu-island-grip:active {
+  cursor: grabbing;
+}
+.hu-island-grip > span {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--muted);
 }
 .hu-slide-drawer[data-side="top"]::backdrop {
   background: color-mix(in srgb, var(--overlay-scrim) 55%, transparent);
@@ -468,6 +488,10 @@ dialog.hu-modal[data-closing] {
   display: grid;
   min-inline-size: 0;
 }
+.hu-action-menu-mark {
+  flex: none;
+  inline-size: 1rem;
+}
 .hu-action-menu-heading {
   margin: 0;
   padding: 6px 9px;
@@ -503,7 +527,7 @@ dialog.hu-modal[data-closing] {
 :is(.hu-action-menu, .hu-action-menu-group) > [data-tone="danger"]:not(:disabled):is(:hover, :focus-visible) {
   background: var(--danger-bg);
 }
-.hu-action-menu [role^="menuitem"] > span {
+.hu-action-menu [role^="menuitem"] > .hu-action-menu-label {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
@@ -541,6 +565,26 @@ dialog.hu-modal[data-closing] {
   gap: var(--space-3);
 }
 
+/* An explicit subordinate detail may open inside a navigation drawer without replacing its native owner. */
+dialog.hu-modal[data-dialog-layout="detail-drawer"] {
+  --detail-drawer-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--hu-drawer-chrome, 0px),
+    var(--hu-drawer-viewport-top, 0px)
+  );
+  position: fixed;
+  inset: var(--detail-drawer-top) env(safe-area-inset-right, 0px) auto auto;
+  margin: 0;
+  inline-size: min(38rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-inline-size: none;
+  block-size: calc(
+    var(--hu-drawer-viewport-bottom, 100dvh) - var(--detail-drawer-top) - env(safe-area-inset-bottom, 0px)
+  );
+  max-block-size: none;
+  border-end-end-radius: 0;
+  border-start-end-radius: 0;
+}
+
 .hu-modal[data-dialog-layout="small-form"] {
   inline-size: min(425px, calc(100% - 30px));
   max-block-size: 85dvh;
@@ -558,6 +602,14 @@ dialog.hu-modal[data-closing] {
 }
 .hu-modal[data-dialog-layout="large-form"] {
   inline-size: min(44rem, calc(100vw - 32px));
+}
+/* A media viewer gives its image/document surface and inspector their own scrolling regions. */
+dialog.hu-modal[data-dialog-layout="media-viewer"] {
+  inline-size: min(1400px, calc(100vw - 28px));
+}
+dialog.hu-modal[data-dialog-layout="media-viewer"] > .hu-modal-body {
+  padding: 0;
+  overflow: hidden;
 }
 .hu-modal[data-dialog-layout="steps"] > .hu-modal-body {
   padding-block-end: 0;

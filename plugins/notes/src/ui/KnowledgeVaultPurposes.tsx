@@ -4,17 +4,8 @@ import {
   type KnowledgeCapabilityOutput,
   type KnowledgeVaultPurposeRule,
 } from "@huhu/contracts";
-import {
-  DialogPresence,
-  type DialogPresentation,
-  Badge,
-  Button,
-  DataTable,
-  Dialog,
-  Field,
-  Select,
-  type DataTableColumn,
-} from "@huhu/ui";
+import { DialogPresence, type DialogPresentation, Badge, Button, Dialog, Field, Select } from "@huhu/ui";
+import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import { useHasCapability, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
 import { useId, useRef, useState } from "react";
 

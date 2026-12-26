@@ -303,6 +303,7 @@ async function knowledge({ app, page, vault }: Desktop, save: Checkpoint) {
   await expect(explorer.getByRole("tab", { name: "回收站", exact: true })).toHaveCount(0);
   await save("K1-explorer", explorer, tags);
   await tags.press("Enter");
+  await page.getByTestId("notes-tags-full-view").press("Enter");
   const list = page.getByTestId("notes-explorer-tree");
   const row = list.getByTestId("note-item").filter({ hasText: "候选属性" });
   await expect(list.getByTestId("note-item")).toHaveCount(1);

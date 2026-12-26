@@ -5,7 +5,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CommitGraph, type LoadGitHistory } from "../src/components/CommitGraph.js";
 import { GitFileComparison } from "../src/components/GitFileComparison.js";
-import type { GitHistoryResponse, HistoryCommit } from "@huhu/contracts/git-history";
+import type { GitHistoryRequest, GitHistoryResponse, HistoryCommit } from "@huhu/contracts/git-history";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -49,12 +49,13 @@ const history = {
   branch: null,
   refs: [],
   commits: [head, base],
-  more: false,
+  next: null,
 } satisfies GitHistoryResponse;
 const detail = (commit: HistoryCommit) =>
   ({
     kind: "commit",
     commit,
+    parent: commit.parents[0] ?? null,
     changes: [
       { path: "one.md", oldPath: null, status: "A", additions: 1, deletions: 0 },
       { path: "two.md", oldPath: "old.md", status: "R", additions: 1, deletions: 1 },
@@ -62,8 +63,17 @@ const detail = (commit: HistoryCommit) =>
     truncated: false,
     restricted: false,
   }) satisfies GitHistoryResponse;
-const file = (text: string) =>
-  ({ kind: "file", before: { kind: "absent" }, after: { kind: "text", text } }) satisfies GitHistoryResponse;
+type FileRequest = Extract<GitHistoryRequest, { kind: "file" }>;
+const file = (request: FileRequest, text: string) =>
+  ({
+    kind: "file",
+    id: request.id,
+    parent: request.parent ?? null,
+    path: request.path,
+    oldPath: request.path === "two.md" ? "old.md" : null,
+    before: { kind: "absent" },
+    after: { kind: "text", text },
+  }) satisfies GitHistoryResponse;
 const show = (load: LoadGitHistory, scopeKey = "machine-1") =>
   act(async () =>
     root.render(
@@ -82,31 +92,94 @@ const row = (id: string) => host.querySelector<HTMLButtonElement>(`[data-commit=
 const tab = (name: string) =>
   [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent?.trim() === name)!;
 
-test("首文件自动读取，改名切换传旧路径，迟到的成功结果不能覆盖当前文件", async () => {
+test("the public commit-graph-view resolves the two actual rendering components and no engine functions", async () => {
+  const view = await vi.importActual<Record<string, unknown>>("@huhu/ui/commit-graph-view");
+  expect(Object.keys(view).sort()).toEqual(["CommitGraph", "GitFileComparison"]);
+  expect(view.CommitGraph).toBe(CommitGraph);
+  expect(view.GitFileComparison).toBe(GitFileComparison);
+});
+
+test("首文件自动读取，改名切换使用比较记录的旧路径，迟到的成功结果不能覆盖当前文件", async () => {
   let release!: (data: GitHistoryResponse) => void;
   let first!: AbortSignal;
+  let firstRequest!: FileRequest;
   const load: LoadGitHistory = async (request, signal) => {
     if (request.kind === "history") return history;
     if (request.kind === "commit") return detail(head);
     if (request.path === "one.md") {
       first = signal;
+      firstRequest = request;
       return new Promise<GitHistoryResponse>((resolve) => {
         release = resolve;
       });
     }
-    return { kind: "file", before: { kind: "text", text: request.oldPath! }, after: { kind: "text", text: "新版" } };
+    expect(request).toEqual({ kind: "file", id: head.id, parent: base.id, path: "two.md" });
+    return {
+      ...file(request, "新版"),
+      before: { kind: "text", text: "old.md" },
+    };
   };
   await show(load);
   expect(first.aborted).toBe(false);
   await click(host.querySelector<HTMLButtonElement>('[aria-label="切换为路径列表"]')!);
   await click(host.querySelector<HTMLButtonElement>('[title="old.md → two.md"]')!);
   expect(first.aborted).toBe(true);
-  await act(async () => release(file("迟到的文件")));
+  await act(async () => release(file(firstRequest, "迟到的文件")));
   expect(host.textContent).not.toContain("迟到的文件");
   await click(tab("改名前"));
   expect(host.querySelector("pre")?.textContent).toBe("old.md");
   await click(tab("文件内容"));
   expect(host.querySelector("pre")?.textContent).toBe("新版");
+});
+
+test("切换双父提交的比较基线时使用同一父版本请求文件，迟到的第一父正文不覆盖第二父", async () => {
+  const side = { ...base, id: "c".repeat(40), subject: "另一父提交" };
+  const merge = { ...head, parents: [base.id, side.id], subject: "合并提交" };
+  let oldSignal!: AbortSignal;
+  let resolveOld!: (value: GitHistoryResponse) => void;
+  let oldRequest!: FileRequest;
+  const load: LoadGitHistory = async (request, signal) => {
+    if (request.kind === "history") return { ...history, commits: [merge, side, base] };
+    if (request.kind === "commit") {
+      const parent = request.parent ?? base.id;
+      return {
+        ...detail(merge),
+        parent,
+        changes: [
+          {
+            path: parent === side.id ? "main.md" : "side.md",
+            oldPath: null,
+            status: "A",
+            additions: parent === side.id ? 2 : 1,
+            deletions: 0,
+          },
+        ],
+      };
+    }
+    if (request.parent === base.id) {
+      oldSignal = signal;
+      oldRequest = request;
+      return new Promise((resolve) => {
+        resolveOld = resolve;
+      });
+    }
+    expect(request).toEqual({ kind: "file", id: merge.id, parent: side.id, path: "main.md" });
+    return file(request, "第二父比较正文");
+  };
+  await show(load);
+  expect(oldSignal.aborted).toBe(false);
+  const choice = host.querySelector<HTMLSelectElement>('[aria-label="比较父提交"]')!;
+  expect(choice.value).toBe(base.id);
+  await act(async () => {
+    choice.value = side.id;
+    choice.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(oldSignal.aborted).toBe(true);
+  expect(host.textContent).toContain("main.md");
+  expect(host.textContent).toContain("+2");
+  expect(host.textContent).toContain("第二父比较正文");
+  await act(async () => resolveOld(file(oldRequest, "迟到的第一父正文")));
+  expect(host.textContent).not.toContain("迟到的第一父正文");
 });
 
 test("切换提交和同路径不同机器时取消旧读取，刷新不沿用上次结果", async () => {
@@ -120,7 +193,7 @@ test("切换提交和同路径不同机器时取消旧读取，刷新不沿用�
         reject = fail;
       });
     }
-    return request.kind === "commit" ? detail(base) : file("本机内容");
+    return request.kind === "commit" ? detail(base) : file(request, "本机内容");
   };
   await show(slow);
   await click(row(base.id));
@@ -133,7 +206,7 @@ test("切换提交和同路径不同机器时取消旧读取，刷新不沿用�
     if (request.kind === "history") return history;
     if (request.kind === "commit") return detail(head);
     if (++reads === 2) throw new Error("远端已断开");
-    return file("远端内容");
+    return file(request, "远端内容");
   };
   await show(remote, "machine-2");
   expect(host.textContent).not.toContain("本机内容");
@@ -181,7 +254,7 @@ test("选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳�
     if (request.kind === "history")
       return moved ? { ...history, head: updated.id, commits: [updated, head, base] } : history;
     if (request.kind === "commit") return detail(request.id === updated.id ? updated : head);
-    return file(request.id + "/" + request.path);
+    return file(request, request.id + "/" + request.path);
   };
   await show(load);
   await click(host.querySelector<HTMLButtonElement>('[aria-label="切换为路径列表"]')!);
@@ -200,15 +273,17 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
     parents: [(index + 1).toString(16).padStart(40, "0")],
   }));
   const load: LoadGitHistory = async (request) => {
-    if (request.kind === "history")
+    if (request.kind === "history") {
+      const offset = request.cursor ? 100 : 0;
       return {
         ...history,
         head: commits[0]!.id,
-        commits: commits.slice(0, request.limit),
-        more: request.limit < commits.length,
+        commits: commits.slice(offset, offset + request.limit),
+        next: offset + request.limit < commits.length ? "00000000-0000-4000-8000-000000000001" : null,
       };
+    }
     if (request.kind === "commit") return detail(commits.find((entry) => entry.id === request.id)!);
-    return file("正文");
+    return file(request, "正文");
   };
   await show(load);
   await click(row(commits[99]!.id));
@@ -222,10 +297,61 @@ test("跳到下一页父提交后返回图谱，焦点落在新加载的父节�
   expect(document.activeElement).toBe(row(parent));
 });
 
+test("追加下一页期间保留已确认图谱，切换引用取消旧页且迟到响应不能覆盖新图", async () => {
+  const commits = Array.from({ length: 101 }, (_, index) => ({
+    ...head,
+    id: (index + 1).toString(16).padStart(40, "0"),
+    parents: index === 100 ? [] : [(index + 2).toString(16).padStart(40, "0")],
+    subject: "提交 " + (index + 1),
+  }));
+  let oldSignal!: AbortSignal;
+  let finish!: (value: GitHistoryResponse) => void;
+  const cursor = "00000000-0000-4000-8000-000000000001";
+  const load: LoadGitHistory = async (request, signal) => {
+    if (request.kind === "history") {
+      if (request.ref === "@head") return { ...history, head: commits[0]!.id, commits: [commits[0]!], next: null };
+      if (request.cursor) {
+        expect(request.cursor).toBe(cursor);
+        oldSignal = signal;
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      }
+      return { ...history, head: commits[0]!.id, commits: commits.slice(0, 100), next: cursor };
+    }
+    if (request.kind === "commit") return detail(commits.find(({ id }) => id === request.id)!);
+    return file(request, "普通文件正文");
+  };
+  await show(load);
+  const firstRow = row(commits[0]!.id);
+  expect(firstRow).toBeTruthy();
+  const more = [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "加载更多")!;
+  await click(more);
+  expect(oldSignal.aborted).toBe(false);
+  expect(row(commits[0]!.id)).toBe(firstRow);
+  const ref = host.querySelector<HTMLSelectElement>("select")!;
+  await act(async () => {
+    ref.value = "@head";
+    ref.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(oldSignal.aborted).toBe(true);
+  await act(async () =>
+    finish({
+      ...history,
+      head: commits[0]!.id,
+      commits: [{ ...commits[100]!, subject: "迟到的旧页" }],
+      next: null,
+    }),
+  );
+  expect(host.textContent).not.toContain("迟到的旧页");
+  expect(host.querySelectorAll("[data-commit]")).toHaveLength(1);
+  expect(row(commits[0]!.id)).toBeTruthy();
+});
+
 test("重开图谱在异步载入后只滚动一次，焦点留在返回入口", async () => {
   const scroll = vi.fn();
   const load: LoadGitHistory = async (request) =>
-    request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file("正文");
+    request.kind === "history" ? history : request.kind === "commit" ? detail(base) : file(request, "正文");
   const selection = {
     scope: JSON.stringify(["machine-1", "/same", "工作区", null, null]),
     ref: "*",

@@ -160,6 +160,62 @@ test("a closing surface is inert and reopening cancels the pending exit", async 
   expect(layer.hasAttribute("inert")).toBe(false);
 });
 
+test("an ordinary menu action runs in its original click once without waiting for its exit", async () => {
+  let finish!: () => void;
+  const exit = new Promise<void>((done) => {
+    finish = done;
+  });
+  const order: string[] = [];
+  function Example() {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const target = useRef<HTMLInputElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button ref={anchor} onClick={() => setOpen(true)}>
+          菜单
+        </button>
+        <input ref={target} aria-label="目标" />
+        <ActionMenu
+          anchor={anchor.current}
+          open={open}
+          label="操作"
+          onOpenChange={setOpen}
+          onClosed={() => order.push("closed")}
+          items={[
+            {
+              id: "show",
+              label: "查看",
+              run: () => {
+                order.push("run");
+                target.current?.focus();
+              },
+            },
+          ]}
+        />
+      </>
+    );
+  }
+  await act(() => root.render(<Example />));
+  await act(() => host.querySelector("button")!.click());
+  const item = document.querySelector<HTMLButtonElement>('[data-menu-action="show"]')!;
+  const layer = item.closest<HTMLElement>(".hu-anchored-popover")!;
+  Object.defineProperty(layer, "getAnimations", { value: () => [{ finished: exit }] });
+  await act(() => {
+    order.push("down");
+    item.click();
+    item.click();
+    order.push("returned");
+  });
+  expect(order).toEqual(["down", "run", "returned"]);
+  expect(layer.hasAttribute("inert")).toBe(true);
+  const successor = host.querySelector("input");
+  expect(document.activeElement).toBe(successor);
+  await act(() => finish());
+  expect(order).toEqual(["down", "run", "returned", "closed"]);
+  expect(document.activeElement).toBe(successor);
+});
+
 test("an action runs once after the exit and can send focus to its successor", async () => {
   const run = vi.fn();
   const disabled = vi.fn();
@@ -315,4 +371,129 @@ test("子层不抢焦点时，留在父层的 Esc 仍只收起子层", async () 
   expect(document.activeElement).toBe(sub);
   await key(sub, "Escape");
   expect(document.activeElement).toBe(entry);
+});
+
+test("a controlled busy surface consumes Escape without losing focus or poisoning the next permitted dismissal", async () => {
+  const requested = vi.fn();
+  const escapedParent = vi.fn();
+  function Fixture({ busy }: { busy: boolean }) {
+    const anchor = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    return (
+      <dialog open onKeyDown={escapedParent}>
+        <button ref={anchor} onClick={() => setOpen(true)} aria-expanded={open}>
+          入口
+        </button>
+        <button data-outside>邻项</button>
+        <AnchoredPopover
+          anchor={anchor.current}
+          open={open}
+          canDismiss={() => !busy}
+          onOpenChange={(value) => {
+            requested(value);
+            if (!busy) setOpen(value);
+          }}
+          role="dialog"
+          aria-label="保存浮层"
+        >
+          <button data-popover-focus>当前内容</button>
+        </AnchoredPopover>
+      </dialog>
+    );
+  }
+  const render = (busy: boolean) => act(() => root.render(<Fixture busy={busy} />));
+  await render(false);
+  const anchor = host.querySelector<HTMLButtonElement>("[aria-expanded]")!;
+  await act(() => anchor.click());
+  await render(true);
+  const surface = host.querySelector<HTMLElement>('[aria-label="保存浮层"]')!;
+  const content = surface.querySelector<HTMLButtonElement>("[data-popover-focus]")!;
+  await act(() => content.focus());
+  const composing = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: true });
+  await act(() => content.dispatchEvent(composing));
+  expect(composing.defaultPrevented).toBe(false);
+  expect(document.activeElement).toBe(content);
+  escapedParent.mockClear();
+  const refused = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+  await act(() => content.dispatchEvent(refused));
+  expect(refused.defaultPrevented).toBe(true);
+  expect(escapedParent).not.toHaveBeenCalled();
+  expect(requested).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(content);
+  expect(anchor.getAttribute("aria-expanded")).toBe("true");
+  const outside = host.querySelector<HTMLButtonElement>("[data-outside]")!;
+  await act(() => outside.dispatchEvent(new Event("pointerdown", { bubbles: true, cancelable: true })));
+  expect(requested).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(content);
+  await render(false);
+  await key(content, "Escape");
+  expect(requested).toHaveBeenCalledExactlyOnceWith(false);
+  expect(anchor.getAttribute("aria-expanded")).toBe("false");
+  expect(host.querySelector('[aria-label="保存浮层"]')).toBeNull();
+  expect(document.activeElement).toBe(anchor);
+  expect(host.querySelector("dialog")?.open).toBe(true);
+});
+
+test("a guarded parent does not intercept the deepest child Escape before its own dismissal is allowed", async () => {
+  const parentClose = vi.fn();
+  function Fixture({ busy }: { busy: boolean }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const more = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [child, setChild] = useState(false);
+    return (
+      <dialog open>
+        <button ref={trigger} onClick={() => setOpen(true)} aria-expanded={open}>
+          提醒
+        </button>
+        <AnchoredPopover
+          anchor={trigger.current}
+          open={open}
+          canDismiss={() => !busy}
+          onOpenChange={(value) => {
+            parentClose(value);
+            if (!busy) setOpen(value);
+          }}
+          role="dialog"
+          aria-label="提醒"
+        >
+          <button ref={more} aria-haspopup="menu" onClick={() => setChild(true)}>
+            日期
+          </button>
+          <ActionMenu
+            label="日期"
+            anchor={more.current}
+            open={child}
+            onOpenChange={setChild}
+            items={[{ id: "today", label: "今天", run: vi.fn() }]}
+          />
+        </AnchoredPopover>
+      </dialog>
+    );
+  }
+  const render = (busy: boolean) => act(() => root.render(<Fixture busy={busy} />));
+  await render(false);
+  const trigger = host.querySelector<HTMLButtonElement>("[aria-expanded]")!;
+  await act(() => trigger.click());
+  const more = host.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!;
+  await act(() => more.click());
+  await render(true);
+  const menu = host.querySelector('[role="menu"]')!;
+  expect(menu).toBeTruthy();
+  const item = menu.querySelector('[role="menuitem"]')!;
+  await key(item, "Escape");
+  expect(host.querySelector('[role="menu"]')).toBeNull();
+  expect(document.activeElement).toBe(more);
+  expect(parentClose).not.toHaveBeenCalled();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await key(more, "Escape");
+  expect(document.activeElement).toBe(more);
+  expect(parentClose).not.toHaveBeenCalled();
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  await render(false);
+  await key(more, "Escape");
+  expect(parentClose).toHaveBeenCalledExactlyOnceWith(false);
+  expect(document.activeElement).toBe(trigger);
+  expect(host.querySelector('[aria-label="提醒"]')).toBeNull();
+  expect(host.querySelector("dialog")?.open).toBe(true);
 });

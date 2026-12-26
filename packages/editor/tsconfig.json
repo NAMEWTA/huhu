@@ -14,6 +14,7 @@
     "test/e2e",
     "test/probes",
     "test/compact-agent-highlight.test.tsx",
+    "test/compact-link-navigation.test.tsx",
     "test/page-list-indexes.test.tsx",
     "test/compact-clipboard-state.test.ts",
     "test/sp5-yaml.test.ts",
@@ -24,6 +25,7 @@
     "src/source",
     "test/host-files.test.ts",
     "test/document-images.test.tsx",
+    "test/document-modal-focus.test.tsx",
     "test/core-routes.test.ts",
     "test/host-feedback.test.tsx",
     "test/host-fetch-scope.test.tsx",
@@ -34,6 +36,13 @@
     "test/clipboard-instrument.test.ts",
     "test/upload-routes.test.ts",
     "test/frontmatter-codec.test.ts",
-    "test/markdown-parity.test.ts"
+    "test/markdown-parity.test.ts",
+    "test/clipboard-preview-runtime.test.ts",
+    "test/descriptor-placeholder-activation.test.tsx",
+    "test/direct-raw-mdx-inflight.test.tsx",
+    "test/hosted-editor-language.test.tsx",
+    "test/node-property-panel-intent.test.tsx",
+    "test/source-overlay-lifetime.test.tsx",
+    "test/source-view-admission.test.tsx"
   ]
 }

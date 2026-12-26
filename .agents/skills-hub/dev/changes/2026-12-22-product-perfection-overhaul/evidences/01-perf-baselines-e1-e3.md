@@ -291,3 +291,18 @@ t1hq/report01 核对 D6，同一 CDP 时钟的父发起 3558.529 ms、子完成 
 | watch | 11 | 597716992 | 2000 外改全部到达 4906.07，可搜 5795.54，各 1 成。0 漏、0 重，20ms 采样 28 点，延迟 p95 1198.67、max 3643.40 |
 
 原始 report.json SHA-256 为 8df74cb990ca6ca45c7cb4bf3477e5d77c8ae1843e164b0095d4d19ddab63b4e，events.ndjson 为 e0ed5e256e8c40038c5ada0e50822b89eeca4e73c1683c51fff96ce056d16801。主检出总编排临时目录 readback-stats.py 重算分位、计数、输入序列与退出状态，metrics-a12-old-cal1.json 未见不一致。待新侧同探针交叉核对，不据本轮判断提速。
+
+### 2026-12-24 同一 Dot Linux 旧基线补采（A01 未结束）
+
+实际旧产品 `81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1` 与原测量锚点 `f5f3dffdc` 排除 .agents 无产品差异，独立旧 frozen lock=1698政策项通过。Node 24.24.0、pnpm12.10.1、Linux6.18.64 x64/AMD EPYC 9 VCPU、10,451,402,752 B物理内存，无 swap；供电/独占状态按 unknown 报告，实际每时单任务。用户批准仅此 Dot 的显式 per-run resourceBudget 6,2,6,3 GiB，仍85%/90%；旧与最终候选必同一驱动与条件。驱动来自 `0a227413c` 的 reproduction，11个 .mjs 逐 SHA256 固定；supervisor run.mjs SHA256 `74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd`。原正式负载、操作时窗、输入规模和实读/保存资格不变。临时独占目录的每阶段 report.json 与 events.ndjson 留存，使用原增强 readback-stats.py 独立核对。
+
+| 原阶段 | 旧侧真实状态 | 固定报告ID |
+| --- | --- | --- |
+| 正式索引10000文档 | 51通过、0失败/跳过 | old-index-20261224T065025774Z-f7fd2221 |
+| 正式Dispatcher等价10000文档 | 255通过、0失败/跳过 | old-dispatcher-20261224T065031866Z-54961057 |
+| 固定64MiB包 | prepare/import各1通过；旧同步 cancel 不适用，1跳过，运行 partial，不得算全部通过 | old-package-20261224T065140964Z-82904517 |
+| 真实loopback engine 单读10000笔记+2000任务 | 75通过 | old-reads-20261224T065147022Z-a090f098 |
+| 同一原 corpus/pct 受限查询 | 200通过 | old-restricted-20261224T065211081Z-d26b3319 |
+| 原2000文件外改 | 11通过，回读完整 fullReadback=true | old-watch-20261224T065238199Z-cf9c4b01 |
+
+五份 complete 原报告 analyzer errors为空；package analyzer 非零，明确 `run` 与 `cancel/package.cancel`（旧同步不适用），prepare/import原数据、回读仍有实证。合计594成功、0执行失败、1按原适用性跳过，仅旧侧，**不作提速判断、不勾E2最终资格**。原长文 editor/SFTP浏览器场景尚未运行：普通系统 chromium 指向不存在的 binary，项目 Playwright 1.65.0 锁定 Chromium v1254 的官方 CDN 下载在本机授权命令中反复403 Site Unavailable，39.09s exit1；原 A13/HC 宿主具备普通合成 AF_UNIX listen EPERM 的直接证据。需要可执行 Chromium 与真正目标宿主/合格非发布CI重采缺项，不能用静态文件解析或mock假冒D8/E1/E3。当前已恢复正常 main lock，未修改用户资料。最终候选的全部旧/新配对及同提交终验仍待。

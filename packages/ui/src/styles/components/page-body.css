@@ -1,0 +1,60 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-page {
+    --hu-gutter: var(--page-gutter, var(--space-5));
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .hu-page > .hu-page-head,
+  .hu-page > .hu-toolbar,
+  .hu-page > .hu-page-body {
+    padding-inline: var(--hu-gutter);
+    margin-inline: 0;
+  }
+  .hu-page > .hu-page-head {
+    flex-wrap: wrap;
+    padding-block: var(--space-5) var(--space-3);
+  }
+  .hu-page > .hu-page-head .hu-flex-fill > p {
+    display: block;
+  }
+  .hu-page > .hu-toolbar {
+    justify-content: space-between;
+    min-height: 48px;
+    padding-block: var(--space-2);
+    border-block-start: 1px solid var(--line);
+  }
+  .hu-toolbar-start,
+  .hu-toolbar-end {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    align-items: center;
+    min-width: 0;
+  }
+  .hu-page-toolbar-title {
+    overflow-wrap: anywhere;
+  }
+  .hu-page-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding-block: var(--space-4) var(--space-6);
+  }
+  .hu-page-body[data-empty] {
+    display: flex;
+    align-items: safe center;
+    justify-content: center;
+  }
+  .hu-section {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .hu-section + .hu-section {
+    margin-block-start: var(--space-6);
+  }
+}

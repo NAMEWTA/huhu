@@ -8,7 +8,11 @@
     "./ui": "./src/ui/index.tsx",
     "./shared": "./src/shared/index.ts",
     "./home-widget": "./src/shared/home-widget.ts",
-    "./manifest": "./huhu-plugin.json"
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx",
+    "./ui-widget": "./src/ui/widget-entry.ts",
+    "./ui-runtime": "./src/ui/runtime-entry.ts",
+    "./ui-dispatch": "./src/ui/dispatch-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

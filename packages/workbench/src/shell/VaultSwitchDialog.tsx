@@ -5,9 +5,11 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { useCapability, useEngine, useOptionalEngine } from "../engine-client/react.js";
 import { host, type VaultHostState } from "../settings/host.js";
 import { collectDirtyDocs, settleDirtyDocs } from "../state/flushers.js";
+import type { ExitApproval } from "../state/exit-participants.js";
 
 interface VaultSwitchProps {
   open: boolean;
+  approval: ExitApproval | null;
   target?: { path: string; name: string };
   onClose(): void;
   onVaultChange(vault: VaultHostState): void;
@@ -35,7 +37,14 @@ function ConnectedVaultSwitch(props: VaultSwitchProps) {
   return <VaultSwitch {...props} policy={policy} />;
 }
 
-function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwitchProps & { policy: BackupPolicy }) {
+function VaultSwitch({
+  open,
+  approval,
+  onClose,
+  onVaultChange,
+  target,
+  policy,
+}: VaultSwitchProps & { policy: BackupPolicy }) {
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [check, setCheck] = useState<{ path: string | undefined; labels: string[] } | null>(null);
@@ -71,6 +80,10 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
     async (mode: "save" | "draft", automatic = false) => {
       const vault = host()?.vault;
       if (!vault || writing.current) return;
+      if (!approval?.current()) {
+        setError("离场许可已失效，请取消并重新发起切换。当前编辑仍保留。");
+        return;
+      }
       writing.current = true;
       setBusy(true);
       setError(null);
@@ -88,6 +101,12 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
             return;
           }
         }
+        // Recording or settling other editors/backup can await user input.
+        // Check the exact original attempt immediately before the Vault action.
+        if (!approval.current()) {
+          setError("离场许可已失效，请取消并重新发起切换。当前编辑仍保留。");
+          return;
+        }
         const result = path ? await vault.open(path) : null;
         if (!path) await vault.close();
         const next = await vault.state();
@@ -102,7 +121,7 @@ function VaultSwitch({ open, onClose, onVaultChange, target, policy }: VaultSwit
         setBusy(false);
       }
     },
-    [onVaultChange, path],
+    [approval, onVaultChange, path],
   );
 
   const labels = check?.path === path ? check?.labels : undefined;

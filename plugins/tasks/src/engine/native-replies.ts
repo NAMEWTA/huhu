@@ -1,4 +1,11 @@
-import { errors, ExecutionBindingSchema, HuhuError, isHuhuError, type ExecutionBinding } from "@huhu/contracts";
+import {
+  errors,
+  ExecutionBindingSchema,
+  HuhuError,
+  isHuhuError,
+  type ExecutionBinding,
+  type TaskFinalAnswerAdmission,
+} from "@huhu/contracts";
 import type { VaultFiles } from "@huhu/vault";
 import { z } from "zod";
 import type { TaskDispatchExecutor } from "./dispatch.js";
@@ -27,14 +34,7 @@ export const AgentReplyResult = z.strictObject({
 });
 export type AgentReplyResult = z.infer<typeof AgentReplyResult>;
 export type ReplyAvailability = "open" | "stopping" | "closed";
-export type AgentReplyInput = {
-  execution: ExecutionBinding;
-  requestId: string;
-  requestVersion: number;
-  nativeRequestId: string;
-  replyId: string;
-  answer: string;
-};
+export type AgentReplyInput = Parameters<TaskFinalAnswerAdmission>[0];
 export const TaskReplyView = TaskReplyLookup.extend({
   acceptedAt: z.iso.datetime(),
   status: z.enum(["pending", "sending", "unknown", "accepted", "expired", "not_sent", "unsupported"]),
@@ -181,8 +181,7 @@ export class TaskNativeReplies {
     return this.tasks.withTaskWrite(input.taskId, async () => {
       signal.throwIfAborted();
       authorize();
-      const task = this.tasks.read(input.taskId);
-      const file = this.file(task.id);
+      const file = this.file(input.taskId);
       const { entries, version } = this.read(file);
       const prior = entries.find((entry) => entry.input.replyId === input.replyId);
       if (prior) {
@@ -192,6 +191,7 @@ export class TaskNativeReplies {
         return view(prior);
       }
       this.files.assertWritable();
+      const task = this.tasks.readCurrent(input.taskId);
       const question = this.inbox.question(task.id, input.runId, input.requestId, bound);
       if (
         task.status === "completed" ||
@@ -288,17 +288,43 @@ export class TaskNativeReplies {
       if (sending !== "sending") return;
     }
     if (signal.aborted) return;
+    const current = pending ? { ...entry, status: "sending" as const } : entry;
+    const payload = { execution, requestId, requestVersion, nativeRequestId, replyId, answer };
+    // 仅刚取得槽并写成 sending 的调用可以首发。恢复的 sending / unknown 只能查原请求。
+    if (pending && !this.canSubmit(payload, bound, availability, current)) {
+      await this.change(file, current, signal, () => "expired");
+      return;
+    }
     let outcome: AgentReplyResult["status"] = "unknown";
     try {
       const send = pending ? this.executor?.answer : this.executor?.inspectAnswer;
-      if (send)
-        outcome = (await send({ execution, requestId, requestVersion, nativeRequestId, replyId, answer }, signal))
-          .status;
+      if (send) outcome = (await send(payload, signal)).status;
     } catch {
       // A lost response never permits another write to the original native request.
     }
-    const current = pending ? { ...entry, status: "sending" as const } : entry;
     await this.change(file, current, signal, () => (outcome === "stale" ? "expired" : outcome));
+  }
+
+  /** HomeCLI 等待原生通道后，在最后一次同步写入前重新核对原回答、原问题和任务。 */
+  canSubmit(
+    input: AgentReplyInput,
+    bound: (execution: ExecutionBinding, owner?: string) => boolean,
+    availability: (execution: ExecutionBinding) => ReplyAvailability,
+    expected?: Entry,
+  ): boolean {
+    const { execution, replyId } = input;
+    const entry = this.read(this.file(execution.taskId)).entries.find((e) => e.input.replyId === replyId);
+    if (!entry || entry.status !== "sending" || (expected && fingerprint(entry) !== fingerprint(expected)))
+      return false;
+    return (
+      entry.input.requestId === input.requestId &&
+      entry.input.requestVersion === input.requestVersion &&
+      entry.nativeRequestId === input.nativeRequestId &&
+      entry.input.answer === input.answer &&
+      fingerprint(entry.execution) === fingerprint(execution) &&
+      bound(execution, entry.actor?.owner) &&
+      this.pendingStatus(entry, bound, availability) === "ready"
+    );
   }
 
   private pendingStatus(
@@ -315,7 +341,7 @@ export class TaskNativeReplies {
     if (route === "stopping") return "pending";
     if (route === "closed") return "expired";
     try {
-      if (this.tasks.read(taskId).status === "completed") return "expired";
+      if (this.tasks.readCurrent(taskId).status === "completed") return "expired";
     } catch (error) {
       if (isHuhuError(error) && error.code === "NOT_FOUND") return "expired";
       throw error;

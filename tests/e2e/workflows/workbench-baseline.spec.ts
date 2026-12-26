@@ -681,12 +681,14 @@ test("UX17 外观按工作区重排四套主题，窄窗切换并重开保留", 
     const root = page.locator("html");
     const metrics = () =>
       grid.evaluate((element) => {
-        const scroll = element.closest<HTMLElement>(".shell-settings-content")!;
+        const scroll = element.closest<HTMLElement>('[data-settings-page] > [role="region"][tabindex="0"]')!;
+        const workspace = scroll.closest<HTMLElement>('[data-testid="settings-module"]')!.getBoundingClientRect();
         const options = [...element.querySelectorAll("button")].map((card) => card.getBoundingClientRect());
         const bounds = scroll.getBoundingClientRect();
         return {
           columns: getComputedStyle(element).gridTemplateColumns.split(" ").length,
-          scrollFillsWidth: Math.abs(bounds.width - scroll.parentElement!.clientWidth) <= 1,
+          scrollFillsWidth:
+            Math.abs(bounds.left - workspace.left) <= 1 && Math.abs(bounds.right - workspace.right) <= 1,
           pageFits: scroll.scrollWidth <= scroll.clientWidth + 1,
           viewport: [window.innerWidth, window.innerHeight],
           width: element.clientWidth,
@@ -1228,6 +1230,9 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
       const pane = await launchShellPane(page);
       const terminal = pane.getByTestId("terminal-view");
       await expect(terminal.getByTestId("terminal-observer")).toHaveCount(0);
+      await expect(terminal).toHaveCSS("position", "relative");
+      await expect(terminal.locator(".xterm")).toHaveCSS("position", "relative");
+      await expect(terminal.locator(".xterm-viewport")).toHaveCSS("overflow-y", "scroll");
       const session = (await pane.getAttribute("data-session-id"))!;
       const grid = () => sizes.get(session)?.grid;
       const screenRows = terminal.locator(".xterm-rows > div");

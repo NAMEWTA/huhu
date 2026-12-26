@@ -1,5 +1,5 @@
 import { NewTabIconLink } from "@huhu/ui/controls";
-import { DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
+import { ActionMenuButton, DialogPresence, Button, EmptyState, IconButton, PageHead } from "@huhu/ui";
 import {
   ArrowLeftRight,
   Archive,
@@ -13,7 +13,7 @@ import {
   Search,
 } from "lucide-react";
 import { host, useCapability, useEngine, useEngineEvents, useQueryClient } from "@huhu/workbench";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sshFileWindowUrl } from "../shared/file-window.js";
 import type { FileDirectory, FileSession } from "../shared/files.js";
 import { FilesPanel } from "./FilesPanel.js";
@@ -21,7 +21,6 @@ import { FileTable } from "./FileTable.js";
 import { TransferCenter } from "./TransferCenter.js";
 import { FileBatchProvider, useFileBatch } from "./FileBatch.js";
 import { ArchiveTools } from "./ArchiveTools.js";
-import { FloatingMenu } from "./FloatingMenu.js";
 import { Toolbar } from "./Toolbar.js";
 import { useDevicePreferences } from "./device-preferences.js";
 import { shownFileEntries } from "./file-preferences.js";
@@ -49,6 +48,7 @@ export function AttachedFiles({
   onSession,
   onSftpReady,
   compact = false,
+  previewActive = true,
 }: {
   hostId: string;
   shellId?: string | null;
@@ -58,6 +58,7 @@ export function AttachedFiles({
   onSession?: (session: FileSession) => void;
   onSftpReady?: (ready: boolean) => void;
   compact?: boolean;
+  previewActive?: boolean;
 }) {
   const engine = useEngine();
   const [session, setSession] = useState<FileSession>();
@@ -175,6 +176,7 @@ export function AttachedFiles({
           session={session}
           title={title}
           compact={compact}
+          previewActive={previewActive}
           onSftpReady={onSftpReady}
           followDirectory={followDirectory && !binding && session.shellId === shellId}
           openStandalone={{
@@ -203,7 +205,10 @@ function LocalFiles({ id }: { id: string }) {
   const [loading, setLoading] = useState(false);
   const [archive, setArchive] = useState(false);
   const picker = localPicker();
-  const shown = shownFileEntries(where?.entries ?? [], filter, preferences);
+  const shown = useMemo(
+    () => shownFileEntries(where?.entries ?? [], filter, { showDotFiles: preferences.showDotFiles }),
+    [where?.entries, filter, preferences.showDotFiles],
+  );
   const batch = useFileBatch("local", where?.path ?? "", shown, loading);
   async function navigate(next: string[], root?: string, direction: DirectoryMove = "open") {
     setLoading(true);
@@ -286,7 +291,7 @@ function LocalFiles({ id }: { id: string }) {
                 onChange={(event) => setFilter(event.target.value)}
               />
             </label>
-            <FloatingMenu
+            <ActionMenuButton
               label="本机书签"
               icon={Bookmark}
               disabled={!where}
@@ -326,6 +331,7 @@ function LocalFiles({ id }: { id: string }) {
             {where && (
               <FileTable
                 caption="本机目录项目"
+                menuScope={where.path}
                 entries={shown}
                 selection={batch.selection}
                 disabled={loading}
@@ -419,7 +425,10 @@ export function FileWorkspace({
   const remoteFirst = reverse ? !remoteOnLeft : remoteOnLeft;
   const panes =
     current && current.source !== "external"
-      ? [<LocalFiles key="local" id={selectedId} />, <FilesPanel key="remote" session={current} focus={path} fit />]
+      ? [
+          <LocalFiles key="local" id={selectedId} />,
+          <FilesPanel key="remote" session={current} focus={path} previewActive={active} fit />,
+        ]
       : [];
   if (remoteFirst) panes.reverse();
   return (

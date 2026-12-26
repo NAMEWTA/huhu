@@ -4,17 +4,8 @@ import { URL as FileURL } from "node:url";
 import axe from "axe-core";
 import { act, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import {
-  Button,
-  Card,
-  DataTable,
-  Disclosure,
-  Field,
-  FormDialog,
-  PageLayout,
-  PageSection,
-  TabStrip,
-} from "../src/index.js";
+import { Button, Card, Disclosure, Field, FormDialog, PageLayout, PageSection, TabStrip } from "../src/index.js";
+import { DataTable } from "../src/data-table.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",

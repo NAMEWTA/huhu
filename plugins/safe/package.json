@@ -6,7 +6,9 @@
   "exports": {
     "./engine": "./src/engine/index.ts",
     "./ui": "./src/ui/index.tsx",
-    "./manifest": "./huhu-plugin.json"
+    "./manifest": "./huhu-plugin.json",
+    "./ui-meta": "./src/ui/contributions.tsx",
+    "./ui-settings": "./src/ui/settings-entry.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json"

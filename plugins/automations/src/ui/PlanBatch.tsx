@@ -1,6 +1,7 @@
 import type { AutomationPlanSummarySchema, PlanMutationResultSchema } from "@huhu/contracts";
 import { Button, Dialog, useRetainedValue } from "@huhu/ui";
-import { createPlanIntentId, useEngine, useQueryClient, type AutomationPlanDetail } from "@huhu/workbench";
+import { createPlanIntentId, useEngine, useQueryClient } from "@huhu/workbench";
+import { type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 

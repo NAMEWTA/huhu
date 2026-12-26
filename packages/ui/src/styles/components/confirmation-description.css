@@ -1,0 +1,9 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-confirm-description {
+    font-size: max(12px, var(--fs-body));
+    color: var(--muted);
+    white-space: pre-line;
+  }
+}

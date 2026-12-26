@@ -1,14 +1,16 @@
 # HUHU 工作台云端接续
 
-**截至 2026-12-24，开发已暂停，代码已保存到 GitHub。** 从 `NAMEWTA/huhu` 的 `main` 读取本目录。A02–A11 和整合修复已合入。A12、A13 各有一个未合入的远端分支，两者都要保留。下一步先复现 A12 删除恢复误写风险，核对 A13 与保险箱组合回归，并补齐 A01 和第一波验收缺口。
+**当前有效范围（2026-12-25 09:56 UTC+8）**：恢复全部 39 票。完成本文两次开发/收尾主线推送及相应 CI 后，用户要求从正式 `main` 作一次 patch（+0.0.1）正式发行；再安全回收本批 worktree 及已经证明由 `main` 包含的其余分支，最终只留 `main`。未通过之前仍禁止发行，不部署、不预览；三份 Change 保留原目录。旧回执内“不发行”指原阶段或历史授权，不是新终点。以 [program](program.md)、[spec](spec.md) 和 [handoff](handoff.md) 最新条款为准。
+
+**历史快照（2026-12-24，不是当前状态）：当时开发已暂停，代码已保存到 GitHub。** 从 `NAMEWTA/huhu` 的 `main` 读取本目录。A02–A11 和整合修复已合入。A12、A13 各有一个未合入的远端分支，两者都要保留。下一步先复现 A12 删除恢复误写风险，核对 A13 与保险箱组合回归，并补齐 A01 和第一波验收缺口。
 
 [云端恢复步骤与 CI](handoff.md) · [分支台账与原票](program.md) · [通过条件](spec.md) · [复现材料](reproduction/README.md)
 
-**分两次推送 `main`。** 先合入并推送全部开发成果，再提交并推送复盘、知识更新和临时材料清理结果。三份 Change 留在原目录供用户审核，不升版、不打标签、不发布 Release、不归档。
+**分两次推送 `main`。** 第一次完成开发验收，第二次保存复盘、知识和清理。再按最新授权从 main 做正式 patch 发行并回收已合并分支；三份 Change 留在原目录待审核，不归档、不部署。
 
 ## 可直接发送给云端的提示词
 
-在能访问该仓库的云端环境中，准备恢复整批交付时复制下段。无需提供本机路径或旧会话。
+下段是 2026-12-24 的原始提示，保留作为来源。恢复工作时必须同时采用本页顶端和 program 第 7 步的最新授权，不能把旧提示中“不发版”作为当前终点。
 
 ```text
 请从 GitHub 仓库 NAMEWTA/huhu 继续 HUHU 工作台整批交付。先执行 git status --short --branch，保护已有改动。以最新 origin/main 上 .agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/ 为入口，先读 handoff.md、program.md 和 spec.md，再核对根 AGENTS.md、实际提交、原票、验收回执及最新 CI。使用 $dev-workflow 和 $dev-program 持续更新接续点。若技能没有注册，直接读仓库 .agents/skills/ 下对应的 SKILL.md。

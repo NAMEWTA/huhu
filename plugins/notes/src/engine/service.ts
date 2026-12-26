@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
+  accessSync,
+  constants,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -27,8 +29,11 @@ import {
 import { z } from "zod";
 import { dailyNotePath } from "../shared/daily.js";
 import {
+  directoryIdentity,
   folderNoteDir,
+  isModuleDocument,
   normalizeRelPath,
+  protectedKindOf,
   parseFrontmatter,
   readAsset,
   resolveReadableAsset,
@@ -49,6 +54,8 @@ import {
   sanitizeAttachmentName,
   uniqueName,
 } from "../shared/attachments.js";
+import { NotesDisplayPreferences } from "./display-preferences.js";
+import type { DisplayLiteralEntry } from "../shared/display-literals.js";
 import { rewriteLinks } from "./links-rewrite.js";
 import type { NoteTemplate } from "@huhu/contracts";
 import { renderTemplate, validateName } from "../shared/templates.js";
@@ -79,10 +86,6 @@ export interface NotesDeps {
 const IDENTITIES = ".huhu/notes/identities.json";
 const FOLDERS = ".huhu/notes/folders.json";
 const FAVORITES = ".huhu/notes/favorites.json";
-/** 仅文件树视图隐藏的路径规则（目录规则作用于整棵子树）；搜索、`@`、双链、已打开标签不使用（OP-D11）。 */
-interface NotesPreferences {
-  hiddenPaths: string[];
-}
 /** 名称里含点（如 `v1.2 方案`）不等于已带扩展名：只有与原扩展名一致时才不再追加。 */
 function withExtension(name: string, ext: string): string {
   return ext && name.toLowerCase().endsWith(ext.toLowerCase()) ? name : `${name}${ext}`;
@@ -125,7 +128,13 @@ export class NotesService {
   private readonly pendingCreations = new Set<string>();
   private duplicateQueue: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly d: NotesDeps) {}
+  private readonly displayRules: NotesDisplayPreferences;
+  constructor(private readonly d: NotesDeps) {
+    this.displayRules = new NotesDisplayPreferences(
+      d.files,
+      this.relativeStatePath(hostPath.join(d.stateDir, "notes", "ui-preferences.json")),
+    );
+  }
 
   // ---- 身份、星标、文件夹登记 ----
   private readJson<T>(rel: string, fallback: T): T {
@@ -173,47 +182,22 @@ export class NotesService {
     await this.d.files.write(FAVORITES, Buffer.from(JSON.stringify([...set], null, 2)), { expectedVersion: cur });
     return [...set];
   }
-  private preferencesFile(): string {
-    return hostPath.join(this.d.stateDir, "notes", "ui-preferences.json");
-  }
   private relativeStatePath(file: string): string {
     return hostPath.relative(this.d.files.root, file).split(hostPath.sep).join("/");
   }
-  hiddenPaths(): string[] {
-    try {
-      const { hiddenPaths } = JSON.parse(readFileSync(this.preferencesFile(), "utf8")) as Partial<NotesPreferences>;
-      return Array.isArray(hiddenPaths)
-        ? hiddenPaths.filter((entry): entry is string => typeof entry === "string")
-        : [];
-    } catch {
-      return [];
-    }
+  displayPreferences() {
+    return this.displayRules.get();
   }
-  hiddenPreferences(): { hiddenPaths: string[]; version: string } {
-    const hiddenPaths = this.hiddenPaths();
-    return { hiddenPaths, version: versionOf(Buffer.from(JSON.stringify(hiddenPaths))) };
+  setDisplayRules(text: string, expectedVersion: string, beforeCommit: () => void = () => {}) {
+    return this.displayRules.replace(text, expectedVersion, beforeCommit);
   }
-  private hiddenStep(hiddenPaths: string[]): OpStep & { action: "write" } {
-    const prefs: NotesPreferences = { hiddenPaths };
-    return {
-      action: "write",
-      path: this.relativeStatePath(this.preferencesFile()),
-      bytes: Buffer.from(JSON.stringify(prefs, null, 2)),
-    };
-  }
-  async setHiddenPaths(paths: readonly string[]): Promise<string[]> {
-    this.d.files.assertWritable();
-    const norm = [...new Set(paths.map((p) => normalizeRelPath(p)))].sort();
-    const step = this.hiddenStep(norm);
-    await this.d.files.write(step.path, step.bytes, { expectedVersion: this.d.files.currentVersion(step.path) });
-    return norm;
-  }
-  /** 内部改名 / 移动重定位规则。外部改名保留原路径规则。 */
-  private hiddenStepFor(from: string, to: string): OpStep | null {
-    const rules = this.hiddenPaths();
-    const next = rules.map((r) => (r === from || r.startsWith(`${from}/`) ? to + r.slice(from.length) : r));
-    if (next.every((r, i) => r === rules[i])) return null;
-    return this.hiddenStep([...new Set(next)].sort());
+  changeDisplayLiterals(
+    add: readonly DisplayLiteralEntry[],
+    remove: readonly DisplayLiteralEntry[],
+    expectedVersion: string,
+    beforeCommit: () => void,
+  ) {
+    return this.displayRules.change(add, remove, expectedVersion, beforeCommit);
   }
   tags(): { tag: string; count: number }[] {
     return this.d.index.allTags();
@@ -298,16 +282,97 @@ export class NotesService {
     return this.pendingCreations.has(rel.toLowerCase()) || this.findCaseInsensitive(rel) !== null;
   }
 
-  private async writeNewNote(rel: string, bytes: Uint8Array): Promise<void> {
+  private async writeNewNote(
+    rel: string,
+    bytes: Uint8Array,
+    beforeCommit?: () => void,
+    expectedParentIdentity?: string,
+  ): Promise<void> {
     if (this.creationPathTaken(rel)) throw errors.nameConflict("这个文件夹中已有同名文件");
     const key = rel.toLowerCase();
     this.pendingCreations.add(key);
     try {
-      await this.d.files.write(rel, bytes, { expectedVersion: null });
+      await this.d.files.write(rel, bytes, {
+        expectedVersion: null,
+        ...(beforeCommit && { beforeCommit }),
+        ...(expectedParentIdentity !== undefined && { expectedParentIdentity }),
+      });
       this.d.index.refreshPaths([rel]);
     } finally {
       this.pendingCreations.delete(key);
     }
+  }
+
+  /** Dedicated task-reference creation only. Neither the index nor a
+   * projected file list proves absence. Never infer a different extension,
+   * implicitly create a missing parent, or assign an existing entry. */
+  private referenceLocation(relative: string) {
+    try {
+      this.d.files.assertWritable();
+      const rel = normalizeRelPath(relative);
+      if (
+        rel !== relative ||
+        !rel.endsWith(".md") ||
+        protectedKindOf(rel) ||
+        isModuleDocument(rel) ||
+        rel.split("/").some((segment) => segment.startsWith(".") || segment.trim() !== segment || validateName(segment))
+      )
+        return;
+      const name = path.basename(rel, ".md");
+      if (name.trim() !== name || validateName(name)) return;
+      const folder = path.dirname(rel) === "." ? "" : path.dirname(rel);
+      assertUnlinkedPath(this.d.files, rel);
+      const parent = folder ? this.d.files.abs(folder) : this.d.files.root;
+      if (!lstatSync(parent, { throwIfNoEntry: false })?.isDirectory()) return;
+      accessSync(parent, constants.W_OK);
+      return { path: rel, folder, name, parentIdentity: directoryIdentity(parent) };
+    } catch {
+      // Missing, unsupported or unprovable parent permissions/identity must
+      // never be presented as permission to create.
+      return;
+    }
+  }
+
+  inspectReferenceCreation(relative: string) {
+    const location = this.referenceLocation(relative);
+    if (!location) return;
+    try {
+      if (
+        this.creationPathTaken(location.path) ||
+        lstatSync(this.d.files.abs(location.path), { throwIfNoEntry: false })
+      )
+        return;
+      return location;
+    } catch {
+      return;
+    }
+  }
+
+  async createReferenceNote(relative: string, parentIdentity: string, authorize: () => void) {
+    authorize();
+    const location = this.inspectReferenceCreation(relative);
+    if (!location || location.parentIdentity !== parentIdentity) return;
+    const beforeCommit = () => {
+      authorize();
+      const actual = this.referenceLocation(relative);
+      if (!actual || actual.parentIdentity !== parentIdentity) throw errors.permissionDenied("引用笔记父目录已变化");
+      // The new-note queue now owns its own pending marker. Reconfirm the
+      // *physical* absent name; do not mistake our marker for a competing file.
+      if (
+        this.findCaseInsensitive(relative) !== null ||
+        lstatSync(this.d.files.abs(relative), { throwIfNoEntry: false })
+      )
+        throw errors.nameConflict("引用目标已有同名条目");
+    };
+    beforeCommit();
+    // The ordinary note creation service still owns content, index, IDs and
+    // the actual expectedVersion:null publication. Only this route supplies a
+    // synchronous final authorization/parent identity check.
+    return this.create(
+      { name: location.name, ...(location.folder ? { folder: location.folder } : {}) },
+      beforeCommit,
+      parentIdentity,
+    );
   }
 
   private readTemplateSource(rel: string): Buffer {
@@ -350,13 +415,17 @@ export class NotesService {
     return { path: rel };
   }
 
-  async create(input: {
-    name: string;
-    folder?: string;
-    template?: NoteTemplate;
-    templatePath?: string;
-    body?: string;
-  }): Promise<{ path: string; id: string }> {
+  async create(
+    input: {
+      name: string;
+      folder?: string;
+      template?: NoteTemplate;
+      templatePath?: string;
+      body?: string;
+    },
+    beforeCommit?: () => void,
+    expectedParentIdentity?: string,
+  ): Promise<{ path: string; id: string }> {
     const nameErr = validateName(input.name.replace(/\.md$/i, ""));
     if (nameErr) throw errors.invalidInput(nameErr);
     const base = input.name.replace(/\.md$/i, "").trim();
@@ -373,7 +442,7 @@ export class NotesService {
       templatePath === undefined ? Buffer.from(renderTemplate(template, base)) : this.readTemplateSource(templatePath);
     if (input.body !== undefined && templatePath === undefined && template === "blank") bytes = Buffer.from(input.body);
     else if (input.body) bytes = Buffer.concat([bytes, Buffer.from(`\n\n${input.body}`)]);
-    await this.writeNewNote(rel, bytes);
+    await this.writeNewNote(rel, bytes, beforeCommit, expectedParentIdentity);
     return { path: rel, id: await this.ensureId(rel) };
   }
 
@@ -617,7 +686,7 @@ export class NotesService {
     }
     const folderList = this.folders().map((f) => (f === from || under(f) ? to + f.slice(from.length) : f));
     steps.push(this.jsonStep(IDENTITIES, ids), this.jsonStep(FOLDERS, folderList));
-    const hiddenStep = this.hiddenStepFor(from, to);
+    const hiddenStep = this.displayRules.moveStep(from, to);
     if (hiddenStep) steps.push(hiddenStep);
     // 改写旧路径的双链并保留备份，再通过一次物理移动保留目录内的所有条目。
     steps.push({ action: "rename", from, path: to, ...(caseOnly ? { caseOnly: true as const } : {}) });

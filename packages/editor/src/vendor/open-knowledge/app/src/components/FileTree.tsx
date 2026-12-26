@@ -23,6 +23,7 @@ import {
   type ContextMenuItem,
   type ContextMenuOpenContext,
   FILE_TREE_TAG_NAME,
+  prepareFileTreeInput,
   type FileTreeDropResult,
   type FileTreeRenameEvent,
   type FileTree as PierreFileTreeModel,
@@ -184,7 +185,7 @@ import { getEditorForDoc } from '@/editor/active-editor';
 import { type OpenTargetOptions, useDocumentContext } from '@/editor/DocumentContext';
 import { assetTabId, docTabId, folderTabId, remapPathForFolderRenames } from '@/editor/editor-tabs';
 import { previewOpenDisposition } from '@/editor/preview-open-disposition';
-import { requestPreviewTabPromotionForTab } from '@/editor/preview-tab-promotion';
+import { requestPreviewTabPromotionForTab } from '@/editor/preview-tab-intent';
 import { useConflicts } from '@/hooks/use-conflicts';
 import { useFolderConfig } from '@/hooks/use-folder-config';
 import { useGitSyncStatusDetailed } from '@/hooks/use-git-sync-status';
@@ -469,8 +470,9 @@ const DROPDOWN_FILE_TARGET_MENU_PRIMITIVES = {
   SubTrigger: DropdownMenuSubTrigger,
 } satisfies FileTargetMenuPrimitives;
 
-function restrictionMessage(entry: FileEntry | undefined, locale: string): string | null {
+function restrictionMessage(entry: FileEntry | undefined, locale: string, admittedSkill = false): string | null {
   const zh = locale.startsWith('zh');
+  if (entry?.protected === 'agents' && admittedSkill) return zh ? '受保护的技能资源，可在工作台受控查看和复制路径；普通文件操作受限' : 'Protected skill resource: controlled workbench viewing and path copying; ordinary file operations restricted';
   if (entry?.protected) return zh ? '受保护的资源，仅可查看元信息' : 'Protected resource: metadata only';
   if (entry?.linkCycle) return zh ? '目录符号链接形成循环' : 'Directory symlink forms a cycle';
   if (entry?.linkOutside) return zh ? '链接目标不在 Vault 内或已失效' : 'Link destination is unavailable or outside the Vault';
@@ -483,6 +485,32 @@ function pathForTreeTarget(target: FileTreeTarget): string {
 
 function ignoreComposingKeys(event: ReactKeyboardEvent) {
   if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) event.stopPropagation();
+}
+
+/** Host-only path operations. A real host supplies the permitted copy/reveal
+ * authority; the generic independent editor keeps its existing behavior. */
+export interface HostTreePathActions {
+  copyFull: boolean;
+  canCopyRestrictedPath?: ((path: string) => boolean) | undefined;
+  copy(paths: readonly string[], kind: 'full' | 'relative'): Promise<void>;
+  reveal?: ((path: string) => Promise<void>) | undefined;
+  revealLabel: string;
+}
+
+function copyableTreePath(path: string, restriction: (path: string) => string | null, host: HostTreePathActions): boolean {
+  const relative = path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path;
+  return (!restriction(path) && !hasOkPathSegment(path)) || host.canCopyRestrictedPath?.(relative) === true;
+}
+
+function captureTreePathSelection(model: PierreFileTreeModel, anchor: string, restriction: (path: string) => string | null, host: HostTreePathActions): string[] {
+  const selected = model.getSelectedPaths();
+  const requested = [...new Set(selected.includes(anchor) ? selected : [anchor])];
+  if (!requested.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, host))) return [];
+  // Use the locked Pierre model's public default sort, only on this exact
+  // logical selection (including virtual rows). Never walk the DOM or expand.
+  const membership = new Set(requested);
+  const ordered = prepareFileTreeInput(requested).paths.filter(path => membership.has(path));
+  return ordered.length === requested.length ? ordered : [];
 }
 
 interface FileTreeMenuProps {
@@ -512,6 +540,7 @@ interface FileTreeMenuProps {
   isAsset: boolean;
   documents: readonly FileEntry[];
   restriction: (path: string) => string | null;
+  hostPathActions?: HostTreePathActions | undefined;
 }
 
 function FileTreeMenu({
@@ -533,6 +562,7 @@ function FileTreeMenu({
   isAsset,
   documents,
   restriction,
+  hostPathActions,
 }: FileTreeMenuProps) {
   const { t } = useLingui();
   const target = treeItemToTarget(item, documents);
@@ -555,6 +585,15 @@ function FileTreeMenu({
   const deleteRestriction = restricted ?? deleteTargets.map((target) => restriction(pathForTreeTarget(target))).find(Boolean);
   const deleteLabel = plural(deleteTargets.length, { one: 'Delete', other: 'Delete # items' });
   const relativePath = relativePathForTreeItem(item);
+  // A menu belongs to one opening, not the latest subsequent React selection.
+  const [pathSnapshot] = useState(() => hostPathActions ? captureTreePathSelection(model, item.path, restriction, hostPathActions) : []);
+  const checkedSnapshot = () => hostPathActions && pathSnapshot.every(path => model.getItem(path)?.getPath() === path && copyableTreePath(path, restriction, hostPathActions))
+    ? pathSnapshot.map(path => path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path) : [];
+  const copyHostPaths = (kind: 'full' | 'relative') => {
+    const paths = checkedSnapshot();
+    close();
+    void hostPathActions?.copy(paths, kind);
+  };
   let handoffInput: HandoffDispatchInput | null = null;
   if (isFolder) {
     handoffInput = buildFolderHandoffInput({ folderRelativePath: relativePath, workspace });
@@ -667,7 +706,7 @@ function FileTreeMenu({
           busy={anyActionBusy}
           deleteLabel={deleteLabel}
           primitives={DROPDOWN_FILE_TARGET_MENU_PRIMITIVES}
-          workspaceReady={workspace != null}
+          workspaceReady={hostPathActions ? hostPathActions.copyFull : workspace != null}
           folderCreate={
             isFolder && !isOkRow && folderPath != null
               ? {
@@ -693,7 +732,16 @@ function FileTreeMenu({
               : undefined
           }
           reveal={
-            bridge
+            hostPathActions
+              ? (hostPathActions.reveal ? {
+                  label: hostPathActions.revealLabel,
+                  disabled: isOkRow,
+                  onSelect: () => {
+                    close();
+                    void hostPathActions.reveal?.(restriction(item.path) || hasOkPathSegment(item.path) || !model.getItem(item.path) ? '' : relativePath);
+                  },
+                } : undefined)
+              : bridge
               ? {
                   label: revealLabel,
                   ariaLabel: revealAriaLabel ?? undefined,
@@ -732,7 +780,7 @@ function FileTreeMenu({
                 }
               : undefined
           }
-          onCopyFullPath={() => {
+          onCopyFullPath={hostPathActions ? (hostPathActions.copyFull ? () => copyHostPaths('full') : undefined) : () => {
             if (!workspace) return;
             close();
             const full = joinWorkspacePath(
@@ -742,7 +790,7 @@ function FileTreeMenu({
             );
             void copyToClipboard(full, 'full');
           }}
-          onCopyRelativePath={() => {
+          onCopyRelativePath={hostPathActions ? () => copyHostPaths('relative') : () => {
             close();
             void copyToClipboard(relativePath, 'relative');
           }}
@@ -814,9 +862,10 @@ export interface FileTreeHandle {
   subscribe(listener: () => void): () => void;
 }
 
-export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths }: {
+export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete, folderCount, visibleFilePaths, hostPathActions }: {
   newNotePrefix?: (() => string) | undefined;
-  treeCommand?: { kind: 'collapse' | 'expand' | 'locate' } | undefined;
+  treeCommand?: { kind: 'collapse' | 'locate' } | undefined;
+  hostPathActions?: HostTreePathActions | undefined;
   ref?: Ref<FileTreeHandle | null>;
   requestSystemDelete?: (paths: string[]) => void;
   folderCount?: FolderCount;
@@ -1006,10 +1055,14 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   );
   const assetTreePathsRef = useRef(assetTreePaths);
   const entriesByTreePath = useMemo(() => new Map(documents.map((entry) => [fileEntryToTreePath(entry), entry])), [documents]);
-  const restrictionForPath = (path: string) => restrictionMessage(
-    entriesByTreePath.get(path) ?? entriesByTreePath.get(folderPathToTreeDirectoryPath(path)),
-    i18n.locale,
-  );
+  const restrictionForPath = (path: string) => {
+    const entry = entriesByTreePath.get(path) ?? entriesByTreePath.get(folderPathToTreeDirectoryPath(path));
+    const relative = path.endsWith('/') ? treeDirectoryPathToFolderPath(path) : path;
+    // This is only a truthful display reason for the host's admitted skill
+    // row. It stays nonempty: existing drag/rename/delete gates are unchanged.
+    const admittedSkill = entry?.protected === 'agents' && hostPathActions?.canCopyRestrictedPath?.(relative) === true;
+    return restrictionMessage(entry, i18n.locale, admittedSkill);
+  };
   const restrictionRef = useRef(restrictionForPath);
   restrictionRef.current = restrictionForPath;
   const rootMenuActivating = useRef(false);
@@ -1180,7 +1233,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   const [foldedAt, setFoldedAt] = useState<string | null>(null);
   const folded = foldedAt !== null && foldedAt === baseActiveTreePath;
   const activeTreePath = creationDirCleared || folded ? null : baseActiveTreePath;
-  const expandingAll = useRef(false);
   const lastTreeCommand = useRef<typeof treeCommand>(undefined);
   const activeSelectionId = baseActiveTreeSelection?.selectionId ?? null;
 
@@ -1296,7 +1348,6 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
         includeOkFolders: showOkFoldersRef.current,
       }),
     );
-    if (expandingAll.current) return [...nextFolderPaths];
     const expanded = collectExpandedFolderTreePaths();
     return [...expanded].filter(
       (path) => nextFolderPaths.has(path) && hasExpandedAncestry(path, expanded),
@@ -1597,13 +1648,10 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
   useEffect(() => {
     if (!treeCommand || loading || lastTreeCommand.current === treeCommand) return;
     lastTreeCommand.current = treeCommand;
-    expandingAll.current = treeCommand.kind === 'expand';
     const collapse = treeCommand.kind === 'collapse';
     setFoldedAt(collapse ? baseActiveTreePath : null);
     if (collapse) {
       model.resetPaths(treePathsRef.current, { initialExpandedPaths: [] });
-    } else if (treeCommand.kind === 'expand') {
-      model.resetPaths(treePathsRef.current, { initialExpandedPaths: folderTreePathsRef.current });
     } else if (baseActiveTreePath) {
       // The selection mirror will expand and focus the exact row once its ancestors load.
       setCreationDirCleared(false);
@@ -2269,9 +2317,32 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
     handleDropCompleteRef.current = handleDropComplete;
   });
 
+  const reopenSelectedAsset = useEffectEvent((path: string) => {
+    // An explicitly open asset must retain its asset viewer on reopening,
+    // including editable formats that normally use the document on first open.
+    navigateWithPulse({ kind: 'asset', assetPath: path, entries: documentsRef.current });
+  });
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === 'Enter') {
+        const active = activeTargetRef.current;
+        reopenActiveAssetOnEnter(event, {
+          host: fileTreeHostRef.current,
+          activePath: active?.kind === 'asset' ? active.assetPath : null,
+          selectedPaths: model.getSelectedPaths(),
+          assetPaths: assetTreePathsRef.current,
+          blocked:
+            busyPathRef.current !== null ||
+            suppressSelectionRef.current ||
+            sidebarDragInProgressRef.current ||
+            isOverlayLayerOpen() ||
+            Boolean(document.querySelector('dialog[open]')),
+          open: (path) => reopenSelectedAsset(path),
+        });
+        return;
+      }
       const isPlatformShortcut = (event.metaKey || event.ctrlKey) && !event.altKey;
       const key = event.key.toLowerCase();
       const isSelectAll = isPlatformShortcut && key === 'a';
@@ -3093,8 +3164,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
       <div
         ref={fileTreeHostRef}
         className="flex min-h-0 flex-1 flex-col"
-        onPointerDownCapture={() => { expandingAll.current = false; }}
-        onKeyDownCapture={(event) => { expandingAll.current = false; ignoreComposingKeys(event); }}
+        onKeyDownCapture={ignoreComposingKeys}
         onContextMenu={(event) => {
           if (event.defaultPrevented || event.nativeEvent.composedPath().some(
             (element) => element instanceof HTMLElement && element.matches('[data-item-path], [data-type="context-menu-trigger"], input, [role="menu"]'),
@@ -3215,6 +3285,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
           onMouseLeave={cancelCurrentHoverPrewarm}
           renderContextMenu={(item, context) => (
             <FileTreeMenu
+              key={item.path}
               item={item}
               context={context}
               anyActionBusy={anyActionBusy}
@@ -3235,6 +3306,7 @@ export function FileTree({ ref, newNotePrefix, treeCommand, requestSystemDelete,
               isAsset={assetTreePaths.has(item.path)}
               documents={documents}
               restriction={restrictionForPath}
+              hostPathActions={hostPathActions}
             />
           )}
         />
@@ -3392,6 +3464,57 @@ function hasExpandedAncestry(path: string, expandedPaths: ReadonlySet<string>): 
   return computeTreeAncestorPaths(path)
     .slice(0, -1)
     .every((ancestor) => expandedPaths.has(ancestor));
+}
+
+/** A retained selected asset does not cause a selection-change callback on a
+ * second Enter. Only a physical, focused row in the current tree may own that
+ * new keyboard intent; the ordinary Pierre selection and multi-select path
+ * remain untouched. */
+export function reopenActiveAssetOnEnter(
+  event: KeyboardEvent,
+  context: {
+    host: HTMLElement | null;
+    activePath: string | null;
+    selectedPaths: readonly string[];
+    assetPaths: ReadonlySet<string>;
+    blocked: boolean;
+    open(path: string): void;
+  },
+): boolean {
+  if (
+    event.key !== 'Enter' ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey ||
+    context.blocked ||
+    !context.host ||
+    !context.activePath ||
+    context.selectedPaths.length !== 1
+  ) return false;
+  const chain = event.composedPath();
+  if (!chain.includes(context.host)) return false;
+  const row = chain[0];
+  if (
+    !(row instanceof HTMLElement) ||
+    !row.matches('[role="treeitem"][data-item-type="file"][data-item-path][aria-selected="true"]') ||
+    row.dataset.fileTreeStickyRow === 'true' ||
+    chain.some((node) =>
+      node instanceof Element &&
+      node.matches('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"], :disabled'),
+    )
+  ) return false;
+  const root = row.getRootNode();
+  if (!(root instanceof Document || root instanceof ShadowRoot) || root.activeElement !== row) return false;
+  const path = row.dataset.itemPath;
+  if (!path || path !== context.activePath || path !== context.selectedPaths[0] || !context.assetPaths.has(path)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) context.open(path);
+  return true;
 }
 
 function findTreeItemPath(event: MouseEvent): string | null {

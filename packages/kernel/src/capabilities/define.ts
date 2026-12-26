@@ -1,5 +1,6 @@
 import {
   HuhuError,
+  toJsonSchema,
   type CapabilityRisk,
   type CapabilityScope,
   type McpSessionIdentity,
@@ -24,6 +25,7 @@ export interface CapabilityContext {
   assertCapabilityCurrent?(): void;
   knowledge?: ReturnType<KnowledgeAccessGate["guard"]>;
   currentKnowledge?(): ReturnType<KnowledgeAccessGate["guard"]>;
+  bindSearchVisibility?(verify: (guard: ReturnType<KnowledgeAccessGate["guard"]>) => boolean): void;
   requestId: string;
   idempotencyKey?: string;
   intentKey?: string;
@@ -40,6 +42,7 @@ export function systemDeletionOptions(
   return {
     expectedVersion: input.expectedVersion,
     confirmation: input.confirmation,
+    signal: context.signal,
     owner: JSON.stringify([capability, context.caller, context.subject ?? null, context.delegatedBy ?? null]),
     beforeCommit() {
       context.signal.throwIfAborted();
@@ -83,6 +86,19 @@ export interface CapabilityDescriptor<I = unknown, O = unknown> extends Readonly
   readonly risk: CapabilityRisk;
   /** Opening requires an individual policy change. That tool can still be closed in a batch. */
   readonly individualExposure?: true;
+}
+
+type SchemaDescription = Partial<Record<"input" | "output", unknown>>;
+const descriptions = new WeakMap<z.ZodType, SchemaDescription>();
+
+/** 只用于能力目录。调用参数与回执仍交给原始 Zod schema 实时校验。 */
+export function describeSchema(schema: z.ZodType, io: "input" | "output" = "input") {
+  const cached: SchemaDescription = descriptions.get(schema) ?? {};
+  if (!Object.hasOwn(cached, io)) {
+    cached[io] = toJsonSchema(schema, io);
+    descriptions.set(schema, cached);
+  }
+  return structuredClone(cached[io]);
 }
 
 const descriptorSnapshots = new WeakMap<object, CapabilityDescriptor>();

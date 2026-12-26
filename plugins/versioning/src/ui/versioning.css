@@ -1,5 +1,8 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 @layer modules {
+  .version-status-danger {
+    color: var(--danger-text);
+  }
   .hu-sync-settings {
     container: hu-sync-settings / inline-size;
     font-variant-numeric: tabular-nums;
@@ -40,7 +43,7 @@
   .hu-sync-actions:empty {
     display: none;
   }
-  .hu-module-layout.version-v9 {
+  .hu-module-layout.version-module {
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -75,7 +78,7 @@
     gap: 7px;
     padding: 17px 15px 12px;
     overflow-wrap: anywhere;
-    font-size: var(--fs-section);
+    font-size: var(--fs-label);
     font-weight: 600;
   }
   .version-sidebar-title > span {
@@ -114,7 +117,7 @@
     flex: 1;
   }
   .version-diff-heading strong {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
     font-weight: 550;
     overflow-wrap: anywhere;
     max-block-size: 4.5em;
@@ -127,7 +130,7 @@
     min-height: 0;
     overflow: auto;
   }
-  .hu-version-v9-manual {
+  .version-git-manual {
     padding: 12px;
     border-top: 1px solid var(--line);
     font-size: var(--fs-list);
@@ -139,7 +142,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
-  .hu-version-v9-manual > form {
+  .version-git-manual > form {
     padding: 0;
   }
   .version-panel-fill {
@@ -160,21 +163,21 @@
   .version-diff-heading > .row {
     flex-wrap: wrap;
   }
-  .hu-version-v9-stats {
+  .version-diff-stats {
     display: inline-flex;
     align-items: center;
     gap: 3px;
     font-size: var(--fs-list);
   }
-  .hu-version-v9-stats > span {
+  .version-diff-stats > span {
     border-radius: var(--radius-sm);
     padding: 2px 5px;
   }
-  .hu-version-v9-stats > .added {
+  .version-diff-stats > .added {
     color: var(--success-text);
     background: var(--success-bg);
   }
-  .hu-version-v9-stats > .removed {
+  .version-diff-stats > .removed {
     color: var(--danger-text);
     background: var(--danger-bg);
   }
@@ -227,6 +230,18 @@
     color: var(--muted);
     border-top: 1px solid var(--line);
     margin: 0;
+  }
+  .version-unstage-receipt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    overflow-wrap: anywhere;
+  }
+  .version-commit-message-review {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .version-confirm-target {
     overflow-wrap: anywhere;
@@ -356,7 +371,7 @@
     padding: 8px;
     border-radius: var(--radius-sm);
   }
-  .version-v9 {
+  .version-module {
     font-variant-numeric: tabular-nums;
   }
   .version-sync-main:has(> .hu-sync-page) {

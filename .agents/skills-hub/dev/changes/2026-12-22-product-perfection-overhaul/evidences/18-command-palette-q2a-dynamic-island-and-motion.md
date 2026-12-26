@@ -1,0 +1,24 @@
+# A18 · 18 命令面板 Q2-A、通知灵动岛手势修正与 12 类裁剪微动效及 Wave 3 视觉实机复核 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/18-command-palette-q2a-dynamic-island-and-motion.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation incomplete（非当前已通过）。原要求：四前缀CommandPalette，通知抽屉真实手势、减少动效12类、E3。
+- 当前具体收口：f542 含实际动态岛顶层把手实现，#483 两个原选择 Grip 单测通过，只说明54px把手、实际胶囊边界；其余原型视觉/菜单/焦点/宿主与E3不签。新菜单 dialog 叶见后续5ebc祖先。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking fix/a18-island-handle-and-origin-20261225 → [7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac](https://github.com/NAMEWTA/huhu/commit/7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac)；tree 5adc60cabe22798d513149577340330ed39b7a5c；Git原始父链顺序 786ca3fb78b6d896b6bfad941f4728aa1c050ddd；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [786ca3fb78b6](https://github.com/NAMEWTA/huhu/commit/786ca3fb78b6d896b6bfad941f4728aa1c050ddd) 的普通测试登记：packages/ui/test/slide-drawer.test.tsx；登记不代表执行。
+- 实际本机 remote-tracking fix/a18-menu-dialog-dispatch-20261225 → [482d294c559abac364b8a6398883b223d47e2ef3](https://github.com/NAMEWTA/huhu/commit/482d294c559abac364b8a6398883b223d47e2ef3)；tree 0e366df98946be93adf0fce45532834fa5d419ff；Git原始父链顺序 a0a52eea445a15b802e59823b6a918aad5ec1e82；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [a0a52eea445a](https://github.com/NAMEWTA/huhu/commit/a0a52eea445a15b802e59823b6a918aad5ec1e82) 的普通测试登记：packages/ui/test/anchored-popover.test.tsx, packages/ui/test/dialog-motion.test.tsx；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-drawer-grip：passed；total=2，passed=2，failed=0，skippedOrOther=0；packages/ui/test/slide-drawer.test.tsx（源码 SHA256 109dd58973e03bdd5ad88f13f725e6446686f841454db48a89410b5857f50cb2）；另 19 个原登记未选中/未执行。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/workbench/test/command-palette-search.test.tsx；现有motion-perf及原通知/command普通入口。
+- 原后续缺口（历史记录，不替代已知新事实）：先补入口与真实交互，之后单次 E3；与B08工具栏共享。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

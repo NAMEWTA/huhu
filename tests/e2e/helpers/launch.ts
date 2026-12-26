@@ -1,11 +1,12 @@
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { HerdrCore } from "../../../packages/herdr-client/src/herdr-core.js";
 import { machineId } from "../../../packages/vault/src/vault.js";
 import { stopScopedCore, stopVaultProcesses } from "./core-cleanup.js";
+import { assertOwnedRuntimeDrained, finishOwnedFixtureCore, OwnedDesktopProcesses } from "./owned-desktop-close.js";
 
 /** Bind each case's explicit choices to its own unopened Vault. */
 export function withPluginChoices(
@@ -105,32 +106,74 @@ export async function openApp(
   extraEnv: NodeJS.ProcessEnv = {},
   prepareVault?: (vault: string) => void,
   applicationRoot = root,
+  ownedLinuxClose = false,
 ): Promise<{ app: ElectronApplication; page: Page; vault: string; close(): Promise<void> }> {
-  const vault = mkdtempSync(path.join(tmpdir(), "huhu-e2e-"));
+  // Only an explicitly opted-in Linux case uses the strict fixture-owned
+  // lifecycle. Other established launch paths retain their own existing contract.
+  const strict = ownedLinuxClose && process.platform === "linux";
+  // A strict fixture must leave room for its Unix Core holder suffix.
+  // mkdtemp still adds six random bytes, inside the caller's owned scratch.
+  const base = mkdtempSync(path.join(tmpdir(), strict ? "b" : "huhu-e2e-"));
+  const canonical = strict ? realpathSync.native(base) : base;
+  const vault = strict ? path.join(canonical, "vault") : base;
+  const runtime = strict ? path.join(canonical, "r") : undefined;
+  if (runtime) {
+    mkdirSync(vault, { mode: 0o700 });
+    mkdirSync(runtime, { mode: 0o700 });
+    if (Buffer.byteLength(runtime) + 45 > 103) throw new Error("本次夹具私有运行路径过长");
+  }
+  let owned: OwnedDesktopProcesses | undefined;
   let env: NodeJS.ProcessEnv | undefined;
   let app: ElectronApplication | undefined;
   let page: Page;
   try {
     prepareVault?.(vault);
-    clearProfileZoom();
+    if (!strict) clearProfileZoom();
     env = {
       ...testEnv(),
       HUHU_VAULT: vault,
       ...(existsSync(HERDR) ? { HUHU_HOMECLI_HC_BIN: HERDR } : {}),
       ...extraEnv,
+      ...(runtime && { XDG_RUNTIME_DIR: runtime, HUHU_VAULT: vault }),
     };
-    const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined ? [] : isolatedRuntimeDisplayArgs(env);
+    const displayArgs = extraEnv.XDG_RUNTIME_DIR === undefined && !runtime ? [] : isolatedRuntimeDisplayArgs(env);
     app = await electron.launch({
-      args: [applicationRoot, "--no-sandbox", USER_DATA_ARG, ...displayArgs],
+      args: [
+        applicationRoot,
+        "--no-sandbox",
+        strict ? "--user-data-dir=" + path.join(canonical, "profile") : USER_DATA_ARG,
+        ...displayArgs,
+      ],
       env: electronEnvironment(env),
     });
+    if (strict) {
+      const pid = app.process().pid;
+      if (pid === undefined) throw new Error("本次夹具 Electron 启动身份未核验");
+      owned = new OwnedDesktopProcesses(vault, pid);
+    }
     page = await app.firstWindow();
   } catch (error) {
     await app?.close().catch(() => {});
-    await stopVaultCore(vault, env).catch((cleanup) => {
-      throw new AggregateError([error, cleanup], "桌面启动失败且 Vault 清理未完成");
-    });
-    rmTree(vault);
+    if (strict) {
+      // Without an actual launched root there is no authority to look for or
+      // stop unrelated processes. The hosted owner will report any survivor.
+      if (!owned || !runtime) throw error;
+      try {
+        await finishOwnedFixtureCore(vault, runtime, owned);
+        await owned.waitForExit();
+        assertOwnedRuntimeDrained(runtime);
+        rmTree(canonical);
+      } catch (cleanup) {
+        throw new AggregateError([error, cleanup], "桌面启动失败且本次夹具清理未完成");
+      } finally {
+        owned.dispose();
+      }
+    } else {
+      await stopVaultCore(vault, env).catch((cleanup) => {
+        throw new AggregateError([error, cleanup], "桌面启动失败且 Vault 清理未完成");
+      });
+      rmTree(vault);
+    }
     throw error;
   }
   const application = app;
@@ -144,14 +187,57 @@ export async function openApp(
       await Promise.all(
         application.windows().map((window) => window.unrouteAll({ behavior: "ignoreErrors" }).catch(() => undefined)),
       );
-      try {
-        await application.close();
-      } finally {
-        await stopVaultCore(vault, env);
-        rmTree(vault);
+      if (strict) {
+        if (!owned || !runtime) throw new Error("本次夹具关闭身份未核验");
+        const failures: unknown[] = [];
+        try {
+          owned.capture();
+          // Official metrics of this launched app only; the known child chain
+          // is also retained across an eventual orphan reparent.
+          const pids = await application.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
+          owned.registerAppMetrics(pids);
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          await application.close();
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          await finishOwnedFixtureCore(vault, runtime, owned);
+        } catch (error) {
+          failures.push(error);
+        }
+        try {
+          await owned.waitForExit();
+          assertOwnedRuntimeDrained(runtime);
+        } catch (error) {
+          failures.push(error);
+        } finally {
+          owned.dispose();
+        }
+        if (failures.length) throw new AggregateError(failures, "本次夹具自然关闭未完整核验");
+        rmTree(canonical);
+      } else {
+        try {
+          await application.close();
+        } finally {
+          await stopVaultCore(vault, env);
+          rmTree(vault);
+        }
       }
     },
   };
+}
+
+/** Explicit strict close for the selected ordinary fixture; does not scan the system process list. */
+export function openOwnedApp(
+  extraEnv: NodeJS.ProcessEnv = {},
+  prepareVault?: (vault: string) => void,
+  applicationRoot = root,
+) {
+  return openApp(extraEnv, prepareVault, applicationRoot, true);
 }
 
 /**

@@ -1,0 +1,373 @@
+{
+  "509": {
+    "product": "22572cd4ad1ac3a2b8510fcbdefb0b7d5797d00c",
+    "qa": "ce56d72bf2f6243d573a406863e9b8be037dae33",
+    "tree": "a58fc2f6f7e8a897bab8b443a52af59f0143190d",
+    "run": 51739811721,
+    "hosts": {
+      "linux": {
+        "artifact": 17831375318,
+        "sha256": "30694cd811da5c7c4df3884153ce0941c20ff1726a94ba6cfba8df0a2d86ee37",
+        "stages": [
+          {
+            "stage": "create-product",
+            "status": "passed"
+          },
+          {
+            "stage": "pnpm-version",
+            "status": "passed"
+          },
+          {
+            "stage": "pnpm-store",
+            "status": "passed"
+          },
+          {
+            "stage": "frozen-install",
+            "status": "passed"
+          },
+          {
+            "stage": "vitest-version",
+            "status": "passed"
+          },
+          {
+            "stage": "unit-linux-full",
+            "status": "incomplete",
+            "filterCount": 27,
+            "intended": null,
+            "staticMinimum": 40,
+            "registered": 297,
+            "passed": 220,
+            "failed": 2,
+            "skipped": 75,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 75,
+            "unrun": 75,
+            "unobserved": 0,
+            "exactInventory": false,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "unit-linux-mcp-owner",
+            "status": "passed",
+            "filterCount": 1,
+            "intended": null,
+            "staticMinimum": null,
+            "registered": 55,
+            "passed": 47,
+            "failed": 0,
+            "skipped": 8,
+            "todo": 0,
+            "reportedExpectedSkipped": 8,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "unit-cli-local",
+            "status": "passed",
+            "filterCount": 1,
+            "intended": 2,
+            "staticMinimum": 2,
+            "registered": 2,
+            "passed": 1,
+            "failed": 0,
+            "skipped": 1,
+            "todo": 0,
+            "reportedExpectedSkipped": 1,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "product-build",
+            "status": "passed"
+          },
+          {
+            "stage": "web-build",
+            "status": "passed"
+          },
+          {
+            "stage": "chromium",
+            "status": "passed"
+          },
+          {
+            "stage": "keyring",
+            "status": "passed"
+          },
+          {
+            "stage": "browser-desktop-scope",
+            "status": "incomplete",
+            "filterCount": 1,
+            "intended": 2,
+            "staticMinimum": null,
+            "registered": 2,
+            "passed": 0,
+            "failed": 2,
+            "skipped": 0,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": null
+          },
+          {
+            "stage": "browser-desktop-versioning",
+            "status": "failed",
+            "filterCount": 1,
+            "intended": 7,
+            "staticMinimum": null,
+            "registered": null,
+            "passed": null,
+            "failed": null,
+            "skipped": null,
+            "todo": null,
+            "unrun": null,
+            "unobserved": 7,
+            "exactInventory": null
+          },
+          {
+            "stage": "browser-desktop-ledger",
+            "status": "not run",
+            "filterCount": 2,
+            "intended": 33,
+            "staticMinimum": null,
+            "registered": null,
+            "passed": null,
+            "failed": null,
+            "skipped": null,
+            "todo": null,
+            "unrun": 33,
+            "unobserved": 33,
+            "exactInventory": null
+          },
+          {
+            "stage": "browser-desktop-mcp",
+            "status": "not run",
+            "filterCount": 1,
+            "intended": 13,
+            "staticMinimum": null,
+            "registered": null,
+            "passed": null,
+            "failed": null,
+            "skipped": null,
+            "todo": null,
+            "unrun": 13,
+            "unobserved": 13,
+            "exactInventory": null
+          }
+        ]
+      },
+      "windows": {
+        "artifact": 17830468797,
+        "sha256": "237463146e3a67c56066857769b3bb3580348f5be75a2eae45ab6d1b76f530e2",
+        "stages": [
+          {
+            "stage": "create-product",
+            "status": "passed"
+          },
+          {
+            "stage": "pnpm-version",
+            "status": "passed"
+          },
+          {
+            "stage": "pnpm-store",
+            "status": "passed"
+          },
+          {
+            "stage": "frozen-install",
+            "status": "passed"
+          },
+          {
+            "stage": "vitest-version",
+            "status": "passed"
+          },
+          {
+            "stage": "unit-windows-focus",
+            "status": "incomplete",
+            "filterCount": 11,
+            "intended": null,
+            "staticMinimum": 40,
+            "registered": 115,
+            "passed": 40,
+            "failed": 0,
+            "skipped": 75,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 75,
+            "unrun": 75,
+            "unobserved": 0,
+            "exactInventory": false,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "unit-windows-mcp-owner",
+            "status": "passed",
+            "filterCount": 1,
+            "intended": null,
+            "staticMinimum": null,
+            "registered": 55,
+            "passed": 55,
+            "failed": 0,
+            "skipped": 0,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "unit-cli-local",
+            "status": "passed",
+            "filterCount": 1,
+            "intended": 2,
+            "staticMinimum": 2,
+            "registered": 2,
+            "passed": 1,
+            "failed": 0,
+            "skipped": 1,
+            "todo": 0,
+            "reportedExpectedSkipped": 1,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": true
+          },
+          {
+            "stage": "product-build",
+            "status": "passed"
+          },
+          {
+            "stage": "web-build",
+            "status": "passed"
+          },
+          {
+            "stage": "chromium",
+            "status": "passed"
+          },
+          {
+            "stage": "browser-desktop-scope",
+            "status": "incomplete",
+            "filterCount": 1,
+            "intended": 2,
+            "staticMinimum": null,
+            "registered": 2,
+            "passed": 0,
+            "failed": 2,
+            "skipped": 0,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": null
+          },
+          {
+            "stage": "browser-desktop-versioning",
+            "status": "incomplete",
+            "filterCount": 1,
+            "intended": 7,
+            "staticMinimum": null,
+            "registered": 7,
+            "passed": 5,
+            "failed": 2,
+            "skipped": 0,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": null
+          },
+          {
+            "stage": "browser-desktop-ledger",
+            "status": "incomplete",
+            "filterCount": 2,
+            "intended": 33,
+            "staticMinimum": null,
+            "registered": 35,
+            "passed": 29,
+            "failed": 6,
+            "skipped": 0,
+            "todo": 0,
+            "reportedExpectedSkipped": 0,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": false,
+            "independentZeroUnhandled": null
+          },
+          {
+            "stage": "browser-desktop-mcp",
+            "status": "incomplete",
+            "filterCount": 1,
+            "intended": 13,
+            "staticMinimum": null,
+            "registered": 13,
+            "passed": 11,
+            "failed": 1,
+            "skipped": 1,
+            "todo": 0,
+            "reportedExpectedSkipped": 1,
+            "unexpectedSkipped": 0,
+            "unrun": 0,
+            "unobserved": 0,
+            "exactInventory": true,
+            "independentZeroUnhandled": null
+          }
+        ]
+      }
+    }
+  },
+  "510": {
+    "run": 51742551114,
+    "artifact": 17831786373,
+    "sha256": "23252468ae2c65de4341efe9ffaf0c9820576ffe3280af8ba76c3f68d89182f6",
+    "product": "9c69be8358b7a5a00ee3960ab72c1ec51baeb291",
+    "tree": "350ca0ce4bf4d090fa0f41274b97ab8f8c726d17",
+    "qa": "5a1ecd7155afe98d63925823dc9ca289e9a23d39",
+    "unit": {
+      "expected": 63,
+      "passed": 63,
+      "failed": 0,
+      "skipped": 0,
+      "exactInventory": true
+    },
+    "browser": {
+      "passed": 2,
+      "failed": 2,
+      "noStructuredOutcome": 1,
+      "notRun": 1
+    },
+    "stages": {
+      "passed": 14,
+      "failed": 4,
+      "incomplete": 2,
+      "not run": 1
+    },
+    "quality": {
+      "lintErrors": 4,
+      "tsDiagnostics": 2,
+      "formatPaths": 1
+    },
+    "outcomes": {
+      "B09": "passed",
+      "B10_in_flight": "passed",
+      "B03": "failed:193",
+      "B10_cross_host": "failed:281",
+      "B11": "supervisor-timeout-no-case-outcome",
+      "B15": "not-run"
+    }
+  }
+}

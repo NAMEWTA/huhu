@@ -1,9 +1,11 @@
 export { mailAccountPackageFile, openMailAccounts, type MailAccount, type MailAccountDraft } from "./accounts.js";
-export type { MailAccountDefinition, MailAccountSettings, MailFolder } from "./account-definition.js";
+export type { MailAccountDefinition, MailAccountSettings } from "./account-definition.js";
+export type { MailFolder } from "../shared/mail-folder-visibility.js";
 export { MailAccountError, type MailAccountErrorCode, type MailFolderDiscovery } from "./discovery.js";
 export { mailPreset, mailProviderSchema, type MailProvider } from "../shared/presets.js";
 export { apply, mailCapabilityDescriptors, type MailOptions } from "./registration.js";
-export { MAX_DRAFT_ATTACHMENT_BYTES, type MailAttachmentSource } from "./draft-attachments.js";
+export type { MailAttachmentSource } from "./draft-attachments.js";
+export { MAX_DRAFT_ATTACHMENT_BYTES } from "../shared/draft-attachment-schema.js";
 export {
   MAIL_DRAFT_ATTACHMENTS_SERVICE,
   mailAttachmentPackagePaths,

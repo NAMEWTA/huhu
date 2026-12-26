@@ -1,9 +1,9 @@
+import { OuterScrollRegion } from "../shell/OuterScrollRegion.js";
 import { Button } from "@huhu/ui/controls";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
   Badge,
   CrossfadeSwitch,
-  DataTable,
   Dialog,
   EmptyState,
   IconButton,
@@ -13,6 +13,7 @@ import {
   showWorkbenchFeedback,
   useWorkbenchFeedback,
 } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useQuery } from "@tanstack/react-query";
 import { Download, RefreshCw, Square, Trash2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -22,7 +23,8 @@ import { queryKey } from "../engine-client/query.js";
 import { useCapability, useEngine, useEngineEvents, useHasCapability, useQueryClient } from "../engine-client/react.js";
 import { tHome } from "../i18n/zh-CN.js";
 import type { OpenNotification } from "../notifications/NotificationBell.js";
-import { NotificationList, workbenchSourceName, type WorkbenchNotice } from "../notifications/NotificationList.js";
+import { NotificationList } from "../notifications/NotificationList.js";
+import { workbenchSourceName, type WorkbenchNotice } from "../notifications/notice-source.js";
 import { host } from "../settings/host.js";
 import { useWorkbenchTimeZone } from "../settings/WorkbenchTimeZone.js";
 import { registerExitParticipant } from "../state/exit-participants.js";
@@ -362,7 +364,7 @@ export function HealthModule({
 
   return (
     <div className="hu-module-layout shell-health-workspace" data-testid="health-module">
-      <div className="hu-view-content" data-overview={overview || undefined}>
+      <div className="hu-view-content shell-outer-scroll-frame" data-overview={overview || undefined}>
         <PageHead
           title={TITLE[section] ?? TITLE["all"]!}
           actions={
@@ -392,12 +394,7 @@ export function HealthModule({
             )
           }
         />
-        <div
-          className="hu-scroll hu-page-gutter"
-          tabIndex={0}
-          role="region"
-          aria-label={`${TITLE[section] ?? "健康中心"}内容`}
-        >
+        <OuterScrollRegion label={`${TITLE[section] ?? "健康中心"}内容`}>
           <CrossfadeSwitch
             activeKey={section}
             paneClassName="hu-stack"
@@ -618,7 +615,7 @@ export function HealthModule({
               },
             ]}
           />
-        </div>
+        </OuterScrollRegion>
       </div>
     </div>
   );

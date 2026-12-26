@@ -1,0 +1,180 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { expect, test, type Route } from "@playwright/test";
+import type { Settings } from "@huhu/contracts";
+import { openOwnedApp } from "../helpers/launch.js";
+import { call, engineReady } from "../knowledge/session-slow-bridge.js";
+
+const note = "B14实际回读.md";
+const term = "b14ordinarywitness";
+const original = "# B14 实际存储回读\n\n" + term + "\n";
+const fixtureNoteCount = 800;
+
+// Complementary behavior only: the existing storage-layout spec still owns
+// the four-pane geometry and is not copied or weakened here. A genuine cancel
+// must win against the real index; a quick completion is a failed witness,
+// not a simulated cancelled response.
+test("B14 存储实际回执：索引取消与重试、清除确认、数据包同名拒绝、提示开关重开", async () => {
+  test.setTimeout(180_000);
+  using output = mkdtempDisposableSync(path.join(tmpdir(), "b14-out-"));
+  const { app, page, vault, close } = await openOwnedApp({}, (root) => {
+    writeFileSync(path.join(root, note), original);
+    // Enough ordinary, bounded Markdown to exercise the actual cooperative
+    // index loop. No injected sleeps, worker pauses or fabricated success.
+    for (let i = 0; i < fixtureNoteCount; i++) {
+      writeFileSync(path.join(root, `sample-${i}.md`), `# 普通合成笔记 ${i}\n\n` + "只用于储存索引正常旅程。\n".repeat(64));
+    }
+  });
+  const storage = page.getByTestId("settings-storage");
+  const prompt = () => storage.getByRole("switch", { name: "关闭前提示导出数据包" });
+  const setting = () => call<Settings>(page, "settings.get", {});
+  const diskPrompt = () =>
+    (JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")) as Settings).storage.promptBackupBeforeClose;
+  const hasNote = async () =>
+    (await call<{ hits: { path: string }[] }>(page, "vault.search", { query: term })).hits.some((x) => x.path === note);
+  const openStorage = async () => {
+    await page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-data").click();
+    await expect(storage).toBeVisible();
+  };
+  const select = (name: string) => storage.getByRole("tab", { name, exact: true }).click();
+  let promptChanged = false;
+  let originalError: unknown;
+  try {
+    await engineReady(page);
+    await expect.poll(hasNote, { timeout: 30_000 }).toBe(true);
+    await openStorage();
+    await select("索引与恢复");
+    await expect(storage.getByTestId("storage-pending-ops")).toContainText("没有未完成的操作");
+    const rebuild = storage.getByTestId("storage-reindex");
+    const rebuilt = storage.getByTestId("storage-reindex-msg");
+    const counts = storage.getByTestId("storage-counts");
+    await expect(counts).toContainText("篇笔记已建立索引");
+
+    // Exercise a real UI transport failure only; never claim this is a failed
+    // database rebuild. The subsequent requests go to the real engine.
+    let refused = 0;
+    const rejectRebuild = async (route: Route) => {
+      if (route.request().method() === "POST" && route.request().postDataJSON()?.capability === "vault.reindex") {
+        refused++;
+        await route.abort("failed");
+      } else await route.continue();
+    };
+    await page.route("**/api/v1/call", rejectRebuild);
+    try {
+      await rebuild.click();
+      await expect(rebuilt).toHaveAttribute("role", "alert");
+      await expect.poll(() => refused).toBeGreaterThan(0);
+      await expect(rebuild).toBeEnabled();
+      expect(await hasNote()).toBe(true);
+    } finally {
+      await page.unroute("**/api/v1/call", rejectRebuild);
+    }
+
+    // Normal real UI handoff to the engine. A fast rebuild that ends before
+    // the Cancel click does not satisfy this journey.
+    await rebuild.click();
+    await storage.getByTestId("storage-reindex-cancel").click();
+    await expect(rebuilt).toHaveText("已取消重建，原来的索引继续使用", { timeout: 30_000 });
+    expect(await hasNote()).toBe(true);
+    expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
+
+    const clear = storage.getByTestId("storage-index-clear");
+    await clear.click();
+    const dialog = page.getByRole("dialog", { name: "清除搜索索引？", exact: true });
+    const cancel = dialog.getByRole("button", { name: "取消", exact: true });
+    await expect(cancel).toBeFocused();
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+    expect(await hasNote()).toBe(true);
+    await clear.click();
+    await dialog.getByRole("button", { name: "确认清除", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(rebuilt).toContainText("已清除搜索索引");
+    expect(await hasNote()).toBe(false);
+    // Clear removes searchable content, not the path/metadata counts or source.
+    expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
+    await rebuild.click();
+    await expect(rebuilt).toHaveText("索引已重建", { timeout: 30_000 });
+    await expect.poll(hasNote).toBe(true);
+
+    await select("导出与迁移");
+    const zip = path.join(output.path, "B14备份.zip");
+    await app.evaluate(({ dialog }, destination) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: destination });
+    }, zip);
+    await storage.getByTestId("storage-export").click();
+    await expect(storage.getByTestId("storage-export-result")).toBeVisible({ timeout: 30_000 });
+    await expect(storage.getByTestId("export-path")).toHaveText(zip);
+    const archiveSHA = createHash("sha256").update(readFileSync(zip)).digest("hex");
+    await expect(storage.getByTestId("export-sha")).toHaveText(archiveSHA);
+    const target = path.join(output.path, "同一恢复名");
+    await storage.getByTestId("storage-import-zip").fill(zip);
+    await storage.getByTestId("storage-import-target").fill(target);
+    await storage.getByTestId("storage-import").click();
+    await expect(storage.getByTestId("storage-import-result")).toContainText("已导入", { timeout: 30_000 });
+    expect(existsSync(path.join(target, ".huhu/vault.json"))).toBe(true);
+    expect(readFileSync(path.join(target, note), "utf8")).toBe(original);
+    const sentinel = path.join(target, "本次合成恢复目标需保留.txt");
+    writeFileSync(sentinel, "同名拒绝后仍应存在\n");
+    await storage.getByTestId("storage-import").click();
+    await expect(storage.getByTestId("storage-import-msg")).toHaveAttribute("role", "alert", { timeout: 20_000 });
+    expect(readFileSync(sentinel, "utf8")).toBe("同名拒绝后仍应存在\n");
+    expect(readFileSync(path.join(target, note), "utf8")).toBe(original);
+    expect(createHash("sha256").update(readFileSync(zip)).digest("hex")).toBe(archiveSHA);
+
+    await expect(prompt()).toHaveAttribute("aria-checked", "false");
+    await prompt().click();
+    promptChanged = true;
+    await expect(prompt()).toHaveAttribute("aria-checked", "true");
+    await expect(prompt()).toBeEnabled();
+    expect((await setting()).storage.promptBackupBeforeClose).toBe(true);
+    expect(diskPrompt()).toBe(true);
+    // Reopen the actual settings section and read the current engine and
+    // durable file. This is not evidence of an application-process restart.
+    await page.getByTestId("settings-nav-vault").click();
+    await page.getByTestId("settings-nav-data").click();
+    await select("导出与迁移");
+    await expect(prompt()).toHaveAttribute("aria-checked", "true");
+    expect((await setting()).storage.promptBackupBeforeClose).toBe(true);
+    await prompt().click();
+    await expect(prompt()).toHaveAttribute("aria-checked", "false");
+    await expect(prompt()).toBeEnabled();
+    expect((await setting()).storage.promptBackupBeforeClose).toBe(false);
+    expect(diskPrompt()).toBe(false);
+    promptChanged = false;
+    expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
+  } catch (error) {
+    originalError = error;
+    throw error;
+  } finally {
+    // Only restore our own synthetic prompt via its real UI, when the actual
+    // setting confirms it is enabled. Never bypass a backup confirmation.
+    const cleanupErrors: unknown[] = [];
+    if (promptChanged) {
+      try {
+        await openStorage();
+        await select("导出与迁移");
+        await expect(prompt()).toBeEnabled({ timeout: 10_000 });
+        if ((await setting()).storage.promptBackupBeforeClose) {
+          await expect(prompt()).toHaveAttribute("aria-checked", "true");
+          await prompt().click();
+          await expect(prompt()).toHaveAttribute("aria-checked", "false");
+          await expect(prompt()).toBeEnabled();
+          expect((await setting()).storage.promptBackupBeforeClose).toBe(false);
+        }
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    try {
+      await close();
+    } catch (error) {
+      cleanupErrors.push(error);
+    }
+    if (cleanupErrors.length)
+      throw new AggregateError(originalError === undefined ? cleanupErrors : [originalError, ...cleanupErrors], "B14 夹具原旅程和清退");
+  }
+});

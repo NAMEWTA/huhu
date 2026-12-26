@@ -78,6 +78,8 @@ export interface CodePreviewEditModalProps {
   renderPreview?: (debouncedValue: string, setValue: (value: string) => void) => ReactNode;
   previewDebounceMs?: number;
   onSave: (value: string) => void;
+  /** A source button outside DialogTrigger owns focus after a deferred open. */
+  restoreOpeningFocus?: () => boolean;
 }
 
 export function CodePreviewEditModal({
@@ -90,6 +92,7 @@ export function CodePreviewEditModal({
   renderPreview,
   previewDebounceMs = 300,
   onSave,
+  restoreOpeningFocus,
 }: CodePreviewEditModalProps) {
   const { t } = useLingui();
 
@@ -215,7 +218,11 @@ export function CodePreviewEditModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[85vh] max-h-[900px] flex-col gap-3 p-4 sm:max-w-[1400px]">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          if (restoreOpeningFocus?.()) event.preventDefault();
+        }}
+        className="flex h-[85vh] max-h-[900px] flex-col gap-3 p-4 sm:max-w-[1400px]">
         <DialogHeader className="gap-1">
           <DialogTitle>{title}</DialogTitle>
           {description ? (

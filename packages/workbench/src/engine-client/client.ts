@@ -6,6 +6,19 @@ export function terminalToken(endpoint: EngineEndpoint): string | undefined {
   return endpoint.host.kind === "desktop" ? endpoint.host.token : undefined;
 }
 
+type VerifySession = () => Promise<"same" | "changed" | "offline">;
+const verifiers = new WeakMap<EngineEndpoint, VerifySession>();
+export function bindBrowserVerifier(endpoint: EngineEndpoint, verify: VerifySession) {
+  verifiers.set(endpoint, verify);
+  return () => {
+    if (verifiers.get(endpoint) === verify) verifiers.delete(endpoint);
+  };
+}
+export async function verifySession(endpoint: EngineEndpoint) {
+  if (endpoint.host.kind === "desktop") return "same";
+  return (await verifiers.get(endpoint)?.()) ?? "offline";
+}
+
 const browserSessionControllers = new WeakMap<EngineEndpoint, AbortController>();
 
 export function browserSessionLifetime(endpoint: EngineEndpoint): AbortController | undefined {
@@ -40,7 +53,14 @@ export function randomUuidV4(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+export interface EventCursor {
+  epoch: string;
+  seq: number;
+}
+type ObserveCursor = (mark: EventCursor | undefined) => void;
+
 export interface CallOptions {
+  observeCursor?: ObserveCursor;
   write?: boolean;
   signal?: AbortSignal;
   /** 失败后核实或重交同一次操作时复用原键。 */
@@ -67,6 +87,30 @@ let nextConnectionGeneration = 0;
 /** Engine HTTP 客户端：调用能力；业务错误抛 CapabilityError。 */
 export class EngineClient {
   readonly connectionGeneration = ++nextConnectionGeneration;
+  // Imperative readers (notably open document sessions) are not QueryCache entries.
+  private readonly snapshots = new Set<ObserveCursor>();
+  // Imperative work may outlive a pane, but not the provider's event continuity.
+  private readonly sessionObservers = new Set<(event?: HuhuEvent) => void>();
+  onSessionObservation(observe: (event?: HuhuEvent) => void) {
+    this.sessionObservers.add(observe);
+    return () => {
+      this.sessionObservers.delete(observe);
+    };
+  }
+  observeSession(event?: HuhuEvent) {
+    for (const observe of Array.from(this.sessionObservers)) observe(event);
+  }
+  onSnapshot(check: ObserveCursor) {
+    this.snapshots.add(check);
+    return () => {
+      this.snapshots.delete(check);
+    };
+  }
+  reconcileSnapshot(hello?: EventCursor) {
+    // Subscription changes during a check apply to the next watermark.
+    const current = Array.from(this.snapshots);
+    for (const check of current) check(hello);
+  }
 
   constructor(
     readonly endpoint: EngineEndpoint,
@@ -82,6 +126,7 @@ export class EngineClient {
     init: RequestInit,
     signal: AbortSignal | undefined,
     consume: (res: Response) => Promise<T>,
+    observeCursor?: ObserveCursor,
   ): Promise<T> {
     const lifetime = browserSessionLifetime(this.endpoint);
     if (lifetime?.signal.aborted)
@@ -94,6 +139,15 @@ export class EngineClient {
     try {
       const combined = lifetime ? (signal ? AbortSignal.any([signal, relay.signal]) : relay.signal) : signal;
       const response = await this.fetchImpl(url, { ...init, ...(combined && { signal: combined }) });
+      if (observeCursor) {
+        const epoch = response.headers.get("x-huhu-event-epoch");
+        const seq = response.headers.get("x-huhu-event-seq");
+        observeCursor(
+          epoch && seq && /^\d+$/.test(seq) && Number.isSafeInteger(Number(seq))
+            ? { epoch, seq: Number(seq) }
+            : undefined,
+        );
+      }
       if (response.status === 401 && lifetime) {
         lifetime.signal.removeEventListener("abort", revoke);
         lifetime.abort();
@@ -163,14 +217,26 @@ export class EngineClient {
     );
   }
 
-  async capabilities(signal: AbortSignal): Promise<{ name: string }[]> {
+  private discovery = 0;
+  private dashboardIntent: boolean | undefined;
+  dashboardIntentSupported() {
+    return this.dashboardIntent;
+  }
+  resetDiscovery() {
+    this.discovery++;
+    this.dashboardIntent = undefined;
+  }
+
+  async capabilities(signal: AbortSignal, observeCursor?: ObserveCursor): Promise<{ name: string }[]> {
     const headers = new Headers();
     if (this.endpoint.host.kind === "desktop") headers.set("authorization", `Bearer ${this.endpoint.host.token}`);
-    const result = await this.request(
+    const generation = ++this.discovery;
+    const { result, intent } = await this.request(
       `${this.endpoint.baseUrl}/api/v1/capabilities?view=names`,
-      { headers },
+      { headers, cache: "no-store" },
       signal,
-      (res) => this.decode(res),
+      async (res) => ({ result: await this.decode(res), intent: res.headers.get("x-huhu-dashboard-intent") }),
+      observeCursor,
     );
     if (
       !Array.isArray(result) ||
@@ -184,6 +250,12 @@ export class EngineClient {
       )
     ) {
       throw new CapabilityError("INTERNAL", "引擎返回了无效的能力目录");
+    }
+    if (!signal.aborted && !browserSessionLifetime(this.endpoint)?.signal.aborted && generation === this.discovery) {
+      this.dashboardIntent =
+        result.some(({ name }) => name === "home.dashboard.update") && (intent === "1" || intent === "0")
+          ? intent === "1"
+          : undefined;
     }
     return result.map(({ name }) => ({ name }));
   }
@@ -211,6 +283,7 @@ export class EngineClient {
       },
       opts.signal,
       (res) => this.result<T>(res, opts.write),
+      opts.observeCursor,
     );
   }
 
@@ -256,8 +329,9 @@ export type EngineEventHandler = (e: HuhuEvent & { seq: number }) => void;
 export interface EventStreamOptions {
   onEvent: EngineEventHandler;
   /** 需要全量刷新（Engine 重启或补发缓冲溢出）。 */
-  onResync(): void;
-  onState?(s: "connected" | "reconnecting"): void;
+  onResync(gap?: EventCursor): void;
+  onHeartbeat?(serverNowMs: number): void;
+  onState?(s: "connected" | "reconnecting", hello?: EventCursor): void;
   /** 注入以便测试。 */
   WebSocketImpl?: typeof WebSocket;
   backoffMs?: (attempt: number) => number;
@@ -273,6 +347,29 @@ export class EventStream {
   private attempt = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private closed = false;
+  private lastFrame = 0;
+  private connected = false;
+
+  get healthy(): boolean {
+    return this.connected && Date.now() - this.lastFrame < 35_000;
+  }
+
+  checkHeartbeat(): void {
+    if (this.ws && Date.now() - this.lastFrame >= 35_000) {
+      const stale = this.ws;
+      this.ws = null;
+      stale.close();
+      this.reconnect();
+    }
+  }
+
+  private reconnect() {
+    this.connected = false;
+    if (this.closed) return;
+    this.o.onState?.("reconnecting");
+    if (!this.closed)
+      this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+  }
 
   constructor(
     private readonly endpoint: EngineEndpoint,
@@ -294,36 +391,81 @@ export class EventStream {
       this.endpoint.host.kind === "desktop" ? [`bearer.${this.endpoint.host.token}`] : undefined,
     );
     this.ws = ws;
+    this.lastFrame = Date.now();
     ws.onopen = () => {
+      if (this.closed || this.ws !== ws) return;
       this.attempt = 0;
       // A resumed connection may have no missed events and receive no frame.
-      if (this.lastSeq !== null) this.o.onState?.("connected");
+      if (this.lastSeq !== null) {
+        this.connected = true;
+        this.lastFrame = Date.now();
+        this.o.onState?.("connected");
+      }
     };
     ws.onmessage = (m) => {
-      const msg = JSON.parse(String(m.data)) as { type: string; seq: number; epoch?: string; vaultId?: string };
+      if (this.closed || this.ws !== ws) return;
+      const msg = JSON.parse(String(m.data)) as {
+        type: string;
+        seq: number;
+        epoch?: string;
+        vaultId?: string;
+        reason?: string;
+        serverNowMs?: number;
+      };
+      const previousEpoch = this.epoch;
+      const previousSeq = this.lastSeq;
+      const expired = this.connected && !this.healthy;
+      this.lastFrame = Date.now();
+      const changed = this.epoch !== null && msg.epoch !== undefined && msg.epoch !== this.epoch;
       if (msg.epoch) this.epoch = msg.epoch;
       if (msg.type === "hello") {
         this.lastSeq = msg.seq;
-        // The server has registered this subscriber before sending its initial sequence.
-        this.o.onState?.("connected");
-      } else if (msg.type === "resync") {
-        this.lastSeq = msg.seq;
-        this.o.onResync();
-      } else {
-        this.lastSeq = msg.seq;
-        if (msg.vaultId === this.endpoint.vaultId) this.o.onEvent(msg as unknown as HuhuEvent & { seq: number });
+        if (changed) this.o.onResync();
+        this.connected = true;
+        this.o.onState?.("connected", msg.epoch ? { epoch: msg.epoch, seq: msg.seq } : undefined);
+        return;
       }
+      const heartbeat = msg.type === "heartbeat";
+      const gap = this.lastSeq !== null && msg.seq !== this.lastSeq + (heartbeat ? 0 : 1);
+      this.lastSeq = msg.seq;
+      if (
+        msg.type === "resync" &&
+        msg.reason === "history-gap" &&
+        (!msg.vaultId || msg.vaultId === this.endpoint.vaultId) &&
+        typeof msg.epoch === "string" &&
+        msg.epoch &&
+        msg.epoch === previousEpoch &&
+        previousSeq !== null &&
+        Number.isSafeInteger(previousSeq) &&
+        previousSeq >= 0 &&
+        Number.isSafeInteger(msg.seq) &&
+        msg.seq > previousSeq
+      )
+        this.o.onResync({ epoch: msg.epoch, seq: msg.seq });
+      else if (msg.type === "resync" || changed || gap || expired) this.o.onResync();
+      else if (
+        heartbeat &&
+        this.connected &&
+        previousEpoch &&
+        msg.epoch === previousEpoch &&
+        typeof msg.serverNowMs === "number" &&
+        Number.isSafeInteger(msg.serverNowMs) &&
+        Math.abs(msg.serverNowMs) <= 8.64e15
+      )
+        this.o.onHeartbeat?.(msg.serverNowMs);
+      if (!heartbeat && msg.type !== "resync" && msg.vaultId === this.endpoint.vaultId)
+        this.o.onEvent(msg as unknown as HuhuEvent & { seq: number });
     };
     ws.onclose = () => {
-      if (this.closed) return;
-      this.o.onState?.("reconnecting");
-      if (this.closed) return;
-      this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.reconnect();
     };
   }
 
   close(): void {
     this.closed = true;
+    this.connected = false;
     if (this.timer) clearTimeout(this.timer);
     this.ws?.close();
   }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
-import { Select, Button, Dialog, controlMotion, IconButton, TerminalView } from "@huhu/ui";
+import { Select, Button, Dialog, controlMotion, IconButton } from "@huhu/ui";
+import { TerminalView } from "@huhu/ui/terminal";
 import { Cable, ChevronRight, Monitor, Plus, RotateCcw, Server, Trash2 } from "lucide-react";
 import { HcUpdateControl } from "./HcUpdateControl.js";
 import { TargetWorkspacePanel } from "./TargetWorkspacePanel.js";

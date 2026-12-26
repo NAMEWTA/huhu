@@ -1,0 +1,25 @@
+# B11 · B11 修复任务正文的假缺页 · 验证进展（未签收）
+
+原票：[同名任务](../tasks/11-task-links.md)。
+
+## 对象、范围与结论（历史冻结，不是最终交付）
+- 历史实际验证对象：[f542 原源](https://github.com/NAMEWTA/huhu/commit/f542d45abaeb841534f616477c29c57863d7afee)，树 b690f79159814b741abc3f073c3fa6f392d8cd60。本报告只描述真实取得的受限范围或缺口；**本票未整体验收**，不是 A24、main 推送或发布回执。
+- 下一冻结对象：[5ebc 候选](https://github.com/NAMEWTA/huhu/commit/5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8)，树 ec3dd3c2d7b25b2f9f569b384818638ea6441c73。后续新增分支在此的祖先关系仅证明合入；本文未取得此SHA下一轮官方终态，不把 f542 的回执套给它。
+- 原39票矩阵 f017accd2d12dbe210552377aa1c625097774428 的历史状态：implementation incomplete（非当前已通过）。原要求：任务正文和相关资源同一链接、歧义正常显示、已有笔记和普通创建/draft回读。
+- 当前具体收口：冻结任务 canonical MDX和草稿不重挂切片，两组指定ordinary unit通过；未跑本票实际任务描述/授权候选/窄窗入口。最新 compact reference routing见5ebc父链，后续真入口待回执。
+
+## 实际来源与分支边界
+- 实际本机 remote-tracking feat/b11-canonical-task-links-20261225 → [6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a](https://github.com/NAMEWTA/huhu/commit/6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a)；tree 2379931a54090ef0379ede7c362db5b0d60c4ff0；Git原始父链顺序 8e240c6e858fa05de56a4e24abc97270c669a51b；f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [8e240c6e858f](https://github.com/NAMEWTA/huhu/commit/8e240c6e858fa05de56a4e24abc97270c669a51b) 的普通测试登记：packages/editor/test/compact-link-navigation.test.tsx, plugins/tasks/test/tasks-module.test.tsx；登记不代表执行。
+- 实际本机 remote-tracking feat/b11-compact-reference-routing-20261225 → [d8f315a62d4c554173df8721a95f448f3f5fdbc7](https://github.com/NAMEWTA/huhu/commit/d8f315a62d4c554173df8721a95f448f3f5fdbc7)；tree 851811e477f6502aef25dcc167e0e40745b6b89a；Git原始父链顺序 c65a2178e4c07b9ebd3db98ccadf2071fccf2762；非 f542 祖先，5ebc 祖先。仅来源身份，不是独立远端或验收证明。
+  - 叶/直接前置提交 [c65a2178e4c0](https://github.com/NAMEWTA/huhu/commit/c65a2178e4c07b9ebd3db98ccadf2071fccf2762) 的普通测试登记：tests/e2e/workflows/task-journey.spec.ts；登记不代表执行。
+
+## 已执行与未执行的真实入口
+- [官方 Linux #483](https://github.com/NAMEWTA/huhu/actions/runs/51720414022)，QA 526486dd5745cb92e7d181973c7b38085b427cd8，真产品 f542，官方 incomplete，原件 SHA256 d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d。下列真实 scoped 记录不等价整票：
+  - unit-compact-links：passed；total=2，passed=2，failed=0，skippedOrOther=0；packages/editor/test/compact-link-navigation.test.tsx（源码 SHA256 207426704d243be28b95213f46b0b7bd0ffacffdc8c9995ec3a9d83b5168f0d6）。
+  - unit-task-links：passed；total=2，passed=2，failed=0，skippedOrOther=0；plugins/tasks/test/tasks-module.test.tsx（源码 SHA256 580311c7d652a42bc4d2f6b84bcf8e9a31def7a69c759fc8a06a5a22d94f0a9b）；另 116 个原登记未选中/未执行。
+
+## 后续真实验收与限制
+- 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/tasks/test/task-references.test.tsx、TaskReferences.tsx 现有；task-journey普通入口。
+- 原后续缺口（历史记录，不替代已知新事实）：A19 Tasks与Notes公共契约，补真实已存在笔记点击与草稿。
+- 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。

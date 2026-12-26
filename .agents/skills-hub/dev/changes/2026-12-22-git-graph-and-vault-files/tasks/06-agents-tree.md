@@ -22,4 +22,4 @@
 
 扩充现有文件，实施者逐个文件运行 `pnpm exec vitest run packages/vault/test/list.test.ts`。拟新增 spec，写好后交 Lead 串行执行 `pnpm e2e tests/e2e/knowledge/agents-files.spec.ts -g '受控访问技能目录和编辑自建文本'`。按最新整合位置调整路径并回填本票。
 
-当前仅规划。实施时在本票维护进展，取得结果后写 `evidences/06-agents-tree.md`，由[计划](../plan.md)回查。
+**进展（未签收）**：[真实个人技能普通编辑候选](https://github.com/NAMEWTA/huhu/commit/79fcd42053699da2fe8dd4dd1af2726a0d1e09c2) 及 [原四条受控技能用户旅程候选](https://github.com/NAMEWTA/huhu/commit/828aad91b8a46f5e827b2859fad50d4d1908d9bd) 已形成并进入整合，较早 [3e767265 源](https://github.com/NAMEWTA/huhu/commit/3e7672653a79103d315ef5448e36e996103f3535) 的本机修正夹具普通 4/4（原 2/4 保留）仅属本机修正夹具历史，原件尚非固定正式宿主回执；[1e30 双宿候选](https://github.com/NAMEWTA/huhu/commit/1e30e769566dce35a07489b4d671126175503afd) 尚未取得正式原生产品时序，控制器纯控不替代它。待实际授权库树、受控个人文本保存重开、正常外改回读、受管只读及权限/索引边界原入口取证。 [本票证据](../evidences/06-agents-tree.md)由[计划](../plan.md)回查。

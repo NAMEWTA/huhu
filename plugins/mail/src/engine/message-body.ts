@@ -1,7 +1,7 @@
 import { buffer } from "node:stream/consumers";
 import { Splitter, type MimeNode, type SplitterChunk } from "@zone-eu/mailsplit";
 import { z } from "zod";
-import { attachmentName } from "./draft-attachments.js";
+import { attachmentName } from "../shared/draft-attachment-schema.js";
 
 const attachment = z.strictObject({ name: z.string(), mediaType: z.string() });
 export const messageBody = z.strictObject({

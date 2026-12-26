@@ -1,16 +1,8 @@
-import type { EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
+import type { EditorAssetOpenOrigin, EditorViewMode, RichEditorPort } from "@huhu/editor/rich";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  Banner,
-  Button,
-  controlMotion,
-  Dialog,
-  IconButton,
-  ReviewDiff,
-  Segmented,
-  Select,
-  useRetainedValue,
-} from "@huhu/ui";
+import { Banner, Button, controlMotion, Dialog, IconButton, Segmented, Select } from "@huhu/ui";
+import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
+import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import {
   ChevronRight,
@@ -30,6 +22,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -66,7 +59,7 @@ export interface NoteDocumentProps {
   detail: ReactNode;
   onToggleInspector(trigger: HTMLButtonElement): void;
   onToggleFavorite(): void;
-  onOpen(path: string): void;
+  onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onClose(): void;
   onMenu(anchor: HTMLElement, actions: readonly NoteMenuAction[]): void;
@@ -84,6 +77,10 @@ export interface NoteDocumentProps {
 type Mode = "live" | "source" | "preview";
 const MODES: Mode[] = ["live", "preview", "source"];
 const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", preview: "read" };
+function admitNoteMode(next: Mode): Promise<void> | undefined {
+  if (next === "source") return loadEditorSurface().then((surface) => surface.preloadSourceMode());
+  return undefined;
+}
 
 function NoteLoading() {
   return (
@@ -116,6 +113,8 @@ export function NoteDocument(props: NoteDocumentProps) {
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
   const text: string | null = snap.loaded ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
+  const committedState = snap.preeditOnly ? "saved" : state;
+  const saveStatusId = useId();
   const draft = snap.draft;
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
@@ -161,7 +160,33 @@ export function NoteDocument(props: NoteDocumentProps) {
 
   const editor = useRef<RichEditorPort | null>(null);
   const prepareModeChange = useCallback((next: Mode) => editor.current?.prepareModeChange?.(VIEW[next]), []);
-  const { mode, setMode, changeMode } = useFlushedMode<Mode>("live", session, { prepare: prepareModeChange });
+  const {
+    mode,
+    setMode,
+    changeMode: changeEditorMode,
+    requestMode: requestEditorMode,
+    admission,
+    cancelAdmission,
+  } = useFlushedMode<Mode>("live", session, {
+    admit: admitNoteMode,
+    prepare: prepareModeChange,
+  });
+  const comparison = useConflictComparison(session, path, mode, snap);
+  const closeComparison = comparison.close;
+  const changeMode = useCallback(
+    (next: Mode) => {
+      if (next !== mode) closeComparison();
+      return changeEditorMode(next);
+    },
+    [changeEditorMode, closeComparison, mode],
+  );
+  const requestMode = useCallback(
+    (next: Mode) => {
+      if (next !== mode) closeComparison();
+      return requestEditorMode(next);
+    },
+    [requestEditorMode, closeComparison, mode],
+  );
   const revealSource = useCallback(() => {
     void changeMode("source");
   }, [changeMode]);
@@ -169,8 +194,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const [canRedo, setCanRedo] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
-  const [diffOf, setDiffOf] = useState<string | null>(null); // 外部修改后的磁盘内容（查看差异对话框）
-  const presentedDiff = useRetainedValue(diffOf);
+  const { presentedDiff } = comparison;
   const textTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const editedText = useRef<string | null>(null); // 编辑器最近一次交给会话的全文：与之不同的文本变化 = 载入 / 合并 / 恢复草稿
   const { registerFlush, registerEditor, onText, sourceLocation, onSourceLocationHandled } = props;
@@ -201,14 +225,15 @@ export function NoteDocument(props: NoteDocumentProps) {
     if (destination.current?.request === sourceLocation) return;
     destination.current = { request: sourceLocation, line };
     if (mode !== "source") {
-      void changeMode("source").then((changed) => {
-        if (changed || destination.current?.request !== sourceLocation) return;
+      void requestMode("source").then((result) => {
+        if (result === "changed" || result === "admission-failed" || destination.current?.request !== sourceLocation)
+          return;
         destination.current = undefined;
-        setLocationError("请先处理笔记保存或冲突，再定位来源。");
+        if (result === "save-failed") setLocationError("请先处理笔记保存或冲突，再定位来源。");
         onSourceLocationHandled();
       });
     }
-  }, [sourceLocation, text, mode, changeMode, onSourceLocationHandled]);
+  }, [sourceLocation, text, mode, requestMode, onSourceLocationHandled]);
   /** 立即把全文交给父组件（载入 / 合并 / 恢复草稿等），并取消还在等待的防抖，避免旧文本稍后覆盖新文本。 */
   const pushText = (t: string) => {
     if (textTimer.current) clearTimeout(textTimer.current);
@@ -291,16 +316,14 @@ export function NoteDocument(props: NoteDocumentProps) {
   }, [session]);
 
   /** 查看差异：读出磁盘上的新内容，与我的未保存修改并排对比。 */
-  const viewDiff = async (): Promise<void> => {
-    session?.clearError();
-    try {
-      setDiffOf((await session?.readDisk()) ?? null);
-    } catch (error) {
-      session?.setError(error instanceof Error ? error.message : String(error));
-    }
-  };
+  const viewDiff = () =>
+    comparison.read(
+      (error) => session?.setError(error instanceof Error ? error.message : String(error)),
+      () => session?.clearError(),
+    );
   const verifySave = async (): Promise<void> => {
     if (verifying || !session) return;
+    comparison.close();
     setVerifying(true);
     try {
       await session.verifyPendingWrite();
@@ -309,11 +332,13 @@ export function NoteDocument(props: NoteDocumentProps) {
     }
   };
   const keepMine = async (): Promise<void> => {
+    comparison.close();
     await session?.keepMine();
-    setDiffOf(null);
   };
   const merge = async (): Promise<void> => {
+    const ticket = comparison.close();
     const conflicts = await session?.merge();
+    if (!comparison.isCurrent(ticket)) return;
     setConfirmReload(false);
     if (conflicts && conflicts > 0) await viewDiff();
   };
@@ -323,7 +348,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const onChange = (next: string, equivalentMarkdown: MarkdownEquivalence) => {
     if (readOnly || !session || next === session.currentText()) return;
     editedText.current = next;
-    session.setText(next, mode === "source" ? "source" : "editor", equivalentMarkdown);
+    session.setText(next, mode === "source" ? "source" : "editor", equivalentMarkdown, editor.current ?? undefined);
     if (textTimer.current) clearTimeout(textTimer.current);
     textTimer.current = setTimeout(() => onText(next), 300);
   };
@@ -446,7 +471,7 @@ export function NoteDocument(props: NoteDocumentProps) {
               <>
                 <Button
                   variant="danger"
-                  onClick={() => (setConfirmReload(false), void session?.discardEditsAndReload())}
+                  onClick={() => (comparison.close(), setConfirmReload(false), void session?.discardEditsAndReload())}
                 >
                   {n.discardReload}
                 </Button>
@@ -478,7 +503,7 @@ export function NoteDocument(props: NoteDocumentProps) {
                   </>
                 ) : null}
                 {state === "conflict" ? (
-                  <Button onClick={() => (snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
+                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void load())}>{t.reload}</Button>
                 ) : null}
               </>
             )
@@ -489,15 +514,15 @@ export function NoteDocument(props: NoteDocumentProps) {
         </Banner>
       ) : null}
       <Dialog
-        open={diffOf !== null}
+        open={comparison.open}
         wide
         title={n.diffTitle}
-        onClose={() => setDiffOf(null)}
+        onClose={comparison.close}
         testId="note-diff-dialog"
-        actions={<Button onClick={() => setDiffOf(null)}>关闭</Button>}
+        actions={<Button onClick={comparison.close}>关闭</Button>}
       >
         {presentedDiff !== null && (
-          <ReviewDiff
+          <NoteReviewDiff
             before={presentedDiff}
             after={session?.currentText() ?? ""}
             path={path}
@@ -510,10 +535,10 @@ export function NoteDocument(props: NoteDocumentProps) {
           tone="blue"
           action={
             <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => session?.restoreDraft()}>
+              <Button variant="primary" data-testid="note-draft-restore" onClick={() => (comparison.close(), session?.restoreDraft())}>
                 {n.restoreDraft}
               </Button>
-              <Button onClick={() => session?.discardDraft()}>{n.discardDraft}</Button>
+              <Button onClick={() => (comparison.close(), session?.discardDraft())}>{n.discardDraft}</Button>
             </>
           }
         >
@@ -536,6 +561,33 @@ export function NoteDocument(props: NoteDocumentProps) {
             {n.saveFailed(flushError)}
           </Banner>
         ) : null)}
+      {admission && (
+        <Banner
+          tone={admission.state === "failed" ? "danger" : "blue"}
+          action={
+            <>
+              {admission.state === "failed" ? (
+                <Button onClick={() => void changeMode(admission.mode)}>重试</Button>
+              ) : null}
+              <Button
+                onClick={() => {
+                  cancelAdmission();
+                  if (sourceLocation && destination.current?.request === sourceLocation) {
+                    destination.current = undefined;
+                    onSourceLocationHandled();
+                  }
+                }}
+              >
+                取消
+              </Button>
+            </>
+          }
+        >
+          {admission.state === "failed"
+            ? "未能加载源码编辑器。当前文档仍可使用。"
+            : "正在打开源码编辑器，当前视图仍可使用。"}
+        </Banner>
+      )}
       {locationError && <Banner tone="warning">{locationError}</Banner>}
       {vaultReadOnly ? <Banner tone="blue">此资料库以只读方式打开，不能编辑或保存文档。</Banner> : null}
       <div className="notes-editor-layout">
@@ -594,12 +646,24 @@ export function NoteDocument(props: NoteDocumentProps) {
           className={`notes-save-dot ${controlMotion.highlight}`}
           data-save-state={flushError || snap.writeUnconfirmed ? "conflict" : state}
         />
-        <span role="status" data-testid="save-state">
-          {snap.writeUnconfirmed
-            ? n.status.unknown
-            : flushError && state === "dirty"
-              ? n.status.error
-              : n.status[state]}
+        <span role="group" aria-label={n.status.group} data-testid="note-save-status-group">
+          {snap.preeditOnly && <span id={`${saveStatusId}-committed`}>{n.status.confirmedPrefix}</span>}
+          <span
+            role="status"
+            data-testid="save-state"
+            aria-labelledby={snap.preeditOnly ? `${saveStatusId}-committed` : undefined}
+            aria-describedby={snap.preeditOnly ? `${saveStatusId}-pending` : undefined}
+          >
+            {snap.writeUnconfirmed
+              ? n.status.unknown
+              : flushError && state === "dirty"
+                ? n.status.error
+                : n.status[committedState]}
+          </span>
+          {snap.preeditOnly && "；"}
+          <span role="status" data-testid="note-preedit-pending" id={`${saveStatusId}-pending`}>
+            {snap.preeditOnly ? n.status.preeditPending : ""}
+          </span>
         </span>
         <span>{n.words(stats.chars)}</span>
         <span>{n.lines(stats.lines)}</span>

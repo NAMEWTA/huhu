@@ -3,11 +3,11 @@ import { Trans } from '@lingui/react/macro';
 import type { NodeViewProps } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { NodeViewWrapper } from '@tiptap/react';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Button } from '../../components/ui/button.tsx';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover.tsx';
-import { PropPanel } from '../components/PropPanel.tsx';
+import { useNodePropertyPanel } from '../components/NodePropertyPanel';
 import type { JsxComponentDescriptor } from '../registry/types.ts';
 import { consumeAutoOpen } from '../slash-command/component-items.tsx';
 
@@ -73,7 +73,8 @@ function InlineLoadingPlaceholder(props: { formula: string }) {
 export function MathInlineView({ node, selected, getPos, editor }: NodeViewProps) {
   const formula = typeof node.attrs.formula === 'string' ? node.attrs.formula : '';
   const id = typeof node.attrs.id === 'string' ? node.attrs.id : undefined;
-  const [popoverOpen, setPopoverOpen] = useState(false);
+  const { open: popoverOpen, radixOpen, triggerCapture, setOpen: setPopoverOpen, Panel: PropPanel } =
+    useNodePropertyPanel(editor, node, getPos, 'InlineMath');
   const wasSelected = useRef(false);
 
   useEffect(() => {
@@ -91,9 +92,10 @@ export function MathInlineView({ node, selected, getPos, editor }: NodeViewProps
 
   return (
     <NodeViewWrapper as="span" className={selected ? 'math-inline-selected' : undefined}>
-      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+      <Popover open={popoverOpen} onOpenChange={(open) => setPopoverOpen(radixOpen(open))}>
         <PopoverTrigger asChild>
           <span
+            {...triggerCapture}
             className="math-inline-trigger"
             data-component-type="math-inline"
             data-formula={formula}

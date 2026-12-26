@@ -1,7 +1,8 @@
+import { fixtureEntry, writeWebFixture } from "../../../packages/kernel/test/fixtures/web-assets.js";
 import { seedPluginPreferences } from "../../../apps/engine/test/fixtures/plugin-preferences.js";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -32,7 +33,7 @@ test(
     const device = path.join(root, "device");
     const destination = fixtureSocketPath(root, "destination");
     await Promise.all([mkdir(vaultPath), mkdir(webAssetsDir), mkdir(device)]);
-    await writeFile(path.join(webAssetsDir, "index.html"), "<!doctype html><title>Workbench fixture</title>");
+    writeWebFixture(webAssetsDir, fixtureEntry("Workbench fixture"));
     const echo = net.createServer((socket) => socket.pipe(socket));
     echo.listen(destination);
     await once(echo, "listening");

@@ -1,7 +1,8 @@
 import { useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
 import { useOptionalPageList } from '@/components/PageListContext';
-import { filterPages, type PageItem } from '../extensions/wiki-link-suggestion.ts';
+import type { PageItem } from '../extensions/wiki-link-defaults.ts';
+import { filterPages } from '../extensions/wiki-link-ranking.ts';
 import { type Suggestion, type SuggestionFieldProps, SuggestionInput } from './SuggestionInput.tsx';
 
 export function DocumentAutocomplete({ value, ...fieldProps }: SuggestionFieldProps): ReactNode {

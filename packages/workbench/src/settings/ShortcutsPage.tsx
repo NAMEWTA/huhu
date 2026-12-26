@@ -1,4 +1,5 @@
-import { Button, DataTable, EmptyState, SearchBox, SettingsGroup } from "@huhu/ui";
+import { Button, EmptyState, SearchBox, SettingsGroup } from "@huhu/ui";
+import { DataTable } from "@huhu/ui/data-table";
 import { useEffect, useRef, useState } from "react";
 import { SHORTCUTS, browserPlatform, displayKeys } from "../shortcuts.js";
 import { t } from "../i18n/zh-CN.js";

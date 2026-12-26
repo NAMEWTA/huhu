@@ -370,7 +370,9 @@ function serveSftp(
     onStat,
   }: FakeSshOptions,
 ): void {
-  type H = { kind: "file"; path: string; flags: number } | { kind: "dir"; path: string; sent: boolean };
+  type H =
+    | { kind: "file"; path: string; flags: number }
+    | { kind: "dir"; path: string; sent: boolean; names?: string[]; offset?: number };
   const handles = new Map<number, H>();
   let next = 1;
   let closed = false;
@@ -454,17 +456,21 @@ function serveSftp(
     const d = get(h);
     if (!d || d.kind !== "dir" || d.sent) return st(id, STATUS_CODE.EOF);
     if (holdReadDirectory?.(d.path)) return;
-    d.sent = true;
     const read = () => {
       if (closed) return;
       const prefix = d.path === "/" ? "/" : `${d.path}/`;
-      const names = [...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].filter(
+      const names = (d.names ??= [...fs.dirs, ...fs.files.keys(), ...fs.links.keys()].filter(
         (x) => x !== d.path && x.startsWith(prefix) && !x.slice(prefix.length).includes("/"),
-      );
-      if (names.length === 0) return st(id, STATUS_CODE.EOF);
+      ));
+      // Serve realistic independent pages for large synthetic directories. Each handle owns its snapshot.
+      const start = d.offset ?? 0,
+        page = names.slice(start, start + 96);
+      d.offset = start + page.length;
+      d.sent = d.offset >= names.length;
+      if (!page.length) return st(id, STATUS_CODE.EOF);
       sftp.name(
         id,
-        names.map((x) => {
+        page.map((x) => {
           const f = x.slice(prefix.length);
           return { filename: f, longname: f, attrs: attrsOf(x) as never };
         }),

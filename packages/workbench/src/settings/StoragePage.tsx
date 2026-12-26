@@ -1,7 +1,8 @@
-import { ContentButton } from "@huhu/ui/controls";
+import "./date-format-samples.css";
+import { StorageFileBrowser } from "./StorageFileBrowser.js";
+import { formatStorageSize, type ManagedFile } from "./storage-file-projection.js";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import {
-  CopyFeedbackButton,
   SettingsGroup,
   SettingsRow,
   Badge,
@@ -9,34 +10,31 @@ import {
   ChoiceSwitch,
   CrossfadeSwitch,
   Dialog,
-  EmptyState,
   Field,
-  IconButton,
-  SearchBox,
   Segmented,
-  Select,
 } from "@huhu/ui";
 import {
-  Braces,
   CheckCircle2,
   Database,
   Download,
-  FileText,
   Folder,
-  FolderOpen,
   PackageOpen,
   RefreshCw,
-  Search,
   ShieldCheck,
   Upload,
-  ChevronRight,
 } from "lucide-react";
-import type { Settings } from "@huhu/contracts";
-import { useMemo, useRef, useState } from "react";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { useEffect, useRef, useState } from "react";
+import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
+import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";
+import {
+  PackageTransferProgress,
+  usePackageTransferProgress,
+  type PackageTransferOperation,
+} from "./PackageTransferProgress.js";
 import { useWorkbenchTimeZone } from "./WorkbenchTimeZone.js";
 import { t } from "../i18n/zh-CN.js";
 import { BrowserPackages } from "./BrowserPackages.js";
+import { useSettingsData } from "./settings-data.js";
 import { host } from "./host.js";
 import "./storage.css";
 
@@ -52,22 +50,8 @@ interface Exported {
   sha256: string;
   files: number;
 }
-interface ManagedFile {
-  path: string;
-  domain: string;
-  size: number;
-  mtimeMs: number;
-}
+type PackageRun = { operation: PackageTransferOperation; controller: AbortController };
 type StorageTab = "files" | "index" | "export" | "rules";
-const DOMAIN_NAMES: Record<string, string> = {
-  notes: "笔记",
-  tasks: "任务",
-  archives: "档案",
-  automations: "自动化",
-  runs: "运行记录",
-  comments: "批注",
-  config: "配置",
-};
 const RULES: [string, string, string, string][] = [
   ["文件", "笔记、档案、附件", "资料库内", "需保留"],
   ["记录", "任务、收件项、自动化计划、运行结果、批注", "对应的资料库目录", "需保留"],
@@ -86,16 +70,22 @@ interface Imported {
   knowledge?: { warning?: string };
 }
 
-const fmtSize = (n: number) =>
-  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
-
 /** 设置 → 数据与存储：索引重建（可取消，取消后旧索引继续使用）、导出受管数据包、导入数据包到新目录。 */
 export function StoragePage() {
   const { zone } = useWorkbenchTimeZone();
   const engine = useEngine();
   const qc = useQueryClient();
+  const discovered = useDiscoveredCapabilities();
+  const progressSupported =
+    !discovered.isError && discovered.data?.some((entry) => entry.name === "vault.packageProgress") === true;
+  const [packageOperation, setPackageOperation] = useState<PackageTransferOperation>();
+  const pkgProgress = usePackageTransferProgress(engine, progressSupported, packageOperation);
+  const packageRun = useRef<PackageRun | null>(null);
+  const mounted = useRef(true);
+  const viewEngine = useRef(engine);
+  viewEngine.current = engine;
   const info = useCapability<Info & { name: string }>("vault.info", {});
-  const settings = useCapability<Settings>("settings.get", {});
+  const { s: settings, update } = useSettingsData();
   const pending = useCapability<
     { opId: string; kind: string; state: string; createdAt: string; attention: string[] }[]
   >("vault.pendingOperations", {});
@@ -107,6 +97,28 @@ export function StoragePage() {
   const [cancelling, setCancelling] = useState(false);
   const cancelClear = useRef<HTMLButtonElement>(null);
   const exporting = useRef(false);
+  const promptRun = useRef<{ engine: typeof engine } | null>(null);
+  const [promptSaving, setPromptSaving] = useState<typeof promptRun.current>(null);
+  useEffect(() => {
+    mounted.current = true;
+    exporting.current = false;
+    promptRun.current = null;
+    setPromptSaving(null);
+    setPackageOperation(undefined);
+    setExported(null);
+    setImported(null);
+    setMsg((previous) =>
+      previous?.testid === "storage-export-msg" || previous?.testid === "storage-import-msg" ? null : previous,
+    );
+    setBusy((previous) => (previous === "export" || previous === "import" ? null : previous));
+    return () => {
+      // Do not claim an abandoned durable package operation has been reversed.
+      // Leaving this view merely detaches its display from the original caller.
+      mounted.current = false;
+      packageRun.current = null;
+      promptRun.current = null;
+    };
+  }, [engine]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string; testid: string } | null>(null);
   const [exported, setExported] = useState<Exported | null>(null);
@@ -120,13 +132,23 @@ export function StoragePage() {
     setMsg({ kind: "error", text: e instanceof Error ? e.message : String(e), testid });
 
   async function setPrompt(v: boolean) {
+    if (promptRun.current?.engine === engine) return;
+    const run = { engine };
+    promptRun.current = run;
+    setPromptSaving(run);
+    const current = () => mounted.current && viewEngine.current === engine && promptRun.current === run;
     try {
-      await engine.call("settings.update", { patch: { storage: { promptBackupBeforeClose: v } } }, { write: true });
-      await qc.invalidateQueries({
-        predicate: (q) => q.queryKey[0] === engine.vaultId && q.queryKey[1] === "settings.get",
-      });
+      // Use the same serialized, protected SettingsModule owner as other
+      // system pages. Its receipt updates the canonical settings query and
+      // its existing error surface retains the last accepted value.
+      await update({ storage: { promptBackupBeforeClose: v } });
     } catch (e) {
-      fail(e, "storage-export-msg");
+      if (current()) fail(e, "storage-export-msg");
+    } finally {
+      if (current()) {
+        promptRun.current = null;
+        setPromptSaving(null);
+      }
     }
   }
   async function reindex() {
@@ -179,57 +201,114 @@ export function StoragePage() {
       if (run === reindexRun.current) setCancelling(false);
     }
   }
+  function beginPackage(kind: "export" | "import") {
+    const controller = new AbortController();
+    const operation: PackageTransferOperation = {
+      engine,
+      operationId: randomUuidV4(),
+      kind,
+      signal: controller.signal,
+    };
+    const run = { operation, controller };
+    packageRun.current = run;
+    setPackageOperation(operation);
+    return run;
+  }
+  const currentPackage = (run: PackageRun) =>
+    mounted.current && viewEngine.current === engine && packageRun.current === run;
+  function finishPackage(run: PackageRun) {
+    if (!currentPackage(run)) return;
+    packageRun.current = null;
+    setPackageOperation(undefined);
+    setBusy(null);
+  }
+  function cancelPackage() {
+    const run = packageRun.current;
+    if (!run) return;
+    run.controller.abort();
+    setPackageOperation(undefined);
+  }
+  function packageFailure(e: unknown, run: PackageRun, testid: string) {
+    if (!currentPackage(run)) return;
+    const unknown = e instanceof CapabilityError && e.details?.["outcome"] === "unknown";
+    const message = e instanceof Error ? e.message : String(e);
+    setMsg({
+      kind: "error",
+      testid,
+      text: run.controller.signal.aborted
+        ? "请求已取消。已发表的包或已完成的恢复可能仍存在，请核对原目标后再试。"
+        : unknown
+          ? message + " 操作结果未知，请核对原目标后再试。"
+          : message,
+    });
+  }
   async function doExport() {
-    if (busy || exporting.current || !h?.pickSavePath) return;
+    if (busy || exporting.current || packageRun.current || !h?.pickSavePath) return;
     exporting.current = true;
     setBusy("export");
     setMsg(null);
     setExported(null);
+    let run: PackageRun | undefined;
     try {
       const dest = await h.pickSavePath(`HUHU-${new Date().toISOString().slice(0, 10)}.zip`);
-      if (!dest) return;
-      setExported(
-        await engine.call<Exported>(
-          "vault.exportPackage",
-          { dest, includeAttachments: attachments, purpose },
-          { write: true },
-        ),
+      if (!dest || !mounted.current || viewEngine.current !== engine) return;
+      run = beginPackage("export");
+      const result = await engine.call<Exported>(
+        "vault.exportPackage",
+        { dest, includeAttachments: attachments, purpose },
+        {
+          write: true,
+          signal: run.controller.signal,
+          idempotencyKey: run.operation.operationId,
+        },
       );
+      if (currentPackage(run)) setExported(result);
     } catch (e) {
-      fail(e, "storage-export-msg");
+      if (run) packageFailure(e, run, "storage-export-msg");
+      else if (mounted.current && viewEngine.current === engine) fail(e, "storage-export-msg");
     } finally {
-      exporting.current = false;
-      setBusy(null);
+      if (mounted.current && viewEngine.current === engine) {
+        exporting.current = false;
+        if (run) finishPackage(run);
+        else setBusy(null);
+      }
     }
   }
   async function doImport() {
+    if (busy || packageRun.current) return;
     setBusy("import");
     setMsg(null);
     setImported(null);
+    const run = beginPackage("import");
     try {
-      setImported(
-        await engine.call<Imported>(
-          "vault.importPackage",
-          { zipPath: zipPath.trim(), targetDir: targetDir.trim() },
-          { write: true },
-        ),
+      const result = await engine.call<Imported>(
+        "vault.importPackage",
+        { zipPath: zipPath.trim(), targetDir: targetDir.trim() },
+        {
+          write: true,
+          signal: run.controller.signal,
+          idempotencyKey: run.operation.operationId,
+        },
       );
+      if (currentPackage(run)) setImported(result);
     } catch (e) {
-      fail(e, "storage-import-msg");
+      packageFailure(e, run, "storage-import-msg");
     } finally {
-      setBusy(null);
+      finishPackage(run);
     }
   }
   const h = host();
 
   if (info.isError)
     return (
-      <div role="alert" className="hu-overdue">
+      <div role="alert" className="shell-storage-status-danger">
         {info.error instanceof Error ? info.error.message : String(info.error)}
       </div>
     );
   if (!info.data) return <p>{t.loading}</p>;
   const indexing = info.data.indexing || busy === "reindex";
+  // managedFiles is a bounded projection, not total Vault occupancy or the search index.
+  const listed = files.isError ? undefined : files.data;
   return (
     <div data-testid="settings-storage" className="shell-storage-view">
       <section className="shell-storage-ownership hu-card">
@@ -245,15 +324,20 @@ export function StoragePage() {
         </div>
         <div className="shell-storage-metrics">
           <div>
-            <strong data-testid="storage-metric-files">{files.data?.files.length ?? "—"}</strong>
-            <span>资料库文件</span>
+            <strong data-testid="storage-metric-files">{listed?.files.length ?? "—"}</strong>
+            <span>已列出的受管文件</span>
           </div>
           <div>
-            <strong>{files.data ? fmtSize(files.data.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
-            <span>文件大小</span>
+            <strong>{listed ? formatStorageSize(listed.files.reduce((n, f) => n + f.size, 0)) : "—"}</strong>
+            <span>已列出文件大小</span>
           </div>
         </div>
       </section>
+      {listed?.truncated && (
+        <p role="status" className="hu-hint-text">
+          文件列表已达显示上限；上方数量和大小仅统计已返回的受管文件。
+        </p>
+      )}
       <div className="hu-storage-local-tabs">
         <Segmented<StorageTab>
           label="数据与存储分区"
@@ -280,6 +364,8 @@ export function StoragePage() {
       ) : null}
 
       <CrossfadeSwitch
+        className="shell-storage-switch"
+        paneClassName="shell-storage-pane"
         activeKey={tab}
         panes={[
           {
@@ -287,9 +373,10 @@ export function StoragePage() {
             node: (
               <>
                 {tab === "files" ? (
-                  <FileBrowser
+                  <StorageFileBrowser
                     files={files.isError ? [] : (files.data?.files ?? [])}
                     loading={files.isPending}
+                    retry={() => void files.refetch()}
                     error={
                       files.isError ? (files.error instanceof Error ? files.error.message : String(files.error)) : null
                     }
@@ -382,7 +469,7 @@ export function StoragePage() {
                         多文件操作（如重命名带链接的笔记）写到一半被中断时会记在这里；启动时会尝试回滚，无法回滚的需要你确认文件内容。
                       </p>
                     </SettingsGroup>
-                    <SettingsGroup title="保存与恢复的边界">
+                    <SettingsGroup title="保存与恢复的边界" className="shell-storage-recovery-boundary">
                       <ol className="shell-storage-steps">
                         <li>
                           <strong>先检测外部修改</strong>
@@ -449,10 +536,16 @@ export function StoragePage() {
                         </SettingsRow>
                         <SettingsRow
                           title="关闭前提示导出数据包"
-                          description={<p className="hu-hint-text">关闭或切换资料库前先确认备份。</p>}
+                          description={
+                            <>
+                              <p className="hu-hint-text">关闭或切换资料库前先确认备份。</p>
+                              {promptSaving?.engine === engine && <p role="status">正在保存备份提示设置…</p>}
+                            </>
+                          }
                         >
                           <ChoiceSwitch
-                            checked={settings.data?.storage.promptBackupBeforeClose ?? false}
+                            checked={settings.storage.promptBackupBeforeClose}
+                            disabled={promptSaving?.engine === engine}
                             onChange={(v) => void setPrompt(v)}
                             label="关闭前提示导出数据包"
                           />
@@ -468,6 +561,14 @@ export function StoragePage() {
                           导出数据包
                         </Button>
                         {!h?.pickSavePath && <p className="hu-hint-text">当前宿主不支持选择导出位置。</p>}
+                        {packageOperation?.engine === engine && packageOperation.kind === "export" && (
+                          <>
+                            {progressSupported && <PackageTransferProgress value={pkgProgress} kind="export" />}
+                            <Button variant="ghost" onClick={cancelPackage}>
+                              取消等待导出
+                            </Button>
+                          </>
+                        )}
                         {exported ? (
                           <div role="status" className="shell-date-format-samples" data-testid="storage-export-result">
                             <div>
@@ -477,7 +578,7 @@ export function StoragePage() {
                             <div>
                               <span>{c.resultSize}</span>
                               <code data-testid="export-size">
-                                {fmtSize(exported.size)}（{c.files(exported.files)}）
+                                {formatStorageSize(exported.size)}（{c.files(exported.files)}）
                               </code>
                             </div>
                             <div>
@@ -541,6 +642,14 @@ export function StoragePage() {
                             </Button>
                           </div>
                         </Field>
+                        {packageOperation?.engine === engine && packageOperation.kind === "import" && (
+                          <>
+                            {progressSupported && <PackageTransferProgress value={pkgProgress} kind="import" />}
+                            <Button variant="ghost" onClick={cancelPackage}>
+                              取消等待导入
+                            </Button>
+                          </>
+                        )}
                         {imported ? (
                           <div role="status" data-testid="storage-import-result" className="hu-hint-text">
                             <p>{c.imported(imported.targetDir, imported.files)}</p>
@@ -592,139 +701,3 @@ export function StoragePage() {
 }
 
 /** 文件结构：按领域筛选 + 路径搜索 + 只读原文预览（复制内容、在文件管理器中显示）。 */
-function FileBrowser({ files, loading, error }: { files: ManagedFile[]; loading: boolean; error: string | null }) {
-  const [query, setQuery] = useState("");
-  const [domain, setDomain] = useState("all");
-  const [selected, setSelected] = useState<string | null>(null);
-  const byDomain = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const f of files) m[f.domain] = (m[f.domain] ?? 0) + 1;
-    return m;
-  }, [files]);
-  const visible = useMemo(
-    () =>
-      files.filter(
-        (f) =>
-          (domain === "all" || f.domain === domain) &&
-          (query.trim() === "" || f.path.toLowerCase().includes(query.trim().toLowerCase())),
-      ),
-    [files, domain, query],
-  );
-  const current = files.find((f) => f.path === selected) ?? null;
-  return (
-    <section className="hu-storage-browser hu-panel-frame" data-testid="storage-browser">
-      <header>
-        <SearchBox value={query} onChange={setQuery} placeholder="搜索路径或文件名…" />
-        <Select
-          aria-label="按领域筛选文件"
-          value={domain}
-          onChange={(e) => setDomain(e.target.value)}
-          data-testid="storage-domain"
-        >
-          <option value="all">全部领域 · {files.length} 个文件</option>
-          {Object.entries(byDomain).map(([id, n]) => (
-            <option key={id} value={id}>
-              {DOMAIN_NAMES[id] ?? id} · {n}
-            </option>
-          ))}
-        </Select>
-        <Badge>{visible.length} 项</Badge>
-      </header>
-      {error ? (
-        <div role="alert" className="hu-callout danger">
-          <p>{error}</p>
-        </div>
-      ) : null}
-      <div className="shell-storage-file-panes">
-        <div className="shell-storage-file-list" aria-label="Vault 受管文件">
-          {loading ? <p className="hu-hint-text">{t.loading}</p> : null}
-          {!error && !loading && visible.length === 0 ? (
-            <EmptyState
-              icon={Search}
-              title="没有匹配的文件"
-              hint="尝试其他路径或切换领域。"
-              action={
-                <Button
-                  onClick={() => {
-                    setQuery("");
-                    setDomain("all");
-                  }}
-                >
-                  清除筛选
-                </Button>
-              }
-            />
-          ) : null}
-          {visible.slice(0, 500).map((f) => (
-            <ContentButton
-              key={f.path}
-              variant="navigation"
-              aria-current={selected === f.path || undefined}
-              data-testid="storage-file"
-              onClick={() => setSelected(f.path)}
-            >
-              {f.path.endsWith(".json") ? <Braces size={15} aria-hidden /> : <FileText size={15} aria-hidden />}
-              <span>
-                <strong>{f.path.split("/").at(-1)}</strong>
-                <small>{f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "Vault 根目录"}</small>
-              </span>
-              <ChevronRight size={13} aria-hidden />
-            </ContentButton>
-          ))}
-          {visible.length > 500 ? <p className="hu-hint-text">只显示前 500 项，请缩小筛选范围。</p> : null}
-        </div>
-        <div className="shell-storage-file-preview">
-          {current ? <FilePreview file={current} /> : <EmptyState icon={FileText} title="选择文件查看内容" />}
-        </div>
-      </div>
-      <footer className="shell-storage-browser-foot">
-        这里展示 HUHU 管理的 Markdown 与 JSON 文件（只读）。附件、未知文件、运行状态、历史仓库和保险箱密文不在此列出。
-      </footer>
-    </section>
-  );
-}
-
-function FilePreview({ file }: { file: ManagedFile }) {
-  const content = useCapability<{ text: string }>("vault.readFile", { path: file.path });
-  const h = host();
-  const text = content.data?.text ?? "";
-  return (
-    <>
-      <div className="shell-storage-preview-head">
-        <code title={file.path} tabIndex={0}>
-          {file.path}
-        </code>
-        <div className="row">
-          <CopyFeedbackButton
-            label="复制文件内容"
-            disabled={!content.data}
-            value={text}
-            writeText={h?.copyText}
-            successMessage="已复制文件内容。"
-          />
-          {h?.openVaultFile ? (
-            <IconButton
-              icon={FolderOpen}
-              label="在文件管理器中显示"
-              data-testid="storage-reveal"
-              onClick={() => void h.openVaultFile?.(file.path, true)}
-            />
-          ) : null}
-        </div>
-      </div>
-      {content.isError ? (
-        <div role="alert" className="hu-callout danger">
-          <p>{content.error instanceof Error ? content.error.message : String(content.error)}</p>
-        </div>
-      ) : (
-        <pre tabIndex={0} aria-label="受管文件内容预览" data-testid="storage-preview">
-          {content.data ? text : "…"}
-        </pre>
-      )}
-      <footer>
-        <Badge>{file.path.endsWith(".json") ? "JSON · 结构化原始数据" : "Markdown · 可读正文"}</Badge>
-        <span>{fmtSize(file.size)}</span>
-      </footer>
-    </>
-  );
-}

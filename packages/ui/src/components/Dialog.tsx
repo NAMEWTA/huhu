@@ -11,6 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { observeDrawerBounds } from "./drawer-bounds.js";
 import { useCrossfadePaneActive } from "./CrossfadeSwitch.js";
 import { Disclosure } from "./Disclosure.js";
 import { canRestoreOverlayFocus, NativeDialogActive } from "./host-ui.js";
@@ -33,8 +34,19 @@ export interface DialogProps {
   returnFocusRef?: RefObject<HTMLElement | null>;
   /** 触发控件移除或布局变化时，调用方可根据当前页面返回可聚焦目标。 */
   resolveReturnFocus?: (() => HTMLElement | null) | undefined;
+  /** Preserve a caller-owned, still-current local viewport only across normal
+   * native close and its synchronous focus handoff. No deferred scroll writes. */
+  returnFocusScroll?:
+    | {
+        owner: HTMLElement;
+        target: HTMLElement;
+        isCurrent(): boolean;
+        /** Optional synchronous focus handoff for a caller with its own selection model. */
+        restoreFocus?: (() => boolean) | undefined;
+      }
+    | undefined;
   testId?: string;
-  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation";
+  layout?: "small-form" | "form" | "large-form" | "steps" | "confirmation" | "detail-drawer" | "media-viewer";
   /** Preferred width only. Keep the layout's height, scrolling and viewport limits. */
   formWidth?: "narrow" | "standard" | "wide";
   wide?: boolean;
@@ -42,7 +54,7 @@ export interface DialogProps {
   compact?: boolean;
   /** Bring the heading and body in on narrow screens while keeping standard action spacing. */
   narrowGutters?: "compact";
-  /** true 在遮罩按下时关闭。ConfirmDialog 使用 click，要求在遮罩按下并抬起。 */
+  /** 启用时仅同一指针在遮罩按下并抬起才关闭；默认表单不可点背景关闭。 */
   dismissOnBackdrop?: boolean | "click";
   /** 对话框内操作失败的提示：显示在对话框里（页面上的提示会被遮罩盖住）。 */
   error?: string | null | undefined;
@@ -99,6 +111,7 @@ export function Dialog({
   initialFocusRef,
   returnFocusRef,
   resolveReturnFocus,
+  returnFocusScroll,
   testId,
   layout,
   formWidth,
@@ -118,9 +131,14 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [present, setPresent] = useState(false);
-  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus });
+  const drawerVisible = layout === "detail-drawer" && ((open && active) || present);
+  const edgeTransform = layout === "detail-drawer" ? "translateX(20px)" : "translateY(10px)";
   useLayoutEffect(() => {
-    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus };
+    if (drawerVisible && ref.current) return observeDrawerBounds(ref.current);
+  }, [drawerVisible]);
+  const latest = useRef({ onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll });
+  useLayoutEffect(() => {
+    latest.current = { onClosed, busy, reduced, returnFocusRef, resolveReturnFocus, returnFocusScroll };
   });
   const run = useRef(0);
   const animations = useRef<Animation[]>([]);
@@ -128,7 +146,7 @@ export function Dialog({
   const node = useRef<HTMLDialogElement | null>(null);
   const focusedTarget = useRef<HTMLElement | null>(null);
   const backdropPointer = useRef<number | null>(null);
-  const closedBy = dismissOnBackdrop === "click" ? (open && active && !busy ? "any" : "none") : undefined;
+  const closedBy = dismissOnBackdrop ? (open && active && !busy ? "any" : "none") : undefined;
   const fallback =
     closedBy === "any" && typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype);
   useLayoutEffect(() => {
@@ -194,7 +212,7 @@ export function Dialog({
       setPresent(true);
       play(
         [
-          bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: "translateY(10px)" },
+          bodyStart ?? { opacity: latest.current.reduced ? 0 : 0.25, transform: edgeTransform },
           { opacity: 1, transform: "none" },
         ],
         [backdropStart ?? { opacity: 0 }, { opacity: 1 }],
@@ -214,12 +232,42 @@ export function Dialog({
     const finish = () => {
       if (token !== run.current) return;
       animations.current = [];
+      const lease = active && !open ? latest.current.returnFocusScroll : undefined;
+      const currentScroll = () =>
+        lease &&
+        lease.owner.isConnected &&
+        lease.owner.ownerDocument === d.ownerDocument &&
+        lease.owner.contains(lease.target) &&
+        canRestoreOverlayFocus(lease.target) &&
+        lease.isCurrent();
+      // Capture the user's latest position immediately before native close:
+      // an earlier opening/exit-animation snapshot would overwrite later scrolling.
+      const position = lease && currentScroll() ? { top: lease.owner.scrollTop, left: lease.owner.scrollLeft } : null;
       d.close();
       d.removeAttribute("data-closing");
       d.removeAttribute("inert");
       setPresent(false);
-      if (active)
+      // A model-backed target may need to finish its selection handoff even
+      // when the native close already focused the same element. The caller
+      // owns that model; the dialog only runs it inside the validated close.
+      const focusedElement = () => {
+        let focused = d.ownerDocument.activeElement;
+        while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+        return focused;
+      };
+      const restoredByOwner =
+        lease && position && currentScroll() && lease.restoreFocus?.() === true && focusedElement() === lease.target;
+      if (active && !restoredByOwner)
         restoreFocus(d, latest.current.returnFocusRef?.current, invoker.current, latest.current.resolveReturnFocus);
+      if (lease && position && currentScroll()) {
+        // Native close can scroll its restored invoker or editor selection even
+        // before the explicit preventScroll focus. Only correct this close's
+        // same, still-current target; never a later input or another pane.
+        if (focusedElement() === lease.target) {
+          if (lease.owner.scrollTop !== position.top) lease.owner.scrollTop = position.top;
+          if (lease.owner.scrollLeft !== position.left) lease.owner.scrollLeft = position.left;
+        }
+      }
       if (!open) {
         invoker.current = null;
         latest.current.onClosed?.();
@@ -234,7 +282,7 @@ export function Dialog({
     // 退出动画期间内容不再接收键盘与指针：Esc 取消之后的 Enter 不能再提交表单或危险操作。
     d.setAttribute("inert", "");
     const exit = play(
-      [bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(10px)" }],
+      [bodyStart ?? { opacity: 1, transform: "none" }, { opacity: 0, transform: edgeTransform }],
       [backdropStart ?? { opacity: 1 }, { opacity: 0 }],
       {
         duration: MOTION_TOKENS.exit,
@@ -244,7 +292,7 @@ export function Dialog({
     );
     if (exit.length > 0) void Promise.allSettled(exit.map((animation) => animation.finished)).then(finish);
     else finish();
-  }, [open, active]);
+  }, [open, active, edgeTransform]);
 
   // Read the committed element on every render so a step can reuse the same ref with a new target.
   useLayoutEffect(() => {
@@ -320,7 +368,6 @@ export function Dialog({
           onKeyDown?.(event);
       }}
       onPointerDown={(event) => {
-        if (dismissOnBackdrop === true && onBackdrop(event)) request();
         if (fallback) backdropPointer.current = event.button === 0 && onBackdrop(event) ? event.pointerId : null;
       }}
       onPointerCancel={() => {

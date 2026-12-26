@@ -7,7 +7,7 @@ import {
   DEFAULT_LINTER_CONFIG,
   type PersistedLinterConfig,
   toEffectiveBase,
-} from '@inkeep/open-knowledge-core/markdown/lint';
+} from '@inkeep/open-knowledge-core/markdown/lint/editor';
 import { useLingui } from '@lingui/react/macro';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef, useState } from 'react';

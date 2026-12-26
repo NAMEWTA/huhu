@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
-import { MotionProvider } from "@huhu/ui";
+import { CrossfadeSwitch, MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 const harness = vi.hoisted(() => ({
   calls: [] as { capability: string; input: unknown }[],
   readOnly: false,
+  planReads: [] as string[],
+  historyFixture: false,
   hasHistory: false,
   historical: null as "completed" | "failed" | "skipped" | null,
   revision: "r1",
@@ -120,7 +122,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useHasCapability: () => true,
     useDiscoveredCapabilities: () => result([]),
     useTaskAutomationViews: () => undefined,
-    useCapability: (name: string, input?: { planId?: string | null }) => {
+    useCapability: (name: string, input?: { planId?: string | null }, options?: { enabled?: boolean }) => {
       switch (name) {
         case "automations.plans.readOccurrence":
           if (harness.historical) {
@@ -142,10 +144,28 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
           }
           return result(occurrence);
         case "automations.plans.history":
-          return result({ occurrences: [occurrence.occurrence], nextCursor: null });
+          return result({
+            occurrences: harness.historyFixture
+              ? [
+                  { ...occurrence.occurrence, planTitle: "历史晨间提醒" },
+                  { ...occurrence.occurrence, occurrenceId: "old-unknown" },
+                ]
+              : [occurrence.occurrence],
+            nextCursor: null,
+            planTitles: [{ planId: "plan-1", title: "晨间提醒", knowledgeConsolidation: false }],
+          });
         case "automations.plans.list":
-          return result({ plans, nextCursor: null });
+          return result({
+            plans,
+            nextCursor: null,
+            permissions: plans.map((row) => ({
+              planId: row.planId,
+              revision: row.revision,
+              allowedOperations: row.planId === "plan-1" ? row.policy.allowedOperations : [],
+            })),
+          });
         case "automations.plans.read": {
+          if (input?.planId && options?.enabled !== false) harness.planReads.push(input.planId);
           const selected = plans.find(({ planId }) => planId === input?.planId);
           return result(
             selected
@@ -271,6 +291,8 @@ beforeEach(() => {
     return { width: w, height: 600, top: 0, left: 0, right: w, bottom: 600, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
   });
   harness.calls = [];
+  harness.planReads = [];
+  harness.historyFixture = false;
   harness.readOnly = false;
   harness.hasHistory = false;
   harness.historical = null;
@@ -442,7 +464,7 @@ test("核实和重试各自的原效果，已完成效果和只读详情没有�
   expect(host.textContent).not.toMatch(/核实该效果|重试该效果/);
 });
 test("来源暂停提交确认时看到的原修订，只读来源没有写入口", async () => {
-  const { SourcePlanFields } = await import("@huhu/workbench");
+  const { SourcePlanFields } = await import("@huhu/workbench/automation-plan-fields");
   const show = (writable: boolean) =>
     act(() => root.render(<SourcePlanFields planId="plan-1" writable={writable} changed={async () => {}} />));
   const button = (label: string) =>
@@ -464,7 +486,7 @@ test("来源暂停提交确认时看到的原修订，只读来源没有写入�
 });
 
 test("预览分别展示候选、真实跳过原因和超出展示范围的数量，预览不创建计划", async () => {
-  const { PlanPreviewSave } = await import("@huhu/workbench");
+  const { PlanPreviewSave } = await import("@huhu/workbench/automation-plan-fields");
   await act(() =>
     root.render(
       <PlanPreviewSave
@@ -645,8 +667,118 @@ test("折起的动作选项收到校验错误后自动展开，聚焦并保留�
   expect(dialog.textContent).toContain("请调整补充说明");
 });
 
+test.each(["window", "vault"] as const)(
+  "新建计划的未编辑离场许可在另一实际参与者等待期间收到新输入后失效（%s）",
+  async (reason) => {
+    const { NewPlanDialog } = await import("../src/ui/NewPlanDialog.js");
+    const { checkExitParticipants, registerExitParticipant } = await import("@huhu/workbench");
+    const close = vi.fn();
+    const saved = vi.fn();
+    await act(() =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <NewPlanDialog
+            close={close}
+            saved={saved}
+            registerLeaveGuard={undefined}
+            actions={[
+              {
+                actionId: "test.exit-form",
+                pluginId: "tasks",
+                version: "1",
+                title: "离场校验",
+                description: "",
+                triggers: ["cron"],
+                fields: [
+                  {
+                    path: "trigger.kind",
+                    label: "触发方式",
+                    kind: "enum",
+                    choices: [{ value: "cron", label: "高级 Cron" }],
+                    required: true,
+                    nullable: false,
+                  },
+                  { path: "trigger.expression", label: "表达式", kind: "text", required: true, nullable: false },
+                ],
+                selectors: [{ selectorId: "vault", kind: "vault", label: "资料库" }],
+                targetSelectorId: "vault",
+                missed: { allowed: [{ kind: "skip" }], default: { kind: "skip" } },
+                externalUse: "write",
+                workbenchUse: "desktop",
+                operations: ["update"],
+                userCreationAllowed: true,
+              },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+    const request = {
+      signal: new AbortController().signal,
+      reason,
+      waitForUser: <T,>(decision: Promise<T>) => decision,
+    };
+    // The form registers first. Obtain a real global approval, then exercise the
+    // same registration again while a later participant holds the exit.
+    let earlier: import("@huhu/workbench").ExitApproval | undefined;
+    expect(await checkExitParticipants(request, (permit) => (earlier = permit))).toBe(true);
+    expect(earlier?.current()).toBe(true);
+
+    let entered!: () => void;
+    const waiting = new Promise<void>((resolve) => (entered = resolve));
+    let release!: () => void;
+    const held = new Promise<boolean>((resolve) => (release = () => resolve(true)));
+    const later = vi.fn(async (request: import("@huhu/workbench").ExitRequest) => {
+      entered();
+      return request.waitForUser(held);
+    });
+    const unregister = registerExitParticipant(later);
+    try {
+      let departure!: Promise<boolean>;
+      await act(async () => {
+        departure = checkExitParticipants(request);
+        await waiting;
+      });
+      // The earlier permit is not inspected again until the temporary participant
+      // unregisters, so this second exit specifically witnesses the changed form.
+      const input = document.querySelector<HTMLInputElement>(
+        'dialog[open] [data-plan-field="trigger.expression"] input',
+      )!;
+      await act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "0 9 * * *");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(input.value).toBe("0 9 * * *");
+      await act(() => release());
+      await expect(departure).resolves.toBe(false);
+      expect(later).toHaveBeenCalledTimes(1);
+      expect(close).not.toHaveBeenCalled();
+      expect(saved).not.toHaveBeenCalled();
+      expect(harness.calls.filter(({ capability }) => capability === "automations.plans.createUser")).toHaveLength(0);
+      unregister();
+      expect(earlier?.current()).toBe(false);
+
+      // The original explicit discard remains a separate user choice.
+      let fresh!: Promise<boolean>;
+      await act(async () => {
+        fresh = checkExitParticipants(request);
+      });
+      const discard = [...document.querySelectorAll("dialog[open] button")].find(
+        (button) => button.textContent?.trim() === "放弃更改",
+      );
+      expect(discard).toBeDefined();
+      await click(discard);
+      await expect(fresh).resolves.toBe(true);
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      release();
+      unregister();
+    }
+  },
+);
+
 test("固定条件可展开查看执行目标与锁定原因，不披露技术编号", async () => {
-  const { AutomationPlanFields } = await import("@huhu/workbench");
+  const { AutomationPlanFields } = await import("@huhu/workbench/automation-plan-fields");
   const detail = {
     ...plans[0],
     createdVia: "centre",
@@ -658,7 +790,7 @@ test("固定条件可展开查看执行目标与锁定原因，不披露技术�
         { path: "createdVia", safeValue: "centre", reason: "创建入口由宿主记录" },
       ],
     },
-  } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+  } as unknown as import("@huhu/workbench/automation-plan-fields").AutomationPlanDetail;
   await act(() =>
     root.render(
       <AutomationPlanFields
@@ -683,7 +815,7 @@ test("固定条件可展开查看执行目标与锁定原因，不披露技术�
 test.each(["固定", "可编辑"])(
   "采用当前修订后，仅写回本地修改，其他触发方式的必填项不阻止保存（%s触发方式）",
   async (kindPolicy) => {
-    const { AutomationPlanFields } = await import("@huhu/workbench");
+    const { AutomationPlanFields } = await import("@huhu/workbench/automation-plan-fields");
     const reload = vi.fn(async () => undefined);
     const editableFields = [
       { path: "trigger.expression", label: "Cron", kind: "text", required: true },
@@ -719,7 +851,7 @@ test.each(["固定", "可编辑"])(
             "params.maxConcurrent": { safeValue: concurrent },
           },
         },
-      } as unknown as import("@huhu/workbench").AutomationPlanDetail;
+      } as unknown as import("@huhu/workbench/automation-plan-fields").AutomationPlanDetail;
       return act(() => root.render(<AutomationPlanFields plan={detail} writable reload={reload} />));
     };
     await show("r1", "初版", 3);
@@ -937,4 +1069,104 @@ test("整理回执分开表示等待、空材料、失败和提交，只报告�
     counts: "合并 2、跳过 1",
     work: { calls: 3, total: 3 },
   });
+});
+
+test("菜单使用本页同修订权限，立即展示且打开菜单不逐行读取详情", async () => {
+  await mountDirectory();
+  harness.planReads = [];
+  const anchor = host.querySelector<HTMLButtonElement>('button[aria-label="更多操作 晨间提醒"]')!;
+  await click(anchor);
+  const menu = document.querySelector('[role="menu"][aria-label="更多操作 晨间提醒"]')!;
+  expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    "打开计划",
+    "查看触发记录",
+    "暂停",
+    "删除计划",
+  ]);
+  expect(harness.planReads).toEqual([]);
+  await click(anchor);
+  const other = host.querySelector<HTMLButtonElement>('button[aria-label="更多操作 周报整理"]')!;
+  await click(other);
+  const otherMenu = document.querySelector('[role="menu"][aria-label="更多操作 周报整理"]')!;
+  expect([...otherMenu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    "打开计划",
+    "查看触发记录",
+  ]);
+  expect(harness.planReads).toEqual([]);
+});
+
+test("历史页原生下拉仅同步文本，按历史或当前计划名筛选而不读每条详情", async () => {
+  harness.historyFixture = true;
+  const { OccurrenceHistory } = await import("../src/ui/OccurrenceHistory.js");
+  await act(async () =>
+    root.render(
+      <MotionProvider preference="reduced">
+        <OccurrenceHistory active planId={null} openPlan={() => {}} back={() => {}} onNavigate={() => {}} />
+      </MotionProvider>,
+    ),
+  );
+  const choices = host.querySelector<HTMLSelectElement>('select[aria-label="筛选本页来源计划"]')!;
+  expect(Array.from(choices.options).map((option) => [option.value, option.text])).toEqual([
+    ["", "本页全部计划"],
+    ["plan-1", "晨间提醒"],
+  ]);
+  expect(Array.from(choices.options).every((option) => option.childElementCount === 0)).toBe(true);
+  expect(host.querySelector('[data-occurrence-id="original-occurrence"]')?.textContent).toContain("历史晨间提醒");
+  expect(host.querySelector('[data-occurrence-id="old-unknown"]')?.textContent).toContain("未记录历史计划名");
+  const input = host.querySelector<HTMLInputElement>('input[aria-label="筛选本页触发记录"]')!;
+  const search = async (value: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await search("历史晨间提醒");
+  expect(host.querySelectorAll("tr[data-occurrence-id]")).toHaveLength(1);
+  await search("晨间提醒");
+  expect(host.querySelectorAll("tr[data-occurrence-id]")).toHaveLength(2);
+  expect(harness.planReads).toEqual([]);
+});
+
+test("保留挂载的自动化中心由来源账本再次打开同一计划时，把真实焦点交还详情标题", async () => {
+  const { AutomationsModule } = await import("../src/ui/AutomationsModule.js");
+  const { writeAutomationPlanLink } = await import("@huhu/workbench");
+  const render = async (active: boolean) => {
+    await act(async () =>
+      root.render(
+        <MotionProvider preference="reduced">
+          <CrossfadeSwitch
+            activeKey={active ? "automation" : "ledger"}
+            panes={[
+              {
+                key: "automation",
+                node: <AutomationsModule active={active} section="" onSection={() => undefined} />,
+              },
+              { key: "ledger", node: <button data-testid="ledger-return">在自动化中心管理计划</button> },
+            ]}
+          />
+        </MotionProvider>,
+      ),
+    );
+    await settle();
+  };
+  await render(true);
+  await click(rowOf("晨间提醒"));
+  const heading = () => planDrawer()?.querySelector<HTMLElement>("[data-detail-focus]");
+  expect(heading()?.textContent).toContain("晨间提醒");
+  expect(document.activeElement).toBe(heading());
+  const retainedHeading = heading();
+  const list = host.querySelector<HTMLElement>(".automations-plan-list-panel")!;
+  list.scrollTop = 109;
+  await render(false);
+  const from = host.querySelector<HTMLButtonElement>("[data-testid=ledger-return]")!;
+  from.focus();
+  expect(document.activeElement).toBe(from);
+  // The real Ledger center(plan) writes this existing URL plan link before changing the shell pane.
+  writeAutomationPlanLink("vault-auto", "plan-1");
+  await render(true);
+  expect(host.querySelector(".automations-plan-list-panel")).toBe(list);
+  expect(list.scrollTop).toBe(109);
+  expect(heading()).toBe(retainedHeading);
+  expect(heading()?.textContent).toContain("晨间提醒");
+  expect(document.activeElement).toBe(heading());
+  expect(harness.calls).toEqual([]);
 });

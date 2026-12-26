@@ -2,6 +2,8 @@ import path from "node:path";
 import { errors } from "@huhu/contracts";
 import {
   gitHistoryEnvironment,
+  GitHistoryPager,
+  gitHistoryProjectScope,
   gitHistoryRequest,
   gitHistoryResponse,
   readGitHistory,
@@ -85,6 +87,7 @@ export const workbenchChangeDescriptors = {
 };
 
 export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
+  const historyPager = new GitHistoryPager();
   async function resolveRoot(
     { spaceId, spaceRevision, checkoutRoot }: z.infer<typeof selection>,
     { caller, signal }: CapabilityContext,
@@ -128,7 +131,23 @@ export function registerWorkbenchChanges(api: HuhuApi, spaces: SpaceStore) {
   api.defineCapability(
     bindCapability(workbenchChangeDescriptors.history, async (capability, input) => {
       const { git } = await repository(input, capability, gitHistoryEnvironment);
-      return readGitHistory(git, input.request, (name) => !protectedKindOf(name));
+      const current = async () => {
+        capability.signal.throwIfAborted();
+        capability.assertCapabilityCurrent?.();
+        const selected = await repository(input, capability, gitHistoryEnvironment);
+        const scope = await gitHistoryProjectScope(selected.git, [
+          "homecli-local",
+          capability.caller,
+          capability.subject ?? capability.requestId,
+          input.spaceId,
+          input.spaceRevision,
+          selected.root,
+        ]);
+        capability.signal.throwIfAborted();
+        capability.assertCapabilityCurrent?.();
+        return { scope, canContinue: !!capability.subject };
+      };
+      return readGitHistory(git, input.request, (name) => !protectedKindOf(name), { pager: historyPager, current });
     }),
   );
   api.defineCapability(

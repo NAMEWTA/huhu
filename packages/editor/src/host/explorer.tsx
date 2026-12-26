@@ -8,14 +8,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalHandoffGateProvider } from "@/components/handoff/ExternalHandoffGate";
-import { FileTree } from "@/components/FileTree";
+import { FileTree, type HostTreePathActions } from "@/components/FileTree";
 import { PageListProvider } from "@/components/PageListContext";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { dynamicActivate } from "@/lib/activate-locale";
+import { useEditorLanguage } from "./use-editor-language";
+import { EditorLanguageNotice } from "./editor-language-notice";
 import { emitDocumentsChanged } from "@/lib/documents-events";
 import { setHostHiddenPaths, setHostMenuExtras } from "@/lib/host-hidden";
-import { i18n } from "@/lib/i18n";
+import { i18n } from "#huhu-editor-locale";
 import { OkFetchContext } from "@/lib/ok-fetch";
 import { HostConfigProvider } from "./config-provider";
 import { DocumentProvider } from "./document-context";
@@ -25,17 +26,18 @@ import { filesRoutes, type FilesRouteDeps } from "./routes/files";
 export type { FilesRouteDeps } from "./routes/files";
 
 export interface OkExplorerProps {
+  hostPathActions?: HostTreePathActions | undefined;
   newNotePrefix?: (() => string) | undefined;
-  treeCommand?: { kind: "collapse" | "expand" | "locate" } | undefined;
+  treeCommand?: { kind: "collapse" | "locate" } | undefined;
   deps: FilesRouteDeps;
   visibleFilePaths: ReadonlySet<string> | null;
   folderCount(path: string): { text: string; description: string } | undefined;
   /** 用户在树里点开一个条目（文件 / 目录 / 非 Markdown 资源）。path 为 Vault 相对路径。 */
   onOpen(target: { kind: "file" | "folder" | "asset"; path: string; restricted?: boolean }): void;
-  /** “隐藏”菜单：写 hiddenPaths 偏好（仅树视图）。 */
+  /** “隐藏”菜单：写显示规则偏好（仅树视图）。 */
   onDelete(paths: string[]): void;
   onHide(path: string, kind: "file" | "folder"): void | Promise<void>;
-  locale?: "en" | "zh-Hans";
+  locale?: "en" | "zh-Hans" | null;
   /** 宿主数据变化（外部 / 内部写入、隐藏规则变化）后递增，树据此重新列举。 */
   refreshToken?: number;
   /** 外观：跟随 Huhu 主题。 */
@@ -44,6 +46,8 @@ export interface OkExplorerProps {
   menuItems?: (path: string, kind: "file" | "folder") => readonly { id: string; label: string; onSelect: () => void }[];
   /** 当前打开的文件（Vault 相对路径），树据此高亮。 */
   activePath?: string | null;
+  /** Actual folder cursor, not a file or an inferred directory from an open document. */
+  activeFolderPath?: string | null | undefined;
   children?: ReactNode;
 }
 
@@ -71,18 +75,15 @@ export function OkExplorer({
   refreshToken = 0,
   mode = "light",
   activePath = null,
+  activeFolderPath = null,
   menuItems,
+  hostPathActions,
 }: OkExplorerProps) {
-  const [ready, setReady] = useState(() => i18n.locale === locale);
+  const target = locale ?? "en";
+  const language = useEditorLanguage(target, locale !== null);
+  const { ready, active } = language;
   const known = useMemo(() => new Set<string>(), [deps]);
   const restricted = useMemo(() => new Set<string>(), [deps]);
-  useEffect(() => {
-    let live = true;
-    void dynamicActivate(locale).then(() => live && setReady(true));
-    return () => {
-      live = false;
-    };
-  }, [locale]);
   const [queryClient] = useState(() => new QueryClient());
   const request = useMemo(() => {
     const tracked: FilesRouteDeps = {
@@ -126,16 +127,21 @@ export function OkExplorer({
     const openFile = (kind: "asset" | "file", path: string) => onOpen({ kind, path, restricted: restricted.has(path) });
     return {
       // 选中高亮：树按 activeTarget / activeDocName 标出当前打开的文件
-      activeDocName: activePath && /\.(md|mdx)$/i.test(activePath) ? activePath.replace(/\.(md|mdx)$/i, "") : null,
-      activeTarget: !activePath
-        ? null
-        : /\.(md|mdx)$/i.test(activePath)
-          ? {
-              kind: "doc",
-              target: activePath.replace(/\.(md|mdx)$/i, ""),
-              docName: activePath.replace(/\.(md|mdx)$/i, ""),
-            }
-          : { kind: "asset", target: activePath, assetPath: activePath, mediaKind: null },
+      activeDocName:
+        !activeFolderPath && activePath && /\.(md|mdx)$/i.test(activePath)
+          ? activePath.replace(/\.(md|mdx)$/i, "")
+          : null,
+      activeTarget: activeFolderPath
+        ? { kind: "folder", target: activeFolderPath, folderPath: activeFolderPath }
+        : !activePath
+          ? null
+          : /\.(md|mdx)$/i.test(activePath)
+            ? {
+                kind: "doc",
+                target: activePath.replace(/\.(md|mdx)$/i, ""),
+                docName: activePath.replace(/\.(md|mdx)$/i, ""),
+              }
+            : { kind: "asset", target: activePath, assetPath: activePath, mediaKind: null },
       openTarget: (t: { kind: string; docName?: string; folderPath?: string; assetPath?: string }) => {
         // 'large-file'：OK 对超过 512 KiB 的文档不进编辑器；Huhu 由查看器分派（viewers/dispatch.ts）决定上限，源码优先打开大笔记（P-S3-01）
         if (t.kind === "doc" || t.kind === "folder-index" || t.kind === "large-file")
@@ -145,42 +151,47 @@ export function OkExplorer({
       },
       openDocument: (docName: string) => openFile("file", resolveDocPath(docName, known)),
     };
-  }, [onOpen, activePath, known, restricted]);
-  if (!ready) return null;
+  }, [onOpen, activePath, activeFolderPath, known, restricted]);
+  const notice = <EditorLanguageNotice target={target} error={language.error} ready={ready} retry={language.retry} />;
+  if (!ready) return notice;
   return (
-    <I18nProvider i18n={i18n}>
-      <ThemeProvider attribute="class" forcedTheme={mode}>
-        <QueryClientProvider client={queryClient}>
-          <TooltipProvider>
-            <HostConfigProvider>
-              <DocumentProvider host={host as never}>
-                <OkFetchContext value={request}>
-                  <PageListProvider>
-                    <ExternalHandoffGateProvider>
-                      <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
-                        <div
-                          className="ok-root ok-explorer-root"
-                          lang={locale}
-                          data-testid="ok-explorer"
-                          style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
-                        >
-                          <FileTree
-                            newNotePrefix={newNotePrefix}
-                            treeCommand={treeCommand}
-                            visibleFilePaths={visibleFilePaths}
-                            requestSystemDelete={onDelete}
-                            folderCount={folderCount}
-                          />
-                        </div>
-                      </SidebarProvider>
-                    </ExternalHandoffGateProvider>
-                  </PageListProvider>
-                </OkFetchContext>
-              </DocumentProvider>
-            </HostConfigProvider>
-          </TooltipProvider>
-        </QueryClientProvider>
-      </ThemeProvider>
-    </I18nProvider>
+    <>
+      {notice}
+      <I18nProvider i18n={i18n}>
+        <ThemeProvider attribute="class" forcedTheme={mode}>
+          <QueryClientProvider client={queryClient}>
+            <TooltipProvider>
+              <HostConfigProvider>
+                <DocumentProvider host={host as never}>
+                  <OkFetchContext value={request}>
+                    <PageListProvider>
+                      <ExternalHandoffGateProvider>
+                        <SidebarProvider style={{ minHeight: 0, height: "100%", flex: 1 }}>
+                          <div
+                            className="ok-root ok-explorer-root"
+                            lang={active ?? target}
+                            data-testid="ok-explorer"
+                            style={{ display: "flex", flexDirection: "column", height: "100%", width: "100%" }}
+                          >
+                            <FileTree
+                              newNotePrefix={newNotePrefix}
+                              treeCommand={treeCommand}
+                              visibleFilePaths={visibleFilePaths}
+                              requestSystemDelete={onDelete}
+                              folderCount={folderCount}
+                              hostPathActions={hostPathActions}
+                            />
+                          </div>
+                        </SidebarProvider>
+                      </ExternalHandoffGateProvider>
+                    </PageListProvider>
+                  </OkFetchContext>
+                </DocumentProvider>
+              </HostConfigProvider>
+            </TooltipProvider>
+          </QueryClientProvider>
+        </ThemeProvider>
+      </I18nProvider>
+    </>
   );
 }

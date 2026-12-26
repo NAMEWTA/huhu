@@ -1,0 +1,434 @@
+{
+  "official": {
+    "run": {
+      "id": 51720414022,
+      "run_number": 483,
+      "run_attempt": 1,
+      "head_sha": "526486dd5745cb92e7d181973c7b38085b427cd8",
+      "head_branch": "qa/workbench-delivery-joint-ordinary-20261225",
+      "status": "completed",
+      "conclusion": "failure",
+      "html_url": "https://github.com/NAMEWTA/huhu/actions/runs/51720414022"
+    },
+    "artifact": {
+      "id": 17822548883,
+      "name": "joint-ordinary-526486dd5745cb92e7d181973c7b38085b427cd8-ubuntu-22.04",
+      "digest": "sha256:d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d",
+      "size_in_bytes": 130922
+    }
+  },
+  "product": "f542d45abaeb841534f616477c29c57863d7afee",
+  "tree": "b690f79159814b741abc3f073c3fa6f392d8cd60",
+  "parents": [
+    "8eaab330d1155bb689c1e2c783e01109fa996fda",
+    "6212accac047b94b97221285759f0c495e80fdd0"
+  ],
+  "branchReceiptSha256": "d15b6da2ecc35f58d3183fd08853a2c730bbb8708137b6015bc9c3f232a43b9d",
+  "scope": "Ordinary joined Linux qualification, not A24 or release. No specialized security scenarios here.",
+  "stages": {
+    "passed": 27,
+    "failed": 5,
+    "incomplete": 3,
+    "not run": 16
+  },
+  "vitestIntended": {
+    "total": 145,
+    "passed": 142,
+    "failed": 3,
+    "skippedOrOther": 0
+  },
+  "vitestCohorts": 22,
+  "node": {
+    "tests": 52,
+    "pass": 52,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "wideScopes": [
+    {
+      "name": "unit-git-parent",
+      "file": "packages/ui/test/commit-history-parent-comparison.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-graph-model",
+      "file": "packages/ui/test/commit-graph.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-graph-selection",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-saved-timeline",
+      "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-versioning-motion",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 30,
+        "passed": 30,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-task-reminders",
+      "file": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 20,
+        "passed": 20,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-graph-local-worktree",
+      "file": "plugins/homecli/test/workbench-tools.test.ts",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 3,
+      "outsideNotRun": 3
+    },
+    {
+      "name": "unit-graph-target-worktree",
+      "file": "plugins/homecli/test/target-workspaces.test.ts",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 22,
+      "outsideNotRun": 22
+    },
+    {
+      "name": "unit-branch-delivery",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 24,
+      "outsideNotRun": 24
+    },
+    {
+      "name": "unit-display-ignore",
+      "file": "plugins/notes/test/display-ignore-ordinary-rules.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-tree-path-actions",
+      "file": "plugins/notes/test/tree-path-actions.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-compact-links",
+      "file": "packages/editor/test/compact-link-navigation.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-task-links",
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 116,
+      "outsideNotRun": 116
+    },
+    {
+      "name": "unit-image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "status": "incomplete",
+      "selection": "full",
+      "counts": {
+        "total": 23,
+        "passed": 22,
+        "failed": 1,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 11,
+        "passed": 11,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-dashboard-draft",
+      "file": "packages/workbench/test/dashboard-draft.test.tsx",
+      "status": "incomplete",
+      "selection": "full",
+      "counts": {
+        "total": 10,
+        "passed": 9,
+        "failed": 1,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-clipboard-queue",
+      "file": "apps/desktop/test/clipboard-ipc.test.ts",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 1,
+        "passed": 1,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 3,
+      "outsideNotRun": 3
+    },
+    {
+      "name": "unit-drawer-grip",
+      "file": "packages/ui/test/slide-drawer.test.tsx",
+      "status": "passed",
+      "selection": "selected",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 19,
+      "outsideNotRun": 19
+    },
+    {
+      "name": "unit-display-ignore-preferences",
+      "file": "plugins/notes/test/service.test.ts",
+      "status": "incomplete",
+      "selection": "selected",
+      "counts": {
+        "total": 4,
+        "passed": 3,
+        "failed": 1,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 45,
+      "outsideNotRun": 45
+    },
+    {
+      "name": "unit-staged-preview",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 5,
+        "passed": 5,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-token-equivalence",
+      "file": "packages/vault/test/search-tokenizer-equivalence.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 3,
+        "passed": 3,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "unit-math-assets",
+      "file": "apps/desktop/test/math-renderer-assets.test.ts",
+      "status": "passed",
+      "selection": "full",
+      "counts": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "skippedOrOther": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "node-report-manifest",
+      "file": "scripts/check-candidate-report.test.mjs",
+      "status": "passed",
+      "selection": "node",
+      "counts": {
+        "tests": 26,
+        "pass": 26,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    },
+    {
+      "name": "node-dashboard-manifest",
+      "file": "scripts/check-candidate-report-dashboard.test.mjs",
+      "status": "passed",
+      "selection": "node",
+      "counts": {
+        "tests": 26,
+        "pass": 26,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "outsideRegistered": 0,
+      "outsideNotRun": 0
+    }
+  ],
+  "failedExactCases": [
+    {
+      "stage": "unit-image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "id": "f1342107ba20507d10bf77a9477c96b8c52e3f531a5534bdfde1fb9b9f0cba98",
+      "status": "failed",
+      "failure": {
+        "kind": "assertion",
+        "sourceLine": 525
+      }
+    },
+    {
+      "stage": "unit-dashboard-draft",
+      "file": "packages/workbench/test/dashboard-draft.test.tsx",
+      "id": "7829c0adb92551ab6cafea10cbe8d235bef2c755151efd48c67180dfdfc29b0e",
+      "status": "failed",
+      "failure": {
+        "kind": "other",
+        "sourceLine": 480
+      }
+    },
+    {
+      "stage": "unit-display-ignore-preferences",
+      "file": "plugins/notes/test/service.test.ts",
+      "id": "f14202d39d7e2321d796a28642c896899047907ae244e99bfc83f2c865127534",
+      "status": "failed",
+      "failure": {
+        "kind": "other",
+        "sourceLine": 636
+      }
+    }
+  ],
+  "independentFailedStages": [
+    "lint",
+    "typecheck",
+    "format",
+    "product-build",
+    "web-build"
+  ],
+  "browserStagesNotRun": 16,
+  "actualNativeCases": 0,
+  "plannedNativeCases": 17,
+  "buildStatus": "Both original builds exited 1; no application package or native proof. The initial readback did not publish compiler diagnostics. Do not infer a root cause from exit codes."
+}

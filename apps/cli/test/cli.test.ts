@@ -18,6 +18,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { CallToolResultSchema, ErrorCode, ReadResourceResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import * as endpoints from "../src/connect.js";
 import { run } from "../src/main.js";
 import cliPackage from "../package.json" with { type: "json" };
 
@@ -521,6 +522,48 @@ describe("CLI", () => {
     while (existsSync(desc) && Date.now() < deadline) await new Promise((r2) => setTimeout(r2, 200));
     expect(existsSync(desc)).toBe(false);
   }, 60000);
+  test("S5 CLI 显式转交原始原因，补读版本不替用户确认新增原因", async () => {
+    const endpoint = vi
+      .spyOn(endpoints, "connectCapabilityEndpoint")
+      .mockResolvedValue({ baseUrl: "http://127.0.0.1", token: "fixture" });
+    const sent: unknown[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_, options) => {
+      const body = JSON.parse(String(options?.body));
+      sent.push(body);
+      return Response.json({ ok: true, data: { version: "current", waitingReasons: ["原项（a）", "新增（c）"] } });
+    });
+    try {
+      const args = ["tasks", "status", "t", "completed", "--confirm-early-completion"];
+      expect(await run(args, capture().io)).toBe(2);
+      for (const invalid of ["true", "[]", "{", JSON.stringify([""])])
+        expect(await run([...args, invalid], capture().io)).toBe(1);
+      expect(sent).toEqual([]);
+      const reasons = ["原项（a）"];
+      expect(await run([...args, JSON.stringify(reasons)], capture().io)).toBe(0);
+      expect(sent).toMatchObject([
+        { capability: "tasks.read" },
+        {
+          capability: "tasks.setStatus",
+          input: { id: "t", status: "completed", expectedVersion: "current", confirmEarlyCompletion: reasons },
+        },
+      ]);
+      const key = randomUUID();
+      expect(
+        await run(
+          [...args, JSON.stringify(reasons), "--intent-key", key, "--expected-version", "original"],
+          capture().io,
+        ),
+      ).toBe(0);
+      expect(sent).toHaveLength(3);
+      expect(sent[2]).toMatchObject({
+        intentKey: key,
+        input: { expectedVersion: "original", confirmEarlyCompletion: reasons },
+      });
+    } finally {
+      request.mockRestore();
+      endpoint.mockRestore();
+    }
+  });
   test("便捷命令：tasks create/status/list、plugins list、capabilities list", async () => {
     const dir = tmp();
     const e = await boot({ vaultPath: dir, create: true });
@@ -606,7 +649,13 @@ describe("CLI", () => {
       out: { data: [] },
     });
     expect((await run1("tasks", "status", waitingId, "completed")).code).toBe(1);
-    expect(await run1("tasks", "status", waitingId, "completed", "--confirm-early-completion")).toMatchObject({
+    const confirm = ["tasks", "status", waitingId, "completed", "--confirm-early-completion"];
+    expect(await run(confirm, capture().io)).toBe(2);
+    for (const invalid of ["true", "[]", "{", JSON.stringify(["过期原因"])]) {
+      expect((await run1(...confirm, invalid)).code).toBe(1);
+    }
+    const reasons = (waiting.out.data as { waitingReasons: string[] }).waitingReasons;
+    expect(await run1(...confirm, JSON.stringify(reasons))).toMatchObject({
       code: 0,
       out: { data: { status: "completed" } },
     });
@@ -641,7 +690,7 @@ describe("CLI", () => {
     for (const flag of [
       "--folder <folderId|root>",
       "--prerequisite <id>",
-      "--confirm-early-completion",
+      "--confirm-early-completion <json>",
       "huhu.dev/intent-key",
     ])
       expect(lines.join("\n")).toContain(flag);

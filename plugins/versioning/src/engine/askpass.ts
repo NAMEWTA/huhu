@@ -4,6 +4,9 @@ import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { authenticationFailed, type GitLogin } from "./remote-auth.js";
+import { scrubEnvironment } from "./git-environment.js";
+
+export { scrubEnvironment } from "./git-environment.js";
 
 const WINDOWS_ASKPASS = String.raw`param([string]$prompt)
 $ErrorActionPreference = 'Stop'
@@ -41,18 +44,6 @@ try {
   } finally { $pipe.Dispose() }
 } catch { exit 1 }
 `;
-
-export function scrubEnvironment(): NodeJS.ProcessEnv {
-  return Object.fromEntries(
-    Object.keys(process.env)
-      .filter((key) =>
-        /^(?:GIT_TRACE|GIT_CURL_VERBOSE$|GIT_ASKPASS$|GIT_CONFIG_(?:COUNT$|KEY_|VALUE_|PARAMETERS$)|GIT_SSL_NO_VERIFY$|NODE_OPTIONS$|(?:HTTPS?|ALL|NO)_PROXY$|HUHU_GIT_)/i.test(
-          key,
-        ),
-      )
-      .map((key) => [key, undefined]),
-  );
-}
 
 export interface Askpass {
   env: NodeJS.ProcessEnv;

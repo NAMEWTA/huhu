@@ -17,7 +17,7 @@ import {
 import type { StoreApi } from "zustand/vanilla";
 import type { CommandContribution, ContributionRegistry } from "../contributions.js";
 import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
-import { requestOpenPath } from "../state/open-request.js";
+import { captureOpenRequestSource, requestOpenPath } from "../state/open-request.js";
 import type { UiState } from "../state/ui-store.js";
 import { focusOpenedModule } from "./destination-focus.js";
 
@@ -55,11 +55,14 @@ export function QuickActionsProvider({
   ready: boolean;
   children: ReactNode;
 }) {
+  const engine = useEngine();
   const snapshot = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const capabilities = useDiscoveredCapabilities();
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
   const writable = ready && !vault.isError && vault.data?.readOnly === false && !capabilities.isError;
-  const [request, setRequest] = useState<(NoteRequest & { trigger: HTMLElement | null }) | null>(null);
+  const [request, setRequest] = useState<(NoteRequest & { trigger: HTMLElement | null; source: () => boolean }) | null>(
+    null,
+  );
   const current = useRef<readonly QuickAction[]>([]);
   const actions = useMemo(() => {
     const available: QuickAction[] = [];
@@ -84,14 +87,14 @@ export function QuickActionsProvider({
           )
             return;
           if (id === "notes.new" && note) {
-            setRequest({ ...note, trigger: trigger ?? null });
+            setRequest({ ...note, trigger: trigger ?? null, source: captureOpenRequestSource(engine, "notes") });
           } else command.run();
         },
       };
       available.push(action);
     }
     return available;
-  }, [writable, capabilities.data, snapshot, registry]);
+  }, [writable, capabilities.data, snapshot, registry, engine]);
   useLayoutEffect(() => {
     current.current = actions;
     return () => {
@@ -109,11 +112,12 @@ export function QuickActionsProvider({
           enabled={canCreateNote(actions)}
           onClosed={(path) => {
             setRequest(null);
-            const { ui } = request;
-            if (!path) return;
+            const { ui, source } = request;
+            if (!path || !source()) return;
             void ui.getState().openModule("notes", {
-              isCurrent: () => canCreateNote(current.current) && registry.hasVisiblePlugin("notes"),
+              isCurrent: () => source() && canCreateNote(current.current) && registry.hasVisiblePlugin("notes"),
               onOpen: () => {
+                if (!source()) return;
                 requestOpenPath(path, true);
                 focusOpenedModule(ui, "notes");
               },

@@ -52,7 +52,7 @@
   }
   .safe-content .shell-card-head h2,
   .safe-auth h2 {
-    font-size: var(--fs-page-title);
+    font-size: var(--fs-heading);
   }
   .safe-auth h2 {
     margin-block-end: var(--space-2);
@@ -126,7 +126,7 @@
   }
   .safe-grid h2,
   .safe-account-head h3 {
-    font-size: var(--fs-section);
+    font-size: var(--fs-heading);
     min-inline-size: 0;
     overflow-wrap: anywhere;
     margin: 0;

@@ -412,6 +412,7 @@ test("U03 标签仅来自 YAML，受管属性在富文本中只读", async () =>
     );
     await gotoNotes(page);
     await page.getByTestId("notes-section-tags").click();
+    await page.getByTestId("notes-tags-full-view").click();
     const rows = page.getByTestId("notes-explorer-tree");
     await expect(rows.getByTestId("note-item")).toHaveCount(2);
     await expect(rows).toContainText("数组");

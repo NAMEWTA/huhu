@@ -1,0 +1,430 @@
+{
+  "run": {
+    "id": 51755602280,
+    "number": 518,
+    "head": "7730f0534a8124c04c9c44f6f23ef2c4d87914a5",
+    "parentProduct": "e8c1d58f1cb0469934540fe72ea40105b164b49d",
+    "productTree": "32367450795981e641c217dc8848fcdaa37a96e6",
+    "url": "https://github.com/NAMEWTA/huhu/actions/runs/51755602280",
+    "conclusion": "failure",
+    "ordinaryMainCI": false
+  },
+  "archive": {
+    "id": 17835874856,
+    "sha256": "8a41ebd40ac60181dffa2682ef06f5374cb7d053feea265c091526d350a8518a",
+    "bytes": 149585,
+    "members": 73,
+    "crcVerified": true
+  },
+  "stages": [
+    {
+      "stage": "create-product",
+      "status": "passed"
+    },
+    {
+      "stage": "pnpm-version",
+      "status": "passed"
+    },
+    {
+      "stage": "pnpm-store",
+      "status": "passed"
+    },
+    {
+      "stage": "frozen-install",
+      "status": "passed"
+    },
+    {
+      "stage": "lint",
+      "status": "failed"
+    },
+    {
+      "stage": "typecheck",
+      "status": "failed"
+    },
+    {
+      "stage": "format",
+      "status": "passed"
+    },
+    {
+      "stage": "chromium",
+      "status": "passed"
+    },
+    {
+      "stage": "vitest-version",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-image-view",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-versioning-entry",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-file-viewer-routing",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-file-tree-feedback",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-workbench-baseline",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-workbench-discard",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-discard-ui",
+      "status": "passed"
+    },
+    {
+      "stage": "unit-owned-close",
+      "status": "incomplete"
+    },
+    {
+      "stage": "product-build",
+      "status": "passed"
+    },
+    {
+      "stage": "web-build",
+      "status": "passed"
+    },
+    {
+      "stage": "browser-attachment-in-flight",
+      "status": "passed"
+    },
+    {
+      "stage": "browser-attachment-native-web",
+      "status": "incomplete"
+    },
+    {
+      "stage": "browser-versioning-desktop",
+      "status": "passed"
+    },
+    {
+      "stage": "browser-discard-native",
+      "status": "incomplete"
+    },
+    {
+      "stage": "browser-tree-desktop-paths",
+      "status": "passed"
+    },
+    {
+      "stage": "browser-task-links-narrow",
+      "status": "passed"
+    },
+    {
+      "stage": "browser-dashboard-native-web",
+      "status": "passed"
+    }
+  ],
+  "selectedOrdinary": {
+    "target": 96,
+    "observedPassed": 92,
+    "observedFailed": 0,
+    "sourceRegisteredButNotDiscovered": 4,
+    "outsideSelection": 58,
+    "details": [
+      {
+        "name": "unit-discard-ui",
+        "expected": 3,
+        "returned": {
+          "total": 3,
+          "passed": 3,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 58,
+        "outsideSelectionNotRun": 58
+      },
+      {
+        "name": "unit-file-tree-feedback",
+        "expected": 12,
+        "returned": {
+          "total": 12,
+          "passed": 12,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-file-viewer-routing",
+        "expected": 16,
+        "returned": {
+          "total": 16,
+          "passed": 16,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-image-view",
+        "expected": 27,
+        "returned": {
+          "total": 27,
+          "passed": 27,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-owned-close",
+        "expected": 4,
+        "returned": {
+          "total": 0,
+          "passed": 0,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-versioning-entry",
+        "expected": 8,
+        "returned": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-workbench-baseline",
+        "expected": 18,
+        "returned": {
+          "total": 18,
+          "passed": 18,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      },
+      {
+        "name": "unit-workbench-discard",
+        "expected": 8,
+        "returned": {
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "skippedOrOther": 0
+        },
+        "outsideSelectionRegistered": 0,
+        "outsideSelectionNotRun": 0
+      }
+    ]
+  },
+  "originalBrowser": {
+    "target": 7,
+    "ran": 7,
+    "passed": 5,
+    "failed": 2,
+    "details": [
+      {
+        "name": "browser-attachment-in-flight",
+        "file": "knowledge/attachment-viewer.spec.ts",
+        "originalTitle": "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置",
+        "host": "real Electron and independent Chromium, wholly owned static SVG",
+        "attempts": 1,
+        "state": "passed",
+        "sourceLine": null
+      },
+      {
+        "name": "browser-attachment-native-web",
+        "file": "knowledge/attachment-viewer.spec.ts",
+        "originalTitle": "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件",
+        "host": "real Electron and independent Chromium",
+        "attempts": 1,
+        "state": "failed",
+        "sourceLine": 366
+      },
+      {
+        "name": "browser-dashboard-native-web",
+        "file": "workflows/b15-dashboard-card-settings.spec.ts",
+        "originalTitle": "B15 卡片设置分区与整板撤销：真实桌面和独立 Web",
+        "host": "real Electron and independent Chromium",
+        "attempts": 1,
+        "state": "passed",
+        "sourceLine": null
+      },
+      {
+        "name": "browser-discard-native",
+        "file": "workflows/git-discard-worktree.spec.ts",
+        "originalTitle": "B03/A22 普通工作区只放弃已核对未暂存内容，取消与晚到保存保留已暂存和所有邻项",
+        "host": "Linux ordinary real headed Electron, isolated synthetic Vault",
+        "attempts": 1,
+        "state": "failed",
+        "sourceLine": 68
+      },
+      {
+        "name": "browser-task-links-narrow",
+        "file": "workflows/task-journey.spec.ts",
+        "originalTitle": "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务",
+        "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+        "attempts": 1,
+        "state": "passed",
+        "sourceLine": null
+      },
+      {
+        "name": "browser-tree-desktop-paths",
+        "file": "knowledge/explorer-keyboard.spec.ts",
+        "originalTitle": "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝",
+        "host": "real Electron",
+        "attempts": 1,
+        "state": "passed",
+        "sourceLine": null
+      },
+      {
+        "name": "browser-versioning-desktop",
+        "file": "workflows/versioning-ux11.spec.ts",
+        "originalTitle": "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择",
+        "host": "real Electron",
+        "attempts": 1,
+        "state": "passed",
+        "sourceLine": null
+      }
+    ]
+  },
+  "quality": {
+    "firstLint": {
+      "kind": "lint-annotation",
+      "checker": "oxlint",
+      "rule": "eslint(no-unsafe-optional-chaining)",
+      "file": "plugins/notes/test/note-timeline.test.tsx",
+      "line": 114,
+      "column": 19
+    },
+    "firstFailingPackageTypeErrors": [
+      {
+        "code": "TS2339",
+        "file": "packages/vault/test/package-progress.test.ts",
+        "line": 55,
+        "column": 40,
+        "package": "@huhu/vault"
+      },
+      {
+        "code": "TS2339",
+        "file": "packages/vault/test/package-progress.test.ts",
+        "line": 56,
+        "column": 40,
+        "package": "@huhu/vault"
+      },
+      {
+        "code": "TS2339",
+        "file": "packages/vault/test/package-progress.test.ts",
+        "line": 57,
+        "column": 47,
+        "package": "@huhu/vault"
+      },
+      {
+        "code": "TS2339",
+        "file": "packages/vault/test/package-progress.test.ts",
+        "line": 59,
+        "column": 27,
+        "package": "@huhu/vault"
+      }
+    ],
+    "otherTypeTargetsNotCertified": true,
+    "format": "passed"
+  },
+  "b10": {
+    "originalLimitPx": 2,
+    "focusScrollObservations": [
+      {
+        "phase": "before-right-click",
+        "connected": true,
+        "imageY": 161.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "other",
+        "scrollOwnerTop": 1439,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      },
+      {
+        "phase": "after-right-click",
+        "connected": true,
+        "imageY": 161.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "menu",
+        "scrollOwnerTop": 1439,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      },
+      {
+        "phase": "viewer-requested",
+        "connected": true,
+        "imageY": 161.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "menu",
+        "scrollOwnerTop": 1439,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      },
+      {
+        "phase": "viewer-visible",
+        "connected": true,
+        "imageY": 161.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "viewer",
+        "scrollOwnerTop": 1439,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      },
+      {
+        "phase": "escape-sent",
+        "connected": true,
+        "imageY": 161.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "other",
+        "scrollOwnerTop": 1439,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      },
+      {
+        "phase": "viewer-closed",
+        "connected": true,
+        "imageY": 1538.796875,
+        "imageWidth": 899.875,
+        "imageHeight": 674.90625,
+        "focus": "rich",
+        "scrollOwnerTop": 62,
+        "scrollOwnerViewportHeight": 632,
+        "scrollOwnerScrollHeight": 2188
+      }
+    ],
+    "noCausalCallStackClaim": true
+  },
+  "b03": {
+    "failedStatement": "expect(index()).toEqual(expectedIndex)",
+    "line": 68,
+    "possibleUserWaypoints": [
+      "cancel",
+      "stale confirmation",
+      "confirmed discard"
+    ],
+    "whichCallFailedKnown": false
+  },
+  "notAcceptance": [
+    "ordinary main CI",
+    "A24",
+    "final same-product release acceptance"
+  ]
+}

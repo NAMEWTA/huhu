@@ -187,6 +187,9 @@
         "src/vendor/open-knowledge/core/src/markdown/html-to-mdast.ts"
       ],
       "@inkeep/open-knowledge-core/markdown/lint": ["src/vendor/open-knowledge/core/src/markdown/lint/index.ts"],
+      "@inkeep/open-knowledge-core/markdown/lint/editor": [
+        "src/vendor/open-knowledge/core/src/markdown/lint/editor.ts"
+      ],
       "@inkeep/open-knowledge-core/markdown/mdast-to-html": [
         "src/vendor/open-knowledge/core/src/markdown/mdast-to-html.ts"
       ],

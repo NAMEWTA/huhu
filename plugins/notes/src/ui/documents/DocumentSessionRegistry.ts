@@ -27,14 +27,14 @@ export class DocumentSessionRegistry {
   bindVault(
     vaultId: string,
     generation: number,
-    binding: (path: string) => SessionConnection,
+    binding: (path: string, session: DocumentSession) => SessionConnection,
     lifetime?: AbortSignal,
   ): () => void {
     this.connections.set(vaultId, generation);
     for (const [key, entry] of this.map) {
       if (entry.session.id.vaultId !== vaultId) continue;
       void entry.session
-        .rebind(binding(entry.session.id.path))
+        .rebind(binding(entry.session.id.path, entry.session))
         .then(async () => {
           await entry.settling?.catch(() => undefined);
           if (
