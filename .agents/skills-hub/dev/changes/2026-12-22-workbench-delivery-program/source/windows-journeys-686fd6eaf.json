@@ -1,0 +1,240 @@
+{
+  "commit": "686fd6eaf564b9145fe92ed53b4a375429b517be",
+  "build": "e67894e5ae691a0bdfc3ee05a537b4281a02dad3",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "u25-origin",
+      "stats": {
+        "startTime": "2026-12-26T09:13:01.308Z",
+        "duration": 22307.492000000002,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "959f934a61b8c98c92f1afbba7fee9383312a62f2f115388d91873cc0b9f010e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-display-scope.spec.ts",
+          "specBlob": "47227dd1dc760ecdd31db2976f944a5f8c2a9330",
+          "line": 71,
+          "name": "组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变",
+          "result": "failed",
+          "ms": 15588,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "1dd07700e029ce774b95d225bd864071c86fa90f",
+          "line": 9,
+          "name": "受控访问技能目录：自建文本真实回读、随包来源只读及显式刷新",
+          "result": "passed",
+          "ms": 5141,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-safe",
+      "stats": {
+        "startTime": "2026-12-26T09:13:31.409Z",
+        "duration": 70009.97200000001,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "bcf8ac0508e28170686037b191ce1a635a1aed2c23634e5d5bac215bb91d1712",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/mcp-aggregation.spec.ts",
+          "specBlob": "314622d55b2d9ce3b5fb3d43975f17f8db1d533e",
+          "line": 1394,
+          "name": "A09 三页签键盘导航、脱敏诊断复制与配置变更重授",
+          "result": "passed",
+          "ms": 12096,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0",
+          "line": 1010,
+          "name": "A05 手动锁回执丢失后才收到锁事件，快返再次发令只核对，追平后可另行锁定",
+          "result": "passed",
+          "ms": 5383,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0",
+          "line": 1113,
+          "name": "A05 工作台锁写已送达但回执丢失，再次发令只读新代状态",
+          "result": "failed",
+          "ms": 8983,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0",
+          "line": 1152,
+          "name": "A05 锁写送达前断流，同代已锁只读恢复空表单，初设和解锁仍可提交",
+          "result": "passed",
+          "ms": 5549,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0",
+          "line": 1319,
+          "name": "保险箱改密校验与回读，在工作台使用全局命令锁定",
+          "result": "passed",
+          "ms": 7941,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-safe-again",
+      "stats": {
+        "startTime": "2026-12-26T09:16:42.064Z",
+        "duration": 10275.631000000001,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "9a3058091e0ca43f042cc7eb8ac5aec7d8850187f707a9525cfee70bc254fc9c",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/safe-tags.spec.ts",
+          "specBlob": "1765bb97d6fce83461f32e0f880d61e59950a6b0",
+          "line": 1113,
+          "name": "A05 工作台锁写已送达但回执丢失，再次发令只读新代状态",
+          "result": "failed",
+          "ms": 9087,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-locale",
+      "stats": {
+        "startTime": "2026-12-26T09:14:43.212Z",
+        "duration": 71148.161,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "386b5fe3fb555c05f58a8c4b8ea88c239f1f9d561c42acf3450422d62f10c10e",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/editor-parity-closeout.spec.ts",
+          "specBlob": "37a83dac3ea2e83db3ec3c6604296eb93953b908",
+          "line": 28,
+          "name": "查找替换快捷键打开查找栏、定位下一个匹配并一次替换保存",
+          "result": "passed",
+          "ms": 5938,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/editor-parity-closeout.spec.ts",
+          "specBlob": "37a83dac3ea2e83db3ec3c6604296eb93953b908",
+          "line": 65,
+          "name": "阅读与源码共用内联查找，跨行命中、组合输入与撤销保留 CRLF",
+          "result": "passed",
+          "ms": 5343,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/i18n-zh-hans.spec.ts",
+          "specBlob": "85da80805619e9f8825bdf454014a065d32b2430",
+          "line": 150,
+          "name": "H03：简体中文知识库扫描编辑器、命令菜单、文件树和详情",
+          "result": "passed",
+          "ms": 6232,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/i18n-zh-hans.spec.ts",
+          "specBlob": "85da80805619e9f8825bdf454014a065d32b2430",
+          "line": 211,
+          "name": "H03：实际应用每个斜杠命令后扫描块、占位与属性",
+          "result": "passed",
+          "ms": 31186,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/i18n-zh-hans.spec.ts",
+          "specBlob": "85da80805619e9f8825bdf454014a065d32b2430",
+          "line": 323,
+          "name": "H03：设置即时切换编辑器语言并保留未保存草稿",
+          "result": "passed",
+          "ms": 6323,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 246,
+          "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+          "result": "passed",
+          "ms": 6088,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 327,
+          "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+          "result": "passed",
+          "ms": 7891,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-mail",
+      "stats": {
+        "startTime": "2026-12-26T09:15:56.124Z",
+        "duration": 31245.792,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 3,
+        "flaky": 0
+      },
+      "reportSha256": "174ed6d4c3e6373d85ab1812c46bae104fa532af427a5e3b53db89f71971438c",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1451,
+          "name": "邮件分栏等待写权限，离开模块等两笔保存且迟到设置读取不覆盖宽度",
+          "result": "failed",
+          "ms": 2563,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1764,
+          "name": "邮件草稿保存失败时保留工作区，重试后可切换并继续编辑原草稿",
+          "result": "failed",
+          "ms": 4237,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/mail.spec.ts",
+          "specBlob": "e937b12c4b38855b20c410b324f6209a1dc6a511",
+          "line": 1878,
+          "name": "窄屏 Web 工作台流式上传 9 MiB 邮件附件，重开草稿验证哈希并可取消",
+          "result": "failed",
+          "ms": 10422,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "commit": "e67894e5ae691a0bdfc3ee05a537b4281a02dad3",
+  "build": "e67894e5ae691a0bdfc3ee05a537b4281a02dad3",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "u25-retry",
+      "stats": {
+        "startTime": "2026-12-26T09:08:16.819Z",
+        "duration": 12804.517,
+        "expected": 2,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "acaf12fccff9c98d2110d0fadf14b43f11419b56601f3649fb84b86800c8aeb3",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/notes-archive-css-retry.spec.ts",
+          "specBlob": "676fcee0cabada7cbdbce2696c2646e6ca2b8cb3",
+          "line": 8,
+          "name": "A14 Web 档案首开样式失败，原页重试必须重新获取全部失败样式并在首次挂载前生效",
+          "result": "passed",
+          "ms": 5250,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/ui09-professional-tracks.spec.ts",
+          "specBlob": "676557de3754a4363ebc0f5f4e72f13de60c3ed8",
+          "line": 327,
+          "name": "UI09 Electron SSH 连接面板和双栏文件表可独立调宽与排序",
+          "result": "passed",
+          "ms": 5768,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-tree",
+      "stats": {
+        "startTime": "2026-12-26T09:08:31.265Z",
+        "duration": 35012.184,
+        "expected": 4,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "e60784c317239fc837e6f5c650562a58c5775a752410336559f7f1dbbad714fc",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/agents-display-scope.spec.ts",
+          "specBlob": "c22d83493bd0aa4530319bb8f1cbb86939021784",
+          "line": 71,
+          "name": "组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿，受管来源及受限检索和工具集合不变",
+          "result": "failed",
+          "ms": 8611,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "ac9a802a94ddeba8b013c5d7cd0a053a7f304e20",
+          "line": 9,
+          "name": "受控访问技能目录：自建文本真实回读、随包来源只读及显式刷新",
+          "result": "passed",
+          "ms": 5501,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "ac9a802a94ddeba8b013c5d7cd0a053a7f304e20",
+          "line": 45,
+          "name": "受控访问技能目录和编辑自建文本：显式建立来源、真实保存、外部修改后重开",
+          "result": "passed",
+          "ms": 5546,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "ac9a802a94ddeba8b013c5d7cd0a053a7f304e20",
+          "line": 89,
+          "name": "B06 受控非文本：真实PNG/JPEG栅格解码，HTML与普通未知文件只显示元信息",
+          "result": "passed",
+          "ms": 5029,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/agents-files.spec.ts",
+          "specBlob": "ac9a802a94ddeba8b013c5d7cd0a053a7f304e20",
+          "line": 142,
+          "name": "B2 自建个人技能真实目录、保存重开；同目录后来新增内容只读且随包技能不变",
+          "result": "passed",
+          "ms": 8408,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "u25-trip",
+      "stats": {
+        "startTime": "2026-12-26T09:09:08.113Z",
+        "duration": 168657.031,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "6f62fcc54e13666d17c405cd03313566e10569aba43dd86004c72d92a12ea402",
+      "cases": [
+        {
+          "spec": "tests/e2e/agents/homecli-machines.spec.ts",
+          "specBlob": "6677c1c64aa6add5e0230f03ff805cdb550c1441",
+          "line": 214,
+          "name": "homecli 同路径双机各自预览、探测 CLI、启动和提交，移除 worktree 前确认影响",
+          "result": "passed",
+          "ms": 16892,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "48a3fbc3f061eb70e1a4cf54d0c4260e60310cb9",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "timedOut",
+          "ms": 90011,
+          "attempt": 1,
+          "error": "Test timeout of 90000ms exceeded."
+        }
+      ]
+    },
+    {
+      "label": "u25-graphagain",
+      "stats": {
+        "startTime": "2026-12-26T09:12:13.911Z",
+        "duration": 42753.477000000006,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "f3fd845a8ea25319ecb4879a3d24f47190adc9dfd9622f01652bfed7758e39c0",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/versioning-graph-integration.spec.ts",
+          "specBlob": "48a3fbc3f061eb70e1a4cf54d0c4260e60310cb9",
+          "line": 51,
+          "name": "B01–03 从窄屏图谱切父核对改名，回到工作区只提交同一路径已暂存的版本",
+          "result": "passed",
+          "ms": 41812,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}
