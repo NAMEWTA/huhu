@@ -108,6 +108,10 @@ export function KnowledgeWiki({
   const [queued, setQueued] = useState<string>();
   const [rebuild, setRebuild] = useState(false);
   const [modelSettings, setModelSettings] = useState(false);
+  if (!writable) {
+    if (modelSettings) setModelSettings(false);
+    if (rebuild) setRebuild(false);
+  }
   const cancelRebuild = useRef<HTMLButtonElement>(null);
   const selector = project.trim() ? { scope: { projectId: project.trim() } } : {};
   const status = useCapability<Status>("wiki.status", selector);

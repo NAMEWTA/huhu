@@ -9,7 +9,7 @@ import {
   type useEngine,
 } from "@huhu/workbench";
 import { BookOpen, Brain } from "lucide-react";
-import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from "react";
 import type { WikiPages } from "../shared/wiki.js";
 import type { RememberDraft } from "./RememberMemory.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
@@ -47,11 +47,10 @@ export function useNotesSecondaryViews(
 ) {
   const vaultId = engine.vaultId;
   const [knowledgeView, commitKnowledgeView] = useState<"files" | "wiki" | "memory">("files");
-  const featureScope = JSON.stringify([vaultId, engine.connectionGeneration, active, paneActive]);
+  const connectionScope = JSON.stringify([vaultId, engine.connectionGeneration]);
+  const featureScope = JSON.stringify([connectionScope, active, paneActive]);
   const routeIntent = useNotesFeatureIntent(featureScope, setError);
-  const documentFeatureScope = JSON.stringify([featureScope, selected, knowledgeView]);
   const inspectorIntent = useNotesFeatureIntent(featureScope, setError);
-  const rememberIntent = useNotesFeatureIntent(documentFeatureScope, setError);
   const setKnowledgeView = useCallback(
     (view: typeof knowledgeView) => {
       // A user requesting the file view while a cold wiki/memory view loads wins.
@@ -70,7 +69,10 @@ export function useNotesSecondaryViews(
   const writable = engine.endpoint.host.kind === "desktop" && configureGranted;
   const reviewGranted = useHasCapability("memory.review");
   const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", { view: "metadata" });
-  const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
+  const canWrite = writable && !vault.error && vault.data?.readOnly === false;
+  const canReview = canWrite && reviewGranted;
+  const documentFeatureScope = JSON.stringify([featureScope, selected, knowledgeView, canWrite]);
+  const rememberIntent = useNotesFeatureIntent(documentFeatureScope, setError);
   const pendingMemories = usePendingMemories(active && paneActive && canReview && knowledgeView === "memory");
   const wikiBadges = useCapability<WikiPages>(
     "wiki.pages",
@@ -85,18 +87,30 @@ export function useNotesSecondaryViews(
       ).length ?? 0);
   const [rememberDraft, commitRememberDraft] = useState<RememberDraft | null>(null);
   const setRememberDraft = (draft: RememberDraft | null) => {
+    if (draft && !canWrite) return;
     rememberIntent.run(draft ? rememberViewAssets : null, () => commitRememberDraft(draft));
   };
   const rememberVersion = useRef(0);
   const [rememberPending, setRememberPending] = useState(false);
   const [rememberError, setRememberError] = useState("");
+  // 已展示的草稿和在途的来源查询，都不能带到另一资料库或授权周期。
+  useLayoutEffect(() => {
+    commitRememberDraft(null);
+    setRememberPending(false);
+    setRememberError("");
+    return () => {
+      rememberVersion.current++;
+    };
+  }, [vaultId, engine.connectionGeneration, canWrite]);
   useEngineEvents((event) => {
     if (event.type !== "knowledge.policyChanged" && event.type !== "engine.closing") return;
     rememberVersion.current++;
     rememberIntent.cancel();
     setRememberPending(false);
     setRememberError("");
-    commitRememberDraft((draft) => (draft?.sourcePath || draft?.sourceRef ? null : draft));
+    commitRememberDraft((draft) =>
+      event.type === "engine.closing" || draft?.sourcePath || draft?.sourceRef ? null : draft,
+    );
   });
   const [memoryPanelVersion, resetMemoryPanel] = useReducer((value: number) => value + 1, 0);
   const [memoryRef, setMemoryRef] = useState<KnowledgeRef>();
@@ -111,6 +125,7 @@ export function useNotesSecondaryViews(
     { id: "memory", label: "记忆", icon: Brain, count: pendingMemories, emphasis: true },
   ] as const;
   const rememberFromEditor = async ({ editorPort, flushForComments, activeTabRef, vaultRef }: RememberSource) => {
+    if (!canWrite) return;
     setRememberError("");
     const selection = editorPort?.getSourceSelection();
     const text = selection?.quote.trim();
@@ -148,13 +163,13 @@ export function useNotesSecondaryViews(
   const status = visitedViews.size > 1 ? knowledgeStatusAssets.peek() : undefined;
   const renderStatus = (onNavigate: Navigate) => ({
     header: status && (
-      <div key={vaultId} className="notes-kn-head" hidden={knowledgeView === "files"}>
+      <div key={connectionScope} className="notes-kn-head" hidden={knowledgeView === "files"}>
         <div className="notes-kn-head-actions">
           <status.VaultTextIndex />
         </div>
         {knowledgeView !== "files" && writable && (
           <status.KnowledgeJobs
-            writable={vault.data?.readOnly === false}
+            writable={canWrite}
             {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
           />
         )}
@@ -165,7 +180,7 @@ export function useNotesSecondaryViews(
         {rememberError}
       </p>
     ),
-    restoreNotice: writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />,
+    restoreNotice: writable && <KnowledgeRestoreNotice writable={canWrite} />,
   });
   const renderPanes = (
     { KnowledgeWiki, KnowledgeMemoryPanel }: AvailableViews,
@@ -177,7 +192,8 @@ export function useNotesSecondaryViews(
             key: "wiki",
             node: (
               <KnowledgeWiki
-                writable={writable && vault.data?.readOnly === false}
+                key={connectionScope}
+                writable={canWrite}
                 selectedFile={selected}
                 pageId={wikiPage}
                 select={setWikiPage}
@@ -198,7 +214,7 @@ export function useNotesSecondaryViews(
               <KnowledgeMemoryPanel
                 key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
                 sourceAction={manageKnowledgeSource}
-                writable={writable && vault.data?.readOnly === false}
+                writable={canWrite}
                 canReview={canReview}
                 pendingCount={pendingMemories}
                 active={active && paneActive}
@@ -216,6 +232,7 @@ export function useNotesSecondaryViews(
   ];
   const renderRememberDialog = ({ RememberMemory }: AvailableViews, refresh: () => Promise<unknown>) =>
     RememberMemory &&
+    canWrite &&
     rememberDraft && (
       <RememberMemory
         draft={rememberDraft}
@@ -234,7 +251,7 @@ export function useNotesSecondaryViews(
     knowledgeView,
     setKnowledgeView,
     inspectorIntent,
-    writable,
+    writable: canWrite,
     vault,
     rememberPending,
     setSearchRequest,
