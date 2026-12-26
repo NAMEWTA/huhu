@@ -357,12 +357,9 @@ function resourcePaths() {
   const add = (role, ...parts) => actual.push([role, path.join(...parts)]);
   for (const directory of [
     "node_modules",
-    "apps/cli/dist",
     "apps/desktop/out",
-    "apps/desktop/dist",
     "apps/desktop/release",
     "apps/web/dist",
-    "apps/web/out",
     "apps/server/out",
     "apps/server/dist",
     "test-results",
