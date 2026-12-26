@@ -1,31 +1,32 @@
-// Scoped disposable Linux joint ordinary CI. No version, release, deployment, or whole-ticket acceptance.
+// Scoped disposable Linux and Windows A12 storage native CI. No version, release, deployment, or whole-ticket acceptance.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { bound, cohorts, nodeCohorts, witnesses, summarizeUnit, summarizeNode, summarizeBrowser, qualityDiagnostics } from "./workbench-scoped-ordinary-report.mjs";
-
-const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-a19-native-linux-20261225";
+import { bound, cohorts, summarizeStorage } from "./workbench-storage-report.mjs";
+const e=process.env, win=process.platform==="win32", platform=win?"win32":"linux";
+const label=win?"windows-2022":"ubuntu-22.04";
+const ref="refs/heads/qa/workbench-delivery-a12-storage-native-r6-20261225";
 const b=bound.productSource,tree=bound.productTree,sourceTips=bound.sourceTips,productParents=bound.productParents;
-const escapeTitle=(s)=>[...s].map(c=>" .*+?^${}()|[]".slice(1).includes(c)||c===String.fromCharCode(92)?String.fromCharCode(92)+c:c).join("");
-const selectedPattern=c=>"--testNamePattern=(?:^|[ >])(?:"+c.titles.map(escapeTitle).join("|")+")$";
+const slash=v=>v.replaceAll("\\","/");
+const sameWorktree=(a,b)=>win?slash(a).toLowerCase()===slash(b).toLowerCase():a===b;
 const approved = [
   ".github/workflows/ci.yml",
   ".github/scripts/workbench-admission.mjs",
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-scoped-ordinary-report.mjs",
-  ".github/scripts/workbench-joint-scope.json",
+  ".github/scripts/workbench-storage-report.mjs",
+  ".github/scripts/workbench-owned-command.ps1",
+  ".github/scripts/workbench-storage-scope.json",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (cwd, ...args) => execFileSync("git", args, {
   cwd, encoding: "utf8", timeout: 15_000, stdio: ["ignore", "pipe", "pipe"],
-}).trim();
+}).trim().replace(/\r\n/g,"\n");
 const clean = (cwd) => !git(cwd, "status", "--porcelain", "--untracked-files=normal");
 const head = (cwd) => git(cwd, "rev-parse", "HEAD");
 const changes = (left, right) => git(qa, "diff", "--name-only", "--no-renames", left, right).split("\n").filter(Boolean).sort();
@@ -38,7 +39,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose:"A19 task virtual-list/graph native Linux witnesses on one exact integration tree; only ordinary A19 subset, not A24 or release",
+  purpose:"A12 original storage fault matrix, actual owned hard terminations and Windows physical handles, distinct receipts; not A24 or release", platform, label,
   productSource:b,productTree:tree,sourceTips,expectedInventory:bound.expectedCounts,
   candidate: e.GITHUB_SHA,
   ticketLabels:bound.ticketLabels,
@@ -64,7 +65,7 @@ function checkQa() {
 function checkProduct(expected) {
   checkQa();
   const records = git(qa, "worktree", "list", "--porcelain").split(/\n\n/u);
-  if (!records.some((record) => record.split("\n")[0] === "worktree " + qa))
+  if (!records.some((record) => record.startsWith("worktree ")&&sameWorktree(record.split("\n")[0].slice("worktree ".length),qa)))
     throw fail("QA worktree registration unverified");
   if (!expected) {
     if (records.length !== 1 || fs.existsSync(product))
@@ -74,36 +75,38 @@ function checkProduct(expected) {
   if (records.length !== 2 ||
       !records.some((record) => {
         const lines = record.split("\n");
-        return lines[0] === "worktree " + product && lines[1] === "HEAD " + expected && lines.includes("detached");
+        return lines[0].startsWith("worktree ")&&sameWorktree(lines[0].slice("worktree ".length),product) && lines[1] === "HEAD " + expected && lines.includes("detached");
       }) ||
       fs.realpathSync.native(product) !== product || head(product) !== expected || !clean(product))
     throw fail("exact detached product worktree, SHA or clean tree unverified");
 }
 function validate() {
-  if(bound.status!=="BOUND-REVIEWED"||bound.a19InventoryReviewed!==true||![b,tree,...(sourceTips??[]),...(productParents??[])].every(x=>typeof x==="string"&&/^[a-f0-9]{40}$/.test(x))||!Array.isArray(sourceTips)||!sourceTips.length||!Array.isArray(productParents)||!productParents.length||typeof bound.version!=="string"||!/^\d+\.\d+\.\d+$/.test(bound.version)||bound.branch!==ref.slice("refs/heads/".length))throw fail("joint scope remains unbound or incomplete");
-  const all=[...cohorts,...nodeCohorts,...witnesses];
-  if(all.some(x=>!/^[a-z-]+$/.test(x.key)||!/^([a-z0-9_./-]+)\.(ts|tsx|mjs)$/.test(x.file)||x.file.includes("..")||!/^([a-f0-9]{64})$/.test(x.hash)||!Array.isArray(x.titles)||!x.titles.length||new Set(x.titles).size!==x.titles.length)||cohorts.some(x=>!["full","selected"].includes(x.mode)||x.count!==x.titles.length)||nodeCohorts.some(x=>x.count!==x.titles.length)||witnesses.some(x=>!Number.isSafeInteger(x.line)||x.line<1)||new Set(all.map(x=>x.key)).size!==all.length)throw fail("joint exact ordinary scope invalid");
-  const exactInputs=["package.json", "pnpm-lock.yaml", "playwright.config.ts", "tests/perf/scale-vault.ts", "tests/e2e/helpers/launch.ts", "tests/e2e/helpers/core-cleanup.ts", "tests/e2e/helpers/ux-motion-journeys.ts", "tests/e2e/knowledge/session-slow-bridge.ts", "apps/engine/test/fixtures/plugin-preferences.ts", "plugins/tasks/src/engine/service.ts", "packages/contracts/src/dto/task.ts", "packages/ui/src/components/VirtualRowGroups.tsx", "plugins/tasks/src/ui/TaskFolderViews.tsx", "plugins/tasks/src/ui/TaskPages.tsx", "plugins/tasks/src/ui/TaskGraphView.tsx", "plugins/tasks/src/ui/TaskDispatchPanel.tsx", "plugins/tasks/src/ui/TasksModule.tsx", "apps/desktop/package.json", "scripts/write-build-info.mjs"];
-  if(!Array.isArray(bound.sourceInputs)||bound.sourceInputs.length!==exactInputs.length||bound.sourceInputs.some((x,i)=>
-    Object.keys(x??{}).sort().join(",")!=="file,hash"||x.file!==exactInputs[i]||!/^[a-f0-9]{64}$/.test(x.hash)))throw fail("A19 exact support/seed source input inventory unverified");
-  if(witnesses.length!==2||witnesses[0].key!=="completed-many-dates"||witnesses[1].key!=="rail-window"||witnesses.some(w=>w.host!=="desktop-linux-x64-headed-Xvfb")||
-    bound.expectedCounts.vitestIntended!==28||bound.expectedCounts.browser!==2||bound.expectedCounts.node!==0||JSON.stringify(bound.nativeRuntime)!==JSON.stringify({electron:"44.9.1",playwright:"1.65.0"})||
-    JSON.stringify(witnesses.map(w=>w.nativeContract))!==JSON.stringify([
-      {dates:450,tasks:675,densities:["compact","default","touch"],groupsLimitExclusive:36,rowsLimitExclusive:72},
-      {tasks:1000,dependencies:999,middleTags:14,rowsLimitExclusive:40,pathsLimitExclusive:100,syntheticScreenshot:"a19-middle-real-rail"}
-    ])||JSON.stringify(cohorts.map(c=>[c.key,c.mode,c.count]))!==JSON.stringify([
-      ["virtual-row-groups","full",1],["task-folder-views","full",12],["task-lists","full",7],
-      ["tasks-module-window","selected",5],["dispatch-summary","selected",1],["task-graph-memo","selected",2]
-    ]))throw fail("exact A19 native and supporting inventory changed");
-  const labels=bound.ticketLabels;
-  const intended=["product-build",...cohorts.map(c=>"unit-"+c.key),...nodeCohorts.map(c=>"node-"+c.key),...witnesses.map(c=>"browser-"+c.key)];
-  if(!labels||new Set(Object.keys(labels)).size!==intended.length||intended.some(k=>!Array.isArray(labels[k])||!labels[k].length||new Set(labels[k]).size!==labels[k].length||labels[k].some(t=>t!=="A19")))throw fail("original ticket scope labels unverified");
-  if(bound.expectedCounts.vitestIntended!==cohorts.reduce((n,c)=>n+c.count,0)||bound.expectedCounts.node!==nodeCohorts.reduce((n,c)=>n+c.count,0)||bound.expectedCounts.browser!==witnesses.reduce((n,c)=>n+c.titles.length,0))throw fail("bound expected counts inconsistent");
+  const counts=bound.expectedCounts;
+  if(bound.status!=="BOUND-REVIEWED"||bound.qualityInventoryReviewed!==true||![b,tree,...sourceTips,...productParents].every(v=>/^[a-f0-9]{40}$/.test(v))||bound.branch!==ref.slice("refs/heads/".length)||productParents.length!==1||
+    cohorts.length!==10||new Set(cohorts.map(c=>c.key)).size!==10||cohorts.some(c=>!/^[a-z-]+$/.test(c.key)||!/^([a-z0-9_./-]+)\.test\.ts$/.test(c.file)||c.file.includes("..")||! /^[a-f0-9]{64}$/.test(c.hash)||!["full","selected"].includes(c.mode)||c.titles.length!==c.count||c.registeredTitles.length!==c.registeredCount||new Set(c.registeredTitles).size!==c.registeredCount||new Set(c.titles).size!==c.count||!c.titles.every(x=>c.registeredTitles.includes(x))||
+    !["original-matrix","owned-hard-termination","windows-native-file-hold"].includes(c.kind))||
+    !Array.isArray(bound.fixtures)||bound.fixtures.length!==11||bound.fixtures.some(f=>!/^([a-zA-Z0-9_./-]+)\.(mjs|ts)$/.test(f.file)||f.file.includes("..")||! /^[a-f0-9]{64}$/.test(f.sha256))||
+    new Set(bound.fixtures.map(f=>f.file)).size!==11||bound.hardTerminationContract?.helper!=="tests/fixtures/owned-crash.ts"||
+    !/^[a-f0-9]{64}$/.test(bound.hardTerminationContract?.sha256??"")||
+    !bound.fixtures.some(f=>f.file===bound.hardTerminationContract.helper&&f.sha256===bound.hardTerminationContract.sha256)||
+    bound.hardTerminationContract.requiredNativeSignal!=="SIGKILL"||
+    bound.hardTerminationContract.requiresOwnedChildAtActualBoundary!==true||
+    bound.hardTerminationContract.requiresStaleLeaseIdentityAndBytes!==true||
+    bound.hardTerminationContract.qualifiesFromExactPassedBoundCaseOnly!==true||
+    counts.originalMatrix!==35||counts.ownedHardTermination!==11||counts.windowsNativeFileHold!==5||counts.selected!==51||counts.registered!==87||counts.notSelectedByDesign!==36||
+    cohorts.filter(c=>c.kind==="original-matrix").reduce((n,c)=>n+c.count,0)!==35||
+    cohorts.filter(c=>c.kind==="owned-hard-termination").reduce((n,c)=>n+c.count,0)!==11||
+    cohorts.filter(c=>c.kind==="windows-native-file-hold").reduce((n,c)=>n+c.count,0)!==5||
+    counts.linux.passed!==46||counts.linux.platformSkipped!==5||counts.win32.passed!==51||counts.win32.platformSkipped!==0||
+    Object.keys(bound.planJournalBoundaries??{}).length!==3||!cohorts.find(c=>c.key==="plan-crash")?.titles.every(t=>Object.hasOwn(bound.planJournalBoundaries,t))||
+    new Set(Object.values(bound.planJournalBoundaries)).size!==3||
+    !["actual-spilled-hot-rollback","actual-committed-transaction","actual-unspilled-nonhot-then-owner-write"].every(v=>Object.values(bound.planJournalBoundaries).includes(v)))
+    throw fail("storage exact manifest and native host expectation invalid");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
-    process.platform !== "linux" || process.arch !== "x64" || e.RUNNER_OS !== "Linux" || e.RUNNER_ARCH !== "X64" ||
-    e.HUHU_ADMISSION_RUNNER_LABEL !== "ubuntu-22.04" || !e.ImageOS || !e.ImageVersion ||
+    !["linux","win32"].includes(process.platform) || process.arch !== "x64" || e.RUNNER_OS !== (win?"Windows":"Linux") || e.RUNNER_ARCH !== "X64" ||
+    e.HUHU_ADMISSION_RUNNER_LABEL !== label || !e.ImageOS || !e.ImageVersion ||
     !/^[a-f0-9]{40}$/.test(e.GITHUB_SHA ?? "") || !/^\d+$/.test(e.GITHUB_RUN_ID ?? "") ||
     !/^\d+$/.test(e.GITHUB_RUN_ATTEMPT ?? "") || !path.isAbsolute(e.RUNNER_TEMP ?? "") ||
     fs.realpathSync.native(e.GITHUB_WORKSPACE) !== qa
@@ -115,27 +118,45 @@ function validate() {
   for(const tip of sourceTips)git(qa,"merge-base","--is-ancestor",tip,b);
   report.workflowOnlyPaths=approved;
   report.ancestry=[...sourceTips,b,e.GITHUB_SHA];
-  report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
+  report.runner = { platform, label, release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
+}
+function snapshotRoot() {
+  const names = fs.readdirSync(own);
+  const known = ["public", "preflight-native-tmp", "scratch", "product", "pnpm-store", "browsers"];
+  return { entries: names.length, unknown: names.filter((name) => !known.includes(name)).length,
+    public: names.includes("public"), preflightNativeTemp: names.includes("preflight-native-tmp"),
+    runtimeScratch: names.includes("scratch"), product: names.includes("product"),
+    store: names.includes("pnpm-store"), browsers: names.includes("browsers") };
+}
+function intactPreflightLayout() {
+  const shape = snapshotRoot();
+  report.ownedRootLayout = shape;
+  if (shape.entries !== 2 || !shape.public || !shape.preflightNativeTemp || shape.unknown !== 0)
+    throw fail("stale private data in owned run directory");
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-a19-native-linux-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a12-storage-native-r6-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
   storeBase = path.join(own, "pnpm-store");
+  // Native resource probes may use TMP during preflight. They cannot create
+  // or reuse the future test scratch/store, and their files are never read,
+  // uploaded, or used to establish runtime ownership.
+  const nativeTemp = path.join(own, "preflight-native-tmp");
   if (mode === "--preflight") {
     fs.mkdirSync(own, { mode: 0o700 });
     fs.mkdirSync(publicDir, { mode: 0o700 });
+    fs.mkdirSync(nativeTemp, { mode: 0o700 });
   }
-  for (const directory of [own, publicDir]) {
+  for (const directory of [own, publicDir, nativeTemp]) {
     if (!fs.lstatSync(directory).isDirectory() || fs.realpathSync.native(directory) !== directory)
       throw fail("owned output directory is not canonical");
   }
+  intactPreflightLayout();
   if (mode === "--run") {
-    if (fs.readdirSync(own).some((entry) => entry !== "public"))
-      throw fail("stale private data in owned run directory");
     const prior = JSON.parse(fs.readFileSync(path.join(publicDir, "summary.json"), "utf8"));
     if (prior.candidate !== e.GITHUB_SHA || prior.run !== e.GITHUB_RUN_ID || prior.attempt !== e.GITHUB_RUN_ATTEMPT ||
         prior.status !== "initial admission passed; not verification")
@@ -148,9 +169,10 @@ function initDirectory(mode) {
   e.HUHU_QA_PRODUCT_DIR = product;
   e.HUHU_QA_SCRATCH_DIR = scratch;
   e.npm_config_store_dir = storeBase;
-  e.TMPDIR = scratch;
-  e.TMP = scratch;
-  e.TEMP = scratch;
+  const temp = mode === "--preflight" ? nativeTemp : scratch;
+  e.TMPDIR = temp;
+  e.TMP = temp;
+  e.TEMP = temp;
   e.PLAYWRIGHT_BROWSERS_PATH = path.join(own,"browsers");
   checkProduct(null);
 }
@@ -205,68 +227,18 @@ function readReceipt(file, exit) {
 function stages() {
   const items=[];
   const add=(name,before,after,args,seconds,needs=[],extra={})=>items.push({name,before,after,args,seconds,needs,...extra});
-  const browser=(w)=>{
-    const args=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w.file+":"+w.line,"--workers=1","--reporter=list,json"];
-    const title="browser-"+w.key;
-    add(title,b,b,args,12*60,["product-build"],{witness:w,privateReport:path.join(own,title+".json")});
-  };
-  add("create-product",null,b,["git","worktree","add","--detach",product,b],120);
+  add("create-product",null,b,["git","worktree","add","--detach",slash(product),b],120);
   add("pnpm-version",b,b,["pnpm","--version"],60,["create-product"]);
-  add("pnpm-store",b,b,["pnpm","store","path","--store-dir="+storeBase],60,["pnpm-version"]);
-  add("frozen-install",b,b,["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],40*60,["pnpm-store"]);
-  add("vitest-version",b,b,["pnpm","exec","vitest","--version"],60,["frozen-install"]);
-  for(const c of cohorts){const name="unit-"+c.key;
-    add(name,b,b,["pnpm","exec","vitest","run",c.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json",
-       "--reporter="+path.join(qa,".github/scripts/workbench-scoped-ordinary-report.mjs"),"--outputFile.json="+path.join(own,name+".json"),...(c.mode==="selected"?[selectedPattern(c)]:[])],12*60,["frozen-install","vitest-version"],
-       {cohort:c,privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});}
-  for(const c of nodeCohorts)add("node-"+c.key,b,b,["node","--test","--test-concurrency=1","--test-reporter=tap",c.file],300,["frozen-install"],{node:c});
-  add("product-build",b,b,["pnpm","build"],45*60,["frozen-install"]);
-  for(const w of witnesses)browser(w);
+  add("pnpm-store",b,b,["pnpm","store","path","--store-dir="+slash(storeBase)],60,["pnpm-version"]);
+  add("frozen-install",b,b,["pnpm","install","--frozen-lockfile","--store-dir="+slash(storeBase)],40*60,["pnpm-store"]);
+  const wrapper=slash(path.join(qa,".github/scripts/workbench-storage-report.mjs"));
+  add("vitest-version",b,b,["node",wrapper,"--version"],60,["frozen-install"]);
+  for(const c of cohorts){
+    const name="unit-"+c.key;
+    add(name,b,b,["node",wrapper,"--run",c.key],12*60,["frozen-install","vitest-version"],
+      {cohort:c,privateReport:path.join(own,name+".json"),receiptFile:path.join(own,name+"-vitest-receipt.json")});
+  }
   return items;
-}
-function verifyA19Inputs(){
-  return bound.sourceInputs.map(item=>{
-    const file=path.join(product,item.file);
-    if(!fs.lstatSync(file).isFile()||fs.realpathSync.native(file)!==file||digest(fs.readFileSync(file))!==item.hash)throw fail("bound A19 support source or real seed changed");
-    return {file:item.file,sha256:item.hash};
-  });
-}
-function verifiedDesktopBuild(){
-  const file=path.join(product,"apps/desktop/out/build-info.json"),main=path.join(product,"apps/desktop/out/main/index.js");
-  if(!fs.lstatSync(file).isFile()||fs.realpathSync.native(file)!==file||!fs.lstatSync(main).isFile()||fs.realpathSync.native(main)!==main||fs.statSync(main).size<=0)throw fail("exact current native build files absent");
-  const bytes=fs.readFileSync(file),info=JSON.parse(bytes);
-  if(info.commit!==b||info.version!==bound.version||!Number.isFinite(Date.parse(info.builtAt)))throw fail("build-info does not identify the pinned product");
-  const required=["apps/desktop/out/main/index.js","apps/desktop/out/main/engine.js","apps/desktop/out/preload/index.js","apps/desktop/out/renderer-graph/desktop.html"];
-  const nativeFiles=required.map(relative=>{
-    const f=path.join(product,relative);
-    if(!fs.lstatSync(f).isFile()||fs.realpathSync.native(f)!==f||fs.statSync(f).size<=0)throw fail("compiled native source artifact missing");
-    const bytes=fs.readFileSync(f);return {file:relative,bytes:bytes.length,sha256:digest(bytes)};
-  });
-  const graphRoot=path.join(product,"apps/desktop/out/renderer-graph");
-  if(fs.realpathSync.native(graphRoot)!==graphRoot||!fs.lstatSync(graphRoot).isDirectory())throw fail("compiled renderer graph missing");
-  const entries=fs.readdirSync(graphRoot,{recursive:true}).filter(name=>/\.(?:js|css)$/.test(name)).sort();
-  if(!entries.some(name=>name.endsWith(".js"))||!entries.some(name=>name.endsWith(".css")))throw fail("compiled renderer graph absent");
-  const rows=entries.map(relative=>{
-    const target=path.join(graphRoot,relative);
-    if(fs.realpathSync.native(target)!==target||!fs.lstatSync(target).isFile())throw fail("compiled renderer artifact changed");
-    const bytes=fs.readFileSync(target);return {file:relative,bytes:bytes.length,sha256:digest(bytes)};
-  });
-  return {commit:info.commit,version:info.version,sha256:digest(bytes),nativeFiles,rendererGraph:{count:rows.length,bytes:rows.reduce((n,row)=>n+row.bytes,0),sha256:digest(JSON.stringify(rows))}};
-}
-function verifiedNativeRuntime(){
-  const under=path.join(product,"node_modules")+path.sep;
-  const actual=(relative,version)=>{
-    const file=fs.realpathSync.native(path.join(product,relative));
-    if(!file.startsWith(under)||!fs.lstatSync(file).isFile()||JSON.parse(fs.readFileSync(file)).version!==version)throw fail("exact pinned native test dependency unavailable");
-    return path.dirname(file);
-  };
-  const electron=actual("node_modules/electron/package.json",bound.nativeRuntime.electron);
-  actual("apps/desktop/node_modules/electron/package.json",bound.nativeRuntime.electron);
-  actual("node_modules/@playwright/test/package.json",bound.nativeRuntime.playwright);
-  const binary=path.join(electron,"dist/electron");
-  if(fs.realpathSync.native(binary)!==binary||!fs.lstatSync(binary).isFile()||fs.statSync(binary).size<1)throw fail("actual Linux Electron executable absent");
-  fs.accessSync(binary,fs.constants.X_OK);
-  return {electron:bound.nativeRuntime.electron,playwright:bound.nativeRuntime.playwright,executableBytes:fs.statSync(binary).size,headed:"Xvfb + D-Bus; original Electron launch helper"};
 }
 function configureStore(log) {
   const actual = fs.readFileSync(log, "utf8").trim();
@@ -280,7 +252,7 @@ function configureStore(log) {
 async function runStage(stage) {
   const record = {
     name: stage.name, ticketLabels:bound.ticketLabels[stage.name]??[], before: stage.before, expectedAfter: stage.after,
-    selection: stage.cohort?.file ?? stage.witness?.file ?? (stage.node?.file??null),
+    selection: stage.cohort?.file ?? null,
     status: "not run", at: new Date().toISOString(),
   };
   report.stages.push(record);
@@ -325,50 +297,25 @@ async function runStage(stage) {
     if (stage.before && report.lockfile &&
         digest(fs.readFileSync(path.join(product, "pnpm-lock.yaml"))) !== report.lockfile)
       throw fail("frozen product lockfile changed between revisions");
-    if(stage.cohort||stage.witness||stage.name==="product-build")record.boundA19Inputs=verifyA19Inputs();
-    if(stage.node){record.testSourceSha256=digest(fs.readFileSync(path.join(product,stage.node.file)));if(record.testSourceSha256!==stage.node.hash)throw fail("Node manifest source differs");}
-    if (stage.cohort) {
-      if (report.vitest !== "3.2.7" ||
-          JSON.parse(fs.readFileSync(path.join(product, "node_modules/vitest/package.json"), "utf8")).version !== "3.2.7")
-        throw fail("actual pinned Vitest version unverified before test");
-      if (fs.existsSync(stage.privateReport) || fs.existsSync(stage.receiptFile))
-        throw fail("unexpected previous private test report or receipt");
-      record.testSourceSha256 = digest(fs.readFileSync(path.join(product, stage.cohort.file)));
-      if(record.testSourceSha256!==stage.cohort.hash)throw fail("bound original unit file changed");
-
+    if(stage.cohort){
+      if(report.vitest!=="3.2.7"||JSON.parse(fs.readFileSync(path.join(product,"node_modules/vitest/package.json"),"utf8")).version!=="3.2.7"||
+        fs.existsSync(stage.privateReport)||fs.existsSync(stage.receiptFile))throw fail("actual exact storage reporter or Vitest initialization unverified");
+      record.testSourceSha256=digest(fs.readFileSync(path.join(product,stage.cohort.file)));
+      if(record.testSourceSha256!==stage.cohort.hash||!bound.fixtures.every(f=>digest(fs.readFileSync(path.join(product,f.file)))===f.sha256))throw fail("bound actual storage fixture/test source changed");
     }
-    if(stage.witness){
-      const preceding=report.stages.find(v=>v.name==="product-build"&&v.status==="passed");
-      record.desktopBuildInfo=verifiedDesktopBuild();
-      if(!preceding||JSON.stringify(preceding.desktopBuildInfo)!==JSON.stringify(record.desktopBuildInfo))throw fail("native test cannot bind unchanged prior current desktop build");
-      record.nativeRuntime=verifiedNativeRuntime();
-      const file=path.join(product,"tests/e2e",stage.witness.file);
-      const ordinary=fs.readFileSync(file,"utf8");
-      if(fs.existsSync(stage.privateReport)||stage.phaseReceipt&&fs.existsSync(stage.phaseReceipt))throw fail("unexpected previous private browser result");
-      record.testSourceSha256=digest(Buffer.from(ordinary));
-      if(record.testSourceSha256!==stage.witness.hash)throw fail("bound original user-entry source changed");
-
-    }
-    if (!stage.args.every(v=>safeToken(v)||(stage.cohort?.mode==="selected"&&v===selectedPattern(stage.cohort)))) throw fail("unexpected owned command token");
+    if(!stage.args.every(safeToken))throw fail("unexpected owned command token");
     preflight = admission(stage.name);
     previous = samplePlatformResources(preflight);
     sampleRecord(previous, "before");
     if (!initialFloor(previous)) throw fail("immediate resource floor not established");
     const fd = fs.openSync(log, "wx");
     try {
-      child = spawn("python3", [path.join(qa, ".github/scripts/workbench-owned-command.py"), ...stage.args], {
-        cwd: stage.before ? product : qa,
-        env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
-          HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
-          ...(stage.witness && { PLAYWRIGHT_JSON_OUTPUT_FILE:stage.privateReport }),
-          ...(stage.phaseReceipt && { HUHU_QA_B15_PHASE_RECEIPT:stage.phaseReceipt }),
-          ...(stage.cohort && {
-            HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name, HUHU_QA_CASE_SHA: stage.before,
-            HUHU_QA_VITEST_RECEIPT: stage.receiptFile,
-          }),
-        },
-        detached: true,
-        stdio: ["ignore", fd, fd],
+      const env={...e,HUHU_QA_STOP_FILE:stopFile,HUHU_QA_SUPERVISOR_FILE:supervisorFile,
+        HUHU_QA_SUPERVISOR_PARENT_PID:String(process.pid),HUHU_QA_CASE_SHA:b,HUHU_QA_COMMAND_STAGE:stage.name,
+        ...(stage.cohort&&{HUHU_QA_CASE_FILE:stage.cohort.file,HUHU_QA_CASE_STAGE:stage.name,HUHU_QA_VITEST_RECEIPT:stage.receiptFile})};
+      if(win)env.HUHU_QA_FIXED_COMMAND=stage.args.join(" ");
+      child=spawn(win?"pwsh":"python3",win?["-NoProfile","-NonInteractive","-File",path.join(qa,".github/scripts/workbench-owned-command.ps1")]:[path.join(qa,".github/scripts/workbench-owned-command.py"),...stage.args],{
+        cwd:stage.before?product:qa,env,detached:!win,windowsHide:true,stdio:["ignore",fd,fd],
       });
     } finally { fs.closeSync(fd); }
     const done = new Promise((resolve) => {
@@ -403,13 +350,14 @@ async function runStage(stage) {
     clearTimeout(timer);
     clearTimeout(killTimer);
     record.exit = exit ?? null;
-    if (!childError && !exit?.signal && Number.isInteger(exit?.code)) {
-      if (!fs.existsSync(supervisorFile)) {
-        record.receiptPresence = { supervisor: false, vitest: !!stage.receiptFile && fs.existsSync(stage.receiptFile),
-          json: !!stage.privateReport && fs.existsSync(stage.privateReport) };
-        throw fail("independent supervisor receipt missing; no case can be certified");
-      }
-      record.supervisor = readReceipt(supervisorFile, exit);
+    if(!childError&&!exit?.signal&&Number.isInteger(exit?.code)){
+      if(!fs.existsSync(supervisorFile))throw fail("independent supervisor receipt missing");
+      if(win){
+        const r=JSON.parse(fs.readFileSync(supervisorFile,"utf8"));
+        if(r.protocol!==1||r.platform!=="win32"||r.exitCode!==exit.code||!["child-exit","stop-requested","supervision-error"].includes(r.outcome)||
+          (r.outcome==="child-exit"&&(r.drained!==true||r.rootExitCode!==exit.code)))throw fail("Windows Job supervisor receipt unverified");
+        record.supervisor={outcome:r.outcome,exitCode:r.exitCode,rootExitCode:r.rootExitCode,drained:r.drained,platform:r.platform};
+      }else record.supervisor=readReceipt(supervisorFile,exit);
     }
     const final = samplePlatformResources(preflight);
     sampleRecord(final, "after");
@@ -423,24 +371,12 @@ async function runStage(stage) {
     // checkout and a normal owned child exit. No stale reports can qualify.
     checkProduct(stage.after);
     record.observedAfter = stage.after;
-    if(stage.cohort || stage.witness || stage.node) {
-      try {record.tests=stage.cohort?summarizeUnit(stage,exit.code,log,product,b):stage.node?summarizeNode(stage,exit.code,log):summarizeBrowser(stage,exit.code,product,publicDir);}
-      catch {record.tests={verdict:"incomplete",reason:"bound original structured test evidence absent or unreadable"};}
-      record.status=record.tests.verdict; record.reason=record.tests.reason;
+    if(stage.cohort){
+      try{record.tests=summarizeStorage(stage,exit.code,log,product,b,platform);}catch{record.tests={verdict:"incomplete",reason:"bound storage structured evidence absent or unreadable"};}
+      record.status=record.tests.verdict;record.reason=record.tests.reason;
       writePublic(stage.name+"-cases.json",record.tests);
-    } else {
-      if (exit.code !== 0) {
-        if(stage.name==="product-build"){
-          record.status="failed";record.reason="original bounded "+stage.name+" exited nonzero";
-          try{record.quality=qualityDiagnostics(stage.name,log,product,git(product,"ls-files","-z").split("\u0000").filter(Boolean));}
-          catch {record.quality={diagnostics:[{kind:"private-diagnostics-unavailable"}],firstProductError:null};}
-          writePublic(stage.name+"-diagnostics.json",record.quality);
-          return;
-        }
-        throw fail("owned setup or git command failed");
-      }
-      if(stage.name==="product-build"){record.desktopBuildInfo=verifiedDesktopBuild();record.productBuild=true;}
-
+    }else{
+      if(exit.code!==0)throw fail("owned setup or git command failed");
       if (stage.name === "pnpm-version") {
         if (fs.readFileSync(log, "utf8").trim() !== "12.10.1") throw fail("pinned pnpm version unverified");
         report.pnpm = "12.10.1";
@@ -492,6 +428,7 @@ try {
     const sample = samplePlatformResources(initial);
     writePublic("runner-periodic-probe.json", sample);
     if (performance.now() - at > 5000 || !initialFloor(sample)) throw fail("periodic initial resource floor unverified");
+    intactPreflightLayout();
     report.status = "initial admission passed; not verification";
   } else {
     if (process.versions.node.split(".")[0] !== "24") throw fail("pinned Node major unverified");
@@ -499,9 +436,13 @@ try {
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
       report.stages.every((stage) => stage.status==="passed");
-    report.status = complete ? "exact A19 selected ordinary scopes, current desktop build and two Linux headed Electron witnesses passed; not all A19, A24 or release" : "incomplete";
+    const sums=report.stages.filter(s=>s.tests?.counts).reduce((acc,s)=>{for(const k of ["registered","selected","passed","failed","platformSkipped","notSelectedRegistered","notSelectedSkipped"])acc[k]=(acc[k]??0)+s.tests.counts[k];return acc;},{});
+    report.actualCounts=sums;
+    report.actualOwnedHardTerminationQualified=report.stages.filter(s=>s.tests?.selection==="owned-hard-termination").reduce((n,s)=>n+(s.tests.hardTerminationEvidence?.qualifiedCases??0),0);
+    const certified=complete&&report.actualOwnedHardTerminationQualified===bound.expectedCounts.ownedHardTermination&&sums.registered===87&&sums.selected===51&&sums.passed===bound.expectedCounts[platform].passed&&sums.platformSkipped===bound.expectedCounts[platform].platformSkipped&&sums.failed===0&&sums.notSelectedRegistered===36&&sums.notSelectedSkipped===36;
+    report.status=certified?"host-specific A12 storage witnesses qualified; not A24 or whole-ticket acceptance":"incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
-    if (!complete) process.exitCode = 1;
+    if (!certified) process.exitCode = 1;
   }
 } catch (error) {
   report.status = "blocked";
