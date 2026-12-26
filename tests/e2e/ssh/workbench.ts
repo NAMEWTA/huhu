@@ -136,7 +136,10 @@ export async function transferAction(row: Locator, name: string) {
   const trigger = row.getByRole("button", { name: /^操作 / });
   await trigger.click();
   const menu = await controlledMenu(trigger);
+  const id = await menu.getAttribute("id");
   await menu.getByRole("menuitem", { name, exact: true }).click();
+  // The transfer may finish before its action menu exits. A second command needs the invoker back.
+  await expect(row.page().locator(`[id=${JSON.stringify(id)}]`)).toHaveCount(0);
 }
 
 export async function shortcutPanel(run: Locator) {
