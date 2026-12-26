@@ -89,13 +89,14 @@ export function verifyDesktopAsar(archive, projections) {
     throw new Error("应用名、版本或提交标识无效");
   const assets = [];
   for (const name of entries) {
-    if (!name.startsWith(asarRenderer)) continue;
+    if (name !== asarRenderer.slice(0, -1) && !name.startsWith(asarRenderer)) continue;
     // Verify physical ownership before reading even the manifest. ASAR otherwise
     // resolves links and transparently reads entries from the unpacked directory.
     const entry = statFile(archive, path.normalize(name), false);
     if ("link" in entry || entry.unpacked) throw new Error(`Renderer asset must remain in ASAR: ${name}`);
     if (!entry.files) assets.push(name.slice(asarRenderer.length));
   }
+  if (!assets.includes(RENDERER_MANIFEST)) throw new Error("Missing ASAR renderer manifest");
   const d = parseRendererManifest(JSON.parse(readEntry(asarRenderer + RENDERER_MANIFEST).toString("utf8")), "desktop");
   const w = directoryManifest(path.join(path.dirname(archive), "web"), "web");
   assertShared(d, w);
