@@ -85,8 +85,14 @@ test("任务、批注、无关插件与带索引回执的自动保存不触发�
 });
 test("跨目录移动仅失效两个父目录和失去归属的子树，目录删除不残留后代", async () => {
   const first = tree.explorer.refreshToken;
+  const invalidated: string[] = [];
+  const unsubscribe = tree.explorer.watchDirectories((affected) =>
+    invalidated.push(...["", "left", "right", "other"].filter(affected)),
+  );
   await send("vault.fileChanged", { path: "right/a.md", from: "left/a.md", change: "renamed" });
-  expect(tree.explorer.refreshToken).toBeGreaterThan(first);
+  expect(tree.explorer.refreshToken).toBe(first);
+  expect(invalidated).toEqual(["left", "right"]);
+  unsubscribe();
   expect([...tree.loaded.keys()].sort()).toEqual(["", ".agents", "left/nested"]);
   await send("vault.dirChanged", { path: "left" });
   expect([...tree.loaded.keys()]).toEqual([".agents"]);
@@ -146,4 +152,32 @@ test("撤权之前挂起的草稿保存完成后，不继续复制，旧入口�
   } finally {
     flush.mockRestore();
   }
+});
+
+test("旧目录分页被同目录事件超越时不能续页或回填，并行目录仍能读完", async () => {
+  const stale = Promise.withResolvers<unknown>();
+  const sibling = Promise.withResolvers<unknown>();
+  const fresh = { path: "left/new.md", kind: "file", name: "new.md" };
+  engine.call
+    .mockClear()
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(sibling.promise)
+    .mockResolvedValue({ entries: [fresh] });
+  const previous = tree.deps.list("left");
+  const unaffected = tree.deps.list("right");
+  await send("vault.fileChanged", { path: "left/old.md", change: "deleted" });
+  await act(async () => {
+    await tree.deps.list("left");
+    stale.resolve({ entries: [{ ...fresh, path: "left/old.md" }], nextCursor: "stale" });
+    sibling.resolve({ entries: [] });
+    await unaffected;
+    await expect(previous).rejects.toThrow();
+  });
+  expect(engine.call.mock.calls.map(([name, input]) => [name, input.dir])).toEqual([
+    ["vault.list", "left"],
+    ["vault.list", "right"],
+    ["vault.list", "left"],
+  ]);
+  expect(tree.loaded.get("left")?.entries.map((e) => e.path)).toEqual(["left/new.md"]);
+  expect(tree.loaded.has("right")).toBe(true);
 });
