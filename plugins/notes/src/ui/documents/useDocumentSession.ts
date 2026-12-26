@@ -1,12 +1,17 @@
 import {
   browserSessionLifetime,
   type RecordDraft,
+  type VaultMetadata,
   queryKey,
   registerDirtyDoc,
   registerFlusher,
+  useCapability,
+  useDiscoveredCapabilities,
   useEngine,
   useQueryClient,
 } from "@huhu/workbench";
+import { extensionOf } from "@huhu/ui";
+import { MARKDOWN_EXT } from "../../shared/text-encoding.js";
 import { releaseDocumentProviders } from "@huhu/editor/document-provider-lifetime";
 import { browserNoteDraft } from "./browser-note-draft.js";
 import { agentsSessionEngine } from "./agents-session-engine.js";
@@ -20,6 +25,41 @@ export const documentSessions = new DocumentSessionRegistry();
 const agentSessions = new WeakSet<DocumentSession>();
 type Source = "note" | "agents";
 
+const metadata = { view: "metadata" } as const;
+type Grants = readonly { name: string }[];
+type Read<T> = { status: "pending" | "success" | "error"; data: T | undefined } | undefined;
+
+function bodyAccess(vaultId: string, vault: Read<VaultMetadata>, grants: Read<Grants>) {
+  if (vault?.status === "success" && vault.data?.id === vaultId && vault.data.readOnly) return "readonly";
+  if (vault?.status === "error" || grants?.status === "error") return "failed";
+  if (vault?.status !== "success" || grants?.status !== "success") return "pending";
+  if (vault.data?.id !== vaultId || vault.data.readOnly !== false) return "failed";
+  return grants.data?.some(({ name }) => name === "notes.save") ? "ready" : "denied";
+}
+
+export function useNoteWriteAccess(session: DocumentSession | null) {
+  const engine = useEngine();
+  const vault = useCapability<VaultMetadata>("vault.info", metadata);
+  const grants = useDiscoveredCapabilities();
+  const state = bodyAccess(engine.vaultId, vault, grants);
+  const paused = state !== "ready";
+  useLayoutEffect(() => {
+    if (paused) return session?.holdAutosave();
+  }, [paused, session]);
+  const notice = {
+    pending: "正在确认编辑权限，暂时只能阅读。",
+    failed: "无法确认编辑权限，暂时只能阅读。",
+    readonly: "此资料库以只读方式打开，不能编辑或保存文档。",
+    denied: "当前没有保存笔记的权限。",
+    ready: "",
+  }[state];
+  const retry = () => {
+    if (vault.isError || vault.data?.id !== engine.vaultId || vault.data.readOnly !== false) void vault.refetch();
+    if (grants.isError) void grants.refetch();
+  };
+  return { notice, retry: state === "failed" ? retry : undefined };
+}
+
 function bindDocument(
   engine: ReturnType<typeof useEngine>,
   qc: ReturnType<typeof useQueryClient>,
@@ -30,9 +70,20 @@ function bindDocument(
   const autosave = () =>
     qc.getQueryData<{ editor: { autosave: boolean } }>(queryKey(engine.vaultId, "settings.get"))?.editor.autosave;
   if (source === "agents") return { engine: agentsSessionEngine(engine), autosave };
+  // The shell observes both queries across pages. Inspect their current
+  // generation at submission, including queued saves after the editor parks.
+  const canSaveBody = () =>
+    bodyAccess(
+      engine.vaultId,
+      qc.getQueryState<VaultMetadata>(queryKey(engine.vaultId, "vault.info", metadata)),
+      qc.getQueryState<Grants>(
+        queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
+      ),
+    ) === "ready";
   return {
     engine,
     autosave,
+    ...(MARKDOWN_EXT.has(extensionOf(path)) && { canSaveBody }),
     onSaved: () => {
       void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "notes.backlinks", { path }) });
       if (archive?.kind === "archive")
@@ -122,6 +173,7 @@ export function useDocumentSession(
           const session = new DocumentSession({
             id,
             engine: binding.engine,
+            ...(binding.canSaveBody && { canSaveBody: binding.canSaveBody }),
             ...(browserDraft && { browserDraft }),
             ...(binding.onSaved && { onSaved: binding.onSaved }),
             autosave: () => binding.autosave?.() ?? autosaveRef.current,

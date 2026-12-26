@@ -70,7 +70,7 @@ vi.mock("@huhu/workbench", async (original) => ({
 let props: NoteDocumentProps;
 let draft: object | null;
 const session = () => documentSessions.get(vaultId, props.path)!;
-const editor = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: "正文" });
+const editor = () => screen.getByRole("textbox", { name: "正文" }) as HTMLTextAreaElement;
 const writes = () => call.mock.calls.filter(([name]) => name === "notes.save").map(([, input]) => input);
 const renderDocument = async () => {
   const view = render(<NoteDocument {...props} />);
@@ -235,7 +235,7 @@ test("同库新连接不能沿用旧代写权限，草稿等到授权确认后�
   await act(async () => view.rerender(show()));
   await screen.findByRole("textbox", { name: "正文" });
   expect(editor().readOnly).toBe(true);
-  const restore = () => screen.getByTestId<HTMLButtonElement>("note-draft-restore");
+  const restore = () => screen.getByTestId("note-draft-restore") as HTMLButtonElement;
   expect(restore().disabled).toBe(true);
   expect(editor().value).toBe("原文");
   expect(session().getSnapshot().draft?.text).toBe("昨日草稿");
@@ -245,4 +245,51 @@ test("同库新连接不能沿用旧代写权限，草稿等到授权确认后�
   expect(editor().value).toBe("昨日草稿");
   await save();
   expect(writes()).toEqual([expect.objectContaining({ text: "昨日草稿", expectedVersion: "v1" })]);
+});
+
+test("首次待定时可切到只读源码，保存状态通知中撤权不提交，恢复后再停放只保存一次", async () => {
+  autosave = true;
+  cache.delete(vaultKey);
+  const update = await renderDocument();
+  await act(async () => {
+    fireEvent.change(screen.getByTestId("note-toolbar").querySelector("select")!, { target: { value: "source" } });
+  });
+  expect(editor().dataset.mode).toBe("source");
+  expect(editor().readOnly).toBe(true);
+  cache.set(vaultKey, success(metadata));
+  update();
+  fireEvent.change(editor(), { target: { value: "源码草稿" } });
+  const original = session();
+  const stop = original.subscribe(() => {
+    if (original.getSnapshot().state === "saving") cache.set(vaultKey, success({ ...metadata, readOnly: true }));
+  });
+  await save();
+  stop();
+  expect(writes()).toEqual([]);
+  expect(original.getSnapshot()).toMatchObject({ state: "dirty", text: "源码草稿", writeUnconfirmed: false });
+  cache.set(vaultKey, success(metadata));
+  update();
+  const release = documentSessions.retainForPark(original);
+  try {
+    cleanup();
+    await waitFor(() => expect(original.getSnapshot().hasUnsaved).toBe(false));
+    expect(writes()).toEqual([expect.objectContaining({ text: "源码草稿", expectedVersion: "v1" })]);
+  } finally {
+    await release();
+  }
+});
+
+test("当前查询暂不可用时，关闭仍保留草稿，不冒充保存成功或确定撤权", async () => {
+  autosave = true;
+  const update = await renderDocument();
+  fireEvent.change(editor(), { target: { value: "应保留" } });
+  cache.delete(grantsKey(1));
+  update();
+  expect(screen.getByText(/正在确认编辑权限/)).toBeTruthy();
+  cleanup();
+  await waitFor(() => expect(documentSessions.get(vaultId, props.path)).toBeUndefined());
+  expect(writes()).toEqual([]);
+  expect(call.mock.calls.filter(([name]) => name === "notes.draft.save")).toEqual([
+    ["notes.draft.save", expect.objectContaining({ text: "应保留", baseVersion: "v1" }), expect.anything()],
+  ]);
 });

@@ -3,22 +3,11 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, controlMotion, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
-import { useWorkbenchTimeZone, createRequestId, host, type VaultMetadata, useCapability } from "@huhu/workbench";
+import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useDeferredValue,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
-import { documentSessions, useDocumentSession } from "./documents/useDocumentSession.js";
+import { documentSessions, useDocumentSession, useNoteWriteAccess } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
 import type { NoteRef } from "./NoteExplorer.js";
 import { n, t } from "./i18n.js";
@@ -41,7 +30,7 @@ const LARGE_DOC_CHARS = 256 * 1024;
 
 export type SaveState = "saved" | "dirty" | "saving" | "conflict";
 export interface NoteDocumentProps extends NoteToolbarProps {
-  detail: ReactNode;
+  detail: React.ReactNode;
   onOpen(path: string, origin?: EditorAssetOpenOrigin): void;
   onRevealPath(path: string): void;
   onClose(): void;
@@ -86,9 +75,9 @@ export function NoteDocument(props: NoteDocumentProps) {
     };
   }>("settings.get", {});
   const ed = settings.data?.editor;
-  const vaultReadOnly = useCapability<VaultMetadata>("vault.info", { view: "metadata" }).data?.readOnly === true;
   // 保存 / 冲突 / 草稿 / flush 全部在 DocumentSession 里（按 (vaultId, path) 引用计数，生命周期长于本组件）
   const { session, snap } = useDocumentSession(path, ed?.autosave !== false);
+  const { notice, retry } = useNoteWriteAccess(session);
   const text: string | null = snap.loaded ? snap.text : null;
   const state: SaveState = snap.state === "error" ? "dirty" : snap.state;
   const committedState = snap.preeditOnly ? "saved" : state;
@@ -96,7 +85,7 @@ export function NoteDocument(props: NoteDocumentProps) {
   const draft = snap.draft;
   const flushError = snap.flushError;
   const encodingUnsupported = flushError === unsupportedEncoding;
-  const readOnly = vaultReadOnly || encodingUnsupported;
+  const readOnly = !!notice || encodingUnsupported;
   const encodingNotice = encodingUnsupported ? (
     <EncodingConversion path={path} onConverted={() => session?.notifyExternalChange()} />
   ) : null;
@@ -238,7 +227,7 @@ export function NoteDocument(props: NoteDocumentProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pushText 只用 ref 与稳定的 onText
   }, [session, snap.loaded, snap.text, setMode]);
 
-  const save = useCallback((): Promise<boolean> => session?.flush() ?? Promise.resolve(true), [session]);
+  const save = useCallback(() => !readOnly && session?.flush(), [readOnly, session]);
   const flushForComments = useCallback(
     (): Promise<boolean> => session?.flush({ untilClean: true }) ?? Promise.resolve(true),
     [session],
@@ -382,13 +371,13 @@ export function NoteDocument(props: NoteDocumentProps) {
                 ) : null}
                 {state === "conflict" && snap.hasUnsaved ? (
                   <>
-                    <Button variant="primary" data-testid="note-merge" onClick={() => void merge()}>
+                    <Button variant="primary" data-testid="note-merge" disabled={readOnly} onClick={() => void merge()}>
                       {n.merge}
                     </Button>
                     <Button data-testid="note-view-diff" onClick={() => void viewDiff()}>
                       {n.viewDiff}
                     </Button>
-                    <Button data-testid="note-keep-mine" onClick={() => void keepMine()}>
+                    <Button data-testid="note-keep-mine" disabled={readOnly} onClick={() => void keepMine()}>
                       {n.keepMine}
                     </Button>
                   </>
@@ -431,6 +420,7 @@ export function NoteDocument(props: NoteDocumentProps) {
               <Button
                 variant="primary"
                 data-testid="note-draft-restore"
+                disabled={readOnly}
                 onClick={() => (comparison.close(), session?.restoreDraft())}
               >
                 {n.restoreDraft}
@@ -486,7 +476,11 @@ export function NoteDocument(props: NoteDocumentProps) {
         </Banner>
       )}
       {locationError && <Banner tone="warning">{locationError}</Banner>}
-      {vaultReadOnly ? <Banner tone="blue">此资料库以只读方式打开，不能编辑或保存文档。</Banner> : null}
+      {notice && (
+        <Banner tone="blue" action={retry && <Button onClick={retry}>重试</Button>}>
+          {notice}
+        </Banner>
+      )}
       <div className="notes-editor-layout">
         <div
           className="notes-editor-body"

@@ -31,6 +31,7 @@ export abstract class SessionState {
   protected disconnectDrain: Promise<void> | null = null;
   protected interruptedWrite: { text?: string } | null = null;
   protected autosave: () => boolean;
+  protected canSaveBody: (() => boolean) | undefined;
   protected readonly autosaveMs: number;
   protected readonly pollMs: number;
   protected onSaved: (() => void) | undefined;
@@ -108,6 +109,7 @@ export abstract class SessionState {
     this.id = opts.id;
     this.kind = documentKindOf(opts.id.path);
     this.engine = opts.engine;
+    this.canSaveBody = opts.canSaveBody;
     this.autosave = opts.autosave ?? (() => true);
     this.autosaveMs = opts.autosaveMs ?? AUTOSAVE_MS;
     this.pollMs = opts.pollMs ?? 2500;
@@ -152,6 +154,7 @@ export abstract class SessionState {
     this.connection = connection;
     const autosave = this.autosave();
     this.engine = binding.engine;
+    this.canSaveBody = binding.canSaveBody;
     this.watchSnapshot();
     this.onSaved = binding.onSaved;
     this.autosave = () => binding.autosave?.() ?? autosave;
