@@ -216,14 +216,26 @@ export function ConnectionWorkspace({
     const measure = () => {
       const size = root.clientWidth;
       if (!size) return;
+      const collapsing = connectionPanelLayout(size).narrow;
+      // Hand off focus before the dock moves inside the closed dialog. A terminal
+      // that already owns focus must keep it, even with multiple panes open.
+      if (collapsing && root.dataset.panel === "true" && dock.current?.contains(root.ownerDocument.activeElement)) {
+        const pane =
+          root.querySelector(".ssh-terminal-pane[data-focused=true]:not([hidden])") ??
+          root.querySelector(".ssh-terminal-pane:not([hidden])");
+        const trigger =
+          pane?.querySelector<HTMLButtonElement>(`button[aria-controls="${panelId}"]`) ??
+          root.querySelector<HTMLButtonElement>(".ssh-view-switch [role=tab][aria-selected=true]");
+        trigger?.focus({ preventScroll: true });
+      }
       setAvailable(size);
-      if (!connectionPanelLayout(size).narrow) showDrawer(false);
+      if (!collapsing) showDrawer(false);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [active]);
+  }, [active, panelId]);
 
   async function openShell(nextDirection = direction) {
     if (!connected || opening.current || panes.length >= MAX_WORKSPACE_PANES) return;
