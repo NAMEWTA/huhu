@@ -20,6 +20,13 @@ test("a restored archive waits for assets, cancels stale results and retries wit
   const show = vi.fn((scope: string | null) => <input aria-label="档案目录" data-current={scope} />);
   const pane = (scope: string | null) => <NotesArchiveGate scope={scope}>{() => show(scope)}</NotesArchiveGate>;
   const view = render(pane(null));
+  const mounted: Node[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { addedNodes } of records) {
+      for (const node of addedNodes) if (node instanceof HTMLInputElement) mounted.push(node);
+    }
+  });
+  observer.observe(view.container, { childList: true, subtree: true });
   expect(load).not.toHaveBeenCalled();
   view.rerender(pane("vault-a:record"));
   expect(screen.getByRole("status")).toBeTruthy();
@@ -36,12 +43,17 @@ test("a restored archive waits for assets, cancels stale results and retries wit
   expect(load).toHaveBeenCalledTimes(3);
   expect(show).not.toHaveBeenCalled();
   await act(async () => retry.resolve({}));
-  expect(show.mock.calls.map(([scope]) => scope)).toEqual(["vault-b:record"]);
+  // A render may be replayed. Check every proposed scope and count actual DOM insertions.
+  expect(new Set(show.mock.calls.map(([scope]) => scope))).toEqual(new Set(["vault-b:record"]));
   const list = screen.getByRole("textbox", { name: "档案目录" });
   list.focus();
   view.rerender(pane("vault-b:type"));
   expect(screen.getByRole("textbox")).toBe(list);
   expect(document.activeElement).toBe(list);
+  await Promise.resolve();
+  observer.disconnect();
+  expect(mounted).toHaveLength(1);
+  expect(mounted[0]).toBe(list);
   expect(list.getAttribute("data-current")).toBe("vault-b:type");
   expect(load).toHaveBeenCalledTimes(3);
 });
