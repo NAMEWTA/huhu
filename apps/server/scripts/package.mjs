@@ -60,7 +60,7 @@ try {
     outdir: path.join(target, "lib"),
     outExtension: { ".js": ".mjs" },
     chunkNames: "chunks/[name]-[hash]",
-    external: [...Object.keys(dependencies), "@napi-rs/keyring", "bufferutil", "utf-8-validate", "cpu-features"],
+    external: [...Object.keys(dependencies), "bufferutil", "utf-8-validate", "cpu-features"],
     banner: {
       js: "import { createRequire as __huhuRequire } from 'node:module'; const require = __huhuRequire(import.meta.url);",
     },

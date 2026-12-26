@@ -37,7 +37,6 @@ export default defineConfig({
         // 原生模块和协议库由桌面运行时加载，工作区源码编入各自入口。
         external: [
           "electron",
-          "@napi-rs/keyring",
           "@parcel/watcher",
           "koffi",
           "bufferutil",

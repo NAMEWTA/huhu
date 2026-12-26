@@ -288,7 +288,11 @@ engineTest(
           files: expect.arrayContaining([expect.objectContaining({ path: draftsPath })]),
         });
         expect(
-          manifest.files.some(({ path: name }) => name.endsWith(".bin") || name.startsWith(".huhu/runtime/")),
+          manifest.files.some(
+            ({ path: name }) =>
+              name.startsWith(".huhu/runtime/") ||
+              (name.endsWith(".bin") && !name.startsWith(".huhu/module-credential-values/")),
+          ),
         ).toBe(false);
         expect(importPackage(archive, destination).vaultId).toBe(engine.vault.id);
         for (const { path: name } of manifest.files) {
@@ -305,15 +309,19 @@ engineTest(
               [alpha, beta].map((accountId) =>
                 expect.objectContaining({
                   accountId,
-                  authState: { [accountPasswordPurpose]: "needs-reconfiguration" },
+                  authState: { [accountPasswordPurpose]: "configured" },
                 }),
               ),
             ),
           },
         });
-        await expect(credentials(restored).use(beta, [accountPasswordPurpose], async () => true)).rejects.toMatchObject(
-          { code: "unbound" },
-        );
+        await expect(
+          credentials(restored).use(
+            beta,
+            [accountPasswordPurpose],
+            async (_, keys) => keys.get(accountPasswordPurpose) === passwords[1],
+          ),
+        ).resolves.toBe(true);
         const edited = result<Draft>(
           await save(restored, id, switched.revision, { ...content, accountId: beta, subject: "恢复后继续编辑" }),
         );

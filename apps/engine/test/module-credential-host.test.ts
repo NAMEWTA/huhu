@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LocalProtectionError, ModuleCredentials } from "@huhu/kernel";
+import { ModuleCredentials } from "@huhu/kernel";
 import { exportPackage, importPackage } from "@huhu/vault";
 import { unzipSync } from "fflate";
 import { assert, expect, test, vi } from "vitest";
@@ -24,14 +24,13 @@ function moduleOwner(engine: RunningEngine) {
   });
 }
 
-test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目录不继承系统密钥", { timeout: 30_000 }, async ({ skip }) => {
+test("模块凭据独立于 Safe 锁，跨设备 ZIP 恢复并重新分配资料库 ID 后仍可用", { timeout: 30_000 }, async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-module-host-"));
   const desktopUserData = path.join(fixture, "user-data");
   const vaultPath = path.join(fixture, "source");
   const restoredPath = path.join(fixture, "restored");
   const archive = path.join(fixture, "vault.zip");
   const marker = `synthetic-module-${randomUUID()}`;
-  const keyIds = new Set<string>();
   let source: RunningEngine | undefined;
   let restored: RunningEngine | undefined;
   mkdirSync(desktopUserData);
@@ -50,21 +49,12 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
     const { protection } = source.moduleCredentialHost;
     const probeId = `huhu/test/module-credentials/${randomUUID()}`;
     const probeKey = Buffer.alloc(32, 1);
-    try {
-      await protection.create(probeId, probeKey);
-    } catch (error) {
-      if (error instanceof LocalProtectionError && error.reason === "unavailable") skip("当前会话的系统钥匙串不可用");
-      throw error;
-    }
-    keyIds.add(probeId);
+    await protection.create(probeId, probeKey);
     await expect(protection.create(probeId, Buffer.alloc(32, 2))).rejects.toMatchObject({ reason: "unavailable" });
     await expect(protection.read(probeId)).resolves.toEqual(probeKey);
 
-    const create = protection.create.bind(protection);
-    const created = vi.spyOn(protection, "create").mockImplementation(async (keyId, key) => {
-      await create(keyId, key);
-      keyIds.add(keyId);
-    });
+    await protection.remove(probeId);
+    const created = vi.spyOn(protection, "create");
     const vaultId = source.vault.id;
     const { localVaultInstanceId: instanceId } = source.moduleCredentialHost;
     await safe(source, "safe.setup", { password: "fixture-only-test-safe" });
@@ -90,7 +80,10 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
     expect(Object.values(unzipSync(readFileSync(archive))).some((bytes) => Buffer.from(bytes).includes(marker))).toBe(
       false,
     );
-    expect(importPackage(archive, restoredPath).vaultId).toBe(vaultId);
+    for (const folder of ["module-credential-keys", "module-credential-values"]) {
+      expect(manifest.files.some(({ path: entry }) => entry.startsWith(".huhu/" + folder + "/"))).toBe(true);
+    }
+    expect(importPackage(archive, restoredPath, { existingVaultIds: [vaultId] }).vaultId).not.toBe(vaultId);
 
     await source.shutdown();
     source = await boot({ vaultPath, desktopUserData });
@@ -100,15 +93,14 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
       await moduleOwner(source).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker),
     ).toBe(true);
 
-    restored = await boot({ vaultPath: restoredPath, desktopUserData });
+    const freshUser = path.join(fixture, "new-device");
+    mkdirSync(freshUser);
+    restored = await boot({ vaultPath: restoredPath, desktopUserData: freshUser });
     expect(restored.moduleCredentialHost?.localVaultInstanceId).not.toBe(instanceId);
-    expect((await moduleOwner(restored).list())[0]).toMatchObject({
-      revision: saved.revision,
-      authState: { password: "needs-reconfiguration" },
-    });
-    await expect(moduleOwner(restored).use("fixture", ["password"], async () => true)).rejects.toMatchObject({
-      code: "unbound",
-    });
+    expect((await moduleOwner(restored).list())[0]).toMatchObject(saved);
+    const restoredLogin = () =>
+      moduleOwner(restored!).use("fixture", ["password"], async (_, keys) => keys.get("password") === marker);
+    await expect(restoredLogin()).resolves.toBe(true);
 
     const cleared = await moduleOwner(source).save({
       entityId: "fixture",
@@ -120,26 +112,15 @@ test("系统钥匙串中的模块凭据与 Safe 锁独立，ZIP 恢复到新目�
     await expect(moduleOwner(source).use("fixture", ["password"], async () => true)).rejects.toMatchObject({
       code: "unconfigured",
     });
-    await expect(protection.read(keyId)).resolves.toBeNull();
+    await expect(source.moduleCredentialHost!.protection.read(keyId)).resolves.toBeNull();
+    await expect(restoredLogin()).resolves.toBe(true);
   } finally {
-    try {
-      const protection = source?.moduleCredentialHost?.protection;
-      if (protection) {
-        await Promise.all(
-          [...keyIds].map(async (keyId) => {
-            await protection.remove(keyId);
-            await expect(protection.read(keyId)).resolves.toBeNull();
-          }),
-        );
-      }
-    } finally {
-      await Promise.all([restored?.shutdown(), source?.shutdown()]);
-      rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
-    }
+    await Promise.all([restored?.shutdown(), source?.shutdown()]);
+    rmSync(fixture, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
   }
 });
 
-test("本机保护不可用时，取用和重新配置均失败并保留原密文", async () => {
+test("资料库密钥暂不可用时，取用和重新配置均失败并保留原密文", async () => {
   const fixture = mkdtempSync(path.join(tmpdir(), "huhu-module-unavailable-"));
   const desktopUserData = path.join(fixture, "user-data");
   const vaultPath = path.join(fixture, "vault");
@@ -159,7 +140,7 @@ test("本机保护不可用时，取用和重新配置均失败并保留原密�
       definition,
       actions: [{ purpose: "password", action: "replace", value: marker }],
     });
-    const { localRoot } = engine.moduleCredentialHost;
+    const localRoot = path.join(vaultPath, ".huhu", "module-credential-values");
     const ciphertext = () =>
       readdirSync(localRoot, { recursive: true, encoding: "utf8" })
         .filter((file) => file.endsWith(".bin"))

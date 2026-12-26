@@ -209,8 +209,11 @@ engineTest(
 
       const manifest = await exportPackage(vaultPath, packagePath);
       expect(manifest.files.filter(({ path: file }) => file.startsWith(".huhu/module-credentials/"))).toHaveLength(1);
+      expect(manifest.files.some(({ path: file }) => file.startsWith(".huhu/runtime/"))).toBe(false);
       expect(
-        manifest.files.every(({ path: file }) => !file.startsWith(".huhu/runtime/") && !file.endsWith(".bin")),
+        manifest.files.some(
+          ({ path: file }) => file.startsWith(".huhu/module-credential-values/") && file.endsWith(".bin"),
+        ),
       ).toBe(true);
       const credentialFile = manifest.files.find(({ path: file }) =>
         file.startsWith(".huhu/module-credentials/"),
@@ -233,7 +236,8 @@ engineTest(
       await engine.shutdown();
       engine = await boot({ vaultPath, desktopUserData, moduleCredentialProtection });
       expect(await read()).toEqual(disabled);
-      restored = await boot({ vaultPath: restoredPath, desktopUserData, moduleCredentialProtection });
+      // The injected failure backend lives outside this Vault. Its key is deliberately absent on the new device.
+      restored = await boot({ vaultPath: restoredPath, desktopUserData });
       expect(await read(restored)).toMatchObject({
         revision: disabled.revision,
         enabled: false,

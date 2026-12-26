@@ -455,7 +455,8 @@ test("failed discovery, protection and Vault publication leave no partial accoun
     await expect(draft.save()).rejects.toMatchObject({ code: "storage-failed" });
     expect(await accounts.list()).toEqual([]);
     expect(protection.keys()).toEqual([]);
-    const staged = await readdir(localRoot, { recursive: true });
+    const staged = await readdir(path.join(vault.root, ".huhu", "module-credential-values"), { recursive: true });
+    expect(await readdir(localRoot)).toEqual([]);
     expect(staged.filter((entry) => /\.(bin|json)$/.test(entry))).toEqual([]);
   } finally {
     write.mockRestore();

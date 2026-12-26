@@ -69,7 +69,7 @@ export interface BootOptions {
   webAssetsDir?: string;
   /** 桌面宿主提供的当前用户应用数据目录。 */
   desktopUserData?: string;
-  /** 仅供进程内测试替换系统钥匙串。 */
+  /** 仅供进程内测试注入数据键故障。 */
   moduleCredentialProtection?: LocalCredentialProtection;
   moduleCredentialRoot?: string;
   publicHost?: { mode: PublicHostStartMode; overrides?: Partial<PublicHostConfig> };

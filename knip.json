@@ -36,7 +36,7 @@
       "ignoreDependencies": ["tsx"]
     },
     "apps/desktop": {
-      "ignoreDependencies": ["@napi-rs/keyring", "@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"],
+      "ignoreDependencies": ["@parcel/watcher", "imapflow", "koffi", "nodemailer", "ssh2"],
       "entry": ["scripts/before-pack.cjs", "scripts/after-pack.cjs", "src/index.ts", "src/renderer/main.tsx"]
     },
     "apps/web": {

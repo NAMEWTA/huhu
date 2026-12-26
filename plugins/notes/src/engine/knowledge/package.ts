@@ -99,7 +99,7 @@ export function knowledgePackageSelection(
   const includeFile = (path: string) => {
     const key = folded(path);
     if (
-      key === credentials ||
+      (!backup && key === credentials) ||
       key.startsWith(operations + "/") ||
       key.startsWith(".huhu/automations/periodic-occurrences/")
     )
@@ -284,7 +284,7 @@ export function prepareKnowledgeRestore(staged: VaultFiles, live: KnowledgeWrite
       }
       add(TOMBSTONES + row.id + ".json", bytes(row));
     }
-    for (const relative of [credentials, operations]) rmSync(staged.abs(relative), { recursive: true, force: true });
+    rmSync(staged.abs(operations), { recursive: true, force: true });
     const managed = staged.abs(versions.replace(/\/$/, ""));
     if (existsSync(managed))
       for (const entry of readdirSync(managed, { withFileTypes: true })) {

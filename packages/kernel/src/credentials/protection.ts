@@ -11,7 +11,7 @@ export class LocalProtectionError extends Error {
   }
 }
 
-/** Engine adapter for an OS-protected key store. Key IDs are chosen by the transaction owner. */
+/** Key storage for the open Vault. Key IDs are chosen by the transaction owner. */
 export interface LocalCredentialProtection {
   /** Return a caller-owned key buffer, or null only when the exact entry is absent. */
   read(keyId: string): Promise<Buffer | null>;
