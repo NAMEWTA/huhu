@@ -28,7 +28,8 @@ import { mailOAuthCapabilityDescriptors, registerMailOAuth, type MailWebOAuthOpt
 import type { MailSmtpTransport } from "./smtp.js";
 import { syncSettingsDescriptor, registerMailSyncSchedule, type MailSyncOptions } from "./sync-schedule.js";
 import { makeMailSearchText } from "./search-text.js";
-import { subsetDescriptors, registerMailSubset } from "./subset-data.js";
+import { subsetDescriptors } from "./subset-descriptors.js";
+import { registerMailSubset } from "./subset-data.js";
 import { mailTool, requireMailCaller } from "./tool-access.js";
 import { mailIntents } from "./tool-intents.js";
 import { webAttachmentDescriptors, type MailWebPrincipalLookup } from "./web-attachments.js";
