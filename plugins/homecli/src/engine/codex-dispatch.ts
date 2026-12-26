@@ -60,12 +60,9 @@ import {
   StopWrite,
   NativeReport,
   type Control,
-  signature,
   pipe,
-  signedFile,
-  controlResponse,
-  authenticate,
 } from "./codex-control.js";
+import { signature, signedFile, controlResponse, authenticate } from "./provider-control.js";
 
 const Version = "codex-cli 0.171.0";
 const WindowsNativeChoiceSha256 = "cefea4ffee1fff04983a99c0dda99944d8b380e891e740a28b32f4b815a6e0b7";

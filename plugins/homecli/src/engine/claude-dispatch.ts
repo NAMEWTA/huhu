@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   accessSync,
   constants,
@@ -12,7 +12,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { createConnection, type Socket } from "node:net";
+import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -45,6 +45,7 @@ import {
   type TaskMcpDispatch,
   type WriteApproval,
 } from "./controlled-provider.js";
+import { signature, controlResponse, authenticate, signedFile as readSignedFile } from "./provider-control.js";
 
 const exec = promisify(execFile);
 const Id = z.string().regex(/^[\w.:-]{1,256}$/);
@@ -89,14 +90,6 @@ const Question = z.strictObject({ threadId: z.uuid(), turnId: Id, receipt: Execu
 const StopWrite = z.strictObject({ fingerprint: Digest, threadId: z.uuid(), turnId: Id });
 const AnswerAck = z.strictObject({ fingerprint: Digest });
 type Control = z.infer<typeof Launch> & { secret: string; directory: string };
-const signature = (key: string, purpose: string, data: unknown) =>
-  createHmac("sha256", Buffer.from(key, "hex"))
-    .update(JSON.stringify([purpose, data]))
-    .digest("hex");
-const authentic = (actual: unknown, expected: string) =>
-  typeof actual === "string" &&
-  Digest.safeParse(actual).success &&
-  timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
 const pipe = (secret: string) => "\\\\.\\pipe\\huhu-claude-" + signature(secret, "socket", 1);
 const unavailable = (reason: string) =>
   new HuhuError("HEADLESS_UNSUPPORTED", "无法核验 Claude Code 受控派遣，请检查双向流支持、程序和独立配置目录。", {
@@ -194,8 +187,7 @@ function signedFile<T>(control: Pick<Control, "secret" | "directory">, name: str
     const file = path.join(control.directory, name + ".json");
     const stat = lstatSync(file);
     if (!stat.isFile() || stat.size > 1_000_000) return null;
-    const { data, mac } = JSON.parse(readFileSync(file, "utf8"));
-    return authentic(mac, signature(control.secret, name, data)) ? schema.parse(data) : null;
+    return readSignedFile(control, name, schema);
   } catch {
     return null;
   }
@@ -674,62 +666,4 @@ export class ClaudeDispatch implements ControlledProviderDriver {
     }
     return { socket, nonce, secret };
   }
-}
-
-function controlResponse<S extends string>(
-  socket: Socket,
-  nonce: string,
-  secret: string,
-  purpose: string,
-  schema: z.ZodType<S>,
-): Promise<S | "unknown"> {
-  return new Promise((resolve) => {
-    let buffer = "";
-    const finish = (status: S | "unknown") => {
-      clearTimeout(timer);
-      socket.off("data", receive);
-      socket.off("close", closed);
-      resolve(status);
-    };
-    const closed = () => finish("unknown");
-    const receive = (chunk: string) => {
-      buffer += chunk;
-      if (buffer.length > 256) finish("unknown");
-      else if (buffer.endsWith("\n")) {
-        try {
-          const frame = JSON.parse(buffer) as { status: unknown; mac: unknown };
-          const status = schema.parse(frame.status);
-          finish(authentic(frame.mac, signature(secret, purpose, [nonce, status])) ? status : "unknown");
-        } catch {
-          finish("unknown");
-        }
-      }
-    };
-    const timer = setTimeout(() => finish("unknown"), 2_000);
-    socket.once("close", closed).on("data", receive);
-  });
-}
-
-function authenticate(socket: Socket, nonce: string, secret: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    let buffer = "";
-    const finish = (ok: boolean) => {
-      clearTimeout(timer);
-      socket.off("data", receive);
-      socket.off("close", closed);
-      resolve(ok);
-    };
-    const closed = () => finish(false);
-    const receive = (chunk: string) => {
-      buffer += chunk;
-      if (buffer.length > 65) finish(false);
-      else if (buffer.endsWith("\n")) finish(authentic(buffer.slice(0, -1), signature(secret, "ready", nonce)));
-    };
-    const timer = setTimeout(() => finish(false), 2_000);
-    socket
-      .setEncoding("utf8")
-      .once("connect", () => socket.write(nonce + "\n"))
-      .on("data", receive)
-      .once("close", closed);
-  });
 }
