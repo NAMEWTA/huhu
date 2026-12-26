@@ -6,7 +6,7 @@ import {
 } from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
-import { SyncMode, SyncConfirmation } from "./sync-contract.js";
+import { SyncMode, SyncConfirmation, SyncTarget } from "./sync-contract.js";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
 import {
   PushHeadApproval,
@@ -48,13 +48,6 @@ const Seg = z.union([
 ]);
 const Choice = z.union([z.enum(["ours", "theirs", "both"]), z.object({ custom: z.string().max(10 * 1024 * 1024) })]);
 const Repository = z.strictObject({ id: z.string(), head: z.string().nullable(), index: z.string().nullable() });
-const SyncTarget = z.strictObject({
-  repositoryId: z.string(),
-  head: z.string().nullable(),
-  remote: z.string(),
-  branch: z.string(),
-  authRevision: z.uuidv4().nullable(),
-});
 const ConflictTarget = z.object({ sessionId: z.string(), localHead: z.string(), remoteHead: z.string() });
 const common = { plugin: "versioning", exposable: true, defaultExposed: false } as const;
 

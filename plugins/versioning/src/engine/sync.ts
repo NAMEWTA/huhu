@@ -23,6 +23,7 @@ import { SyncConfigStore, type StoredSyncConfig, type SyncConfig, type SyncConfi
 import { SyncTransport } from "./sync-transport.js";
 import type {
   HeadNetwork,
+  SyncTarget,
   NetworkAuth,
   PushHeadApproval,
   PushHeadPreview,
@@ -55,13 +56,6 @@ export {
   type SyncPreview,
 } from "./sync-contract.js";
 
-type SyncTarget = {
-  repositoryId: string;
-  head: string | null;
-  remote: string;
-  branch: string;
-  authRevision: string | null;
-};
 type ConflictTarget = { sessionId: string; localHead: string; remoteHead: string };
 
 export type SyncStatusName =

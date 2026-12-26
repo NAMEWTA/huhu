@@ -1,19 +1,16 @@
 import "./sync-page.css";
-import { Badge, Banner, Button, Card, Segmented, useCrossfadePaneActive } from "@huhu/ui";
-import { ChangeFileTree } from "@huhu/ui/file-tree";
-import { GitFileComparison } from "@huhu/ui/commit-graph-view";
-import type { GitFileVersionsResponse } from "@huhu/contracts/git-history";
+import { Badge, Banner, Button, Card, useCrossfadePaneActive } from "@huhu/ui";
 import { useCapability, useEngine } from "@huhu/workbench";
 import { GitBranch } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "../i18n.js";
 import { VaultCommitGraph } from "../VaultCommitGraph.js";
 import { VersioningLoading } from "../VersioningLoading.js";
-import type { SyncPreview } from "../../engine/sync.js";
 import { GitAuthStatus, canConfigureAuth } from "./GitAuthPanel.js";
 import type { Cfg, SyncStatus } from "./types.js";
 import { SyncScopeDraft } from "./SyncScopeDraft.js";
-import { syncView, type Group } from "./sync-view.js";
+import { SyncComparisonView } from "./SyncComparisonView.js";
+import { syncView } from "./sync-view.js";
 import { useSyncOperations } from "./useSyncOperations.js";
 import { useSyncStatus } from "./useSyncStatus.js";
 
@@ -368,10 +365,10 @@ function SyncActions({
           </Card>
         ) : null}
         {!scopeOpen && confirmation ? (
-          <Card>
+          <Card title="核对目标与影响">
             <section aria-label="确认同步范围" data-testid="sync-confirmation">
               <p>
-                从 {confirmation.localBranch} 到 {confirmation.remote} / {confirmation.branch}
+                本地分支 {confirmation.localBranch} · 远端 {confirmation.remote} / {confirmation.branch}
               </p>
               <p>
                 {confirmation.mode === "pull"
@@ -419,97 +416,5 @@ function SyncActions({
         ) : null}
       </div>
     </div>
-  );
-}
-
-function SyncComparisonView({
-  preview,
-  group,
-  selectedPath,
-  conflictCount,
-  onGroup,
-  onPath,
-  onResolve,
-}: {
-  preview: SyncPreview;
-  group: Group;
-  selectedPath: string | undefined;
-  conflictCount: number;
-  onGroup(group: Group): void;
-  onPath(path: string): void;
-  onResolve(): void;
-}) {
-  const skipped = preview.skipped.map(({ path, reason }) => ({ id: path, path, detail: reason }));
-  const entries =
-    group === "skip" ? skipped : group === "conflict" ? [] : preview[group].map((path) => ({ id: path, path }));
-  const selected = entries.find(({ id }) => id === selectedPath) ?? entries[0];
-  const skipReason = group === "skip" && skipped.find(({ id }) => id === selected?.id)?.detail;
-  const read = useCapability<GitFileVersionsResponse>(
-    "sync.preview.file",
-    { comparison: preview.comparison, direction: group, path: selected?.path },
-    { enabled: !!selected && (group === "push" || group === "pull") },
-  );
-  return (
-    <section
-      className="hu-sync-comparison version-diff-surface"
-      data-testid="sync-preview-result"
-      aria-label="资料库同步对比"
-    >
-      <p>
-        {t.sync.ahead} {preview.ahead} · {t.sync.behind} {preview.behind}
-      </p>
-      <Segmented<Group>
-        label="同步预览范围"
-        value={group}
-        onChange={onGroup}
-        options={[
-          {
-            value: "push",
-            label: `${preview.confirmation?.mode === "pull" ? "本地更改（不推送）" : t.sync.willPush} · ${preview.push.length}`,
-          },
-          {
-            value: "pull",
-            label: `${preview.confirmation?.mode === "push" ? "远端更改（不合入）" : t.sync.willPull} · ${preview.pull.length}`,
-          },
-          { value: "skip", label: `${t.sync.skipped} · ${preview.skipped.length}` },
-          { value: "conflict", label: `冲突 · ${conflictCount}` },
-        ]}
-      />
-      {group === "conflict" ? (
-        conflictCount > 0 ? (
-          <Button onClick={onResolve}>{t.sync.resolveNow}</Button>
-        ) : (
-          <p>当前没有冲突。</p>
-        )
-      ) : (
-        <ChangeFileTree
-          title={group === "push" ? t.sync.willPush : group === "pull" ? t.sync.willPull : t.sync.skipped}
-          compactView
-          files={entries}
-          selected={selected?.id}
-          onSelect={onPath}
-          itemTestId={group === "skip" ? "preview-skipped" : `preview-${group}`}
-          empty={t.sync.nothing}
-        />
-      )}
-      {skipReason ? <p>{skipReason}</p> : null}
-      {(group === "push" || group === "pull") && selected ? (
-        read.isError ? (
-          <p role="alert">
-            {read.error.message}
-            <Button onClick={() => void read.refetch()}>重试读取</Button>
-          </p>
-        ) : read.data ? (
-          <GitFileComparison
-            path={selected.path}
-            before={read.data.before}
-            after={read.data.after}
-            labels={group === "push" ? ["本地 HEAD", "待同步文件"] : [t.conflicts.base, "远端"]}
-          />
-        ) : (
-          <VersioningLoading label="正在读取文件版本" />
-        )
-      ) : null}
-    </section>
   );
 }
