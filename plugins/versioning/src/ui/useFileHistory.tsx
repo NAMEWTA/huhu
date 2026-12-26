@@ -69,13 +69,23 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
   const diffBefore = base === "current" ? (content.data?.text ?? null) : baseText;
   const diffAfter = base === "current" ? baseText : (content.data?.text ?? null);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(false);
-  const readyForReview =
-    !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess && comparison.isSuccess && !failedRead;
-  const exactReview = useMemo(
+  const readyForReview = !!chosen && notes.isSuccess && timeline.isSuccess && content.isSuccess;
+  const selectedText = content.data?.text;
+  const currentText = current.data?.text;
+  // Switching to a historical base must not grant permission to replace an
+  // unreviewable current file. Keep its exact comparison across base changes.
+  const currentReview = useMemo(
     () =>
-      readyForReview && diffBefore !== null && diffAfter !== null ? prepareTextReview(diffBefore, diffAfter) : null,
-    [readyForReview, diffBefore, diffAfter],
+      readyForReview && current.isSuccess && selectedText !== undefined && currentText !== undefined
+        ? prepareTextReview(selectedText, currentText)
+        : null,
+    [readyForReview, current.isSuccess, selectedText, currentText],
   );
+  const exactReview = useMemo(() => {
+    if (!readyForReview || !comparison.isSuccess || failedRead) return null;
+    if (base === "current") return currentReview;
+    return diffBefore !== null && diffAfter !== null ? prepareTextReview(diffBefore, diffAfter) : null;
+  }, [readyForReview, comparison.isSuccess, failedRead, base, currentReview, diffBefore, diffAfter]);
   const prepared = useMemo(
     () =>
       exactReview && ignoreWhitespace ? prepareTextReview(exactReview.before, exactReview.after, true) : exactReview,
@@ -141,6 +151,8 @@ export function useFileHistory({ writable, pathTarget, onTarget }: VersionSelect
     !notes.isError &&
     !timeline.isError &&
     !!exactStats &&
+    !!currentReview &&
+    !("error" in currentReview.result) &&
     current.isSuccess &&
     !current.isError &&
     !!current.data.version &&
