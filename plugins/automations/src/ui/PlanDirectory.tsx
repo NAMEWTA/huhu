@@ -22,7 +22,7 @@ import { usePlanActions } from "./plan-undo.js";
 import { usePlanDrawer } from "./plan-drawer.js";
 import { PlanInspector } from "./PlanInspector.js";
 import { sortPlanPage } from "./plan-directory-model.js";
-import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
+import { PlanFilterDialog, usePlanSearch, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
 import { PlanDirectoryList, planOpener, usePlanCards, usePlanFocus } from "./PlanDirectoryList.js";
@@ -170,51 +170,32 @@ export function PlanDirectory({
     if (!active || !requestedPlan) return;
     setRequest(null);
     if (requestedPlan.id) {
-      invoker.current = null;
+      invoker.current = { engine, planId: requestedPlan.id, control: null };
       setId(requestedPlan.id);
       writeAutomationPlanLink(engine.vaultId, requestedPlan.id);
     } else setCreating("open");
     onPlanRequestHandled?.();
-  }, [active, requestedPlan, onPlanRequestHandled, engine.vaultId, invoker, setRequest]);
+  }, [active, requestedPlan, onPlanRequestHandled, engine, invoker, setRequest]);
 
-  const [search, setSearch] = useState(filter.query);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const generation = useRef(0);
-  function cancelSearch() {
-    clearTimeout(timer.current);
-    generation.current++;
-  }
-  useLayoutEffect(() => {
-    if (!active || !hostActive || id) setSearch(filter.query);
-    return cancelSearch;
-  }, [active, hostActive, id, filter.query]);
-  async function change(values: Partial<Filters>) {
-    cancelSearch();
-    const version = generation.current;
-    const allowed = !beforeLeave || (await beforeLeave());
-    if (version !== generation.current) return false;
-    if (!allowed) {
-      setSearch(filter.query);
-      return false;
-    }
-    setFilter((current) => ({ ...current, ...values, query: values.query ?? search }));
-    setCursors([]);
-    setSelected([]);
-    select(null);
-    return true;
-  }
-  function scheduleSearch(query: string) {
-    cancelSearch();
-    setSearch(query);
-    if (query !== filter.query) timer.current = setTimeout(() => void change({ query }), 250);
-  }
-
+  const { search, scheduleSearch, change } = usePlanSearch(
+    active && hostActive,
+    id,
+    filter.query,
+    beforeLeave,
+    (patch, destination) => {
+      if (patch) {
+        setFilter((current) => ({ ...current, ...patch }));
+        setCursors([]);
+        setSelected([]);
+      }
+      select(destination);
+    },
+  );
   const selectPlan = async (value: string, trigger?: HTMLButtonElement) => {
     const focused = trigger ?? panel.current?.ownerDocument.activeElement;
     const control = focused instanceof HTMLElement && panel.current?.contains(focused) ? focused : null;
-    if (beforeLeave && !(await beforeLeave())) return false;
+    if (!(await change({}, value))) return false;
     invoker.current = { engine, planId: value, control };
-    select(value);
     return true;
   };
   const openRow = (row: Row, trigger?: HTMLButtonElement) => void selectPlan(row.planId, trigger);
