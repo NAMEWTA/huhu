@@ -836,6 +836,12 @@ test("插件中心分别显示开放选择、运行可用性和主体授权边�
       reasonCode: undefined,
       contributes: { modules: [], settingsPages: [], capabilities: ["tasks.list", "tasks.create"] },
     }),
+    plugin("mcp", {
+      desiredEnabled: true,
+      runtimeState: "active",
+      reasonCode: undefined,
+      contributes: { modules: ["mcp"], settingsPages: [], capabilities: [] },
+    }),
   ];
   reply = (name) =>
     name === "capabilities.list"
@@ -844,12 +850,16 @@ test("插件中心分别显示开放选择、运行可用性和主体授权边�
           { plugin: "任务", name: "tasks.create", exposable: true, selected: true, exposed: false },
         ])
       : failed("NOT_FOUND");
-  await mount();
+  const navigate = vi.fn();
+  await mount("installed", navigate);
+  await click(button("任务"));
   await vi.waitFor(async () => {
     await act(flush);
     const [available, withheld] = byId("plugin-capabilities").querySelectorAll(".shell-plugin-capability");
     expect(available?.textContent).toContain("已选择开放，主体授权须另行核实");
     expect(withheld?.textContent).toContain("已选择开放，当前不可用");
   });
+  await click(button("在能力目录核对 tasks.list"));
+  expect(navigate).toHaveBeenCalledWith("mcp");
   expect(writes()).toEqual([]);
 });
