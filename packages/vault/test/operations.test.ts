@@ -1221,8 +1221,6 @@ describe("多文件操作", () => {
     const exists = files.exists.bind(files);
     let aliased = false;
     vi.spyOn(files, "abs").mockImplementation((rel) => absolute(aliased && rel === "a.md" ? "A.md" : rel));
-    const exactName = vi.spyOn(log as unknown as { hasExactName(rel: string): boolean }, "hasExactName");
-    exactName.mockImplementation((rel) => readdirSync(root).includes(rel));
     vi.spyOn(files, "exists").mockImplementation((rel) => {
       if (rel !== "A.md") return exists(rel);
       writeFileSync(path.join(root, rel), "competing file");
@@ -1232,6 +1230,10 @@ describe("多文件操作", () => {
     await expect(
       log.run("case-alias", "rename-case", [{ action: "rename", from: "a.md", path: "A.md", caseOnly: true }]),
     ).rejects.toMatchObject({ code: "WRITE_PARTIAL", details: { state: "needs_attention" } });
+    // 只模拟不区分大小写的路径查找，实际目录拼写和回滚证据交给事务层核对。
+    const entries = readdirSync(root);
+    expect(entries).toContain("A.md");
+    expect(entries).not.toContain("a.md");
     expect(read(root, "A.md")).toBe("competing file");
     const stage = log.load("case-alias")?.steps[0]?.renameStage;
     expect(stage && read(root, stage)).toBe("A-old");
