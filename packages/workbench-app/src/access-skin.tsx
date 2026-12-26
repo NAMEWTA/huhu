@@ -2,7 +2,9 @@ import "@huhu/ui/style-parts/workbench-appearance.css";
 import { installWorkbenchUiFonts } from "@huhu/ui/noto-fonts";
 import { Button } from "@huhu/ui/controls";
 import style10 from "@huhu/ui/style-parts/workbench-access-layout.css?url";
-import style30 from "@huhu/ui/style-parts/workbench-control-surfaces.css?url";
+import style21 from "@huhu/ui/style-parts/workbench-button-base.css?url";
+import style23 from "@huhu/ui/style-parts/workbench-button-highlight.css?url";
+import style25 from "@huhu/ui/style-parts/workbench-control-surfaces.css?url";
 import style32 from "@huhu/ui/style-parts/workbench-control-interactions.css?url";
 import style50 from "@huhu/ui/style-parts/workbench-overlays.css?url";
 import style70 from "@huhu/ui/style-parts/workbench-feedback.css?url";
@@ -11,7 +13,9 @@ import style110 from "@huhu/workbench/style-parts/workbench-dialogs.css?url";
 import { ensureRendererStyles, type RendererStyleSlot } from "./renderer-style-slots.js";
 const slots = [
   [10, style10],
-  [30, style30],
+  [21, style21],
+  [23, style23],
+  [25, style25],
   [32, style32],
   [50, style50],
   [70, style70],

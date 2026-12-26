@@ -6,7 +6,7 @@ export const HealthModule = deferredUi("健康中心", () =>
   withFeatureSkin("system", import("@huhu/workbench/health-module")).then(({ HealthModule }) => HealthModule),
 ).component;
 export const GatewayModule = deferredUi("能力网关", () =>
-  withFeatureSkin("system", import("@huhu/workbench/gateway-module")).then(({ GatewayModule }) => GatewayModule),
+  withFeatureSkin("gateway", import("@huhu/workbench/gateway-module")).then(({ GatewayModule }) => GatewayModule),
 ).component;
 export const PluginCenterModule = deferredUi("插件中心", () =>
   withFeatureSkin("plugins", import("@huhu/workbench/plugin-center-module")).then(

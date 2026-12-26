@@ -9,6 +9,7 @@ test("A14 系统页面在实际首用时具备自己的布局，往返后仍可�
     await page.setViewportSize({ width: 1280, height: 850 });
     const slot = (n: number) => page.locator('link[data-huhu-style-slot="' + n + '"]');
     await expect(page.getByTestId("home-dashboard")).toBeVisible();
+    await expect(slot(76)).toHaveCount(1);
     await expect(slot(77)).toHaveCount(1);
     for (const n of [38, 56, 79]) await expect(slot(n)).toHaveCount(0);
     const rail = page.locator('[data-region="rail"]');
@@ -16,6 +17,8 @@ test("A14 系统页面在实际首用时具备自己的布局，往返后仍可�
     await page.getByTestId("settings-nav-data").click();
     const storage = page.getByTestId("settings-storage").locator(".shell-storage-symbol");
     await expect(storage).toBeVisible();
+    await expect(slot(22)).toHaveCount(1);
+    await expect(slot(27)).toHaveCount(1);
     await expect(slot(38)).toHaveCount(1);
     for (const n of [56, 79]) await expect(slot(n)).toHaveCount(0);
     await expect(storage).toHaveCSS("display", "grid");
@@ -34,7 +37,10 @@ test("A14 系统页面在实际首用时具备自己的布局，往返后仍可�
     await rail.getByRole("button", { name: "插件中心", exact: true }).click();
     const plugin = page.getByTestId("plugin-center").getByTestId("plugin-row").first();
     await expect(plugin).toBeVisible();
+    await expect(slot(22)).toHaveCount(1);
+    await expect(slot(27)).toHaveCount(1);
     await expect(slot(38)).toHaveCount(1);
+    await expect(slot(76)).toHaveCount(1);
     await expect(slot(77)).toHaveCount(1);
     await expect(page.getByTestId("plugin-center").locator(".hu-sortable-list").first()).toHaveCSS(
       "flex-direction",

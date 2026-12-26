@@ -32,9 +32,11 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await connectWebWorkbench(web, link);
       await expect(web.getByTestId("home-dashboard")).toBeVisible({ timeout: 30_000 });
       const slot = (rank: number) => web.locator('link[data-huhu-style-slot="' + rank + '"]');
+      await expect(slot(76)).toHaveCount(1);
       await expect(slot(77)).toHaveCount(1);
+      await expect(web.locator(".hu-drop-actions")).toHaveCSS("flex-shrink", "0");
       await expect(slot(78)).toHaveCount(1);
-      for (const rank of [33, 34, 38, 41, 56, 61, 79, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [22, 24, 27, 33, 34, 38, 41, 56, 61, 79, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
       let panels = 0,
         selections = 0,
         noteTabs = 0;
@@ -92,13 +94,13 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       tasks.release();
       await expect(web.getByTestId("tasks-module")).toBeVisible();
       await expect(web.locator(".hu-quick-entry > .hu-entry-form")).toHaveCSS("border-radius", "11px");
-      for (const rank of [34, 41, 61, 81, 82]) {
+      for (const rank of [22, 27, 34, 41, 61, 81, 82]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
         );
       }
-      for (const rank of [33, 38, 56, 79, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [24, 33, 38, 56, 79, 101]) await expect(slot(rank)).toHaveCount(0);
 
       await web.getByTestId("rail-module-notes").tap();
       await expect.poll(() => noteTabs).toBe(1);
@@ -110,7 +112,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       const tabs = tablist.getByRole("tab");
       await tabs.first().press("ArrowRight");
       await expect(tabs.nth(1)).toBeFocused();
-      for (const rank of [77, 78, 79]) {
+      for (const rank of [22, 24, 27, 76, 77, 78, 79]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,

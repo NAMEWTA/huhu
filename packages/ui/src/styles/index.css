@@ -22,6 +22,9 @@
 @import "./components/panel-card.css";
 @import "./components/page-body.css";
 @import "./components/button-base.css" layer(components);
+@import "./components/module-buttons.css";
+@import "./components/button-highlight.css";
+@import "./components/tree-row.css";
 @import "./components/btn.css" layer(components);
 @import "./components/content-controls.css" layer(components);
 @import "./components/icon-button.css";

@@ -324,7 +324,9 @@ export function builtinUiModules(
     ledger: deferredUi("账本", () =>
       withFeatureSkin("ledger", import("@huhu/plugin-ledger/ui")).then(({ LedgerModule }) => LedgerModule),
     ),
-    mail: deferredUi("邮件", () => import("@huhu/plugin-mail/ui").then(({ MailModule }) => MailModule)),
+    mail: deferredUi("邮件", () =>
+      withFeatureSkin("rows", import("@huhu/plugin-mail/ui")).then(({ MailModule }) => MailModule),
+    ),
     safe: deferredUi("保险箱", () =>
       withFeatureSkin("safe", import("@huhu/plugin-safe/ui")).then(({ SafeModule }) => SafeModule),
     ),
@@ -332,7 +334,9 @@ export function builtinUiModules(
       withFeatureSkin("homecli", import("@huhu/plugin-homecli/ui")).then(({ HomecliModule }) => HomecliModule),
     ),
     automations: deferredUi("自动化", () =>
-      import("@huhu/plugin-automations/ui").then(({ AutomationsModule }) => AutomationsModule),
+      withFeatureSkin("automations", import("@huhu/plugin-automations/ui")).then(
+        ({ AutomationsModule }) => AutomationsModule,
+      ),
     ),
     ssh: deferredUi("远程连接", () =>
       withFeatureSkin("sshModule", import("@huhu/plugin-ssh/ui")).then(({ SshModule }) => SshModule),
@@ -446,10 +450,12 @@ export function builtinUiModules(
       ssh.createSshContributions({
         SshModule: main.ssh.component,
         SshHomeWidget: deferredUi("SSH 主机卡片", () =>
-          import("@huhu/plugin-ssh/ui-widget").then(({ SshHomeWidget }) => SshHomeWidget),
+          withFeatureSkin("rows", import("@huhu/plugin-ssh/ui-widget")).then(({ SshHomeWidget }) => SshHomeWidget),
         ).component,
         SshHomeWidgetConfig: deferredUi("SSH 卡片设置", () =>
-          import("@huhu/plugin-ssh/ui-widget").then(({ SshHomeWidgetConfig }) => SshHomeWidgetConfig),
+          withFeatureSkin("rows", import("@huhu/plugin-ssh/ui-widget")).then(
+            ({ SshHomeWidgetConfig }) => SshHomeWidgetConfig,
+          ),
         ).component,
         SshSettingsPage: deferredUi("SSH 设置", () =>
           withFeatureSkin("reorder", import("@huhu/plugin-ssh/ui-settings")).then(

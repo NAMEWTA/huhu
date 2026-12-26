@@ -1,13 +1,13 @@
 import { expect, type Page } from "@playwright/test";
 type Saved = { node: HTMLLinkElement; href: string };
 type Witness = Window & { huhuAccessWitness?: Map<number, Saved> };
-const base = [10, 30, 32, 50, 70, 90, 110],
-  workspace = [10, 20, 30, 31, 32, 35, 40, 50, 55, 60, 70, 80, 90, 100, 110];
+const base = [10, 21, 23, 25, 32, 50, 70, 90, 110],
+  workspace = [...base, 20, 26, 31, 35, 40, 55, 60, 77, 80, 100];
 const routes = {
   gate: base,
-  home: [...workspace, 77, 78],
-  notes: [...workspace, 36, 77, 79],
-  "notes-to-home": [...workspace, 36, 77, 78, 79],
+  home: [...workspace, 76, 78],
+  notes: [...workspace, 22, 24, 27, 36, 76, 79],
+  "notes-to-home": [...workspace, 22, 24, 27, 36, 76, 78, 79],
 };
 export async function observeAccessSkin(
   page: Page,
@@ -122,6 +122,10 @@ export async function observeAccessSkin(
         return [link instanceof HTMLLinkElement ? Number(link.dataset.huhuStyleSlot ?? 0) : -1];
       });
     return {
+      moduleRows: ownerSlots(".hu-control-action-row:hover"),
+      treeRows: ownerSlots("[data-tree-row]"),
+      switches: ownerSlots(".hu-switch"),
+      quickActions: ownerSlots(".hu-drop-actions"),
       adjustableSeparatorOwners: ownerSlots(".hu-adjustable-separator"),
       resizeHandleOwners: ownerSlots(".hu-resize-handle"),
       completionFocusOwners: ownerSlots("button.hu-control-completion:focus-visible"),
@@ -164,8 +168,12 @@ export async function observeAccessSkin(
   if (mode === "gate") expect(seen.workspaceContentPresent).toBe(false);
   expect(seen.adjustableSeparatorOwners).toEqual(mode === "gate" ? [] : [31]);
   expect(seen.resizeHandleOwners).toEqual([]);
-  expect(seen.completionFocusOwners).toEqual([30]);
+  expect(seen.completionFocusOwners).toEqual([25]);
   const hasNotes = mode === "notes" || mode === "notes-to-home";
+  expect(seen.moduleRows).toEqual(hasNotes ? [22] : []);
+  expect(seen.treeRows).toEqual(hasNotes ? [24] : []);
+  expect(seen.switches).toEqual(hasNotes ? [27] : []);
+  expect(seen.quickActions).toEqual(mode === "gate" ? [] : [77]);
   expect(seen.resourceListOwners).toEqual(hasNotes ? [36] : []);
   expect(seen.archiveActionOwners).toEqual(hasNotes ? [79] : []);
   expect(seen.avatarOwners).toEqual([]);

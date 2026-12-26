@@ -70,9 +70,9 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     ...features,
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
-  expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
-  expect(work.map((x) => x.slot)).toEqual([20, 31, 35, 40, 55, 60, 80, 100]);
-  expect(features.map((x) => x.slot)).toEqual([33, 34, 36, 38, 41, 56, 61, 75, 76, 77, 78, 79, 81, 82, 101]);
+  expect(gate.map((x) => x.slot)).toEqual([10, 21, 23, 25, 32, 50, 70, 90, 110]);
+  expect(work.map((x) => x.slot)).toEqual([20, 26, 31, 35, 40, 55, 60, 77, 80, 100]);
+  expect(features.map((x) => x.slot)).toEqual([22, 24, 27, 33, 34, 36, 38, 41, 56, 61, 74, 75, 76, 78, 79, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -159,7 +159,7 @@ test("workspace dividers load after login and resize handles belong to their own
     expect(ownership(loaded("packages/workbench-app/src/feature-skin.ts"), selector)).toEqual([]);
   }
   // The former mixed focus-visible declaration still has its independent access owner.
-  expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([30]);
+  expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([25]);
 });
 
 test("登录、无库和公共工作台不预付通知抽屉、任务勾选、智能体单选或系统资源栏", () => {
@@ -171,6 +171,9 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
   const access = rules(loaded(a));
   const workspace = rules(loaded(w));
   for (const selector of [
+    ".hu-disclosure > .hu-btn",
+    "[data-tree-row]",
+    ".hu-switch",
     ".hu-island-grip",
     ".hu-completion-indicator",
     ".hu-changing-count",
@@ -190,7 +193,7 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
   expect(workspace).toContain(".hu-completion-feedback");
   for (const selector of [
     ".hu-titlebar-search-panel",
-    ".hu-switch",
+    ".hu-drop-actions",
     ".hu-file-input",
     ".hu-crossfade-pane",
     ".hu-page-head",
@@ -221,11 +224,15 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     [".data-backup-actions", 38],
     [".hu-system-pane-search .hu-search-box", 38],
     ['[data-dialog-layout="detail-drawer"]', 56],
-    [".hu-control-initial", 75],
-    [".hu-swipe-row-face:has(", 75],
-    [".hu-control-card-action", 76],
-    [".hu-sortable-list", 77],
-    [".hu-drop-actions", 78],
+    [".hu-control-initial", 74],
+    [".hu-swipe-row-face:has(", 74],
+    [".hu-control-card-action", 75],
+    [".hu-sortable-list", 76],
+    [".hu-control-action-row:hover", 22],
+    [".hu-disclosure > .hu-btn", 22],
+    ['[data-button-layout="preview"] > span', 22],
+    ["[data-tree-row]", 24],
+    [".hu-switch", 27],
     [".hu-metric-cell", 78],
     ['[data-card-layout="records"]', 78],
     ["[data-edge-light]", 78],
@@ -237,6 +244,7 @@ test("首页卡片、笔记标签、排序、系统检索与远程预览各自�
     expect(slotsFor("packages/workbench-app/src/feature-skin.ts", selector), selector).toEqual([slot]);
   }
   for (const selector of [
+    ".hu-drop-actions",
     ".hu-mini-empty",
     ".hu-virtual-row-groups",
     ".hu-settings-row",

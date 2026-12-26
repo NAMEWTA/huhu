@@ -1,6 +1,5 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
-@import "../components/button-base.css" layer(components);
 @import "../components/btn.css" layer(components);
 @import "../components/content-controls.css" layer(components);
 @import "../components/icon-button.css";
