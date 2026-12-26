@@ -59,7 +59,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
-  expect(features.map((x) => x.slot)).toEqual([33, 34, 61, 81, 82, 101]);
+  expect(features.map((x) => x.slot)).toEqual([33, 34, 41, 61, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -158,6 +158,11 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
   const workspace = rules(loaded(w));
   for (const selector of [
     ".hu-island-grip",
+    ".hu-completion-indicator",
+    ".hu-changing-count",
+    ".hu-combobox-list",
+    "[data-content-read]",
+    '[data-button-layout="footer-action"]',
     ".hu-radio-choice",
     ".hu-selection-checkbox",
     ".shell-system-resource-list",
@@ -167,7 +172,16 @@ test("登录、无库和公共工作台不预付通知抽屉、任务勾选、�
     expect(access, selector).not.toContain(selector);
     expect(workspace, selector).not.toContain(selector);
   }
-  for (const selector of [".hu-crossfade-pane", ".hu-page-head", ".hu-action-menu-group"]) {
+  expect(access).toContain('.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer');
+  expect(workspace).toContain(".hu-completion-feedback");
+  for (const selector of [
+    ".hu-titlebar-search-panel",
+    ".hu-switch",
+    ".hu-file-input",
+    ".hu-crossfade-pane",
+    ".hu-page-head",
+    ".hu-action-menu-group",
+  ]) {
     expect(access, selector).not.toContain(selector);
     expect(workspace, selector).toContain(selector);
   }

@@ -31,7 +31,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       await connectWebWorkbench(web, link);
       await expect(web.getByTestId("home-dashboard")).toBeVisible({ timeout: 30_000 });
       const slot = (rank: number) => web.locator('link[data-huhu-style-slot="' + rank + '"]');
-      for (const rank of [33, 34, 61, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
+      for (const rank of [33, 34, 41, 61, 81, 82, 101]) await expect(slot(rank)).toHaveCount(0);
       let panels = 0,
         selections = 0;
       await web.route(/\.css(?:\?.*)?$/, async (route) => {
@@ -84,7 +84,7 @@ test("A14 通知和任务仅在首次操作加载，键盘取消、触控重试�
       tasks.release();
       await expect(web.getByTestId("tasks-module")).toBeVisible();
       await expect(web.locator(".hu-quick-entry > .hu-entry-form")).toHaveCSS("border-radius", "11px");
-      for (const rank of [34, 61, 81, 82]) {
+      for (const rank of [34, 41, 61, 81, 82]) {
         await expect(slot(rank)).toHaveCount(1);
         expect(await slot(rank).evaluate((node: HTMLLinkElement) => Boolean(node.sheet && !node.sheet.disabled))).toBe(
           true,
