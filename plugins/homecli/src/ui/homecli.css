@@ -27,6 +27,8 @@
     min-width: 180px;
   }
   .homecli-workspace-move {
+    /* Keep tab drop targets stationary when the move status appears. */
+    order: 1;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -36,7 +38,6 @@
     container: homecli-tabs / inline-size;
     flex: none;
     min-inline-size: 0;
-    block-size: 34px;
   }
   .homecli-target-canvas {
     display: flex;
@@ -606,10 +607,6 @@
 }
 
 @layer modules {
-  .homecli-tabs .hu-tabstrip {
-    block-size: 34px;
-    min-block-size: 0;
-  }
   .homecli-tabs [data-strip-tab] {
     touch-action: pan-y pinch-zoom;
   }
