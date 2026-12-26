@@ -133,6 +133,17 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
     useTaskAutomationViews: () => undefined,
     useCapability: (name: string, input?: { planId?: string | null }, options?: { enabled?: boolean }) => {
       switch (name) {
+        case "automations.terminal.approval.review":
+          return result({
+            revision: "r1",
+            target: "target",
+            command: "printf example",
+            shell: "sh",
+            space: { root: "fixture" },
+            approved: false,
+            approvalId: null,
+            rejected: harness.calls.some(({ capability }) => capability === "automations.terminal.approval.reject"),
+          });
         case "automations.plans.readOccurrence":
           if (harness.historical) {
             return result({
@@ -1294,4 +1305,23 @@ test("窄屏计划用标准卡片保留批量全选和可聚焦入口，宽屏�
   opener.focus();
   await click(opener);
   expect(planDrawer()?.textContent).toContain("晨间提醒");
+});
+
+test("桌面审批可拒绝已核对的命令，旧修订禁用决策且拒绝不会批准", async () => {
+  const { TerminalPlanApproval } = await import("../src/ui/TerminalApproval.js");
+  const render = (revision: string) =>
+    act(async () => root.render(<TerminalPlanApproval planId="plan-1" revision={revision} />));
+  const reject = () => [...host.querySelectorAll("button")].find((b) => b.textContent === "拒绝此命令");
+  await render("stale");
+  expect(reject()?.disabled).toBe(true);
+  await render("r1");
+  await click(reject());
+  expect(harness.calls).toEqual([
+    {
+      capability: "automations.terminal.approval.reject",
+      input: { planId: "plan-1", expectedRevision: "r1", target: "target", expectedApprovalId: null },
+    },
+  ]);
+  expect(host.textContent).toContain("本机已拒绝此命令");
+  expect(reject()).toBeUndefined();
 });

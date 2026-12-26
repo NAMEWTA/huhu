@@ -9,6 +9,7 @@ interface PlanReview {
   shell: string;
   space: { root: string };
   approved: boolean;
+  rejected: boolean;
   approvalId: string | null;
 }
 
@@ -19,8 +20,15 @@ export function TerminalPlanApproval({ planId, revision }: { planId: string; rev
   const [error, setError] = useState("");
   const current = review.data;
 
-  async function change() {
-    if (!current || current.revision !== revision || busy) return;
+  async function change(reject = false) {
+    if (
+      !current ||
+      current.revision !== revision ||
+      busy ||
+      review.error ||
+      (reject && (current.approved || current.rejected))
+    )
+      return;
     const input = { planId, expectedRevision: current.revision, expectedApprovalId: current.approvalId };
     setBusy(true);
     setError("");
@@ -29,7 +37,7 @@ export function TerminalPlanApproval({ planId, revision }: { planId: string; rev
         await engine.call("automations.terminal.approval.revoke", input, { write: true });
       } else {
         await engine.call(
-          "automations.terminal.approval.approve",
+          reject ? "automations.terminal.approval.reject" : "automations.terminal.approval.approve",
           { ...input, target: current.target },
           { write: true },
         );
@@ -62,10 +70,19 @@ export function TerminalPlanApproval({ planId, revision }: { planId: string; rev
               </pre>
             </dd>
           </dl>
-          <p role="status">{current.approved ? "本机已批准此命令。" : "此命令待本机批准。"}</p>
-          <Button loading={busy} disabled={current.revision !== revision} onClick={() => void change()}>
-            {current.approved ? "撤销本机批准" : "批准此命令"}
-          </Button>
+          <p role="status">
+            {current.approved ? "本机已批准此命令。" : current.rejected ? "本机已拒绝此命令。" : "此命令待本机批准。"}
+          </p>
+          <div className="automations-plan-actions">
+            <Button loading={busy} disabled={current.revision !== revision} onClick={() => void change()}>
+              {current.approved ? "撤销本机批准" : "批准此命令"}
+            </Button>
+            {!current.approved && !current.rejected && (
+              <Button disabled={busy || current.revision !== revision} onClick={() => void change(true)}>
+                拒绝此命令
+              </Button>
+            )}
+          </div>
         </>
       ) : (
         <p role="status">正在读取命令和工作目录…</p>

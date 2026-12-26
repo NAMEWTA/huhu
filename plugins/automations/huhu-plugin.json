@@ -33,6 +33,7 @@
       "automations.plans.readOccurrence",
       "automations.plans.history",
       "automations.terminal.approval.approve",
+      "automations.terminal.approval.reject",
       "automations.terminal.approval.review",
       "automations.terminal.approval.revoke"
     ],
