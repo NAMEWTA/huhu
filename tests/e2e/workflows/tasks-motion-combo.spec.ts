@@ -280,6 +280,43 @@ async function b13CheckArc(card: Locator, minute: string, phase: B13ClockPhase) 
     });
 }
 
+// Sample the rendered crescent and its hollow using local SVG coordinates, not a fixed window size.
+// A moon path can still exist while the glare under it washes out the silhouette.
+async function expectCrescent(card: Locator, png: Buffer) {
+  const contrast = await card.evaluate(async (root, base64) => {
+    const moon = root.querySelector<SVGGElement>(".hu-arc-moon")!.getScreenCTM()!;
+    const card = root.getBoundingClientRect();
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    try {
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const luminance = (x: number, y: number) => {
+        const point = new DOMPoint(x, y).matrixTransform(moon);
+        const pixels = ctx.getImageData(
+          Math.round(point.x - card.left) - 1,
+          Math.round(point.y - card.top) - 1,
+          3,
+          3,
+        ).data;
+        const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const values = Array.from(
+          { length: 9 },
+          (_, i) =>
+            0.2126 * linear(pixels[i * 4]! / 255) +
+            0.7152 * linear(pixels[i * 4 + 1]! / 255) +
+            0.0722 * linear(pixels[i * 4 + 2]! / 255),
+        );
+        return values.sort((a, b) => a - b)[4]!;
+      };
+      return (luminance(-4, 2) + 0.05) / (luminance(0, -2) + 0.05);
+    } finally {
+      bitmap.close();
+    }
+  }, png.toString("base64"));
+  expect(contrast, "月牙与弧内天空之间的明暗对比").toBeGreaterThanOrEqual(3);
+}
+
 async function b13WaitIdle(card: Locator) {
   await expect
     .poll(() =>
@@ -936,7 +973,7 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
         await witness.evaluate((w) => w.dispose()).catch(() => undefined);
         await witness.dispose().catch(() => undefined);
       }
-      await capture("B2-19-00-web-night-idle");
+      await expectCrescent(card, await capture("B2-19-00-web-night-idle"));
 
       await snap.click();
       forgetMousePosition();
@@ -1101,10 +1138,9 @@ test("B13 全天拖动与夜间月亮：Web真实指针、四时段、准确输�
     const desktopArc = await b13OpenArc(desktop, nativeField);
     await expect(desktopArc.slider).toHaveAttribute("aria-valuetext", "19:03");
     await b13WaitIdle(desktopArc.card);
-    await testInfo.attach("B13-desktop-19-03-reopen", {
-      body: await desktopArc.card.screenshot({ animations: "allow", scale: "css" }),
-      contentType: "image/png",
-    });
+    const reopenedPng = await desktopArc.card.screenshot({ animations: "allow", scale: "css" });
+    await testInfo.attach("B13-desktop-19-03-reopen", { body: reopenedPng, contentType: "image/png" });
+    await expectCrescent(desktopArc.card, reopenedPng);
     await b13ExpectReadableShortcutTargets(desktopArc.card);
     await desktopArc.calendar.getByRole("button", { name: "完成", exact: true }).click();
     await desktopReminders.getByRole("button", { name: "返回", exact: true }).click();

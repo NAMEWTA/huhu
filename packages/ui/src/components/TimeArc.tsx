@@ -107,7 +107,7 @@ function Horizon({ position, night }: { position: number; night: boolean }) {
         <g className="hu-arc-flare">
           <ellipse rx="102" ry="60" fill={`url(#${id}-light)`} opacity=".48" />
           <circle r="37" fill={`url(#${id}-light)`} />
-          <ellipse rx="56" ry="6" fill={`url(#${id}-light)`} />
+          <ellipse rx="38" ry="4" fill={`url(#${id}-light)`} opacity=".48" />
           <circle
             r="15"
             fill="none"
@@ -120,6 +120,7 @@ function Horizon({ position, night }: { position: number; night: boolean }) {
         </g>
         {night ? (
           <g className="hu-arc-moon">
+            <circle r="8.5" stroke="none" fill="var(--arc-dome)" fillOpacity=".62" />
             <path d="M5 5A8 8 0 0 1 -4 -7A7 7 0 1 0 5 5Z" />
             <path d="M5 -8l1.1 3.4L9 -3.5l-2.9 1.1L5 1l-1.1-3.4L1 -3.5l2.9-1.1Z" />
           </g>

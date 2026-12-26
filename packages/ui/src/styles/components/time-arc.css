@@ -263,6 +263,9 @@
 .hu-arc-shortcuts button:disabled {
   opacity: 0.55;
 }
+.hu-time-arc[data-phase="night"] .hu-arc-flare {
+  opacity: 0.38;
+}
 .hu-time-arc[data-snap="false"] .hu-arc-flare,
 .hu-time-arc[data-empty] .hu-arc-sun {
   opacity: 0.22;
