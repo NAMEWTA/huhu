@@ -2,8 +2,9 @@
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
 import { CrossfadeSwitch } from "@huhu/ui";
-import { act, type ReactNode } from "react";
+import { act, useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { ResourceTree } from "../src/ui/explorer/ResourceTree.js";
 import { useResourceTree, type ResourceTreeProps } from "../src/ui/explorer/useResourceTree.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -17,6 +18,7 @@ const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
 vi.mock("@huhu/workbench", () => ({
   host: () => null,
+  useEngine: () => engine,
   useDiscoveredCapabilities: () => ({
     data: ["notes.hidden.get", "vault.list", ...(canSetRules ? ["notes.hidden.set"] : [])].map((name) => ({ name })),
   }),
@@ -30,6 +32,30 @@ vi.mock("@huhu/workbench", () => ({
 vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeEditorLocale: () => "zh-Hans" }));
 
 const engine = { vaultId: "notes-test", call: vi.fn() };
+// Mirror the two independent triggers in the editor host: the listing mounts
+// with a root read, and a positive refresh token broadcasts another refresh.
+const explorerReads: string[] = [];
+vi.mock("@huhu/editor/ok-explorer", () => ({
+  OkExplorer({ deps, refreshToken }: { deps: typeof tree.deps; refreshToken: number }) {
+    useEffect(() => {
+      explorerReads.push("mount");
+      void deps.list("");
+      return deps.watchDirectories((affected) => {
+        if (affected("")) {
+          explorerReads.push("structure");
+          void deps.list("");
+        }
+      });
+    }, [deps]);
+    useEffect(() => {
+      if (refreshToken > 0) {
+        explorerReads.push("broadcast");
+        void deps.list("");
+      }
+    }, [deps, refreshToken]);
+    return null;
+  },
+}));
 const openSkill = vi.fn();
 const props: ResourceTreeProps = {
   visibleFilePaths: null,
@@ -50,13 +76,13 @@ function Tree() {
   tree = useResourceTree(props, engine as unknown as Parameters<typeof useResourceTree>[1], vi.fn());
   return null;
 }
-function Harness({ hidden = false }: { hidden?: boolean }) {
+function Harness({ hidden = false, explorer = false }: { hidden?: boolean; explorer?: boolean }) {
   return (
     <CrossfadeSwitch
       mode="instant"
       activeKey={hidden ? "settings" : "notes"}
       panes={[
-        { key: "notes", node: <Tree /> },
+        { key: "notes", node: explorer ? <ResourceTree {...props} /> : <Tree /> },
         { key: "settings", node: null },
       ]}
     />
@@ -83,6 +109,85 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
+
+test("隐藏后重新授权的新树只在可见时首次列举，保留树才接收合并广播", async () => {
+  explorerReads.length = 0;
+  await act(() => root.render(<Harness explorer />));
+  rules = { ...rules, version: "v2", displayIgnore: "*.log" };
+  await act(() => root.render(<Harness explorer />));
+  expect(explorerReads).toEqual(["mount", "broadcast"]);
+  engine.call.mockClear();
+  explorerReads.length = 0;
+  await act(() => root.render(<Harness explorer hidden />));
+  rules = { ...rules, version: "v3", displayIgnore: "*.txt" };
+  await act(() => root.render(<Harness explorer hidden />));
+  await send("plugin.stateChanged", { id: "notes", state: "disabled" });
+  await send("plugin.stateChanged", { id: "notes", state: "active" });
+  await send("vault.fileChanged", { path: "new.md", change: "created" });
+  expect(engine.call).not.toHaveBeenCalled();
+  await act(() => root.render(<Harness explorer />));
+  expect(explorerReads).toEqual(["mount"]);
+  expect(engine.call).toHaveBeenCalledOnce();
+  await act(() => root.render(<Harness explorer hidden />));
+  await send("entity.changed", { kind: "note", id: "unknown", op: "updated" });
+  rules = { ...rules, version: "v4", displayIgnore: "*.tmp" };
+  await act(() => root.render(<Harness explorer hidden />));
+  await act(() => root.render(<Harness explorer />));
+  expect(explorerReads).toEqual(["mount", "broadcast"]);
+  expect(engine.call).toHaveBeenCalledTimes(2);
+  await send("knowledge.policyChanged", {});
+  expect(explorerReads).toEqual(["mount", "broadcast", "mount"]);
+  expect(engine.call).toHaveBeenCalledTimes(3);
+});
+
+test("隐藏期间未命中或目录已清空时沿用原计数快照，精确并集按路径边界覆盖子树", async () => {
+  const { loaded, explorer } = tree;
+  const observed: string[][] = [];
+  const stop = explorer.watchDirectories((affected) =>
+    observed.push(["", "else", "else/a", "else/a/sub", "else/ab", "else/z", "other"].filter(affected)),
+  );
+  await act(() => root.render(<Harness hidden />));
+  await act(() => {
+    for (let i = 0; i < 300; i++) emit({ type: "vault.dirChanged", payload: { path: "else/a" } });
+    emit({ type: "vault.fileChanged", payload: { path: "other/x.md", change: "created" } });
+  });
+  expect(tree.loaded).toBe(loaded);
+  await act(() => root.render(<Harness />));
+  expect(observed).toEqual([["else", "else/a", "else/a/sub", "other"]]);
+  await send("vault.dirChanged", { path: "" });
+  const empty = tree.loaded;
+  expect(empty.size).toBe(0);
+  await send("vault.dirChanged", { path: "left" });
+  expect(tree.loaded).toBe(empty);
+  stop();
+});
+
+test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即时废止命中的在途页", async () => {
+  const invalidated: string[][] = [];
+  const stop = tree.explorer.watchDirectories((affected) =>
+    invalidated.push(["", "left", "right", "other/nested"].filter(affected)),
+  );
+  await act(() => root.render(<Harness hidden />));
+  await act(() => {
+    for (let i = 0; i < 512; i++)
+      emit({ type: "vault.fileChanged", payload: { path: `left/${i}.md`, change: "created" } });
+  });
+  const stale = Promise.withResolvers<unknown>();
+  engine.call.mockClear().mockReturnValueOnce(stale.promise);
+  const listing = tree.deps.list("right");
+  await send("vault.fileChanged", { path: "right/old.md", change: "deleted" });
+  stale.resolve({ entries: [], nextCursor: "stale" });
+  await expect(listing).rejects.toThrow();
+  expect(engine.call).toHaveBeenCalledOnce();
+  expect(invalidated).toEqual([]);
+  await act(() => root.render(<Harness />));
+  expect(invalidated).toEqual([["", "left", "right", "other/nested"]]);
+  await act(() => root.render(<Harness hidden />));
+  await send("vault.fileChanged", { path: "left/only.md", change: "created" });
+  await act(() => root.render(<Harness />));
+  expect(invalidated.at(-1)).toEqual(["left"]);
+  stop();
+});
 
 test("B07 在设置保存时先收到不带路径的变更，再收到规则，返回已展开树只校准一次", async () => {
   const { deps, explorer } = tree;
