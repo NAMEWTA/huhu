@@ -1457,6 +1457,44 @@ test("同步设置读状态失败时保留分支草稿且不沿用旧的写权�
   expect(call).not.toHaveBeenCalled();
 });
 
+test("读取认证修订期间同步权限失效，即使恢复也不自动提交旧认证", async () => {
+  const config = {
+    remote: "",
+    branch: "main",
+    exclude: [],
+    mode: "off",
+    pullIntervalSec: 300,
+    pushIntervalSec: 600,
+    revision: "r1",
+  };
+  const remote = "https://git.example/team/project.git";
+  const revision = deferred<{ revision: null; state: string }>();
+  data.set("sync.get", config);
+  call.mockImplementation(async (name) => {
+    if (name === "sync.update") {
+      const saved = { ...config, remote, revision: "r2" };
+      data.set("sync.get", saved);
+      return saved;
+    }
+    if (name === "sync.auth.get") return revision.promise;
+    return { state: "configured" };
+  });
+  await render(<SyncSettingsPage />);
+  await fill(container.querySelector<HTMLInputElement>('[data-testid="sync-remote"]')!, remote);
+  const fields = container.querySelector('[data-testid="sync-auth-with-remote"]')!;
+  await fill(fields.querySelector<HTMLInputElement>('input:not([type="password"])')!, "fixture");
+  await fill(fields.querySelector<HTMLInputElement>('input[type="password"]')!, "synthetic");
+  await click("sync-save");
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.update", "sync.auth.get"]);
+  failedReads.add("sync.status");
+  await render(<SyncSettingsPage />);
+  failedReads.clear();
+  await render(<SyncSettingsPage />);
+  await act(async () => revision.resolve({ revision: null, state: "unconfigured" }));
+  expect(call.mock.calls.map(([name]) => name)).toEqual(["sync.update", "sync.auth.get"]);
+  expect(container.querySelector('[data-testid="sync-message"]')?.textContent).toContain("请重新保存该远端的认证");
+});
+
 test("一次保存远端及认证，认证失败后只重试原远端的认证", async () => {
   const config = {
     remote: "",
