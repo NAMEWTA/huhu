@@ -30,7 +30,11 @@ test("A20 SSH 文件抽屉停靠后仍可访问，同一文件保留焦点和文
     const { app, page, close } = await openApp({}, withPluginChoices({ ssh: true }));
     try {
       const resize = (width: number) =>
-        app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size, 800), width);
+        app.evaluate(({ BrowserWindow }, size) => {
+          const win = BrowserWindow.getAllWindows()[0]!;
+          win.setMinimumSize(320, 568);
+          win.setContentSize(size, 800);
+        }, width);
       await resize(1280);
       const module = await connect(page, server.port);
       const panel = module.getByRole("complementary", { name: "SSH 面板", exact: true });
@@ -44,6 +48,9 @@ test("A20 SSH 文件抽屉停靠后仍可访问，同一文件保留焦点和文
       const input = module.locator(".xterm-helper-textarea");
       await input.focus();
       await resize(580);
+      await expect
+        .poll(() => module.locator(".ssh-connection-workspace:visible").evaluate((node) => node.clientWidth))
+        .toBeLessThan(600);
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
       await expect(input).toBeFocused();
       await toggle.click();

@@ -33,7 +33,7 @@ test("插件中心拒绝旧版本选择，成功回执丢失后只重读，运�
   const { page, close } = await openApp({}, withPluginChoices({ tasks: false, mcp: true }));
   try {
     await engineReady(page);
-    const { center, detail, toggle } = await inspect(page, "tasks");
+    const { center, toggle } = await inspect(page, "tasks");
     const row = center.getByRole("switch", { name: "启用任务", exact: true });
     const original = await hitArea(toggle);
     await hitArea(row);
@@ -69,7 +69,9 @@ test("插件中心拒绝旧版本选择，成功回执丢失后只重读，运�
     await expect(toggle).toBeChecked();
     expect(await hitArea(toggle)).toEqual(original);
     expect(await status(page, "tasks")).toMatchObject({ desiredEnabled: true, runtimeState: "active" });
-    const capability = detail
+    const capability = center
+      .locator('[data-pane="plugin:tasks"][data-layer="active"]')
+      .getByTestId("plugin-capabilities")
       .locator(".shell-plugin-capability")
       .filter({ has: page.getByText("tasks.list", { exact: true }) });
     await expect(capability).toContainText(/未开放|未确认授权/);
