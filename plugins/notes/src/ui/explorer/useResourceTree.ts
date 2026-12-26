@@ -157,6 +157,18 @@ export function useResourceTree(
     () =>
       createFilesDeps({
         engine,
+        async initialDocuments() {
+          if (generation || pathEpoch.current) return;
+          const key = queryKey(engine.vaultId, "notes.list", { filter: "all" });
+          const cache = qc.getQueryCache();
+          const current = () => cache.find<{ path: string }[]>({ queryKey: key, exact: true });
+          const query = current();
+          if (!query?.isActive() || query.state.isInvalidated) return;
+          if (query.state.fetchStatus === "fetching") await query.promise;
+          if (pathEpoch.current || current() !== query || !query.isActive()) return;
+          const state = query.state;
+          if (state.status === "success" && state.fetchStatus === "idle" && !state.isInvalidated) return state.data;
+        },
         isCurrent: () => owner.current === engine && generation === access.current && !suspended,
         isDisplayHidden: (path, kind) => hiddenRef.current(path, kind),
         getShowHidden: () => showRef.current,
@@ -168,7 +180,7 @@ export function useResourceTree(
         },
         getRoot: () => rootRef.current || "/",
       }),
-    [engine, generation, suspended],
+    [engine, generation, suspended, qc],
   );
 
   const { folderCount, retainCounts, discardCounts } = useFolderCounts(
