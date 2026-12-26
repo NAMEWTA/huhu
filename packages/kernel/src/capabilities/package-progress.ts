@@ -1,4 +1,13 @@
-import { PackageProgressSnapshotSchema, type PackageByteProgress, type PackageProgressSnapshot } from "@huhu/contracts";
+import type { CapabilityContext } from "./define.js";
+import type { WebSessionPrincipal } from "../server/web-sessions.js";
+import { packageId } from "./package-paths.js";
+import {
+  errors,
+  isWorkbenchCaller,
+  PackageProgressSnapshotSchema,
+  type PackageByteProgress,
+  type PackageProgressSnapshot,
+} from "@huhu/contracts";
 
 export interface PackageProgressOwner {
   caller: string;
@@ -95,4 +104,56 @@ export class PackageProgressRegistry {
   dispose(): void {
     for (const entry of this.active.values()) entry.close();
   }
+}
+
+export function createPackageProgress(webSession: (context: CapabilityContext) => WebSessionPrincipal) {
+  const progress = new PackageProgressRegistry();
+
+  // Idempotency keys are already carried by authenticated workbench calls.
+  // No new field or progress choice is added to the external CLI/MCP schemas.
+  function progressOwner(c: CapabilityContext, session?: WebSessionPrincipal): PackageProgressOwner | undefined {
+    if (!isWorkbenchCaller(c.caller) || !c.subject || c.delegatedBy) return;
+    if (c.caller === "desktop") return { caller: c.caller, subject: c.subject, sessionId: null };
+    const principal = session ?? webSession(c);
+    if (
+      principal.caller !== c.caller ||
+      principal.subject !== c.subject ||
+      principal.signal.aborted ||
+      principal.expiresAt <= Date.now()
+    )
+      return;
+    return { caller: c.caller, subject: c.subject, sessionId: principal.sessionId };
+  }
+
+  function beginProgress(
+    c: CapabilityContext,
+    kind: "export" | "import",
+    signal: AbortSignal,
+    session?: WebSessionPrincipal,
+  ) {
+    const operationId = packageId.safeParse(c.idempotencyKey);
+    if (!operationId.success) return;
+    // Presentation is optional; preserve the pre-existing write policy and
+    // error/receipt path if its observer cannot be attached.
+    try {
+      const owner = progressOwner(c, session);
+      if (!owner) return;
+      return progress.start(
+        owner,
+        operationId.data,
+        kind,
+        signal,
+        session
+          ? () => {
+              session.signal.throwIfAborted();
+              if (session.expiresAt <= Date.now()) throw errors.permissionDenied("当前 Web 会话");
+            }
+          : c.assertCapabilityCurrent,
+      );
+    } catch {
+      return;
+    }
+  }
+
+  return { progress, progressOwner, beginProgress };
 }
