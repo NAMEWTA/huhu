@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import postcss from "postcss";
 import { act, Profiler, useEffect, useState, type ReactNode } from "react";
 import { expect, test, vi } from "vitest";
 import type { FileEntry } from "../src/shared/files.js";
@@ -28,6 +30,53 @@ test("5000项窗口只产生实际所需行，包括两端、不同密度与可�
   expect(last.end - last.start).toBeLessThan(40);
   expect(first.before + first.after + (first.end - first.start) * 32).toBe(5000 * 32);
   expect(fileTableWindow(5000, 0, 320, 48, 40).end).toBeLessThanOrEqual(first.end);
+});
+test("虚拟目录只为已注册文档的列头和安全字形启用字重轴，字体失效后立即恢复原级联", async () => {
+  const css = postcss.parse(readFileSync(new FileURL("../src/ui/file-workspace-table.css", import.meta.url), "utf8"));
+  const axes = new Map<string, string>();
+  css.walkRules((rule) => {
+    rule.walkDecls("font-variation-settings", (decl) => {
+      expect(
+        rule.nodes.some((node) => node.type === "decl" && node.prop === "font-weight" && node.value === "400"),
+      ).toBe(true);
+      axes.set(decl.value, rule.selector);
+    });
+  });
+  const headers = axes.get('"wght" 700')!;
+  const buttons = axes.get('"wght" 500')!;
+  expect(headers).toBeTruthy();
+  expect(buttons).toBeTruthy();
+  const element = document.createElement("div");
+  document.body.append(element);
+  const root = createRoot(element);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const mixed = [{ ...entries[0]!, name: "fixture-0001-📁.txt" }, ...entries];
+  const table = (items: FileEntry[]) => (
+    <FileTable caption="远端目录" entries={items} menuActions={() => []} onOpen={() => {}} />
+  );
+  const marker = "data-ui-noto-variable";
+  try {
+    await act(() => root.render(table(mixed)));
+    expect(document.querySelector(headers)).toBeNull();
+    expect(document.querySelector(buttons)).toBeNull();
+    document.documentElement.setAttribute(marker, "");
+    expect(element.querySelector("th:last-child")!.matches(headers)).toBe(true);
+    expect(element.querySelector("th button.hu-btn")!.matches(buttons)).toBe(true);
+    expect(element.querySelector('button[title="fixture-0000.txt"]')!.matches(buttons)).toBe(true);
+    expect(element.querySelector('button[title="fixture-0001-📁.txt"]')!.matches(buttons)).toBe(false);
+    document.documentElement.removeAttribute(marker);
+    expect(document.querySelector(headers)).toBeNull();
+    expect(document.querySelector(buttons)).toBeNull();
+    document.documentElement.setAttribute(marker, "");
+    await act(() => root.render(table(mixed.slice(0, 2))));
+    expect(document.querySelector(headers)).toBeNull();
+    expect(document.querySelector(buttons)).toBeNull();
+  } finally {
+    document.documentElement.removeAttribute(marker);
+    await act(() => root.unmount());
+    element.remove();
+    vi.unstubAllGlobals();
+  }
 });
 test("5000个合成文件实际FileTable只挂窗口、键盘到两端、保留跨窗口勾选和单一上下文菜单", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
