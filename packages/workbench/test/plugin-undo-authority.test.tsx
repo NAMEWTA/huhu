@@ -60,13 +60,21 @@ async function disable() {
   });
   expect(call).toHaveBeenCalledOnce();
 }
+function delayed<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 test.each(["离开", "换源", "换摘要", "失权再恢复", "未变"])(
   "停用撤销重新读取期间%s，核对实际插件和原授权",
   async (change) => {
     await disable();
     const action = feedback.mock.calls[0]?.[2]?.action;
     expect(action?.label).toBe("撤销");
-    const pending = Promise.withResolvers<{ data: PluginStatus[] }>();
+    const pending = delayed<{ data: PluginStatus[] }>();
     refetch.mockReturnValueOnce(pending.promise);
     await act(() => {
       action.onClick();
@@ -93,7 +101,7 @@ test.each(["离开", "换源", "换摘要", "失权再恢复", "未变"])(
   },
 );
 test("停用响应迟于原面板退场时不再发布可写的撤销提示", async () => {
-  const pending = Promise.withResolvers<PluginStatus>();
+  const pending = delayed<PluginStatus>();
   call.mockReturnValueOnce(pending.promise);
   await disable();
   await act(() => root.render(null));

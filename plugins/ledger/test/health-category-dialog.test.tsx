@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
+import { CapabilityError } from "@huhu/workbench";
 import { MotionProvider } from "@huhu/ui";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -106,4 +107,26 @@ test.each(["保存分类", "恢复默认分类"])("%s 断流只按原意图查�
   expect(h.engine.call).toHaveBeenCalledOnce();
   expect(h.refresh).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
+});
+
+test("明确拒绝在窗口重开后到达，只解开原保存，不复活旧窗口或误查未受理的操作", async () => {
+  let reject!: (error: Error) => void;
+  h.engine.call.mockReturnValueOnce(
+    new Promise<void>((_, fail) => {
+      reject = fail;
+    }),
+  );
+  await act(async () => button("保存分类").click());
+  await act(() => root.render(null));
+  await render();
+  expect(button("保存分类").disabled).toBe(true);
+  await act(async () => reject(new CapabilityError("VERSION_CONFLICT", "已拒绝", { outcome: "rejected" })));
+  expect(button("保存分类").disabled).toBe(false);
+  expect(h.engine.readOperation).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain("已拒绝");
+  h.engine.call.mockResolvedValue({ ...h.prefs, revision: "2" });
+  await act(async () => button("保存分类").click());
+  expect(h.engine.call).toHaveBeenCalledTimes(2);
+  expect(h.engine.call.mock.calls[1]![2].intentKey).not.toBe(h.engine.call.mock.calls[0]![2].intentKey);
 });
