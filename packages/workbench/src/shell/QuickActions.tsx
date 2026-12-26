@@ -16,7 +16,7 @@ import {
 } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CommandContribution, ContributionRegistry } from "../contributions.js";
-import { useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
+import { type VaultMetadata, useCapability, useDiscoveredCapabilities, useEngine } from "../engine-client/react.js";
 import { captureOpenRequestSource, requestOpenPath } from "../state/open-request.js";
 import type { UiState } from "../state/ui-store.js";
 import { focusOpenedModule } from "./destination-focus.js";
@@ -58,7 +58,7 @@ export function QuickActionsProvider({
   const engine = useEngine();
   const snapshot = useSyncExternalStore(registry.subscribe, registry.getSnapshot);
   const capabilities = useDiscoveredCapabilities();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" });
   const writable = ready && !vault.isError && vault.data?.readOnly === false && !capabilities.isError;
   const [request, setRequest] = useState<(NoteRequest & { trigger: HTMLElement | null; source: () => boolean }) | null>(
     null,

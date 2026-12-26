@@ -95,7 +95,7 @@ export default function NoteEditorSurface(props: NoteEditorSurfaceProps) {
   const requestLinkPreview = host()?.externalLinkPreview;
   const config =
     requestLinkPreview && props.linkPreviewsEnabled ? { linkPreviewsEnabled: true, requestLinkPreview } : undefined;
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", { view: "metadata" });
   useCommentsReadOnlySync(vault.data?.readOnly !== false);
   useLayoutEffect(() => {
     return registerCommentSelectionSource(

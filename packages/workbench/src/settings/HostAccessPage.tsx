@@ -21,7 +21,7 @@ import {
   useWorkbenchFeedback,
 } from "@huhu/ui";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useCapability, useEngine, useHasCapability } from "../engine-client/react.js";
+import { type VaultMetadata, useCapability, useEngine, useHasCapability } from "../engine-client/react.js";
 import { AccessKeys } from "./AccessKeys.js";
 
 const automatic = { enabled: false, bind: "127.0.0.1", port: 0 };
@@ -306,7 +306,7 @@ function HostConnectionForm({
 export function HostAccessPage() {
   const status = useCapability<HostAccessStatus>("host.status");
   const canConfigure = useHasCapability("host.configure");
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" });
   const readOnly = vault.data?.readOnly === true;
   const canWrite = vault.data?.readOnly === false && !vault.isError;
   if (status.isError || vault.isError)

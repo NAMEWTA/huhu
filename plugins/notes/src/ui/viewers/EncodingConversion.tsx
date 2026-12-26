@@ -21,7 +21,7 @@ export function EncodingConversion({
 }) {
   const engine = useEngine();
   const probe = useCapability<TextEncodingInfo>("notes.textEncoding", { path });
-  const readOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly !== false;
+  const readOnly = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" }).data?.readOnly !== false;
   const id = useId();
   const [encoding, setEncoding] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);

@@ -38,7 +38,7 @@ export function Authorizations({ hosts }: { hosts: readonly Host[] }) {
   const engine = useEngine();
   const query = useQueryClient();
   const desktop = Boolean(desktopHost());
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const [draft, setDraft] = useState<GrantDraft>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

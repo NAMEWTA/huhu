@@ -10,6 +10,7 @@ import {
 
 type Queries = ReturnType<typeof useQueryClient>;
 type Vault = { id: string; readOnly: boolean };
+const vaultView = { view: "metadata" } as const;
 type Catalog = { name: string }[];
 export const confirmDeletion = "ledger.records.confirmBatch";
 const required = ["ledger.records.list", "ledger.records.previewBatch", confirmDeletion];
@@ -40,7 +41,7 @@ export function accessFailure(error: unknown) {
 export async function verifyDeletionAccess(engine: EngineClient, signal: AbortSignal) {
   const [plugins, vault, catalog] = await Promise.all([
     engine.call<PluginStatus[]>("plugins.list", {}, { signal }),
-    engine.call<Vault>("vault.info", {}, { signal }),
+    engine.call<Vault>("vault.info", vaultView, { signal }),
     engine.capabilities(signal),
   ]);
   signal.throwIfAborted();
@@ -53,7 +54,7 @@ export async function verifyDeletionAccess(engine: EngineClient, signal: AbortSi
 export function deletionAuthorityKeys({ vaultId, connectionGeneration }: EngineClient) {
   return {
     plugins: queryKey(vaultId, "plugins.list"),
-    info: queryKey(vaultId, "vault.info"),
+    info: queryKey(vaultId, "vault.info", vaultView),
     capabilities: queryKey(vaultId, "capabilities.discovered", { connection: connectionGeneration }),
   };
 }
@@ -90,9 +91,16 @@ function cachedDenial(engine: EngineClient, queries: Queries, verifiedVault?: Va
   return access.denied ?? access.pending;
 }
 
-export function isAuthorityQuery([vault, name]: readonly unknown[], engine: EngineClient) {
+export function isAuthorityQuery([vault, name, input]: readonly unknown[], engine: EngineClient) {
+  if (vault !== engine.vaultId) return false;
+  if (name !== "vault.info") return name === "plugins.list" || name === "capabilities.discovered";
+  // The settings pages' full counts query cannot grant or revoke deletion access.
   return (
-    vault === engine.vaultId && (name === "plugins.list" || name === "capabilities.discovered" || name === "vault.info")
+    typeof input === "object" &&
+    input !== null &&
+    "view" in input &&
+    input.view === vaultView.view &&
+    Object.keys(input).length === 1
   );
 }
 

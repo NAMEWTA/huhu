@@ -71,6 +71,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
   const pluginRequests: { baseUrl: string; signal: AbortSignal | null | undefined; respond(data: unknown): void }[] =
     [];
   const calls: string[] = [];
+  const vaultReads: { origin: string; input: unknown }[] = [];
   const activeSsh = [
     { id: "tasks", runtimeState: "active", desiredEnabled: true, title: "任务" },
     { id: "ssh", runtimeState: "active", desiredEnabled: true, title: "远程连接" },
@@ -88,7 +89,8 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     const { origin, pathname } = new URL(url);
     if (pathname === "/api/v1/capabilities")
       return Promise.resolve(new Response(JSON.stringify([{ name: "ssh.hosts.list" }, { name: "tasks.create" }])));
-    const { capability } = JSON.parse(String(options?.body)) as { capability: string };
+    const { capability, input } = JSON.parse(String(options?.body)) as { capability: string; input: unknown };
+    if (capability === "vault.info") vaultReads.push({ origin, input });
     calls.push(capability);
     if (capability === "plugins.list") {
       return new Promise<Response>((resolve) => {
@@ -151,6 +153,7 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
   });
   expect(pluginRequests).toHaveLength(1);
   expect(calls.filter((name) => name === "settings.get")).toHaveLength(1);
+  expect(vaultReads).toEqual([{ origin: endpoint.baseUrl, input: { view: "metadata" } }]);
   expectPending();
   expect(calls).not.toContain("ssh.hosts.list");
 
@@ -215,6 +218,8 @@ test("桌面首屏、重连和换库等待插件列表，后台刷新保留已�
     expect(rail("账本")).toBeNull();
   }
   expect(document.documentElement.dataset).toMatchObject({ mode: "dark", density: "touch" });
+  expect(vaultReads.some(({ origin }) => origin === nextVault.baseUrl)).toBe(true);
+  for (const { input } of vaultReads) expect(input).toEqual({ view: "metadata" });
 });
 
 const a1 = {

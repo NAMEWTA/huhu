@@ -936,7 +936,8 @@ it.each(["new-composer", "permission-change"] as const)(
         expect(container.querySelector<HTMLDialogElement>('[data-testid="mail-composer-dialog"]')?.open).toBe(true),
       );
     } else {
-      await act(() => mail.cache().setQueryData(queryKey(endpoint.vaultId, "vault.info"), { readOnly: true }));
+      const metadata = queryKey(endpoint.vaultId, "vault.info", { view: "metadata" });
+      await act(() => mail.cache().setQueryData(metadata, { readOnly: true }));
     }
     await act(async () => {
       releaseAdmission.resolve();

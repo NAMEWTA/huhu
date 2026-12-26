@@ -99,7 +99,7 @@ export function useMcpCatalogRoute({
     // query owners, so the restored view uses those same current values.
     void (async () => {
       const keys = [
-        queryKey(engine.vaultId, "vault.info"),
+        queryKey(engine.vaultId, "vault.info", { view: "metadata" }),
         queryKey(engine.vaultId, "gateway.get"),
         queryKey(engine.vaultId, "capabilities.list", { includeInactive: true }),
         queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),

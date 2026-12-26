@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 /** Rebuild the same Vault text index used by the command palette and the file filter. */
 export function VaultTextIndex() {
   const engine = useEngine();
-  const info = useCapability<{ readOnly: boolean; indexing: boolean }>("vault.info", {});
+  const info = useCapability<{ readOnly: boolean; indexing: boolean }>("vault.info", { view: "metadata" });
   const cache = useQueryClient();
   const feedback = useWorkbenchFeedback();
   const allowed = useHasCapability("vault.reindex");

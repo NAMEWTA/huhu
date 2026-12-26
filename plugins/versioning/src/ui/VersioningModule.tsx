@@ -42,7 +42,7 @@ function versioningSectionTarget(section: string): Partial<VersionLocation> | nu
 
 function VersioningView({ onNavigate, section, onSection, active }: ModuleProps) {
   const engine = useEngine();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const [initial] = useState(() => {
     const previous = lastLocation.get(engine);
     const saved =

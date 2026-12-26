@@ -56,7 +56,9 @@ const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: numbe
   };
 });
 const reviewFixture = vi.hoisted(() => ({ client: null as ReturnType<typeof useQueryClient> | null }));
-const queryKey = vi.hoisted(() => (vault: string, name: string) => (reviewFixture.client ? [vault, name, {}] : [name]));
+const queryKey = vi.hoisted(
+  () => (vault: string, name: string, input: unknown = {}) => (reviewFixture.client ? [vault, name, input] : [name]),
+);
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -95,7 +97,7 @@ vi.mock("@huhu/workbench", () => ({
     },
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
     const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
-    const live = reviewFixture.client?.getQueryState(queryKey(connection.engine.vaultId, name));
+    const live = reviewFixture.client?.getQueryState(queryKey(connection.engine.vaultId, name, input));
     if (live && (name === "git.status" || name === "vault.info" || name === "sync.status"))
       return {
         data: live.data,
@@ -445,7 +447,7 @@ async function beginCommitRead(onPresentation = false) {
   const client = new RealQueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   reviewFixture.client = client;
   const key = queryKey(connection.engine.vaultId, "git.status");
-  const vaultKey = queryKey(connection.engine.vaultId, "vault.info");
+  const vaultKey = queryKey(connection.engine.vaultId, "vault.info", { view: "metadata" });
   client.setQueryData(key, status);
   client.setQueryData(vaultKey, { readOnly: false });
   client.setQueryData(queryKey(connection.engine.vaultId, "sync.status"), { name: "idle" });

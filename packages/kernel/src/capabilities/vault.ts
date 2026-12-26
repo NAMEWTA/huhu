@@ -18,6 +18,12 @@ import { assertReadableFile, registerVaultFileCapabilities } from "./vault-files
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
 const VAULT_INFO_PATH = ".huhu/vault.json";
+const vaultIdentity = {
+  id: z.string(),
+  name: z.string(),
+  readOnly: z.boolean(),
+  formatVersion: z.number(),
+};
 const publicOperationKinds = new Set([
   ...Object.keys(KINDS).flatMap((kind) => [`rename-${kind}`, `delete-${kind}`]),
   "attach",
@@ -44,28 +50,44 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       name: "vault.info",
       plugin: "kernel",
       scope: "read",
-      input: z.object({ includeVersions: z.boolean().optional() }),
-      output: z.object({
-        id: z.string(),
-        name: z.string(),
-        readOnly: z.boolean(),
-        formatVersion: z.number(),
-        counts: z.record(z.string(), z.number()),
-        indexing: z.boolean(),
-        indexGeneration: z.string().optional(),
-        version: z.string().optional(),
+      input: z.object({
+        includeVersions: z.boolean().optional(),
+        view: z
+          .literal("metadata")
+          .describe("仅桌面与 Web 工作台可用，不含统计或版本，不能与 includeVersions 同用")
+          .optional(),
       }),
+      output: z.union([
+        z.object({
+          ...vaultIdentity,
+          counts: z.record(z.string(), z.number()),
+          indexing: z.boolean(),
+          indexGeneration: z.string().optional(),
+          version: z.string().optional(),
+        }),
+        z.strictObject({ ...vaultIdentity, indexing: z.boolean(), view: z.literal("metadata") }),
+      ]),
       exposable: true,
       defaultExposed: false,
-      handler: (context, { includeVersions }) => ({
-        id: vault.id,
-        name: vault.currentInfo().name,
-        readOnly: vault.readOnly,
-        formatVersion: vault.info.formatVersion,
-        counts: index.counts(context.knowledge?.allowPath),
-        indexing: index.indexing,
-        ...(includeVersions && { indexGeneration, version: infoVersion() }),
-      }),
+      handler: (context, { includeVersions, view }) => {
+        if (view === "metadata") {
+          if (!isWorkbenchCaller(context.caller)) throw errors.permissionDenied("vault.info");
+          if (includeVersions !== undefined) throw errors.invalidInput("元数据视图不接受 includeVersions");
+        }
+        const identity = {
+          id: vault.id,
+          name: vault.currentInfo().name,
+          readOnly: vault.readOnly,
+          formatVersion: vault.info.formatVersion,
+        };
+        if (view === "metadata") return { ...identity, indexing: index.indexing, view } as const;
+        return {
+          ...identity,
+          counts: index.counts(context.knowledge?.allowPath),
+          indexing: index.indexing,
+          ...(includeVersions && { indexGeneration, version: infoVersion() }),
+        };
+      },
     }),
     registerKernelCapability(registry, {
       name: "vault.update",

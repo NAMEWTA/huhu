@@ -9,7 +9,7 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { Banner, Button, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "../documents/NoteReviewDiff.js";
 import { useConflictComparison } from "../documents/useConflictComparison.js";
-import { useWorkbenchTimeZone, host, useCapability } from "@huhu/workbench";
+import { useWorkbenchTimeZone, host, type VaultMetadata, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDocumentSession } from "../documents/useDocumentSession.js";
@@ -125,7 +125,7 @@ function TextEditorBody({
   }, [path, json]);
   const diag = checked?.path === path && checked.text === json ? checked.diagnosis : null;
   const eol = lineSeparatorFor(detectPlainFormat(text).eol);
-  const vaultReadOnly = useCapability<{ readOnly: boolean }>("vault.info", {}).data?.readOnly !== false;
+  const vaultReadOnly = useCapability<VaultMetadata>("vault.info", { view: "metadata" }).data?.readOnly !== false;
   const encodingError = snap.flushError === unsupportedEncoding;
   const sourceReadOnly = ownedSource?.readOnly === true;
   const readOnly = vaultReadOnly || sourceReadOnly || !eol.editable || encodingError;

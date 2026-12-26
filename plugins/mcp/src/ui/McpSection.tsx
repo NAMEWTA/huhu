@@ -66,7 +66,7 @@ export function McpSection({
   const caps = useCapability<CapabilityCatalogEntry[]>("capabilities.list", { includeInactive: true });
   const gw = useCapability<McpGatewayRead>("gateway.get", {});
   const canManagePolicy = !gw.isError && canUpdatePolicy && gw.data?.canManageToolPolicy === true;
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const keys = useCapability<WorkbenchAccessKey[]>("access.keys.list");
   const [error, setError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === engine.vaultId });

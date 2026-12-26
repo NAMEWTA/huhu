@@ -63,7 +63,7 @@ export function PluginFilter({
       discardPendingAutomationSource(engine);
     }
   });
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", { view: "metadata" });
   useLayoutEffect(() => onVaultName(vault.data?.name ?? "HUHU"), [onVaultName, vault.data?.name]);
   const plugins = useCapability<PluginStatus[]>("plugins.list");
   // The normal list drives visible contributions; it may still be the read

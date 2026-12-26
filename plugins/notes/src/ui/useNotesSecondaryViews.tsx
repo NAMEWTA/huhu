@@ -66,7 +66,7 @@ export function useNotesSecondaryViews(
   const configureGranted = useHasCapability("knowledge.sources.configure");
   const writable = engine.endpoint.host.kind === "desktop" && configureGranted;
   const reviewGranted = useHasCapability("memory.review");
-  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", {});
+  const vault = useCapability<{ name: string; readOnly: boolean }>("vault.info", { view: "metadata" });
   const canReview = writable && reviewGranted && !vault.error && vault.data?.readOnly === false;
   const pendingMemories = usePendingMemories(active && paneActive && canReview && knowledgeView === "memory");
   const wikiBadges = useCapability<WikiPages>(

@@ -4,7 +4,7 @@ import { ThemeSwitch, appearanceController, useResolvedMode, useWorkbenchFeedbac
 import { Command, Keyboard, Activity, Cable, Blocks } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
-import { useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
+import { type VaultMetadata, useCapability, useEngine, useQueryClient } from "../engine-client/react.js";
 import { openSettings, type UiState } from "../state/ui-store.js";
 import { StatusCommandsContext, useStatusCommands, type StatusCommand } from "./status-commands.js";
 
@@ -52,7 +52,7 @@ export function ThemeToggle() {
 export function ShellStatusScope({ ui, children }: { ui: StoreApi<UiState>; children: ReactNode }) {
   const plugins = useCapability<PluginStatus[]>("plugins.list", {});
   const gw = useCapability<{ mcp: { enabled: boolean } }>("gateway.get", {});
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<VaultMetadata>("vault.info", { view: "metadata" });
   const available =
     !plugins.isError && plugins.data?.some((plugin) => plugin.id === "mcp" && plugin.runtimeState === "active");
   const count = plugins.isError ? undefined : plugins.data?.filter((p) => p.runtimeState === "active").length;

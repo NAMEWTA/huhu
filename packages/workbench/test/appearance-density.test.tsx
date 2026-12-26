@@ -735,7 +735,7 @@ test.each([
     const ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
     queries.setQueryData(queryKey("a", "plugins.list", {}), [{ id: "mcp", runtimeState }]);
     queries.setQueryData(queryKey("a", "gateway.get", {}), { mcp: { enabled } });
-    queries.setQueryData(queryKey("a", "vault.info", {}), { readOnly: true });
+    queries.setQueryData(queryKey("a", "vault.info", { view: "metadata" }), { readOnly: true });
     await act(() =>
       root.render(
         <QueryClientProvider client={queries}>

@@ -30,7 +30,7 @@ export function NewPlanDialog({
 }) {
   const actionLabel = useId();
   const { vaultId: draftVault } = useEngine();
-  const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  const vault = useCapability<{ readOnly: boolean }>("vault.info", { view: "metadata" });
   const [id, setId] = useState(actions.find((action) => action.userCreationAllowed)?.actionId ?? "");
   const [template, setTemplate] = useState<number>();
   const [draftState, setDraftState] = useState({ dirty: false, saving: false, pending: false });
