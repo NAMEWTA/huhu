@@ -88,11 +88,18 @@ async function expectTouchTarget(target: Locator) {
     .toEqual({ coarse: true, fits: true, hit: true });
 }
 
-async function checkHistory(page: Page, text: string) {
+function historyPanel(page: Page, machine: "本机" | "目标机") {
+  return page
+    .getByRole("tabpanel", { name: "历史", exact: true })
+    .getByRole("region", { name: machine + "会话历史", exact: true })
+    .and(page.getByTestId("homecli-history"));
+}
+
+async function checkHistory(page: Page, machine: "本机" | "目标机", text: string) {
   await openWorkspaceTool(page, "历史");
-  const history = page.getByTestId("homecli-history");
+  const history = historyPanel(page, machine);
   const search = history.getByRole("searchbox", { name: "搜索会话历史" });
-  const row = history.getByRole("tabpanel").getByTestId("history-item").filter({ hasText: text });
+  const row = history.getByTestId("history-item").filter({ hasText: text });
   const view = row.locator("button[aria-expanded]");
   const pin = row.locator("button[aria-pressed]");
   const transcript = history.getByTestId("history-transcript");
@@ -145,12 +152,12 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     });
     await call(page, "homecli.workspaces.save", { machineId: "host-box", name: "目标项目", directory: "/srv/app" });
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
-    await checkHistory(page, title);
+    await checkHistory(page, "本机", title);
     const navigation = page.getByRole("complementary", { name: "Home CLI 导航" });
     const project = navigation.getByTestId("homecli-space-item").filter({ hasText: "目标项目" });
     await project.click();
     await expect(project).toHaveAttribute("aria-pressed", "true");
-    await checkHistory(page, "host-box 原句");
+    await checkHistory(page, "目标机", "host-box 原句");
 
     core.machines.get("box")!.state = "disconnected";
     await navigation.getByRole("button", { name: "机器管理", exact: true }).click();
@@ -210,11 +217,7 @@ test.describe("HomeCLI 触屏", () => {
         expect(await page.evaluate(() => innerWidth)).toBe(width);
         await page.getByRole("button", { name: "工作区工具", exact: true }).tap();
         await page.getByRole("tab", { name: "历史", exact: true }).tap();
-        const item = page
-          .getByTestId("homecli-history")
-          .getByRole("tabpanel")
-          .getByTestId("history-item")
-          .filter({ hasText: title });
+        const item = historyPanel(page, "本机").getByTestId("history-item").filter({ hasText: title });
         const view = item.getByTestId("history-view");
         const pin = item.getByTestId("history-pin");
         await expect(pin).toBeEnabled();

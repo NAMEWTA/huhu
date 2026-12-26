@@ -408,7 +408,7 @@ test("hc08 A16 取消远端同名 Space 操作保留本机双分栏草稿与两�
   await page.getByTestId("launch-shell").click();
   const panes = page.getByTestId("workspace-pane");
   await expect(panes.getByTestId("terminal-view")).toHaveAttribute("data-state", "open");
-  await panes.getByTestId("workspace-split-right").click();
+  await page.getByTestId("homecli-workspace-tabstrip").getByTestId("workspace-split-right").click();
   await page.getByTestId("launch-shell").click();
   await expect(panes).toHaveCount(2);
   await expect(page.getByRole("dialog", { name: "新建会话", exact: true })).toHaveCount(0);
