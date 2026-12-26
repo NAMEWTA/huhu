@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, rmSync } from "node:fs";
-import type { SQLInputValue } from "node:sqlite";
+import { DatabaseSync, type SQLInputValue, type StatementSync } from "node:sqlite";
 import { OccurrenceSchema, PlanSchema } from "@huhu/contracts";
 import { vi } from "vitest";
 import type { Runtime } from "./plan-scale-seed.js";
@@ -12,9 +12,11 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
   if (cli) copyFileSync(file, copy);
   const trace: { sql: string; rows: number; plan: string[] }[] = [];
   const prepare = db.prepare.bind(db);
+  // Introspection must not evict production queries from the bounded statement cache.
+  const diagnostic = DatabaseSync.prototype.prepare.bind(db);
   // A database-file copy excludes connection-local change tracking. Recreate
   // that schema and replay its transaction boundaries and cleanup on the copy.
-  const tempSchema = db.prepare("SELECT sql FROM temp.sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
+  const tempSchema = diagnostic("SELECT sql FROM temp.sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid").all();
   const script = [
     ".bail on",
     ".mode off",
@@ -27,27 +29,38 @@ export async function profile<T>(env: Runtime, file: string, cli: string | undef
   });
   const plans = vi.spyOn(PlanSchema, "parse");
   const occurrences = vi.spyOn(OccurrenceSchema, "parse");
-  const spy = vi.spyOn(db, "prepare").mockImplementation((sql) => {
-    const statement = prepare(sql);
-    for (const method of ["all", "get", "run"] as const) {
-      const execute = statement[method].bind(statement);
-      Object.defineProperty(statement, method, {
-        value: (...args: SQLInputValue[]) => {
+  // PlanConnection reuses native statements across calls and profiling passes.
+  // Intercept this pass only, retaining the real receiver for node:sqlite methods and getters.
+  const wrappers = new WeakMap<StatementSync, StatementSync>();
+  const spy = vi.spyOn(db, "prepare").mockImplementation((...parameters) => {
+    const [sql] = parameters;
+    const statement = prepare(...parameters);
+    const cached = wrappers.get(statement);
+    if (cached) return cached;
+    const wrapper = new Proxy(statement, {
+      get(target, method) {
+        if (method !== "all" && method !== "get" && method !== "run") {
+          const value: unknown = Reflect.get(target, method, target);
+          return typeof value === "function" ? value.bind(target) : value;
+        }
+        const execute = target[method].bind(target);
+        return (...args: SQLInputValue[]) => {
           const result = execute(...args);
           const rows = method === "run" || result === undefined ? 0 : Array.isArray(result) ? result.length : 1;
-          if (cli) script.push(".scanstats on", ".print __statement_" + trace.length, statement.expandedSQL + ";");
+          if (cli) script.push(".scanstats on", ".print __statement_" + trace.length, target.expandedSQL + ";");
           trace.push({
             sql,
             rows,
-            plan: prepare("EXPLAIN QUERY PLAN " + sql)
+            plan: diagnostic("EXPLAIN QUERY PLAN " + sql)
               .all(...args)
               .map((row) => String(row["detail"])),
           });
           return result;
-        },
-      });
-    }
-    return statement;
+        };
+      },
+    });
+    wrappers.set(statement, wrapper);
+    return wrapper;
   });
   try {
     const result = await run();
