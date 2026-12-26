@@ -140,7 +140,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
   for (const item of [...work, ...features]) expect(preload).not.toContain(item.file);
 });
 
-test("adjustable splitters and grid handles are workspace-only, including their pointer and keyboard feedback", () => {
+test("workspace dividers load after login and resize handles belong to their own component", () => {
   const ownership = (parts: ReturnType<typeof loaded>, selector: string) =>
     parts.flatMap((part) => {
       const hasSelector = importList(part.file).some((entry) => {
@@ -155,7 +155,8 @@ test("adjustable splitters and grid handles are workspace-only, including their 
     });
   for (const selector of [".hu-adjustable-separator", ".hu-resize-handle"]) {
     expect(ownership(loaded(a), selector)).toEqual([]);
-    expect(ownership(loaded(w), selector)).toEqual([31]);
+    expect(ownership(loaded(w), selector)).toEqual(selector === ".hu-adjustable-separator" ? [31] : []);
+    expect(ownership(loaded("packages/workbench-app/src/feature-skin.ts"), selector)).toEqual([]);
   }
   // The former mixed focus-visible declaration still has its independent access owner.
   expect(ownership(loaded(a), "button.hu-control-completion:focus-visible")).toEqual([30]);

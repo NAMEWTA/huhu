@@ -1,5 +1,6 @@
 import { Button } from "@huhu/ui/controls";
-import { ResizeHandle, TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
+import { ResizeHandle } from "@huhu/ui/resize-handle";
+import { TabStrip, stripTabId, type TabMenuAction } from "@huhu/ui";
 import {
   useId,
   useLayoutEffect,

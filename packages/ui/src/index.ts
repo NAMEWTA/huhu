@@ -63,7 +63,7 @@ export * from "./components/FileIcon.js";
 export { FileTreeSurface } from "./components/FileTreeSurface.js";
 export * from "./components/file-tree-presentation.js";
 export * from "./components/SortableList.js";
-export { AdjustableSeparator, ResizeHandle } from "./components/AdjustableSeparator.js";
+export { AdjustableSeparator } from "./components/AdjustableSeparator.js";
 export { controlMotion } from "./components/control-motion.js";
 export * from "./components/VirtualRowGroups.js";
 export { FloatingActionMenu } from "./components/FloatingActionMenu.js";

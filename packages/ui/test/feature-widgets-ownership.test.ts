@@ -27,6 +27,13 @@ function rules(entry: string, seen = new Set<string>()): Rule[] {
 }
 
 const widgets = [
+  {
+    entry: "resize-handle",
+    component: "ResizeHandle",
+    marker: ".hu-resize-handle",
+    property: "touch-action",
+    value: "none",
+  },
   { entry: "data-table", component: "DataTable", marker: ".hu-data-table-root", property: "min-width", value: "0" },
   { entry: "step-flow", component: "StepFlow", marker: ".hu-step-flow", property: "display", value: "grid" },
   {

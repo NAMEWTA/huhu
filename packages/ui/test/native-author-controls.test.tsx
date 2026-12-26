@@ -4,7 +4,8 @@ import { URL as FileURL } from "node:url";
 import { ExternalLink } from "lucide-react";
 import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { Button as RootButton, Dialog, EntryInput, IconButton, MotionProvider, ResizeHandle, Select } from "@huhu/ui";
+import { Button as RootButton, Dialog, EntryInput, IconButton, MotionProvider, Select } from "@huhu/ui";
+import { ResizeHandle } from "@huhu/ui/resize-handle";
 import {
   Button,
   CardActionButton,

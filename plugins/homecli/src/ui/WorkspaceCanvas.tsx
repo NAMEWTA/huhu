@@ -1,5 +1,6 @@
 import { useEngine, terminalToken, type EngineEndpoint } from "@huhu/workbench";
-import { ActionMenuButton, Button, EmptyState, IconButton, ResizeHandle } from "@huhu/ui";
+import { ActionMenuButton, Button, EmptyState, IconButton } from "@huhu/ui";
+import { ResizeHandle } from "@huhu/ui/resize-handle";
 import { type TerminalControl, type TerminalViewProps } from "@huhu/ui/terminal";
 import {
   ArrowDown,

@@ -1,4 +1,4 @@
-import { ResizeHandle } from "@huhu/ui";
+import { ResizeHandle } from "@huhu/ui/resize-handle";
 import { useRef } from "react";
 import { fileColumnLimits } from "./device-preferences.js";
 

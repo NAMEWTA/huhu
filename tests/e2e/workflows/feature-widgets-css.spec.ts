@@ -10,6 +10,7 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
   const info = test.info();
   const markers = [
     ".hu-data-table-root",
+    ".hu-resize-handle",
     ".hu-step-flow",
     ".hu-swipe-categories",
     ".hu-swipe-row-scroller",

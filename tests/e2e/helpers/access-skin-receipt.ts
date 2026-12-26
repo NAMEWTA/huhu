@@ -159,7 +159,7 @@ export async function observeAccessSkin(
   }, follow);
   if (mode === "gate") expect(seen.workspaceContentPresent).toBe(false);
   expect(seen.adjustableSeparatorOwners).toEqual(mode === "gate" ? [] : [31]);
-  expect(seen.resizeHandleOwners).toEqual(mode === "gate" ? [] : [31]);
+  expect(seen.resizeHandleOwners).toEqual([]);
   expect(seen.completionFocusOwners).toEqual([30]);
   expect(seen.order).toEqual([...routes[mode]].sort((a, b) => a - b));
   expect(new Set(seen.files).size).toBe(seen.files.length);
