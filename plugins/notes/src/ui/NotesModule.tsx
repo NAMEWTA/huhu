@@ -122,6 +122,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
   const tab = activeTab(shell.tabs);
   /** 当前标签对应的真实文件：文件标签 = 其路径；档案记录标签 = 该档案的 index.md（同一文件同一会话，E04）。 */
   const selected = tab ? tabFilePath(tab) : null;
+  const skillTab = tab?.kind === "file" && tab.view === "agents";
   const narrow = useNarrowNavigation();
   const [browse, setBrowse] = useState(false);
   const browseTrigger = useRef<HTMLButtonElement>(null);
@@ -200,8 +201,8 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     const parked = parkedDocument.current;
     if (active) {
       parkedDocument.current = null;
-      // 语言即时切换继续使用原编辑缓冲，普通返回则提供草稿恢复。
-      if (!parked || parked.session !== session || parked.locale !== locale) return;
+      // 技能树显示规则和语言切换都保留挂载中的编辑缓冲，重开文件时才恢复该技能的草稿。
+      if (!parked || parked.session !== session || parked.locale !== locale || skillTab) return;
       const revision = parked.session.getSnapshot().dirtyRevision;
       let cancelled = false;
       void parked.checkpoint
@@ -223,7 +224,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
       },
     );
     parkedDocument.current = { session, locale, checkpoint };
-  }, [active, locale, selected, vaultId]);
+  }, [active, locale, selected, skillTab, vaultId]);
   const inspectorOwner = useNotesInspector(inspectorIntent);
   const { inspector, setInspector, inspectorTab, setInspectorTab, inspectorId, toggleInspector, attachmentInspector } =
     inspectorOwner;
@@ -687,7 +688,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         )
                       }
                     </NotesArchiveGate>
-                  ) : tab?.kind === "file" && tab.view === "agents" ? (
+                  ) : skillTab ? (
                     <Suspense fallback={<p role="status">{t.loading}</p>}>
                       <AgentsTextViewer key={`${vaultId}\u0000${tab.path}`} path={tab.path} />
                     </Suspense>
