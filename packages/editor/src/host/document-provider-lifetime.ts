@@ -1,11 +1,12 @@
 // Lightweight ownership port shared with the workspace. Leaving a workbench
 // that never mounted the rich renderer must not import that renderer to clean up.
-let active: { key: string; release: () => void } | undefined;
+type Drop = (name: string) => void;
+let active: { key: string; release: () => void; drop: Drop } | undefined;
 
-export function bindDocumentProviderScope(key: string, release: () => void): void {
+export function bindDocumentProviderScope(key: string, release: () => void, drop: Drop): void {
   if (active?.key === key) return;
   if (active) releaseDocumentProviders(active.key);
-  active = { key, release };
+  active = { key, release, drop };
 }
 
 export function releaseDocumentProviders(key: string): void {
@@ -15,9 +16,12 @@ export function releaseDocumentProviders(key: string): void {
   current.release();
 }
 
-/** Closing a restored tab may never have mounted an editor. Recheck the exact
- * binding after the asynchronous import, including a rebind with the same key. */
-export function captureDocumentProviderScope(key: string): (() => boolean) | undefined {
+/** A tab can close without ever mounting a provider. A queued close must not
+ * reach a new pool, even if it has since been bound with the same key. */
+export function captureDocumentProviderDrop(key: string): Drop | undefined {
   const owner = active;
-  return owner?.key === key ? () => active === owner : undefined;
+  if (owner?.key !== key) return;
+  return (name) => {
+    if (active === owner) owner.drop(name);
+  };
 }

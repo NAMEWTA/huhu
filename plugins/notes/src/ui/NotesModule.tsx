@@ -46,7 +46,7 @@ import { notesDialogActions } from "./notes-dialog-actions.js";
 import { NotesModuleHeader } from "./NotesModuleHeader.js";
 import { activeTab, tabFilePath, tabKey } from "./tabs/docTabs.js";
 import { loadTabs, restoreShellState, saveTabs, shellReducer } from "./tabs/shellState.js";
-import { captureDocumentProviderScope } from "@huhu/editor/document-provider-lifetime";
+import { captureDocumentProviderDrop } from "@huhu/editor/document-provider-lifetime";
 import { documentProviderScope, documentSessions } from "./documents/useDocumentSession.js";
 import type { DocumentSession } from "./documents/DocumentSession.js";
 import { useKnowledgeLocale } from "./useKnowledgeLocale.js";
@@ -299,12 +299,13 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     (tab.view === "viewer" || (hasProtectedSegment(tab.path) && !isKnowledgeWikiPath(tab.path)));
   const inspectable = tab?.kind === "file" && !skillTab && !restrictedFile;
   const markdown = inspectable && /\.md$/i.test(tab.path);
-  const addComment = useNotesInspectorComments(inspectorOwner, inspectable, markdown);
+  const scope = inspectable && tab.vaultId === vaultId ? `${engine.connectionGeneration}:${tabKey(tab)}` : null;
   const inspectorActive = active && paneActive && knowledgeView === "files" && inspectable;
+  const canComment = inspectorActive && !vault.error && vault.data?.readOnly === false;
+  const comments = useNotesInspectorComments(inspectorOwner, scope, markdown, canComment);
   const outlineVisible = inspector && inspectorActive && inspectorTab === "outline";
   const headings = useNotesInspectorHeadings(editorPort, docText, outlineVisible);
-  const selectedFile =
-    tab?.kind === "file" && !restrictedFile ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
+  const selectedFile = inspectable ? (fileRefs.find((f) => f.path === tab.path) ?? null) : null;
   const documentCanRead =
     !permissions.error &&
     !permissions.isPending &&
@@ -333,12 +334,9 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     ];
     return ["", ...new Set(dirs.filter((dir) => !dir.split("/").some((part) => part.startsWith("."))))].sort();
   }, [folders.data, every.data]);
-  useLayoutEffect(() => {
-    if (markdown) preloadEditorSurface();
-  }, [markdown]);
+  useLayoutEffect(() => (markdown ? preloadEditorSurface() : undefined), [markdown]);
 
-  // 打开的文档标签（DocTab 联合标签）；文件已不存在（回收 / 永久删除 / 改名后）的文件标签自动消失。
-  // 只在两份列表都已加载后才裁剪（否则恢复出来的标签会在加载前被清空）。
+  // 仅当两份列表都已加载后才裁剪回收、删除和改名的文件，保留正在恢复的标签。
   const listsReady = every.data !== undefined && indexEntries.data !== undefined;
   const aliveKey = useMemo(
     () =>
@@ -413,11 +411,11 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
     openDocuments.current = { vaultId, names };
     if (previous?.vaultId !== vaultId) return;
     const closed = [...previous.names].filter((name) => !names.has(name));
-    const bound = captureDocumentProviderScope(documentProviderScope(engine));
-    if (!bound || !closed.length) return;
-    void import("@huhu/editor/rich").then(({ dropProvider }) => {
+    const dropProvider = captureDocumentProviderDrop(documentProviderScope(engine));
+    if (!dropProvider || !closed.length) return;
+    queueMicrotask(() => {
       const current = openDocuments.current;
-      if (!bound() || vaultRef.current !== vaultId || current?.vaultId !== vaultId) return;
+      if (vaultRef.current !== vaultId || current?.vaultId !== vaultId) return;
       for (const name of closed) if (!current.names.has(name)) dropProvider(name);
     });
   }, [shell.tabs, vaultId]);
@@ -649,6 +647,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
         />
         {secondaryStatus.header}
         {secondaryStatus.rememberError}
+        {comments.error}
         {secondaryStatus.restoreNotice}
         {error ? (
           <div role="alert" className="hu-field-error">
@@ -774,7 +773,7 @@ export function NotesModule({ active = true, onNavigate, onCreateReady }: NotesM
                         onSourceLocationHandled={completeSourceLocation}
                         registerFlush={registerFlush}
                         registerEditor={setEditorPort}
-                        onAddComment={vault.data?.readOnly === false ? addComment : undefined}
+                        onAddComment={vault.data?.readOnly === false ? comments.addComment : undefined}
                       />
                     </>
                   ) : (

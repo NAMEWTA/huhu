@@ -27,7 +27,7 @@ import { DocumentProvider, type DocumentHostCallbacks } from "../host/document-c
 import { createHostFetch, type HostRoutes } from "../host/host-fetch";
 import { DEFAULT_FEATURES, type OkHost } from "../host/ok-host";
 import { listenForDocumentHash } from "./host-lifetime";
-import { resetProviderPool } from "../host/provider-pool";
+import { dropProvider, resetProviderPool } from "../host/provider-pool";
 import { bindDocumentProviderScope } from "../host/document-provider-lifetime";
 
 export interface OkRootProps {
@@ -132,10 +132,14 @@ export function OkRoot({
   useLayoutEffect(() => {
     // 没有 poolKey 的 OkRoot（如详情栏的批注页）不参与池的所有权：否则它挂载就会把另一处正在编辑的编辑器销毁
     if (poolKey === undefined) return;
-    bindDocumentProviderScope(poolKey, () => {
-      resetInternalDocPreviewCache();
-      resetProviderPool();
-    });
+    bindDocumentProviderScope(
+      poolKey,
+      () => {
+        resetInternalDocPreviewCache();
+        resetProviderPool();
+      },
+      dropProvider,
+    );
   }, [poolKey]);
   useEffect(() => {
     if (!ready || !active) return;

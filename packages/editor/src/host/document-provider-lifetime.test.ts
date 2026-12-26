@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import {
   bindDocumentProviderScope,
-  captureDocumentProviderScope,
+  captureDocumentProviderDrop,
   releaseDocumentProviders,
 } from "./document-provider-lifetime.js";
 
@@ -10,11 +10,11 @@ test("releasing a never-mounted rich scope does nothing; switching confirmed sco
   const duplicate = vi.fn();
   const second = vi.fn();
   releaseDocumentProviders("never-mounted");
-  bindDocumentProviderScope("vault-a:1", first);
-  bindDocumentProviderScope("vault-a:1", duplicate);
+  bindDocumentProviderScope("vault-a:1", first, vi.fn());
+  bindDocumentProviderScope("vault-a:1", duplicate, vi.fn());
   expect(first).not.toHaveBeenCalled();
   expect(duplicate).not.toHaveBeenCalled();
-  bindDocumentProviderScope("vault-b:1", second);
+  bindDocumentProviderScope("vault-b:1", second, vi.fn());
   expect(first).toHaveBeenCalledOnce();
   expect(duplicate).not.toHaveBeenCalled();
   releaseDocumentProviders("vault-a:1");
@@ -26,19 +26,23 @@ test("releasing a never-mounted rich scope does nothing; switching confirmed sco
 
 test("closing a tab only targets the same mounted scope, even after a same-key rebind", () => {
   const key = "fixture:1";
-  expect(captureDocumentProviderScope(key)).toBeUndefined();
-  bindDocumentProviderScope(key, vi.fn());
-  const original = captureDocumentProviderScope(key)!;
-  expect(original()).toBe(true);
-  expect(captureDocumentProviderScope("fixture:2")).toBeUndefined();
-  bindDocumentProviderScope(key, vi.fn());
-  expect(original()).toBe(true);
+  expect(captureDocumentProviderDrop(key)).toBeUndefined();
+  const drop = vi.fn();
+  const replacement = vi.fn();
+  bindDocumentProviderScope(key, vi.fn(), drop);
+  const original = captureDocumentProviderDrop(key)!;
+  original("one");
+  expect(captureDocumentProviderDrop("fixture:2")).toBeUndefined();
+  bindDocumentProviderScope(key, vi.fn(), replacement);
+  original("two");
   releaseDocumentProviders(key);
-  expect(original()).toBe(false);
-  bindDocumentProviderScope(key, vi.fn());
+  original("released");
+  bindDocumentProviderScope(key, vi.fn(), replacement);
   try {
-    expect(original()).toBe(false);
-    expect(captureDocumentProviderScope(key)?.()).toBe(true);
+    original("stale");
+    captureDocumentProviderDrop(key)?.("live");
+    expect(drop.mock.calls).toEqual([["one"], ["two"]]);
+    expect(replacement.mock.calls).toEqual([["live"]]);
   } finally {
     releaseDocumentProviders(key);
   }
