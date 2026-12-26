@@ -422,8 +422,10 @@ function main(file) {
         const answerOperation = operation === "answer.submit" || operation === "answer.inspect";
         if (
           data &&
-          (data.operation === "answer.submit" || data.operation === "answer.inspect" ||
-            data.operation === "stop.submit" || data.operation === "stop.inspect")
+          (data.operation === "answer.submit" ||
+            data.operation === "answer.inspect" ||
+            data.operation === "stop.submit" ||
+            data.operation === "stop.inspect")
         ) {
           let status;
           try {
@@ -536,8 +538,7 @@ function main(file) {
     const done = {
       threadId,
       turnId: id,
-      status:
-        stopReason === "end_turn" ? "completed" : stopReason === "cancelled" ? "interrupted" : "failed",
+      status: stopReason === "end_turn" ? "completed" : stopReason === "cancelled" ? "interrupted" : "failed",
     };
     if (done.status === "completed") {
       if (validText(run.response, 64000)) done.message = run.response;

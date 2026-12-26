@@ -60,8 +60,7 @@ test("prepared ordinary file publication keeps the builtin Notes batch internal 
     for (const id of ["notes", "ordinary-external", "ordinary-builtin"])
       expect(await manager.enable(id)).toBe("active");
     const ordinary = bus.publish("vault.fileChanged", { path: "before.md", change: "modified" });
-    for (const capture of [notes, external, anotherBuiltin, direct])
-      expect(capture.mock.calls).toEqual([[ordinary]]);
+    for (const capture of [notes, external, anotherBuiltin, direct]) expect(capture.mock.calls).toEqual([[ordinary]]);
     for (const capture of [notes, external, anotherBuiltin, direct]) capture.mockClear();
 
     const beforeFile = vi.fn((relative: string) => {
@@ -80,8 +79,7 @@ test("prepared ordinary file publication keeps the builtin Notes batch internal 
     expect(notes.mock.calls).toEqual(events.map((event) => [event, owner]));
     expect(events.map((event) => event.payload.change)).toEqual(paths.map(() => "created"));
     const after = bus.publish("vault.fileChanged", { path: "after.md", change: "modified" });
-    for (const capture of [notes, external, anotherBuiltin, direct])
-      expect(capture).toHaveBeenLastCalledWith(after);
+    for (const capture of [notes, external, anotherBuiltin, direct]) expect(capture).toHaveBeenLastCalledWith(after);
   } finally {
     off();
     await manager.disposeAll();

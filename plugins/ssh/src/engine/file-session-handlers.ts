@@ -1,4 +1,3 @@
-import path from "node:path";
 import { errors, isWorkbenchCaller } from "@huhu/contracts";
 import { bindCapability, type CapabilityContext } from "@huhu/kernel";
 import { sshCapabilityDescriptors } from "./capabilities.js";

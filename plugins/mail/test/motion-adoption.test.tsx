@@ -235,7 +235,9 @@ test("已发布的 Mail 样式保留各栏、正文展开与宽屏覆盖的原�
   ].map((text) => css.indexOf(text));
   expect(anchors.every((at, i) => at >= 0 && (i === 0 || at > anchors[i - 1]!))).toBe(true);
   expect(css).toMatch(/\.hu-mail-body-viewport\[data-expanded="true"\]\s*\{\s*max-block-size: none;/);
-  expect(css).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.hu-mail-subject-line > button\s*\{\s*min-inline-size: 44px;\s*min-block-size: 44px;/);
+  expect(css).toMatch(
+    /@media \(pointer: coarse\)\s*\{\s*\.hu-mail-subject-line > button\s*\{\s*min-inline-size: 44px;\s*min-block-size: 44px;/,
+  );
 });
 
 test("阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏", async () => {

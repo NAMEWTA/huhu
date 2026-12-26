@@ -13,16 +13,7 @@ import {
   Field,
   Segmented,
 } from "@huhu/ui";
-import {
-  CheckCircle2,
-  Database,
-  Download,
-  Folder,
-  PackageOpen,
-  RefreshCw,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
+import { CheckCircle2, Database, Download, Folder, PackageOpen, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCapability, useDiscoveredCapabilities, useEngine, useQueryClient } from "../engine-client/react.js";
 import { CapabilityError, randomUuidV4 } from "../engine-client/client.js";

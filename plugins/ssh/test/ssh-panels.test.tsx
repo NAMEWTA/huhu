@@ -456,13 +456,26 @@ test("转发流量沿用共享1024字节单位，本机与外部运行都保留�
   data.set("ssh.forwarding.rules.list", [rule]);
   data.set("ssh.forwarding.runs.list", [
     {
-      id: "local-run", ruleId: rule.id, revision: rule.revision, state: "running",
+      id: "local-run",
+      ruleId: rule.id,
+      revision: rule.revision,
+      state: "running",
       listener: { device: "local", host: "127.0.0.1", port: rule.listenPort },
-      active: 1, accepted: 1, uploaded: 1536, downloaded: 2 * 1024 ** 2,
+      active: 1,
+      accepted: 1,
+      uploaded: 1536,
+      downloaded: 2 * 1024 ** 2,
     },
     {
-      id: "external-run", ruleId: rule.id, revision: rule.revision, source: "external", state: "interrupted",
-      active: 0, accepted: 2, uploaded: 1024 ** 3, downloaded: 7,
+      id: "external-run",
+      ruleId: rule.id,
+      revision: rule.revision,
+      source: "external",
+      state: "interrupted",
+      active: 0,
+      accepted: 2,
+      uploaded: 1024 ** 3,
+      downloaded: 7,
     },
   ]);
   await render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
@@ -495,9 +508,15 @@ test("转发流量沿用共享1024字节单位，本机与外部运行都保留�
 test("转发小字节保持原完整业务文字，停止与未知字节不虚报零或成功", async () => {
   data.set("ssh.forwarding.rules.list", [rule]);
   const running = {
-    id: "run", ruleId: rule.id, revision: rule.revision, state: "running",
+    id: "run",
+    ruleId: rule.id,
+    revision: rule.revision,
+    state: "running",
     listener: { device: "local", host: "127.0.0.1", port: rule.listenPort },
-    active: 1, accepted: 1, uploaded: 17, downloaded: 17,
+    active: 1,
+    accepted: 1,
+    uploaded: 17,
+    downloaded: 17,
   };
   const show = () => render(<ForwardingPanel hosts={[host] as never} onReview={() => {}} />);
   const row = () => container.querySelector("[data-testid='ssh-forward-rule']")!;
@@ -510,9 +529,16 @@ test("转发小字节保持原完整业务文字，停止与未知字节不虚�
   await show();
   expect(row()).toBe(node);
   expect(node.textContent).toContain("活动 0 · 累计 1 · 上传 0 B · 下载 1023 B");
-  data.set("ssh.forwarding.runs.list", [{
-    ...running, state: "stopped", listener: undefined, active: 0, uploaded: 1024, downloaded: Number.NaN,
-  }]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      ...running,
+      state: "stopped",
+      listener: undefined,
+      active: 0,
+      uploaded: 1024,
+      downloaded: Number.NaN,
+    },
+  ]);
   await show();
   expect(node.querySelector("[role='status']")?.textContent).toBe("已停止");
   expect(node.textContent).toContain("1.0 KB");
@@ -521,9 +547,17 @@ test("转发小字节保持原完整业务文字，停止与未知字节不虚�
   expect(unknown.querySelector("[aria-hidden='true']")?.textContent).toBe("—");
   expect(unknown.querySelector(".ssh-visually-hidden")?.textContent).toBe("字节未知");
   expect(unknown.textContent).not.toContain("0 B");
-  data.set("ssh.forwarding.runs.list", [{
-    ...running, state: "stopped", listener: undefined, accepted: 1, active: undefined, uploaded: undefined, downloaded: -1,
-  }]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      ...running,
+      state: "stopped",
+      listener: undefined,
+      accepted: 1,
+      active: undefined,
+      uploaded: undefined,
+      downloaded: -1,
+    },
+  ]);
   await show();
   expect(node.querySelector("[data-testid='ssh-forward-uploaded']")?.getAttribute("title")).toBe("字节未知");
   expect(node.querySelector("[data-testid='ssh-forward-downloaded']")?.getAttribute("title")).toBe("字节未知");
@@ -533,9 +567,17 @@ test("转发小字节保持原完整业务文字，停止与未知字节不虚�
   expect(node.textContent).toContain("累计 未知");
   expect(node.textContent).toContain("连接计数未知");
   expect(node.textContent).not.toContain("已有连接到达目的地");
-  data.set("ssh.forwarding.runs.list", [{
-    ...running, state: "failed", listener: undefined, active: 0, accepted: 0, uploaded: 0, downloaded: 0,
-  }]);
+  data.set("ssh.forwarding.runs.list", [
+    {
+      ...running,
+      state: "failed",
+      listener: undefined,
+      active: 0,
+      accepted: 0,
+      uploaded: 0,
+      downloaded: 0,
+    },
+  ]);
   await show();
   expect(node.querySelector("[role='status']")?.textContent).toBe("启动失败");
   expect(node.querySelector("[data-testid='ssh-forward-uploaded']")).toBeNull();

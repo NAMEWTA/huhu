@@ -1,7 +1,14 @@
 import { Button } from "@huhu/ui/controls";
 import { Dialog, Field } from "@huhu/ui";
 import type { TaskDto } from "@huhu/contracts";
-import { CapabilityError, createRequestId, host, useCapability, useEngine, type TaskDestination } from "@huhu/workbench";
+import {
+  CapabilityError,
+  createRequestId,
+  host,
+  useCapability,
+  useEngine,
+  type TaskDestination,
+} from "@huhu/workbench";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import type { StopReceipt, TaskDispatchView } from "../engine/dispatch-store.js";
@@ -33,7 +40,15 @@ const stopStates: Record<StopReceipt["status"], string> = {
   unsupported: "原会话不支持停止本轮",
 };
 
-export function CancelQueuedRun({ task, row, refresh }: { task: TaskDto; row: TaskDispatchView; refresh(): Promise<void> }) {
+export function CancelQueuedRun({
+  task,
+  row,
+  refresh,
+}: {
+  task: TaskDto;
+  row: TaskDispatchView;
+  refresh(): Promise<void>;
+}) {
   const engine = useEngine();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -266,7 +281,15 @@ export function RunQuestion({
   );
 }
 
-export function RunSupplement({ task, row, refresh }: { task: TaskDto; row: TaskDispatchView; refresh(): Promise<void> }) {
+export function RunSupplement({
+  task,
+  row,
+  refresh,
+}: {
+  task: TaskDto;
+  row: TaskDispatchView;
+  refresh(): Promise<void>;
+}) {
   const engine = useEngine();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);

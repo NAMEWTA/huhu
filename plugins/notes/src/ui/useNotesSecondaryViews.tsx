@@ -1,6 +1,12 @@
 import type { DocTab, KnowledgeRef } from "@huhu/contracts";
 import type { RichEditorPort } from "@huhu/editor/rich";
-import { takeAutomationSource, useCapability, useHasCapability, type ModuleProps, type useEngine } from "@huhu/workbench";
+import {
+  takeAutomationSource,
+  useCapability,
+  useHasCapability,
+  type ModuleProps,
+  type useEngine,
+} from "@huhu/workbench";
 import { BookOpen, Brain } from "lucide-react";
 import { useCallback, useEffect, useReducer, useState, type RefObject } from "react";
 import type { WikiPages } from "../shared/wiki.js";
@@ -124,91 +130,104 @@ export function useNotesSecondaryViews(
   };
   type AvailableViews = ReturnType<typeof availableViews>;
   const renderStatus = (onNavigate: Navigate) => ({
-    header: (visitedViews.size > 1 && (
-          <div className="notes-kn-head" hidden={knowledgeView === "files"}>
-            <div className="notes-kn-head-actions">
-              <VaultTextIndex key={vaultId} />
-            </div>
-            {knowledgeView !== "files" && writable && (
-              <KnowledgeJobs
-                writable={vault.data?.readOnly === false}
-                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
-              />
-            )}
-          </div>
-        )),
-    rememberError: (rememberError && knowledgeView === "files" && (
-          <p role="alert" className="hu-field-error">
-            {rememberError}
-          </p>
-        )),
-    restoreNotice: (writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />),
+    header: visitedViews.size > 1 && (
+      <div className="notes-kn-head" hidden={knowledgeView === "files"}>
+        <div className="notes-kn-head-actions">
+          <VaultTextIndex key={vaultId} />
+        </div>
+        {knowledgeView !== "files" && writable && (
+          <KnowledgeJobs
+            writable={vault.data?.readOnly === false}
+            {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+          />
+        )}
+      </div>
+    ),
+    rememberError: rememberError && knowledgeView === "files" && (
+      <p role="alert" className="hu-field-error">
+        {rememberError}
+      </p>
+    ),
+    restoreNotice: writable && <KnowledgeRestoreNotice writable={vault.data?.readOnly === false} />,
   });
   const renderPanes = (
     { KnowledgeWiki, KnowledgeMemoryPanel }: AvailableViews,
     { openKnowledgePath, manageKnowledgeSource, onNavigate }: SecondaryActions,
   ) => [
-            ...(KnowledgeWiki && visitedViews.has("wiki")
-              ? [
-                  {
-                    key: "wiki",
-                    node: (
-                      <KnowledgeWiki
-                        writable={writable && vault.data?.readOnly === false}
-                        selectedFile={selected}
-                        pageId={wikiPage}
-                        select={setWikiPage}
-                        project={wikiProject}
-                        setProject={setWikiProject}
-                        open={openKnowledgePath}
-                        {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            ...(KnowledgeMemoryPanel && visitedViews.has("memory")
-              ? [
-                  {
-                    key: "memory",
-                    node: (
-                      <KnowledgeMemoryPanel
-                        key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
-                        sourceAction={manageKnowledgeSource}
-                        writable={writable && vault.data?.readOnly === false}
-                        canReview={canReview}
-                        pendingCount={pendingMemories}
-                        selection={memoryRef}
-                        searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
-                        select={setMemoryRef}
-                        remember={() => setRememberDraft({ text: "" })}
-                        open={openKnowledgePath}
-                        {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
-                      />
-                    ),
-                  },
-                ]
-              : []),
+    ...(KnowledgeWiki && visitedViews.has("wiki")
+      ? [
+          {
+            key: "wiki",
+            node: (
+              <KnowledgeWiki
+                writable={writable && vault.data?.readOnly === false}
+                selectedFile={selected}
+                pageId={wikiPage}
+                select={setWikiPage}
+                project={wikiProject}
+                setProject={setWikiProject}
+                open={openKnowledgePath}
+                {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...(KnowledgeMemoryPanel && visitedViews.has("memory")
+      ? [
+          {
+            key: "memory",
+            node: (
+              <KnowledgeMemoryPanel
+                key={[vaultId, engine.connectionGeneration, memoryPanelVersion].join(":")}
+                sourceAction={manageKnowledgeSource}
+                writable={writable && vault.data?.readOnly === false}
+                canReview={canReview}
+                pendingCount={pendingMemories}
+                selection={memoryRef}
+                searchRequest={searchRequest?.vaultId === vaultId ? searchRequest : undefined}
+                select={setMemoryRef}
+                remember={() => setRememberDraft({ text: "" })}
+                open={openKnowledgePath}
+                {...(onNavigate && { openGateway: () => onNavigate("gateway") })}
+              />
+            ),
+          },
+        ]
+      : []),
   ];
-  const renderRememberDialog = ({ RememberMemory }: AvailableViews, refresh: () => Promise<unknown>) => (
-    RememberMemory && rememberDraft && (
-        <RememberMemory
-          draft={rememberDraft}
-          close={() => setRememberDraft(null)}
-          saved={(ref) => {
-            setRememberDraft(null);
-            setSearchRequest(undefined);
-            resetMemoryPanel();
-            setMemoryRef(ref);
-            setKnowledgeView("memory");
-            void refresh();
-          }}
-        />
-      )
-  );
+  const renderRememberDialog = ({ RememberMemory }: AvailableViews, refresh: () => Promise<unknown>) =>
+    RememberMemory &&
+    rememberDraft && (
+      <RememberMemory
+        draft={rememberDraft}
+        close={() => setRememberDraft(null)}
+        saved={(ref) => {
+          setRememberDraft(null);
+          setSearchRequest(undefined);
+          resetMemoryPanel();
+          setMemoryRef(ref);
+          setKnowledgeView("memory");
+          void refresh();
+        }}
+      />
+    );
   return {
-    knowledgeView, setKnowledgeView, inspectorIntent, writable, vault, rememberPending,
-    setSearchRequest, setMemoryRef, setWikiPage, setWikiProject, views,
-    rememberFromEditor, availableViews, renderStatus, renderPanes, renderRememberDialog,
+    knowledgeView,
+    setKnowledgeView,
+    inspectorIntent,
+    writable,
+    vault,
+    rememberPending,
+    setSearchRequest,
+    setMemoryRef,
+    setWikiPage,
+    setWikiProject,
+    views,
+    rememberFromEditor,
+    availableViews,
+    renderStatus,
+    renderPanes,
+    renderRememberDialog,
   };
 }

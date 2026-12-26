@@ -77,86 +77,86 @@ export function useSshRemoteExec(engine: ReturnType<typeof useEngine>) {
 
   function renderDialog() {
     return (
-        <DialogPresence>
-          {(presentation) =>
-            execHost && (
-              <Dialog
-                {...presentation}
-                wide
-                title="执行远程命令"
-                onClose={() => {
-                  if (!runningExec) setExecHost(undefined);
+      <DialogPresence>
+        {(presentation) =>
+          execHost && (
+            <Dialog
+              {...presentation}
+              wide
+              title="执行远程命令"
+              onClose={() => {
+                if (!runningExec) setExecHost(undefined);
+              }}
+              error={execError}
+            >
+              <form
+                className="hu-stack"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void run();
                 }}
-                error={execError}
               >
-                <form
-                  className="hu-stack"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void run();
-                  }}
-                >
-                  <Field label={t.exec}>
-                    <input
-                      aria-label={t.exec}
-                      placeholder="uname -a"
-                      value={cmd}
-                      onChange={(event) => setCmd(event.currentTarget.value)}
-                    />
-                  </Field>
-                  <div className="ssh-workspace-controls">
-                    {runningExec && (
-                      <Button disabled={runningExec.stopping} onClick={() => void cancelExec()}>
-                        {runningExec.stopping ? "正在等待退出" : "取消远程命令"}
-                      </Button>
-                    )}
-                    <Button variant="primary" type="submit" icon={Play} disabled={!cmd.trim() || Boolean(runningExec)}>
-                      {t.run}
+                <Field label={t.exec}>
+                  <input
+                    aria-label={t.exec}
+                    placeholder="uname -a"
+                    value={cmd}
+                    onChange={(event) => setCmd(event.currentTarget.value)}
+                  />
+                </Field>
+                <div className="ssh-workspace-controls">
+                  {runningExec && (
+                    <Button disabled={runningExec.stopping} onClick={() => void cancelExec()}>
+                      {runningExec.stopping ? "正在等待退出" : "取消远程命令"}
                     </Button>
-                  </div>
-                </form>
-                {jobs.data?.map(({ jobId, state }) => (
-                  <div key={jobId} className="ssh-workspace-controls">
-                    <code>{jobId}</code>
-                    <span>{state}</span>
-                    {["connecting", "ready", "dispatching", "running"].includes(state) && (
-                      <Button
-                        onClick={() =>
-                          void engine.call("ssh.jobs.cancel", { jobId }, { write: true }).then(
-                            () => jobs.refetch(),
-                            (cause: unknown) => setExecError(message(cause)),
-                          )
-                        }
-                      >
-                        取消外部作业
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {result && (
-                  <div className="ssh-exec-result" role="status">
-                    <code>$ {result.command}</code>{" "}
-                    <Badge tone={result.value.exitCode === 0 ? "success" : "neutral"}>{execStatus(result.value)}</Badge>
-                    {result.value.stdout.truncated && (
-                      <p>标准输出已截断，跳过 {result.value.stdout.skippedBytes} 字节。</p>
-                    )}
-                    {result.value.stderr.truncated && (
-                      <p>标准错误已截断，跳过 {result.value.stderr.skippedBytes} 字节。</p>
-                    )}
-                    <h4>标准输出</h4>
-                    <pre data-testid="exec-output">{result.value.stdout.text}</pre>
-                    {result.value.stderr.text && (
-                      <>
-                        <h4>标准错误</h4>
-                        <pre data-testid="exec-stderr">{result.value.stderr.text}</pre>
-                      </>
-                    )}
-                  </div>
-                )}
-              </Dialog>
-            )
-          }
-        </DialogPresence>
+                  )}
+                  <Button variant="primary" type="submit" icon={Play} disabled={!cmd.trim() || Boolean(runningExec)}>
+                    {t.run}
+                  </Button>
+                </div>
+              </form>
+              {jobs.data?.map(({ jobId, state }) => (
+                <div key={jobId} className="ssh-workspace-controls">
+                  <code>{jobId}</code>
+                  <span>{state}</span>
+                  {["connecting", "ready", "dispatching", "running"].includes(state) && (
+                    <Button
+                      onClick={() =>
+                        void engine.call("ssh.jobs.cancel", { jobId }, { write: true }).then(
+                          () => jobs.refetch(),
+                          (cause: unknown) => setExecError(message(cause)),
+                        )
+                      }
+                    >
+                      取消外部作业
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {result && (
+                <div className="ssh-exec-result" role="status">
+                  <code>$ {result.command}</code>{" "}
+                  <Badge tone={result.value.exitCode === 0 ? "success" : "neutral"}>{execStatus(result.value)}</Badge>
+                  {result.value.stdout.truncated && (
+                    <p>标准输出已截断，跳过 {result.value.stdout.skippedBytes} 字节。</p>
+                  )}
+                  {result.value.stderr.truncated && (
+                    <p>标准错误已截断，跳过 {result.value.stderr.skippedBytes} 字节。</p>
+                  )}
+                  <h4>标准输出</h4>
+                  <pre data-testid="exec-output">{result.value.stdout.text}</pre>
+                  {result.value.stderr.text && (
+                    <>
+                      <h4>标准错误</h4>
+                      <pre data-testid="exec-stderr">{result.value.stderr.text}</pre>
+                    </>
+                  )}
+                </div>
+              )}
+            </Dialog>
+          )
+        }
+      </DialogPresence>
     );
   }
 

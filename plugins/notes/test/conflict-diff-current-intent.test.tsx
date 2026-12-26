@@ -130,7 +130,9 @@ async function conflictFixture(epoch = 1, prefix = "") {
       file = { path, text, version };
     },
     assertReadOnly() {
-      expect(calls.every(({ capability, write }) => !write && ["notes.read", "notes.draft.get"].includes(capability))).toBe(true);
+      expect(
+        calls.every(({ capability, write }) => !write && ["notes.read", "notes.draft.get"].includes(capability)),
+      ).toBe(true);
     },
   };
 }

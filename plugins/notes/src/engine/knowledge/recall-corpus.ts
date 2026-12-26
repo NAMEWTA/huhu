@@ -1,5 +1,10 @@
 import { setImmediate as yieldNow } from "node:timers/promises";
-import { HuhuError, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeSource } from "@huhu/contracts";
+import {
+  HuhuError,
+  type KnowledgeCapabilityInput,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeSource,
+} from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { parseFrontmatter } from "@huhu/vault";
 import { safeKnowledgeText, scopeMatches, type KnowledgeMemory, type MemoryRecord } from "./memory.js";
@@ -73,8 +78,8 @@ export class RecallCorpus {
           current.status === "active" &&
           this.projection.eligibleMemory(ctx, view, current) &&
           (ctx.caller === "desktop" ||
-            this.projection.memoryItem(ctx, view, current, this.memory.fields(view, current, lexical).title).evidenceStatus !==
-              "partial")
+            this.projection.memoryItem(ctx, view, current, this.memory.fields(view, current, lexical).title)
+              .evidenceStatus !== "partial")
         )
           collections.add(id);
         if (input.reviewOnly ? current.status !== "candidate" : current.status === "candidate") continue;

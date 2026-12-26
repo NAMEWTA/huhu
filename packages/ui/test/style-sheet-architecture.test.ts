@@ -80,7 +80,10 @@ test("the shortcut key-cap owner is available before opening the access tour and
   const accessEntry = ui + "style-parts/workbench-control-surfaces.css";
   const lateEntry = ui + "style-parts/workbench-workspace-details.css";
   for (const entry of [publicEntry, accessEntry]) {
-    expect(children(entry).filter((child) => child === file), entry).toEqual([file]);
+    expect(
+      children(entry).filter((child) => child === file),
+      entry,
+    ).toEqual([file]);
     const imports: string[] = [];
     postcss.parse(read(entry)).walkAtRules("import", (rule) => {
       imports.push(rule.params);
@@ -236,7 +239,10 @@ test("splitting a plugin sheet keeps its original duplicate selector namespace",
       postcss.parse(read(prefix + file)).walkRules((rule) => {
         const parent = rule.parent;
         const context = parent?.type === "atrule" ? `@${parent.name} ${parent.params}` : "";
-        const selector = rule.selector.replace(/\s+/g, " ").replace(/\s*([>+~,])\s*/g, "$1").trim();
+        const selector = rule.selector
+          .replace(/\s+/g, " ")
+          .replace(/\s*([>+~,])\s*/g, "$1")
+          .trim();
         const key = `${context}|${selector}`;
         if (seen.has(key)) repeated.push(key);
         seen.add(key);

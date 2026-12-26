@@ -33,24 +33,57 @@ type HeaderProps = {
 
 /** Workspace heading owns presentation; the module owns all action gates and focus references. */
 export function WorkspaceHeader({
-  space, machineName, branch, directory, scope, checkoutUnavailable, narrow, sidebarHidden, onToggleSidebar,
-  launchRef, launchDisabled, onLaunch, toolsRef, toolsOpen, toolsDisabled, inspectorId, onTools, menu,
+  space,
+  machineName,
+  branch,
+  directory,
+  scope,
+  checkoutUnavailable,
+  narrow,
+  sidebarHidden,
+  onToggleSidebar,
+  launchRef,
+  launchDisabled,
+  onLaunch,
+  toolsRef,
+  toolsOpen,
+  toolsDisabled,
+  inspectorId,
+  onTools,
+  menu,
 }: HeaderProps) {
   return (
     <header className="homecli-space-heading" data-machine={machineName} data-branch={branch}>
       {!narrow && (
-        <IconButton icon={sidebarHidden ? PanelLeft : PanelLeftClose} label={sidebarHidden ? "显示侧栏" : "收起侧栏"}
-          controlSize="micro" aria-expanded={!sidebarHidden} onClick={onToggleSidebar} />
+        <IconButton
+          icon={sidebarHidden ? PanelLeft : PanelLeftClose}
+          label={sidebarHidden ? "显示侧栏" : "收起侧栏"}
+          controlSize="micro"
+          aria-expanded={!sidebarHidden}
+          onClick={onToggleSidebar}
+        />
       )}
       <SpaceMark slot={space.colorSlot} open />
       <h2 title={space.name}>{space.name}</h2>
       <WorkspaceDirectory directory={directory} scope={scope} />
       {checkoutUnavailable && <small role="status">工作树目录待核对</small>}
       <div className="homecli-space-actions-row">
-        <IconButton ref={launchRef} icon={Plus} label="新建会话" disabled={launchDisabled}
-          onClick={(event) => onLaunch(event.currentTarget)} />
-        <IconButton ref={toolsRef} icon={PanelRight} label="工作区工具" aria-expanded={toolsOpen}
-          aria-controls={toolsOpen ? inspectorId : undefined} disabled={toolsDisabled} onClick={onTools} />
+        <IconButton
+          ref={launchRef}
+          icon={Plus}
+          label="新建会话"
+          disabled={launchDisabled}
+          onClick={(event) => onLaunch(event.currentTarget)}
+        />
+        <IconButton
+          ref={toolsRef}
+          icon={PanelRight}
+          label="工作区工具"
+          aria-expanded={toolsOpen}
+          aria-controls={toolsOpen ? inspectorId : undefined}
+          disabled={toolsDisabled}
+          onClick={onTools}
+        />
         {menu && <SpaceActionsMenu {...menu} />}
       </div>
     </header>
@@ -58,7 +91,13 @@ export function WorkspaceHeader({
 }
 
 export function WorkspaceFooter({
-  showMachine, machine, branch, agentCount, needsAttention, notice, onCommands,
+  showMachine,
+  machine,
+  branch,
+  agentCount,
+  needsAttention,
+  notice,
+  onCommands,
 }: {
   showMachine: boolean;
   machine: string;
@@ -95,7 +134,14 @@ export function WorkspaceFooter({
 
 /** The parent supplies the currently observed, eligible agent; no other session can be attached here. */
 export function AgentPreviewDialog({
-  peek, active, agent, spaceName, returnFocusRef, resolveReturnFocus, acknowledge, onClose,
+  peek,
+  active,
+  agent,
+  spaceName,
+  returnFocusRef,
+  resolveReturnFocus,
+  acknowledge,
+  onClose,
 }: {
   peek: { id: string; coreId: string } | undefined;
   active: boolean;
@@ -108,25 +154,36 @@ export function AgentPreviewDialog({
 }) {
   return (
     <DialogPresence>
-      {(presentation) => peek && active && (
-        <Dialog
-          {...presentation}
-          title="预览终端"
-          testId="homecli-agent-preview"
-          wide
-          description={agent ? [agent.machine ?? "本机", spaceName, agent.address].filter(Boolean).join(" · ") : "原会话不可用"}
-          returnFocusRef={returnFocusRef}
-          resolveReturnFocus={resolveReturnFocus}
-          onClose={onClose}
-          actions={<Button onClick={onClose}>关闭预览</Button>}
-        >
-          {agent ? (
-            <AgentPreviewTerminal key={peek.id} agent={agent} coreId={peek.coreId} acknowledge={acknowledge} onClose={onClose} />
-          ) : (
-            <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>
-          )}
-        </Dialog>
-      )}
+      {(presentation) =>
+        peek &&
+        active && (
+          <Dialog
+            {...presentation}
+            title="预览终端"
+            testId="homecli-agent-preview"
+            wide
+            description={
+              agent ? [agent.machine ?? "本机", spaceName, agent.address].filter(Boolean).join(" · ") : "原会话不可用"
+            }
+            returnFocusRef={returnFocusRef}
+            resolveReturnFocus={resolveReturnFocus}
+            onClose={onClose}
+            actions={<Button onClick={onClose}>关闭预览</Button>}
+          >
+            {agent ? (
+              <AgentPreviewTerminal
+                key={peek.id}
+                agent={agent}
+                coreId={peek.coreId}
+                acknowledge={acknowledge}
+                onClose={onClose}
+              />
+            ) : (
+              <p role="alert">原终端已离线、结束或失效，请重新核对会话。</p>
+            )}
+          </Dialog>
+        )
+      }
     </DialogPresence>
   );
 }
@@ -156,7 +213,13 @@ function SessionPlanLinks({ sessionId, onNavigate }: { sessionId: string; onNavi
 }
 
 /** Read-only links to the original task run and status-observation plans for this session. */
-export function WorkspaceSessionLinks({ sessionId, sessions, taskAvailable, automationAvailable, onNavigate }: {
+export function WorkspaceSessionLinks({
+  sessionId,
+  sessions,
+  taskAvailable,
+  automationAvailable,
+  onNavigate,
+}: {
   sessionId: string | null | undefined;
   sessions: readonly (WorkspaceSession & { taskRun?: { taskId: string; runId: string } })[];
   taskAvailable: boolean;
@@ -168,12 +231,18 @@ export function WorkspaceSessionLinks({ sessionId, sessions, taskAvailable, auto
   return (
     <>
       {task && onNavigate && taskAvailable ? (
-        <Button onClick={() => {
-          requestOpenTask(task.taskId, { runId: task.runId });
-          onNavigate("tasks");
-        }}>打开原任务</Button>
+        <Button
+          onClick={() => {
+            requestOpenTask(task.taskId, { runId: task.runId });
+            onNavigate("tasks");
+          }}
+        >
+          打开原任务
+        </Button>
       ) : null}
-      {sessionId && automationAvailable && onNavigate && <SessionPlanLinks sessionId={sessionId} onNavigate={onNavigate} />}
+      {sessionId && automationAvailable && onNavigate && (
+        <SessionPlanLinks sessionId={sessionId} onNavigate={onNavigate} />
+      )}
     </>
   );
 }

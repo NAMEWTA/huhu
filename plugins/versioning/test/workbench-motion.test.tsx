@@ -46,7 +46,9 @@ const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: numbe
     endpoint: { host: { kind: "desktop", token: "fixture" }, vaultId, baseUrl: "http://fixture" },
     onSessionObservation: (observe: (event?: HuhuEvent) => void) => {
       observers.add(observe);
-      return () => { observers.delete(observe); };
+      return () => {
+        observers.delete(observe);
+      };
     },
     observeSession: (event?: HuhuEvent) => {
       for (const observe of Array.from(observers)) observe(event);
@@ -54,7 +56,7 @@ const newEngine = vi.hoisted(() => (vaultId: string, connectionGeneration: numbe
   };
 });
 const reviewFixture = vi.hoisted(() => ({ client: null as ReturnType<typeof useQueryClient> | null }));
-const queryKey = vi.hoisted(() => (vault: string, name: string) => reviewFixture.client ? [vault, name, {}] : [name]);
+const queryKey = vi.hoisted(() => (vault: string, name: string) => (reviewFixture.client ? [vault, name, {}] : [name]));
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
@@ -82,7 +84,8 @@ vi.mock("@huhu/workbench", () => ({
   requestOpenPath,
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
-  useQueryClient: () => reviewFixture.client ?? ({ invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) }),
+  useQueryClient: () =>
+    reviewFixture.client ?? { invalidateQueries, getQueryData: ([name]: [string]) => data.get(name) },
   useCapability: (name: string, input?: { path?: string; entryId?: string }) => {
     const fixtureName = name === "history.timeline" ? "history.timelinePage" : name;
     const live = reviewFixture.client?.getQueryState(queryKey(connection.engine.vaultId, name));
@@ -411,11 +414,14 @@ const { QueryClient: RealQueryClient, QueryObserver } = createRequire(
   new FileURL("../../../packages/workbench/package.json", import.meta.url),
 )("@tanstack/react-query") as {
   QueryClient: new (options: { defaultOptions: { queries: { retry: false; gcTime: number } } }) => QueryClient;
-  QueryObserver: new (client: QueryClient, options: {
-    queryKey: readonly unknown[];
-    queryFn: () => Promise<GitStatus>;
-    enabled: false;
-  }) => { refetch(): Promise<unknown>; destroy(): void };
+  QueryObserver: new (
+    client: QueryClient,
+    options: {
+      queryKey: readonly unknown[];
+      queryFn: () => Promise<GitStatus>;
+      enabled: false;
+    },
+  ) => { refetch(): Promise<unknown>; destroy(): void };
 };
 
 async function beginCommitRead() {
@@ -429,7 +435,10 @@ async function beginCommitRead() {
   const read = deferred<GitStatus>();
   const queryFn = vi.fn(() => read.promise);
   const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: false });
-  disposeReviewFixture = () => { observer.destroy(); client.clear(); };
+  disposeReviewFixture = () => {
+    observer.destroy();
+    client.clear();
+  };
   await mount("git/staged");
   await fill(commitMessage(), "保留普通提交说明");
   const reading = observer.refetch();
@@ -442,7 +451,10 @@ async function beginCommitRead() {
   await act(() => submit.focus());
   expect(document.activeElement).toBe(submit);
   const finish = async (next: GitStatus = status) => {
-    await act(async () => { read.resolve(next); await reading; });
+    await act(async () => {
+      read.resolve(next);
+      await reading;
+    });
   };
   return { expected, status, client, key, vaultKey, query, initialCount, queryFn, read, reading, submit, finish };
 }
@@ -550,7 +562,9 @@ test("客户端普通查询暂停时不能续接或提交缓存中的旧暂存�
   const { submit, query, finish } = await beginCommitRead();
   await clickButton(submit);
   expect(container.textContent).toContain("已请求打开确认窗口");
-  await act(() => { query?.setState({ fetchStatus: "paused" }); });
+  await act(() => {
+    query?.setState({ fetchStatus: "paused" });
+  });
   await mount("git/staged");
   expect(button("提交").disabled).toBe(true);
   noCommit();
@@ -563,7 +577,9 @@ test("读取过程中触发另一轮失效，不把先前读取的成功当成�
   const { submit, client, key, finish, queryFn } = await beginCommitRead();
   await clickButton(submit);
   expect(container.textContent).toContain("已请求打开确认窗口");
-  await act(async () => { await client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" }); });
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
+  });
   await finish();
   noCommit();
   expect(queryFn).toHaveBeenCalledTimes(1);
@@ -615,11 +631,16 @@ test("读取失败不恢复旧核对，原说明保持可再次核对", async ()
   const { submit, read, reading, client, key, status, queryFn } = await beginCommitRead();
   await clickButton(submit);
   expect(container.textContent).toContain("已请求打开确认窗口");
-  await act(async () => { read.reject(new Error("普通查询失败")); await reading; });
+  await act(async () => {
+    read.reject(new Error("普通查询失败"));
+    await reading;
+  });
   noCommit();
   // A later independent, successful real read can restore the page, not the old intent.
   queryFn.mockResolvedValueOnce(status);
-  await act(async () => { await client.fetchQuery({ queryKey: key, queryFn, staleTime: 0 }); });
+  await act(async () => {
+    await client.fetchQuery({ queryKey: key, queryFn, staleTime: 0 });
+  });
   await mount("git/staged");
   noCommit();
   expect(commitMessage().value).toBe("保留普通提交说明");
@@ -631,7 +652,9 @@ test("原核对窗口请求到期，不延长正在执行的普通读取、不�
   try {
     await clickButton(submit);
     expect(container.textContent).toContain("已请求打开确认窗口");
-    await act(async () => { await vi.advanceTimersByTimeAsync(15_001); });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_001);
+    });
     await finish();
     noCommit();
     expect(queryFn).toHaveBeenCalledTimes(1);

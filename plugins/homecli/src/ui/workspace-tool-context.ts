@@ -125,7 +125,20 @@ export function workspaceToolContext({
       ? currentCheckout
       : undefined;
   return {
-    detached, paneContext, observedDirectory, explicitCheckout, projectTrees, checkout, currentCheckout, checkoutRoot,
-    checkoutPending, checkoutUnavailable, toolKey, directoryKey, localHistoryKey, graphCoreId, checkoutLanding,
+    detached,
+    paneContext,
+    observedDirectory,
+    explicitCheckout,
+    projectTrees,
+    checkout,
+    currentCheckout,
+    checkoutRoot,
+    checkoutPending,
+    checkoutUnavailable,
+    toolKey,
+    directoryKey,
+    localHistoryKey,
+    graphCoreId,
+    checkoutLanding,
   };
 }

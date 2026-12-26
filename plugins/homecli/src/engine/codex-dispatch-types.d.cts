@@ -92,12 +92,14 @@ export interface RpcReply {
     excludeSlashTmp?: unknown;
     writableRoots?: readonly unknown[] | null;
   } | null;
-  data?: readonly ({
-    name?: unknown;
-    enabled?: unknown;
-    stage?: unknown;
-    defaultEnabled?: unknown;
-  } | null)[] | null;
+  data?:
+    | readonly ({
+        name?: unknown;
+        enabled?: unknown;
+        stage?: unknown;
+        defaultEnabled?: unknown;
+      } | null)[]
+    | null;
   model?: unknown;
   approvalPolicy?: unknown;
   reasoningEffort?: unknown;

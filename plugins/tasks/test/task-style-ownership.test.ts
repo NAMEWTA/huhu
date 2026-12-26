@@ -58,9 +58,7 @@ const owners = [
 ] as const;
 
 function declarations(rule: Rule) {
-  return rule.nodes.flatMap((node) =>
-    node.type === "decl" ? [[node.prop, node.value, Boolean(node.important)]] : [],
-  );
+  return rule.nodes.flatMap((node) => (node.type === "decl" ? [[node.prop, node.value, Boolean(node.important)]] : []));
 }
 
 test("Tasks keeps both synchronous CSS entrances and the separate Home widget without a whole-module import", () => {
@@ -133,7 +131,8 @@ test("late task list overrides, coarse calendar geometry and focused row excepti
     if (file) imports.push(file);
   });
   const ordered = (imports.length ? imports : [entry]).flatMap((file) => {
-    const rows: { file: string; selector: string; context: string[]; declarations: ReturnType<typeof declarations> }[] = [];
+    const rows: { file: string; selector: string; context: string[]; declarations: ReturnType<typeof declarations> }[] =
+      [];
     parse(file).walkRules((rule) => {
       const context: string[] = [];
       for (let parent = rule.parent; parent?.type === "atrule"; parent = parent.parent) {
@@ -166,7 +165,11 @@ test("late task list overrides, coarse calendar geometry and focused row excepti
   const rows = ordered.filter((row) => row.context.includes("@supports (content-visibility: auto)"));
   expect(rows).toHaveLength(1);
   expect(rows[0]?.selector).toContain(":not(:focus-within, [data-open], [data-armed], [data-collapsing])");
-  expect(rows[0]?.declarations).toContainEqual(["contain-intrinsic-block-size", "auto var(--tasks-row-min-height)", false]);
+  expect(rows[0]?.declarations).toContainEqual([
+    "contain-intrinsic-block-size",
+    "auto var(--tasks-row-min-height)",
+    false,
+  ]);
 });
 
 test("the stock duplicate checker still rejects a repeated selector spread across task owners, not a distinct unimported sheet", () => {
@@ -195,8 +198,7 @@ test("the stock duplicate checker still rejects a repeated selector spread acros
     write(prefix + "second.css", leaf(".task-different"));
     write(prefix + "home-widget.css", leaf(".task-same"));
     const checker = new URL("../../../scripts/check-css-duplicates.mjs", import.meta.url);
-    const check = () =>
-      spawnSync(process.execPath, [fileURLToPath(checker)], { cwd: root, env, encoding: "utf8" });
+    const check = () => spawnSync(process.execPath, [fileURLToPath(checker)], { cwd: root, env, encoding: "utf8" });
     const good = check();
     expect(good.error).toBeUndefined();
     expect(good.signal).toBeNull();

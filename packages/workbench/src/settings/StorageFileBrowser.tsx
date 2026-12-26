@@ -5,7 +5,12 @@ import { useMemo, useState } from "react";
 import { useCapability } from "../engine-client/react.js";
 import { t } from "../i18n/zh-CN.js";
 import { host } from "./host.js";
-import { formatStorageSize, matchingManagedFiles, selectedManagedFile, type ManagedFile } from "./storage-file-projection.js";
+import {
+  formatStorageSize,
+  matchingManagedFiles,
+  selectedManagedFile,
+  type ManagedFile,
+} from "./storage-file-projection.js";
 
 const DOMAIN_NAMES: Record<string, string> = {
   notes: "笔记",

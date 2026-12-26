@@ -33,11 +33,14 @@ export function useForwardingTraffic(visible: boolean, running: boolean, runs: R
       if (lease.current === next) lease.current = null;
     };
   }, [visible, engine, client]);
-  const reread = useCallback((capability: typeof FORWARD_RULES | typeof FORWARD_RUNS) => {
-    const active = lease.current;
-    if (!active || active.signal.aborted) return;
-    void refreshCapabilityRead(client, engine.vaultId, capability, {}, active.signal);
-  }, [client, engine]);
+  const reread = useCallback(
+    (capability: typeof FORWARD_RULES | typeof FORWARD_RUNS) => {
+      const active = lease.current;
+      if (!active || active.signal.aborted) return;
+      void refreshCapabilityRead(client, engine.vaultId, capability, {}, active.signal);
+    },
+    [client, engine],
+  );
   useEngineEvents((event) => {
     if (!visible || event.type !== "entity.changed" || !("kind" in event.payload)) return;
     if (event.payload.kind === "ssh-forward") reread(FORWARD_RULES);

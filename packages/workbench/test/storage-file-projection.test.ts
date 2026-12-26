@@ -23,7 +23,12 @@ test("没有选中路径时不逐条读取，重名路径保留原先首项且�
   let reads = 0;
   const first = file("placeholder");
   const duplicate = file("folder/same.md", "tasks");
-  Object.defineProperty(first, "path", { get: () => { reads++; return "folder/same.md"; } });
+  Object.defineProperty(first, "path", {
+    get: () => {
+      reads++;
+      return "folder/same.md";
+    },
+  });
   const list = [first, duplicate];
   expect(selectedManagedFile(list, null)).toBeNull();
   expect(reads).toBe(0);
@@ -55,6 +60,11 @@ test("同一个非空查询在完整一万项展示筛选中只规范化一次",
 
 test("受管文件预览和导出摘要沿用相同大小单位与舍入", () => {
   expect([0, 1023, 1024, 1536, 1048575, 1048576].map(formatStorageSize)).toEqual([
-    "0 B", "1023 B", "1.0 KB", "1.5 KB", "1024.0 KB", "1.0 MB",
+    "0 B",
+    "1023 B",
+    "1.0 KB",
+    "1.5 KB",
+    "1024.0 KB",
+    "1.0 MB",
   ]);
 });

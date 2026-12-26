@@ -40,13 +40,19 @@ function pageEngine(pages: (request: Request) => VaultListOutput, hidden: Displa
   return { deps, requests, loaded };
 }
 const file = (name: string, parent: string, mtimeMs = 1): VaultListEntry => ({
-  kind: "file", name, path: parent + "/" + name, size: 1, mtimeMs,
+  kind: "file",
+  name,
+  path: parent + "/" + name,
+  size: 1,
+  mtimeMs,
 });
 const dir = (name: string, parent: string): VaultListEntry => ({
-  kind: "dir", name, path: parent + "/" + name,
+  kind: "dir",
+  name,
+  path: parent + "/" + name,
 });
 const indexOf = (entries: readonly VaultListEntry[]) =>
-  entries.flatMap((entry) => entry.kind === "symlink" ? [] : [{ path: entry.path, type: entry.kind }]);
+  entries.flatMap((entry) => (entry.kind === "symlink" ? [] : [{ path: entry.path, type: entry.kind }]));
 
 test("B08 ordinary directory-to-file change between real cursor pages is counted once and keeps the ancestor lower bound", async () => {
   // Only an owned synthetic directory, and three tiny legal cursor pages.
@@ -136,7 +142,9 @@ test("B08 repeated ordinary file metadata across page receipts remains one exact
   });
   const result = await deps.list(parent);
   expect.soft(result.entries.map(({ path, mtimeMs }) => [path, mtimeMs])).toEqual([
-    [updated.path, 2], [b.path, 1], [c.path, 1],
+    [updated.path, 2],
+    [b.path, 1],
+    [c.path, 1],
   ]);
   expect.soft(result.truncated).toBe(true);
   const matching = new Set([a.path]);
@@ -244,9 +252,9 @@ test("B08 defense: a repeated receipt with no exact protected projection removes
     return { entries: [noProjection, denied, keep] };
   });
   const result = await deps.list(parent);
-  expect.soft(result.entries.map(({ path, mtimeMs, agentsAccess }) => [path, mtimeMs, agentsAccess])).toEqual([
-    [keep.path, keep.mtimeMs, "text"],
-  ]);
+  expect
+    .soft(result.entries.map(({ path, mtimeMs, agentsAccess }) => [path, mtimeMs, agentsAccess]))
+    .toEqual([[keep.path, keep.mtimeMs, "text"]]);
   expect.soft(result.truncated).toBe(true);
   expect.soft(loaded.get(parent)).toEqual(result);
   expect.soft(folderFileCounts(undefined, loaded, showAllDisplayEntries, null)(parent)).toBe("1+");

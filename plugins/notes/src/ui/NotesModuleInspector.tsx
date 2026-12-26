@@ -61,8 +61,15 @@ export function useNotesInspector(inspectorIntent: ReturnType<typeof useNotesFea
     </Button>
   );
   return {
-    inspector, setInspector, inspectorTab, setInspectorTab, inspectorId, visitedInspector, closeInspector,
-    toggleInspector, attachmentInspector,
+    inspector,
+    setInspector,
+    inspectorTab,
+    setInspectorTab,
+    inspectorId,
+    visitedInspector,
+    closeInspector,
+    toggleInspector,
+    attachmentInspector,
   };
 }
 
@@ -113,11 +120,7 @@ export function useNotesInspectorComments({ inspector, inspectorTab, setInspecto
   return addComment;
 }
 
-export function useNotesInspectorHeadings(
-  editorPort: RichEditorPort | null,
-  docText: string,
-  outlineVisible: boolean,
-) {
+export function useNotesInspectorHeadings(editorPort: RichEditorPort | null, docText: string, outlineVisible: boolean) {
   const headings = useMemo(
     () => (outlineVisible ? (editorPort?.getOutline(docText) ?? []) : []),
     [docText, editorPort, outlineVisible],
@@ -144,35 +147,48 @@ interface InspectorDocument {
 /** Produce the same detail element, with the real session/focus callbacks. */
 export function renderNotesInspector(
   { inspector, inspectorTab, setInspectorTab, inspectorId, visitedInspector, closeInspector }: InspectorOwner,
-  { selected, tab, restrictedFile, inspectorActive, headings, every, flushForComments, historyGeneration,
-    editorPort, vaultId, vault, openLinked, onNavigate }: InspectorDocument,
+  {
+    selected,
+    tab,
+    restrictedFile,
+    inspectorActive,
+    headings,
+    every,
+    flushForComments,
+    historyGeneration,
+    editorPort,
+    vaultId,
+    vault,
+    openLinked,
+    onNavigate,
+  }: InspectorDocument,
 ) {
   const NoteInspector = inspectorViewAssets.peek()?.NoteInspector;
   return NoteInspector && visitedInspector && selected && tab?.kind === "file" && !restrictedFile ? (
-      <NoteInspector
-        id={inspectorId}
-        path={selected}
-        open={inspector}
-        active={inspectorActive}
-        headings={headings}
-        tab={inspectorTab}
-        onTab={setInspectorTab}
-        notePaths={(every.data ?? []).map((x) => x.path)}
-        flush={flushForComments}
-        historyGeneration={historyGeneration}
-        getHistoryFocus={() => (inspectorActive ? (editorPort?.comparisonFocusTarget?.() ?? null) : null)}
-        getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
-        readOnly={vault.data?.readOnly !== false}
-        onClose={closeInspector}
-        onOpen={openLinked}
-        onJump={(line) => editorPort?.gotoLine(line)}
-        onOpenHistory={(entryId) =>
-          onNavigate?.(
-            "versioning",
-            entryId ? ["history", "revision", entryId, selected].join("/") : "history/file/" + selected,
-          )
-        }
-        {...(onNavigate ? { onNavigate } : {})}
-      />
-    ) : null;
+    <NoteInspector
+      id={inspectorId}
+      path={selected}
+      open={inspector}
+      active={inspectorActive}
+      headings={headings}
+      tab={inspectorTab}
+      onTab={setInspectorTab}
+      notePaths={(every.data ?? []).map((x) => x.path)}
+      flush={flushForComments}
+      historyGeneration={historyGeneration}
+      getHistoryFocus={() => (inspectorActive ? (editorPort?.comparisonFocusTarget?.() ?? null) : null)}
+      getHistoryBuffer={() => documentSessions.get(vaultId, selected)}
+      readOnly={vault.data?.readOnly !== false}
+      onClose={closeInspector}
+      onOpen={openLinked}
+      onJump={(line) => editorPort?.gotoLine(line)}
+      onOpenHistory={(entryId) =>
+        onNavigate?.(
+          "versioning",
+          entryId ? ["history", "revision", entryId, selected].join("/") : "history/file/" + selected,
+        )
+      }
+      {...(onNavigate ? { onNavigate } : {})}
+    />
+  ) : null;
 }

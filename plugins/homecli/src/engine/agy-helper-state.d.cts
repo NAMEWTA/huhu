@@ -100,16 +100,22 @@ export interface AgyTurnFrame extends ConversationFields {
 export interface AgyStreamFrame extends ConversationFields {
   event?: unknown;
   turn_id?: unknown;
-  init?: {
-    cwd?: unknown;
-    permission_mode?: unknown;
-    capabilities?: {
-      correlated_turns?: unknown;
-      deferred_choice?: unknown;
-      cancel_turn?: unknown;
-      terminal_result?: unknown;
-    } | null | undefined;
-  } | null | undefined;
+  init?:
+    | {
+        cwd?: unknown;
+        permission_mode?: unknown;
+        capabilities?:
+          | {
+              correlated_turns?: unknown;
+              deferred_choice?: unknown;
+              cancel_turn?: unknown;
+              terminal_result?: unknown;
+            }
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
   request?: AgyTurnFrame | null | undefined;
   response?: AgyTurnFrame | null | undefined;
   result?: AgyTurnFrame | null | undefined;
@@ -121,23 +127,32 @@ export interface AcpResult {
   protocolVersion?: unknown;
   agentCapabilities?: unknown;
   sessionId?: unknown;
-  models?: {
-    currentModelId?: unknown;
-    availableModels?: readonly { modelId?: unknown }[] | null | undefined;
-  } | null | undefined;
+  models?:
+    | {
+        currentModelId?: unknown;
+        availableModels?: readonly { modelId?: unknown }[] | null | undefined;
+      }
+    | null
+    | undefined;
   stopReason?: unknown;
 }
 export interface AcpFrame {
   jsonrpc?: unknown;
   id?: unknown;
   method?: unknown;
-  params?: {
-    sessionId?: unknown;
-    update?: {
-      sessionUpdate?: unknown;
-      content?: { type?: unknown; text?: unknown } | null | undefined;
-    } | null | undefined;
-  } | null | undefined;
+  params?:
+    | {
+        sessionId?: unknown;
+        update?:
+          | {
+              sessionUpdate?: unknown;
+              content?: { type?: unknown; text?: unknown } | null | undefined;
+            }
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
   error?: { code?: unknown } | null | undefined;
   result?: AcpResult | null | undefined;
 }

@@ -9,9 +9,29 @@ import type { EditorDraft, TaskEditorProps } from "./task-editor-types.js";
 
 /** Create/continuation form, not a new React component or a second write owner. */
 export function renderTaskEditorCreate({
-  open, saving, confirmDiscard, onClosed, titleInput, failure, creating, requestClose, save,
-  slotReady, draftInvalid, writable, storageBanner, reminderTask, setConfirmDiscard, abandonContinuation,
-  scheduleZone, draft, restored, checkpointOnBlur, fields, slotError, discardReminderRecord,
+  open,
+  saving,
+  confirmDiscard,
+  onClosed,
+  titleInput,
+  failure,
+  creating,
+  requestClose,
+  save,
+  slotReady,
+  draftInvalid,
+  writable,
+  storageBanner,
+  reminderTask,
+  setConfirmDiscard,
+  abandonContinuation,
+  scheduleZone,
+  draft,
+  restored,
+  checkpointOnBlur,
+  fields,
+  slotError,
+  discardReminderRecord,
 }: {
   open: boolean;
   saving: boolean;
@@ -78,10 +98,7 @@ export function renderTaskEditorCreate({
                   </Button>
                 ) : (
                   reminderTask && (
-                    <Button
-                      disabled={saving}
-                      onClick={abandonContinuation}
-                    >
+                    <Button disabled={saving} onClick={abandonContinuation}>
                       放弃续办提醒并打开任务
                     </Button>
                   )

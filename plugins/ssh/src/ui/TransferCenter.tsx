@@ -25,7 +25,8 @@ const describe = (entry: TransferOrigin) =>
     ? `${entry.session.name} · ${entry.session.user}@${entry.session.host}:${entry.session.port}`
     : "服务端本地";
 const leaf = (entry: TransferOrigin) => entry.path.split(/[\\/]/).at(-1);
-const transferLabel = (job: TransferJob) => transferCompletionInconsistent(job) ? "完成记录待核对" : labels[job.state];
+const transferLabel = (job: TransferJob) =>
+  transferCompletionInconsistent(job) ? "完成记录待核对" : labels[job.state];
 const batchLabels = { active: "处理中", completed: "全部完成", partial: "部分完成", failed: "未完成" };
 
 const filters = {
@@ -121,7 +122,10 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
   }
   function menu(job: TransferJob, external: boolean): ActionMenuEntry[] {
     return [
-      { label: "传输详情", run: () => setDetail({ transferId: job.transferId, title: leaf(job.source) ?? job.source.path }) },
+      {
+        label: "传输详情",
+        run: () => setDetail({ transferId: job.transferId, title: leaf(job.source) ?? job.source.path }),
+      },
       ...(external ? [] : [{ label: "返回原文件会话", run: () => void returnOrigin(job.transferId) }]),
       ...(cancellable.includes(job.state)
         ? ([
@@ -146,7 +150,9 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
           const children = rows.filter(({ batchId }) => batchId === batch.batchId);
           if (!children.length) return null;
           const batchJobs = queue.data?.jobs.filter(({ batchId }) => batchId === batch.batchId) ?? [];
-          const completed = batchJobs.filter((job) => job.state === "completed" && !transferCompletionInconsistent(job)).length;
+          const completed = batchJobs.filter(
+            (job) => job.state === "completed" && !transferCompletionInconsistent(job),
+          ).length;
           const inconsistent = batchJobs.some(transferCompletionInconsistent);
           return (
             <section
@@ -162,7 +168,8 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
                 <code>{batch.target.path}</code>
               </p>
               <p role="status">
-                {inconsistent ? "完成记录待核对" : batchLabels[batch.state]} · 已完成 {completed} / {batch.children.length} 项
+                {inconsistent ? "完成记录待核对" : batchLabels[batch.state]} · 已完成 {completed} /{" "}
+                {batch.children.length} 项
               </p>
               <ul>
                 {children.map((job) => (
@@ -270,34 +277,54 @@ export function TransferCenter({ onOrigin }: { onOrigin: (session: TransferLocat
       <DialogPresence>
         {(presentation) =>
           detail && (
-            <Dialog
-              {...presentation}
-              wide
-              title={`传输详情 · ${detail.title}`}
-              onClose={() => setDetail(undefined)}
-            >
+            <Dialog {...presentation} wide title={`传输详情 · ${detail.title}`} onClose={() => setDetail(undefined)}>
               {detailJob ? (
                 <dl className="ssh-key-details">
                   <dt>来源</dt>
-                  <dd>{describe(detailJob.source)} <code>{detailJob.source.path}</code></dd>
+                  <dd>
+                    {describe(detailJob.source)} <code>{detailJob.source.path}</code>
+                  </dd>
                   <dt>目标</dt>
-                  <dd>{describe(detailJob.target)} <code>{detailJob.target.path}</code></dd>
+                  <dd>
+                    {describe(detailJob.target)} <code>{detailJob.target.path}</code>
+                  </dd>
                   <dt>状态</dt>
                   <dd>{transferLabel(detailJob)}</dd>
                   <dt>文件字节进度</dt>
-                  <dd><TransferByteProgress job={detailJob} label={leaf(detailJob.source) ?? detailJob.source.path} /></dd>
+                  <dd>
+                    <TransferByteProgress job={detailJob} label={leaf(detailJob.source) ?? detailJob.source.path} />
+                  </dd>
                   {detailProgress?.rate !== undefined && (
-                    <><dt>处理速率</dt><dd>{detailProgress?.rate}</dd></>
+                    <>
+                      <dt>处理速率</dt>
+                      <dd>{detailProgress?.rate}</dd>
+                    </>
                   )}
                   {detailProgress?.eta !== undefined && (
-                    <><dt>剩余时间估计</dt><dd>{detailProgress?.eta}</dd></>
+                    <>
+                      <dt>剩余时间估计</dt>
+                      <dd>{detailProgress?.eta}</dd>
+                    </>
                   )}
-                  {detailJob.message && <><dt>说明</dt><dd>{detailJob.message}</dd></>}
+                  {detailJob.message && (
+                    <>
+                      <dt>说明</dt>
+                      <dd>{detailJob.message}</dd>
+                    </>
+                  )}
                   {detailJob.recovery && (
                     <>
-                      <dt>暂存位置</dt><dd><code>{detailJob.recovery.stagingPath}</code></dd>
+                      <dt>暂存位置</dt>
+                      <dd>
+                        <code>{detailJob.recovery.stagingPath}</code>
+                      </dd>
                       {detailJob.recovery.backupPath && (
-                        <><dt>备份位置</dt><dd><code>{detailJob.recovery.backupPath}</code></dd></>
+                        <>
+                          <dt>备份位置</dt>
+                          <dd>
+                            <code>{detailJob.recovery.backupPath}</code>
+                          </dd>
+                        </>
                       )}
                     </>
                   )}

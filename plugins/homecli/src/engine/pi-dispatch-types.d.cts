@@ -24,7 +24,11 @@ export interface PiChoiceExtension {
 
 interface PiChoiceContext {
   ui: {
-    select(question: string, options: string[], optionsForUi: { signal: AbortSignal | undefined }): Promise<string | null | undefined>;
+    select(
+      question: string,
+      options: string[],
+      optionsForUi: { signal: AbortSignal | undefined },
+    ): Promise<string | null | undefined>;
     notify(text: string): void;
   };
 }

@@ -13,7 +13,13 @@ interface NotesModuleHeaderProps {
   onBrowse(): void;
   documentTabs: ComponentProps<typeof TabStrip>;
   view: View;
-  views: readonly { id: View; label: string; icon: LucideIcon; count?: number | string | undefined; emphasis?: boolean }[];
+  views: readonly {
+    id: View;
+    label: string;
+    icon: LucideIcon;
+    count?: number | string | undefined;
+    emphasis?: boolean;
+  }[];
   onChooseView(view: View): void;
   returnTabId: string | null;
   onReturnDocuments(): void;
@@ -59,7 +65,13 @@ export function NotesModuleHeader({
       <TabStrip {...documentTabs} />
 
       <div className="notes-kn-views" ref={switcher}>
-        <KnowledgeTabs<View> label="知识库视图" value={view} tabs={views} appearance="underline" onChange={onChooseView} />
+        <KnowledgeTabs<View>
+          label="知识库视图"
+          value={view}
+          tabs={views}
+          appearance="underline"
+          onChange={onChooseView}
+        />
         <div className="notes-kn-menu">
           <IconButton
             ref={setViewsAnchor}

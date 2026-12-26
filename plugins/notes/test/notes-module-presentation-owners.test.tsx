@@ -31,11 +31,16 @@ const moduleSource = () =>
 function importedOwner(name: string) {
   const source = moduleSource();
   const imports = source.statements.filter(ts.isImportDeclaration);
-  const item = imports.find((node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./" + name + ".js");
+  const item = imports.find(
+    (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./" + name + ".js",
+  );
   const bindings = item?.importClause;
   expect(bindings?.isTypeOnly, "actual NotesModule must use the runtime presentation owner").toBe(false);
-  expect(bindings?.namedBindings && ts.isNamedImports(bindings.namedBindings) &&
-    bindings.namedBindings.elements.some((part) => !part.isTypeOnly && part.name.text === name && !part.propertyName)).toBe(true);
+  expect(
+    bindings?.namedBindings &&
+      ts.isNamedImports(bindings.namedBindings) &&
+      bindings.namedBindings.elements.some((part) => !part.isTypeOnly && part.name.text === name && !part.propertyName),
+  ).toBe(true);
 }
 type View = "files" | "wiki" | "memory";
 type HeaderProps = {
@@ -45,7 +50,13 @@ type HeaderProps = {
   onBrowse(): void;
   documentTabs: ComponentProps<typeof TabStrip>;
   view: View;
-  views: readonly { id: View; label: string; icon: LucideIcon; count?: number | string | undefined; emphasis?: boolean }[];
+  views: readonly {
+    id: View;
+    label: string;
+    icon: LucideIcon;
+    count?: number | string | undefined;
+    emphasis?: boolean;
+  }[];
   onChooseView(view: View): void;
   returnTabId: string | null;
   onReturnDocuments(): void;
@@ -79,11 +90,13 @@ type DialogProps = {
 // new module on the old source cannot prevent this suite from registering.
 async function headerOwner() {
   importedOwner("NotesModuleHeader");
-  return (await vi.importActual<{ NotesModuleHeader: ComponentType<HeaderProps> }>("../src/ui/NotesModuleHeader.js")).NotesModuleHeader;
+  return (await vi.importActual<{ NotesModuleHeader: ComponentType<HeaderProps> }>("../src/ui/NotesModuleHeader.js"))
+    .NotesModuleHeader;
 }
 async function dialogsOwner() {
   importedOwner("NotesModuleDialogs");
-  return (await vi.importActual<{ NotesModuleDialogs: ComponentType<DialogProps> }>("../src/ui/NotesModuleDialogs.js")).NotesModuleDialogs;
+  return (await vi.importActual<{ NotesModuleDialogs: ComponentType<DialogProps> }>("../src/ui/NotesModuleDialogs.js"))
+    .NotesModuleDialogs;
 }
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -91,15 +104,27 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   if (!globalThis.CSS?.escape) vi.stubGlobal("CSS", { escape: (id: string) => id });
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
-  vi.stubGlobal("WebSocket", class { close() {} });
-  vi.stubGlobal("ResizeObserver", class {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      close() {}
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   Object.assign(HTMLDialogElement.prototype, {
-    showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); },
-    close(this: HTMLDialogElement) { this.removeAttribute("open"); },
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
   });
   container = document.body.appendChild(document.createElement("div"));
   root = createRoot(container);
@@ -109,9 +134,12 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
 });
-const render = (node: ReactNode) => act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
+const render = (node: ReactNode) =>
+  act(async () => root.render(<MotionProvider preference="reduced">{node}</MotionProvider>));
 const button = (name: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.getAttribute("aria-label") === name || el.textContent?.trim() === name)!;
+  [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => el.getAttribute("aria-label") === name || el.textContent?.trim() === name,
+  )!;
 const click = (el: HTMLElement) => act(async () => el.click());
 
 test("NotesModule retains document lifecycle and transactions while two concrete presentation owners own their JSX", () => {
@@ -124,14 +152,25 @@ test("NotesModule retains document lifecycle and transactions while two concrete
     ts.forEachChild(node, visit);
   };
   visit(source);
-  for (const expected of ["NotesModuleHeader", "NotesModuleDialogs", "NoteDocument", "FileViewer", "ArchiveBrowser"]) expect(jsxNames).toContain(expected);
-  for (const moved of ["TabStrip", "KnowledgeTabs", "ActionMenu", "NameDialog", "MoveDialog", "NewNoteDialog", "SystemDeleteDialog", "Dialog"]) expect(jsxNames).not.toContain(moved);
+  for (const expected of ["NotesModuleHeader", "NotesModuleDialogs", "NoteDocument", "FileViewer", "ArchiveBrowser"])
+    expect(jsxNames).toContain(expected);
+  for (const moved of [
+    "TabStrip",
+    "KnowledgeTabs",
+    "ActionMenu",
+    "NameDialog",
+    "MoveDialog",
+    "NewNoteDialog",
+    "SystemDeleteDialog",
+    "Dialog",
+  ])
+    expect(jsxNames).not.toContain(moved);
   expect(source.text).toContain("documentSessions.flushPaths(vaultId, [note.path])");
   expect(source.text).toContain("notesMain.current.inert = true;");
   expect(source.text).toContain("vaultRef.current === vaultId");
   expect(source.text).toContain("onSelectionChange={updateSourceSelection}");
   expect(source.text).toContain("registerFlush={registerFlush}");
-  expect(source.text).toContain('const [requestedDialog, setRequestedDialog] = useState<DialogState>(null)');
+  expect(source.text).toContain("const [requestedDialog, setRequestedDialog] = useState<DialogState>(null)");
 });
 
 test("real Notes header keeps narrow browse refs, tab identity, remember selection and return focus", async () => {
@@ -143,11 +182,32 @@ test("real Notes header keeps narrow browse refs, tab identity, remember selecti
   const returnDocuments = vi.fn();
   const browse = vi.fn();
   const props: HeaderProps = {
-    narrow: true, browse: false, browseTrigger, onBrowse: browse,
-    documentTabs: { idBase: "header-probe", tabs: [tab], activeKey: id, onFocus: vi.fn(), onCloseMany: vi.fn(), onCopyPath: vi.fn(), onRevealPath: vi.fn(), onNew: undefined },
-    view: "files", views: [{ id: "wiki", label: "Wiki", icon: BookOpen, count: 2 }, { id: "memory", label: "记忆", icon: Brain, count: 1, emphasis: true }],
-    onChooseView: vi.fn(), returnTabId: stripTabId("header-probe", id), onReturnDocuments: returnDocuments,
-    canRemember: true, rememberPending: false, hasSourceSelection: true, onRemember: remember,
+    narrow: true,
+    browse: false,
+    browseTrigger,
+    onBrowse: browse,
+    documentTabs: {
+      idBase: "header-probe",
+      tabs: [tab],
+      activeKey: id,
+      onFocus: vi.fn(),
+      onCloseMany: vi.fn(),
+      onCopyPath: vi.fn(),
+      onRevealPath: vi.fn(),
+      onNew: undefined,
+    },
+    view: "files",
+    views: [
+      { id: "wiki", label: "Wiki", icon: BookOpen, count: 2 },
+      { id: "memory", label: "记忆", icon: Brain, count: 1, emphasis: true },
+    ],
+    onChooseView: vi.fn(),
+    returnTabId: stripTabId("header-probe", id),
+    onReturnDocuments: returnDocuments,
+    canRemember: true,
+    rememberPending: false,
+    hasSourceSelection: true,
+    onRemember: remember,
   };
   await render(<Header {...props} />);
   expect(browseTrigger.current).toBe(button("笔记列表"));
@@ -187,11 +247,24 @@ test("real Notes header keeps narrow browse refs, tab identity, remember selecti
 
 function dialogProps(dialog: DialogState): DialogProps {
   return {
-    dialog, requestedDialog: dialog, dialogVersion: 1, locale: "zh-Hans", error: null, allowCreate: true,
-    folderOptions: ["", "old", "target"], creatingDaily: false, onClose: vi.fn(), onCloseDaily: vi.fn(),
-    onCreateDaily: vi.fn(async () => undefined), onCreateNote: vi.fn(async () => undefined),
-    onCreateFolder: vi.fn(async () => undefined), onRename: vi.fn(async () => undefined), onVersion: vi.fn(async () => undefined),
-    onMove: vi.fn(async () => undefined), beforeDelete: vi.fn(async () => true), onRemoved: vi.fn(),
+    dialog,
+    requestedDialog: dialog,
+    dialogVersion: 1,
+    locale: "zh-Hans",
+    error: null,
+    allowCreate: true,
+    folderOptions: ["", "old", "target"],
+    creatingDaily: false,
+    onClose: vi.fn(),
+    onCloseDaily: vi.fn(),
+    onCreateDaily: vi.fn(async () => undefined),
+    onCreateNote: vi.fn(async () => undefined),
+    onCreateFolder: vi.fn(async () => undefined),
+    onRename: vi.fn(async () => undefined),
+    onVersion: vi.fn(async () => undefined),
+    onMove: vi.fn(async () => undefined),
+    beforeDelete: vi.fn(async () => true),
+    onRemoved: vi.fn(),
   };
 }
 const note: NoteRef = { path: "old/first.md", id: null, title: "first" };
@@ -251,7 +324,11 @@ test("real rename and move forms keep key-based draft reset, IME guard and note 
 });
 
 function withEngine(node: ReactNode) {
-  const endpoint = { baseUrl: "http://notes-presentation.test", vaultId: "presentation-fixture", host: { kind: "desktop" as const, token: "fixture" } };
+  const endpoint = {
+    baseUrl: "http://notes-presentation.test",
+    vaultId: "presentation-fixture",
+    host: { kind: "desktop" as const, token: "fixture" },
+  };
   return <EngineProvider endpoint={endpoint}>{node}</EngineProvider>;
 }
 
@@ -259,7 +336,8 @@ test("actual new note dialog blocks a read-only submit and retains its real fold
   const Dialogs = await dialogsOwner();
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
     const { capability } = JSON.parse(String(init.body)) as { capability: string };
-    const data = capability === "settings.get" ? { dateTime: { zone: "UTC" } } : capability === "notes.templates.list" ? [] : null;
+    const data =
+      capability === "settings.get" ? { dateTime: { zone: "UTC" } } : capability === "notes.templates.list" ? [] : null;
     return Promise.resolve(Response.json({ ok: true, data }));
   });
   const props = dialogProps({ kind: "new", folder: "not-indexed", quick: true });

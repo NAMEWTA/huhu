@@ -22,18 +22,31 @@ type HistoryAccess = {
 
 /** One read-only directory-scoped history projection, shared by navigation and the inspector. */
 export function useWorkspaceHistoryAccess(input: HistoryAccess) {
-  const historyDisabled = input.selectedSpaceId === undefined || input.selectedSpaceId !== input.space?.id || input.toolsDisabled;
-  const historyUnavailable = !spaceCanLaunch(input.space) || input.scopeError || input.branchesError ||
+  const historyDisabled =
+    input.selectedSpaceId === undefined || input.selectedSpaceId !== input.space?.id || input.toolsDisabled;
+  const historyUnavailable =
+    !spaceCanLaunch(input.space) ||
+    input.scopeError ||
+    input.branchesError ||
     (input.canCheckWorktrees && input.worktreesError);
-  const historyPending = input.desktop && (!input.remote || input.remoteOnline) &&
+  const historyPending =
+    input.desktop &&
+    (!input.remote || input.remoteOnline) &&
     (input.branchesLoading || (input.canCheckWorktrees && !input.worktreesReady));
-  const countHistory = input.workspaceActive && input.drawerOpen && !historyDisabled && !input.remote &&
-    !input.checkoutUnavailable && !historyUnavailable && !historyPending;
+  const countHistory =
+    input.workspaceActive &&
+    input.drawerOpen &&
+    !historyDisabled &&
+    !input.remote &&
+    !input.checkoutUnavailable &&
+    !historyUnavailable &&
+    !historyPending;
   const historyTotal = useCapability<{ total: number }>(
     "homecli.history.local.list",
     { spaceId: input.space?.id, checkoutRoot: input.checkoutRoot, allSpaces: false, offset: 0, limit: 1 },
     { enabled: countHistory },
   );
-  const historyCount = countHistory && historyTotal.isSuccess && !historyTotal.isFetching ? historyTotal.data.total : undefined;
+  const historyCount =
+    countHistory && historyTotal.isSuccess && !historyTotal.isFetching ? historyTotal.data.total : undefined;
   return { historyDisabled, historyUnavailable, historyPending, historyCount };
 }

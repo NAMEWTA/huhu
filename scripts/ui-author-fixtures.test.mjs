@@ -536,3 +536,23 @@ test("UI09 共享行内外的悬停、选中和焦点归核心，树深、列宽
     })),
   );
 });
+
+test("UI08 长路径分批仍逐个报告首尾和中间文件的违规", (t) => {
+  const sandbox = realpathSync(mkdtempSync(path.join(tmpdir(), "huhu-ui08-")));
+  t.after(() => rmSync(sandbox, { recursive: true, force: true }));
+  const dir = "plugins/tasks/src/ui/" + "long-path-".repeat(10);
+  mkdirSync(path.join(sandbox, dir), { recursive: true });
+  const files = Array.from({ length: 256 }, (_, i) => dir + "/TaskAction" + String(i).padStart(3, "0") + ".tsx");
+  assert.ok(files.join(" ").length > 32767);
+  for (const file of files) {
+    writeFileSync(
+      path.join(sandbox, file),
+      'import { ContentButton } from "@huhu/ui/controls";\n' +
+        'export const Tint = () => <ContentButton style={{ color: "var(--accent)" }} variant="chip">查看</ContentButton>;',
+    );
+  }
+  assert.deepEqual(
+    checkUiAuthors(sandbox, files).map(({ file, boundary }) => [file, boundary]),
+    files.map((file) => [file, "inline-visual"]),
+  );
+});

@@ -30,7 +30,7 @@ import {
   desktopOwner,
   epochs,
   known,
-  owner,
+  recallTableKey,
   permitted,
   refParts,
   requestScope,
@@ -149,30 +149,6 @@ export class KnowledgeRecall {
     this.session.clear();
   }
 
-  private tableKey(
-    ctx: CapabilityContext,
-    view: KnowledgeSnapshot,
-    request: Pick<KnowledgeCapabilityInput<"knowledge.search">, "scope" | "collectionId" | "view">,
-    purpose: Purpose = "recall",
-  ) {
-    // The guard stamp includes ordinary document revisions. Bind the policy
-    // separately so a single publication can still reuse unchanged postings.
-    return hashKnowledgeBytes(
-      JSON.stringify([
-        "lexical-v1",
-        this.api.vault.vaultId,
-        ctx.caller,
-        owner(ctx),
-        purpose,
-        ctx.currentKnowledge?.().policyStamp,
-        epochs(view),
-        request.view,
-        request.collectionId,
-        Object.entries(request.scope ?? {}).sort(([a], [b]) => a.localeCompare(b)),
-      ]),
-    );
-  }
-
   private version(view: KnowledgeSnapshot, ctx: CapabilityContext) {
     return `${view.commitSeq}:${this.api.vault.index.treeRevision}:${Number(this.catalog.reconcileFailed)}:${ctx.currentKnowledge?.().stamp ?? ""}`;
   }
@@ -184,7 +160,7 @@ export class KnowledgeRecall {
     purpose: Purpose = "recall",
   ) {
     return this.tables.progress(
-      this.tableKey(ctx, view, { scope: scope ?? {}, view: "auto" }, purpose),
+      recallTableKey(this.api.vault.vaultId, ctx, view, { scope: scope ?? {}, view: "auto" }, purpose),
       this.now().getTime(),
     );
   }
@@ -253,7 +229,8 @@ export class KnowledgeRecall {
         continue;
       const id = this.wiki.store.collectionId(row.scope);
       if (groups.get(id)?.views.includes("memory") || !this.projection.eligibleMemory(visible, view, row)) continue;
-      if (ctx.caller !== "desktop" && this.projection.memoryItem(visible, view, row).evidenceStatus === "partial") continue;
+      if (ctx.caller !== "desktop" && this.projection.memoryItem(visible, view, row).evidenceStatus === "partial")
+        continue;
       const group = groups.get(id);
       if (group) group.views = ["wiki", "memory", "auto"];
       else
@@ -312,7 +289,11 @@ export class KnowledgeRecall {
         input.freshness === "required" &&
         !this.catalog.reconcileFailed;
       const scan = reusable
-        ? this.tables.scan(this.tableKey(scoped, view, input, purpose), view.commitSeq, ctx.signal)
+        ? this.tables.scan(
+            recallTableKey(this.api.vault.vaultId, scoped, view, input, purpose),
+            view.commitSeq,
+            ctx.signal,
+          )
         : undefined;
       const selection = await this.corpus.searchDocuments(scoped, view, input, deadline, instant, scan?.fields);
       const wiki =
@@ -439,7 +420,7 @@ export class KnowledgeRecall {
     const offset = this.session.offset(ctx, view, cursorKey, cursor);
     const progress =
       requested !== "raw"
-        ? this.tables.progress(this.tableKey(ctx, view, input, purpose), this.now().getTime())
+        ? this.tables.progress(recallTableKey(this.api.vault.vaultId, ctx, view, input, purpose), this.now().getTime())
         : undefined;
     const meta = this.metadata(view, progress, selection.partial || (ranked.partial && !ranked.failed), ranked.failed);
     meta.index.relaxed = ranked.relaxed;

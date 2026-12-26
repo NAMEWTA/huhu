@@ -56,9 +56,7 @@ export function useGitCommitReviewIntent(context: Context) {
     const intent = requested.current;
     requested.current = null;
     intent?.dispose();
-    setState((previous) =>
-      previous.waiting || previous.notice !== notice ? { waiting: false, notice } : previous,
-    );
+    setState((previous) => (previous.waiting || previous.notice !== notice ? { waiting: false, notice } : previous));
   }, []);
   useLayoutEffect(() => {
     latest.current = context;
@@ -76,8 +74,15 @@ export function useGitCommitReviewIntent(context: Context) {
 
   function request() {
     const current = latest.current;
-    if (requested.current || !current.enabled || current.isBlocked() || !current.fetching || !current.message.trim() ||
-      !current.candidate || browserSessionLifetime(current.engine.endpoint)?.signal.aborted)
+    if (
+      requested.current ||
+      !current.enabled ||
+      current.isBlocked() ||
+      !current.fetching ||
+      !current.message.trim() ||
+      !current.candidate ||
+      browserSessionLifetime(current.engine.endpoint)?.signal.aborted
+    )
       return;
     const cache = current.qc.getQueryCache();
     const key = queryKey(current.engine.vaultId, "git.status");
@@ -88,11 +93,20 @@ export function useGitCommitReviewIntent(context: Context) {
     const initialSync = cache.find({ queryKey: syncKey, exact: true });
     const startingPin = current.candidate.pin;
     const fetch = query?.promise;
-    const syncReadOnly = () => cache.find<{ name: string }>({ queryKey: syncKey, exact: true })?.state.data?.name === "read-only";
-    if (!query || !fetch || syncReadOnly() || query.state.fetchStatus !== "fetching" || query.state.status !== "success" ||
+    const syncReadOnly = () =>
+      cache.find<{ name: string }>({ queryKey: syncKey, exact: true })?.state.data?.name === "read-only";
+    if (
+      !query ||
+      !fetch ||
+      syncReadOnly() ||
+      query.state.fetchStatus !== "fetching" ||
+      query.state.status !== "success" ||
       approvedCommitStatus(query.state.data)?.pin !== startingPin ||
-      !Number.isSafeInteger(query.state.dataUpdateCount) || !vault ||
-      vault.state.status !== "success" || !writableVault(vault.state.data))
+      !Number.isSafeInteger(query.state.dataUpdateCount) ||
+      !vault ||
+      vault.state.status !== "success" ||
+      !writableVault(vault.state.data)
+    )
       return;
 
     const startingCount = query.state.dataUpdateCount;
@@ -131,55 +145,93 @@ export function useGitCommitReviewIntent(context: Context) {
       query.state.dataUpdateCount <= startingCount + 1 &&
       !(query.state.fetchStatus === "idle" && query.state.dataUpdateCount === startingCount);
     let sawReadSuccess = false;
-    add(cache.subscribe((event) => {
-      if (!isCurrent() || (event.type !== "updated" && event.type !== "removed" && event.type !== "added")) return;
-      if (event.query === query) {
-        if (event.type === "removed" || !validStatus() ||
-          (event.type === "updated" && event.action.type === "invalidate")) {
-          cancel(changedNotice);
-          return;
+    add(
+      cache.subscribe((event) => {
+        if (!isCurrent() || (event.type !== "updated" && event.type !== "removed" && event.type !== "added")) return;
+        if (event.query === query) {
+          if (
+            event.type === "removed" ||
+            !validStatus() ||
+            (event.type === "updated" && event.action.type === "invalidate")
+          ) {
+            cancel(changedNotice);
+            return;
+          }
+          if (event.type === "updated" && event.action.type === "success") {
+            if (event.action.manual || sawReadSuccess) cancel(changedNotice);
+            else sawReadSuccess = true;
+          }
+        } else if (
+          event.query === vault ||
+          event.query === initialSync ||
+          event.query === cache.find({ queryKey: syncKey, exact: true })
+        ) {
+          if (event.type === "removed" || !stillWritable()) cancel();
         }
-        if (event.type === "updated" && event.action.type === "success") {
-          if (event.action.manual || sawReadSuccess) cancel(changedNotice);
-          else sawReadSuccess = true;
-        }
-      } else if (event.query === vault || event.query === initialSync ||
-        event.query === cache.find({ queryKey: syncKey, exact: true })) {
-        if (event.type === "removed" || !stillWritable()) cancel();
-      }
-    }));
-    add(current.engine.onSessionObservation((event) => {
-      if (isCurrent() && (!event || event.type === "knowledge.policyChanged" || event.type === "safe.locked" ||
-        event.type === "engine.closing" || event.type === "sync.statusChanged" ||
-        (event.type === "plugin.stateChanged" && "id" in event.payload && event.payload.id === "versioning")))
-        cancel();
-    }));
+      }),
+    );
+    add(
+      current.engine.onSessionObservation((event) => {
+        if (
+          isCurrent() &&
+          (!event ||
+            event.type === "knowledge.policyChanged" ||
+            event.type === "safe.locked" ||
+            event.type === "engine.closing" ||
+            event.type === "sync.statusChanged" ||
+            (event.type === "plugin.stateChanged" && "id" in event.payload && event.payload.id === "versioning"))
+        )
+          cancel();
+      }),
+    );
     const lifetime = browserSessionLifetime(current.engine.endpoint)?.signal;
-    const revoked = () => { if (isCurrent()) cancel(); };
+    const revoked = () => {
+      if (isCurrent()) cancel();
+    };
     lifetime?.addEventListener("abort", revoked, { once: true });
     add(() => lifetime?.removeEventListener("abort", revoked));
-    const expiry = setTimeout(() => { if (isCurrent()) cancel(changedNotice); }, commitReviewOpenLeaseMs);
+    const expiry = setTimeout(() => {
+      if (isCurrent()) cancel(changedNotice);
+    }, commitReviewOpenLeaseMs);
     add(() => clearTimeout(expiry));
     // Observe the exact existing Query promise; never start or restart a read.
     // Nothing is queued against Git; even a successful read just opens review.
-    if (!isCurrent() || !sameContext(intent, latest.current) || query.state.fetchStatus !== "fetching" ||
-      query.promise !== fetch || !stillWritable()) {
+    if (
+      !isCurrent() ||
+      !sameContext(intent, latest.current) ||
+      query.state.fetchStatus !== "fetching" ||
+      query.promise !== fetch ||
+      !stillWritable()
+    ) {
       cancel();
       return;
     }
-    void fetch.then((result) => {
-      if (!isCurrent()) return;
-      const next = latest.current;
-      const approved = approvedCommitStatus(result);
-      if (!sameContext(intent, next) || !stillWritable() || !validStatus() ||
-        !sawReadSuccess || query.state.fetchStatus !== "idle" || query.state.isInvalidated ||
-        query.state.dataUpdateCount !== startingCount + 1 || !approved || approved.pin !== startingPin) {
-        cancel(changedNotice);
-        return;
-      }
-      cancel();
-      next.open(approved, intent.message);
-    }, () => { if (isCurrent()) cancel(changedNotice); });
+    void fetch.then(
+      (result) => {
+        if (!isCurrent()) return;
+        const next = latest.current;
+        const approved = approvedCommitStatus(result);
+        if (
+          !sameContext(intent, next) ||
+          !stillWritable() ||
+          !validStatus() ||
+          !sawReadSuccess ||
+          query.state.fetchStatus !== "idle" ||
+          query.state.isInvalidated ||
+          query.state.dataUpdateCount !== startingCount + 1 ||
+          !approved ||
+          approved.pin !== startingPin
+        ) {
+          cancel(changedNotice);
+          return;
+        }
+        cancel();
+        next.open(approved, intent.message);
+      },
+      () => {
+        if (isCurrent()) cancel(changedNotice);
+      },
+    );
   }
 
   return { ...state, request, cancel: () => cancel() };

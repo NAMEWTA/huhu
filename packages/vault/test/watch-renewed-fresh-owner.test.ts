@@ -72,7 +72,11 @@ function expectedCorpus(doc: SearchDoc) {
   );
   const source = createHash("sha256").update(Buffer.from(doc.body)).digest();
   const metadata = JSON.stringify([doc.path, doc.kind, doc.id, doc.title, doc.tags]);
-  return { path: doc.path, digest: createHash("sha256").update(source).update(metadata).update(terms).digest("hex"), terms };
+  return {
+    path: doc.path,
+    digest: createHash("sha256").update(source).update(metadata).update(terms).digest("hex"),
+    terms,
+  };
 }
 const sorted = (docs: SearchDoc[]) => docs.map(expectedCorpus).sort((a, b) => a.path.localeCompare(b.path, "en"));
 
@@ -185,7 +189,9 @@ test("后一真实原生普通文件事件只让已认领的新建批次私有�
     expect(renewedCurrent).toBeTypeOf("function");
     expect(stageBatches).toHaveLength(2);
     expect(stageBatches[1]).toEqual(stageBatches[0]);
-    expect(fallback.mock.calls.filter(([changes]) => changes.some(({ path: relative }) => relative.startsWith("new/")))).toEqual([]);
+    expect(
+      fallback.mock.calls.filter(([changes]) => changes.some(({ path: relative }) => relative.startsWith("new/"))),
+    ).toEqual([]);
   } finally {
     release.resolve();
     try {

@@ -1,7 +1,12 @@
 import { errors, HuhuError } from "@huhu/contracts";
 import { isIgnored } from "../watch/snapshot.js";
 import type { IndexSourceReader } from "./index-file-source.js";
-import type { Changes, IndexProjection, PreparedCreationProjection, ProjectionMutationPort } from "./index-projection.js";
+import type {
+  Changes,
+  IndexProjection,
+  PreparedCreationProjection,
+  ProjectionMutationPort,
+} from "./index-projection.js";
 import type { SearchCorpus } from "./search-corpus.js";
 import { WATCH_STAGE_MAX_ROWS, WATCH_STAGE_ROWS } from "./index-watch-preparation.js";
 
@@ -76,7 +81,9 @@ export class IndexPublication {
       this.requested !== null &&
       !this.withdrawn.size &&
       !this.lifecycle.corpus()?.mandatoryPending &&
-      changes.every((c) => c.change === "created" && !c.from && !isIgnored(c.path) && !this.projection.tree.has(c.path)) &&
+      changes.every(
+        (c) => c.change === "created" && !c.from && !isIgnored(c.path) && !this.projection.tree.has(c.path),
+      ) &&
       new Set(changes.map((c) => c.path)).size === changes.length
     );
   }
@@ -108,7 +115,8 @@ export class IndexPublication {
       for (const p of this.withdrawn) {
         if (this.requested.has(p)) continue;
         this.withdrawn.delete(p);
-        if (!this.lifecycle.searchCleared() && (this.projection.tree.has(p) || this.projection.failedPaths.has(p))) restore.push(p);
+        if (!this.lifecycle.searchCleared() && (this.projection.tree.has(p) || this.projection.failedPaths.has(p)))
+          restore.push(p);
         if (this.lifecycle.indexing()) this.projection.dirty.add(p);
       }
     }
@@ -148,7 +156,8 @@ export class IndexPublication {
     }
     if (disk && this.requested && !this.lifecycle.indexing()) {
       const updated = [...batch, ...(changes?.map((c) => c.path) ?? [])].filter(
-        (p) => this.projection.tree.get(p)?.type === "file" && !this.withdrawn.has(p) && !removed.has(p) && !isIgnored(p),
+        (p) =>
+          this.projection.tree.get(p)?.type === "file" && !this.withdrawn.has(p) && !removed.has(p) && !isIgnored(p),
       );
       if (updated.length) disk.recordPersistence(updated, started && committed);
     }

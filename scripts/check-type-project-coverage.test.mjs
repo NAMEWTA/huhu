@@ -176,7 +176,12 @@ test("workspace configuration and editor browser and probe entrypoints have dire
     assert(owned.every((source) => missing.includes(source)));
     write("tsconfig.json", {
       ...rootConfig,
-      include: [...rootConfig.include, "vitest.workspace.ts", "packages/editor/test/e2e/**/*", "packages/editor/test/probes/**/*"],
+      include: [
+        ...rootConfig.include,
+        "vitest.workspace.ts",
+        "packages/editor/test/e2e/**/*",
+        "packages/editor/test/probes/**/*",
+      ],
     });
     assert.equal(verifyTypeCoverage(root, files).passed, true);
   }));
@@ -184,10 +189,15 @@ test("workspace configuration and editor browser and probe entrypoints have dire
 test("a real workspace source cannot pass through transitive imports or an unexecuted compiler project", () =>
   fixture(({ root, files, strict, write }) => {
     const manifests = [
-      ["package.json", {
-        typecheck: 'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source',
-        "typecheck:source": "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck",
-      }],
+      [
+        "package.json",
+        {
+          typecheck:
+            'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source',
+          "typecheck:source":
+            "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck",
+        },
+      ],
       ["apps/desktop/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
       ["apps/server/package.json", { typecheck: "tsc -p tsconfig.json" }],
       ["plugins/example/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
@@ -227,9 +237,11 @@ test("a real workspace source cannot pass through transitive imports or an unexe
     assert(bypass.workspaceMembership.invalid.includes("packages/example:unverified-typecheck-caller"));
     write("packages/example/package.json", { scripts: { typecheck: "tsc --noEmit -p tsconfig.json" } });
     files.splice(files.indexOf("packages/example/package.json"), 1);
-    assert(verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).workspaceMembership.invalid.includes(
-      "packages/example:missing-package-manifest",
-    ));
+    assert(
+      verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).workspaceMembership.invalid.includes(
+        "packages/example:missing-package-manifest",
+      ),
+    );
   }));
 
 test("the editor Find public declaration and its separately resolved implementation are both direct strict roots", () => {
@@ -249,11 +261,17 @@ test("the editor Find public declaration and its separately resolved implementat
   assert.deepEqual(parsed.errors, []);
   const imported = ts.preProcessFile(fs.readFileSync(consumer, "utf8"), true, true).importedFiles;
   assert(imported.some(({ fileName }) => fileName === "@huhu/editor/editor-find-shortcut"));
-  const resolved = ts.resolveModuleName("@huhu/editor/editor-find-shortcut", consumer, parsed.options, ts.sys).resolvedModule;
+  const resolved = ts.resolveModuleName(
+    "@huhu/editor/editor-find-shortcut",
+    consumer,
+    parsed.options,
+    ts.sys,
+  ).resolvedModule;
   assert(resolved, "the real Notes public package types must resolve");
   assert.equal(fs.realpathSync(resolved.resolvedFileName), fs.realpathSync(path.join(root, types)));
 
-  const read = (file) => ts.createSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+  const read = (file) =>
+    ts.createSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
   const typesSource = read(types);
   const runtimeSource = read(runtime);
   const declaration = typesSource.statements.find(ts.isFunctionDeclaration);
@@ -262,10 +280,15 @@ test("the editor Find public declaration and its separately resolved implementat
   assert(statement);
   assert(ts.getModifiers(declaration)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
   assert(ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
-  const implementation = statement.declarationList.declarations.find(({ name }) => name.getText() === "matchesEditorFind");
+  const implementation = statement.declarationList.declarations.find(
+    ({ name }) => name.getText() === "matchesEditorFind",
+  );
   assert(implementation?.initializer && ts.isArrowFunction(implementation.initializer));
   const signature = (node) => ({
-    parameters: node.parameters.map((parameter) => ({ name: parameter.name.getText(), type: parameter.type?.getText() })),
+    parameters: node.parameters.map((parameter) => ({
+      name: parameter.name.getText(),
+      type: parameter.type?.getText(),
+    })),
     returns: node.type?.getText(),
   });
   assert.deepEqual(signature(declaration), {

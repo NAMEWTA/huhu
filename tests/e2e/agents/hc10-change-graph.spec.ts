@@ -76,9 +76,7 @@ test("hc10 工作区图谱沿父提交审阅真实改名和二进制，返回后
     const before = fingerprint(vault);
     const graphIndexBefore = readFileSync(path.join(vault, ".git", "index"));
     const graphFiles = () =>
-      ["main.md", "renamed.md", "cover.png", "pending.md"].map((name) =>
-        readFileSync(path.join(vault, name)),
-      );
+      ["main.md", "renamed.md", "cover.png", "pending.md"].map((name) => readFileSync(path.join(vault, name)));
     const graphFilesBefore = graphFiles();
     const firstParent = git(vault, "rev-parse", source.head + "^1");
     await changes.getByRole("button", { name: "打开图谱" }).click();

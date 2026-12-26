@@ -2,7 +2,12 @@ import { Banner } from "@huhu/ui";
 import { Button } from "@huhu/ui/controls";
 import type { useTaskDraft } from "./task-drafts.js";
 
-export function taskEditorStorageBanner({ slot, draftInvalid, writable, deleteCorruptDraft }: {
+export function taskEditorStorageBanner({
+  slot,
+  draftInvalid,
+  writable,
+  deleteCorruptDraft,
+}: {
   slot: ReturnType<typeof useTaskDraft>;
   draftInvalid: boolean;
   writable: boolean;
@@ -16,11 +21,7 @@ export function taskEditorStorageBanner({ slot, draftInvalid, writable, deleteCo
         !slot.ready ? (
           <Button onClick={slot.retry}>重新读取草稿</Button>
         ) : draftInvalid && writable ? (
-          <Button
-            onClick={deleteCorruptDraft}
-          >
-            删除损坏的草稿
-          </Button>
+          <Button onClick={deleteCorruptDraft}>删除损坏的草稿</Button>
         ) : undefined
       }
     >

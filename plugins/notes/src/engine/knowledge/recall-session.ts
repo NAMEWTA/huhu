@@ -1,14 +1,29 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { KNOWLEDGE_BUDGET_STATE_DIR, KNOWLEDGE_LIMITS, errors, type KnowledgeCapabilityInput, type KnowledgeCapabilityOutput, type KnowledgeRef } from "@huhu/contracts";
+import {
+  KNOWLEDGE_BUDGET_STATE_DIR,
+  KNOWLEDGE_LIMITS,
+  errors,
+  type KnowledgeCapabilityInput,
+  type KnowledgeCapabilityOutput,
+  type KnowledgeRef,
+} from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { z } from "zod";
 import { assertUnlinkedPath } from "../vault-path.js";
 import { scopeMatches } from "./memory.js";
 import { hashKnowledgeBytes } from "./normalize-source.js";
 import type { KnowledgeSnapshot } from "./publication.js";
-import { epochs as viewEpochs, known, owner, type Budget, type ContextRequest, type Supplement, type Target } from "./recall-policy.js";
+import {
+  epochs as viewEpochs,
+  known,
+  owner,
+  type Budget,
+  type ContextRequest,
+  type Supplement,
+  type Target,
+} from "./recall-policy.js";
 
 export type SnapshotEntry = {
   context?: { request: ContextRequest; stamp: string } | undefined;
@@ -48,7 +63,11 @@ export class RecallSession {
     private readonly api: HuhuApi,
     private readonly now: () => Date,
     private readonly version: (view: KnowledgeSnapshot, ctx: CapabilityContext) => string,
-    private readonly navigationStamp: (ctx: CapabilityContext, view: KnowledgeSnapshot, request: ContextRequest) => string,
+    private readonly navigationStamp: (
+      ctx: CapabilityContext,
+      view: KnowledgeSnapshot,
+      request: ContextRequest,
+    ) => string,
   ) {}
 
   clear() {

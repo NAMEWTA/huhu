@@ -61,8 +61,13 @@ test("the retired public Git-history subpath cannot resolve and the presentation
   expect(target).toBe(path.join(ui, "commit-graph-view.ts"));
   const source = ts.createSourceFile(target, readFileSync(target, "utf8"), ts.ScriptTarget.Latest, true);
   const reexports = source.statements.map((statement) => {
-    if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier ||
-      !ts.isStringLiteral(statement.moduleSpecifier)) throw new Error("Expected only presentation reexports");
+    if (
+      !ts.isExportDeclaration(statement) ||
+      statement.exportClause ||
+      !statement.moduleSpecifier ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    )
+      throw new Error("Expected only presentation reexports");
     return statement.moduleSpecifier.text;
   });
   expect(reexports).toEqual(["./components/CommitGraph.js", "./components/GitFileComparison.js"]);

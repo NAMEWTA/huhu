@@ -29,10 +29,15 @@ async function withFocusFixture(
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => frames.push(f));
   let request: ReturnType<typeof useTaskExitFocus>;
-  const resolveFocus = (ids: string[]) => { visited.push(ids); return target; };
+  const resolveFocus = (ids: string[]) => {
+    visited.push(ids);
+    return target;
+  };
   function Scene({ view, active }: { view: string; active: boolean }) {
     const focus = useTaskExitFocus({ rowView: view, active, resolveFocus });
-    useLayoutEffect(() => { request = focus; }, [focus]);
+    useLayoutEffect(() => {
+      request = focus;
+    }, [focus]);
     return null;
   }
   try {
@@ -41,8 +46,14 @@ async function withFocusFixture(
         await act(async () => root.render(<Scene view={view} active={active} />));
       },
       request: (view) => request({ view, next: ["next"], previous: ["previous"] }),
-      frame: () => { const frame = frames.shift(); if (!frame) throw new Error("没有待处理的帧"); frame(0); },
-      target, user, visited,
+      frame: () => {
+        const frame = frames.shift();
+        if (!frame) throw new Error("没有待处理的帧");
+        frame(0);
+      },
+      target,
+      user,
+      visited,
     });
   } finally {
     await act(async () => root.unmount());

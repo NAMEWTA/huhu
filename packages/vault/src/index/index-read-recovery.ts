@@ -103,8 +103,7 @@ export function repairObservedRead(
     )
       return false;
     const current = reader.statPath(rel);
-    if (!current || !regular(current) || searchFileKey(current) !== version || source.fileKey !== version)
-      return false;
+    if (!current || !regular(current) || searchFileKey(current) !== version || source.fileKey !== version) return false;
     if (source.kind === "text") {
       const reread = readIndexBytes(reader.root, rel, current, reader.binding);
       if (reread?.kind !== "text" || reread.fileKey !== version || reread.sha256 !== source.sha256) return false;

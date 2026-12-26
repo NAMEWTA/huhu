@@ -50,8 +50,7 @@ export function useTaskRouteOrigin(
   function openNote(id: string, path: string, stillCurrent?: () => boolean) {
     const source = captureOpenRequestSource(engine, "notes");
     const returnSource = captureOpenRequestSource(engine, "tasks");
-    const isCurrent = () =>
-      activeTaskOrigin.current === id && source() && (!stillCurrent || stillCurrent());
+    const isCurrent = () => activeTaskOrigin.current === id && source() && (!stillCurrent || stillCurrent());
     depart(() => {
       if (activeTaskOrigin.current !== id || !source()) return;
       if (stillCurrent && !stillCurrent()) {
@@ -142,5 +141,16 @@ export function useMissingTaskNotice(
       setFailure("这项待办已被删除或已无法读取，详情已关闭。");
     }
     lastSeenSelection.current = selected?.id ?? null;
-  }, [data, error, lastSeenSelection, requested.error, requestedId, selected, selectedId, setFailure, setSelectedId, setTaskRequest]);
+  }, [
+    data,
+    error,
+    lastSeenSelection,
+    requested.error,
+    requestedId,
+    selected,
+    selectedId,
+    setFailure,
+    setSelectedId,
+    setTaskRequest,
+  ]);
 }

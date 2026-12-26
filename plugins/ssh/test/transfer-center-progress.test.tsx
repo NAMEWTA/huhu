@@ -4,7 +4,12 @@ import { URL as FileURL } from "node:url";
 import { act, type ReactNode, useEffect, useSyncExternalStore } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { TransferCenter } from "../src/ui/TransferCenter.js";
-import { TransferJob as TransferJobSchema, type TransferJob, TransferQueue as TransferQueueSchema, type TransferQueue } from "../src/shared/transfers.js";
+import {
+  TransferJob as TransferJobSchema,
+  type TransferJob,
+  TransferQueue as TransferQueueSchema,
+  type TransferQueue,
+} from "../src/shared/transfers.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
   "react-dom/client",
@@ -30,13 +35,20 @@ vi.mock("@huhu/workbench", () => ({
   useEngineEvents: (receive: (notice: Notice) => void) => {
     useEffect(() => {
       engineListeners.add(receive);
-      return () => { engineListeners.delete(receive); };
+      return () => {
+        engineListeners.delete(receive);
+      };
     }, [receive]);
   },
   useCapability: (name: string) => {
     if (name !== "ssh.transfers.list") throw new Error("Unexpected capability");
     const data = useSyncExternalStore(
-      (notify) => { listeners.add(notify); return () => { listeners.delete(notify); }; },
+      (notify) => {
+        listeners.add(notify);
+        return () => {
+          listeners.delete(notify);
+        };
+      },
       () => snapshot,
     );
     return { data, error: null, refetch: async () => readQueue() };
@@ -49,7 +61,16 @@ const remote = {
   kind: "remote",
   path: "/home/test/report.bin",
   fileSessionId,
-  session: { fileSessionId, connectionId: "connection", hostId: "host", name: "主机", user: "u", host: "h", port: 22, state: "ready" },
+  session: {
+    fileSessionId,
+    connectionId: "connection",
+    hostId: "host",
+    name: "主机",
+    user: "u",
+    host: "h",
+    port: 22,
+    state: "ready",
+  },
 } as const satisfies TransferJob["source"];
 const fixtureIds = new Map<string, string>();
 function transferId(name: string): string {
@@ -63,7 +84,11 @@ function job(id: string, state: TransferJob["state"], patch: Partial<TransferJob
   return TransferJobSchema.parse({
     transferId: transferId(id),
     source: { ...local, path: "/tmp/" + id + ".bin" },
-    target: { ...remote, path: "/home/test/" + id + ".bin", session: { ...remote.session, connectionId: "connection-" + id } },
+    target: {
+      ...remote,
+      path: "/home/test/" + id + ".bin",
+      session: { ...remote.session, connectionId: "connection-" + id },
+    },
     state,
     bytes: 2048,
     total: 8192,
@@ -71,7 +96,8 @@ function job(id: string, state: TransferJob["state"], patch: Partial<TransferJob
     ...patch,
   });
 }
-const queue = (...jobs: TransferJob[]): TransferQueue => TransferQueueSchema.parse({ jobs, batches: [], liveLimit: 8, parallel: 8, canQueue: true });
+const queue = (...jobs: TransferJob[]): TransferQueue =>
+  TransferQueueSchema.parse({ jobs, batches: [], liveLimit: 8, parallel: 8, canQueue: true });
 
 let root: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
@@ -82,10 +108,16 @@ beforeEach(() => {
   queries.invalidateQueries.mockClear();
   incoming = snapshot = queue();
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
-    configurable: true, value: function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); },
+    configurable: true,
+    value: function showModal(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
   });
   Object.defineProperty(HTMLDialogElement.prototype, "close", {
-    configurable: true, value: function close(this: HTMLDialogElement) { this.removeAttribute("open"); },
+    configurable: true,
+    value: function close(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
   });
   host = document.createElement("div");
   document.body.append(host);
@@ -114,7 +146,9 @@ async function publish(...jobs: TransferJob[]) {
   });
 }
 function row(id: string) {
-  const element = host.querySelector<HTMLElement>(`[data-testid="ssh-transfer-row"][data-transfer-id="${transferId(id)}"]`);
+  const element = host.querySelector<HTMLElement>(
+    `[data-testid="ssh-transfer-row"][data-transfer-id="${transferId(id)}"]`,
+  );
   if (!element) throw new Error("Missing transfer row " + id);
   return element;
 }
@@ -128,7 +162,9 @@ function matrix(id: string) {
   return row(id).querySelector('[data-testid="ssh-transfer-matrix-check"]');
 }
 function button(inside: ParentNode, label: string) {
-  const element = [...inside.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.trim() === label);
+  const element = [...inside.querySelectorAll<HTMLButtonElement>("button")].find(
+    (item) => item.textContent?.trim() === label,
+  );
   if (!element) throw new Error("Missing action " + label);
   return element;
 }
@@ -136,7 +172,12 @@ const click = (element: HTMLElement) => act(async () => element.click());
 
 test("显示真实字节与二进制进位单位；点阵只随真实进度填充，不以时间推进", async () => {
   const first = job("stream", "running");
-  await mount(first, job("sizeMB", "running", { bytes: 1024 ** 2, total: 2 * 1024 ** 2, bytesPerSecond: 1024 ** 2 }), job("sizeGB", "running", { bytes: 1024 ** 3, total: 2 * 1024 ** 3, bytesPerSecond: 1024 ** 3 }), job("small", "running", { bytes: 7, total: 20, bytesPerSecond: 3 }));
+  await mount(
+    first,
+    job("sizeMB", "running", { bytes: 1024 ** 2, total: 2 * 1024 ** 2, bytesPerSecond: 1024 ** 2 }),
+    job("sizeGB", "running", { bytes: 1024 ** 3, total: 2 * 1024 ** 3, bytesPerSecond: 1024 ** 3 }),
+    job("small", "running", { bytes: 7, total: 20, bytesPerSecond: 3 }),
+  );
   expect(progress("stream")?.value).toBe(2048);
   expect(progress("stream")?.max).toBe(8192);
   expect(dots("stream")?.querySelectorAll("[data-filled]")).toHaveLength(8);
@@ -234,12 +275,21 @@ test("已打开的真实详情随引擎事件更新，不保留过期字节或�
   const trigger = row("detail").querySelector<HTMLButtonElement>("button[aria-haspopup='menu']")!;
   await click(trigger);
   const menu = document.getElementById(trigger.getAttribute("aria-controls")!)!;
-  const action = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']")].find((item) => item.textContent?.trim() === "传输详情");
+  const action = [...menu.querySelectorAll<HTMLElement>("[role='menuitem']")].find(
+    (item) => item.textContent?.trim() === "传输详情",
+  );
   expect(action).toBeTruthy();
   await click(action!);
-  const dialog = () => host.querySelector<HTMLDialogElement>("dialog[open]") ?? document.querySelector<HTMLDialogElement>("dialog[open]");
+  const dialog = () =>
+    host.querySelector<HTMLDialogElement>("dialog[open]") ?? document.querySelector<HTMLDialogElement>("dialog[open]");
   expect(dialog()?.textContent).toContain("2.0 KB / 8.0 KB");
-  await publish({ ...first, bytes: 8192, state: "uncertain", bytesPerSecond: 0, recovery: { stagingPath: "/tmp/.part", backupPath: "/tmp/.old" } });
+  await publish({
+    ...first,
+    bytes: 8192,
+    state: "uncertain",
+    bytesPerSecond: 0,
+    recovery: { stagingPath: "/tmp/.part", backupPath: "/tmp/.old" },
+  });
   expect(dialog()?.textContent).toContain("8.0 KB / 8.0 KB");
   expect(dialog()?.textContent).toContain("提交结果待核实");
   expect(dialog()?.textContent).toContain("/tmp/.part");

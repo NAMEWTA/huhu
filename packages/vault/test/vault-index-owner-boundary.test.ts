@@ -23,21 +23,28 @@ test("同一真实索引的私有批次、发布、撤回、恢复与自写刷�
     mkdirSync(path.join(vault.root, "ordinary"));
     for (const row of changes) writeFileSync(path.join(vault.root, row.path), source);
     let before = 0;
-    const pending = index.prepareWatchChanges(changes, () => true, () => {
-      before++;
-      expect(index.searchGeneration).toBe(generation);
-      expect(index.treeRevision).toBe(revision);
-      expect(index.entry(first)).toBeUndefined();
-      expect(index.query("ownerbatch", { limit: 100 }).hits).toEqual([]);
-    });
+    const pending = index.prepareWatchChanges(
+      changes,
+      () => true,
+      () => {
+        before++;
+        expect(index.searchGeneration).toBe(generation);
+        expect(index.treeRevision).toBe(revision);
+        expect(index.entry(first)).toBeUndefined();
+        expect(index.query("ownerbatch", { limit: 100 }).hits).toEqual([]);
+      },
+    );
     if (!pending) throw new Error("普通新建批次未进入私有准备");
     await pending;
     expect(before).toBe(1);
     expect(index.searchGeneration).not.toBe(generation);
     expect(index.treeRevision).toBeGreaterThan(revision);
-    expect(index.entries("ordinary").filter((entry) => entry.type === "file").map((entry) => entry.path)).toEqual(
-      changes.map((row) => row.path),
-    );
+    expect(
+      index
+        .entries("ordinary")
+        .filter((entry) => entry.type === "file")
+        .map((entry) => entry.path),
+    ).toEqual(changes.map((row) => row.path));
     expect(index.query("ownerbatch", { limit: 100 }).hits).toHaveLength(64);
     expect(index.backlinks("target.md")).toHaveLength(64);
     expect(index.allTags()).toContainEqual({ tag: "ownerstage", count: 64 });

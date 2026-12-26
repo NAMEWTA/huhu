@@ -39,7 +39,12 @@ type ReadOwner = { session: DocumentSession | null; path: string; view: string }
 type Comparison = { owner: ReadOwner; baseVersion: string; before: string };
 
 /** The view owns read intent and retained display only, never the document or its writer. */
-export function useConflictComparison(session: DocumentSession | null, path: string, view: string, snap: SessionSnapshot) {
+export function useConflictComparison(
+  session: DocumentSession | null,
+  path: string,
+  view: string,
+  snap: SessionSnapshot,
+) {
   const candidate = isConflict(snap) ? session : null;
   const live = useSyncExternalStore(
     candidate?.subscribe ?? noSubscribe,

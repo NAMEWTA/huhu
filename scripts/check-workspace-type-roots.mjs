@@ -8,8 +8,7 @@ const workspaceManifest = /^((?:apps|packages|plugins|vendor)\/[^/]+|examples\/p
 const upstreamTest = (file) =>
   file.startsWith("packages/editor/src/vendor/open-knowledge/") &&
   /(?:\.test\.tsx?|\.test-helper\.ts|\.type-tests\.ts)$/u.test(file);
-const rootSource = (file) =>
-  !file.includes("/") || file.startsWith("tests/") || file.startsWith("scripts/");
+const rootSource = (file) => !file.includes("/") || file.startsWith("tests/") || file.startsWith("scripts/");
 const rootOwnedWorkspaceSource = (file) =>
   file.startsWith("apps/desktop/test/") ||
   /^packages\/editor\/test\/(?:e2e|probes)\//u.test(file) ||
@@ -19,7 +18,8 @@ const ordinary = "tsc --noEmit -p tsconfig.json";
 const declaration = "tsc -p tsconfig.json";
 const editor =
   "node --test build/typecheck-projects.test.mjs && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.vendor.json && node build/check-host-types.mjs";
-const rootTypecheck = 'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source';
+const rootTypecheck =
+  'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source';
 const sourceTypecheck = "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck";
 
 function readScripts(root, file) {
@@ -73,12 +73,12 @@ export function verifyWorkspaceTypeRoots(root, tracked, { requireWorkspaceInvent
       upstreamTests: { expected: 0, directlyIncluded: 0, missing: [] },
     };
   }
-  const typedPaths = [...inventory].filter((file) => typed.test(file) && (rootSource(file) || workspacePath.test(file))).sort();
+  const typedPaths = [...inventory]
+    .filter((file) => typed.test(file) && (rootSource(file) || workspacePath.test(file)))
+    .sort();
   const upstream = typedPaths.filter(upstreamTest);
   const expected = typedPaths.filter((file) => !upstreamTest(file));
-  const bases = new Set(
-    [...inventory].map((file) => workspaceManifest.exec(file)?.[1]).filter(Boolean),
-  );
+  const bases = new Set([...inventory].map((file) => workspaceManifest.exec(file)?.[1]).filter(Boolean));
   for (const file of expected) {
     const base = workspacePath.exec(file)?.[1];
     if (base) bases.add(base);
@@ -133,7 +133,11 @@ export function verifyWorkspaceTypeRoots(root, tracked, { requireWorkspaceInvent
     missing,
     invalid,
     projects: projects.map(({ config, files, invalid }) => ({ config, directRootFiles: files.size, invalid })),
-    upstreamTests: { expected: upstream.length, directlyIncluded: upstream.length - upstreamMissing.length, missing: upstreamMissing },
+    upstreamTests: {
+      expected: upstream.length,
+      directlyIncluded: upstream.length - upstreamMissing.length,
+      missing: upstreamMissing,
+    },
     passed: missing.length === 0 && invalid.length === 0,
   };
 }

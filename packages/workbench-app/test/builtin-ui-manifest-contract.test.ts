@@ -21,7 +21,8 @@ test("the actual builtin manifest exports preserve a complete registry and every
       ...(entry.contributions.modules ?? []),
       ...(entry.contributions.settingsPages ?? []),
       ...(entry.contributions.homeWidgets ?? []),
-    ]) expect(row.plugin).toBe(entry.id);
+    ])
+      expect(row.plugin).toBe(entry.id);
   }
 });
 

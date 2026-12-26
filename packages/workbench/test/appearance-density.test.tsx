@@ -400,7 +400,6 @@ test("指针取消会恢复导航宽度，不会保存预览值", async () => {
   expect(fixtures.write).not.toHaveBeenCalled();
 });
 
-
 test("键盘字号保存期间恢复默认，即使重置回旧 prop，滑块和首帧应用值仍一致", async () => {
   const first = deferredSettings();
   const reset = deferredSettings();
@@ -445,7 +444,9 @@ test("键盘字号保存期间恢复默认，即使重置回旧 prop，滑块和
     expect(fixtures.write).toHaveBeenLastCalledWith("a", {
       appearance: SettingsSchema.shape.appearance.parse(undefined),
     });
-    await act(async () => reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })));
+    await act(async () =>
+      reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })),
+    );
     expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(14);
     expect(applied()).toBe("14px");
   } finally {
@@ -535,7 +536,6 @@ test("上次键盘保存的真实持久回执经过第二次拖动时不夺取�
   expect(fixtures.write).toHaveBeenCalledTimes(1);
 });
 
-
 async function mountRetained(kind: "crossfade" | "activity", visible: boolean) {
   const view = (
     <ModuleReadsActive.Provider value={visible}>
@@ -618,7 +618,9 @@ test.each([
       appearance: SettingsSchema.shape.appearance.parse(undefined),
     });
     try {
-      await act(async () => reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })));
+      await act(async () =>
+        reset.resolve(persist("a", { appearance: SettingsSchema.shape.appearance.parse(undefined) })),
+      );
       expect(fixtures.persisted.get("a")?.appearance.fontSize).toBe(14);
       expect(applied()).toBe("14px");
     } finally {
@@ -656,7 +658,9 @@ test.each([
 
 test("同 Vault 新 Engine 身份回接时，旧字号保存不会覆盖当前根值或卡住新输入", async () => {
   const oldWrite = deferredSettings();
-  fixtures.write.mockReturnValueOnce(oldWrite.promise).mockImplementation(async (vault, patch) => persist(vault, patch));
+  fixtures.write
+    .mockReturnValueOnce(oldWrite.promise)
+    .mockImplementation(async (vault, patch) => persist(vault, patch));
   await mount();
   const slider = container.querySelector<HTMLInputElement>('input[aria-label="界面字号"]')!;
   const setRange = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

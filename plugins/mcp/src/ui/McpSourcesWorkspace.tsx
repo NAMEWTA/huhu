@@ -290,9 +290,7 @@ export function McpSourcesWorkspace({
                 </div>
               </>
             )}
-            <Button onClick={() => actions.viewDirectory(active.source.sourceId)}>
-              查看此来源的目录
-            </Button>
+            <Button onClick={() => actions.viewDirectory(active.source.sourceId)}>查看此来源的目录</Button>
           </section>
         ) : null}
       </div>

@@ -123,12 +123,12 @@ test("显式资料范围十二项保留原宿主限制、风险、持久意图�
   const id = "d784d890-8bd2-4ffd-9444-ade93ee468fa";
   expect(versioningTools.syncScopeCancel.input.safeParse({ id }).success).toBe(true);
   expect(versioningTools.syncScopeCancel.input.safeParse({ id, label: "多余字段" }).success).toBe(false);
-  expect(
-    versioningTools.syncScopeRestoreClear.input.safeParse({ previewId: id, decision: "confirmed" }).success,
-  ).toBe(true);
-  expect(
-    versioningTools.syncScopeRestoreClear.input.safeParse({ previewId: id, decision: "abandon" }).success,
-  ).toBe(true);
+  expect(versioningTools.syncScopeRestoreClear.input.safeParse({ previewId: id, decision: "confirmed" }).success).toBe(
+    true,
+  );
+  expect(versioningTools.syncScopeRestoreClear.input.safeParse({ previewId: id, decision: "abandon" }).success).toBe(
+    true,
+  );
   expect(versioningTools.syncScopeRestoreClear.input.safeParse({ previewId: id }).success).toBe(false);
 });
 

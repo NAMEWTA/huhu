@@ -24,14 +24,18 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
     // Enough ordinary, bounded Markdown to exercise the actual cooperative
     // index loop. No injected sleeps, worker pauses or fabricated success.
     for (let i = 0; i < fixtureNoteCount; i++) {
-      writeFileSync(path.join(root, `sample-${i}.md`), `# 普通合成笔记 ${i}\n\n` + "只用于储存索引正常旅程。\n".repeat(64));
+      writeFileSync(
+        path.join(root, `sample-${i}.md`),
+        `# 普通合成笔记 ${i}\n\n` + "只用于储存索引正常旅程。\n".repeat(64),
+      );
     }
   });
   const storage = page.getByTestId("settings-storage");
   const prompt = () => storage.getByRole("switch", { name: "关闭前提示导出数据包" });
   const setting = () => call<Settings>(page, "settings.get", {});
   const diskPrompt = () =>
-    (JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")) as Settings).storage.promptBackupBeforeClose;
+    (JSON.parse(readFileSync(path.join(vault, ".huhu/settings.json"), "utf8")) as Settings).storage
+      .promptBackupBeforeClose;
   const hasNote = async () =>
     (await call<{ hits: { path: string }[] }>(page, "vault.search", { query: term })).hits.some((x) => x.path === note);
   const openStorage = async () => {

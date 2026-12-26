@@ -648,6 +648,8 @@ test("read-only source workspace keeps inspection and export visible but disable
   expect(button(detail, "移除绑定").disabled).toBe(true);
   expect(detail.textContent).not.toContain("private-reference");
   expect(
-    call.mock.calls.some(([name]) => ["mcp.sources.delete", "mcp.sources.update", "mcp.credentials.put"].includes(name)),
+    call.mock.calls.some(([name]) =>
+      ["mcp.sources.delete", "mcp.sources.update", "mcp.credentials.put"].includes(name),
+    ),
   ).toBe(false);
 });

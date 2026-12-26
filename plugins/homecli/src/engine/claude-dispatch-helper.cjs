@@ -438,7 +438,11 @@ function main(file) {
     }
     if (tool.name === "AskUserQuestion") {
       const items = tool.input?.questions;
-      if (!Array.isArray(items) || items.length !== 1 || (tool.input?.answers && Object.keys(tool.input.answers).length))
+      if (
+        !Array.isArray(items) ||
+        items.length !== 1 ||
+        (tool.input?.answers && Object.keys(tool.input.answers).length)
+      )
         return;
       const item = items[0];
       if (!item) throw Error("question unavailable");
@@ -451,8 +455,7 @@ function main(file) {
        * @returns {label is string}
        */
       const isLabel = (label) => validText(label, 512);
-      if (labels.every(isLabel) && new Set(labels).size === labels.length)
-        return { text, options: labels };
+      if (labels.every(isLabel) && new Set(labels).size === labels.length) return { text, options: labels };
     }
   }
   /** @param {import("./claude-dispatch-helper-types.cjs").EventFrame} event */

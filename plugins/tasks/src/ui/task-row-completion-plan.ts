@@ -17,8 +17,7 @@ export function classifyTaskCompletions<T extends ExitEntry>(
       const [id, entry] = item;
       if (entry.view !== rowView || (entry.settled && tasks.find((task) => task.id === id)?.status !== "open"))
         obsolete.push(item);
-      else if (!entry.settled && tasks.some((task) => task.id === id && task.status === "completed"))
-        active.push(item);
+      else if (!entry.settled && tasks.some((task) => task.id === id && task.status === "completed")) active.push(item);
     }
     return { obsolete, active };
   }

@@ -267,7 +267,11 @@ export class IndexProjection {
   }
 
   /** 对一组文档解析笔记别名，附件使用完整的 Vault 相对路径。 */
-  backlinksTo(notePaths: readonly string[], assetPaths: readonly string[], rootUnavailable: () => boolean): { path: string; title: string }[] {
+  backlinksTo(
+    notePaths: readonly string[],
+    assetPaths: readonly string[],
+    rootUnavailable: () => boolean,
+  ): { path: string; title: string }[] {
     if (rootUnavailable()) return [];
     const targets = new Set([...notePaths, ...assetPaths]);
     const matches = new Set(assetPaths);

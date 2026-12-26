@@ -9,7 +9,11 @@ import { workspaceTabLabel } from "./pane-tools.js";
 import { t } from "./i18n.js";
 
 /** A task directory is only a location for a real controlled session, never a new launch target. */
-export function temporaryTaskSpaces(desktop: boolean, sessions: readonly Session[] | undefined, spaces: readonly Space[] | undefined) {
+export function temporaryTaskSpaces(
+  desktop: boolean,
+  sessions: readonly Session[] | undefined,
+  spaces: readonly Space[] | undefined,
+) {
   const result = new Map<string, Space>();
   if (desktop)
     for (const session of sessions ?? []) {
@@ -64,7 +68,13 @@ export function sessionStatus(s: Session, agentRows: readonly WorkbenchAgent[]) 
 }
 
 export function workspaceTabDisplay({
-  entry, activeTabId, currentLeaf, sessions, agents, focusFor, nameFor,
+  entry,
+  activeTabId,
+  currentLeaf,
+  sessions,
+  agents,
+  focusFor,
+  nameFor,
 }: {
   entry: SpaceLayout["tabs"][number];
   activeTabId: string | undefined;
@@ -77,15 +87,17 @@ export function workspaceTabDisplay({
   const leavesInTab = leaves(entry.pane);
   const first = leavesInTab.find(({ sessionId }) => sessionId);
   const selected =
-    entry.id === activeTabId
-      ? currentLeaf
-      : (leavesInTab.find(({ id }) => id === focusFor(entry.id)?.leaf) ?? first);
+    entry.id === activeTabId ? currentLeaf : (leavesInTab.find(({ id }) => id === focusFor(entry.id)?.leaf) ?? first);
   const session = sessions.find(({ id }) => id === selected?.sessionId);
   const status = session && sessionStatus(session, agents);
   const waiting = session?.state === "running" && session.waiting?.active;
   const label =
     nameFor(entry.id) ??
-    workspaceTabLabel(entry.pane, (id) => sessions.find((item) => item.id === id)?.name ?? "原会话", selected?.sessionId);
+    workspaceTabLabel(
+      entry.pane,
+      (id) => sessions.find((item) => item.id === id)?.name ?? "原会话",
+      selected?.sessionId,
+    );
   return {
     id: entry.id,
     label,

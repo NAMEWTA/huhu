@@ -91,8 +91,7 @@ export function useTaskListFocus(workspace: RefObject<HTMLDivElement | null>) {
     if (wide) {
       requestAnimationFrame(() => {
         if (workspace.current?.dataset["detail"] === "open") return;
-        const target =
-          origin?.isConnected && origin === document.activeElement ? origin : resolveDetailFocus();
+        const target = origin?.isConnected && origin === document.activeElement ? origin : resolveDetailFocus();
         if (target && target !== document.activeElement) target.focus({ preventScroll: true });
         if (target?.matches('[data-testid="task-open"]'))
           target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
@@ -120,5 +119,15 @@ export function useTaskListFocus(workspace: RefObject<HTMLDivElement | null>) {
     );
   }
   const resolveReturnFocus = () => resolveDetailFocus(true);
-  return { activePage, focusTitle, rowPosition, remember, rememberNew, resolveFocus, closeDetailWithFocus, resolveReturnFocus, folderReturnFocus };
+  return {
+    activePage,
+    focusTitle,
+    rowPosition,
+    remember,
+    rememberNew,
+    resolveFocus,
+    closeDetailWithFocus,
+    resolveReturnFocus,
+    folderReturnFocus,
+  };
 }

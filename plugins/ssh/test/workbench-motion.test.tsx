@@ -818,7 +818,9 @@ test("A23 SSH 已打开页签跨普通设置显示与回读保持原节点、选
   const status = { state: "connected", hostId: "a", connectionId: "existing-connection", route: [hosts[0]] };
   fixtures.data.set("ssh.connections.status", [status]);
   await render(<SshModule />);
-  const link = container.querySelector<HTMLButtonElement>('nav[aria-label="已连接"] [data-session-id="existing-shell"]')!;
+  const link = container.querySelector<HTMLButtonElement>(
+    'nav[aria-label="已连接"] [data-session-id="existing-shell"]',
+  )!;
   expect(link).not.toBeNull();
   await click(link);
   const tab = container.querySelector<HTMLButtonElement>('[data-testid="ssh-session-tab"]')!;
@@ -873,7 +875,9 @@ test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开
     },
     async () => {
       await render(<SshModule />);
-      const link = container.querySelector<HTMLButtonElement>('nav[aria-label="已连接"] [data-session-id="existing-shell"]')!;
+      const link = container.querySelector<HTMLButtonElement>(
+        'nav[aria-label="已连接"] [data-session-id="existing-shell"]',
+      )!;
       expect(link).not.toBeNull();
       await click(link);
       const tab = container.querySelector('[data-testid="ssh-session-tab"]');
@@ -918,8 +922,22 @@ test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开
           exitSignal: null,
           stopRequested: "cancel",
           ms: 1,
-          stdout: { fromCursor: 3, nextCursor: 9, endCursor: 9, skippedBytes: 3, truncated: true, text: "fixture-output" },
-          stderr: { fromCursor: 0, nextCursor: 1, endCursor: 1, skippedBytes: 0, truncated: false, text: "fixture-error" },
+          stdout: {
+            fromCursor: 3,
+            nextCursor: 9,
+            endCursor: 9,
+            skippedBytes: 3,
+            truncated: true,
+            text: "fixture-output",
+          },
+          stderr: {
+            fromCursor: 0,
+            nextCursor: 1,
+            endCursor: 1,
+            skippedBytes: 0,
+            truncated: false,
+            text: "fixture-error",
+          },
         });
       });
       expect(dialog.textContent).toContain("已请求取消，远端退出状态未知");
@@ -934,9 +952,11 @@ test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开
       expect(container.querySelector('[data-testid="ssh-session-tab"]')).toBe(tab);
       expect(container.querySelector('[data-testid="ssh-pty"]')).toBe(terminal);
       expect(fixtures.call.mock.calls.filter(([name]) => name === "ssh.exec.run")).toHaveLength(1);
-      expect(fixtures.call.mock.calls.filter(([name]) =>
-        ["ssh.connect", "ssh.disconnect", "ssh.shells.open", "ssh.shells.close"].includes(name),
-      )).toEqual([]);
+      expect(
+        fixtures.call.mock.calls.filter(([name]) =>
+          ["ssh.connect", "ssh.disconnect", "ssh.shells.open", "ssh.shells.close"].includes(name),
+        ),
+      ).toEqual([]);
     },
   );
 });

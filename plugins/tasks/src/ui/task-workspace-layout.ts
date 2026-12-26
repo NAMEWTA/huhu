@@ -1,5 +1,13 @@
 import { useCallback, useState, type CSSProperties, type RefObject } from "react";
-import { MID_SIDEBAR, observeWidth, resolveColumns, tierOf, useColumnWidths, useElementWidth, type ColumnWidths } from "./columns.js";
+import {
+  MID_SIDEBAR,
+  observeWidth,
+  resolveColumns,
+  tierOf,
+  useColumnWidths,
+  useElementWidth,
+  type ColumnWidths,
+} from "./columns.js";
 
 type Dimensions = { width: number; trackWidth: number; chosen: ColumnWidths };
 

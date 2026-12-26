@@ -10,11 +10,11 @@ export const formatStorageSize = (n: number) =>
 
 export function matchingManagedFiles(files: ManagedFile[], domain: string, query: string): ManagedFile[] {
   const needle = query.trim().toLowerCase();
-  return files.filter((file) =>
-    (domain === "all" || file.domain === domain) && (!needle || file.path.toLowerCase().includes(needle)),
+  return files.filter(
+    (file) => (domain === "all" || file.domain === domain) && (!needle || file.path.toLowerCase().includes(needle)),
   );
 }
 
 export function selectedManagedFile(files: ManagedFile[], selected: string | null): ManagedFile | null {
-  return selected === null ? null : files.find((file) => file.path === selected) ?? null;
+  return selected === null ? null : (files.find((file) => file.path === selected) ?? null);
 }

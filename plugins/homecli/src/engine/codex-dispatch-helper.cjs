@@ -518,9 +518,15 @@ function main(file) {
    * @returns {option is import("./codex-dispatch-types.cjs").ChoiceOption}
    */
   function isChoiceOption(option) {
-    return !!option && typeof option === "object" && "label" in option &&
-      validText(option.label, 512) && "description" in option && typeof option.description === "string" &&
-      (!("isOther" in option) || option.isOther !== true);
+    return (
+      !!option &&
+      typeof option === "object" &&
+      "label" in option &&
+      validText(option.label, 512) &&
+      "description" in option &&
+      typeof option.description === "string" &&
+      (!("isOther" in option) || option.isOther !== true)
+    );
   }
 
   /**
@@ -540,11 +546,7 @@ function main(file) {
       completed.has(params.turnId)
     )
       return false;
-    if (
-      !Array.isArray(params.questions) ||
-      params.questions.length !== 1
-    )
-      return false;
+    if (!Array.isArray(params.questions) || params.questions.length !== 1) return false;
     const [question] = params.questions;
     if (!validId(question?.id) || typeof question.header !== "string" || !validText(question.question, 8_000))
       return false;
@@ -562,7 +564,8 @@ function main(file) {
       questions.size === 0;
     if (!legacyChoice && !defaultChoice) return false;
     const options = question.options;
-    if (!Array.isArray(options) || options.length < 2 || options.length > 8 || !options.every(isChoiceOption)) return false;
+    if (!Array.isArray(options) || options.length < 2 || options.length > 8 || !options.every(isChoiceOption))
+      return false;
     if (new Set(options.map(({ label }) => label)).size !== options.length) return false;
     const itemKey = hash([params.turnId, params.itemId]);
     if (questions.size >= 32 || seenQuestionIds.size >= 128 || seenQuestionItems.has(itemKey)) return false;
@@ -1208,14 +1211,16 @@ async function openHistory(file) {
       throw new Error("Codex resolved a different history source");
     sourceUnchanged();
     if (config.mode === "fork") {
-      const thread = historyThread(await request("thread/fork", {
-        threadId: config.nativeId,
-        path: config.file,
-        cwd: config.cwd,
-        ephemeral: false,
-        excludeTurns: true,
-        deferGoalContinuation: true,
-      }));
+      const thread = historyThread(
+        await request("thread/fork", {
+          threadId: config.nativeId,
+          path: config.file,
+          cwd: config.cwd,
+          ephemeral: false,
+          excludeTurns: true,
+          deferGoalContinuation: true,
+        }),
+      );
       if (
         !thread ||
         !("id" in thread) ||
@@ -1285,15 +1290,19 @@ async function openHistory(file) {
 module.exports = { createNativeAnswerOutputReader, historyInvocation };
 if (require.main === module) {
   if (process.argv[2] === "--history") {
-    openHistory(process.argv[3]).catch(/** @param {unknown} error */ (error) => {
-      writeSync(
-        2,
-        "HUHU Codex: " +
-          (error instanceof Error && (!("code" in error) || !error.code) ? error.message : "native history launch unavailable") +
-          "\n",
-      );
-      process.exitCode = 1;
-    });
+    openHistory(process.argv[3]).catch(
+      /** @param {unknown} error */ (error) => {
+        writeSync(
+          2,
+          "HUHU Codex: " +
+            (error instanceof Error && (!("code" in error) || !error.code)
+              ? error.message
+              : "native history launch unavailable") +
+            "\n",
+        );
+        process.exitCode = 1;
+      },
+    );
   } else {
     try {
       main(process.argv[2]);

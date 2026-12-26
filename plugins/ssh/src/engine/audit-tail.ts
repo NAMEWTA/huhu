@@ -13,9 +13,13 @@ function parseRecord<T>(bytes: Buffer): T {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("SSH 审计日志记录无效");
   const row = value as Record<string, unknown>;
   if (
-    typeof row.at !== "string" || typeof row.hostId !== "string" || typeof row.action !== "string" ||
-    typeof row.detail !== "string" || !["ok", "failed", "cancelled", "unknown"].some((result) => row.result === result)
-  ) throw new Error("SSH 审计日志记录无效");
+    typeof row.at !== "string" ||
+    typeof row.hostId !== "string" ||
+    typeof row.action !== "string" ||
+    typeof row.detail !== "string" ||
+    !["ok", "failed", "cancelled", "unknown"].some((result) => row.result === result)
+  )
+    throw new Error("SSH 审计日志记录无效");
   return value as T;
 }
 

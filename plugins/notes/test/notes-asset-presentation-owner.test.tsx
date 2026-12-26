@@ -43,9 +43,7 @@ type Result = {
   ): void;
   renderDocumentImageOverlay(openNote: OpenNote, linked: Linked): ReactNode;
 };
-type Owner = (
-  input: Scope & { vaultRef: RefObject<string>; notesRoot: RefObject<HTMLDivElement | null> },
-) => Result;
+type Owner = (input: Scope & { vaultRef: RefObject<string>; notesRoot: RefObject<HTMLDivElement | null> }) => Result;
 
 type OverlayProbe = {
   origin: HTMLElement | null;
@@ -82,14 +80,19 @@ function requireOwnerImport() {
     true,
     ts.ScriptKind.TSX,
   );
-  const declaration = source.statements.filter(ts.isImportDeclaration).find(
-    (node) => ts.isStringLiteral(node.moduleSpecifier) &&
-      node.moduleSpecifier.text === "./useNotesAssetPresentation.js",
-  );
+  const declaration = source.statements
+    .filter(ts.isImportDeclaration)
+    .find(
+      (node) =>
+        ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./useNotesAssetPresentation.js",
+    );
   const named = declaration?.importClause?.namedBindings;
   expect(declaration?.importClause?.isTypeOnly).toBe(false);
-  expect(named && ts.isNamedImports(named) &&
-    named.elements.some((part) => part.name.text === "useNotesAssetPresentation" && !part.isTypeOnly)).toBe(true);
+  expect(
+    named &&
+      ts.isNamedImports(named) &&
+      named.elements.some((part) => part.name.text === "useNotesAssetPresentation" && !part.isTypeOnly),
+  ).toBe(true);
   const calls: string[] = [];
   const jsx: string[] = [];
   function visit(node: ts.Node) {
@@ -112,9 +115,8 @@ function requireOwnerImport() {
 async function owner(): Promise<Owner> {
   // A missing old module cannot become an import/collection error in tests-first.
   requireOwnerImport();
-  return (await vi.importActual<{ useNotesAssetPresentation: Owner }>(
-    "../src/ui/useNotesAssetPresentation.js",
-  )).useNotesAssetPresentation;
+  return (await vi.importActual<{ useNotesAssetPresentation: Owner }>("../src/ui/useNotesAssetPresentation.js"))
+    .useNotesAssetPresentation;
 }
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -153,7 +155,14 @@ function editor() {
   return container.querySelector<HTMLButtonElement>(".ProseMirror")!;
 }
 function captured(target = editor()): EditorAssetOpenOrigin {
-  return { target, isCurrent: () => target.isConnected, restoreFocus: () => { target.focus(); return true; } };
+  return {
+    target,
+    isCurrent: () => target.isConnected,
+    restoreFocus: () => {
+      target.focus();
+      return true;
+    },
+  };
 }
 function mount(useOwner: Owner) {
   function Harness({ value }: { value: Scope }) {
@@ -164,10 +173,14 @@ function mount(useOwner: Owner) {
     current = presentation;
     return (
       <div ref={notesRoot}>
-        <button data-testid="tree-row" type="button">folder</button>
+        <button data-testid="tree-row" type="button">
+          folder
+        </button>
         <div data-testid="note-document">
           <div data-testid="markdown-editor">
-            <button className="ProseMirror" type="button">editor</button>
+            <button className="ProseMirror" type="button">
+              editor
+            </button>
           </div>
         </div>
         {presentation.renderDocumentImageOverlay(openNote, linked)}
@@ -182,7 +195,9 @@ async function settled(action: () => void) {
     await vi.dynamicImportSettled();
   });
   // The lazy image surface is requested during the React commit, after routing.
-  await act(async () => { await vi.dynamicImportSettled(); });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
 }
 
 beforeEach(() => {

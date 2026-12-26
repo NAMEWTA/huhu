@@ -22,8 +22,19 @@ type Props = {
 
 // This form can request a LOCAL read-only review, but never calls a Git writer.
 export function GitCommitReviewForm({
-  hasBaseline, approval, waitingApproval, enabled, blocked, writable, mutationBlocked,
-  isBlocked, message, intent, trigger, open, onMessage,
+  hasBaseline,
+  approval,
+  waitingApproval,
+  enabled,
+  blocked,
+  writable,
+  mutationBlocked,
+  isBlocked,
+  message,
+  intent,
+  trigger,
+  open,
+  onMessage,
 }: Props) {
   const statusId = useId();
   return (
@@ -34,9 +45,10 @@ export function GitCommitReviewForm({
         </p>
       ) : intent.notice || waitingApproval ? (
         <p id={statusId} role="status" className="muted small">
-          {intent.notice || (intent.waiting
-            ? "正在核对：已请求打开确认窗口，不会执行 Git。"
-            : "正在重新核对暂存基线；此时提交仅请求打开确认窗口，不会执行 Git。")}
+          {intent.notice ||
+            (intent.waiting
+              ? "正在核对：已请求打开确认窗口，不会执行 Git。"
+              : "正在重新核对暂存基线；此时提交仅请求打开确认窗口，不会执行 Git。")}
         </p>
       ) : null}
       <form
@@ -71,7 +83,11 @@ export function GitCommitReviewForm({
         >
           {t.git.commit}
         </Button>
-        {intent.waiting ? <Button controlSize="compact" type="button" onClick={intent.cancel}>取消核对</Button> : null}
+        {intent.waiting ? (
+          <Button controlSize="compact" type="button" onClick={intent.cancel}>
+            取消核对
+          </Button>
+        ) : null}
       </form>
     </div>
   );

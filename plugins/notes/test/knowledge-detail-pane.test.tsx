@@ -915,5 +915,7 @@ test("Wiki 旧页先说明已过时，只在明确要求后读取该修订和引
   await click(named("关闭来源")!);
   await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
   expect(open).not.toHaveBeenCalled();
-  expect(calls.some(({ capability }) => capability === "wiki.restore" || capability === "knowledge.jobs.queue")).toBe(false);
+  expect(calls.some(({ capability }) => capability === "wiki.restore" || capability === "knowledge.jobs.queue")).toBe(
+    false,
+  );
 });

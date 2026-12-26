@@ -14,23 +14,47 @@ const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.
   "react-dom/client",
 ) as { createRoot(container: Element): { render(node: ReactNode): void; unmount(): void } };
 
-const RULES = "ssh.forwarding.rules.list", RUNS = "ssh.forwarding.runs.list";
+const RULES = "ssh.forwarding.rules.list",
+  RUNS = "ssh.forwarding.runs.list";
 const host: Host = {
-  id: "host", name: "回环", revision: "host-v1", host: "127.0.0.1", user: "fixture", port: 22,
-  tags: [], jumpHostIds: [], auth: { kind: "agent", source: "ssh" }, authState: {}, configured: true,
+  id: "host",
+  name: "回环",
+  revision: "host-v1",
+  host: "127.0.0.1",
+  user: "fixture",
+  port: 22,
+  tags: [],
+  jumpHostIds: [],
+  auth: { kind: "agent", source: "ssh" },
+  authState: {},
+  configured: true,
 };
 const rule: ForwardRule = {
-  id: "11111111-1111-4111-8111-111111111111", revision: "22222222-2222-4222-8222-222222222222",
-  name: "当前规则", hostId: host.id, mode: "local", listenPort: 43190, resume: false,
-  target: { host: "127.0.0.1", port: 5173 }, boundTarget: "0".repeat(64),
+  id: "11111111-1111-4111-8111-111111111111",
+  revision: "22222222-2222-4222-8222-222222222222",
+  name: "当前规则",
+  hostId: host.id,
+  mode: "local",
+  listenPort: 43190,
+  resume: false,
+  target: { host: "127.0.0.1", port: 5173 },
+  boundTarget: "0".repeat(64),
 };
 const run = (state: ForwardRun["state"]): ForwardRun => ({
-  id: "33333333-3333-4333-8333-333333333333", ruleId: rule.id, revision: rule.revision,
-  state, active: 0, accepted: 0, uploaded: 0, downloaded: 0,
+  id: "33333333-3333-4333-8333-333333333333",
+  ruleId: rule.id,
+  revision: rule.revision,
+  state,
+  active: 0,
+  accepted: 0,
+  uploaded: 0,
+  downloaded: 0,
 });
 function deferred() {
   let release!: () => void;
-  const promise = new Promise<void>((resolve) => { release = resolve; });
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   return { promise, release };
 }
 class Socket {
@@ -38,74 +62,144 @@ class Socket {
   onopen?: () => void;
   onclose?: () => void;
   onmessage?: (message: { data: string }) => void;
-  constructor(readonly url: string) { Socket.all.push(this); }
-  send(type: string, vaultId: string, seq: number, payload: object = {}) {
-    this.onmessage?.({ data: JSON.stringify({ id: "fixture-" + seq, at: "2026-12-25T00:00:00.000Z",
-      type, epoch: "fixture-epoch", seq, vaultId, payload }) });
+  constructor(readonly url: string) {
+    Socket.all.push(this);
   }
-  close() { this.onclose?.(); }
+  send(type: string, vaultId: string, seq: number, payload: object = {}) {
+    this.onmessage?.({
+      data: JSON.stringify({
+        id: "fixture-" + seq,
+        at: "2026-12-25T00:00:00.000Z",
+        type,
+        epoch: "fixture-epoch",
+        seq,
+        vaultId,
+        payload,
+      }),
+    });
+  }
+  close() {
+    this.onclose?.();
+  }
 }
-type Request = { capability: string; idempotencyKey?: string; intentKey?: string; input?: unknown; signal?: AbortSignal };
+type Request = {
+  capability: string;
+  idempotencyKey?: string;
+  intentKey?: string;
+  input?: unknown;
+  signal?: AbortSignal;
+};
 function fixture(vaultId: string, state: ForwardRun["state"] = "stopped") {
   const requests: Request[] = [];
-  const server = { state, seq: 1, name: rule.name, pending: undefined as Promise<void> | undefined,
+  const server = {
+    state,
+    seq: 1,
+    name: rule.name,
+    pending: undefined as Promise<void> | undefined,
     pendingRules: undefined as Promise<void> | undefined,
-    traffic: undefined as Partial<Pick<ForwardRun, "listener" | "active" | "accepted" | "uploaded" | "downloaded">> | undefined };
-  const client = new EngineClient({
-    baseUrl: "http://fixture.test", vaultId, host: { kind: "desktop", token: "fixture" },
-  }, async (_url, init) => {
-    const body = init?.body ? JSON.parse(String(init.body)) as Request : undefined;
-    if (!body) return new Response(JSON.stringify({ ok: true, data: [] }));
-    requests.push({ ...body, ...(init?.signal && { signal: init.signal }) });
-    const mark = server.seq, snapshot = { ...run(server.state), ...server.traffic }, savedRule = { ...rule, name: server.name };
-    let data: unknown = [];
-    if (body.capability === RUNS) {
-      const waiting = server.pending;
-      server.pending = undefined;
-      if (waiting) await waiting;
-      data = [snapshot];
-    } else if (body.capability === RULES) {
-      const waiting = server.pendingRules;
-      server.pendingRules = undefined;
-      if (waiting) await waiting;
-      data = [savedRule];
-    }
-    else if (body.capability === "settings.get") data = { dateTime: { zone: "UTC" } };
-    else if (body.capability === "ssh.hosts.list") data = [host];
-    else if (body.capability === "ssh.hosts.directory") data = {
-      version: "v1", sort: "manual", groups: [],
-      hosts: [{ hostId: host.id, name: host.name, host: host.host, port: host.port, user: host.user,
-        tags: [], groupId: null, pinned: false }],
-    };
-    return new Response(JSON.stringify({ ok: true, data }), {
-      headers: { "x-huhu-event-epoch": "fixture-epoch", "x-huhu-event-seq": String(mark) },
-    });
-  });
-  return { client, server, requests, runs: () => requests.filter(({ capability }) => capability === RUNS),
+    traffic: undefined as
+      | Partial<Pick<ForwardRun, "listener" | "active" | "accepted" | "uploaded" | "downloaded">>
+      | undefined,
+  };
+  const client = new EngineClient(
+    {
+      baseUrl: "http://fixture.test",
+      vaultId,
+      host: { kind: "desktop", token: "fixture" },
+    },
+    async (_url, init) => {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Request) : undefined;
+      if (!body) return new Response(JSON.stringify({ ok: true, data: [] }));
+      requests.push({ ...body, ...(init?.signal && { signal: init.signal }) });
+      const mark = server.seq,
+        snapshot = { ...run(server.state), ...server.traffic },
+        savedRule = { ...rule, name: server.name };
+      let data: unknown = [];
+      if (body.capability === RUNS) {
+        const waiting = server.pending;
+        server.pending = undefined;
+        if (waiting) await waiting;
+        data = [snapshot];
+      } else if (body.capability === RULES) {
+        const waiting = server.pendingRules;
+        server.pendingRules = undefined;
+        if (waiting) await waiting;
+        data = [savedRule];
+      } else if (body.capability === "settings.get") data = { dateTime: { zone: "UTC" } };
+      else if (body.capability === "ssh.hosts.list") data = [host];
+      else if (body.capability === "ssh.hosts.directory")
+        data = {
+          version: "v1",
+          sort: "manual",
+          groups: [],
+          hosts: [
+            {
+              hostId: host.id,
+              name: host.name,
+              host: host.host,
+              port: host.port,
+              user: host.user,
+              tags: [],
+              groupId: null,
+              pinned: false,
+            },
+          ],
+        };
+      return new Response(JSON.stringify({ ok: true, data }), {
+        headers: { "x-huhu-event-epoch": "fixture-epoch", "x-huhu-event-seq": String(mark) },
+      });
+    },
+  );
+  return {
+    client,
+    server,
+    requests,
+    runs: () => requests.filter(({ capability }) => capability === RUNS),
     rules: () => requests.filter(({ capability }) => capability === RULES),
     assertNoWrite() {
-      expect(requests.every(({ idempotencyKey, intentKey }) => idempotencyKey === undefined && intentKey === undefined)).toBe(true);
-      expect(requests.filter(({ capability }) => capability.startsWith("ssh.forwarding."))
-        .every(({ capability }) => capability === RUNS || capability === RULES)).toBe(true);
-    } };
+      expect(
+        requests.every(({ idempotencyKey, intentKey }) => idempotencyKey === undefined && intentKey === undefined),
+      ).toBe(true);
+      expect(
+        requests
+          .filter(({ capability }) => capability.startsWith("ssh.forwarding."))
+          .every(({ capability }) => capability === RUNS || capability === RULES),
+      ).toBe(true);
+    },
+  };
 }
 type Fixture = ReturnType<typeof fixture>;
 let root: ReturnType<typeof createRoot>;
 let element: HTMLDivElement;
 let cache: ReturnType<typeof useQueryClient>;
 const noop = () => {};
-function CacheProbe() { cache = useQueryClient(); return null; }
+function CacheProbe() {
+  cache = useQueryClient();
+  return null;
+}
 function Mirror() {
   const reads = useCapability<ForwardRun[]>(RUNS, {});
-  return <><output data-testid="mirror-state">{reads.data?.[0]?.state}</output>
-    <button data-testid="mirror-refresh" onClick={() => void reads.refetch()}>读取</button></>;
+  return (
+    <>
+      <output data-testid="mirror-state">{reads.data?.[0]?.state}</output>
+      <button data-testid="mirror-refresh" onClick={() => void reads.refetch()}>
+        读取
+      </button>
+    </>
+  );
 }
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("WebSocket", Socket);
-  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), {matches: false}));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   Socket.all = [];
@@ -120,11 +214,21 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-const tick = (ms = 20) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+const tick = (ms = 20) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
 async function draw(f: Fixture, node: ReactNode) {
-  await act(async () => root.render(<EngineProvider client={f.client}>
-    <MotionProvider preference="reduced"><CacheProbe />{node}</MotionProvider>
-  </EngineProvider>));
+  await act(async () =>
+    root.render(
+      <EngineProvider client={f.client}>
+        <MotionProvider preference="reduced">
+          <CacheProbe />
+          {node}
+        </MotionProvider>
+      </EngineProvider>,
+    ),
+  );
   await tick();
 }
 async function hello(f: Fixture) {
@@ -141,11 +245,20 @@ const status = () => element.querySelector('[data-testid="ssh-forward-rule"] [ro
 async function change(f: Fixture, socket: Socket, kind = "ssh-forward-run") {
   f.server.seq++;
   await act(async () => {
-    socket.send("entity.changed", f.client.vaultId, f.server.seq, { kind, id: kind === "ssh-forward" ? rule.id : run("stopped").id, op: "updated" });
+    socket.send("entity.changed", f.client.vaultId, f.server.seq, {
+      kind,
+      id: kind === "ssh-forward" ? rule.id : run("stopped").id,
+      op: "updated",
+    });
     await vi.advanceTimersByTimeAsync(20);
   });
 }
-async function finish(gate: ReturnType<typeof deferred>) { await act(async () => { gate.release(); await vi.advanceTimersByTimeAsync(20); }); }
+async function finish(gate: ReturnType<typeof deferred>) {
+  await act(async () => {
+    gate.release();
+    await vi.advanceTimersByTimeAsync(20);
+  });
+}
 
 test.each(["event", "return"] as const)(
   "real forwarding query %s refresh follows a stale stopped response and publishes the current result once",
@@ -192,7 +305,12 @@ test("a later rule event during the rule-list read is not lost or converted into
 
 test("hiding the forwarding visit retires its queued refresh without cancelling another active observer", async () => {
   const f = fixture("vault-mirror");
-  const view = (shown: boolean) => <>{panel(shown)}<Mirror /></>;
+  const view = (shown: boolean) => (
+    <>
+      {panel(shown)}
+      <Mirror />
+    </>
+  );
   await draw(f, view(true));
   const socket = await hello(f);
   const baseline = f.runs().length;
@@ -209,7 +327,9 @@ test("hiding the forwarding visit retires its queued refresh without cancelling 
   await tick(1200);
   expect(f.runs()).toHaveLength(baseline + 1);
   expect(element.querySelector('[data-testid="mirror-state"]')?.textContent).toBe("stopped");
-  await act(async () => { element.querySelector<HTMLButtonElement>('[data-testid="mirror-refresh"]')!.click(); });
+  await act(async () => {
+    element.querySelector<HTMLButtonElement>('[data-testid="mirror-refresh"]')!.click();
+  });
   await tick();
   expect(f.runs()).toHaveLength(baseline + 2);
   expect(element.querySelector('[data-testid="mirror-state"]')?.textContent).toBe("running");
@@ -217,7 +337,8 @@ test("hiding the forwarding visit retires its queued refresh without cancelling 
 });
 
 test("a retired forwarding query cannot issue a fresh read or publish into the next EngineProvider vault", async () => {
-  const old = fixture("vault-old"), next = fixture("vault-next", "stopped");
+  const old = fixture("vault-old"),
+    next = fixture("vault-next", "stopped");
   await draw(old, panel(true));
   const socket = await hello(old);
   const base = old.runs().length;
@@ -244,14 +365,18 @@ test("returning from retained forwarding settings leaves only the actual host vi
   await draw(f, <SshModule />);
   await hello(f);
   const click = async (name: string, scope: ParentNode = element) => {
-    const target = [...scope.querySelectorAll<HTMLButtonElement>("button")]
-      .find((button) => button.textContent?.trim() === name && !button.closest("[hidden]"));
+    const target = [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
+      (button) => button.textContent?.trim() === name && !button.closest("[hidden]"),
+    );
     expect(target, name).toBeDefined();
     await act(() => target!.click());
     await tick();
   };
-  const activeReads = () => cache.getQueryCache().find({ queryKey: queryKey(f.client.vaultId, RUNS), exact: true })
-    ?.observers.filter(({ options }) => options.enabled !== false).length;
+  const activeReads = () =>
+    cache
+      .getQueryCache()
+      .find({ queryKey: queryKey(f.client.vaultId, RUNS), exact: true })
+      ?.observers.filter(({ options }) => options.enabled !== false).length;
   await click("设置");
   await click("监控与工作区模板");
   await click("隧道恢复");
@@ -268,7 +393,8 @@ test("returning from retained forwarding settings leaves only the actual host vi
   expect(settings.querySelector('[data-testid="ssh-forwarding"]')).toBe(retained);
   expect(activeReads()).toBe(1);
   await draw(f, <SshModule active={false} />);
-  const baseline = f.runs().length, ruleBase = f.rules().length;
+  const baseline = f.runs().length,
+    ruleBase = f.rules().length;
   expect(activeReads()).toBe(0);
   await tick(2500);
   expect(f.runs()).toHaveLength(baseline);
@@ -280,7 +406,10 @@ test("real retained forwarding reads keep precise byte counts until the next aut
   const f = fixture("vault-traffic", "running");
   f.server.traffic = {
     listener: { device: "local", host: "127.0.0.1", port: 43190 },
-    active: 1, accepted: 1, uploaded: 1536, downloaded: 7,
+    active: 1,
+    accepted: 1,
+    uploaded: 1536,
+    downloaded: 7,
   };
   await draw(f, panel(true));
   const socket = await hello(f);

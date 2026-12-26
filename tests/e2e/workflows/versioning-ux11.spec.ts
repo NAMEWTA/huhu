@@ -675,9 +675,13 @@ test("U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快�
       git(vault, "ls-files", "--stage"),
       git(vault, "--no-optional-locks", "status", "--porcelain"),
       readFileSync(path.join(vault, "uncommitted.md"), "utf8"),
-      createHash("sha256").update(readFileSync(path.join(vault, ".git", "index"))).digest("hex"),
+      createHash("sha256")
+        .update(readFileSync(path.join(vault, ".git", "index")))
+        .digest("hex"),
       ...["renamed.md", "main.md", "cover.png", "restricted.txt", ".agents/private.txt"].map((name) =>
-        createHash("sha256").update(readFileSync(path.join(vault, name))).digest("hex"),
+        createHash("sha256")
+          .update(readFileSync(path.join(vault, name)))
+          .digest("hex"),
       ),
     ];
     const before = fingerprint();

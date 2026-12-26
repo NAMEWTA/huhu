@@ -56,12 +56,17 @@ const source = () =>
   );
 function owns(name: string, module: string) {
   const root = source();
-  const binding = root.statements.filter(ts.isImportDeclaration).find(
-    (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./" + module + ".js",
-  )?.importClause;
+  const binding = root.statements
+    .filter(ts.isImportDeclaration)
+    .find(
+      (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./" + module + ".js",
+    )?.importClause;
   expect(binding?.isTypeOnly).toBe(false);
-  expect(binding?.namedBindings && ts.isNamedImports(binding.namedBindings) &&
-    binding.namedBindings.elements.some((part) => part.name.text === name && !part.isTypeOnly)).toBe(true);
+  expect(
+    binding?.namedBindings &&
+      ts.isNamedImports(binding.namedBindings) &&
+      binding.namedBindings.elements.some((part) => part.name.text === name && !part.isTypeOnly),
+  ).toBe(true);
   const calls: string[] = [];
   function visit(node: ts.Node) {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) calls.push(node.expression.text);
@@ -84,7 +89,12 @@ afterEach(() => {
 });
 
 test("architecture: explorer queries and adapted view have one real owner", () => {
-  for (const name of ["useNotesExplorerFilters", "useNotesExplorerLists", "useNotesExplorerSearch", "renderNotesExplorer"])
+  for (const name of [
+    "useNotesExplorerFilters",
+    "useNotesExplorerLists",
+    "useNotesExplorerSearch",
+    "renderNotesExplorer",
+  ])
     owns(name, "NotesModuleExplorer");
   expect(source().text).not.toContain('useCapability<NoteRef[]>("notes.list"');
   expect(source().text).not.toContain("<NoteExplorer");
@@ -92,13 +102,18 @@ test("architecture: explorer queries and adapted view have one real owner", () =
 
 test("architecture: Wiki and memory visit state belong to one existing feature intent owner", () => {
   owns("useNotesSecondaryViews", "useNotesSecondaryViews");
-  expect(source().text).not.toContain('const [knowledgeView, commitKnowledgeView]');
-  expect(source().text).toContain('<CrossfadeSwitch');
+  expect(source().text).not.toContain("const [knowledgeView, commitKnowledgeView]");
+  expect(source().text).toContain("<CrossfadeSwitch");
   expect(source().text).toContain('key: "files"');
 });
 
 test("architecture: Inspector intent, comments and headings are independently owned", () => {
-  for (const name of ["useNotesInspector", "useNotesInspectorComments", "useNotesInspectorHeadings", "renderNotesInspector"])
+  for (const name of [
+    "useNotesInspector",
+    "useNotesInspectorComments",
+    "useNotesInspectorHeadings",
+    "renderNotesInspector",
+  ])
     owns(name, "NotesModuleInspector");
   expect(source().text).not.toContain("const [inspector, commitInspector]");
   expect(source().text).toContain("registerFlush={registerFlush}");
@@ -108,39 +123,71 @@ test("architecture: NotesModule meets its hard cap while retaining the one docum
   owns("notesDialogActions", "notes-dialog-actions");
   const root = source().text;
   expect(root.trimEnd().split("\n").length).toBeLessThanOrEqual(950);
-  for (const name of ["NotesModuleExplorer.tsx", "useNotesSecondaryViews.tsx", "NotesModuleInspector.tsx", "notes-dialog-actions.ts"]) {
+  for (const name of [
+    "NotesModuleExplorer.tsx",
+    "useNotesSecondaryViews.tsx",
+    "NotesModuleInspector.tsx",
+    "notes-dialog-actions.ts",
+  ]) {
     const body = readFileSync(new FileURL("../src/ui/" + name, import.meta.url), "utf8");
     expect(body.trimEnd().split("\n").length).toBeLessThanOrEqual(name.endsWith(".tsx") ? 450 : 500);
   }
-  for (const retained of ["<NoteDocument", "<FileViewer", "<ArchiveBrowser", "useReducer(shellReducer, vaultId",
-    "notesMain.current.inert = true;", "documentSessions.flushPaths(vaultId, [note.path])",
-    "registerFlush={registerFlush}", "onSelectionChange={updateSourceSelection}", "useWebSelection(", "return onOpenRequest(take);",
-    "const [requestedDialog, setRequestedDialog] = useState<DialogState>(null)"]) {
+  for (const retained of [
+    "<NoteDocument",
+    "<FileViewer",
+    "<ArchiveBrowser",
+    "useReducer(shellReducer, vaultId",
+    "notesMain.current.inert = true;",
+    "documentSessions.flushPaths(vaultId, [note.path])",
+    "registerFlush={registerFlush}",
+    "onSelectionChange={updateSourceSelection}",
+    "useWebSelection(",
+    "return onOpenRequest(take);",
+    "const [requestedDialog, setRequestedDialog] = useState<DialogState>(null)",
+  ]) {
     expect(root).toContain(retained);
   }
 });
 
 test("actual explorer hooks preserve local search, explicit full-text submit, tag scope and authorized index projection", async () => {
   owns("useNotesExplorerSearch", "NotesModuleExplorer");
-  const { useNotesExplorerFilters, useNotesExplorerLists, useNotesExplorerSearch } =
-    await vi.importActual<typeof import("../src/ui/NotesModuleExplorer.js")>("../src/ui/NotesModuleExplorer.js");
+  const { useNotesExplorerFilters, useNotesExplorerLists, useNotesExplorerSearch } = await vi.importActual<
+    typeof import("../src/ui/NotesModuleExplorer.js")
+  >("../src/ui/NotesModuleExplorer.js");
   fake.grants.add("vault.search");
   const note: NoteRef = { path: "a.md", title: "Alpha", id: null, tags: ["work"] };
   const second: NoteRef = { path: "b.md", title: "Beta", id: null, tags: ["personal"] };
   fake.responses.set("notes.list", [note, second]);
-  fake.responses.set("notes.tags", [{ tag: "work", count: 1 }, { tag: "personal", count: 1 }]);
+  fake.responses.set("notes.tags", [
+    { tag: "work", count: 1 },
+    { tag: "personal", count: 1 },
+  ]);
   fake.responses.set("notes.folders", ["folder"]);
-  fake.responses.set("vault.indexSnapshot", { revision: 1, entries: [
-    { path: "a.md", type: "file" }, { path: "folder/photo.png", type: "file", size: 5, mtimeMs: 7 },
-    { path: ".internal/no.png", type: "file" }, { path: ARCHIVE_ROOT + "/kind/record/photo.png", type: "file" },
-  ] });
-  fake.responses.set("vault.search", { hits: [{ path: "b.md" }, { path: "missing.md" }, { path: "a.md" }], indexing: false });
-  const { result, rerender } = renderHook(({ context }: { context: "files" | "archives" }) => {
-    const filters = useNotesExplorerFilters();
-    const lists = useNotesExplorerLists(filters, null, new Date("2026-12-25T00:00:00Z"), "UTC");
-    return { filters, lists, search: useNotesExplorerSearch(filters, lists, context) };
-  }, { initialProps: { context: "files" } });
-  expect(result.current.search.fileRefs.map((row) => row.path)).toEqual(["folder/photo.png", ARCHIVE_ROOT + "/kind/record/photo.png"]);
+  fake.responses.set("vault.indexSnapshot", {
+    revision: 1,
+    entries: [
+      { path: "a.md", type: "file" },
+      { path: "folder/photo.png", type: "file", size: 5, mtimeMs: 7 },
+      { path: ".internal/no.png", type: "file" },
+      { path: ARCHIVE_ROOT + "/kind/record/photo.png", type: "file" },
+    ],
+  });
+  fake.responses.set("vault.search", {
+    hits: [{ path: "b.md" }, { path: "missing.md" }, { path: "a.md" }],
+    indexing: false,
+  });
+  const { result, rerender } = renderHook(
+    ({ context }: { context: "files" | "archives" }) => {
+      const filters = useNotesExplorerFilters();
+      const lists = useNotesExplorerLists(filters, null, new Date("2026-12-25T00:00:00Z"), "UTC");
+      return { filters, lists, search: useNotesExplorerSearch(filters, lists, context) };
+    },
+    { initialProps: { context: "files" } },
+  );
+  expect(result.current.search.fileRefs.map((row) => row.path)).toEqual([
+    "folder/photo.png",
+    ARCHIVE_ROOT + "/kind/record/photo.png",
+  ]);
   expect(result.current.lists.calendarToday).toBe("2026-12-25");
   await act(async () => result.current.filters.setQuery("alpha"));
   expect(result.current.search.searching).toBe(false);
@@ -149,7 +196,9 @@ test("actual explorer hooks preserve local search, explicit full-text submit, ta
   expect(result.current.search.searching).toBe(true);
   expect(result.current.search.notes.map((row) => row.path)).toEqual(["b.md", "a.md"]);
   expect(fake.calls.filter((call) => call.capability === "vault.search").at(-1)).toEqual({
-    capability: "vault.search", input: { query: "alpha", limit: 200 }, enabled: true,
+    capability: "vault.search",
+    input: { query: "alpha", limit: 200 },
+    enabled: true,
   });
   rerender({ context: "archives" });
   expect(result.current.search.searching).toBe(false);
@@ -169,8 +218,13 @@ test("actual secondary owner cannot reveal a stale cold Wiki request after retur
   );
   const gate = Promise.withResolvers<{ KnowledgeWiki: () => null }>();
   fake.wiki.mockImplementation(() => gate.promise);
-  const refuseNetwork = vi.fn(async () => { throw new Error("此测试不应请求真实网络"); });
-  const engine = new EngineClient({ baseUrl: "http://notes-owner.test", vaultId: "notes-owner", host: { kind: "desktop", token: "fixture" } }, refuseNetwork);
+  const refuseNetwork = vi.fn(async () => {
+    throw new Error("此测试不应请求真实网络");
+  });
+  const engine = new EngineClient(
+    { baseUrl: "http://notes-owner.test", vaultId: "notes-owner", host: { kind: "desktop", token: "fixture" } },
+    refuseNetwork,
+  );
   fake.engine = engine;
   fake.responses.set("vault.info", { name: "合成", readOnly: false });
   const report = vi.fn();
@@ -185,7 +239,9 @@ test("actual secondary owner cannot reveal a stale cold Wiki request after retur
   expect(result.current.renderPanes(result.current.availableViews(), actions)).toEqual([]);
   await act(async () => result.current.setKnowledgeView("wiki"));
   expect(result.current.knowledgeView).toBe("wiki");
-  expect(result.current.renderPanes(result.current.availableViews(), actions).map((pane) => pane.key)).toEqual(["wiki"]);
+  expect(result.current.renderPanes(result.current.availableViews(), actions).map((pane) => pane.key)).toEqual([
+    "wiki",
+  ]);
   expect(refuseNetwork).not.toHaveBeenCalled();
 });
 
@@ -198,7 +254,10 @@ test("actual Inspector owner cancels a pending open and restores focus to the sa
   fake.inspector.mockImplementation(() => pending.promise);
   const report = vi.fn();
   const frames: FrameRequestCallback[] = [];
-  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => { frames.push(fn); return frames.length; });
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => {
+    frames.push(fn);
+    return frames.length;
+  });
   const { result } = renderHook(() => useNotesInspector(useNotesFeatureIntent("fixture", report)));
   const trigger = document.body.appendChild(document.createElement("button"));
   const panel = document.body.appendChild(document.createElement("div"));
@@ -237,10 +296,12 @@ test("actual dialog commands keep the move barrier, failed flush and stale-vault
     { baseUrl: "http://notes-actions.test", vaultId: "source", host: { kind: "desktop", token: "fixture" } },
     async (_url, init) => {
       const req: unknown = JSON.parse(String(init?.body));
-      if (!req || typeof req !== "object" || !("capability" in req) || typeof req.capability !== "string") throw new Error("fixture request");
+      if (!req || typeof req !== "object" || !("capability" in req) || typeof req.capability !== "string")
+        throw new Error("fixture request");
       calls.push(req.capability);
       if (req.capability === "notes.create") return Response.json({ ok: true, data: await createReceipt.promise });
-      if (req.capability === "notes.move") return Response.json({ ok: true, data: { moved: { "a.md": "target/a.md" } } });
+      if (req.capability === "notes.move")
+        return Response.json({ ok: true, data: { moved: { "a.md": "target/a.md" } } });
       throw new Error("unexpected capability");
     },
   );
@@ -252,12 +313,25 @@ test("actual dialog commands keep the move barrier, failed flush and stale-vault
   const openNote = vi.fn();
   const remapSelected = vi.fn();
   const actions = notesDialogActions({
-    allowCreate: true, creatingNote, newNote, vaultRef, vaultId: "source",
+    allowCreate: true,
+    creatingNote,
+    newNote,
+    vaultRef,
+    vaultId: "source",
     run: <T,>(capability: string, input: unknown) => engine.call<T>(capability, input, { write: true }),
-    setDialog, setError: vi.fn(), openNote, expandTo: vi.fn(), beforeMove, remapSelected,
+    setDialog,
+    setError: vi.fn(),
+    openNote,
+    expandTo: vi.fn(),
+    beforeMove,
+    remapSelected,
     holdOpenPaths: async (from, move) => {
       calls.push("hold:" + from);
-      try { return await move(); } finally { calls.push("release:" + from); }
+      try {
+        return await move();
+      } finally {
+        calls.push("release:" + from);
+      }
     },
     feedback: () => "fixture",
     refresh: async () => {},

@@ -511,9 +511,13 @@ test("运行深链只聚焦当前问题，刷新详情保持同一原回答和�
   await act(() => button("发送回答")!.click());
   expect(container.textContent).toContain("未收到回答确认");
   const expectedInput = {
-    taskId: task.id, runId: receipt.runId, sessionId: question.sessionId,
-    requestId: question.requestId, requestVersion: question.requestVersion,
-    replyId: "intent-fixture", answer: "保留原稿",
+    taskId: task.id,
+    runId: receipt.runId,
+    sessionId: question.sessionId,
+    requestId: question.requestId,
+    requestVersion: question.requestVersion,
+    replyId: "intent-fixture",
+    answer: "保留原稿",
   };
   const options = { write: true, idempotencyKey: "intent-fixture" };
   expect(fixture.call).toHaveBeenNthCalledWith(1, "tasks.reply", expectedInput, options);
@@ -522,15 +526,20 @@ test("运行深链只聚焦当前问题，刷新详情保持同一原回答和�
   expect(option.checked).toBe(true);
   expect(option.disabled).toBe(true);
   fixture.call.mockResolvedValueOnce({
-    taskId: task.id, runId: receipt.runId, sessionId: question.sessionId,
-    requestId: question.requestId, requestVersion: question.requestVersion,
-    replyId: "intent-fixture", acceptedAt: at, status: "accepted",
+    taskId: task.id,
+    runId: receipt.runId,
+    sessionId: question.sessionId,
+    requestId: question.requestId,
+    requestVersion: question.requestVersion,
+    replyId: "intent-fixture",
+    acceptedAt: at,
+    status: "accepted",
   });
   await act(() => button("核对原回答")!.click());
   expect(fixture.call).toHaveBeenNthCalledWith(2, "tasks.reply", expectedInput, options);
   expect(fixture.call).toHaveBeenCalledTimes(2);
   expect(form.textContent).toContain("已送达");
-  expect(form.querySelector('textarea')).toBeNull();
+  expect(form.querySelector("textarea")).toBeNull();
 });
 
 test("独立运行详情只取消原排队派遣；同入口只读禁用、使用原幂等标识", async () => {

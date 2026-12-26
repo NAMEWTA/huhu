@@ -61,7 +61,7 @@ function TaskPickerBody({ labelId, label, value, onChange, disabled, reminderOnl
   const selectedInPage = options.some((row) => row.id === value);
   const busy = waiting || page.isPending || page.isFetching;
   return (
-    <div className="hu-field automations-task-picker">
+    <div className="hu-field">
       <Select
         disabled={disabled}
         aria-labelledby={labelId}

@@ -1133,24 +1133,32 @@ it.each(["listing", "thumbnail"] as const)(
       expect(pendingSignal?.aborted).toBe(true);
       expect(aborted).toHaveBeenCalledOnce();
       expect(nextSignal?.aborted).toBe(false);
-      expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor)).toEqual(listings);
+      expect(calls.filter((call) => call.capability === "vault.list").map((call) => call.input.cursor)).toEqual(
+        listings,
+      );
       expect(readsOf()).toEqual(
         phase === "listing" ? ["shots/a.png", "next/c.png"] : ["shots/a.png", "shots/a.png", "next/c.png"],
       );
       expect(container.querySelector('[data-testid="image-catalog"]')).toBeNull();
       expect(container.querySelector('[role="alert"]')).toBeNull();
     } finally {
-      pending.resolve(ok(phase === "listing" ? { entries: [entry("b.png")], nextCursor: "page-3" } : { base64: "LATE" }));
+      pending.resolve(
+        ok(phase === "listing" ? { entries: [entry("b.png")], nextCursor: "page-3" } : { base64: "LATE" }),
+      );
     }
   },
 );
 
 // Four deterministic 1x1 RGBA PNGs, different synthetic pixels, equal 73-byte files.
 const PNG_BYTES = 73;
-const OLD_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABRQtP8DrAIYZiLW8gAAAABJRU5ErkJggg==";
-const NEW_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ALRQFP8E7AIYOD6V6QAAAABJRU5ErkJggg==";
-const THUMB_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AEa0PP8EsAI2IBBZmgAAAABJRU5ErkJggg==";
-const OTHER_IMAGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ADxGtP8ELgI26w/8fQAAAABJRU5ErkJggg==";
+const OLD_IMAGE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ABRQtP8DrAIYZiLW8gAAAABJRU5ErkJggg==";
+const NEW_IMAGE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ALRQFP8E7AIYOD6V6QAAAABJRU5ErkJggg==";
+const THUMB_IMAGE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/AEa0PP8EsAI2IBBZmgAAAABJRU5ErkJggg==";
+const OTHER_IMAGE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAEElEQVR4AQEFAPr/ADxGtP8ELgI26w/8fQAAAABJRU5ErkJggg==";
 
 // The EngineProvider really replaces its keyed EngineSession here. Retain the
 // Vault, path and observed file metadata so only the live client identity changes.

@@ -186,7 +186,9 @@ test("Notes keeps one duplicate budget across ordered base sheets, without charg
   assert.equal(registered.code, 0, registered.diagnostic);
   const added = check({ ...base, [prefix + "density.css"]: second + second.replace(order, "") }, target);
   assert.equal(added.code, 1, added.diagnostic);
-  assert.ok(added.diagnostic.includes("plugins/notes/src/ui/notes.css：选择器 .notes-reading-pane 重复 3 次（登记 2 次）"));
+  assert.ok(
+    added.diagnostic.includes("plugins/notes/src/ui/notes.css：选择器 .notes-reading-pane 重复 3 次（登记 2 次）"),
+  );
   assert.ok(added.diagnostic.includes("1 处新增重复"));
 });
 

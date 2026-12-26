@@ -16,7 +16,8 @@ import { parseFrontmatter } from "../semantic/frontmatter.js";
 import { normalizeRelPath } from "../paths.js";
 import { folderNoteDir } from "../markdown/folder-note.js";
 import { parseWikiLinks, type WikiLink } from "./links.js";
-import type { ReadOnlyRoot } from "../identity.js";
+import { SnapshotIncomplete, takeSnapshot } from "../watch/snapshot.js";
+import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { SearchIndex, SearchSource } from "./search.js";
 
 const MAX_INDEX_BYTES = 10 * 1024 * 1024;
@@ -112,7 +113,6 @@ export interface NoteMeta {
   links: WikiLink[];
 }
 
-
 /** Owns the original guard/read/parse operations for one root spelling and
  * its original optional read-only binding. It owns no tree, corpus, SQLite
  * connection, watcher or permission state. */
@@ -121,6 +121,23 @@ export class IndexSourceReader {
     readonly root: string,
     readonly binding: ReadOnlyRoot | undefined,
   ) {}
+
+  snapshot(recovering = false) {
+    const binding = this.binding;
+    const revision = binding?.revision;
+    try {
+      return takeSnapshot(
+        this.root,
+        recovering ? "verify" : false,
+        undefined,
+        binding ? () => binding.assertCurrent(revision) : undefined,
+        recovering,
+      );
+    } catch (error) {
+      if (error instanceof RootChanged || (recovering && error instanceof SnapshotIncomplete)) return;
+      throw error;
+    }
+  }
 
   /** undefined 表示路径不存在，null 表示无法核实。lstat 排除文件符号链接。 */
   statPath(rel: string): BigIntStats | null | undefined {
@@ -223,11 +240,7 @@ export class IndexSourceReader {
     return true;
   }
 
-  confirmedSourceKey(
-    relative: string,
-    source: Readonly<SearchSource>,
-    access: SearchAccess,
-  ): string | undefined {
+  confirmedSourceKey(relative: string, source: Readonly<SearchSource>, access: SearchAccess): string | undefined {
     const { stat, realRelative, dynamic, sha256 } = access;
     if (realRelative !== relative || !regular(stat)) return;
     if (source.kind === "path") return searchFileKey(stat);
@@ -252,5 +265,4 @@ export class IndexSourceReader {
       return;
     }
   }
-
 }

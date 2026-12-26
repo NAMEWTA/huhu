@@ -177,46 +177,48 @@ export function useTaskOrganization(
     setFolderEdit({ edit, open: true, ...(origin && { origin }) });
   }
 
-  const menuNode = folderMenu && tree ? (
-    <TaskFolderMenu
-      origin={folderMenu.origin}
-      open={folderMenu.open}
-      onClosed={() =>
-        setFolderMenu((current) => (current?.origin === folderMenu.origin && !current.open ? null : current))
-      }
-      resolveReturnFocus={() => folderReturnFocus(folderMenu.origin)}
-      onCopy={(folder) =>
-        openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }, folderMenu.origin)
-      }
-      onDelete={(folder) => openOrganization({ kind: "folder-delete", folder }, folderMenu.origin)}
-      onClose={() => setFolderMenu((current) => (current?.open ? { ...current, open: false } : current))}
-      onNew={(parentId) => openFolderEditor({ mode: "create", parentId }, folderMenu.origin)}
-      onEdit={(folder) => openFolderEditor({ mode: "edit", folder }, folderMenu.origin)}
-      onMove={(folder) => openFolderEditor({ mode: "move", folder }, folderMenu.origin)}
-    />
-  ) : null;
-  const folderEditorNode = tree && folderEdit ? (
-    <TaskFolderEditor
-      edit={folderEdit.edit}
-      open={folderEdit.open}
-      resolveReturnFocus={() => folderReturnFocus(folderEdit.origin)}
-      tree={tree}
-      onClose={() => setFolderEdit({ ...folderEdit, open: false })}
-      onClosed={() => {
-        if (folderEdit.open) return;
-        if (folderEdit.savedId && folderEdit.edit.mode === "create") openFolder(folderEdit.savedId);
-        setFolderEdit((current) => (current === folderEdit ? null : current));
-      }}
-      onSaved={(saved) => {
-        if (folderEdit.edit.mode !== "edit") revealFolder(saved.parentId);
-        setFolderEdit({ ...folderEdit, open: false, savedId: saved.id });
-        const verb = folderEdit.edit.mode === "create" ? "新建" : folderEdit.edit.mode === "move" ? "移动" : "更新";
-        feedback(`已${verb}分类「${saved.name}」`, "success");
-        refreshFolders();
-        void refresh();
-      }}
-    />
-  ) : null;
+  const menuNode =
+    folderMenu && tree ? (
+      <TaskFolderMenu
+        origin={folderMenu.origin}
+        open={folderMenu.open}
+        onClosed={() =>
+          setFolderMenu((current) => (current?.origin === folderMenu.origin && !current.open ? null : current))
+        }
+        resolveReturnFocus={() => folderReturnFocus(folderMenu.origin)}
+        onCopy={(folder) =>
+          openOrganization({ kind: "copy", folder, treeVersion: tree.treeVersion }, folderMenu.origin)
+        }
+        onDelete={(folder) => openOrganization({ kind: "folder-delete", folder }, folderMenu.origin)}
+        onClose={() => setFolderMenu((current) => (current?.open ? { ...current, open: false } : current))}
+        onNew={(parentId) => openFolderEditor({ mode: "create", parentId }, folderMenu.origin)}
+        onEdit={(folder) => openFolderEditor({ mode: "edit", folder }, folderMenu.origin)}
+        onMove={(folder) => openFolderEditor({ mode: "move", folder }, folderMenu.origin)}
+      />
+    ) : null;
+  const folderEditorNode =
+    tree && folderEdit ? (
+      <TaskFolderEditor
+        edit={folderEdit.edit}
+        open={folderEdit.open}
+        resolveReturnFocus={() => folderReturnFocus(folderEdit.origin)}
+        tree={tree}
+        onClose={() => setFolderEdit({ ...folderEdit, open: false })}
+        onClosed={() => {
+          if (folderEdit.open) return;
+          if (folderEdit.savedId && folderEdit.edit.mode === "create") openFolder(folderEdit.savedId);
+          setFolderEdit((current) => (current === folderEdit ? null : current));
+        }}
+        onSaved={(saved) => {
+          if (folderEdit.edit.mode !== "edit") revealFolder(saved.parentId);
+          setFolderEdit({ ...folderEdit, open: false, savedId: saved.id });
+          const verb = folderEdit.edit.mode === "create" ? "新建" : folderEdit.edit.mode === "move" ? "移动" : "更新";
+          feedback(`已${verb}分类「${saved.name}」`, "success");
+          refreshFolders();
+          void refresh();
+        }}
+      />
+    ) : null;
   const organizationNode = organization ? (
     <TaskOrganizationDialog
       key={operationRevision}

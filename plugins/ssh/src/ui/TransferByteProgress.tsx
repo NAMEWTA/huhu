@@ -8,9 +8,9 @@ const DOTS = 32;
 const CHECK = ["......#", ".....#.", "#...#..", ".#.#...", "..#...."].join("");
 
 export function transferCompletionInconsistent(job: TransferJob): boolean {
-  return job.state === "completed" && !!(
-    job.recovery ||
-    (!job.directory && job.total !== null && (!validBytes(job.total) || job.bytes !== job.total))
+  return (
+    job.state === "completed" &&
+    !!(job.recovery || (!job.directory && job.total !== null && (!validBytes(job.total) || job.bytes !== job.total)))
   );
 }
 const validBytes = (value: number): boolean => Number.isSafeInteger(value) && value >= 0;
@@ -48,34 +48,46 @@ export function describeTransferBytes(job: TransferJob): BytePresentation {
     const summary = inconsistent ? "完成记录待核对" : "字节记录待核对";
     return { summary, exact: summary, range: null, confirmed: false };
   }
-  const rate = state === "running" && Number.isFinite(job.bytesPerSecond) && job.bytesPerSecond >= 0
-    ? formatSshByteRate(job.bytesPerSecond)
-    : undefined;
+  const rate =
+    state === "running" && Number.isFinite(job.bytesPerSecond) && job.bytesPerSecond >= 0
+      ? formatSshByteRate(job.bytesPerSecond)
+      : undefined;
   if (total === null) {
     return {
-      summary: `${formatSshBytes(bytes)} · 总量未知`, exact: `${bytes} B，总量未知`,
-      range: null, ...(rate !== undefined && { rate }), confirmed: false,
+      summary: `${formatSshBytes(bytes)} · 总量未知`,
+      exact: `${bytes} B，总量未知`,
+      range: null,
+      ...(rate !== undefined && { rate }),
+      confirmed: false,
     };
   }
   if (total === 0) {
     return { summary: "空文件 · 0 B", exact: "0 B / 0 B", range: null, confirmed: false };
   }
-  const observed = state === "running" || (bytes > 0 && state !== "queued" && state !== "checking" && state !== "waiting");
+  const observed =
+    state === "running" || (bytes > 0 && state !== "queued" && state !== "checking" && state !== "waiting");
   const confirmed = state === "completed" && bytes === total && !job.recovery;
   const percent = bytes === total ? 100 : Math.floor((bytes / total) * 100);
   const filled = bytes === total ? DOTS : Math.floor((bytes / total) * DOTS);
   const eta = rate === undefined || bytes === 0 ? undefined : estimateRemaining(total, bytes, job.bytesPerSecond);
-  const note = confirmed ? "已校验并提交"
-    : bytes === total ? (state === "failed" ? "字节已处理；任务失败"
-      : state === "cancelled" ? "字节已处理；已取消"
-      : state === "skipped" ? "字节已处理；已跳过"
-      : "字节已处理，未确认提交")
-    : undefined;
+  const note = confirmed
+    ? "已校验并提交"
+    : bytes === total
+      ? state === "failed"
+        ? "字节已处理；任务失败"
+        : state === "cancelled"
+          ? "字节已处理；已取消"
+          : state === "skipped"
+            ? "字节已处理；已跳过"
+            : "字节已处理，未确认提交"
+      : undefined;
   return {
     summary: `${formatSshBytes(bytes)} / ${formatSshBytes(total)}`,
     exact: `${bytes} B / ${total} B`,
     range: observed ? { bytes, total, percent, filled } : null,
-    ...(rate !== undefined && { rate }), ...(eta !== undefined && { eta }), ...(note !== undefined && { note }),
+    ...(rate !== undefined && { rate }),
+    ...(eta !== undefined && { eta }),
+    ...(note !== undefined && { note }),
     confirmed,
   };
 }
@@ -84,7 +96,11 @@ export function TransferByteProgress({ job, label }: { job: TransferJob; label: 
   const value = describeTransferBytes(job);
   const range = value.range;
   return (
-    <div className="ssh-transfer-meter ssh-transfer-byte-meter" data-state={job.state} data-testid="ssh-transfer-byte-progress">
+    <div
+      className="ssh-transfer-meter ssh-transfer-byte-meter"
+      data-state={job.state}
+      data-testid="ssh-transfer-byte-progress"
+    >
       <small title={value.exact}>{value.summary}</small>
       {range && (
         <>
@@ -97,11 +113,15 @@ export function TransferByteProgress({ job, label }: { job: TransferJob; label: 
           />
           {value.confirmed ? (
             <div aria-hidden="true" className="ssh-transfer-matrix-check" data-testid="ssh-transfer-matrix-check">
-              {Array.from(CHECK, (cell, index) => <span key={index} data-marked={cell === "#" ? "" : undefined} />)}
+              {Array.from(CHECK, (cell, index) => (
+                <span key={index} data-marked={cell === "#" ? "" : undefined} />
+              ))}
             </div>
           ) : (
             <div aria-hidden="true" className="ssh-transfer-dot-matrix" data-testid="ssh-transfer-dot-progress">
-              {Array.from({ length: DOTS }, (_, index) => <span key={index} data-filled={index < range.filled ? "" : undefined} />)}
+              {Array.from({ length: DOTS }, (_, index) => (
+                <span key={index} data-filled={index < range.filled ? "" : undefined} />
+              ))}
             </div>
           )}
           <small>{range.percent}% 字节</small>

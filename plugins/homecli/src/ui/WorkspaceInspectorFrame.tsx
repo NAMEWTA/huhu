@@ -31,9 +31,28 @@ type Props = {
 
 /** Rendering owner for the inspector, without reading or granting any workspace capability. */
 export function WorkspaceInspectorFrame({
-  id, overlay, inspector, maxInspector, onResize, graphShown, aux, reviewOpen, showReview,
-  bodyRef, scrollMemory, onClose, onEscape, actions, toolsDisabled, canReviewPane,
-  selectTool, setShowReview, countFor, toolContent, reviewContent, graphContent,
+  id,
+  overlay,
+  inspector,
+  maxInspector,
+  onResize,
+  graphShown,
+  aux,
+  reviewOpen,
+  showReview,
+  bodyRef,
+  scrollMemory,
+  onClose,
+  onEscape,
+  actions,
+  toolsDisabled,
+  canReviewPane,
+  selectTool,
+  setShowReview,
+  countFor,
+  toolContent,
+  reviewContent,
+  graphContent,
 }: Props) {
   return (
     <div id={id} className="homecli-inspector" role={overlay ? "dialog" : "region"} aria-label="工作区工具">

@@ -1,10 +1,24 @@
 import { Button } from "@huhu/ui/controls";
 import type { TaskDto } from "@huhu/contracts";
-import { requestOpenAgentSession, useCapability, useEngine, useQueryClient, type ModuleProps, type TaskDestination } from "@huhu/workbench";
+import {
+  requestOpenAgentSession,
+  useCapability,
+  useEngine,
+  useQueryClient,
+  type ModuleProps,
+  type TaskDestination,
+} from "@huhu/workbench";
 import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import { TaskRunMarkdownView } from "./compact.js";
 import { receiptReason } from "./task-run-label.js";
-import { CancelQueuedRun, RunQuestion, RunSupplement, StopRun, TaskRunWaiting, type Question } from "./TaskRunControls.js";
+import {
+  CancelQueuedRun,
+  RunQuestion,
+  RunSupplement,
+  StopRun,
+  TaskRunWaiting,
+  type Question,
+} from "./TaskRunControls.js";
 import { TaskRunDeliveries } from "./TaskRunDeliveries.js";
 
 export function TaskRunDetails({

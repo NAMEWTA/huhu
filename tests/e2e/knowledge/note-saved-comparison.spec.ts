@@ -38,8 +38,13 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
         try {
           const url = new URL(endpoint.baseUrl);
           const port = Number(url.port);
-          localDesktopEndpoint = endpoint.host.kind === "desktop" && url.protocol === "http:" &&
-            url.hostname === "127.0.0.1" && Number.isInteger(port) && port > 0 && port <= 65535;
+          localDesktopEndpoint =
+            endpoint.host.kind === "desktop" &&
+            url.protocol === "http:" &&
+            url.hostname === "127.0.0.1" &&
+            Number.isInteger(port) &&
+            port > 0 &&
+            port <= 65535;
         } catch {
           // Unknown endpoint is not a valid owned fixture.
         }
@@ -53,8 +58,16 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
     const otherHead = await call<{ text: string; version: string }>(page, "notes.read", { path: other });
     expect(head.text).toBe(oldest);
     expect(otherHead.text).toBe(otherDisk);
-    const created = await call<Entry | null>(page, "history.checkpoint", { path: file, title, expectedVersion: head.version });
-    const decoy = await call<Entry | null>(page, "history.checkpoint", { path: other, title: otherTitle, expectedVersion: otherHead.version });
+    const created = await call<Entry | null>(page, "history.checkpoint", {
+      path: file,
+      title,
+      expectedVersion: head.version,
+    });
+    const decoy = await call<Entry | null>(page, "history.checkpoint", {
+      path: other,
+      title: otherTitle,
+      expectedVersion: otherHead.version,
+    });
     expect(created).toMatchObject({ path: file, title, source: "checkpoint", id: expect.any(String) });
     expect(decoy).toMatchObject({ path: other, title: otherTitle, source: "checkpoint", id: expect.any(String) });
     expect(created!.id).not.toBe("");
@@ -78,7 +91,8 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
         return;
       }
       if (!body || typeof body !== "object" || !("capability" in body) || typeof body.capability !== "string") return;
-      if (["notes.save", "history.restore", "history.checkpoint"].includes(body.capability)) writes.push(body.capability);
+      if (["notes.save", "history.restore", "history.checkpoint"].includes(body.capability))
+        writes.push(body.capability);
       if (body.capability !== "history.read") return;
       const input = "input" in body ? body.input : null;
       if (
@@ -97,8 +111,11 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
       }
     });
     const timeline = (relative: string) => call<Entry[]>(page, "history.timeline", { path: relative });
-    const named = (rows: Entry[]) => rows.filter((row) => row.source === "checkpoint" || row.source === "restore")
-      .map(({id,path,title,source}) => ({id,path,title,source})).sort((a,b) => a.id.localeCompare(b.id));
+    const named = (rows: Entry[]) =>
+      rows
+        .filter((row) => row.source === "checkpoint" || row.source === "restore")
+        .map(({ id, path, title, source }) => ({ id, path, title, source }))
+        .sort((a, b) => a.id.localeCompare(b.id));
     const revisions = await timeline(file);
     const otherRevisions = await timeline(other);
     const chosen = revisions.filter((row) => row.path === file && row.title === title);
@@ -137,15 +154,16 @@ test("非 Git 库在当前笔记原位比较命名检查点与未保存源码，
     await expect(editor).toContainText(marker);
     await page.keyboard.press("Shift+ArrowLeft");
     await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("字");
-    const readPosition = () => editor.evaluate((el) => {
-      let node: Element | null = el;
-      const positions: number[] = [];
-      while (node && node.closest('[data-testid="note-document"]')) {
-        if (node.scrollHeight > node.clientHeight + 1) positions.push(Math.round(node.scrollTop));
-        node = node.parentElement;
-      }
-      return positions;
-    });
+    const readPosition = () =>
+      editor.evaluate((el) => {
+        let node: Element | null = el;
+        const positions: number[] = [];
+        while (node && node.closest('[data-testid="note-document"]')) {
+          if (node.scrollHeight > node.clientHeight + 1) positions.push(Math.round(node.scrollTop));
+          node = node.parentElement;
+        }
+        return positions;
+      });
     await expect.poll(async () => (await readPosition()).some((position) => position > 0)).toBe(true);
     const beforePosition = await readPosition();
     expect(beforePosition.some((position) => position > 0)).toBe(true);

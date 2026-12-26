@@ -3,12 +3,7 @@ import { dailyNotePath } from "../shared/daily.js";
 import { archiveSegments, todayInZone, errors, isKnowledgeWikiPath, isWorkbenchCaller } from "@huhu/contracts";
 import type { Context } from "@huhu/cordis";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
-import {
-  bindCapability,
-  defineCapabilityDescriptor as descriptor,
-  systemDeletionOptions,
-  type PreparedFilePublication,
-} from "@huhu/kernel";
+import { bindCapability, systemDeletionOptions, type PreparedFilePublication } from "@huhu/kernel";
 import { normalizeRelPath, OperationLog, protectedKindOf, resolveReadableAsset, versionOf } from "@huhu/vault";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

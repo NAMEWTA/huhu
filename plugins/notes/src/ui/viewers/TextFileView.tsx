@@ -236,13 +236,19 @@ function TextEditorBody({
                     <Button data-testid="note-view-diff" onClick={() => void viewDiff()}>
                       {v.viewDiff}
                     </Button>
-                    <Button disabled={readOnly} data-testid="note-keep-mine" onClick={() => (comparison.close(), void session.keepMine())}>
+                    <Button
+                      disabled={readOnly}
+                      data-testid="note-keep-mine"
+                      onClick={() => (comparison.close(), void session.keepMine())}
+                    >
                       {v.keepMine}
                     </Button>
                   </>
                 ) : null}
                 {state === "conflict" && (
-                  <Button onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void session.load())}>
+                  <Button
+                    onClick={() => (comparison.close(), snap.hasUnsaved ? setConfirmReload(true) : void session.load())}
+                  >
                     {v.reload}
                   </Button>
                 )}
@@ -276,7 +282,11 @@ function TextEditorBody({
           tone="blue"
           action={
             <>
-              <Button variant="primary" data-testid="note-draft-restore" onClick={() => (comparison.close(), session?.restoreDraft())}>
+              <Button
+                variant="primary"
+                data-testid="note-draft-restore"
+                onClick={() => (comparison.close(), session?.restoreDraft())}
+              >
                 {v.restoreDraft}
               </Button>
               <Button onClick={() => (comparison.close(), session?.discardDraft())}>{v.discardDraft}</Button>

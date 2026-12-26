@@ -483,7 +483,9 @@ it("B10 abandons only the old unindexed metadata request when switching files wi
     expect(oldSignal?.aborted).toBe(true);
     expect(aborted).toHaveBeenCalledOnce();
     expect(reads()).toEqual([]);
-    await act(() => next.resolve(ok({ entries: [{ name: "b.png", path: "new/b.png", kind: "file", size: 10, mtimeMs: 5 }] })));
+    await act(() =>
+      next.resolve(ok({ entries: [{ name: "b.png", path: "new/b.png", kind: "file", size: 10, mtimeMs: 5 }] })),
+    );
     await waitFor(() =>
       expect(container.querySelector('[data-testid="file-image"]')?.getAttribute("src")).toBe(
         "data:image/png;base64,NEXT",

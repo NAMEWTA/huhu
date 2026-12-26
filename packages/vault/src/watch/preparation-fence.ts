@@ -14,7 +14,9 @@ export function preparationFence(
   let consumed = false;
   return {
     current,
-    retire: () => { active = false; },
+    retire: () => {
+      active = false;
+    },
     renew: () => {
       if (!active || !renewable || consumed || current() || !eligible()) return;
       consumed = true;

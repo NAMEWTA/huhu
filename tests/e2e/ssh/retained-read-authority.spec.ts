@@ -29,12 +29,18 @@ function readBytes(socket: net.Socket, length: number): Promise<Buffer> {
       socket.off("end", ended);
       socket.off("close", ended);
     };
-    const error = (cause: Error) => { cleanup(); reject(cause); };
+    const error = (cause: Error) => {
+      cleanup();
+      reject(cause);
+    };
     const ended = () => error(new Error("fixture listener ended first"));
     const data = (chunk: Buffer) => {
       chunks.push(chunk);
       size += chunk.length;
-      if (size >= length) { cleanup(); resolve(Buffer.concat(chunks)); }
+      if (size >= length) {
+        cleanup();
+        resolve(Buffer.concat(chunks));
+      }
     };
     socket.on("data", data);
     socket.once("error", error);
@@ -71,8 +77,13 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1420, 830));
     await expect(page.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     await desktopCall(page, "ssh.hosts.configure", {
-      name: "保留读取夹具", host: "127.0.0.1", port: ssh.port, user: "fixture", authKind: "password",
-      expectedRevision: null, vaultPassphrase: "ssh-fixture-wrap",
+      name: "保留读取夹具",
+      host: "127.0.0.1",
+      port: ssh.port,
+      user: "fixture",
+      authKind: "password",
+      expectedRevision: null,
+      vaultPassphrase: "ssh-fixture-wrap",
       credentials: [{ purpose: "password", action: "replace", value: password }],
     });
     await page.getByRole("button", { name: "远程连接", exact: true }).first().click();
@@ -90,11 +101,18 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       if (url.origin !== origin || url.pathname !== "/api/v1/call" || request.method() !== "POST") return;
       try {
         const capability: unknown = request.postDataJSON()?.capability;
-        if (typeof capability !== "string") { count.invalid++; return; }
+        if (typeof capability !== "string") {
+          count.invalid++;
+          return;
+        }
         if (capability === "ssh.fileSessions.directory") count.directory++;
         else if (capability === "ssh.forwarding.rules.list") count.rules++;
         else if (capability === "ssh.forwarding.runs.list") count.runs++;
-        else if (hidden && (capability === "ssh.fileSessions.commitDirectory" || capability.startsWith("ssh.forwarding."))) count.hiddenWrites++;
+        else if (
+          hidden &&
+          (capability === "ssh.fileSessions.commitDirectory" || capability.startsWith("ssh.forwarding."))
+        )
+          count.hiddenWrites++;
       } catch {
         count.invalid++;
       }
@@ -175,28 +193,41 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
       socket = undefined;
       await toggle.click();
       await expect(row.getByRole("status")).toHaveText("已停止");
-      await expect(connect(listener.port).then((unexpected) => {
-        unexpected.destroy();
-        return "unexpected connection";
-      })).rejects.toMatchObject({ code: "ECONNREFUSED" });
-      await test.info().attach("retained-read-counts", { body: JSON.stringify({
-        visibleDirectoryReads: afterHide > startDirectory, visibleTunnelReads: beforeQuiet.runs > visibleRuns,
-        hiddenDirectoryDelta: afterQuiet.directory - beforeQuiet.directory,
-        hiddenRulesDelta: afterQuiet.rules - beforeQuiet.rules,
-        hiddenRunsDelta: afterQuiet.runs - beforeQuiet.runs, hiddenWrites: count.hiddenWrites,
-        listenerAlive: true, ownListenerStopped: true, actualEchoBytes: payload.length, exactReadback: true,
-      }), contentType: "application/json" });
+      await expect(
+        connect(listener.port).then((unexpected) => {
+          unexpected.destroy();
+          return "unexpected connection";
+        }),
+      ).rejects.toMatchObject({ code: "ECONNREFUSED" });
+      await test.info().attach("retained-read-counts", {
+        body: JSON.stringify({
+          visibleDirectoryReads: afterHide > startDirectory,
+          visibleTunnelReads: beforeQuiet.runs > visibleRuns,
+          hiddenDirectoryDelta: afterQuiet.directory - beforeQuiet.directory,
+          hiddenRulesDelta: afterQuiet.rules - beforeQuiet.rules,
+          hiddenRunsDelta: afterQuiet.runs - beforeQuiet.runs,
+          hiddenWrites: count.hiddenWrites,
+          listenerAlive: true,
+          ownListenerStopped: true,
+          actualEchoBytes: payload.length,
+          exactReadback: true,
+        }),
+        contentType: "application/json",
+      });
     } finally {
       page.off("request", requested);
     }
   } finally {
     socket?.destroy();
-    try { await native?.close(); }
-    finally {
-      try { await ssh?.close(); }
-      finally {
+    try {
+      await native?.close();
+    } finally {
+      try {
+        await ssh?.close();
+      } finally {
         for (const own of accepted) own.destroy();
-        if (upstream.listening) await new Promise<void>((resolve, reject) => upstream.close((error) => error ? reject(error) : resolve()));
+        if (upstream.listening)
+          await new Promise<void>((resolve, reject) => upstream.close((error) => (error ? reject(error) : resolve())));
       }
     }
   }

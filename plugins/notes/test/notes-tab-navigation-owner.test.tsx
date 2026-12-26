@@ -71,13 +71,18 @@ function requireOwner() {
     true,
     ts.ScriptKind.TSX,
   );
-  const imported = source.statements.filter(ts.isImportDeclaration).find(
-    (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./useNotesTabNavigation.js",
-  );
+  const imported = source.statements
+    .filter(ts.isImportDeclaration)
+    .find(
+      (node) => ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === "./useNotesTabNavigation.js",
+    );
   const named = imported?.importClause?.namedBindings;
   expect(imported?.importClause?.isTypeOnly).toBe(false);
-  expect(named && ts.isNamedImports(named) &&
-    named.elements.some((part) => part.name.text === "useNotesTabNavigation" && !part.isTypeOnly)).toBe(true);
+  expect(
+    named &&
+      ts.isNamedImports(named) &&
+      named.elements.some((part) => part.name.text === "useNotesTabNavigation" && !part.isTypeOnly),
+  ).toBe(true);
   const calls: string[] = [];
   function collect(node: ts.Node) {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) calls.push(node.expression.text);
@@ -136,7 +141,9 @@ function shell() {
   if (!liveShell) throw new Error("真实 Notes shell reducer 未提交");
   return liveShell;
 }
-function tab() { return activeTab(shell().tabs); }
+function tab() {
+  return activeTab(shell().tabs);
+}
 function mount(useOwner: Owner, initialTab = fileTab(vaultId, "old/a.md")) {
   function Harness({ generation }: { generation: number }) {
     const [state, dispatch] = useReducer(shellReducer, undefined, () =>
@@ -298,7 +305,9 @@ test("archive directory cursor and expanded paths relocate on exact remap withou
   const old = archiveRecordTab(vaultId, record);
   if (!old) throw new Error("真实档案记录路径无效");
   await mount(await owner(), old)();
-  await step(() => api().rememberDirectory(record + "/", record + "/child", [record + "/child", record + "/child/deep"]));
+  await step(() =>
+    api().rememberDirectory(record + "/", record + "/child", [record + "/child", record + "/child/deep"]),
+  );
   await step(() => api().rememberDirectory(record + "/", record + "/next"));
   expect(api().browseState?.expanded).toEqual([record + "/child", record + "/child/deep"]);
   await step(() => api().openArchive(sibling));

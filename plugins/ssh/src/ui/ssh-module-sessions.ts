@@ -1,7 +1,13 @@
 import type { FileSession } from "../shared/files.js";
 import type { WorkspaceRun } from "../shared/workspace.js";
 import type { ConnectionStatus } from "../shared/trust.js";
-import { runningConnectionShells, sessionLabels, type ResumeSession, type SessionView, type Shell } from "./ConnectionWorkspace.js";
+import {
+  runningConnectionShells,
+  sessionLabels,
+  type ResumeSession,
+  type SessionView,
+  type Shell,
+} from "./ConnectionWorkspace.js";
 import type { QuickSession } from "./QuickConnectionDialog.js";
 import { hostEndpoint } from "./HostKeyDialog.js";
 import type { SessionLink } from "./HostSidebar.js";
@@ -44,7 +50,12 @@ export function message(error: unknown) {
 /** Derive the session state without opening, closing or remounting a pane. */
 export function connectionState(
   tab: WorkspaceTab,
-  { hosts, byHost, pending, ready }: {
+  {
+    hosts,
+    byHost,
+    pending,
+    ready,
+  }: {
     hosts: readonly Host[];
     byHost: ReadonlyMap<string, ConnectionStatus>;
     pending: ReadonlySet<string>;
@@ -59,8 +70,7 @@ export function connectionState(
     status?.state === "waiting" ||
     status?.state === "auth-waiting" ||
     Boolean(status?.reconnect);
-  const mismatched =
-    host && status?.state === "connected" && !!status.route?.length && !connectionTarget(status, host);
+  const mismatched = host && status?.state === "connected" && !!status.route?.length && !connectionTarget(status, host);
   const isReady =
     status?.state === "connected" ||
     (ready.has(tab.hostId) && !busy && status?.state !== "key-changed" && status?.state !== "failed");
@@ -69,8 +79,18 @@ export function connectionState(
 
 /** Preserve the existing per-connection terminal and independent file return links. */
 export function workspaceSessionLinks({
-  hosts, byHost, tabs, workspaceShells, shells, fileSessions, narrow, settings, activeTab,
-  fromDirectory, resumeHost, openTab,
+  hosts,
+  byHost,
+  tabs,
+  workspaceShells,
+  shells,
+  fileSessions,
+  narrow,
+  settings,
+  activeTab,
+  fromDirectory,
+  resumeHost,
+  openTab,
 }: {
   hosts: readonly Host[];
   byHost: ReadonlyMap<string, ConnectionStatus>;

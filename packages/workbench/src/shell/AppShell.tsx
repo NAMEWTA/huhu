@@ -53,11 +53,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { ModuleEntryIntent } from "../contributions.js";
 import { useKeepAlive, ModulePane } from "./keep-alive.js";
 import type { StoreApi } from "zustand/vanilla";
-import {
-  ModuleIconsContext,
-  SettingsPagesContext,
-  type ContributionRegistry,
-} from "../contributions.js";
+import { ModuleIconsContext, SettingsPagesContext, type ContributionRegistry } from "../contributions.js";
 import { host, type VaultHostState } from "../settings/host.js";
 import { useOptionalEngine } from "../engine-client/react.js";
 import { useRegionCycle } from "./region-cycle.js";

@@ -563,6 +563,23 @@ function cssDiagnostics(sources, plugins) {
   return output;
 }
 
+// Leave space for the executable, config and quoting within the Windows UTF-16 command limit.
+function* lintBatches(files) {
+  let batch = [];
+  let length = 0;
+  for (const file of files) {
+    const cost = file.length + 3;
+    if (batch.length && length + cost > 24000) {
+      yield batch;
+      batch = [];
+      length = 0;
+    }
+    batch.push(file);
+    length += cost;
+  }
+  if (batch.length) yield batch;
+}
+
 function javascriptDiagnostics(root, files) {
   if (files.length === 0) return [];
   const temp = mkdtempSync(path.join(tmpdir(), "huhu-ui-author-config-"));
@@ -579,17 +596,21 @@ function javascriptDiagnostics(root, files) {
       }),
     );
     const oxlint = path.join(scriptRoot, "node_modules/oxlint/bin/oxlint");
-    const result = spawnSync(process.execPath, [oxlint, "-c", config, "--format", "json", ...files], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-    });
-    if (result.error) throw result.error;
-    if (![0, 1].includes(result.status) || !result.stdout.trim()) throw new Error(result.stderr || result.stdout);
-    const lint = JSON.parse(result.stdout);
-    if (lint.number_of_files !== files.length)
-      throw new Error(`UI08 只扫描了 ${lint.number_of_files}/${files.length} 个生产界面脚本`);
-    return lint.diagnostics.map(({ code, filename, labels, message }) => {
+    const diagnostics = [];
+    for (const batch of lintBatches(files)) {
+      const result = spawnSync(process.execPath, [oxlint, "-c", config, "--format", "json", ...batch], {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+      });
+      if (result.error) throw result.error;
+      if (![0, 1].includes(result.status) || !result.stdout.trim()) throw new Error(result.stderr || result.stdout);
+      const lint = JSON.parse(result.stdout);
+      if (lint.number_of_files !== batch.length)
+        throw new Error(`UI08 只扫描了 ${lint.number_of_files}/${batch.length} 个生产界面脚本`);
+      diagnostics.push(...lint.diagnostics);
+    }
+    return diagnostics.map(({ code, filename, labels, message }) => {
       const boundary =
         /^\[([\w-]+)\]/.exec(message)?.[1] ??
         (code === "huhu-shared-layout(use-shared-layout)"

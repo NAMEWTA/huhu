@@ -35,13 +35,15 @@ export function useTaskExitFocus({ rowView, active, resolveFocus }: FocusOwner) 
   );
 }
 
-export function useTaskRowExits(options: FocusOwner & {
-  tasks: readonly TaskDto[];
-  completions: ReadonlyMap<string, RowCompletion>;
-  setCompletions: Dispatch<SetStateAction<ReadonlyMap<string, RowCompletion>>>;
-  removed: RemovedRow;
-  setRemoved: Dispatch<SetStateAction<RemovedRow>>;
-}) {
+export function useTaskRowExits(
+  options: FocusOwner & {
+    tasks: readonly TaskDto[];
+    completions: ReadonlyMap<string, RowCompletion>;
+    setCompletions: Dispatch<SetStateAction<ReadonlyMap<string, RowCompletion>>>;
+    removed: RemovedRow;
+    setRemoved: Dispatch<SetStateAction<RemovedRow>>;
+  },
+) {
   const { rowView, tasks, completions, setCompletions, removed, setRemoved } = options;
   const focusAfterRowExit = useTaskExitFocus(options);
 

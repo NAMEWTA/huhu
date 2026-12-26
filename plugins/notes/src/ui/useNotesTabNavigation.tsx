@@ -252,19 +252,20 @@ export function useNotesTabNavigation({
       setBrowse(true);
       return;
     }
-    if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path))
-      openLinked(path);
+    if (every.data?.some((note) => note.path === path) || fileRefs.some((file) => file.path === path)) openLinked(path);
     else {
       setBrowse(true);
       setError("此文件不存在或当前身份无法访问。");
     }
   };
-  const openRequestedPath = (path: string, folder: boolean | undefined, currentNotes: readonly NoteRef[] | undefined) => {
+  const openRequestedPath = (
+    path: string,
+    folder: boolean | undefined,
+    currentNotes: readonly NoteRef[] | undefined,
+  ) => {
     setKnowledgeView("files");
     if (!folder) return openLinked(path);
-    const folderNote = (currentNotes ?? []).find(
-      (x) => x.path.toLowerCase() === `${path.toLowerCase()}/index.md`,
-    );
+    const folderNote = (currentNotes ?? []).find((x) => x.path.toLowerCase() === `${path.toLowerCase()}/index.md`);
     if (folderNote) return openLinked(folderNote.path); // 文件夹笔记：直接打开 index.md（档案则是档案记录标签）
     if (archiveFolderRoute(path)) return openArchiveFolder(path);
     setSection("all");

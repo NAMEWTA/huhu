@@ -160,11 +160,7 @@ export function createTerminalBridge(d: {
     };
     let term: Awaited<ReturnType<typeof attachTerminal>> | null = null;
     const canInput = () =>
-      !opts.observe &&
-      !!lease &&
-      controllers.get(sessionId) === lease &&
-      ws.readyState === ws.OPEN &&
-      !signal?.aborted;
+      !opts.observe && !!lease && controllers.get(sessionId) === lease && ws.readyState === ws.OPEN && !signal?.aborted;
     const handle = (data: Buffer, isBinary: boolean) => {
       if (!term || !canInput()) return;
       if (isBinary) return data.length <= INPUT_FRAME_BYTES ? term.write(data) : undefined; // 单条输入过大直接忽略（也避免帧编码异常）

@@ -49,7 +49,9 @@
     background: var(--muted);
   }
 
-  .ssh-transfer-byte-meter:where([data-state="failed"], [data-state="cancelled"], [data-state="uncertain"]) .ssh-transfer-dot-matrix > span[data-filled] {
+  .ssh-transfer-byte-meter:where([data-state="failed"], [data-state="cancelled"], [data-state="uncertain"])
+    .ssh-transfer-dot-matrix
+    > span[data-filled] {
     background: var(--danger);
   }
 

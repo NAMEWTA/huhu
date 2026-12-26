@@ -85,8 +85,7 @@ vi.mock("@huhu/workbench", async (original) => {
     useQueryClient: () => fake.qc,
     useHasCapability: (name: string) => fake.data.get(name) !== false,
     useCapability: (name: string, input?: { spaceId?: string; limit?: number }, options?: { enabled?: boolean }) => {
-      if (name === "homecli.history.local.list" && input?.limit === 1)
-        fake.historyCountReads(input, options?.enabled);
+      if (name === "homecli.history.local.list" && input?.limit === 1) fake.historyCountReads(input, options?.enabled);
       const data = fake.data.get(`${name}:${input?.spaceId}`) ?? fake.data.get(name);
       const error = fake.errors.get(name);
       return {
@@ -1505,16 +1504,40 @@ test("任务临时目录只展示真实受控会话的唯一位置，选择后�
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.layout.local.get", { spaceId: space.id, writable: true, version: 0, layout: { tabs: [] } });
   const valid = {
-    id: "task-one", spaceId: "space-task" + "1".repeat(32), name: "任务终端", provider: "shell",
-    cwd: "/fixture/authorized-task", terminalId: "terminal-one", generation: "generation-one", controlled: true,
+    id: "task-one",
+    spaceId: "space-task" + "1".repeat(32),
+    name: "任务终端",
+    provider: "shell",
+    cwd: "/fixture/authorized-task",
+    terminalId: "terminal-one",
+    generation: "generation-one",
+    controlled: true,
     state: "running",
   };
   fake.data.set("homecli.sessions.list", [
     valid,
     { ...valid, id: "same-owner", cwd: "/fixture/duplicate-task" },
-    { ...valid, id: "not-controlled", spaceId: "space-task" + "2".repeat(32), cwd: "/fixture/not-controlled", controlled: false },
-    { ...valid, id: "no-generation", spaceId: "space-task" + "3".repeat(32), cwd: "/fixture/no-generation", generation: undefined },
-    { ...valid, id: "no-terminal", spaceId: "space-task" + "4".repeat(32), cwd: "/fixture/no-terminal", terminalId: null },
+    {
+      ...valid,
+      id: "not-controlled",
+      spaceId: "space-task" + "2".repeat(32),
+      cwd: "/fixture/not-controlled",
+      controlled: false,
+    },
+    {
+      ...valid,
+      id: "no-generation",
+      spaceId: "space-task" + "3".repeat(32),
+      cwd: "/fixture/no-generation",
+      generation: undefined,
+    },
+    {
+      ...valid,
+      id: "no-terminal",
+      spaceId: "space-task" + "4".repeat(32),
+      cwd: "/fixture/no-terminal",
+      terminalId: null,
+    },
     { ...valid, id: "not-task", spaceId: "ordinary", cwd: "/fixture/not-task" },
   ]);
   await mount(<HomecliModule section="" onSection={() => {}} />);
@@ -1522,7 +1545,9 @@ test("任务临时目录只展示真实受控会话的唯一位置，选择后�
   expect([...directory.querySelectorAll("button")].map((row) => row.textContent?.trim())).toEqual(["authorized-task"]);
   await click(directory.querySelector<HTMLButtonElement>("button")!);
   expect(directory.querySelector("button")?.getAttribute("aria-current")).toBe("page");
-  expect(outer.querySelector<HTMLButtonElement>('.homecli-space-heading button[aria-label="新建会话"]')?.disabled).toBe(true);
+  expect(outer.querySelector<HTMLButtonElement>('.homecli-space-heading button[aria-label="新建会话"]')?.disabled).toBe(
+    true,
+  );
   expect(capability("homecli.sessions.launchInWorkspace")).toHaveLength(0);
   expect(fake.call.mock.calls.filter(([, , options]) => options?.write)).toEqual([]);
 });
@@ -4046,9 +4071,10 @@ test("关联工作树读取失败保留原目录边界，核对恢复后只应�
   fake.data.set("homecli.machines.list", graphHosts("fixture-core"));
   fake.data.set("homecli.workspaces.local.list", [space]);
   fake.data.set("homecli.workspaces.list", []);
-  fake.data.set("homecli.layout.local.get", graphLayout(space.id, true, [
-    { id: "linked-tab", pane: { kind: "leaf", id: "linked-leaf", sessionId: shell.id } },
-  ]));
+  fake.data.set(
+    "homecli.layout.local.get",
+    graphLayout(space.id, true, [{ id: "linked-tab", pane: { kind: "leaf", id: "linked-leaf", sessionId: shell.id } }]),
+  );
   fake.data.set("homecli.sessions.list", [shell]);
   fake.data.set(`${local}.gitSummary`, { branch: "main", ahead: 0, behind: 0, linked: false });
   fake.data.set(`${local}.changes`, { revision: "status", branch: "review", files: [] });
@@ -4138,10 +4164,18 @@ test("工作台模态跨退出动画和重新打开保留原草稿、归还焦�
     version: 1,
     layout: { tabs: [{ id: "tab", pane: { kind: "leaf", id: "pane", sessionId: "shell" } }] },
   });
-  fake.data.set("homecli.sessions.list", [{
-    id: "shell", spaceId: space.id, provider: "shell", name: "持续的原终端",
-    terminalId: "owned-terminal", cwd: space.root, state: "running", generation: "same-generation",
-  }]);
+  fake.data.set("homecli.sessions.list", [
+    {
+      id: "shell",
+      spaceId: space.id,
+      provider: "shell",
+      name: "持续的原终端",
+      terminalId: "owned-terminal",
+      cwd: space.root,
+      state: "running",
+      generation: "same-generation",
+    },
+  ]);
   fake.data.set("homecli.runtime.catalog.detect", [{ id: "codex", displayName: "Codex", installed: true }]);
   rememberSpaceSelection("fixture", space.id);
   const render = () => mount(<HomecliModule section="" onSection={() => {}} />, "full");
@@ -4156,9 +4190,16 @@ test("工作台模态跨退出动画和重新打开保留原草稿、归还焦�
   };
   const openSpace = async () => {
     await act(() => command.focus());
-    await act(() => window.dispatchEvent(new KeyboardEvent("keydown", {
-      key: "n", ctrlKey: true, shiftKey: true, cancelable: true,
-    })));
+    await act(() =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "n",
+          ctrlKey: true,
+          shiftKey: true,
+          cancelable: true,
+        }),
+      ),
+    );
     expect(dialog()?.dataset.testid).toBe("space-dialog");
   };
   const folder = () => dialog().querySelector<HTMLInputElement>('[aria-label="工作目录"]')!;
@@ -4216,7 +4257,11 @@ test("工作台模态跨退出动画和重新打开保留原草稿、归还焦�
   expect(name().value).toBe("未提交的 Space");
   await closeAnimated(command);
   for (const cap of [
-    "homecli.workspaces.local.save", "homecli.workspaces.local.delete",
-    "homecli.sessions.assignSpace", "homecli.sessions.rename", "homecli.sessions.launchInWorkspace",
-  ]) expect(capability(cap)).toHaveLength(0);
+    "homecli.workspaces.local.save",
+    "homecli.workspaces.local.delete",
+    "homecli.sessions.assignSpace",
+    "homecli.sessions.rename",
+    "homecli.sessions.launchInWorkspace",
+  ])
+    expect(capability(cap)).toHaveLength(0);
 });

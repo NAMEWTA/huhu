@@ -6,8 +6,10 @@ import type { NoteRef } from "./NoteExplorer.js";
 import type { DialogState } from "./NotesModule.js";
 import type { NotesModuleDialogs } from "./NotesModuleDialogs.js";
 
-type DialogActions = Pick<ComponentProps<typeof NotesModuleDialogs>,
-  "onCreateNote" | "onCreateFolder" | "onRename" | "onVersion" | "onMove" | "onRemoved">;
+type DialogActions = Pick<
+  ComponentProps<typeof NotesModuleDialogs>,
+  "onCreateNote" | "onCreateFolder" | "onRename" | "onVersion" | "onMove" | "onRemoved"
+>;
 
 interface DialogCommandSource {
   allowCreate: boolean;
@@ -30,8 +32,21 @@ interface DialogCommandSource {
 /** The existing dialog submit sequences. The shell supplies the one true
  * creation gate, document move barrier, write call and tab remapping. */
 export function notesDialogActions({
-  allowCreate, creatingNote, newNote, vaultRef, vaultId, run, setDialog, setError, openNote, expandTo,
-  holdOpenPaths, beforeMove, remapSelected, feedback, refresh,
+  allowCreate,
+  creatingNote,
+  newNote,
+  vaultRef,
+  vaultId,
+  run,
+  setDialog,
+  setError,
+  openNote,
+  expandTo,
+  holdOpenPaths,
+  beforeMove,
+  remapSelected,
+  feedback,
+  refresh,
 }: DialogCommandSource): DialogActions {
   return {
     onCreateNote: async (v) => {
@@ -62,12 +77,12 @@ export function notesDialogActions({
       holdOpenPaths(note.path, async () => {
         if (!(await beforeMove(note))) return;
         const r = await run<{ moved: Record<string, string> }>("notes.rename", {
-              path: note.path,
-              newName: name,
+          path: note.path,
+          newName: name,
         });
         if (r) {
-              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-              setDialog(null);
+          for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
+          setDialog(null);
         }
       }),
     onVersion: async (note, title) => {
@@ -78,12 +93,12 @@ export function notesDialogActions({
       holdOpenPaths(note.path, async () => {
         if (!(await beforeMove(note))) return;
         const r = await run<{ moved: Record<string, string> }>("notes.move", {
-              path: note.path,
-              targetDir: dir,
+          path: note.path,
+          targetDir: dir,
         });
         if (r) {
-              for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
-              setDialog(null);
+          for (const [from, to] of Object.entries(r.moved)) remapSelected(from, to);
+          setDialog(null);
         }
       }),
     onRemoved: (result) => {

@@ -111,9 +111,7 @@ export function useTaskCreateSurface({
     <TaskEditor
       key={editor.session}
       open={editor.open}
-      onClosed={() =>
-        setEditor((current) => (current?.session === editor.session && !current.open ? null : current))
-      }
+      onClosed={() => setEditor((current) => (current?.session === editor.session && !current.open ? null : current))}
       task={null}
       initial={editor.initial}
       folders={folders}

@@ -1,19 +1,19 @@
 import { errors } from "@huhu/contracts";
-import { SnapshotIncomplete, takeSnapshot } from "../watch/snapshot.js";
-import { RootChanged, type ReadOnlyRoot } from "../identity.js";
+import type { takeSnapshot } from "../watch/snapshot.js";
+import type { ReadOnlyRoot } from "../identity.js";
 import type { VaultFiles } from "../write.js";
 import { SearchCorpus } from "./search-corpus.js";
 import { SearchIndex, type SearchHit, type SearchOptions } from "./search.js";
 import { IndexSourceReader, searchFileKey, type NoteMeta, type SearchAccess } from "./index-file-source.js";
-import {
-  IndexProjection,
-  type Changes,
-  type ProjectionMutationPort,
-  type TreeEntry,
-} from "./index-projection.js";
+import { IndexProjection, type Changes, type ProjectionMutationPort, type TreeEntry } from "./index-projection.js";
 import { IndexWatchPreparation } from "./index-watch-preparation.js";
 import type { WatchPreparationRenewal } from "../watch/preparation-fence.js";
-import { recoveryAttempt, recoveryFailureFrom, repairObservedRead, type RecoveryFailure } from "./index-read-recovery.js";
+import {
+  recoveryAttempt,
+  recoveryFailureFrom,
+  repairObservedRead,
+  type RecoveryFailure,
+} from "./index-read-recovery.js";
 import { cleanupError, IndexPublication } from "./index-publication.js";
 
 export { searchFileKey };
@@ -91,23 +91,6 @@ export class VaultIndex {
     return !!this.binding && (!this.binding.current() || this.binding.revision !== this.publishedRevision);
   }
 
-  private snapshot(recovering = false) {
-    const binding = this.binding;
-    const revision = binding?.revision;
-    try {
-      return takeSnapshot(
-        this.root,
-        recovering ? "verify" : false,
-        undefined,
-        binding ? () => binding.assertCurrent(revision) : undefined,
-        recovering,
-      );
-    } catch (error) {
-      if (error instanceof RootChanged || (recovering && error instanceof SnapshotIncomplete)) return;
-      throw error;
-    }
-  }
-
   private retirementFailure?: unknown;
 
   // 新代次已发布。退役失败需要报告，但不能把管理版本留在旧代次。
@@ -148,7 +131,7 @@ export class VaultIndex {
     const recovering =
       !!binding &&
       (revision !== this.publishedRevision || (snapshot !== undefined && revision !== this.watchedRevision));
-    const snap = snapshot ?? this.snapshot(recovering);
+    const snap = snapshot ?? this.source.snapshot(recovering);
     if (!snap || (binding && (!binding.current() || binding.revision !== revision))) return false;
     const attempt = recovering ? recoveryAttempt(this.recoveryFailure, snap, !!snapshot, this.source) : undefined;
     if (attempt === "wait") return false;
@@ -164,7 +147,11 @@ export class VaultIndex {
       // 普通构建可部分成功。原根回归时要等脏路径补刷结束，再决定是否允许监听推进基线。
       if (recovering && this.projection.failedPaths.size) {
         this.recoveryFailure = recoveryFailureFrom(
-          this.projection.failedPaths, snap, attempt, this.recoveryFailure, !!snapshot,
+          this.projection.failedPaths,
+          snap,
+          attempt,
+          this.recoveryFailure,
+          !!snapshot,
         );
         return false;
       }
@@ -200,7 +187,11 @@ export class VaultIndex {
 
   get searchIncomplete(): boolean {
     return (
-      this.rootUnavailable || !this.built || this.searchCleared || this.search.needsRebuild || this.projection.failedPaths.size > 0
+      this.rootUnavailable ||
+      !this.built ||
+      this.searchCleared ||
+      this.search.needsRebuild ||
+      this.projection.failedPaths.size > 0
     );
   }
 
@@ -275,10 +266,13 @@ export class VaultIndex {
       this._indexing = false;
       const published = this.search === nextSearch;
       const persisted =
-        started && this.corpus?.rebuilding && this.corpus.finish(published, published && this.projection.failedPaths.size === 0);
+        started &&
+        this.corpus?.rebuilding &&
+        this.corpus.finish(published, published && this.projection.failedPaths.size === 0);
       this.corpus?.settleLive(published, (p) => this.search.sourceOf(p));
       if (published && this.corpus) {
-        if (this.publication.requested && (!persisted || !this.projection.failedPaths.size)) this.corpus.recordPersistence(null, !!persisted);
+        if (this.publication.requested && (!persisted || !this.projection.failedPaths.size))
+          this.corpus.recordPersistence(null, !!persisted);
         if (first && this.publication.requested && !persisted) this.corpus.requestPurge(null);
         this.corpus.requestPurge(removed);
         if (persisted && removed.size) this.publication.reconcileCleanup();
@@ -293,7 +287,7 @@ export class VaultIndex {
    */
   reconcile(): { path: string; change: "created" | "modified" | "deleted" }[] {
     if (this.rootUnavailable) return [];
-    const snap = this.snapshot();
+    const snap = this.source.snapshot();
     if (!snap) return [];
     const changes = this.projection.snapshotChanges(snap);
     if (changes.length > 0) this.applyChanges(changes);
@@ -341,9 +335,15 @@ export class VaultIndex {
         eventFence();
       const prepared = await this.preparation
         .stageFreshCreation(changes, owner, current, () => this.publication.withdrawn)
-        .then((rows) => (rows && current()
-          ? this.preparation.stageCreationProjection(rows, current, () => !this.searchIncomplete && !this.publication.withdrawn.size)
-          : undefined))
+        .then((rows) =>
+          rows && current()
+            ? this.preparation.stageCreationProjection(
+                rows,
+                current,
+                () => !this.searchIncomplete && !this.publication.withdrawn.size,
+              )
+            : undefined,
+        )
         .catch(() => undefined);
       if (!prepared || !current() || !this.publication.freshCreationBatch(changes)) {
         // A distinct later native event may cancel an otherwise healthy
@@ -377,7 +377,12 @@ export class VaultIndex {
   }
 
   hasFailedWatchRead(path: string): boolean {
-    return this.projection.failedPaths.has(path) && !this.publication.withdrawn.has(path) && !this.searchCleared && !this.search.needsRebuild;
+    return (
+      this.projection.failedPaths.has(path) &&
+      !this.publication.withdrawn.has(path) &&
+      !this.searchCleared &&
+      !this.search.needsRebuild
+    );
   }
 
   /**
@@ -390,22 +395,30 @@ export class VaultIndex {
     if (this._indexing || !this.publication.requested || this.corpus?.mandatoryPending) return false;
     const search = this.search;
     const policy = this.publication.requested;
-    return repairObservedRead(rel, this.source, this.projection, search, this.corpus, () => this.publication.withdrawn, {
-      beforePhysical: (tree) =>
-        !this.closed &&
-        !this._indexing &&
-        !this.rootUnavailable &&
-        this.search === search &&
-        this.publication.requested === policy &&
-        this.hasFailedWatchRead(rel) &&
-        this.projection.tree.get(rel) === tree,
-      afterPhysical: (tree) =>
-        !this.closed &&
-        !this.rootUnavailable &&
-        this.publication.requested === policy &&
-        this.hasFailedWatchRead(rel) &&
-        this.projection.tree.get(rel) === tree,
-    });
+    return repairObservedRead(
+      rel,
+      this.source,
+      this.projection,
+      search,
+      this.corpus,
+      () => this.publication.withdrawn,
+      {
+        beforePhysical: (tree) =>
+          !this.closed &&
+          !this._indexing &&
+          !this.rootUnavailable &&
+          this.search === search &&
+          this.publication.requested === policy &&
+          this.hasFailedWatchRead(rel) &&
+          this.projection.tree.get(rel) === tree,
+        afterPhysical: (tree) =>
+          !this.closed &&
+          !this.rootUnavailable &&
+          this.publication.requested === policy &&
+          this.hasFailedWatchRead(rel) &&
+          this.projection.tree.get(rel) === tree,
+      },
+    );
   }
 
   /** 自写后主动刷新，返回无法确认已更新或已删除的路径。 */
@@ -435,7 +448,8 @@ export class VaultIndex {
    * row order among all paths that still need checking. It cannot validate a
    * new generation or disclose paths on its own. */
   recheckSearchPaths(provenDenied: ReadonlySet<string>, verify: (path: string) => boolean): boolean {
-    if (this.awaitingFirstBuild || this.closed || this.rootUnavailable || this.publication.requested === null) return false;
+    if (this.awaitingFirstBuild || this.closed || this.rootUnavailable || this.publication.requested === null)
+      return false;
     return this.search.recheckSearchPaths(provenDenied, verify);
   }
 

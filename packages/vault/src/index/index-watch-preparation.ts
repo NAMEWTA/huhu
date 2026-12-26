@@ -1,7 +1,13 @@
 import { lstatSync, realpathSync, type BigIntStats } from "node:fs";
 import path from "node:path";
 import { regular, type IndexSourceReader, type NoteMeta } from "./index-file-source.js";
-import type { Changes, IndexProjection, PreparedCreation, PreparedCreationProjection, TreeEntry } from "./index-projection.js";
+import type {
+  Changes,
+  IndexProjection,
+  PreparedCreation,
+  PreparedCreationProjection,
+  TreeEntry,
+} from "./index-projection.js";
 import type { SearchDoc, SearchIndex, SearchSource } from "./search.js";
 
 // An individual synchronous observation still cannot guarantee a host's I/O

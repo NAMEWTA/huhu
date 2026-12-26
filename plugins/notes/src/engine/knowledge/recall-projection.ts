@@ -1,6 +1,13 @@
 import { lstatSync } from "node:fs";
 import path from "node:path";
-import { HuhuError, decodeKnowledgeRef, encodeKnowledgeRef, type KnowledgeReadItem, type KnowledgeScope, type KnowledgeSource } from "@huhu/contracts";
+import {
+  HuhuError,
+  decodeKnowledgeRef,
+  encodeKnowledgeRef,
+  type KnowledgeReadItem,
+  type KnowledgeScope,
+  type KnowledgeSource,
+} from "@huhu/contracts";
 import type { CapabilityContext, HuhuApi } from "@huhu/kernel";
 import { assertUnlinkedPath } from "../vault-path.js";
 import type { KnowledgeCatalog } from "./catalog.js";
@@ -115,12 +122,7 @@ export class RecallProjection {
     return { item, content: projection, redacted: projection !== text };
   }
 
-  sourcePathAllowed(
-    ctx: CapabilityContext,
-    view: KnowledgeSnapshot,
-    rel: string,
-    paths: Map<string, KnowledgeSource>,
-  ) {
+  sourcePathAllowed(ctx: CapabilityContext, view: KnowledgeSnapshot, rel: string, paths: Map<string, KnowledgeSource>) {
     const source = paths.get(rel);
     const allowed =
       this.rawFilter(ctx, view, paths, undefined, "recall")(rel) &&
@@ -136,12 +138,7 @@ export class RecallProjection {
     }
   }
 
-  raw(
-    ctx: CapabilityContext,
-    view: KnowledgeSnapshot,
-    ref: ReturnType<typeof refParts>,
-    purpose: Purpose = "recall",
-  ) {
+  raw(ctx: CapabilityContext, view: KnowledgeSnapshot, ref: ReturnType<typeof refParts>, purpose: Purpose = "recall") {
     if (
       ref.revision &&
       tombstones(view).some((item) => deniesRef(item, encodeKnowledgeRef({ ...ref, revision: ref.revision! })))
@@ -301,12 +298,7 @@ export class RecallProjection {
     );
   }
 
-  eligibleMemory(
-    ctx: CapabilityContext,
-    view: KnowledgeSnapshot,
-    row: MemoryRecord,
-    purpose: Purpose = "recall",
-  ) {
+  eligibleMemory(ctx: CapabilityContext, view: KnowledgeSnapshot, row: MemoryRecord, purpose: Purpose = "recall") {
     return (
       this.visibleMemory(ctx, row, purpose) &&
       this.memory.historicalAllowed(ctx, view, row, row, purpose) &&

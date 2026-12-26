@@ -232,7 +232,7 @@ if (mode === "appimage") {
   const app = await launch(executable, [], "vault", 25000);
   metrics.desktopInitialized = true;
   result.startupMs = app.witnessMs;
-  let cleanupFailure;
+  const failures = [];
   try {
     await app.close({ deferDrain: true });
     cli(bin, ["engine", "stop", "--vault", vault]);
@@ -258,18 +258,21 @@ if (mode === "appimage") {
     assert.ok(fresh.value.pid > 0);
     metrics.cliStartedEngine = true;
   } catch (error) {
-    cleanupFailure = error;
-    throw error;
-  } finally {
-    app.registry.dispose();
-    try {
-      cli(bin, ["engine", "stop", "--vault", vault]);
-      assert.equal(findDescriptor(), null);
-    } catch (error) {
-      if (cleanupFailure) throw new AggregateError([cleanupFailure, error], "CLI smoke and private cleanup incomplete");
-      throw error;
-    }
+    failures.push(error);
   }
+  try {
+    app.registry.dispose();
+  } catch (error) {
+    failures.push(error);
+  }
+  try {
+    cli(bin, ["engine", "stop", "--vault", vault]);
+    assert.equal(findDescriptor(), null);
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length > 1) throw new AggregateError(failures, "CLI smoke and private cleanup incomplete");
+  if (failures.length) throw failures[0];
 }
 assert.equal(await ownedFileDigest(artifact), assetSha);
 result.originalSmokeQualified = true;

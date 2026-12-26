@@ -55,7 +55,10 @@ beforeEach(() => {
   vi.stubGlobal("huhuHost", { pickOpenPath: async () => null });
   hidden = false;
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
-  localStorage.setItem("huhu.ssh.device-preferences.v1", JSON.stringify({ followShellDirectory: true, followFileDirectory: true }));
+  localStorage.setItem(
+    "huhu.ssh.device-preferences.v1",
+    JSON.stringify({ followShellDirectory: true, followFileDirectory: true }),
+  );
   call.mockClear();
   observe.mockReset().mockResolvedValue(ready());
   prepare.mockReset();
@@ -74,24 +77,43 @@ afterEach(async () => {
 
 function pending<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((accept) => { resolve = accept; });
+  const promise = new Promise<T>((accept) => {
+    resolve = accept;
+  });
   return { promise, resolve };
 }
-const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const visibility = (value: boolean) => act(async () => {
-  hidden = value;
-  document.dispatchEvent(new Event("visibilitychange"));
-});
-const render = (shown: boolean, pane = "files") => act(async () => {
-  const files = <FilesPanel session={session} followDirectory previewActive={shown} compact />;
-  root.render(<CrossfadeSwitch mode="instant" activeKey={pane} panes={[{ key: "files", node: files }, { key: "other", node: null }]} />);
-});
+const tick = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const visibility = (value: boolean) =>
+  act(async () => {
+    hidden = value;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+const render = (shown: boolean, pane = "files") =>
+  act(async () => {
+    const files = <FilesPanel session={session} followDirectory previewActive={shown} compact />;
+    root.render(
+      <CrossfadeSwitch
+        mode="instant"
+        activeKey={pane}
+        panes={[
+          { key: "files", node: files },
+          { key: "other", node: null },
+        ]}
+      />,
+    );
+  });
 const rows = (key: string) => call.mock.calls.filter(([cap]) => cap === key);
-const clickDocs = () => act(async () => {
-  const button = [...container.querySelectorAll<HTMLButtonElement>("[data-testid='files-open']")].find((item) => item.textContent === "docs");
-  expect(button).toBeDefined();
-  button!.click();
-});
+const clickDocs = () =>
+  act(async () => {
+    const button = [...container.querySelectorAll<HTMLButtonElement>("[data-testid='files-open']")].find(
+      (item) => item.textContent === "docs",
+    );
+    expect(button).toBeDefined();
+    button!.click();
+  });
 
 test("retained SSH file panels stop the 500ms follow observer across tab, drawer and document visibility", async () => {
   await render(false);
@@ -151,7 +173,6 @@ test("a prepared file-to-shell change cannot regain ownership after a hide and r
   expect(rows("ssh.fileSessions.commitDirectory")).toHaveLength(1);
 });
 
-
 test("turning off and back on only the reverse direction retires an earlier prepared change without restarting observation", async () => {
   const gate = pending<PreparedFileDirectory>();
   const response = { path: "/docs", entries, skipped: false, follow: "11111111-1111-4111-8111-111111111111" };
@@ -160,8 +181,12 @@ test("turning off and back on only the reverse direction retires an earlier prep
   const initialReadCount = observe.mock.calls.length;
   await clickDocs();
   expect(prepare).toHaveBeenCalledTimes(1);
-  await act(() => { saveDevicePreferences({ followFileDirectory: false }); });
-  await act(() => { saveDevicePreferences({ followFileDirectory: true }); });
+  await act(() => {
+    saveDevicePreferences({ followFileDirectory: false });
+  });
+  await act(() => {
+    saveDevicePreferences({ followFileDirectory: true });
+  });
   expect(observe).toHaveBeenCalledTimes(initialReadCount);
   await act(async () => gate.resolve(response));
   expect(rows("ssh.fileSessions.commitDirectory")).toHaveLength(0);

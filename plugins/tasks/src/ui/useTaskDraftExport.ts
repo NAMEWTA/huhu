@@ -7,7 +7,16 @@ import type { EditorDraft, TaskEditorComparison, TaskEditorProps } from "./task-
 
 /** Export feedback belongs to the exact local draft revision, not the form layout. */
 export function useTaskDraftExport({
-  draft, tagInput, recovery, comparison, conflict, dirty, writable, folders, frozen, rescueDraft,
+  draft,
+  tagInput,
+  recovery,
+  comparison,
+  conflict,
+  dirty,
+  writable,
+  folders,
+  frozen,
+  rescueDraft,
 }: {
   draft: EditorDraft;
   tagInput: string;

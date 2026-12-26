@@ -23,14 +23,20 @@ async function fixture() {
     auditDir: local,
     externalAudit: { directory: external, vaultInstance: "fixture-vault" },
     now: () => new Date("2026-12-20T10:00:00Z"),
-    withManagedAuth: async () => { throw new Error("the audit reader must never establish a connection"); },
+    withManagedAuth: async () => {
+      throw new Error("the audit reader must never establish a connection");
+    },
     publish: () => {},
   });
   return { local, external, manager };
 }
 
 const row = (hostId: string, action: string, detail = ""): AuditEntry => ({
-  at: "2026-12-20T10:00:00.000Z", hostId, action, detail, result: "ok",
+  at: "2026-12-20T10:00:00.000Z",
+  hostId,
+  action,
+  detail,
+  result: "ok",
 });
 const encoded = (items: AuditEntry[]) => items.map((entry) => JSON.stringify(entry)).join("\n");
 
@@ -50,9 +56,12 @@ test("最近两条 SSH 审计从真实月文件尾部异步取回，不读取较
   expect((await pending).map((item) => item.action)).toEqual(["second", "first"]);
   const calls = reads.mock.calls.map((args) => ({ length: args[2], position: args[3] }));
   expect(calls.length).toBeGreaterThan(0);
-  expect(calls.every(({ length, position }) =>
-    typeof length === "number" && length > 0 && typeof position === "number" && position >= size - 128 * 1024,
-  )).toBe(true);
+  expect(
+    calls.every(
+      ({ length, position }) =>
+        typeof length === "number" && length > 0 && typeof position === "number" && position >= size - 128 * 1024,
+    ),
+  ).toBe(true);
   expect(calls.reduce((sum, call) => sum + Number(call.length), 0)).toBeLessThanOrEqual(128 * 1024);
 });
 
@@ -61,7 +70,10 @@ test("稀疏筛选跨多个块保留完整 UTF-8、空行和没有最终换行�
   const first = row("target", "最早", "跨边界🦉".repeat(18_111));
   const recent = row("target", "最后", "汉字🍊");
   const many = Array.from({ length: 2_700 }, (_, index) => row("other", String(index), "无关".repeat(18)));
-  await writeFile(path.join(local, month), JSON.stringify(first) + "\n\n" + encoded(many) + "\r\n" + JSON.stringify(recent));
+  await writeFile(
+    path.join(local, month),
+    JSON.stringify(first) + "\n\n" + encoded(many) + "\r\n" + JSON.stringify(recent),
+  );
   expect(await manager.auditList("target", 2)).toEqual([recent, first]);
 });
 
@@ -78,12 +90,28 @@ test("没有本月文件返回空；读取中的迹线中止时不能交付部�
 
 test("外部审计在异步读取后重核主体和获准路由，不向结果投射内部细节", async () => {
   const { manager } = await fixture();
-  const initial = new Map([["h1", { routeRevision: "r1" }], ["h2", { routeRevision: "r2" }]]);
-  const current = vi.fn(() => new Map([["h1", { routeRevision: "r-new" }], ["h2", { routeRevision: "r2" }]]));
+  const initial = new Map([
+    ["h1", { routeRevision: "r1" }],
+    ["h2", { routeRevision: "r2" }],
+  ]);
+  const current = vi.fn(
+    () =>
+      new Map([
+        ["h1", { routeRevision: "r-new" }],
+        ["h2", { routeRevision: "r2" }],
+      ]),
+  );
   manager.recordExternalAudit("owner-a", { hostId: "h1", routeRevision: "r1" }, "connect", "ok");
   manager.recordExternalAudit("owner-a", { hostId: "h2", routeRevision: "r2" }, "exec", "ok");
   manager.recordExternalAudit("owner-b", { hostId: "h2", routeRevision: "r2" }, "exec", "failed");
-  const result = await manager.externalAuditList("owner-a", initial, undefined, 10, current, new AbortController().signal);
+  const result = await manager.externalAuditList(
+    "owner-a",
+    initial,
+    undefined,
+    10,
+    current,
+    new AbortController().signal,
+  );
   expect(current).toHaveBeenCalledOnce();
   expect(result).toEqual([row("h2", "exec")]);
   expect(Object.keys(result[0]!).sort()).toEqual(["action", "at", "detail", "hostId", "result"]);

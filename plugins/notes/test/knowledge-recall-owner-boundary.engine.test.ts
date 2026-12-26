@@ -14,12 +14,21 @@ function success<T>(result: CapabilityResult<T>) {
 test("recall keeps one ranked source order, read budget and current receipt across real corpus and memory projections", async () => {
   using directory = mkdtempDisposableSync(path.join(tmpdir(), "huhu-recall-owners-"));
   for (let index = 0; index < 25; index++) {
-    writeFileSync(path.join(directory.path, `ordinary-${index}.md`), "# Ordinary fixture\nIndependent orchard notes.\n");
+    writeFileSync(
+      path.join(directory.path, `ordinary-${index}.md`),
+      "# Ordinary fixture\nIndependent orchard notes.\n",
+    );
   }
   const sourceText = "# Amber one\nSaffron owner fixture and original evidence.\n";
   writeFileSync(path.join(directory.path, "amber-one.md"), sourceText);
-  writeFileSync(path.join(directory.path, "amber-two.md"), "# Amber two\nSaffron owner fixture and alternate observation.\n");
-  writeFileSync(path.join(directory.path, "amber-three.md"), "# Amber three\nSaffron owner fixture and third observation.\n");
+  writeFileSync(
+    path.join(directory.path, "amber-two.md"),
+    "# Amber two\nSaffron owner fixture and alternate observation.\n",
+  );
+  writeFileSync(
+    path.join(directory.path, "amber-three.md"),
+    "# Amber three\nSaffron owner fixture and third observation.\n",
+  );
   const engine = await boot({ vaultPath: directory.path, create: true });
   const call = <C extends KnowledgeCapabilityName>(capability: C, input: unknown) =>
     engine.dispatcher.call("desktop", {

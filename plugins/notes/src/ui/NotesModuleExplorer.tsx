@@ -20,7 +20,17 @@ export function useNotesExplorerFilters() {
   const [textQuery, setTextQuery] = useState("");
   const canSearch = useHasCapability("vault.search");
   return {
-    section, setSection, tag, setTag, query, setQuery, archiveQuery, setArchiveQuery, textQuery, setTextQuery, canSearch,
+    section,
+    setSection,
+    tag,
+    setTag,
+    query,
+    setQuery,
+    archiveQuery,
+    setArchiveQuery,
+    textQuery,
+    setTextQuery,
+    canSearch,
   };
 }
 
@@ -152,9 +162,33 @@ export function renderNotesExplorer(
     filters;
   const { every, tags, calendarDate, calendarToday, dailyDates } = lists;
   const { notes, indexEntries, searching, fullText } = search;
-  const { archiveTab, archivesActive, clearTreeRequest, remapSelected, selectedFolder, fileCommand, runFileCommand, openNote,
-    chooseFolder, openArchivesHome, renderArchivesPanel, currentFolder } = navigation;
-  const { dispatch, beforeMutate, holdOpenPaths, run, refresh, setDialog, setMenu, createNote, selectDaily, engine, feedback } = commands;
+  const {
+    archiveTab,
+    archivesActive,
+    clearTreeRequest,
+    remapSelected,
+    selectedFolder,
+    fileCommand,
+    runFileCommand,
+    openNote,
+    chooseFolder,
+    openArchivesHome,
+    renderArchivesPanel,
+    currentFolder,
+  } = navigation;
+  const {
+    dispatch,
+    beforeMutate,
+    holdOpenPaths,
+    run,
+    refresh,
+    setDialog,
+    setMenu,
+    createNote,
+    selectDaily,
+    engine,
+    feedback,
+  } = commands;
   const { tab, allowCreate, menu, locale, calendarWeekStart } = context;
   return (
     <NoteExplorer

@@ -425,69 +425,65 @@ async function start(
     env,
     call,
     stop: async () => {
+      // 退出后 Engine 进程必须在 10 秒内消失（Herdr Core 允许保留）
+      const runtime = path.join(vault, ".huhu", "runtime");
+      let pid = 0;
       try {
-        // 退出后 Engine 进程必须在 10 秒内消失（Herdr Core 允许保留）
-        const runtime = path.join(vault, ".huhu", "runtime");
-        let pid = 0;
-        try {
-          const d = readdirSync(runtime)[0];
-          if (d) {
-            const descriptor = path.join(runtime, d, "engine.json");
-            if (strictOwned) {
-              const info = lstatSync(descriptor);
-              if (!info.isFile() || info.nlink !== 1 || realpathSync.native(descriptor) !== descriptor)
-                throw new Error("strict owned Engine descriptor differs");
-            }
-            pid = Number(readFileSync(descriptor, "utf8").match(/"pid":(\d+)/)?.[1]);
+        const d = readdirSync(runtime)[0];
+        if (d) {
+          const descriptor = path.join(runtime, d, "engine.json");
+          if (strictOwned) {
+            const info = lstatSync(descriptor);
+            if (!info.isFile() || info.nlink !== 1 || realpathSync.native(descriptor) !== descriptor)
+              throw new Error("strict owned Engine descriptor differs");
           }
-        } catch {
-          // 没有端点描述：Engine 已自行清理
+          pid = Number(readFileSync(descriptor, "utf8").match(/"pid":(\d+)/)?.[1]);
         }
-        if (strictRuntime) {
-          await closeOwnedLinuxPackaged(app, vault, strictRuntime, env, registry, pid > 0 ? pid : undefined);
-          expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
-          rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-          rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-          rmSync(strictRuntime, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-          return; // never enters the legacy Linux global scan
-        }
-        if (strictOwned) {
-          const appPids = await app.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
-          expect(appPids, "strict owned Engine must be observed by this actual Electron launch").toContain(pid);
-        }
-        await app.close();
+      } catch {
+        // 没有端点描述：Engine 已自行清理
+      }
+      if (strictRuntime) {
+        await closeOwnedLinuxPackaged(app, vault, strictRuntime, env, registry, pid > 0 ? pid : undefined);
         expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
-        if (pid > 0) {
-          const deadline = Date.now() + 10_000;
-          const alive = () => {
-            try {
-              process.kill(pid, 0);
-              return true;
-            } catch {
-              return false;
-            }
-          };
-          while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
-          expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
-        }
-        await stopVaultCore(vault, env);
-        if (strictOwned) {
-          if (!strictCore) throw new Error("strict packaged Core endpoint was not allocated");
-          await closeOwnedNonLinuxDefaultCore(strictCore);
-          if (process.platform !== "win32") assertOwnedRuntimeDrained(realpathSync.native(env.XDG_RUNTIME_DIR!));
-        } else if (process.platform !== "win32") {
-          const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
-          await stopScopedCore(existsSync(installedCore) ? installedCore : "hc", env, candidateCoreEndpoint(env));
-        }
-        // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
-        try {
-          rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-          rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
-        } catch (e) {
-          if (strictOwned || process.platform !== "win32") throw e;
-        }
-      } catch (error) {
-        throw error;
+        rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        rmSync(strictRuntime, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        return; // never enters the legacy Linux global scan
+      }
+      if (strictOwned) {
+        const appPids = await app.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
+        expect(appPids, "strict owned Engine must be observed by this actual Electron launch").toContain(pid);
+      }
+      await app.close();
+      expect(pid, "没有找到 Engine 端点描述，无法检查退出").toBeGreaterThan(0);
+      if (pid > 0) {
+        const deadline = Date.now() + 10_000;
+        const alive = () => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        };
+        while (alive() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
+        expect(alive(), "Engine 进程在退出后 10 秒内仍存在").toBe(false);
+      }
+      await stopVaultCore(vault, env);
+      if (strictOwned) {
+        if (!strictCore) throw new Error("strict packaged Core endpoint was not allocated");
+        await closeOwnedNonLinuxDefaultCore(strictCore);
+        if (process.platform !== "win32") assertOwnedRuntimeDrained(realpathSync.native(env.XDG_RUNTIME_DIR!));
+      } else if (process.platform !== "win32") {
+        const installedCore = path.join(env["HOME"]!, ".local/bin/hc");
+        await stopScopedCore(existsSync(installedCore) ? installedCore : "hc", env, candidateCoreEndpoint(env));
+      }
+      // Windows 上 Herdr Core 等后台进程可能还占着 Vault 里的文件（EPERM）：重试，仍不行就留给系统清理
+      try {
+        rmSync(vault, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+        rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+      } catch (e) {
+        if (strictOwned || process.platform !== "win32") throw e;
       }
     },
   };

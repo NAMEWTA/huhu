@@ -2416,7 +2416,9 @@ test("A19 一批任务消失后按原逻辑邻序还焦，每轮不重复从可�
     const lookups = reads.mock.calls.filter(([selector], index) => {
       const element: unknown = reads.mock.contexts[index];
       return (
-        selector === "[data-task-id]" && element instanceof Element && element.getAttribute("data-testid") === "task-open"
+        selector === "[data-task-id]" &&
+        element instanceof Element &&
+        element.getAttribute("data-testid") === "task-open"
       );
     });
     expect(lookups.length).toBeGreaterThan(0);
@@ -2799,7 +2801,8 @@ test("two external task opens settling in reverse order keep the newer accepted 
   render();
   const earlierLeave = deferred<boolean>();
   const laterLeave = deferred<boolean>();
-  const leave = vi.fn<ExitParticipant>()
+  const leave = vi
+    .fn<ExitParticipant>()
     .mockReturnValueOnce(earlierLeave.promise)
     .mockReturnValueOnce(laterLeave.promise);
   const release = registerTaskDetailSession(fixture.engine, {
@@ -4600,7 +4603,6 @@ test("放弃只读任务修改后移除超限另存入口，旧文件的迟到�
   await act(async () => pending.resolve(true));
   expect(host.textContent).not.toContain("完整草稿已另存");
 });
-
 
 test("详细新建展收规划及普通父刷新后保留同一标题正文与中文候选，取消可恢复原稿", async () => {
   fixture.tasks = [makeTask("presentation-prior", { title: "校稿" })];

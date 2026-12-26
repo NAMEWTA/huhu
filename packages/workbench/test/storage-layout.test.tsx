@@ -129,7 +129,8 @@ beforeEach(() => {
   fixture.action.mockReset().mockRejectedValue(new Error("未登记的普通合成调用"));
   fixture.read.mockReset().mockImplementation(async (id, name) => {
     if (name === "settings.get") return fixture.persisted.get(id)!;
-    if (name === "vault.info") return { name: "合成资料库", counts: { files: 2, notes: 1 }, indexing: false, readOnly: false };
+    if (name === "vault.info")
+      return { name: "合成资料库", counts: { files: 2, notes: 1 }, indexing: false, readOnly: false };
     if (name === "vault.pendingOperations") return [];
     if (name === "vault.managedFiles") return { files: [], truncated: false };
     throw new Error("未登记的普通合成读取");
@@ -184,7 +185,10 @@ test("B14 备份提示与日期设置走同一保护队列，回读成功后重�
   expect(fixture.write.mock.calls).toEqual([["a", promptPatch]]);
   expect(protection?.isProtected()).toBe(true);
   await act(async () => first.resolve(persist("a", promptPatch)));
-  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["a", zonePatch]]);
+  expect(fixture.write.mock.calls).toEqual([
+    ["a", promptPatch],
+    ["a", zonePatch],
+  ]);
   expect(protection?.isProtected()).toBe(true);
   await act(async () => second.resolve(persist("a", zonePatch)));
   expect(protection?.isProtected()).toBe(false);
@@ -213,7 +217,10 @@ test("B14 备份提示保存失败保留原读值和可重试状态，下一次�
   expect(protection?.isProtected()).toBe(false);
   expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(false);
   await click(prompt());
-  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["a", promptPatch]]);
+  expect(fixture.write.mock.calls).toEqual([
+    ["a", promptPatch],
+    ["a", promptPatch],
+  ]);
   expect(container.textContent).not.toContain("合成设置暂不可保存");
   expect(checked()).toBe(true);
   expect(fixture.persisted.get("a")?.storage.promptBackupBeforeClose).toBe(true);
@@ -233,7 +240,10 @@ test("B14 前一 Vault 的迟到失败不改变新 Vault 的提示开关、保�
   expect(checked()).toBe(false);
   expect(prompt().disabled).toBe(false);
   await click(prompt());
-  expect(fixture.write.mock.calls).toEqual([["a", promptPatch], ["b", promptPatch]]);
+  expect(fixture.write.mock.calls).toEqual([
+    ["a", promptPatch],
+    ["b", promptPatch],
+  ]);
   await act(async () => old.reject(new Error("旧资料库保存失败")));
   expect(container.textContent).not.toContain("旧资料库保存失败");
   expect(protection?.isProtected()).toBe(true);

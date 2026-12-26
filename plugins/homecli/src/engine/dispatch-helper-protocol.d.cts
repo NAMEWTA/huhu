@@ -14,6 +14,4 @@ export type SubmitCommand = {
 export type AnswerCommand =
   | (NativeAnswer & { operation: "answer.inspect" })
   | (NativeAnswer & { operation: "answer.submit" });
-export type StopCommand =
-  | (NativeStop & { operation: "stop.inspect" })
-  | (NativeStop & { operation: "stop.submit" });
+export type StopCommand = (NativeStop & { operation: "stop.inspect" }) | (NativeStop & { operation: "stop.submit" });

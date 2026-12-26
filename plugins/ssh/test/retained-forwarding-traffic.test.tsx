@@ -21,10 +21,13 @@ vi.mock("@huhu/workbench", () => ({
   useQueryClient: () => queryClient,
   refreshCapabilityRead: async (_client: object, _vault: string, capability: string) =>
     capability === "ssh.forwarding.rules.list" ? rules() : runs(),
-  useCapability: (name: string) => name === "ssh.forwarding.rules.list"
-    ? { data: [], refetch: rules }
-    : { data: activeRun ? [{ state: "running" }] : [], refetch: runs },
-  useEngineEvents: (receive: typeof subscribed) => { subscribed = receive; },
+  useCapability: (name: string) =>
+    name === "ssh.forwarding.rules.list"
+      ? { data: [], refetch: rules }
+      : { data: activeRun ? [{ state: "running" }] : [], refetch: runs },
+  useEngineEvents: (receive: typeof subscribed) => {
+    subscribed = receive;
+  },
   useWorkbenchTimeZone: () => ({ zone: "UTC" }),
 }));
 let root: ReturnType<typeof createRoot>;
@@ -50,16 +53,33 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-const draw = (shown: boolean, pane = "tunnels") => act(async () => {
-  const tunnels = <ForwardingPanel hosts={[]} onReview={() => {}} shown={shown} />;
-  root.render(<CrossfadeSwitch mode="instant" activeKey={pane} panes={[{ key: "tunnels", node: tunnels }, { key: "other", node: null }]} />);
-});
-const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-const pageHidden = (value: boolean) => act(async () => {
-  hidden = value;
-  document.dispatchEvent(new Event("visibilitychange"));
-});
-const changed = (kind: string) => act(async () => { subscribed?.({ type: "entity.changed", payload: { kind } }); });
+const draw = (shown: boolean, pane = "tunnels") =>
+  act(async () => {
+    const tunnels = <ForwardingPanel hosts={[]} onReview={() => {}} shown={shown} />;
+    root.render(
+      <CrossfadeSwitch
+        mode="instant"
+        activeKey={pane}
+        panes={[
+          { key: "tunnels", node: tunnels },
+          { key: "other", node: null },
+        ]}
+      />,
+    );
+  });
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const pageHidden = (value: boolean) =>
+  act(async () => {
+    hidden = value;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+const changed = (kind: string) =>
+  act(async () => {
+    subscribed?.({ type: "entity.changed", payload: { kind } });
+  });
 
 test("running tunnel traffic is sampled only in the visible SSH tab, pane and document", async () => {
   await draw(false);
@@ -92,7 +112,12 @@ test("running tunnel traffic is sampled only in the visible SSH tab, pane and do
 
 test("one slow traffic read does not overlap itself or restart a timer after hiding", async () => {
   let finish!: () => void;
-  runs.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+  runs.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
   await draw(true);
   await advance(1000);
   expect(runs).toHaveBeenCalledTimes(1);

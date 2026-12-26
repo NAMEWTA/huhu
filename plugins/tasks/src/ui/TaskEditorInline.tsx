@@ -12,10 +12,39 @@ import type { EditorDraft, TaskEditorComparison, TaskEditorProps, TaskEditorSet 
 
 /** Inline task form: original actual nodes/refs remain under the caller's React owner. */
 export function renderTaskEditorInline({
-  start, detail, draft, writable, recovery, slotReady, comparison, conflict, saving, failure,
-  problems, unresolved, dirty, storageBanner, exportNotice, rescue, checkingRecovery, reviewLater,
-  fieldsView, onCompositionStart, onCompositionEnd, set, exportDraft, copyDraft, discardLocalChanges,
-  inspectRecovery, deleteRecoveredDraft, save, setReviewLater, cancelLeave, restore, resolveConflict, blur,
+  start,
+  detail,
+  draft,
+  writable,
+  recovery,
+  slotReady,
+  comparison,
+  conflict,
+  saving,
+  failure,
+  problems,
+  unresolved,
+  dirty,
+  storageBanner,
+  exportNotice,
+  rescue,
+  checkingRecovery,
+  reviewLater,
+  fieldsView,
+  onCompositionStart,
+  onCompositionEnd,
+  set,
+  exportDraft,
+  copyDraft,
+  discardLocalChanges,
+  inspectRecovery,
+  deleteRecoveredDraft,
+  save,
+  setReviewLater,
+  cancelLeave,
+  restore,
+  resolveConflict,
+  blur,
   folders,
 }: {
   start: TaskDto;
@@ -106,10 +135,7 @@ export function renderTaskEditorInline({
           action={
             <>
               <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
-              <Button
-                disabled={saving}
-                onClick={discardLocalChanges}
-              >
+              <Button disabled={saving} onClick={discardLocalChanges}>
                 放弃本地修改
               </Button>
             </>
@@ -127,10 +153,7 @@ export function renderTaskEditorInline({
           {!comparison && rescue ? (
             <CopyFeedbackButton label="复制本地修改" text="复制本地修改" onCopy={copyDraft} />
           ) : null}
-          <Button
-            disabled={checkingRecovery}
-            onClick={deleteRecoveredDraft}
-          >
+          <Button disabled={checkingRecovery} onClick={deleteRecoveredDraft}>
             删除本机草稿
           </Button>
         </section>

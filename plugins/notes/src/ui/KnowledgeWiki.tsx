@@ -1,21 +1,8 @@
 import "./knowledge-surfaces.css";
 import { ContentButton } from "@huhu/ui/controls";
-import {
-  decodeKnowledgeRef,
-  type EventPayload,
-  type KnowledgeCapabilityOutput,
-} from "@huhu/contracts";
+import { decodeKnowledgeRef, type EventPayload, type KnowledgeCapabilityOutput } from "@huhu/contracts";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import {
-  DialogPresence,
-  Badge,
-  Banner,
-  Button,
-  Dialog,
-  EmptyState,
-  Field,
-  Select,
-} from "@huhu/ui";
+import { DialogPresence, Badge, Banner, Button, Dialog, EmptyState, Field, Select } from "@huhu/ui";
 import { DataTable, type DataTableColumn } from "@huhu/ui/data-table";
 import {
   useWorkbenchTimeZone,
@@ -30,7 +17,7 @@ import { BookOpen, Home, Layers, RefreshCw, Settings2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { ModelSettings } from "./KnowledgeJobs.js";
 import { WikiArticle, WikiOverride } from "./WikiArticleView.js";
-import { category, freshness, message } from "./wiki-presentation.js";
+import { category, message } from "./wiki-presentation.js";
 import { wikiBuildStageNames, type WikiActivity, type WikiPages } from "../shared/wiki.js";
 
 type Status = KnowledgeCapabilityOutput<"wiki.status">;

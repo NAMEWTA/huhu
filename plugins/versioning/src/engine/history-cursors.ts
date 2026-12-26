@@ -1,5 +1,4 @@
 import { createHash, randomUUID } from "node:crypto";
-import path from "node:path";
 import { errors } from "@huhu/contracts";
 import type { ShadowPosition } from "./shadow-history-reader.js";
 

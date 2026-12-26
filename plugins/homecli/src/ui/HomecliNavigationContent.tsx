@@ -32,9 +32,24 @@ type Props = {
 /** Renders the same authorized navigation on the desktop and the retained mobile drawer.
  * The owner of workspace selection/terminal attachment still supplies all actions. */
 export function HomecliNavigationContent({
-  narrow, sidebarHidden, page, sessionsKnown, historySelected, history, launchDisabled,
-  temporary, selectedSpaceId, agentTree, spaceList, failed, failureMessage,
-  onManage, onLaunch, onPage, onHistory, onSelectTaskSpace,
+  narrow,
+  sidebarHidden,
+  page,
+  sessionsKnown,
+  historySelected,
+  history,
+  launchDisabled,
+  temporary,
+  selectedSpaceId,
+  agentTree,
+  spaceList,
+  failed,
+  failureMessage,
+  onManage,
+  onLaunch,
+  onPage,
+  onHistory,
+  onSelectTaskSpace,
 }: Props) {
   const listed = narrow ? agentTree.agents.filter((agent) => agent.address && agent.activity !== "ended") : [];
   const pendingCount = listed.filter(needsAction).length;

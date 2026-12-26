@@ -5,7 +5,9 @@ import { queryKey, refreshCapabilityRead } from "../src/engine-client/query.js";
 
 function heldRead() {
   let resolve!: (value: number) => void;
-  const promise = new Promise<number>((ready) => { resolve = ready; });
+  const promise = new Promise<number>((ready) => {
+    resolve = ready;
+  });
   return { promise, resolve };
 }
 
@@ -24,7 +26,10 @@ test("two views share a trailing read; aborting one view does not cancel the oth
   const qc = cache();
   const first = heldRead();
   const next = heldRead();
-  const read = vi.fn().mockImplementationOnce(() => first.promise).mockImplementationOnce(() => next.promise);
+  const read = vi
+    .fn()
+    .mockImplementationOnce(() => first.promise)
+    .mockImplementationOnce(() => next.promise);
   const key = queryKey("vault-a", "tasks.picker", { query: "desk" });
   const observer = new QueryObserver(qc, { queryKey: key, queryFn: read });
   const unsubscribe = observer.subscribe(() => {});
