@@ -1,12 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
 @layer shell {
-  /* The native title bar and the workspace must use the same offset throughout expansion. */
-  @property --shell-rail-offset {
-    syntax: "<length>";
-    inherits: true;
-    initial-value: 0px;
-  }
   .hu-v9-core-note .shell-status-dot {
     width: 5px;
     height: 5px;
@@ -32,13 +26,10 @@
   .hu-app[data-rail] {
     --shell-rail-offset: var(--rail-w);
   }
-  .hu-app[data-rail="expanded"] {
+  .hu-app[data-rail="pinned"] {
     --shell-rail-offset: 192px;
   }
   @media (prefers-reduced-motion: no-preference) {
-    html:not([data-motion="reduced"]) .hu-app[data-rail] {
-      transition: --shell-rail-offset var(--motion-move) var(--ease-out);
-    }
     html:not([data-motion="reduced"]) .rail .shell-nav-label {
       transition:
         opacity var(--motion-enter) var(--ease-out),
@@ -48,8 +39,25 @@
       transition: grid-template-rows var(--motion-enter) var(--ease-out);
     }
   }
+  /* Retire the outgoing pane synchronously. Only the current page enters. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="reduced"]) .shell-page-surface > [data-layer="active"] {
+      animation: shell-page-enter var(--motion-fast) var(--ease-out);
+    }
+  }
+  @keyframes shell-page-enter {
+    from {
+      opacity: 0.82;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
   .hu-app > .shell-window-titlebar {
-    grid-area: 1 / 2;
+    grid-area: 1 / 1 / 2 / -1;
+    --shell-rail-offset: 0px;
     min-inline-size: 0;
   }
   .hu-app > .workbench {

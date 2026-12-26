@@ -3,42 +3,26 @@ import { forwardRef, useLayoutEffect, useRef } from "react";
 import { MOTION_TOKENS, useMotionPolicy } from "./motion.js";
 import { IconButton } from "./ui.js";
 
-// Pair pixels by angle so that a reversal retraces the same arc. A single SVG path
-// keeps the hit box and currentColor intact, including in forced colors.
-type Pixel = [number, number];
-const sun: Pixel[] = [];
-const moon: Pixel[] = [
-  [4, -4],
-  [2, -2],
-];
-for (let y = -6; y <= 6; y++) {
-  for (let x = -6; x <= 6; x++) {
-    const a = Math.abs(x);
-    const b = Math.abs(y);
-    if (Math.hypot(x, y) < 2.65 || (a === b && a >= 3 && a <= 4) || (a * b === 0 && a + b >= 4 && a + b <= 5))
-      sun.push([x, y]);
-    if (Math.hypot(x + 0.5, y) < 5.25 && Math.hypot(x - 2, y + 2) > 4.6) moon.push([x, y]);
-  }
-}
-for (const points of [sun, moon]) points.sort(([x, y], [u, v]) => Math.atan2(y, x) - Math.atan2(v, u));
-const count = Math.max(sun.length, moon.length);
-const frames = 24;
+// A shared arc joins both outlines. Pull the daylight semicircle inwards to
+// form the crescent, shrinking the rays along their original axes.
+const frames = 32;
 const paths: string[] = [];
 
 function glyph(frame: number) {
   if (paths[frame]) return paths[frame];
   const t = frame / frames;
-  const spread = Math.sin(Math.PI * t);
-  const side = 1 - 0.25 * spread;
-  let path = "";
-  for (let i = 0; i < count; i++) {
-    const [x, y] = sun[Math.floor((i * sun.length) / count)]!;
-    const [u, v] = moon[Math.floor((i * moon.length) / count)]!;
-    const phase = 2.4 * i + 3.2 * t;
-    const radius = spread * (1.5 + ((i * 37) % 11) * 0.25);
-    const left = x + (u - x) * t + radius * Math.cos(phase) - side / 2;
-    const top = y + (v - y) * t + radius * Math.sin(phase) - side / 2;
-    path += `M${left.toFixed(2)} ${top.toFixed(2)}h${side.toFixed(2)}v${side.toFixed(2)}h-${side.toFixed(2)}Z`;
+  const radius = 5 + 4 * t;
+  const handle = radius * (4 / 3 - 2.05 * t);
+  let path = `M0 -${radius} A${radius} ${radius} 0 0 0 0 ${radius} C${handle} ${radius} ${handle} -${radius} 0 -${radius}Z`;
+  if (frame < frames) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      const start = 8 + t;
+      const end = 11 - 2 * t;
+      path += `M${x * start} ${y * start}L${x * end} ${y * end}`;
+    }
   }
   paths[frame] = path;
   return path;
@@ -46,8 +30,17 @@ function glyph(frame: number) {
 
 const ThemeIcon = forwardRef<SVGSVGElement, LucideProps>(function ThemeIcon(props, ref) {
   return (
-    <svg {...props} ref={ref} viewBox="-6.5 -6.5 13 13" fill="currentColor" stroke="none">
-      <path />
+    <svg
+      {...props}
+      ref={ref}
+      viewBox="-12 -12 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path transform="rotate(40)" />
     </svg>
   );
 });

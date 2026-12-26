@@ -5,7 +5,7 @@ import { connectWebWorkbench, createWebAccess, startLocalHost } from "../helpers
 test("A17 合并顶栏、悬浮侧栏与窄屏状态：真实桌面和独立 Web", async () => {
   test.setTimeout(180_000);
   const desktop = await test.step("A17-01-desktop-open", () =>
-    openOwnedApp({}, withPluginChoices({ tasks: true, notes: true })));
+    openOwnedApp({}, withPluginChoices({ tasks: true, notes: true, mcp: false })));
   try {
     const resize = async (width: number, height: number) => {
       await desktop.app.evaluate(
@@ -61,9 +61,16 @@ async function shellJourney(page: Page, resize: (width: number, height: number) 
   await resize(390, 800);
   await trigger.click();
   const drawer = page.getByTestId("workbench-drawer");
-  await expect(drawer.getByRole("button", { name: /MCP/ })).toBeVisible();
+  const mcp = drawer.getByRole("button", { name: /^MCP .*管理插件未运行/ });
+  await expect(mcp).toBeVisible();
   await expect(drawer.getByRole("button", { name: "快捷键", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
+  await mcp.click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.shell-page-surface > [data-layer="active"]')).toHaveAttribute("data-pane", "plugins");
   await resize(1280, 840);
+  await title.getByRole("button", { name: "huhu workbench 首页" }).click();
+  await expect(page.getByTestId("home-dashboard")).toBeVisible();
 }

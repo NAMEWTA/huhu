@@ -1,7 +1,9 @@
 import { createContext, useContext } from "react";
 
 export interface StatusCommand {
-  id: string;
+  id: "engine-status" | "plugin-status" | "mcp-status" | "shortcuts";
+  quiet?: boolean;
+  readOnly?: boolean;
   title: string;
   run(): void;
 }

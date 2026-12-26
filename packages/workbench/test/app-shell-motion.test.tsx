@@ -1510,3 +1510,33 @@ test("A17 引擎停止只有宿主提供了重启才能调用", async () => {
   await click(restart()!);
   expect(onRestartEngine).toHaveBeenCalledTimes(1);
 });
+
+test("A17 原生应用菜单按下不夺编辑器焦点，独立首页仍走当前页离开检查", async () => {
+  const open = vi.fn(async () => undefined);
+  vi.stubGlobal("huhuHost", {
+    vault: { state: async () => ({ path: "/test", readOnly: true, recent: [] }) },
+    appMenu: { button: true, open, update: async () => undefined, onAction: () => () => undefined },
+  });
+  await mount();
+  await click(rail("任务"));
+  await settle();
+  const input = tasksInput()!;
+  input.value = "保留选择";
+  input.focus();
+  input.setSelectionRange(0, 2);
+  const appMenu = host.querySelector<HTMLButtonElement>('[data-testid="app-menu-button"]')!;
+  expect(appMenu.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }))).toBe(false);
+  await click(appMenu);
+  expect(open).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+  expect(host.querySelector("footer")?.textContent).toContain("资料库只读");
+  const release = registerModuleLeaveGuard(ui, "tasks", () => false);
+  try {
+    await click(host.querySelector('[aria-label="huhu workbench 首页"]')!);
+    expect(ui.getState().activeModule).toBe("tasks");
+    expect(tasksInput()?.value).toBe("保留选择");
+  } finally {
+    release();
+  }
+});

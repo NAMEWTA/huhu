@@ -18,7 +18,8 @@ import { ModuleReadsActive } from "../src/engine-client/react.js";
 import { AppearancePage } from "../src/settings/AppearancePage.js";
 import { RangeField } from "../src/settings/RangeField.js";
 import { t } from "../src/i18n/zh-CN.js";
-import { ThemeToggle } from "../src/shell/ShellBars.js";
+import { DrawerStatus, ShellFooter, ShellStatusBar, ShellStatusScope, ThemeToggle } from "../src/shell/ShellBars.js";
+import { createUiStore } from "../src/state/ui-store.js";
 import { SettingsModule } from "../src/settings/SettingsModule.js";
 
 const { createRoot } = createRequire(new FileURL("../../../apps/desktop/package.json", import.meta.url))(
@@ -722,3 +723,43 @@ test("A17 系统外观切换使用矢量日月，保存失败恢复跟随系统�
   expect(icon().innerHTML).toEqual(initial);
   expect(fixtures.write).toHaveBeenCalledExactlyOnceWith("a", { appearance: { mode: "dark" } });
 });
+
+test.each([
+  ["active", false, "mcp", "MCP 已关闭"],
+  ["active", true, "mcp", "MCP 已开启"],
+  ["inactive", false, "plugins", "管理插件未运行"],
+  ["inactive", true, "plugins", "MCP 已开启"],
+] as const)(
+  "A17 MCP %s / %s 的底栏和抽屉共用真实状态与管理入口",
+  async (runtimeState, enabled, destination, caption) => {
+    const ui = createUiStore({ activeModule: "home", openTabs: ["home"] });
+    queries.setQueryData(queryKey("a", "plugins.list", {}), [{ id: "mcp", runtimeState }]);
+    queries.setQueryData(queryKey("a", "gateway.get", {}), { mcp: { enabled } });
+    queries.setQueryData(queryKey("a", "vault.info", {}), { readOnly: true });
+    await act(() =>
+      root.render(
+        <QueryClientProvider client={queries}>
+          <ShellStatusScope ui={ui}>
+            <ShellFooter engineState="ready" readOnly={false}>
+              <ShellStatusBar ui={ui} />
+            </ShellFooter>
+            <DrawerStatus select={(run) => run()} />
+          </ShellStatusScope>
+        </QueryClientProvider>,
+      ),
+    );
+    const footer = container.querySelector("footer")!;
+    expect(footer.textContent).toContain("资料库只读");
+    const trigger = footer.querySelector<HTMLButtonElement>('button[aria-label^="MCP "]')!;
+    expect(trigger.title).toContain(caption);
+    if (runtimeState === "active" && !enabled) expect(trigger.textContent).toBe("");
+    else expect(trigger.textContent).toContain(caption);
+    await act(() => trigger.click());
+    expect(ui.getState().activeModule).toBe(destination);
+    ui.getState().openModule("home");
+    const drawer = container.querySelector<HTMLButtonElement>('[data-shell-rail-item][aria-label^="MCP "]')!;
+    expect(drawer.title).toBe(trigger.title);
+    await act(() => drawer.click());
+    expect(ui.getState().activeModule).toBe(destination);
+  },
+);

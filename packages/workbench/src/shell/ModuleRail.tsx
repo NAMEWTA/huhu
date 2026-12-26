@@ -1,9 +1,9 @@
-import { Hint, moveSelectionMarker, useMotionPolicy, type MenuAction } from "@huhu/ui";
+import { Hint, moveSelectionMarker, useMotionPolicy } from "@huhu/ui";
 import { ContentButton } from "@huhu/ui/controls";
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { ModuleContribution } from "../contributions.js";
 import type { UiState } from "../state/ui-store.js";
-import { AppMenuButton } from "./AppMenuButton.js";
+import { Pin, PinOff } from "lucide-react";
 
 const noBadge = () => null;
 
@@ -69,7 +69,8 @@ export function ModuleRail({
   overlay,
   currentRef,
   children,
-  menuItems,
+  pinned,
+  onPin,
   navigation,
 }: {
   main: ModuleContribution[];
@@ -81,7 +82,8 @@ export function ModuleRail({
   overlay: boolean;
   currentRef: RefObject<HTMLButtonElement | null>;
   children: ReactNode;
-  menuItems: readonly MenuAction[];
+  pinned: boolean;
+  onPin(): void;
   navigation: RefObject<HTMLButtonElement | null>;
 }) {
   const rail = useRef<HTMLElement>(null);
@@ -175,9 +177,23 @@ export function ModuleRail({
       data-expanded={expanded || undefined}
       data-overlay={overlay || undefined}
     >
-      {!overlay && <AppMenuButton rail items={menuItems} />}
-      {group(main, "hu-rail-scroll")}
-      {group(system, "hu-rail-bottom", expanded && children)}
+      <div className="shell-rail-track">
+        {!overlay && expanded && (
+          <ContentButton
+            variant="navigation"
+            data-shell-rail-item=""
+            aria-label={pinned ? "取消固定侧栏" : "固定侧栏"}
+            onClick={onPin}
+          >
+            <span className="shell-nav-icon" aria-hidden>
+              {pinned ? <PinOff /> : <Pin />}
+            </span>
+            <span className="shell-nav-label">{pinned ? "取消固定侧栏" : "固定侧栏"}</span>
+          </ContentButton>
+        )}
+        {group(main, "hu-rail-scroll")}
+        {group(system, "hu-rail-bottom", expanded && children)}
+      </div>
     </nav>
   );
 }
