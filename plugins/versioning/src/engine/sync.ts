@@ -600,9 +600,12 @@ export class VaultSync {
     await this.ready(c, Boolean(request));
     if (expected) await this.assertEffectiveRemote(c, signal);
     let remote: string | null;
+    const manual = request
+      ? { ...request, priorOrigin: await this.candidates.readOrigin(c.remote, signal) }
+      : undefined;
     try {
       if (auth === undefined) auth = await this.networkAuth(stored);
-      if (request) remote = await this.pushHeadOwner.readBranchSnapshot(c, auth, signal);
+      if (manual) remote = await this.pushHeadOwner.readBranchSnapshot(c, auth, signal, undefined, manual.priorOrigin);
       else {
         await this.network(c, auth, signal, undefined, Boolean(expected));
         remote = await this.head(`refs/remotes/origin/${c.branch}`);
@@ -626,8 +629,8 @@ export class VaultSync {
         behind,
         comparison: { revision, branch: c.branch, local, remote, base },
       };
-      const result = request
-        ? await this.candidates.issue(request, preview, plan, c, auth?.scope.revision ?? null, policy, signal)
+      const result = manual
+        ? await this.candidates.issue(manual, preview, plan, c, auth?.scope.revision ?? null, policy, signal)
         : preview;
       check?.();
       return result;
