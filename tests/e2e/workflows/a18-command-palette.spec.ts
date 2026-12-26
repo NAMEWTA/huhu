@@ -19,7 +19,7 @@ const fixture = () =>
     }),
   );
 
-async function exercise(page: Page, narrow: boolean) {
+async function exercise(page: Page, narrow: boolean, taskId: string) {
   const toggle = page.getByTestId("search-toggle");
   const dialog = page.getByTestId("palette-dialog");
   const field = dialog.getByRole("combobox", { name: "搜索模块、命令和内容" });
@@ -103,22 +103,24 @@ async function exercise(page: Page, narrow: boolean) {
   await expect(rows.first()).toContainText(task);
   await field.press("Enter");
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByTestId("task-detail")).toContainText(task);
+  const detail = page.getByTestId("task-detail");
+  await expect(detail).toHaveAttribute("data-detail-task-id", taskId);
+  await expect(detail.getByTestId("detail-title")).toHaveValue(task);
 }
 for (const narrow of [false, true]) {
   test("Q2-A 命令面板通过真实标签、最近访问及待办定位 · " + (narrow ? "375px 触控 Web" : "桌面"), async () => {
     const app = await fixture();
     try {
       await engineReady(app.page);
-      await call(app.page, "tasks.create", { title: task });
-      if (!narrow) return await exercise(app.page, false);
+      const { id } = await call<{ id: string }>(app.page, "tasks.create", { title: task });
+      if (!narrow) return await exercise(app.page, false, id);
       const listener = await startLocalHost(app.page);
       const browser = await chromium.launch(browserBinary ? { executablePath: browserBinary } : {});
       try {
         const access = await createWebAccess(app.page, listener, "测试命令面板");
         const page = await browser.newPage({ viewport: { width: 375, height: 800 }, hasTouch: true });
         await connectWebWorkbench(page, access.link);
-        await exercise(page, true);
+        await exercise(page, true, id);
       } finally {
         await browser.close();
         await stopLocalHost(app.page);

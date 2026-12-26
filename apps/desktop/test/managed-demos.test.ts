@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { copyDemoVault } from "../src/main/vault-session.js";
 import { ManagedDemos } from "../src/main/managed-demos.js";
 import { saveStartupVault, startupVault } from "../src/main/startup-vault.js";
 
@@ -42,6 +43,22 @@ function initialize(root: string, id: string) {
     }),
   );
 }
+
+test("A17 复制到预留的空目录，保留隐藏目录和多层目录，已有文件不被覆盖", () => {
+  const { profile, bundled } = fixture();
+  mkdirSync(path.join(bundled, ".huhu", "notes"), { recursive: true });
+  mkdirSync(path.join(bundled, "示例文件夹"));
+  writeFileSync(path.join(bundled, ".huhu", "notes", "note.json"), "metadata");
+  writeFileSync(path.join(bundled, "示例文件夹", "示例.md"), "内容");
+  const target = path.join(profile, "预留目录");
+  mkdirSync(target);
+  expect(copyDemoVault(bundled, target)).toBeNull();
+  expect(readFileSync(path.join(target, ".huhu", "notes", "note.json"), "utf8")).toBe("metadata");
+  expect(readFileSync(path.join(target, "示例文件夹", "示例.md"), "utf8")).toBe("内容");
+  writeFileSync(path.join(target, "欢迎.md"), "保留");
+  expect(copyDemoVault(bundled, target)).toMatchObject({ ok: false, code: "INVALID_INPUT" });
+  expect(readFileSync(path.join(target, "欢迎.md"), "utf8")).toBe("保留");
+});
 
 test("A17 首次预览不落盘，编辑后重启重开同一身份，关库后显式继续或递增创建", async () => {
   const { profile, bundled, managed, next } = fixture();

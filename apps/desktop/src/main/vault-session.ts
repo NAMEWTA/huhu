@@ -49,7 +49,14 @@ export function copyDemoVault(demoRoot: string, target: string): OpenFailure | n
   if (bad) return bad;
   if (!existsSync(demoRoot)) return fail("NOT_FOUND", "这个安装包里没有示例 Vault");
   mkdirSync(target, { recursive: true });
-  cpSync(demoRoot, target, { recursive: true, force: false, errorOnExist: true });
+  // Electron treats the reserved root as a collision. Keep exclusive copy semantics for every child.
+  for (const entry of readdirSync(demoRoot)) {
+    cpSync(path.join(demoRoot, entry), path.join(target, entry), {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    });
+  }
   return null;
 }
 
