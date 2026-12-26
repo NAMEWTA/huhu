@@ -160,53 +160,56 @@ async function checkRows(page: Page, expected: string[], start: number, interrup
   // Keep each ordinal bound to its path across overlapping windows, excluding
   // parked focus and sticky folder replicas.
   const viewport = page.getByTestId("notes-resource-tree").locator("[data-file-tree-virtualized-scroll]");
-  const result = await viewport.evaluate(async (node, { prefix, total }) => {
-    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const found = new Map<number, string>();
-    const step = Math.floor(node.clientHeight * 0.75);
-    if (step < 1) throw new Error("文件树视口不可用");
-    let peakRows = 0;
-    let maxRows = 0;
-    let windows = 0;
-    const height = node.scrollHeight;
-    for (let top = 0; top < height; top += step) {
-      node.scrollTop = top;
-      await frame();
-      await frame();
-      if (!node.isConnected) throw new Error("遍历时文件树已被替换");
-      const rows = node.querySelectorAll<HTMLElement>(
-        '[role="treeitem"][data-item-path]:not([data-item-parked="true"])',
-      );
-      const rowHeight = rows[0]?.getBoundingClientRect().height;
-      if (!rowHeight) throw new Error("文件树缺少可测量的行");
-      // Pierre renders at most one partial row plus ten extra rows on either side.
-      const bound = Math.ceil(node.clientHeight / rowHeight) + 1 + 2 * 10;
-      if (rows.length > bound) throw new Error("文件树视区挂载行数超限 " + rows.length + "/" + bound);
-      maxRows = Math.max(maxRows, bound);
-      peakRows = Math.max(peakRows, rows.length);
-      windows++;
-      let previous = 0;
-      for (const row of rows) {
-        const path = row.dataset.itemPath;
-        if (!path?.startsWith(prefix) || row.dataset.itemType !== "file") continue;
-        const position = Number(row.getAttribute("aria-posinset"));
-        if (
-          Number(row.getAttribute("aria-setsize")) !== total ||
-          !Number.isInteger(position) ||
-          position < 1 ||
-          position > total ||
-          (previous && position !== previous + 1)
-        )
-          throw new Error("文件树序号或总数异常 " + path + " " + position + "/" + row.getAttribute("aria-setsize"));
-        if (found.has(position) && found.get(position) !== path) throw new Error("同一序号出现不同文件 " + position);
-        found.set(position, path);
-        previous = position;
+  const result = await viewport.evaluate(
+    async (node, { prefix, total }) => {
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const found = new Map<number, string>();
+      const step = Math.floor(node.clientHeight * 0.75);
+      if (step < 1) throw new Error("文件树视口不可用");
+      let peakRows = 0;
+      let maxRows = 0;
+      let windows = 0;
+      const height = node.scrollHeight;
+      for (let top = 0; top < height; top += step) {
+        node.scrollTop = top;
+        await frame();
+        await frame();
+        if (!node.isConnected) throw new Error("遍历时文件树已被替换");
+        const rows = node.querySelectorAll<HTMLElement>(
+          '[role="treeitem"][data-item-path]:not([data-item-parked="true"])',
+        );
+        const rowHeight = rows[0]?.getBoundingClientRect().height;
+        if (!rowHeight) throw new Error("文件树缺少可测量的行");
+        // Pierre renders at most one partial row plus ten extra rows on either side.
+        const bound = Math.ceil(node.clientHeight / rowHeight) + 1 + 2 * 10;
+        if (rows.length > bound) throw new Error("文件树视区挂载行数超限 " + rows.length + "/" + bound);
+        maxRows = Math.max(maxRows, bound);
+        peakRows = Math.max(peakRows, rows.length);
+        windows++;
+        let previous = 0;
+        for (const row of rows) {
+          const path = row.dataset.itemPath;
+          if (!path?.startsWith(prefix) || row.dataset.itemType !== "file") continue;
+          const position = Number(row.getAttribute("aria-posinset"));
+          if (
+            Number(row.getAttribute("aria-setsize")) !== total ||
+            !Number.isInteger(position) ||
+            position < 1 ||
+            position > total ||
+            (previous && position !== previous + 1)
+          )
+            throw new Error("文件树序号或总数异常 " + path + " " + position + "/" + row.getAttribute("aria-setsize"));
+          if (found.has(position) && found.get(position) !== path) throw new Error("同一序号出现不同文件 " + position);
+          found.set(position, path);
+          previous = position;
+        }
+        if (node.scrollTop + node.clientHeight >= node.scrollHeight - 1) break;
       }
-      if (node.scrollTop + node.clientHeight >= node.scrollHeight - 1) break;
-    }
-    node.scrollTop = 0;
-    return { found: Array.from({ length: total }, (_, i) => found.get(i + 1)), windows, peakRows, maxRows };
-  }, { prefix: directory + "/", total: expected.length });
+      node.scrollTop = 0;
+      return { found: Array.from({ length: total }, (_, i) => found.get(i + 1)), windows, peakRows, maxRows };
+    },
+    { prefix: directory + "/", total: expected.length },
+  );
   expect(result.windows).toBeGreaterThan(1);
   expect(result.peakRows).toBeLessThan(expected.length);
   expect(result.found).toEqual(expected);
