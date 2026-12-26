@@ -16,7 +16,8 @@ const fake = vi.hoisted(() => ({
   grants: new Set<string>(),
   engine: undefined as EngineClient | undefined,
   wiki: vi.fn<() => Promise<{ KnowledgeWiki: () => null }>>(),
-  memory: vi.fn<() => Promise<{ KnowledgeMemoryPanel: () => null; RememberMemory: () => null }>>(),
+  memory: vi.fn<() => Promise<{ KnowledgeMemoryPanel: () => null }>>(),
+  remember: vi.fn<() => Promise<{ RememberMemory: () => null }>>(),
   inspector: vi.fn<() => Promise<{ NoteInspector: () => null }>>(),
   refetch: vi.fn(),
 }));
@@ -44,8 +45,10 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
 vi.mock("../src/ui/knowledge-view-assets.js", async () => {
   const { notesFeature } = await import("../src/ui/notes-feature-intent.js");
   return {
+    knowledgeStatusAssets: { peek: () => ({ KnowledgeJobs: () => null, VaultTextIndex: () => null }) },
     wikiViewAssets: notesFeature(() => fake.wiki()),
     memoryViewAssets: notesFeature(() => fake.memory()),
+    rememberViewAssets: notesFeature(() => fake.remember()),
     inspectorViewAssets: notesFeature(() => fake.inspector()),
   };
 });
@@ -396,6 +399,7 @@ test("撤权等待中的选区必须丢弃，不能在草稿保存返回后再�
     await attempt;
   });
   expect(fake.memory).not.toHaveBeenCalled();
+  expect(fake.remember).not.toHaveBeenCalled();
   expect(report).not.toHaveBeenCalled();
 });
 test("隐藏大纲时不解析正文，恢复后只读取当前正文", async () => {

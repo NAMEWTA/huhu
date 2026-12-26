@@ -35,7 +35,20 @@ test("memory list, manual capture, individual review, batch review and evidence 
         ts.isStringLiteral(s.moduleSpecifier) &&
         s.moduleSpecifier.text === "./RememberMemory.js",
     ),
-  ).toBe(true);
+  ).toBe(false);
+  const entries = parsed("knowledge-view-assets.ts");
+  const lazy = new Set<string>();
+  function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const target = node.arguments[0];
+      if (target && ts.isStringLiteral(target)) lazy.add(target.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(entries);
+  for (const name of ["KnowledgeMemory", "RememberMemory", "KnowledgeJobs", "VaultTextIndex"]) {
+    expect(lazy.has("./" + name + ".js")).toBe(true);
+  }
   const capture = imports("RememberMemory.tsx");
   expect(capture).toContain("@huhu/ui/date-controls");
   for (const file of [

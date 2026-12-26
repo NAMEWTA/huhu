@@ -62,7 +62,16 @@ test("direct ordinary Notes owns its actual editor and governance; it does not s
   const core = staticRuntimeEdges("ui/NotesModule.tsx");
   expect(core.local).toContain("ui/NoteDocument.tsx");
   expect(
-    core.local.filter((x) => ["ui/KnowledgeWiki.tsx", "ui/KnowledgeMemory.tsx", "ui/NoteInspector.tsx"].includes(x)),
+    core.local.filter((x) =>
+      [
+        "ui/KnowledgeWiki.tsx",
+        "ui/KnowledgeMemory.tsx",
+        "ui/RememberMemory.tsx",
+        "ui/KnowledgeJobs.tsx",
+        "ui/VaultTextIndex.tsx",
+        "ui/NoteInspector.tsx",
+      ].includes(x),
+    ),
   ).toEqual([]);
   expect(core.local).toContain("ui/KnowledgeRestoreNotice.tsx");
   expect(core.local).toContain("ui/pending-memories.ts");
@@ -71,6 +80,12 @@ test("direct ordinary Notes owns its actual editor and governance; it does not s
   expect(staticRuntimeEdges("ui/KnowledgeMemory.tsx").external).toEqual(
     expect.arrayContaining(["@huhu/ui/date-controls", "@huhu/ui/data-table", "@huhu/ui/master-detail"]),
   );
+  const dialog = staticRuntimeEdges("ui/RememberMemory.tsx");
+  expect(dialog.external).toContain("@huhu/ui/date-controls");
+  expect(dialog.external).not.toContain("@huhu/ui/data-table");
+  expect(dialog.external).not.toContain("@huhu/ui/master-detail");
+  for (const module of ["KnowledgeMemory", "KnowledgeJobs", "VaultTextIndex"])
+    expect(dialog.local).not.toContain("ui/" + module + ".tsx");
   expect(staticRuntimeEdges("ui/KnowledgeWiki.tsx").external).toContain("@huhu/ui/data-table");
   expect(staticRuntimeEdges("ui/NoteInspector.tsx").local).toContain("ui/KnowledgeSources.tsx");
 });
@@ -125,6 +140,11 @@ test("the ordinary file never ships the panel body styles, but each real first-u
     expect(file, "ordinary document owns " + marker).not.toContain(marker);
     for (const view of ["ui/KnowledgeWiki.tsx", "ui/KnowledgeMemory.tsx", "ui/NoteInspector.tsx"])
       expect(styles(view), view + " owns " + marker).toContain(marker);
+  }
+  const dialog = styles("ui/RememberMemory.tsx");
+  for (const marker of [".notes-kn-switch-row", ".notes-knowledge-memory-preview", ".notes-knowledge-fields"]) {
+    expect(file).not.toContain(marker);
+    expect(dialog).toContain(marker);
   }
   expect(file).toContain(".notes-restore-notice");
   expect(file).toContain(".notes-knowledge-model-form");
