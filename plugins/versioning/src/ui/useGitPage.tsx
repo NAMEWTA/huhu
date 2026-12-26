@@ -67,7 +67,9 @@ export function useGitPage({ writable, viewActive, location, select }: GitPagePr
     if (last?.engine === engine && last.vault === engine.vaultId && last.generation === engine.connectionGeneration)
       return;
     displayedStatus.current = { engine, vault: engine.vaultId, generation: engine.connectionGeneration };
-    void qc.invalidateQueries({ queryKey: queryKey(engine.vaultId, "git.status"), exact: true, refetchType: "active" });
+    // Presentation is a read, not a change. Keep the query's invalidation
+    // edge available for repository changes arriving during this refresh.
+    void qc.refetchQueries({ queryKey: queryKey(engine.vaultId, "git.status"), exact: true, type: "active" });
   }, [engine, engine.vaultId, engine.connectionGeneration, graphOpen, location.tab, qc, viewActive]);
 
   const vault = useCapability<{ root: string }>("vault.location", {});
