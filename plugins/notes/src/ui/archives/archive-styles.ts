@@ -1,7 +1,7 @@
 import type { notesFeature } from "../notes-feature-intent.js";
 import { a } from "./i18n.js";
 
-type Style = { link: HTMLLinkElement; href: string; nonce: string };
+type Style = { link: HTMLLinkElement; href: string; nonce: string; state: "pending" | "load" | "error" };
 
 function localAsset(link: HTMLLinkElement): boolean {
   if (link.rel !== "stylesheet" || link.hasAttribute("data-huhu-style-slot")) return false;
@@ -28,24 +28,47 @@ function applied(style: Style) {
   return current(style) && !!style.link.sheet && !style.link.sheet.disabled;
 }
 
+// Chromium can leave an enabled sheet on a failed request. Capture the event
+// before Vite's non-capturing listeners settle the import, including on first use.
+function observe(style: Style, finish?: () => void) {
+  const { link } = style;
+  style.state = "pending";
+  function clear() {
+    link.removeEventListener("load", settled, true);
+    link.removeEventListener("error", settled, true);
+  }
+  function settled(event: Event) {
+    clear();
+    style.state = event.type === "load" && applied(style) ? "load" : "error";
+    finish?.();
+  }
+  link.addEventListener("load", settled, true);
+  link.addEventListener("error", settled, true);
+  return clear;
+}
+
+function failed(style: Style) {
+  return style.state !== "load" || !applied(style);
+}
+
 function restore(style: Style) {
   const previous = style.link;
-  if (!current(style) || previous.sheet) return false;
+  if (!current(style)) return;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.crossOrigin = "";
   if (style.nonce) link.nonce = style.nonce;
   link.href = style.href;
-  return new Promise<boolean>((resolve) => {
-    const settled = (event: Event) => {
-      link.removeEventListener("load", settled);
-      link.removeEventListener("error", settled);
-      resolve(event.type === "load" && applied(style));
-    };
-    link.addEventListener("load", settled);
-    link.addEventListener("error", settled);
-    previous.replaceWith(link);
+  return new Promise<void>((resolve, reject) => {
     style.link = link;
+    const clear = observe(style, resolve);
+    try {
+      previous.replaceWith(link);
+    } catch (error) {
+      clear();
+      style.link = previous;
+      reject(error);
+    }
   });
 }
 
@@ -57,11 +80,8 @@ export function withArchiveStyles<M extends object>(assets: ReturnType<typeof no
   let pending: Promise<M> | undefined;
   async function load() {
     if (missing.length) {
-      const results = await Promise.allSettled(missing.map(restore));
-      missing = missing.filter((style, index) => {
-        const result = results[index];
-        return result?.status !== "fulfilled" || !result.value || !applied(style);
-      });
+      await Promise.allSettled(missing.map(restore));
+      missing = missing.filter(failed);
       if (missing.length) throw new Error(a.stylesFailed);
     }
     if (typeof document === "undefined") return assets.load();
@@ -71,19 +91,23 @@ export function withArchiveStyles<M extends object>(assets: ReturnType<typeof no
     const added: Style[] = [];
     for (let node = last ? last.nextElementSibling : head.firstElementChild; node; node = node.nextElementSibling) {
       if (node instanceof HTMLLinkElement && localAsset(node)) {
-        added.push({ link: node, href: node.href, nonce: node.nonce ?? "" });
+        added.push({ link: node, href: node.href, nonce: node.nonce ?? "", state: "pending" });
       }
     }
-    try {
-      return await request;
-    } catch (reason) {
-      missing = added.filter((style) => !applied(style));
-      if (missing.length) throw new Error(a.stylesFailed, { cause: reason });
-      throw reason;
+    const listeners = added.map((style) => observe(style));
+    const [result] = await Promise.allSettled([request]);
+    for (const clear of listeners) clear();
+    missing = added.filter(failed);
+    if (missing.length) {
+      throw new Error(a.stylesFailed, result.status === "rejected" ? { cause: result.reason } : undefined);
     }
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
   }
+  const ready = () => !pending && !missing.length && assets.ready();
   return {
-    ...assets,
+    ready,
+    peek: () => (ready() ? assets.peek() : undefined),
     load() {
       return (pending ??= load().finally(() => {
         pending = undefined;
