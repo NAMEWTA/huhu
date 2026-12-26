@@ -53,3 +53,7 @@
 ## 2026-12-27 · Windows 工作台定向复核
 
 [独立桌面截图与专属 Core](../../2026-12-22-workbench-delivery-program/source/windows-journeys-59162d3e7.json) 5/5。邮件夹具禁启 Core，模块截图结束核实所有权与退出。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+[ASAR 反例和发布目录重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)与[后续核验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)。首版行数与清理异常路径检查失败，修复后规模通过，归档写流结束再回读，19/19。仍待同一候选全套与正式制品。

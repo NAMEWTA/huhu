@@ -93,3 +93,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-27 · Windows 工作台定向复核
 
 [fc5c6590f 七路径](../../2026-12-22-workbench-delivery-program/source/windows-a14-fc5c6590f.json)与[双构建](../../2026-12-22-workbench-delivery-program/source/windows-build-fc5c6590f.json)显示恢复首页与直达知识库仍超限。独立样式归属和两端首用已过，[故障注入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-02cae4bb5.json)另有 1 败。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+目标目录安装竞争和缺失入口用例已补。[反例与重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)和[写流结束后校验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json) 19/19。[实际主进程模块的 ASAR 读取](../../2026-12-22-workbench-delivery-program/source/windows-reader-asar-e300ddd1b.json)已过。待完整包及实取预算。

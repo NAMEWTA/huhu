@@ -51,3 +51,7 @@
 ### 2026-12-23 整合复核修订
 
 上文为首轮历史判断。10 条邮件用例重跑仍失败，应用所用的独立凭据适配器测试同样返回 Windows 错误码 8。数量和错误码不足以确定具体配额或全部失败根因。未处置用户凭据，完整宿主覆盖仍须验证。详见 [A04](04-mail-richtext-oversized-and-outbox-recovery.md)。本轮档案、保险箱和 MCP 的实跑及新增风险分别见 A06、A05、A09。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+启动期间的宿主关闭须终止首建且不发迟到就绪。首个 [反例及类型检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)修正后，启动回滚 11/11。e300ddd1b [首建取消、缺行、进程退出与回滚](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)通过。

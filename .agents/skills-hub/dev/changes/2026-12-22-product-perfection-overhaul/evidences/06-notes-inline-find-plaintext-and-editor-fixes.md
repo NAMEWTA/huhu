@@ -69,3 +69,7 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-27 · Windows 工作台定向复核
 
 [首开拒绝与同页重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)核对当前会话可保存、批注不重放旧选区和同名重绑。长文与批注各一份有效样本，105002 项大库未启动，见[桌面记录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+大文档在首个会话快照选择默认模式，显式切换保留。[边界反例与复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-1c8b83d02.json)及[独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c8b83d02.json)的 1 MiB 和 5000 段 2/2、附件批注 12/12，后者保留原页失败重试。

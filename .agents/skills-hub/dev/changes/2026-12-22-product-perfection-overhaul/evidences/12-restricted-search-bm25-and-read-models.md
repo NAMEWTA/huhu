@@ -117,3 +117,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-27 · Windows 工作台定向复核
 
 [59162d3e7 的监听回执](../../2026-12-22-workbench-delivery-program/source/windows-e2-watch-59162d3e7.json)在原输入上结果正确。2000 个文件，最长心跳间隔 943.69 ms，预算未过。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+[原始首建超时定位](../../2026-12-22-workbench-delivery-program/source/windows-initial-index-cost-1c8b83d02.json)及[定向复验](../../2026-12-22-workbench-delivery-program/source/windows-unit-e300ddd1b.json)。仅对 Windows 桌面首次打开大型可写库启用两个小文件读取线程，原文件身份检查、快照顺序和唯一写入者不变。11 个文件 87 过 4 跳过，含 3 项平台限定和 1 项符号链接权限不足。受限搜索与 2000 文件突发仍待。

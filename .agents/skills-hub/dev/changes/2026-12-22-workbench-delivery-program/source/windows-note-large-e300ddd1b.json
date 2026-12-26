@@ -1,0 +1,58 @@
+{
+  "scenario": "large-vault",
+  "fixture": {
+    "files": 105002,
+    "bytes": 1266,
+    "threads": 0
+  },
+  "sampleCount": 1,
+  "samples": [
+    {
+      "metrics": {
+        "coldOpenMs": 771.9000000953674,
+        "hotSwitchMs": 176.19999992847443,
+        "inputMs": 15.299999952316284,
+        "saveMs": 847.6946000000025,
+        "rendererWorkingSetKiB": 469948,
+        "engineWorkingSetKiB": 416348
+      }
+    }
+  ],
+  "percentiles": {
+    "coldOpenMs": {
+      "p50": 771.9000000953674,
+      "p95": 771.9000000953674
+    },
+    "hotSwitchMs": {
+      "p50": 176.19999992847443,
+      "p95": 176.19999992847443
+    },
+    "inputMs": {
+      "p50": 15.299999952316284,
+      "p95": 15.299999952316284
+    },
+    "saveMs": {
+      "p50": 847.6946000000025,
+      "p95": 847.6946000000025
+    },
+    "rendererWorkingSetKiB": {
+      "p50": 469948,
+      "p95": 469948
+    },
+    "engineWorkingSetKiB": {
+      "p50": 416348,
+      "p95": 416348
+    }
+  },
+  "machine": {
+    "electron": "44.9.1",
+    "chromium": "152.0.7977.167",
+    "logicalCpus": 20,
+    "memoryMiB": 65223,
+    "gitHead": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e"
+  },
+  "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+  "scope": "Original F09, isolated Windows x64 desktop. One sample for the startup regression only. No stable percentile or speed claim.",
+  "command": "HUHU_NOTE_PERF=1 HUHU_NOTE_PERF_SAMPLES=1 playwright test tests/e2e/perf.spec.ts -g \"F09 笔记旅程 · large-vault\" --retries=0 --workers=1",
+  "attachmentSHA256": "450b532ff02a958a24d05fd775d725eb850022d1dc821d59513e3b60b90965b6"
+}

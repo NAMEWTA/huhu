@@ -54,3 +54,7 @@
 ## 2026-12-27 · Windows 工作台定向复核
 
 [fc5c6590f 首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-fc5c6590f.json) 5/5，p95 49.1 ms，未跳过。字体回退和最终候选仍需复测。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+[九组截图和位置对照](../../2026-12-22-workbench-delivery-program/source/windows-font-variants-1c8b83d02.json)一致。诊断脚本的计时跳过，退出 1。[独立原始采样](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-1c8b83d02.json) 5000 项首屏 5/5，p50 37.6 ms，p95 52.5 ms，超 50 ms，实际入口 3/3。

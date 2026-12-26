@@ -339,3 +339,7 @@ Windows L3 Web [50,000 字节长文](../../2026-12-22-workbench-delivery-program
 ## 2026-12-26 · Windows 长文 62aff085f
 
 [Windows L3 工作台](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-62aff085f.json) 37 成 0 败 0 超时 0 跳过。50000 字节长文实际输入 20 次，输入 p50/p95 为 3.2/6.1 ms。保存一次，在线与结束后接口、磁盘均读回 50020 字节，摘要相同且版本变化。打开耗时 40894.641 ms，保存和回读 42275.917 ms，不计入按键延迟。两段仍慢，不作提速结论。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+A01 与 A14 [旧端](../../2026-12-22-workbench-delivery-program/source/windows-e13-81ed9dc1d.json)和[本次整合](../../2026-12-22-workbench-delivery-program/source/windows-e13-e300ddd1b.json)同一驱动，11 个文件 SHA-256 为 `cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff`。Windows 独立桌面，电源与刷新率未知、共享负载，未清系统缓存。新端桌面 L1、L2、L3 无库和恢复 6/6，每档各 1 轮，均记录 6 段。恢复首个有效操作 10036.8、10058.2、14821.8 ms，进程树工作集峰值分别 937484288、970747904、1057624064 字节，含共享页重复计数。L3 旧端对应 10886.8 ms，新端单轮耗时较大。不能推断整体趋势。

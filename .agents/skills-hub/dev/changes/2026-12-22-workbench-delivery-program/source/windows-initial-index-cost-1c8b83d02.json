@@ -1,0 +1,350 @@
+{
+  "platform": "Windows x64",
+  "source": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+  "fixture": "F09 large-vault, 105002 synthetic files, 85002 text, instrumented source engine",
+  "result": "startup deadline and shutdown deadline reached",
+  "events": [
+    {
+      "event": "start",
+      "limitMs": 60000
+    },
+    {
+      "event": "fixture",
+      "files": 105002,
+      "copied": 0,
+      "seedMs": 80397.273,
+      "workerMs": 80561.64
+    },
+    {
+      "event": "seedExit",
+      "workerMs": 80612.63
+    },
+    {
+      "event": "sourceStart",
+      "ms": 0.188,
+      "workerMs": 151.092,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 70.32
+    },
+    {
+      "event": "sourceEnd",
+      "ms": 5294.6,
+      "workerMs": 5445.622,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "runEngineStart",
+      "ms": 5296.037,
+      "workerMs": 5446.56,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "vaultStart",
+      "ms": 5299.98,
+      "workerMs": 5450.379,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "vaultEnd",
+      "ms": 5323.174,
+      "workerMs": 5473.647,
+      "wallMs": 23.062,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "operationsStart",
+      "ms": 5328.643,
+      "workerMs": 5479.234,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "operationsEnd",
+      "ms": 5328.873,
+      "workerMs": 5479.358,
+      "wallMs": 0.138,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "watcherStart",
+      "ms": 5331.049,
+      "workerMs": 5481.409,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "subscriptionStart",
+      "ms": 5331.212,
+      "workerMs": 5481.531,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 537.926
+    },
+    {
+      "event": "subscriptionEnd",
+      "ms": 5335.477,
+      "workerMs": 5486.036,
+      "wallMs": 4.125,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 540.543
+    },
+    {
+      "event": "buildStart",
+      "ms": 7075.571,
+      "workerMs": 7226.125,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "treeStart",
+      "ms": 7075.826,
+      "workerMs": 7226.235,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "treeEnd",
+      "ms": 7129.693,
+      "workerMs": 7280.134,
+      "wallMs": 53.784,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "contentStart",
+      "ms": 7130.226,
+      "workerMs": 7280.621,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "corpusBeginStart",
+      "ms": 7130.902,
+      "workerMs": 7281.228,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "corpusBeginEnd",
+      "ms": 7375.87,
+      "workerMs": 7526.385,
+      "wallMs": 244.891,
+      "completed": 0,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "startupDeadline",
+      "workerMs": 60023.253,
+      "limitMs": 60000
+    },
+    {
+      "event": "stopRequested",
+      "ms": 59883.011,
+      "workerMs": 60033.433,
+      "completed": 81249,
+      "failedRows": 0,
+      "maxRssMiB": 541.199
+    },
+    {
+      "event": "shutdownDeadline",
+      "workerMs": 75023.993
+    },
+    {
+      "event": "engineExit",
+      "workerMs": 75081.182
+    },
+    {
+      "event": "failed"
+    }
+  ],
+  "countsAtStop": {
+    "completed": 81249,
+    "failedRows": 0,
+    "txt": 41247,
+    "md": 20002,
+    "other": 20000,
+    "totals": {
+      "rest.lstatSync": {
+        "n": 21,
+        "totalMs": 0.589,
+        "maxMs": 0.109
+      },
+      "rest.readFileSync": {
+        "n": 7,
+        "totalMs": 5.441,
+        "maxMs": 4.705
+      },
+      "rest.openSync": {
+        "n": 2,
+        "totalMs": 0.384,
+        "maxMs": 0.219
+      },
+      "rest.closeSync": {
+        "n": 2,
+        "totalMs": 0.167,
+        "maxMs": 0.099
+      },
+      "rest.fstatSync": {
+        "n": 2,
+        "totalMs": 0.031,
+        "maxMs": 0.02
+      },
+      "rest.realpathNative": {
+        "n": 2,
+        "totalMs": 0.224,
+        "maxMs": 0.149
+      },
+      "snapshot.readdirSync": {
+        "n": 104,
+        "totalMs": 53.569,
+        "maxMs": 6.821
+      },
+      "snapshot.lstatSync": {
+        "n": 105002,
+        "totalMs": 1011.182,
+        "maxMs": 4.819
+      },
+      "build.lstatSync": {
+        "n": 142535,
+        "totalMs": 1932.828,
+        "maxMs": 0.495
+      },
+      "build.openSync": {
+        "n": 61250,
+        "totalMs": 1555.485,
+        "maxMs": 8.499
+      },
+      "build.closeSync": {
+        "n": 61250,
+        "totalMs": 560.773,
+        "maxMs": 1.626
+      },
+      "build.realpathNative": {
+        "n": 529992,
+        "totalMs": 34858.915,
+        "maxMs": 1.653
+      },
+      "statPath": {
+        "n": 81249,
+        "totalMs": 14563.152,
+        "maxMs": 1.557
+      },
+      "build.fstatSync": {
+        "n": 122498,
+        "totalMs": 762.795,
+        "maxMs": 0.399
+      },
+      "build.readSync": {
+        "n": 122498,
+        "totalMs": 2306.942,
+        "maxMs": 1.343
+      },
+      "computeDocumentTerms": {
+        "n": 81249,
+        "totalMs": 913.478,
+        "maxMs": 2.775
+      },
+      "corpus.run": {
+        "n": 81249,
+        "totalMs": 544.754,
+        "maxMs": 78.445
+      },
+      "terms": {
+        "n": 81249,
+        "totalMs": 2647.601,
+        "maxMs": 78.471
+      },
+      "upsert.run": {
+        "n": 81249,
+        "totalMs": 2981.499,
+        "maxMs": 20.115
+      },
+      "upsert": {
+        "n": 81249,
+        "totalMs": 6609.511,
+        "maxMs": 78.617
+      },
+      "indexFile": {
+        "n": 81249,
+        "totalMs": 52225.765,
+        "maxMs": 79.186
+      },
+      "indexFile.md": {
+        "n": 20002,
+        "totalMs": 15512.598,
+        "maxMs": 10.185
+      },
+      "indexFile.other": {
+        "n": 20000,
+        "totalMs": 5060.184,
+        "maxMs": 8.531
+      },
+      "indexFile.txt": {
+        "n": 41247,
+        "totalMs": 31652.983,
+        "maxMs": 79.186
+      }
+    }
+  },
+  "sourceLogSHA256": "eea73126eccf6e57d946b921f967f89aecde7858675aec72600bd7bbd56ae078",
+  "sourceProbeSHA256": "3059bb3b624ee51abdc0910a77724385cc996236c872956df61c7bf65d2f097f",
+  "experiment": {
+    "method": "Separate Node workers. 4800 generated files per run. Compare SearchDoc and SearchSource exactly, excluding NoteMeta, SQLite and final publication. No desktop timing claim.",
+    "runs": [
+      {
+        "n": 1,
+        "load": 1013,
+        "read": 2493,
+        "rss": 143,
+        "processed": 4800,
+        "bytes": 44934
+      },
+      {
+        "n": 2,
+        "load": 328,
+        "read": 1972,
+        "rss": 190,
+        "processed": 4800,
+        "bytes": 44934
+      },
+      {
+        "n": 3,
+        "load": 439,
+        "read": 1544,
+        "rss": 248,
+        "processed": 4800,
+        "bytes": 44934
+      },
+      {
+        "n": 1,
+        "load": 297,
+        "read": 2222,
+        "rss": 224,
+        "processed": 4800,
+        "bytes": 44934
+      }
+    ],
+    "probeSHA256": "2c48e70997c0577d237ef663a0eabea6db15a33358bd013ad322fe54ba74d351",
+    "logSHA256": "30f17f09a6b8897fc75f111a5f55da92741fbcfb969fa106c0dcde08e8a28c42"
+  }
+}

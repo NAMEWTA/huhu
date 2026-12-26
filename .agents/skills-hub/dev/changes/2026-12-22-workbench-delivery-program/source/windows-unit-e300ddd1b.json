@@ -1,0 +1,233 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "r45-index",
+      "sha256": "d50bab7e086d01d0a5fdfe406c4f046c26ee513eb687b486c29b0f660757ea5a",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "ed06396c1f27c14794043005180563da59feba2f",
+      "blob": "602965b117e4c79dacc6599f616ba475e559acaa",
+      "counts": {
+        "failed": 3,
+        "passed": 4
+      }
+    },
+    {
+      "label": "v45-index",
+      "sha256": "3e6a7bf48659fba88cc2d5a50c6ab91068d70feb5cc78dbc02444b73121ac970",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "blob": "602965b117e4c79dacc6599f616ba475e559acaa",
+      "counts": {
+        "passed": 7
+      }
+    },
+    {
+      "label": "r46-index",
+      "sha256": "7f428b46e974a665f29269a9b5196d8b2be0faf429faec43c6e749b11b26bed4",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "f3daaecea6c9773de2f0682b1b218353bb8a5624",
+      "blob": "6a0a2ae38498d162103e6a6f166c9ca336f358d0",
+      "counts": {
+        "failed": 4,
+        "passed": 7
+      }
+    },
+    {
+      "label": "v46-index",
+      "sha256": "48f2748806efad12c6f884522ff610b2156040f20d928a2714250954b8014b52",
+      "file": "packages/vault/test/initial-index-workers.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "6a0a2ae38498d162103e6a6f166c9ca336f358d0",
+      "counts": {
+        "passed": 11
+      }
+    },
+    {
+      "label": "v46-scope0",
+      "sha256": "cbf73a04996e18f51d53243693f861c55a2db2d8f2b97f909de41a76c3341320",
+      "file": "packages/vault/test/vault-index.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "4e87946e84d0e9ba5d36bea6fb0f896031738205",
+      "counts": {
+        "passed": 29,
+        "skipped": 1
+      }
+    },
+    {
+      "label": "v46-scope1",
+      "sha256": "e94b2f90fefa48eddc729e751785948718c6548eb1e3e325bbc7baa19e13fb8d",
+      "file": "packages/vault/test/search-directory-identity.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "7f32631459cbd351b0c285388639849ef7a055bc",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v46-scope2",
+      "sha256": "272942d86f305f3b84c976d90f41523fc768168f22045401762cc8524b6735cb",
+      "file": "packages/vault/test/watch-staged-creation.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "e35e75226ffc220869fc7fc33cb0e5f2233a1cd4",
+      "counts": {
+        "passed": 6
+      }
+    },
+    {
+      "label": "v46-scope3",
+      "sha256": "e2d5f936bf5088faa23e4d90f0420d79bc54b6cd7a16556d566e428380d9793d",
+      "file": "packages/vault/test/watch-prepared-corpus.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "a3ee213a91e902869143fbd4cb292b6392b3c033",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v46-scope4",
+      "sha256": "4bddb3e1043fe34fa220840ba010651dbe87e0a9b14564af6a4456d0d051e09e",
+      "file": "packages/vault/test/watch-fresh-byte-bound.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "ecb390c32700f96bab153d8b59cccbdd29f0ae7e",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v46-scope5",
+      "sha256": "031ea5e2868816885d6bef88049177e2a6cc0bbb66ff589cc52a61e12424066d",
+      "file": "packages/vault/test/vault-index-owner-boundary.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "c7930e39c2d318a015301c6f2e3f42e172bab9ed",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v46-scope6",
+      "sha256": "822f8b1842315704d60077e88f135e08b7f28376a32dbf8524383f162582f7da",
+      "file": "packages/vault/test/storage-search-process-crash.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "36df3064aa2c48da0c2770e445a18d2ea75a4d87",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v46-scope7",
+      "sha256": "1a519ed905188e98aa1ebd4af2ee7dfceeaef19337358f28ff15d1970d9ed830",
+      "file": "packages/vault/test/watcher.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "b05dd4e65fcf165c938473ceb801af509a2574a1",
+      "counts": {
+        "passed": 17,
+        "skipped": 3
+      }
+    },
+    {
+      "label": "v46-scope8",
+      "sha256": "700d28dd7744cc746ae1523fc5a97619f7c2c62988d10c5e39d731f401af6acf",
+      "file": "packages/vault/test/search-tokenizer-equivalence.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "a626086cfd8d17220b65065186ba0d502b1f1be7",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v46-bs",
+      "sha256": "f5313682d92b3192034ec10832a09b7bc8a6083d7bc000dd3bea2ccce766e077",
+      "file": "apps/engine/test/boot-rollback.test.ts",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "blob": "40d0248a533412cbd0b49c2ac5d8773aabf5281f",
+      "counts": {
+        "passed": 11
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "r45-asar",
+      "sha256": "21dcd7e461a43a083315cb7a9034d317556e5124d55f2ac6b6530460157d3a90",
+      "commit": "ed06396c1f27c14794043005180563da59feba2f",
+      "command": "node --test --test-concurrency=1 --test-name-pattern=\"ASAR missing the initial\" scripts/renderer-projection.test.mjs",
+      "status": "failed",
+      "summary": "0/1. Missing reader was accepted."
+    },
+    {
+      "label": "v45-asar",
+      "sha256": "2e9cd7ef748ead24b39c9af3be189f73309a80a74fc52e5c4148fc266262a55d",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "command": "node --test --test-concurrency=1 scripts/renderer-projection.test.mjs",
+      "status": "failed",
+      "summary": "18 passed, duplicate fixture read before the stream finished. JSON syntax error."
+    },
+    {
+      "label": "v45-lint",
+      "sha256": "0a45276215fdc64a5ec3e0edba6c7e242ac5d6ece35b14b5f303ac625ec65713",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/vault/test/initial-index-workers.test.ts scripts/renderer-projection.test.mjs packages/vault/src/index/initial-index-worker.ts packages/vault/src/index/initial-index-readers.ts packages/vault/src/index/index-file-source.ts packages/vault/src/index/index-watch-preparation.ts packages/vault/src/index/vault-index.ts apps/engine/src/main.ts apps/engine/src/boot.ts apps/engine/src/boot-vault.ts apps/desktop/electron.vite.config.ts scripts/check-asar-contents.mjs",
+      "status": "failed",
+      "summary": "no-unsafe-finally"
+    },
+    {
+      "label": "v45-tsvault",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v45-tsengine",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p apps/engine/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v45-size",
+      "sha256": "38bea49ebd1700736e97668efca21cc032cccb7666a299d8d9e4d3134face44c",
+      "commit": "2751ed980f63ff39d55588d29a1bffb983ef75f7",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "failed",
+      "summary": "vault-index.ts 529 > 500 LF"
+    },
+    {
+      "label": "v46-asar",
+      "sha256": "13c2fcfdadf7c4c6b24e4a9dfc7fd0a2a08143eb29d4bb6d2c900f17a87bac97",
+      "commit": "75934caa9801af2a90a4559f450e73250a56a92d",
+      "command": "node --test --test-concurrency=1 scripts/renderer-projection.test.mjs",
+      "status": "passed",
+      "summary": "19/19"
+    },
+    {
+      "label": "v46-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json packages/vault/test/initial-index-workers.test.ts scripts/renderer-projection.test.mjs packages/vault/src/index/initial-index-worker.ts packages/vault/src/index/initial-index-readers.ts packages/vault/src/index/index-file-source.ts packages/vault/src/index/index-watch-preparation.ts packages/vault/src/index/vault-index.ts apps/engine/src/main.ts apps/engine/src/boot.ts apps/engine/src/boot-vault.ts apps/desktop/electron.vite.config.ts scripts/check-asar-contents.mjs packages/vault/src/index/index-publication.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v46-tsvault",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p packages/vault/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v46-size",
+      "sha256": "97f8ea28dfa459c71fb7db0ce2aa909743653457c23d994249cababa7582b981",
+      "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}

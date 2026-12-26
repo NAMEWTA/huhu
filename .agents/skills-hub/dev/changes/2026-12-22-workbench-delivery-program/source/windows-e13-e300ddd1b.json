@@ -1,0 +1,711 @@
+{
+  "revision": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+  "scope": "Windows x64，隔离 Windows 桌面与无头 Web。按轮保留原始观察值，冷启动与资产分列。单轮仅描述性使用，不判 p95 或提速。",
+  "items": [
+    {
+      "startedAt": "2026-12-26T16:59:53.634Z",
+      "finishedAt": "2026-12-26T17:00:24.802Z",
+      "config": {
+        "suite": "cold",
+        "host": "desktop",
+        "mode": "formal",
+        "tier": "L1",
+        "runs": 1,
+        "selected": [
+          "blank",
+          "restore"
+        ],
+        "duration": null,
+        "power": "unknown",
+        "load": "busy",
+        "hz": "unknown"
+      },
+      "status": "completed",
+      "stable": true,
+      "exploratory": true,
+      "boundary": "monotonic before electron.launch; blank=vault-tour opens, restore=ready Home + working search. Readiness and confirmation separated. Search and background armed independently at first attached window. First positive observations are upper bounds. Separate post-validation. Edit after Home and observations. Warm=reload through resumed ready UI, new WS hello, same index generation and saved version. Includes driver overhead.",
+      "quantiles": "eligible finite samples only, nearest rank ceil(p*n)-1. Substep counts retain invalidated rounds. Pairing and environment matching remain external.",
+      "receiptSHA256": "602a6d1edb43b9903b805c3a58444e363c5cc7b45b1bf9bd02b2409fdba0b273",
+      "environment": {
+        "platform": "win32",
+        "release": "10.0.26300",
+        "arch": "x64",
+        "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+        "logicalCpus": 20,
+        "totalBytes": 68391653376,
+        "node": "v24.21.0",
+        "deviceHz": null,
+        "renderHost": "isolated-desktop",
+        "cache": "new isolated profile and exact fixture every sample, OS cache not flushed",
+        "memory": "sampled process-tree sum; Windows WorkingSetSize counts shared pages per process; PrivatePageCount separate. Other platforms ps RSS. Steady is final min(10 s, half window); sampler and driver excluded.",
+        "isolatedDesktop": true
+      },
+      "identity": {
+        "sha": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+        "build": {
+          "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+          "version": "0.0.23",
+          "builtAt": "2026-12-26T16:53:37.457Z"
+        },
+        "productDirty": false,
+        "buildProductDiff": false,
+        "desktop": {
+          "files": 1770,
+          "bytes": 84641800,
+          "sha256": "625adabe9787d79afd853bd6104874db167006f3fc295b9726c868a538d9fb3a"
+        },
+        "driver": {
+          "files": 11,
+          "bytes": 150521,
+          "sha256": "cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff"
+        },
+        "playwright": "1.65.0"
+      },
+      "samples": [
+        {
+          "run": 1,
+          "scenario": "blank",
+          "notes": 0,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 562642944,
+            "steadyRssBytes": 562327552
+          },
+          "phases": {
+            "blank": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 1139.0911999999998,
+                "firstEffectiveActionMs": 1256.8406,
+                "actionMs": 117.74940000000015
+              },
+              "startMs": 756.8774000000001,
+              "endMs": 1256.8689,
+              "probeMs": 499.99149999999986
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 8955.0944,
+          "freeStartBytes": 36310986752,
+          "freeEndBytes": 36323143680
+        },
+        {
+          "run": 1,
+          "scenario": "restore",
+          "notes": 200,
+          "folders": 4,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 937484288,
+            "steadyRssBytes": 936837120
+          },
+          "phases": {
+            "restore": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 9809.2519,
+                "firstEffectiveActionMs": 10036.818,
+                "actionMs": 227.5661
+              },
+              "startMs": 746.7875000000004,
+              "endMs": 10255.3521,
+              "probeMs": 9508.5646
+            },
+            "searchable": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 9562.0785
+              },
+              "startMs": 747.6630999999998,
+              "endpointMs": 9524.297900000001,
+              "attempts": [
+                {
+                  "startMs": 9524.416700000002,
+                  "ready": true,
+                  "indexing": false,
+                  "hits": 1,
+                  "exact": true,
+                  "endMs": 9562.0785
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 9524.416700000002,
+              "endMs": 9562.0857,
+              "probeMs": 8814.4226
+            },
+            "background": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 9924.350600000002,
+                "engineConditionsMs": 9649.070500000002
+              },
+              "startMs": 747.6867000000002,
+              "endpointMs": 9524.297900000001,
+              "attempts": [
+                {
+                  "startMs": 9530.923600000002,
+                  "ready": true,
+                  "notes": 200,
+                  "indexing": false,
+                  "endMs": 9649.070500000002
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 9530.923600000002,
+              "dashboardMs": 9924.350600000002,
+              "renderedNotes": 200,
+              "scope": "Home count, summary and non-indexing observed separately; bundled bytes verified afterwards",
+              "globalSyncMs": null,
+              "endMs": 9924.4045,
+              "probeMs": 9176.7178,
+              "skillFilesEqual": 11,
+              "validationMs": 90.2387000000017,
+              "validationEndMs": 12971.317200000001
+            },
+            "editSaveRead": {
+              "status": "success",
+              "metrics": {
+                "editorReadyMs": 1426.7160000000003,
+                "inputFromLaunchMs": 11752.166000000001,
+                "inputToTextMs": 38.39719999999943,
+                "inputToDirtyMs": 38.85489999999845,
+                "saveToReadbackMs": 664.9606000000022,
+                "openToReadbackMs": 2206.1657000000014,
+                "inputToReadbackMs": 710.6576999999997,
+                "readbackFromLaunchMs": 12462.824700000001
+              },
+              "startMs": 10256.5563,
+              "endMs": 12462.827000000001,
+              "probeMs": 2206.270700000001
+            },
+            "warm": {
+              "status": "success",
+              "metrics": {
+                "rendererReadyMs": 377.4176000000007,
+                "rendererAndHelloMs": 377.47309999999925,
+                "reconnectMs": 413.5964000000022
+              },
+              "startMs": 12462.8364,
+              "hello": true,
+              "reloadStartMs": 12467.4375,
+              "sameEngine": true,
+              "endMs": 12881.0622,
+              "probeMs": 418.22580000000016
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "saveProof": {
+            "attempts": 1,
+            "target": true,
+            "sameBase": true,
+            "exactText": true,
+            "acknowledged": true
+          },
+          "saved": {
+            "versionChanged": true,
+            "requestReadDiskEqual": true
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 20704.5494,
+          "freeStartBytes": 36322942976,
+          "freeEndBytes": 36337311744
+        }
+      ]
+    },
+    {
+      "startedAt": "2026-12-26T17:00:26.076Z",
+      "finishedAt": "2026-12-26T17:00:58.840Z",
+      "config": {
+        "suite": "cold",
+        "host": "desktop",
+        "mode": "formal",
+        "tier": "L2",
+        "runs": 1,
+        "selected": [
+          "blank",
+          "restore"
+        ],
+        "duration": null,
+        "power": "unknown",
+        "load": "busy",
+        "hz": "unknown"
+      },
+      "status": "completed",
+      "stable": true,
+      "exploratory": true,
+      "boundary": "monotonic before electron.launch; blank=vault-tour opens, restore=ready Home + working search. Readiness and confirmation separated. Search and background armed independently at first attached window. First positive observations are upper bounds. Separate post-validation. Edit after Home and observations. Warm=reload through resumed ready UI, new WS hello, same index generation and saved version. Includes driver overhead.",
+      "quantiles": "eligible finite samples only, nearest rank ceil(p*n)-1. Substep counts retain invalidated rounds. Pairing and environment matching remain external.",
+      "receiptSHA256": "115a82ac989bd968efc3a71a537edd7f3d54c1b9a198ac64bcf81a2589d35fa6",
+      "environment": {
+        "platform": "win32",
+        "release": "10.0.26300",
+        "arch": "x64",
+        "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+        "logicalCpus": 20,
+        "totalBytes": 68391653376,
+        "node": "v24.21.0",
+        "deviceHz": null,
+        "renderHost": "isolated-desktop",
+        "cache": "new isolated profile and exact fixture every sample, OS cache not flushed",
+        "memory": "sampled process-tree sum; Windows WorkingSetSize counts shared pages per process; PrivatePageCount separate. Other platforms ps RSS. Steady is final min(10 s, half window); sampler and driver excluded.",
+        "isolatedDesktop": true
+      },
+      "identity": {
+        "sha": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+        "build": {
+          "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+          "version": "0.0.23",
+          "builtAt": "2026-12-26T16:53:37.457Z"
+        },
+        "productDirty": false,
+        "buildProductDiff": false,
+        "desktop": {
+          "files": 1770,
+          "bytes": 84641800,
+          "sha256": "625adabe9787d79afd853bd6104874db167006f3fc295b9726c868a538d9fb3a"
+        },
+        "driver": {
+          "files": 11,
+          "bytes": 150521,
+          "sha256": "cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff"
+        },
+        "playwright": "1.65.0"
+      },
+      "samples": [
+        {
+          "run": 1,
+          "scenario": "blank",
+          "notes": 0,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 567603200,
+            "steadyRssBytes": 566996992
+          },
+          "phases": {
+            "blank": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 1358.899,
+                "firstEffectiveActionMs": 1506.9429999999998,
+                "actionMs": 148.04399999999987
+              },
+              "startMs": 621.3427999999999,
+              "endMs": 1507.0267,
+              "probeMs": 885.6839
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 9232.416799999999,
+          "freeStartBytes": 36317265920,
+          "freeEndBytes": 36382728192
+        },
+        {
+          "run": 1,
+          "scenario": "restore",
+          "notes": 2001,
+          "folders": 40,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 970747904,
+            "steadyRssBytes": 970027008
+          },
+          "phases": {
+            "restore": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 9869.9559,
+                "firstEffectiveActionMs": 10058.189900000001,
+                "actionMs": 188.23400000000038
+              },
+              "startMs": 820.7501000000011,
+              "endMs": 10282.066600000002,
+              "probeMs": 9461.3165
+            },
+            "searchable": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 9631.1109
+              },
+              "startMs": 821.6305000000011,
+              "endpointMs": 9591.734,
+              "attempts": [
+                {
+                  "startMs": 9591.8213,
+                  "ready": true,
+                  "indexing": false,
+                  "hits": 1,
+                  "exact": true,
+                  "endMs": 9631.1109
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 9591.8213,
+              "endMs": 9631.117600000001,
+              "probeMs": 8809.4871
+            },
+            "background": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 9985.7287,
+                "engineConditionsMs": 9733.1338
+              },
+              "startMs": 821.6491000000005,
+              "endpointMs": 9591.734,
+              "attempts": [
+                {
+                  "startMs": 9599.5245,
+                  "ready": true,
+                  "notes": 2001,
+                  "indexing": false,
+                  "endMs": 9733.1338
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 9599.5245,
+              "dashboardMs": 9985.7287,
+              "renderedNotes": 2001,
+              "scope": "Home count, summary and non-indexing observed separately; bundled bytes verified afterwards",
+              "globalSyncMs": null,
+              "endMs": 9985.767200000002,
+              "probeMs": 9164.118100000002,
+              "skillFilesEqual": 11,
+              "validationMs": 89.6846000000005,
+              "validationEndMs": 12906.818500000001
+            },
+            "editSaveRead": {
+              "status": "success",
+              "metrics": {
+                "editorReadyMs": 1405.7347000000009,
+                "inputFromLaunchMs": 11785.5045,
+                "inputToTextMs": 40.36030000000028,
+                "inputToDirtyMs": 40.60710000000108,
+                "saveToReadbackMs": 525.6226999999999,
+                "openToReadbackMs": 2080.3894,
+                "inputToReadbackMs": 578.3040000000001,
+                "readbackFromLaunchMs": 12363.810400000002
+              },
+              "startMs": 10283.3115,
+              "endMs": 12363.8193,
+              "probeMs": 2080.5077999999994
+            },
+            "warm": {
+              "status": "success",
+              "metrics": {
+                "rendererReadyMs": 419.0965000000033,
+                "rendererAndHelloMs": 419.1592000000019,
+                "reconnectMs": 447.1137000000017
+              },
+              "startMs": 12363.8515,
+              "hello": true,
+              "reloadStartMs": 12369.979599999999,
+              "sameEngine": true,
+              "endMs": 12817.1165,
+              "probeMs": 453.2649999999994
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "saveProof": {
+            "attempts": 1,
+            "target": true,
+            "sameBase": true,
+            "exactText": true,
+            "acknowledged": true
+          },
+          "saved": {
+            "versionChanged": true,
+            "requestReadDiskEqual": true
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 22076.7341,
+          "freeStartBytes": 36382638080,
+          "freeEndBytes": 36295344128
+        }
+      ]
+    },
+    {
+      "startedAt": "2026-12-26T16:58:56.970Z",
+      "finishedAt": "2026-12-26T16:59:52.482Z",
+      "config": {
+        "suite": "cold",
+        "host": "desktop",
+        "mode": "formal",
+        "tier": "L3",
+        "runs": 1,
+        "selected": [
+          "blank",
+          "restore"
+        ],
+        "duration": null,
+        "power": "unknown",
+        "load": "busy",
+        "hz": "unknown"
+      },
+      "status": "completed",
+      "stable": true,
+      "exploratory": true,
+      "boundary": "monotonic before electron.launch; blank=vault-tour opens, restore=ready Home + working search. Readiness and confirmation separated. Search and background armed independently at first attached window. First positive observations are upper bounds. Separate post-validation. Edit after Home and observations. Warm=reload through resumed ready UI, new WS hello, same index generation and saved version. Includes driver overhead.",
+      "quantiles": "eligible finite samples only, nearest rank ceil(p*n)-1. Substep counts retain invalidated rounds. Pairing and environment matching remain external.",
+      "receiptSHA256": "fe3370aff72d7cb6e0773ad3876630952fac7255429171b9dabaa6e85b53348a",
+      "environment": {
+        "platform": "win32",
+        "release": "10.0.26300",
+        "arch": "x64",
+        "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+        "logicalCpus": 20,
+        "totalBytes": 68391653376,
+        "node": "v24.21.0",
+        "deviceHz": null,
+        "renderHost": "isolated-desktop",
+        "cache": "new isolated profile and exact fixture every sample, OS cache not flushed",
+        "memory": "sampled process-tree sum; Windows WorkingSetSize counts shared pages per process; PrivatePageCount separate. Other platforms ps RSS. Steady is final min(10 s, half window); sampler and driver excluded.",
+        "isolatedDesktop": true
+      },
+      "identity": {
+        "sha": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+        "build": {
+          "commit": "e300ddd1bc684e4f75e7a331df8dd2388c6a8d0e",
+          "version": "0.0.23",
+          "builtAt": "2026-12-26T16:53:37.457Z"
+        },
+        "productDirty": false,
+        "buildProductDiff": false,
+        "desktop": {
+          "files": 1770,
+          "bytes": 84641800,
+          "sha256": "625adabe9787d79afd853bd6104874db167006f3fc295b9726c868a538d9fb3a"
+        },
+        "driver": {
+          "files": 11,
+          "bytes": 150521,
+          "sha256": "cfd1a084ba5e417117969f0f39c31b6b7af120470f80a50f627319db03fa64ff"
+        },
+        "playwright": "1.65.0"
+      },
+      "samples": [
+        {
+          "run": 1,
+          "scenario": "blank",
+          "notes": 0,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 562200576,
+            "steadyRssBytes": 561606656
+          },
+          "phases": {
+            "blank": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 1340.3474999999999,
+                "firstEffectiveActionMs": 1468.4719000000005,
+                "actionMs": 128.1244000000006
+              },
+              "startMs": 988.127199999999,
+              "endMs": 1468.4930000000004,
+              "probeMs": 480.3658000000014
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 9169.054000000002,
+          "freeStartBytes": 36417019904,
+          "freeEndBytes": 36386127872
+        },
+        {
+          "run": 1,
+          "scenario": "restore",
+          "notes": 10000,
+          "folders": 50,
+          "status": "success",
+          "metrics": {
+            "peakRssBytes": 1057624064,
+            "steadyRssBytes": 1049616384
+          },
+          "phases": {
+            "restore": {
+              "status": "success",
+              "metrics": {
+                "readyMs": 14675.0979,
+                "firstEffectiveActionMs": 14821.841500000002,
+                "actionMs": 146.7436000000016
+              },
+              "startMs": 956.0339999999997,
+              "endMs": 15033.6616,
+              "probeMs": 14077.6276
+            },
+            "searchable": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 14395.366699999999
+              },
+              "startMs": 956.8797999999988,
+              "endpointMs": 14350.034200000002,
+              "attempts": [
+                {
+                  "startMs": 14350.128899999996,
+                  "ready": true,
+                  "indexing": false,
+                  "hits": 1,
+                  "exact": true,
+                  "endMs": 14395.366699999999
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 14350.128899999996,
+              "endMs": 14395.3753,
+              "probeMs": 13438.4955
+            },
+            "background": {
+              "status": "success",
+              "metrics": {
+                "upperBoundMs": 14734.310700000002,
+                "engineConditionsMs": 14525.7284
+              },
+              "startMs": 956.9135999999999,
+              "endpointMs": 14350.034200000002,
+              "attempts": [
+                {
+                  "startMs": 14355.635999999999,
+                  "ready": true,
+                  "notes": 10000,
+                  "indexing": false,
+                  "endMs": 14525.7284
+                }
+              ],
+              "lastNegativeMs": null,
+              "firstProbeMs": 14355.635999999999,
+              "dashboardMs": 14734.310700000002,
+              "renderedNotes": 10000,
+              "scope": "Home count, summary and non-indexing observed separately; bundled bytes verified afterwards",
+              "globalSyncMs": null,
+              "endMs": 14734.346400000002,
+              "probeMs": 13777.432800000002,
+              "skillFilesEqual": 11,
+              "validationMs": 90.41470000000118,
+              "validationEndMs": 17745.130100000002
+            },
+            "editSaveRead": {
+              "status": "success",
+              "metrics": {
+                "editorReadyMs": 1663.450300000004,
+                "inputFromLaunchMs": 16783.0032,
+                "inputToTextMs": 38.74459999999817,
+                "inputToDirtyMs": 39.08230000000185,
+                "saveToReadbackMs": 477.38820000000123,
+                "openToReadbackMs": 2273.514200000005,
+                "inputToReadbackMs": 526.0377000000008,
+                "readbackFromLaunchMs": 17309.0423
+              },
+              "startMs": 15035.3926,
+              "endMs": 17309.0455,
+              "probeMs": 2273.652900000001
+            },
+            "warm": {
+              "status": "success",
+              "metrics": {
+                "rendererReadyMs": 308.9424999999974,
+                "rendererAndHelloMs": 308.9936000000016,
+                "reconnectMs": 339.98099999999977
+              },
+              "startMs": 17309.0584,
+              "hello": true,
+              "reloadStartMs": 17314.6688,
+              "sameEngine": true,
+              "endMs": 17654.6886,
+              "probeMs": 345.6301999999996
+            }
+          },
+          "eligible": true,
+          "healthChecked": true,
+          "viewport": {
+            "width": 1280,
+            "height": 800,
+            "dpr": 1,
+            "visible": true
+          },
+          "runtime": {
+            "electron": "44.9.1",
+            "chromium": "152.0.7977.167"
+          },
+          "saveProof": {
+            "attempts": 1,
+            "target": true,
+            "sameBase": true,
+            "exactText": true,
+            "acknowledged": true
+          },
+          "saved": {
+            "versionChanged": true,
+            "requestReadDiskEqual": true
+          },
+          "pageErrors": 0,
+          "nonLoopbackRequests": 0,
+          "elapsedWithSetupMs": 37785.1379,
+          "freeStartBytes": 36385640448,
+          "freeEndBytes": 36344324096
+        }
+      ]
+    }
+  ]
+}

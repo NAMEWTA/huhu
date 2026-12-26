@@ -77,3 +77,7 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-27 · Windows 工作台定向复核
 
 [首败与修复](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)覆盖卸载后迟写、模块拒绝、批注与正文同页重试。105002 项引擎启动超时仍需定位。[F09 记录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)。
+
+## 2026-12-27 · 首建与独立桌面 e300ddd1b
+
+[大文档、批注、附件和 SSH](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1c8b83d02.json)共 17/17。F09 105002 文件库原首启超时，[首建优化后的独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-note-large-e300ddd1b.json) 1/1，冷开、热切换、输入及保存读回完成。只证实这一轮。

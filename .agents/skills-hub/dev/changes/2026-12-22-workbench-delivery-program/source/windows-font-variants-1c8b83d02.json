@@ -1,0 +1,758 @@
+{
+  "commit": "1c8b83d02a2c273f9160488f1be88fe17095358e",
+  "platform": "Windows x64",
+  "purpose": "Table PNG and box geometry, same page with and without variable face selection. Not a benchmark.",
+  "comparison": [
+    {
+      "variant": "standard",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "restored": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "narrow",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "ddcd81626f23ab60cce221cf5de76e3a5c6da56a024a2d591e50f461804fede8"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "ddcd81626f23ab60cce221cf5de76e3a5c6da56a024a2d591e50f461804fede8"
+      },
+      "restored": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "ddcd81626f23ab60cce221cf5de76e3a5c6da56a024a2d591e50f461804fede8"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "zoom",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 22,
+      "visible": 22,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "f746fc88ad2625c0fcc824141f74f4b37f1f367ab953967f0d0a5c50191b5235",
+        "png": "c4bf9cc557dcc1ef14e53e7f5d2d69269db40c5b475e592e6b9771530bf44edc"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "f746fc88ad2625c0fcc824141f74f4b37f1f367ab953967f0d0a5c50191b5235",
+        "png": "c4bf9cc557dcc1ef14e53e7f5d2d69269db40c5b475e592e6b9771530bf44edc"
+      },
+      "restored": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "f746fc88ad2625c0fcc824141f74f4b37f1f367ab953967f0d0a5c50191b5235",
+        "png": "c4bf9cc557dcc1ef14e53e7f5d2d69269db40c5b475e592e6b9771530bf44edc"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "scale",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 21,
+      "visible": 21,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "2e729e7f396a20fd731da12f44863bfe5efa464bc8a0413b7b5089a7112ad1de",
+        "png": "38f1383469b437e263140231818c9a7c6d9f81dfceb31eadd4072a8fd1de56aa"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "2e729e7f396a20fd731da12f44863bfe5efa464bc8a0413b7b5089a7112ad1de",
+        "png": "38f1383469b437e263140231818c9a7c6d9f81dfceb31eadd4072a8fd1de56aa"
+      },
+      "restored": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "2e729e7f396a20fd731da12f44863bfe5efa464bc8a0413b7b5089a7112ad1de",
+        "png": "38f1383469b437e263140231818c9a7c6d9f81dfceb31eadd4072a8fd1de56aa"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "dark",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "f952cfd2be03e2df65db886b02fd428dfc581ad60cc3a959e0517583a41856fc"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "f952cfd2be03e2df65db886b02fd428dfc581ad60cc3a959e0517583a41856fc"
+      },
+      "restored": {
+        "styles": [
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "f952cfd2be03e2df65db886b02fd428dfc581ad60cc3a959e0517583a41856fc"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "missing-all",
+      "wasEnabled": false,
+      "failures": 8,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 0,
+        "geom": "2385bcbd25253a7e0865bf4a542e0daa4b79675152ede3ce4b32d6ce42a33705",
+        "png": "de3c88cb7653dfd1f2b4cec332ac98562884e3e08403883096192054877aa6e3"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 0,
+        "geom": "2385bcbd25253a7e0865bf4a542e0daa4b79675152ede3ce4b32d6ce42a33705",
+        "png": "de3c88cb7653dfd1f2b4cec332ac98562884e3e08403883096192054877aa6e3"
+      },
+      "restored": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 0,
+        "geom": "2385bcbd25253a7e0865bf4a542e0daa4b79675152ede3ce4b32d6ce42a33705",
+        "png": "de3c88cb7653dfd1f2b4cec332ac98562884e3e08403883096192054877aa6e3"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "missing-latin",
+      "wasEnabled": false,
+      "failures": 1,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "restored": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 7,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "missing-chinese",
+      "wasEnabled": false,
+      "failures": 1,
+      "count": 28,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 6,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 6,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "restored": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 6,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "b8b25a213487e257eb3955a22285878e5995b0f8470b8da79f46f977724ece92"
+      },
+      "match": true,
+      "stable": true
+    },
+    {
+      "variant": "mixed",
+      "wasEnabled": true,
+      "failures": 0,
+      "count": 0,
+      "visible": 28,
+      "original": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "700",
+            "normal"
+          ],
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 9,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "925773582c19952d5b2ff7b8bf5ca5242e43f821b8899f8f1af4528a65954a30"
+      },
+      "proposed": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 9,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "925773582c19952d5b2ff7b8bf5ca5242e43f821b8899f8f1af4528a65954a30"
+      },
+      "restored": {
+        "styles": [
+          [
+            "500",
+            "normal"
+          ],
+          [
+            "400",
+            "\"wght\" 700"
+          ],
+          [
+            "400",
+            "\"wght\" 500"
+          ],
+          [
+            "400",
+            "normal"
+          ]
+        ],
+        "loaded": 9,
+        "geom": "3b76172f215cbc834ebc291fc7af465c4103a722949783ab3ae341311779de10",
+        "png": "925773582c19952d5b2ff7b8bf5ca5242e43f821b8899f8f1af4528a65954a30"
+      },
+      "match": true,
+      "stable": true
+    }
+  ],
+  "driver": "Modified diagnostic driver. Exit 1 partial. Original five timing pairs skipped in this run. See unchanged performance run separately.",
+  "series": {
+    "sftp.prepareBundle": {
+      "attempts": 1,
+      "success": 1,
+      "ms": {
+        "n": 1,
+        "min": 2264.4894,
+        "p50": 2264.4894,
+        "p95": 2264.4894,
+        "max": 2264.4894
+      },
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 0
+    },
+    "sftp.context": {
+      "attempts": 5,
+      "success": 0,
+      "ms": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 5
+    },
+    "sftp.firstScreen": {
+      "attempts": 5,
+      "success": 0,
+      "ms": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "failed": 0,
+      "timeout": 0,
+      "skipped": 5
+    }
+  },
+  "hashes": {
+    "pixels.ndjson": "4390421df8501f3055d2bea1a4ff6ca0519a247e46f585cb8f5d7146f7b838fa",
+    "report.json": "ca53d62c21c77b6be965e3d29c86115f1688b77bced6b9070245e965a39b505d"
+  }
+}
