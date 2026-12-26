@@ -855,7 +855,7 @@ test("图片查看器：直接原生查看、同层信息和返回目录恢复�
     await expect(page.getByTestId("file-unknown")).toContainText("文件超过 10 MiB");
     await expect.poll(() => nativeImages.evaluate((images) => images.size)).toBe(0);
 
-    // 减少动效：缩略图与头图之间直接切换，焦点规则不变，没有残留的共享名称
+    // 减少动效：缩略图与单层查看器之间直接切换，焦点规则不变，没有残留的共享名称
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openImageFromList("甲.png");
     await back.click();
@@ -863,6 +863,12 @@ test("图片查看器：直接原生查看、同层信息和返回目录恢复�
     await expect(page.locator("[data-shared-image]")).toHaveCount(0);
     await tile("甲.png").click();
     await expect(image("甲.png")).toBeVisible();
+    await expectSource("甲.png", PNG_1PX, 1);
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(surface).toBeFocused();
+    await expect(page.locator("[data-shared-image]")).toHaveCount(0);
+    await back.click();
+    await expect(tile("甲.png")).toBeFocused();
   } finally {
     await close();
   }

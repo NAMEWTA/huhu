@@ -6,12 +6,14 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
   const mark = `mo11:${label}:${randomUUID()}`;
   const probe = await scroller.evaluateHandle(
     (node, { mark, direction }) => {
-      const cover = node.querySelector(".hu-collapsible-header-cover")!;
-      const fade = () => Number(getComputedStyle(cover).opacity);
+      const image = node.querySelector<HTMLImageElement>(":scope > img[data-image-cover]")!;
+      if (!image?.complete || !image.naturalHeight || node.getAttribute("data-original") !== "true")
+        throw new Error("原图尚未就绪");
       const initialTop = node.scrollTop;
-      const initialOpacity = fade();
+      const initialBox = node.getBoundingClientRect();
+      const initialImage = image.getBoundingClientRect();
       const targetTop = direction === 1 ? node.scrollHeight - node.clientHeight : 0;
-      if (Math.abs(targetTop - initialTop) < 2) throw new Error("头图在滚轮输入前已到终态");
+      if ((targetTop - initialTop) * direction < 2) throw new Error("原图滚动已到终点");
 
       let frame = 0;
       let inputAt: number | undefined;
@@ -45,21 +47,33 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
       function watch(now: number) {
         if (inputAt !== undefined) {
           if (previousFrame !== undefined) frameGapsMs.push(now - previousFrame);
-          const opacity = fade();
-          if (
-            feedbackAt === undefined &&
-            Math.abs(node.scrollTop - initialTop) > 1 &&
-            Math.abs(opacity - initialOpacity) > 0.01
-          )
+          const box = node.getBoundingClientRect();
+          const rect = image.getBoundingClientRect();
+          const distance = node.scrollTop - initialTop;
+          // Only a stationary viewer with a corresponding displacement of the original pixels counts.
+          const moved =
+            image.parentElement === node &&
+            node.getAttribute("data-original") === "true" &&
+            rect.width === image.naturalWidth &&
+            rect.height === image.naturalHeight &&
+            Math.abs(box.top - initialBox.top) <= 1 &&
+            direction * distance > 1 &&
+            Math.abs(rect.top - initialImage.top + distance) <= 1;
+          if (feedbackAt === undefined && moved) {
+            performance.mark(`${mark}:image-position`);
             feedbackAt = performance.mark(`${mark}:feedback`).startTime;
+          }
+          const edge = direction === 1 ? rect.bottom - node.clientHeight : rect.top;
           if (
             feedbackAt !== undefined &&
+            moved &&
             Math.abs(node.scrollTop - targetTop) <= 1 &&
-            (direction === 1 ? opacity <= 0.05 : opacity >= 0.95)
+            Math.abs(edge - box.top - node.clientTop) <= 1
           ) {
             if (++settledFrames >= 2) {
               const end = performance.mark(`${mark}:settled`);
               performance.clearMarks(`${mark}:input`);
+              performance.clearMarks(`${mark}:image-position`);
               performance.clearMarks(`${mark}:feedback`);
               performance.clearMarks(end.name);
               cleanup();
@@ -100,7 +114,7 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
         clearTimeout(deadline);
       }
     });
-    if (!sample) throw new Error(`${label} 未观察到可信滚轮后的封面变化和终态`);
+    if (!sample) throw new Error(`${label} 未观察到可信滚轮使原图同步位移并到达边缘`);
     return sample;
   } finally {
     await probe.evaluate(({ cancel }) => cancel()).catch(() => undefined);

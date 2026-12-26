@@ -98,6 +98,7 @@ export const uxMotionBudget = {
   longTaskMs: 50,
 };
 export const uxMotionActionPairs = new Map([
+  ["image-original-wheel", ["image-scroll-down", "image-scroll-up"]],
   ["command-palette", ["palette-open", "palette-escape"]],
   ["command-palette-reverse", ["palette-reverse-open", "palette-reverse-escape"]],
   ["command-palette-reduced", ["palette-reduced-open", "palette-reduced-escape"]],
@@ -170,7 +171,7 @@ function feedbackPresentation(
   events: Event[],
   feedbackTs: number,
   toleranceUs: number,
-  wheel?: { resolve: ReturnType<typeof indexWheelTrace>; settled: Event },
+  wheel?: { resolve: ReturnType<typeof indexWheelTrace>; settled: Event; position: Event | undefined },
 ) {
   const callTime = input.args?.data?.callTime;
   if (callTime === undefined || callTime > feedbackTs + toleranceUs) return missing("input-call-time-missing-or-late");
@@ -192,6 +193,15 @@ function feedbackPresentation(
   );
   if (!callbacks.length) return missing("feedback-raf-missing");
   const first = callbacks[0]!.ts;
+  if (
+    wheel &&
+    (!wheel.position ||
+      callbacks.length !== 1 ||
+      !sameThread(input, wheel.position) ||
+      wheel.position.ts < first ||
+      wheel.position.ts > feedbackTs)
+  )
+    return missing("wheel-image-position-mismatch");
   const last = callbacks.at(-1)!;
   const begin = events.findLast((event) => event.name === "AnimationFrame" && event.ph === "b" && event.ts <= first);
   const render = events.findLast(
@@ -247,6 +257,7 @@ function feedbackPresentation(
     ...proof,
     dispatchTsUs: dispatch[0]!.ts,
     feedbackTsUs: feedbackTs,
+    ...(wheel?.position ? { imagePositionTsUs: wheel.position.ts } : {}),
     toleranceUs,
     renderTsUs: render.ts,
     frameId,
@@ -551,7 +562,13 @@ export function uxMotionWindows(file: string, hasWheel?: boolean) {
             thread,
             feedbackTs,
             0,
-            type === "wheel" ? { resolve: (wheel ??= indexWheelTrace(events)), settled: end } : undefined,
+            type === "wheel"
+              ? {
+                  resolve: (wheel ??= indexWheelTrace(events)),
+                  settled: end,
+                  position: marks.get(mark + ":image-position"),
+                }
+              : undefined,
           );
     const palette = paletteMotion(input, marks, animations);
     const ledger = ledgerMotion(step, input, feedback, end, marks);

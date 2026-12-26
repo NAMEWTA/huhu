@@ -14,7 +14,7 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
     ".hu-swipe-categories",
     ".hu-swipe-row-scroller",
     ".hu-master-detail",
-    ".hu-collapsible-header",
+    "::view-transition-group(*.hu-shared-image)",
   ];
   const shared = [
     ".hu-table",

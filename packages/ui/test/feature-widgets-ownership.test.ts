@@ -52,10 +52,10 @@ const widgets = [
   },
   {
     entry: "image-transition",
-    component: "CollapsibleHeader",
-    marker: ".hu-collapsible-header",
-    property: "overflow-y",
-    value: "auto",
+    component: "runSharedImageTransition",
+    marker: "::view-transition-group(*.hu-shared-image)",
+    property: "animation-duration",
+    value: "var(--motion-move)",
   },
 ] as const;
 
@@ -132,6 +132,34 @@ test("all mounted business consumers use the explicit value entry rather than th
   const exports = ast.statements
     .filter(ts.isExportDeclaration)
     .map((item) => (item.moduleSpecifier as ts.StringLiteral | undefined)?.text);
-  for (const widget of widgets) expect(exports).not.toContain("./components/" + widget.component + ".js");
-  expect(exports).not.toContain("./components/shared-element.js");
+  for (const widget of widgets) {
+    const module = widget.entry === "image-transition" ? "shared-element" : widget.component;
+    expect(exports).not.toContain("./components/" + module + ".js");
+    expect(exports).not.toContain("./" + widget.entry + ".js");
+  }
+});
+
+test("image snapshots exclude the workbench root and stop immediately for either reduced-motion setting", () => {
+  const entry = path.join(styles, "image-transition-entry.css");
+  const snapshots = rules(entry);
+  const root = snapshots.find((rule) => rule.selector === ":root");
+  expect(root?.nodes).toEqual(
+    expect.arrayContaining([expect.objectContaining({ prop: "view-transition-name", value: "none" })]),
+  );
+  const stops = snapshots.filter((rule) =>
+    rule.nodes.some((node) => node.type === "decl" && node.prop === "animation" && node.value === "none"),
+  );
+  for (const kind of ["group", "old", "new"]) {
+    const pseudo = "::view-transition-" + kind + "(*.hu-shared-image)";
+    expect(stops.some((rule) => rule.selectors.includes(':root[data-motion="reduced"]' + pseudo))).toBe(true);
+    expect(
+      stops.some(
+        (rule) =>
+          rule.selectors.includes(pseudo) &&
+          rule.parent?.type === "atrule" &&
+          rule.parent.name === "media" &&
+          rule.parent.params === "(prefers-reduced-motion: reduce)",
+      ),
+    ).toBe(true);
+  }
 });

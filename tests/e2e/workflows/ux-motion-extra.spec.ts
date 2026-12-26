@@ -16,11 +16,23 @@ test.setTimeout(720_000);
 
 const viewport = { width: 1280, height: 800 };
 const themes = ["light", "dark"] as const;
-const imageName = "UX12 头图.png";
-const image = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
-  "base64",
-);
+const imageName = "UX12 原图.png";
+
+async function createScrollImage(page: Page) {
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 1024;
+    const context = canvas.getContext("2d")!;
+    // Distinct bands make the native scroll visible even when a full wheel step fits in a single frame.
+    for (let y = 0; y < canvas.height; y += 32) {
+      context.fillStyle = "hsl(" + y / 4 + " 60% 50%)";
+      context.fillRect(0, y, canvas.width, 32);
+    }
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  return Buffer.from(png, "base64");
+}
 
 async function runOnDesktop(
   evidence: UxMotionEvidence,
@@ -31,7 +43,7 @@ async function runOnDesktop(
     const desktop = await openUxMotionApp();
     const { app, page, vault } = desktop;
     try {
-      if (withImage) writeFileSync(path.join(vault, imageName), image);
+      if (withImage) writeFileSync(path.join(vault, imageName), await createScrollImage(page));
       const applicationRoot = path.resolve(process.env["HUHU_UX12_DESKTOP_APP"] ?? root);
       const buildInfo = path.join(applicationRoot, "out", "build-info.json");
       const versions = await app.evaluate(() => ({
@@ -189,45 +201,63 @@ test("UX12 Electron · 账本总览卡片真实拖拽重排", async () => {
   });
 });
 
-test("UX12 Electron · 知识库图片头图滚动收起和恢复", async () => {
+test("UX12 Electron · 知识库原图原生滚动到底和回顶", async () => {
   const testInfo = test.info();
   await runOnDesktop(
-    uxMotionEvidence(testInfo, "electron-image-header"),
+    uxMotionEvidence(testInfo, "electron-image-original"),
     async (page, evidence) => {
-      await enterMotionModule(page, "知识库");
-      await treeSettled(page);
       const detail = page.getByRole("region", { name: `${imageName} 图片详情` });
+      if (!(await detail.isVisible()) && !(await page.getByTestId("notes-module").isVisible()))
+        await enterMotionModule(page, "知识库");
+      await treeSettled(page);
       const row = treeItem(page, imageName);
       await expect(detail.or(row).filter({ visible: true }).first()).toBeVisible();
       const restored = await detail.isVisible();
       if (!restored) await row.click();
       await expect(detail).toBeVisible();
-      const cover = detail.locator(".hu-collapsible-header-cover");
-      await expect(detail).toHaveCSS("overflow-y", "auto");
-      await expect(cover).toHaveCSS("position", "sticky");
-      await expect(page.locator("html")).toHaveCSS("view-transition-name", "none");
+      const viewer = page.getByTestId("notes-image-viewer");
+      const back = viewer.getByRole("button", { name: "返回图片目录" });
+      const info = viewer.getByTestId("notes-image-info");
       const img = detail.getByTestId("file-image");
-      await expect.poll(() => img.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
-      await expect(cover).toHaveCSS("opacity", "1");
+      await expect(page.locator("dialog[open]")).toHaveCount(1);
+      await expect(detail).toBeFocused();
+      await expect(detail).toHaveCSS("overflow-y", "auto");
+      await expect(page.locator("html")).toHaveCSS("view-transition-name", "none");
+      await expect
+        .poll(() => img.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]))
+        .toEqual([720, 1024]);
+      await expect(info).toContainText("720 × 1,024 px");
+      await viewer.getByRole("button", { name: "查看原图" }).click();
+      await expect(detail).toHaveAttribute("data-original", "true");
+      await expect(img).toHaveCSS("height", "1024px");
+      await expect(img).toHaveCSS("width", "720px");
+      const fit = viewer.getByRole("button", { name: "适应窗口" });
       const range = await detail.evaluate((node) => node.scrollHeight - node.clientHeight);
       expect(range).toBeGreaterThan(0);
+      expect(range).toBeLessThanOrEqual(640);
       evidence.observe("imageScroll", {
         input: "可信滚轮",
         restored,
         range,
-        cssScrollTimeline: (await detail.getAttribute("data-native")) !== null,
-        presentation: "可信 wheel 分发，滚动位置和封面透明度首次变化所在帧的显式呈现",
+        presentation: "可信 wheel 派发，原图和滚动位置同步位移的首次渲染及呈现",
       });
-      const box = (await detail.boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await evidence.measure(page, "image-cover-wheel", async (record) => {
-        await record(sampleImageWheel(page, detail, "image-fold", 1));
-        await expect(cover).toHaveCSS("opacity", "0");
-        await expect(detail.getByRole("button", { name: "返回图片目录" })).toBeInViewport();
-        await record(sampleImageWheel(page, detail, "image-unfold", -1));
-        await expect(cover).toHaveCSS("opacity", "1");
+      await detail.hover();
+      await evidence.measure(page, "image-original-wheel", async (record) => {
+        await record(sampleImageWheel(page, detail, "image-scroll-down", 1));
+        await expect(img).toHaveCSS("opacity", "1");
+        await expect(back).toBeInViewport();
+        await expect(info.locator("summary")).toBeInViewport();
+        await expect(fit).toBeInViewport();
+        await record(sampleImageWheel(page, detail, "image-scroll-up", -1));
+        await expect(img).toHaveCSS("opacity", "1");
         await expect.poll(() => detail.evaluate((node) => node.scrollTop)).toBe(0);
       });
+      await fit.click();
+      await expect(detail).not.toHaveAttribute("data-original", /.*/);
+      await expect.poll(() => detail.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+      await back.click();
+      await expect(page.locator(`[data-image-tile][data-image-path="${imageName}"]`)).toBeFocused();
+      await expect(page.locator("[data-shared-image]")).toHaveCount(0);
     },
     true,
   );
