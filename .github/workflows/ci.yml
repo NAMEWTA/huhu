@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a23-49-projects-r2:
-    name: "A23 exact 49-project Linux hosted qualification"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225'
+  ordinary-a23-four-owner:
+    name: "A23 four owners Linux ordinary exact old/new; scoped quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a23-four-owner-source-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -23,34 +23,26 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Actual hosted resource admission and preflight
-        run: |
-          set -euo pipefail
-          node --check .github/scripts/workbench-a23-type-qualification.mjs
-          node --check .github/scripts/workbench-platform-probes.mjs
-          node --check .github/scripts/workbench-admission.mjs
-          node --check .github/scripts/workbench-a23-format-pair-diagnose.mjs
-          node --check .github/scripts/workbench-a23-quality-diagnostics.mjs
-          python3 -c 'import ast, pathlib; ast.parse(pathlib.Path(".github/scripts/workbench-owned-command.py").read_text())'
-          node .github/scripts/workbench-platform-probes.mjs --preflight
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
-      - name: Actual frozen product, mandatory controls, original root and scoped evidence
+      - name: Serial original ordinary scopes; no release
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a23-49-projects-r2-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/j0-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: ordinary-a23-four-owner-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/f4-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-four-owner-source-20261226'
     strategy:
       fail-fast: false
       matrix:
@@ -201,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-49-projects-r2-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a23-four-owner-source-20261226'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
