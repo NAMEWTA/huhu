@@ -44,7 +44,7 @@ tags: [路线, 周末]
 `;
 
 const seed = withPluginChoices(
-  { homecli: true, ledger: true, mail: true, safe: true, ssh: true, versioning: true },
+  { homecli: true, ledger: true, mail: true, mcp: true, safe: true, ssh: true, versioning: true },
   (vault) => {
     const meta = VaultJsonSchema.parse({
       kind: "huhu-vault",
@@ -186,6 +186,15 @@ test("公开示例 1440×900：导航、能力网关与知识库", async () => {
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await navigate(page, "gateway");
     await capture(page, wide, "网关示例");
+    await page.getByRole("button", { name: "MCP 管理", exact: true }).first().click();
+    await expect(page.getByRole("tab", { name: "服务与策略", selected: true })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "启用 MCP 服务" })).not.toBeChecked();
+    await expect(page.getByRole("button", { name: "复制客户端配置" })).toBeDisabled();
+    await page.getByRole("tab", { name: "工具目录", exact: true }).click();
+    const tools = page.getByTestId("mcp-tools");
+    await tools.getByRole("textbox", { name: "筛选能力" }).fill("tasks.list");
+    await expect(tools.getByRole("button", { name: "查看能力 tasks.list", exact: true })).toBeVisible();
+    await capture(page, wide, "MCP工具目录");
     await navigate(page, "notes");
     await capture(page, wide, "工作台示例");
   });
