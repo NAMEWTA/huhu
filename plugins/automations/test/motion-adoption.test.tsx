@@ -157,6 +157,7 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         case "automations.plans.list":
           return result({
             plans,
+            sources: ["automations", "kernel"],
             nextCursor: null,
             permissions: plans.map((row) => ({
               planId: row.planId,
@@ -1178,4 +1179,55 @@ test("保留挂载的自动化中心由来源账本再次打开同一计划时�
   expect(heading()?.textContent).toContain("晨间提醒");
   expect(document.activeElement).toBe(heading());
   expect(harness.calls).toEqual([]);
+});
+
+test("行内暂停只向有权计划开放，不打开详情并用返回修订撤销一次", async () => {
+  await mountDirectory();
+  expect(host.querySelector('button[aria-label="暂停计划 周报整理"]')).toBeNull();
+  const pause = host.querySelector('button[aria-label="暂停计划 晨间提醒"]');
+  expect(pause).not.toBeNull();
+  await click(pause);
+  expect(document.querySelector("dialog[open]")).toBeNull();
+  expect(
+    harness.calls.filter(({ capability }) => capability === "automations.plans.pause").map(({ input }) => input),
+  ).toEqual([expect.objectContaining({ planId: "plan-1", expectedRevision: "r1" })]);
+  const action = harness.feedback.mock.calls.find(([text]) => text === "计划已暂停")?.[2];
+  expect(action).toMatchObject({ duration: 5000, action: { label: "撤销" } });
+  await act(async () => {
+    action!.action!.onClick();
+    action!.action!.onClick();
+  });
+  expect(
+    harness.calls.filter(({ capability }) => capability === "automations.plans.resume").map(({ input }) => input),
+  ).toEqual([expect.objectContaining({ planId: "plan-1", expectedRevision: "pause-r2" })]);
+});
+test("只读资料库的行内操作不提供暂停", async () => {
+  harness.readOnly = true;
+  await mountDirectory();
+  expect(host.querySelector('button[aria-label="暂停计划 晨间提醒"]')).toBeNull();
+});
+test("目录筛选提供本页外的授权来源，显示已应用条件数并可清除", async () => {
+  await mountDirectory();
+  const trigger = () => host.querySelector('button[aria-label^="筛选计划"]')!;
+  const dialog = () => document.querySelector('[role="dialog"][aria-label="筛选计划"]')!;
+  await click(trigger());
+  const field = (name: string) =>
+    Array.from(dialog().querySelectorAll("select")).find((el) => el.labels?.[0]?.textContent === name)!;
+  expect(Array.from(field("来源").options).map((o) => o.value)).toEqual(["", "automations", "kernel"]);
+  for (const [name, value] of [
+    ["来源", "kernel"],
+    ["管理方式", "user"],
+  ] as const) {
+    await act(async () => {
+      const select = field(name);
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "应用筛选"));
+  expect(trigger().getAttribute("aria-label")).toContain("2");
+  await click(trigger());
+  expect(field("来源").value).toBe("kernel");
+  await click([...dialog().querySelectorAll("button")].find((el) => el.textContent === "清除筛选"));
+  expect(trigger().getAttribute("aria-label")).toBe("筛选计划");
 });
