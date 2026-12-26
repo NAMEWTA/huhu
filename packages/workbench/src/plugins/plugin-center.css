@@ -190,8 +190,13 @@
     gap: var(--space-1);
   }
 
-  .shell-plugin-center-selection .hu-switch {
+  .shell-plugin-center-switch {
+    display: inline-flex;
     flex: none;
+  }
+  .shell-plugin-center-switch .hu-switch {
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 
   .shell-plugin-center-reason,

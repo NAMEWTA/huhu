@@ -40,7 +40,7 @@ export function SafeAudit() {
   const rows = useCapability<AuditRow[]>("safe.audit.list", { limit: 200 });
   return (
     <section className="hu-panel-frame" data-testid="safe-audit">
-      <div className="shell-card-head">
+      <div className="safe-panel-head safe-audit-head">
         <h2>凭据访问记录</h2>
       </div>
       {rows.error ? (

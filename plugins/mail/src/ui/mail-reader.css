@@ -105,7 +105,7 @@
   }
 
   .hu-mail-body-viewport {
-    max-block-size: 280px;
+    max-block-size: clamp(320px, 55vh, 640px);
     overflow: auto;
   }
 

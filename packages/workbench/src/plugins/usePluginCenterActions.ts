@@ -1,6 +1,6 @@
 import type { PluginSelectionResult, PluginStatus } from "@huhu/contracts";
 import { useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CapabilityError, type EngineClient } from "../engine-client/client.js";
 import { type useCapability, useQueryClient } from "../engine-client/react.js";
 import { runExternalCommand, type ExternalCommandRef } from "./run-command.js";
@@ -24,6 +24,11 @@ export const requiresTrust = (reason: unknown): boolean => reason === "untrusted
 const strings = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const matchesSelection = (selection: PluginStatus) => (plugin: PluginStatus) =>
+  plugin.id === selection.id &&
+  plugin.version === selection.version &&
+  plugin.origin === selection.origin &&
+  plugin.contentDigest === selection.contentDigest;
 
 type PluginCenterActionInputs = {
   engine: EngineClient;
@@ -57,6 +62,13 @@ export function usePluginCenterActions({
   const [dialogError, setDialogError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const [saved, setSaved] = useState<{ result: PluginSelectionResult; updatedAt: number; errorCount: number }>();
+  // Never publish a partial receipt to the shared catalog. A successful read
+  // supersedes the receipt even when the list is structurally unchanged.
+  const receipt = list.isError && saved && saved.updatedAt === list.dataUpdatedAt ? saved.result : undefined;
+  useLayoutEffect(() => {
+    if (saved && !receipt && list.errorUpdateCount >= saved.errorCount) setSaved(undefined);
+  }, [saved, receipt, list.errorUpdateCount]);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const cancelReview = useRef<HTMLButtonElement>(null);
   const cancelUninstall = useRef<HTMLButtonElement>(null);
@@ -72,7 +84,7 @@ export function usePluginCenterActions({
           /^(?:plugins\.(?:commands|examples)|capabilities\.|health\.|home\.)/.test(capability),
       }),
     ]);
-    return latest?.isError ? undefined : latest?.data;
+    return latest;
   }
 
   async function change(input: Change) {
@@ -93,9 +105,20 @@ export function usePluginCenterActions({
       } catch (error) {
         failure = error;
       }
-      const latest = await reread();
+      const read = await reread();
+      const latest = read.isError ? undefined : read.data;
       if (result) {
         setReview(undefined);
+        if (read.isError) {
+          if (
+            result.id === input.id &&
+            result.version === input.expectedVersion &&
+            read.data?.some(matchesSelection(result))
+          ) {
+            setSaved({ result, updatedAt: read.dataUpdatedAt, errorCount: read.errorUpdateCount });
+          }
+          return;
+        }
         setFeedback({ text: result.runtimeState === "failed" ? "选择已保存，插件启动失败。" : "已更新插件选择。" });
         const previous = plugins.find(({ id }) => id === input.id);
         if (input.enabled === false && previous?.desiredEnabled && !result.desiredEnabled) {
@@ -242,6 +265,8 @@ export function usePluginCenterActions({
 
   return {
     reread,
+    hasReceipt: !!receipt,
+    plugins: receipt ? plugins.map((plugin) => (matchesSelection(receipt)(plugin) ? receipt : plugin)) : plugins,
     feedback,
     setFeedback,
     busy,

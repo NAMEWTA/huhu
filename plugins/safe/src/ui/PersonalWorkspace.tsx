@@ -538,7 +538,7 @@ export function PersonalWorkspace({
             resolveReturnFocus={() => search.current?.querySelector("input")}
             master={
               <section className="hu-panel-frame safe-entries" aria-label="个人条目">
-                <div className="shell-card-head">
+                <div className="safe-panel-head">
                   <h2>个人条目 {catalog && <Badge>{list.length}</Badge>}</h2>
                   <IconButton
                     icon={Plus}
@@ -676,7 +676,7 @@ export function PersonalWorkspace({
                   <section className="hu-panel-frame safe-summary" aria-label="条目和账号" data-testid="safe-accounts">
                     {entry ? (
                       <>
-                        <div className="shell-card-head">
+                        <div className="safe-panel-head">
                           <h2 ref={entryHeading} title={entry.name} tabIndex={-1} data-detail-focus="">
                             {entry.name}
                           </h2>
@@ -762,7 +762,7 @@ export function PersonalWorkspace({
                   >
                     {entry && account ? (
                       <CurrentDetail>
-                        <div className="shell-card-head">
+                        <div className="safe-panel-head">
                           <h2 ref={accountHeading} title={account.account} tabIndex={-1} data-detail-focus="">
                             {account.account}
                           </h2>

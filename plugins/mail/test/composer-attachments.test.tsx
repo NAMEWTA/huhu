@@ -889,3 +889,46 @@ test("TIMEOUT 后跨账号重开禁发和禁建计划，切库丢弃晚到回执
   expect(harness.calls.filter(({ capability }) => capability === "mail.outbox.submit")).toHaveLength(1);
   expect(harness.calls.filter(({ capability }) => capability === "automations.plans.createUser")).toHaveLength(0);
 });
+
+test("写信连续输入只注册一次离开守卫，旧入口读到最新修改且卸载后注销", async () => {
+  const release = vi.fn();
+  const register = vi.fn((_guard: import("../src/ui/MailComposer.js").MailComposerLeave) => release);
+  await act(() =>
+    root.render(
+      <MotionProvider preference="full">
+        <MailComposer
+          draft={draft as never}
+          inline
+          accounts={[]}
+          initialAccountId={null}
+          readOnly={false}
+          previousDelivery={false}
+          registerLeaveGuard={register}
+          onChanged={() => undefined}
+          onSenderChange={() => undefined}
+          onClose={() => undefined}
+          onSent={() => undefined}
+        />
+      </MotionProvider>,
+    ),
+  );
+  await settle();
+
+  const guard = register.mock.calls[0]![0];
+  const version = guard.version();
+  expect(guard.canLeave()).toBe(true);
+  const subject = host.querySelector<HTMLInputElement>('input[name="subject"]')!;
+  for (const value of ["预", "预算", "预算单"]) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(subject, value);
+      subject.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  expect(register).toHaveBeenCalledTimes(1);
+  expect(release).not.toHaveBeenCalled();
+  expect(guard.version()).toBeGreaterThan(version);
+  expect(guard.canLeave()).toBe(false);
+  expect(guard.canClear()).toBe(false);
+  await act(() => root.render(null));
+  expect(release).toHaveBeenCalledTimes(1);
+});

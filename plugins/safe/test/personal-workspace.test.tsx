@@ -2153,3 +2153,48 @@ test("公共锁定入口与工作台命令共享同一真实会话锁所有者�
   expect(lockWrites()).toHaveLength(1);
   expect(host.textContent).not.toContain(SECRET);
 });
+
+test.each(["full", "reduced"] as const)(
+  "保险箱锁梁只在已核实的代次变更后运动，扣锁前已清敏（%s）",
+  async (preference) => {
+    const transitions: string[] = [];
+    const animate = Element.prototype.animate;
+    vi.spyOn(Element.prototype, "animate").mockImplementation(function (this: Element, frames, options) {
+      if (this.matches(".safe-lock-icon svg path")) {
+        transitions.push(
+          document.body.textContent?.includes(SECRET) || host.querySelector('[data-testid="safe-unlocked"]')
+            ? "泄露"
+            : "锁定",
+        );
+      }
+      if (this.matches(".safe-lock-action svg path")) transitions.push("解锁");
+      return animate.call(this, frames, options);
+    });
+    const render = () =>
+      act(() =>
+        root.render(
+          <MotionProvider preference={preference}>
+            <SafeModule section="all" onSection={() => undefined} />
+          </MotionProvider>,
+        ),
+      );
+    harness.status = unlockedStatus;
+    await render();
+    await openFirstDetail();
+    await reveal();
+    harness.status = { ...unlockedStatus, generation: 31, locked: true };
+    await render();
+    expect(document.body.textContent).not.toContain(SECRET);
+    expect(transitions).toEqual(preference === "full" ? ["锁定"] : []);
+    const input = host.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
+    await typeFixture(input, SECRET);
+    harness.authenticate.mockRejectedValueOnce(new Error("主密码不正确"));
+    await click(button("解锁保险箱"));
+    expect(input.value).toBe(SECRET);
+    expect(transitions).toEqual(preference === "full" ? ["锁定"] : []);
+    harness.status = { ...unlockedStatus, generation: 32 };
+    await render();
+    await render();
+    expect(transitions).toEqual(preference === "full" ? ["锁定", "解锁"] : []);
+  },
+);

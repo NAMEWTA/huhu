@@ -1,7 +1,7 @@
 import type { useTextCopy } from "@huhu/ui";
-import { ContentButton, Disclosure } from "@huhu/ui/controls";
+import { Button, ContentButton, Disclosure } from "@huhu/ui/controls";
 import { host } from "@huhu/workbench";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 export type ReadState = "unread" | "local" | "synced" | "needs-refresh";
 const readLabels = {
@@ -83,4 +83,47 @@ export function readStatus({
   else if (state === "local" && localMarks) status = "仅在本机标为已读";
   else if (readOnly && state !== "local" && state !== "synced") status = "只读 · 不更新已读状态";
   return status;
+}
+
+export function MailBodyViewport({
+  readingArea,
+  children,
+}: {
+  readingArea: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const bodyContent = useRef<HTMLDivElement>(null);
+  const contentId = useId();
+  useEffect(() => {
+    const viewport = readingArea.current;
+    const content = bodyContent.current;
+    if (!viewport || !content || expanded) return;
+    const measure = () => setOverflowing(viewport.scrollHeight > viewport.clientHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(content);
+    measure();
+    return () => observer.disconnect();
+  }, [readingArea, expanded]);
+  return (
+    <>
+      <div id={contentId} ref={readingArea} className="hu-mail-body-viewport" data-expanded={expanded}>
+        <div ref={bodyContent} className="hu-mail-body-content" aria-label="正文" role="region">
+          {children}
+        </div>
+      </div>
+      {overflowing && (
+        <Button
+          variant="ghost"
+          aria-controls={contentId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "收起正文" : "展开全文"}
+        </Button>
+      )}
+    </>
+  );
 }

@@ -7,7 +7,6 @@ import {
   host,
   useEngine,
   useHasCapability,
-  type ExitParticipant,
   type ExitRequest,
   type ModuleProps,
 } from "@huhu/workbench";
@@ -32,6 +31,7 @@ import {
 import { MAX_DRAFT_ATTACHMENT_BYTES, type DraftAttachmentState } from "../shared/draft-attachment-schema.js";
 import type { DraftContent } from "../engine/draft-content.js";
 import { missingForwardAttachments } from "../shared/forward-context.js";
+import { useComposerLeaveGuard, type MailComposerLeave } from "./mail-composer-guard.js";
 import {
   markSubmission,
   outcomeUncertain,
@@ -82,12 +82,7 @@ function sameContent(saved: Draft, outgoing: DraftContent) {
   return JSON.stringify({ accountId, to, cc, bcc, subject, body, reply, forward }) === JSON.stringify(outgoing);
 }
 
-export interface MailComposerLeave {
-  check: ExitParticipant;
-  canLeave(reason?: ExitRequest["reason"]): boolean;
-  canClear(): boolean;
-  version(): number;
-}
+export type { MailComposerLeave } from "./mail-composer-guard.js";
 
 type MailComposerProps = {
   presentation?: DialogPresentation;
@@ -684,23 +679,20 @@ function useComposerModel({
     return true;
   }
 
-  useLayoutEffect(() => {
-    const check: ExitParticipant = async (request) => {
+  useComposerLeaveGuard(registerLeaveGuard, {
+    check: async (request) => {
       if (request.signal.aborted || composingInput()) return false;
       if (busy === "attach") selection.current?.abort();
       if (busyRef.current) return false;
       if (!dirtyRef.current) return canLeave(request.reason);
       return run("save");
-    };
-    return registerLeaveGuard({
-      check,
-      canLeave,
-      canClear: () => {
-        const unknown = unknownReceipt();
-        return canLeave() && !unknown.upload && !unknown.submission;
-      },
-      version: () => editGeneration.current,
-    });
+    },
+    canLeave,
+    canClear: () => {
+      const unknown = unknownReceipt();
+      return canLeave() && !unknown.upload && !unknown.submission;
+    },
+    version: () => editGeneration.current,
   });
 
   function close() {

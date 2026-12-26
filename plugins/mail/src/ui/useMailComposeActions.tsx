@@ -1,6 +1,6 @@
 import { type DialogPresentation } from "@huhu/ui";
 import { onOpenMailDeliveryRequest, type ModuleProps } from "@huhu/workbench";
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import type { DraftContent } from "../engine/draft-content.js";
 import { MailComposer, type MailComposerLeave } from "./MailComposer.js";
 import { type RelatedDraft } from "./MailReader.js";
@@ -101,6 +101,13 @@ export function useMailComposeActions(
   }
 
   const inlineComposer = composer?.inline === true;
+  const registerLeaveGuard = useCallback(
+    (leave: MailComposerLeave) => {
+      if (!composer) throw new Error("缺少写信会话");
+      return registerComposerGuard(composer, leave);
+    },
+    [composer, registerComposerGuard],
+  );
   const renderComposer = (presentation?: DialogPresentation) =>
     composer && (
       <MailComposer
@@ -117,7 +124,7 @@ export function useMailComposeActions(
         previousDelivery={
           !!composer.draft && !!deliveries.data?.operations.some((record) => record.draftId === composer.draft?.draftId)
         }
-        registerLeaveGuard={(leave) => registerComposerGuard(composer, leave)}
+        registerLeaveGuard={registerLeaveGuard}
         onChanged={changed}
         onSenderChange={(sender) => {
           composerSender.current = sender;

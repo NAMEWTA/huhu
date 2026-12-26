@@ -10,7 +10,8 @@ import { PluginCenterDetail } from "./PluginCenterDetail.js";
 import { PluginCenterDialogs } from "./PluginCenterDialogs.js";
 import { PluginCenterDirectory, type PluginFilter } from "./PluginCenterDirectory.js";
 import { PluginCenterRuntimeTable } from "./PluginCenterRuntimeTable.js";
-import { usePluginCenterActions } from "./usePluginCenterActions.js";
+import { usePluginCenterActions, type PluginCenterRead } from "./usePluginCenterActions.js";
+import { CapabilityError } from "../engine-client/client.js";
 import { mergePluginOrder, sortPlugins, usePluginOrder } from "./plugin-order.js";
 import "./plugin-center.css";
 
@@ -23,18 +24,57 @@ const titles: Record<string, string> = {
 
 export function PluginCenterModule(props: ModuleProps) {
   const engine = useEngine();
-  return <PluginCenter key={`${engine.vaultId}:${engine.connectionGeneration}`} {...props} />;
-}
-
-function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
-  const engine = useEngine();
-  const icons = useModuleIcons();
-  const settingsPages = useSettingsPages();
   const list = useCapability<PluginStatus[]>("plugins.list");
   const preferences = useCapability<{ state: "ready" | "missing" | "unrecognized"; revision: number }>(
     "plugins.preferences.status",
   );
   const vault = useCapability<{ readOnly: boolean }>("vault.info");
+  if (
+    [list.error, preferences.error, vault.error].some(
+      (error) =>
+        error instanceof CapabilityError && (error.code === "PERMISSION_DENIED" || error.code === "UNAUTHENTICATED"),
+    )
+  ) {
+    return (
+      <Banner
+        tone="danger"
+        action={
+          <Button onClick={() => void Promise.all([list.refetch(), preferences.refetch(), vault.refetch()])}>
+            重试读取
+          </Button>
+        }
+      >
+        当前连接无权核对插件状态，请核对权限后重试。
+      </Banner>
+    );
+  }
+  return (
+    <PluginCenter
+      key={`${engine.vaultId}:${engine.connectionGeneration}`}
+      {...props}
+      list={list}
+      preferences={preferences}
+      vault={vault}
+    />
+  );
+}
+
+function PluginCenter({
+  section,
+  onSection,
+  onNavigate,
+  list,
+  preferences,
+  vault,
+}: ModuleProps & {
+  list: PluginCenterRead<PluginStatus[]>;
+  preferences: PluginCenterRead<{ state: "ready" | "missing" | "unrecognized"; revision: number }>;
+  vault: PluginCenterRead<{ readOnly: boolean }>;
+}) {
+  const engine = useEngine();
+  const icons = useModuleIcons();
+  const settingsPages = useSettingsPages();
+
   const commands = useCapability<{ pluginId: string; id: string; title: string }[]>("plugins.commands.list");
   const [inspection] = useState(() => pluginInspection.get(engine));
   const [origin, setOrigin] = useState<PluginStatus["origin"]>("builtin");
@@ -53,16 +93,17 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
   const readOnly = vault.data?.readOnly === true;
   const writeBlocked = readOnly || vault.isPending || vault.isError || list.isError;
   const { order, save } = usePluginOrder(engine.vaultId);
-  const plugins = sortPlugins(list.data ?? [], order, (p) => p.id);
+  const ordered = sortPlugins(list.data ?? [], order, (p) => p.id);
   const actions = usePluginCenterActions({
     engine,
     list,
     preferences,
-    plugins,
+    plugins: ordered,
     writeBlocked,
     onUninstalled: () => setSelectedId(undefined),
   });
   const { busy, feedback, setFeedback, reread, cannotChange, start, openUninstall, runCommand } = actions;
+  const plugins = actions.plugins;
   const inspecting = plugins.find((plugin) => plugin.id === inspection?.plugin);
   useLayoutEffect(() => {
     if (!inspection || !list.data || pluginInspection.get(engine) !== inspection) return;
@@ -224,12 +265,12 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
         commands={commands}
         catalog={catalog}
         titleOf={titleOf}
-        onNavigate={onNavigate}
+        onNavigate={list.isError ? undefined : onNavigate}
         headingRef={(node) => {
           if (node) detailHeadings.current.set(current.id, node);
           else detailHeadings.current.delete(current.id);
         }}
-        busy={busy}
+        busy={busy || list.isError}
         writeBlocked={writeBlocked}
         cannotChange={cannotChange}
         start={start}
@@ -323,7 +364,9 @@ function PluginCenter({ section, onSection, onNavigate }: ModuleProps) {
           )}
           {list.isError && list.data && (
             <Banner tone="danger" action={<Button onClick={() => void reread()}>重试读取</Button>}>
-              暂时无法读取最新插件状态，当前显示上次读取的结果。
+              {actions.hasReceipt
+                ? "已按保存回执显示本次选择，其他状态须重读后核实。"
+                : "暂时无法读取最新插件状态，当前显示上次读取的结果。"}
             </Banner>
           )}
           {preferences.data?.state === "unrecognized" && (

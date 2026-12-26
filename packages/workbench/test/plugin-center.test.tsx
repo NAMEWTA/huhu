@@ -56,6 +56,7 @@ let readOnly: boolean;
 let narrow: boolean;
 let preferences: "missing" | "ready" | "unrecognized";
 let readList: () => Promise<unknown>;
+let listDenied: boolean;
 let reply: (capability: string, input: Record<string, unknown>) => unknown | Promise<unknown>;
 
 beforeEach(() => {
@@ -67,6 +68,7 @@ beforeEach(() => {
   narrow = false;
   preferences = "missing";
   readList = async () => rows;
+  listDenied = false;
   reply = () => failed("NOT_FOUND");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", (query: string) =>
@@ -91,7 +93,9 @@ beforeEach(() => {
     requests.push({ capability, input });
     const result =
       capability === "plugins.list"
-        ? ok(await readList())
+        ? listDenied
+          ? failed("PERMISSION_DENIED")
+          : ok(await readList())
         : capability === "vault.info"
           ? ok({ readOnly })
           : capability === "plugins.preferences.status"
@@ -276,7 +280,7 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
   reply = (name) =>
     name === "capabilities.list"
       ? ok([
-          { plugin: "任务", name: "tasks.list", exposable: true, selected: true },
+          { plugin: "任务", name: "tasks.list", exposable: true, selected: true, exposed: false },
           { plugin: "任务", name: "tasks.create", exposable: true, selected: false },
           { plugin: "任务", name: "tasks.internal", exposable: false, selected: false },
           { plugin: "其他", name: "tasks.unknown", exposable: true, selected: true },
@@ -291,7 +295,12 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
     await act(flush);
     expect(
       [...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent),
-    ).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
+    ).toEqual([
+      "tasks.list已选择开放，当前不可用",
+      "tasks.create未开放",
+      "tasks.internal不可对外开放",
+      "tasks.unknown未核实",
+    ]);
   });
   expect(writes()).toHaveLength(0);
 });
@@ -781,4 +790,81 @@ test("外部未声明权限不造出代码项，仍独立展示无和八项状�
   expect(gridEntries()).toContainEqual(["本机信任", "已核对当前包"]);
   expect(requiredPermissions()).toEqual({ codes: [], text: "无" });
   expect(writes()).toHaveLength(0);
+});
+
+test.each(["恢复", "撤权"])("选择保存后列表断流不会回退开关或重复写入，重读%s后丢弃旧回执", async (outcome) => {
+  rows = [plugin("任务")];
+  reply = () => {
+    readList = async () => {
+      throw new TypeError("连接中断");
+    };
+    return ok({
+      ...plugin("任务", {
+        selectionSource: "user",
+        desiredEnabled: true,
+        runtimeState: "failed",
+        reasonCode: "activation-failed",
+        error: "启动未完成",
+      }),
+      alsoEnabled: [],
+      alsoDisabled: [],
+    });
+  };
+  await mount();
+  await click(selection());
+  expect(selection().getAttribute("aria-checked")).toBe("true");
+  expect(button("启用任务").getAttribute("aria-checked")).toBe("true");
+  expect(selection().disabled).toBe(true);
+  expect(byId("plugin-runtime-reason").textContent).toContain("启动未完成");
+  expect(byId<HTMLButtonElement>("plugin-retry").disabled).toBe(true);
+  await click(byId("plugin-retry"));
+  expect(writes()).toHaveLength(1);
+  listDenied = outcome === "撤权";
+  readList = async () => rows;
+  await click(button("重试读取"));
+  expect(target.textContent).not.toContain("启动未完成");
+  expect(target.textContent).not.toContain("选择已保存");
+  expect(byId("plugin-retry")).toBeNull();
+  if (listDenied) expect(byId("plugin-detail")).toBeNull();
+  else {
+    expect(selection().getAttribute("aria-checked")).toBe("false");
+    expect(selection().disabled).toBe(false);
+  }
+  expect(writes()).toHaveLength(1);
+});
+
+test("插件中心分别显示开放选择、运行可用性和主体授权边界", async () => {
+  rows = [
+    plugin("任务", {
+      desiredEnabled: true,
+      runtimeState: "active",
+      reasonCode: undefined,
+      contributes: { modules: [], settingsPages: [], capabilities: ["tasks.list", "tasks.create"] },
+    }),
+    plugin("mcp", {
+      desiredEnabled: true,
+      runtimeState: "active",
+      reasonCode: undefined,
+      contributes: { modules: ["mcp"], settingsPages: [], capabilities: [] },
+    }),
+  ];
+  reply = (name) =>
+    name === "capabilities.list"
+      ? ok([
+          { plugin: "任务", name: "tasks.list", exposable: true, selected: true, exposed: true },
+          { plugin: "任务", name: "tasks.create", exposable: true, selected: true, exposed: false },
+        ])
+      : failed("NOT_FOUND");
+  const navigate = vi.fn();
+  await mount("installed", navigate);
+  await click(button("任务"));
+  await vi.waitFor(async () => {
+    await act(flush);
+    const [available, withheld] = byId("plugin-capabilities").querySelectorAll(".shell-plugin-capability");
+    expect(available?.textContent).toContain("已选择开放，主体授权须另行核实");
+    expect(withheld?.textContent).toContain("已选择开放，当前不可用");
+  });
+  await click(button("在能力目录核对 tasks.list"));
+  expect(navigate).toHaveBeenCalledWith("mcp");
+  expect(writes()).toEqual([]);
 });

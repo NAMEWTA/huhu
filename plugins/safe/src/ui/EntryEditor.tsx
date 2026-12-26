@@ -596,7 +596,7 @@ function AccountFields({
           <span id={policy} aria-live="polite">
             {draft.clearPassword ? "保存后清空密码" : draft.password ? "保存后替换密码" : "留空保留原密码"}
           </span>
-          <div className="row">
+          <div className="safe-inline">
             <span>清空密码</span>
             <ChoiceSwitch
               checked={draft.clearPassword}
