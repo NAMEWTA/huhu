@@ -1,0 +1,986 @@
+{
+  "status": "BOUND-REVIEWED",
+  "productSource": "5ebc8c50607fd9fdb75e03ff228a1d50f9712ed8",
+  "productTree": "ec3dd3c2d7b25b2f9f569b384818638ea6441c73",
+  "productParents": [
+    "9d00a0b0ed33eb25c6bf2dcbd39011592fccc6de",
+    "500a17a88b40227c894b69363b58041c4365e60a"
+  ],
+  "sourceTips": [
+    "80c12efa428c2071eeac3251451f0975f97d4f99",
+    "22effed11e4c45681920c2623a2434d29886b2d0",
+    "59770168e871a4d0b2ffc32371aee664e2a5fc93",
+    "fea6fdb58849d524b6bd31a8683d548552987cc4",
+    "3da18c0af2ad2213de4a7b7c7d12872c885616aa",
+    "7ea8d639f024b8ac2bee7c3bb7dc46bb88207eac",
+    "6212accac047b94b97221285759f0c495e80fdd0",
+    "b790b2f81246d1601bbc89ca7f7dc0f9e717d59d",
+    "f5a16ebd2d4ec2adfe2d1b19fb7eaaa563e49979",
+    "51b087dc3a127f38fd7d024095584b3cecb791b0",
+    "f408436248a2a06e5a6f124af4bb8e7e545061ba",
+    "6bd33cb4a0df811d7c8a4f1cdf9d0aa787e87a4a",
+    "5da47343608ccba15eaaa6106fd970d52f3c8e9c",
+    "f7ed0eb1583f55e57e0a08c6da4825eef32c27d6",
+    "959b42d68862e02ec2b3e28aa34b5282a1331125",
+    "691f2767a076fed6d8e4add86ac93ca90ef68753",
+    "e75a318f0ba9ee8cc71441d28d615fdc81ea2c6d",
+    "f542d45abaeb841534f616477c29c57863d7afee",
+    "500a17a88b40227c894b69363b58041c4365e60a",
+    "7a2b767d7119a66306372100c14388a1a261f04c",
+    "7284db6c08ec0749913eb593866a6e375a9c66a2",
+    "6b2f68f20b80755389242ac9fdc096d8d0e5303d",
+    "75ae32d64b9b39b9d538a7074e8f4fd2cd2e0f70",
+    "d8f315a62d4c554173df8721a95f448f3f5fdbc7",
+    "9482cb2009bc83090b52035ec4801847c66eed67",
+    "1db08ade06bb19e61459abe7044f4abf21f6f192",
+    "4d5d6496fd095e26d6582ae4c8734291a454b261",
+    "291a35ba320d3fd175e82cc7a03e87e05c80db24",
+    "e1276a9960c55cb0a2b052ca0ff77fcefbaa6484",
+    "7ef0907f15a07c8174f6197a18d290400fd451f4",
+    "2672fc7c097b240031103b6647aeb37cf5b48aad",
+    "482d294c559abac364b8a6398883b223d47e2ef3",
+    "1ab66141dc05136aed6960e6caea5959dd70915c",
+    "07abef11627571325301fd075c380dd4dff42a6e",
+    "52fcb1b1c96320f443584f8ce81b183b7c55becf",
+    "083fecf26c6e67d7e5a150427e6ecb80783ca685"
+  ],
+  "expectedCounts": {
+    "vitestIntended": 157,
+    "node": 52,
+    "browser": 20
+  },
+  "qualification": "Independent new frozen candidate ordinary full #483 scopes plus actual new narrow/current source paths. Previous #483 and #484 remain failed; do not reuse their results as this SHA. No A24/release/other host certification.",
+  "cohorts": [
+    {
+      "key": "git-parent",
+      "file": "packages/ui/test/commit-history-parent-comparison.test.ts",
+      "titles": [
+        "同一双父提交分别读取真实第一父和第二父的文件清单与正文，浏览不改变仓库"
+      ],
+      "count": 1,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "5a92b82f400b73799b3831cafd5320e94bd6f60af1915b64cc10e91cbe1bc9f3"
+    },
+    {
+      "key": "graph-model",
+      "file": "packages/ui/test/commit-graph.test.ts",
+      "titles": [
+        "空仓库的当前分支有名称而没有提交",
+        "浅检出保留真实父 ID，并报告不可用的比较基线",
+        "完整引用、父边、首父比较、改名、二进制和来源只读",
+        "工作树补丁保留 Git 的增删行、不同 hunk 的原始行号和仅文件末尾换行的变化",
+        "真实 1001 提交、三父合并和跨页 frontier 保留同一批已布局行"
+      ],
+      "count": 5,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "6daffbe6b798fa123aece2f8b3a90f29840adf1f9b4d6e6467df43129bb0d42c"
+    },
+    {
+      "key": "graph-selection",
+      "file": "packages/ui/test/commit-graph-selection.test.tsx",
+      "titles": [
+        "首文件自动读取，改名切换使用比较记录的旧路径，迟到的成功结果不能覆盖当前文件",
+        "切换双父提交的比较基线时使用同一父版本请求文件，迟到的第一父正文不覆盖第二父",
+        "切换提交和同路径不同机器时取消旧读取，刷新不沿用上次结果",
+        "删除前正文与二进制、截断、受保护和不可用提示互不混用",
+        "选择默认预览的第二个文件后，刷新不能跟着新 HEAD 跳走",
+        "跳到下一页父提交后返回图谱，焦点落在新加载的父节点",
+        "重开图谱在异步载入后只滚动一次，焦点留在返回入口",
+        "追加下一页期间保留已确认图谱，切换引用取消旧页且迟到响应不能覆盖新图"
+      ],
+      "count": 8,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "643a3b2df0dc68b2d987812881df87df6cfe9893ebd5c6491bac06b115acbe16"
+    },
+    {
+      "key": "saved-timeline",
+      "file": "plugins/notes/test/note-saved-timeline.test.tsx",
+      "titles": [
+        "Notes 只在当前文档历史分区打开时读取版本元数据，查看不提交编辑且显式转交选中版本",
+        "切换当前文件、关闭详情或停放 Notes 后不保留其他文件的版本元数据",
+        "无法读取与确实无保存版本不混同；读错显示重试而不是过期列表",
+        "版本历史状态 '版本历史插件已停用。' 时不列出或读取保存版本",
+        "版本历史状态 '版本历史插件不可用。' 时不列出或读取保存版本",
+        "版本历史状态 '正在读取版本历史状态…' 时不列出或读取保存版本",
+        "版本历史状态 '无法确认版本历史是否可用。' 时不列出或读取保存版本"
+      ],
+      "count": 7,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "eab2c12b03b237b15514538a9267a1636764a40db87628e410e4dca6ef3fb085"
+    },
+    {
+      "key": "versioning-motion",
+      "file": "plugins/versioning/test/workbench-motion.test.tsx",
+      "titles": [
+        "文件历史把含井号的确切路径交给 Notes 并在返回时保留所选修订",
+        "从 Notes 导航到当前文件的确切保存版本，旧路径记录仍保留当前文件选择",
+        "桌面取消恢复后把焦点还给所选历史修订",
+        "从无历史保存命名版本，首版没有前版，比较保留代码区位置，确认不覆盖外部修改",
+        "Git 提交列出筛选外的暂存文件，取消保留草稿，分支或实际暂存内容变化需重新核对",
+        "Git 图谱切提交中止旧路径的请求，迟到的旧内容不能替换选中提交",
+        "只读资料库仍能浏览 Git 和同步图谱，不开放快照、索引、同步或冲突写入",
+        "Git 全部暂存作用于搜索前的工作区，取消暂存覆盖重命名两侧",
+        "一次保存远端及认证，认证失败后只重试原远端的认证",
+        "版本历史与 Git、同步切换即时落位，历史草稿和冲突手工编辑保持同一节点",
+        "同步对比按方向显示领先数和待同步文件，为受保护文件展示状态",
+        "远端离线且未配置认证时显示服务状态，打开设置不会启动同步",
+        "未配置同步时聚焦设置入口，配置后只有当前操作显示加载",
+        "离开版本管理后恢复同步子页、原预览与非首个文件，另一 Vault 不使用该预览",
+        "重开仍在预览中的同步页时共用原请求，旧配置的响应无法替换新配置的预览",
+        "冲突选择删除文件时应用前先确认，取消保留选择且不提交",
+        "文件历史同一真实正文只计算一次排序行，忽略空白与头部计数共用，读取失败不恢复旧缓存",
+        "超原有双版本字数门槛时不计算也不提供恢复批准，即使切忽略空白",
+        "正文差异计算超出精确预算后，空白视图的成功不得授予恢复权限",
+        "Git 清除认证因查询刷新失效，只有重新确认才可提交最新修订",
+        "Git 清除认证因远端切换失效，只有重新确认才可提交最新修订",
+        "Git 清除认证因写入冲突失效，只有重新确认才可提交最新修订",
+        "会话 A 的晚到 VERSION_CONFLICT 不影响会话 B 的删除确认",
+        "会话 A 的晚到 INTERNAL 不影响会话 B 的删除确认",
+        "会话 A 的 resolve 写入成功后，迟到的刷新回执保留 B 的文件与决策",
+        "会话 A 的 cancel 写入成功后，迟到的刷新回执保留 B 的文件与决策",
+        "只读资料库 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "未确认权限 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "权限读取失败 仍可阅读和忽略空白，但不会提供恢复审批入口",
+        "只推送仅在明确确认后调用固定预览，取消不推送，原按范围推送入口保留"
+      ],
+      "count": 30,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "d4512dc48597bd857b9c2aa78dc35a8ca3f858429b92ec06ef887214675bd3a8"
+    },
+    {
+      "key": "task-reminders",
+      "file": "plugins/tasks/test/task-reminder-plans.test.tsx",
+      "titles": [
+        "0 和 21 项提醒含暂停项，删除须确认，取消回到列表",
+        "暂停和删除使用列表修订，删除最后一条后仍能添加",
+        "每周提醒按资料库日期决定星期，每日不附带星期",
+        "2099 年新建成功返回同一浮层，可再次添加",
+        "创建时间按全局时区解释，响应丢失用原意图核对，多条提醒共享中心的 planId 与 revision",
+        "自动化缺失时显示原因；读取现有计划可用但写入受限时仍提供中心入口",
+        "详情在原请求尚未结算时重挂，结算前不能从待核对入口重复创建",
+        "已过和恰好到达的绝对时间不可保存启用提醒",
+        "未知提醒到时后按同一意图核对原计划",
+        "引擎确认到期提醒未创建后退出核对，可重新填写有效时间",
+        "自动化中心复用同一意图核对，明确以暂停状态创建",
+        "跟进面板在只读时仅允许返回原计划，改期与取消使用打开时的原修订",
+        "提醒真实浮层以同一正文区展示加载、失败重试和空态，保留外层头部",
+        "提醒删除取消回原删除键、成功回相邻可用键，正文滚动保持而计划操作仅执行一次",
+        "断续显示的已知长排期可查看完整文字，关闭提醒恢复原触发者",
+        "未知提醒经 cancel 离场并重开，仍能核对原计划",
+        "未知提醒经 escape 离场并重开，仍能核对原计划",
+        "未知提醒经 close 离场并重开，仍能核对原计划",
+        "详情 close 后重开，仍使用同一任务的未知提醒意图",
+        "详情 switch 后重开，仍使用同一任务的未知提醒意图"
+      ],
+      "count": 20,
+      "mode": "full",
+      "origin": "#477 prior exact scoped source",
+      "hash": "aab1c12991a59044b8d97fbaeb32f03a1ed5ff03c0d00492e1a8b24d1f0673a2"
+    },
+    {
+      "key": "graph-local-worktree",
+      "file": "plugins/homecli/test/workbench-tools.test.ts",
+      "titles": [
+        "Git file previews and confirmation revisions are bound to the verified checkout"
+      ],
+      "mode": "selected",
+      "origin": "f40843624",
+      "count": 1,
+      "hash": "4b3b7ac54e9fd05644f37d825fcb68339fd4ec00f94dde8de2bfd43186a46048"
+    },
+    {
+      "key": "graph-target-worktree",
+      "file": "plugins/homecli/test/target-workspaces.test.ts",
+      "titles": [
+        "目标工作区同一选定检出的普通两页历史完整并且浏览不写仓库"
+      ],
+      "mode": "selected",
+      "origin": "f40843624",
+      "count": 1,
+      "hash": "06893c587c76913520f2bedcb97275fb5dcbdb42aeaf460c59f2c3c9ef0e2b16"
+    },
+    {
+      "key": "branch-delivery",
+      "file": "plugins/versioning/test/sync.test.ts",
+      "titles": [
+        "只推送预览的已提交 HEAD，保留同一文件的部分暂存、工作副本及未跟踪项",
+        "只推送的远端预览可用于新配置的空 bare 目标，不改变本地 Git 配置",
+        "只推送在另一设备先更新目标或本地另做提交时拒绝旧预览，不拉取或合并",
+        "只推送需要配置目标，且取消后改换同步配置要求重新预览"
+      ],
+      "mode": "selected",
+      "origin": "fe43d5a8a",
+      "count": 4,
+      "hash": "6eab76fc3343729363410f322085c096ae57b276b9a151444d6efb88dbe208d4"
+    },
+    {
+      "key": "display-ignore",
+      "file": "plugins/notes/test/display-ignore-ordinary-rules.test.ts",
+      "titles": [
+        "B07 follows ordinary Git-style glob, anchored roots and negation"
+      ],
+      "mode": "full",
+      "origin": "",
+      "count": 1,
+      "hash": "90a4570df7239e961939a75016440bb18d84a2adf6cf659c2b0ecfc201db3870"
+    },
+    {
+      "key": "tree-path-actions",
+      "file": "plugins/notes/test/tree-path-actions.test.ts",
+      "titles": [
+        "五项逻辑路径保留精确次序、父子各一项、仅查询真实父目录且无尾换行",
+        "任一项失效、未获准、受限、含换行或后续换库时整个选区拒绝，不部分成功"
+      ],
+      "mode": "full",
+      "origin": "",
+      "count": 2,
+      "hash": "7b7085b36d8b06ef3273f58cd3ab5cf5cca4611d7b55e77f555173d3fae134d5"
+    },
+    {
+      "key": "compact-links",
+      "file": "packages/editor/test/compact-link-navigation.test.tsx",
+      "titles": [
+        "已有文档和目录首页的内联链接打开获准快照中的精确 MDX 文件",
+        "晚到的获准索引原位刷新双链而不重建草稿，目录存在和撤销后的旧跳转按当前快照判断"
+      ],
+      "mode": "full",
+      "origin": "",
+      "count": 2,
+      "hash": "207426704d243be28b95213f46b0b7bd0ffacffdc8c9995ec3a9d83b5168f0d6"
+    },
+    {
+      "key": "task-links",
+      "file": "plugins/tasks/test/tasks-module.test.tsx",
+      "titles": [
+        "只读详情描述的 wiki 链接 首页文案.md 使用内嵌阅读布局并保持宿主路径",
+        "只读详情描述的 wiki 链接 项目/深层/会议 纪要.mdx 使用内嵌阅读布局并保持宿主路径"
+      ],
+      "mode": "selected",
+      "origin": "8e240c6e8; final Vitest compiled titles must be inspected and exact",
+      "count": 2,
+      "hash": "df6ce6b088091f464fa8aeb293d1386cbf1fd88c8390d40915ba7b6b10c35b1c"
+    },
+    {
+      "key": "image-view",
+      "file": "plugins/notes/test/image-view.test.tsx",
+      "titles": [
+        "reads the same image through vault.readBinary directly into a single labelled native viewer",
+        "keeps actual dimensions, metadata and linked notes in the native viewer right information area",
+        "never shows an earlier image after a later one was opened, whichever read answers first",
+        "drops an older answer that arrives before the newer one as well",
+        "drops the answer of the previous vault after switching vaults",
+        "ignores a read that finishes after the tab was closed",
+        "keeps a readable error, a way back and a disabled original button when the read fails",
+        "switches actual zoom in the same original dialog without opening another modal or refetching",
+        "goes back to a catalog of the images next to this one and puts focus on its own thumbnail",
+        "keeps a stable, readable end state for images that are too large, have no thumbnail or cannot be read",
+        "labels every image past the 60 thumbnail budget as having no thumbnail instead of reading forever",
+        "turns a thumbnail the browser cannot decode into a readable terminal state that can still be opened",
+        "shows a readable error, keeps the way back and disables the original when the picture cannot be decoded",
+        "reports a catalog that cannot be listed and still lets the user get back to the picture",
+        "opens its own thumbnail back into the detail and another image through the tab opener",
+        "reuses the thumbnail that was already decoded as the cover of the next open while the real read is pending",
+        "morphs the cover into its own thumbnail on return and restores focus there",
+        "switches directly without any view transition when motion is reduced",
+        "works the same when the browser has no view transitions",
+        "distinguishes a file fragment, a literal path and a folder",
+        "reports the cover to a waiting image transition and takes focus",
+        "B10 remembers exactly one real open intent and does not reopen on metadata refresh or the same intent",
+        "B10 a failed current read can be retried on the same modal, without retaining the earlier decoded image",
+        "B10 actual native document viewer drops the previous in-flight image before its replacement renders",
+        "B10 native explicit close seals a pending read before normal dismissal and the same image may reopen fresh",
+        "B10 even a real EngineSession remount cannot reopen a consumed file intent; the next actual intent can"
+      ],
+      "mode": "full",
+      "origin": "B10 first + 01b; final overlay additional registrations need exact pin",
+      "count": 26,
+      "hash": "66f6e593199c0b11c1f4ca915f89ecd53762da781b6e8196e2420e65c1e84a23"
+    },
+    {
+      "key": "file-viewer-routing",
+      "file": "plugins/notes/test/file-viewer-routing.test.tsx",
+      "titles": [
+        "routes an image directly to the native viewer and shows its size in the right information area",
+        "shows an oversized image as an unpreviewable file without reading it",
+        "keeps the other viewers on their own paths",
+        "keeps the inspector and external action in the same header and allows retry after a host error",
+        "hides both file actions for protected paths",
+        "shows only the newer image when the tab switches from one picture to another",
+        "hands a thumbnail click on another picture to the tab opener",
+        "opens a file the index does not know about from its real folder listing",
+        "reports a file that vanished without reading anything",
+        "B10 unknown script has one centered host reveal action and an inspector, with real feedback and no read",
+        "B10 keeps the original supported desktop archive opening action but Web only offers its relative path"
+      ],
+      "mode": "full",
+      "origin": "B10 first + 01b; final overlay additional registrations need exact pin",
+      "count": 11,
+      "hash": "a4b77de22e3ef27c84f5adab7f3ca58fcc7a55e2968a625266f19a1db908d25e"
+    },
+    {
+      "key": "dashboard-draft",
+      "file": "packages/workbench/test/dashboard-draft.test.tsx",
+      "titles": [
+        "取消编辑恢复初始顺序，再次进入编辑从已保存布局开始",
+        "保存失败保留当前草稿并提示可重试；重试只提交当前草稿，同一份草稿沿用同一次写入标识",
+        "保存成功后重开编辑，按实例 ID 读回相同顺序与位置",
+        "无法确认保存结果时不会再次提交，必须先核对已提交布局",
+        "发现标志缺失禁写，未受理的意图必须原键显式重试，不能降级重交",
+        "原操作号与回执必须相符，已完成也只回填最新布局",
+        "保留的看板忽略隐藏时的零宽度，恢复测量，并结束已离开的干净编辑会话",
+        "B15 卡片设置按实例分区；修改标题与尺寸、复制及移除只进入同一个看板草稿",
+        "布局恢复写入单独核实，不会重放备份或转成布局保存 true",
+        "布局恢复写入单独核实，不会重放备份或转成布局保存 false"
+      ],
+      "mode": "full",
+      "origin": "B15 source; review dynamic registrations before pin",
+      "count": 10,
+      "hash": "554d044c60a5da5e64de9e1ddf650c33d926c29a9d4fbf702829e3a46b3f1b5c"
+    },
+    {
+      "key": "clipboard-queue",
+      "file": "apps/desktop/test/clipboard-ipc.test.ts",
+      "titles": [
+        "原 Vault 已关闭的等待中路径复制在真正队列写入前拒绝，不碰剪贴板"
+      ],
+      "count": 1,
+      "mode": "selected",
+      "origin": "b54dd2a38 B09 ordinary selection; no external clipboard writes",
+      "hash": "f1bd027323ea174a24b3e3d1c41f4857e5e35471eff00d93bc7a7867845c29ac"
+    },
+    {
+      "key": "drawer-grip",
+      "file": "packages/ui/test/slide-drawer.test.tsx",
+      "titles": [
+        "A18 顶层仅把手向上 54px 收起：正文滚动、横移、向下及取消不触发关闭",
+        "A18 胶囊移动或改变尺寸时，进出场都使用当前真实边界"
+      ],
+      "count": 2,
+      "mode": "selected",
+      "origin": "786ca3fb7 ordinary actual pull cases",
+      "hash": "109dd58973e03bdd5ad88f13f725e6446686f841454db48a89410b5857f50cb2"
+    },
+    {
+      "key": "display-ignore-preferences",
+      "file": "plugins/notes/test/service.test.ts",
+      "titles": [
+        "空库、显式保存、重新打开及读取失败不会写回空白",
+        "旧数组不读取、不迁移，显式重新配置才用新专有字段替换",
+        "内部改名、单文件、子树与空目录移动只重定位有序字面规则；通配不改",
+        "两份实际读取的第一份成功，旧版和坏文本不改已存原件；正常笔记可被搜索"
+      ],
+      "count": 4,
+      "mode": "selected",
+      "origin": "17c4b4bd2 ordinary preference and file receipts; no other cases",
+      "hash": "20b8a88888b665ca650c6bc2189cf63274e0cedbfdb6d8fc0ad14dcb0e7a94f4"
+    },
+    {
+      "key": "staged-preview",
+      "file": "plugins/versioning/test/workbench-baseline.test.ts",
+      "titles": [
+        "未出生分支、无index与实际暂存各有独立的只读基线",
+        "同OID不同真实分支、同状态不同暂存内容，现有签名与hooks配置不被改变",
+        "真实独立检出与关联工作树的index/分离HEAD分开绑定",
+        "真实split index还未证明共享文件时不给出误导性普通index批准凭证",
+        "同一个工作区暂存状态绑定所见完整 index，普通重新暂存后必须读取新预览"
+      ],
+      "count": 5,
+      "mode": "full",
+      "origin": "31d1854a9 ordinary local read-only fixtures",
+      "hash": "51a021c33acb9a58ca8029b71ca43d5c4f73aec899d2b2cf413dbfc5d82841b6"
+    },
+    {
+      "key": "token-equivalence",
+      "file": "packages/vault/test/search-tokenizer-equivalence.test.ts",
+      "titles": [
+        "普通英文、混合文本与现有 Unicode 分词的词序和重复项完全一致",
+        "原始字段与新旧全文索引的前缀、混合查询、过滤和同分截断保持逐行相等",
+        "真实 Vault 词项磁盘内容、普通外部编辑后的投影与再次重建保持旧分词规则"
+      ],
+      "count": 3,
+      "mode": "full",
+      "origin": "bf26d14e7 ordinary tokenizer and disk index; not performance",
+      "hash": "b1f9fd8648777528c5333102911d0b8767f4d370879ea8ccc18f438f93d319d6"
+    },
+    {
+      "key": "math-assets",
+      "file": "apps/desktop/test/math-renderer-assets.test.ts",
+      "titles": [
+        "ordinary editor CSS does not unconditionally charge the formula typesetter",
+        "both real existing async formula renderers load the CSS facade, without intercepting its package import"
+      ],
+      "count": 2,
+      "mode": "full",
+      "origin": "7b2ef72d9 normal equation source paths",
+      "hash": "01265b6df110c07820e9580a0dde798fbf8fd0b87d8e9f3ce2013750da9dba47"
+    },
+    {
+      "key": "document-image-intents",
+      "file": "plugins/notes/test/document-image-intents.test.ts",
+      "titles": [
+        "B10 a stale source callback, same-name returning source and inactive source cannot allocate or cancel a new intent",
+        "B10 retiring abandoned overlay state or stale native close cannot invalidate the replacement generation",
+        "B10 the exact successful close seals reads immediately and consumes precisely once without ending a new source"
+      ],
+      "count": 3,
+      "mode": "full",
+      "hash": "8307eea2b16d76f78ecaeac139de300a75a52165bb27d7b975b5630c92b3331b",
+      "origin": "new frozen source exact title set"
+    },
+    {
+      "key": "resource-tree-feedback-link",
+      "file": "apps/desktop/test/resource-tree-feedback-link.test.ts",
+      "titles": [
+        "the shared Notes resource-tree entry statically links to its real public feedback provider"
+      ],
+      "count": 1,
+      "mode": "full",
+      "hash": "d06c07c1f88499784bc12de85995a2502ffe0ac450957a8ea05b006e9960d7c9",
+      "origin": "new frozen source exact title set"
+    },
+    {
+      "key": "notes-feature-ownership",
+      "file": "packages/ui/test/notes-feature-ownership.test.ts",
+      "titles": [
+        "direct ordinary Notes owns its actual editor and governance; it does not statically execute the wiki, memory, or inspector"
+      ],
+      "count": 1,
+      "mode": "full",
+      "hash": "708d1dd478ded378c30cc1be730b758118de9a8c9406a87d49c95eb857a871a7",
+      "origin": "new frozen source exact title set"
+    },
+    {
+      "key": "style-sheet-architecture",
+      "file": "packages/ui/test/style-sheet-architecture.test.ts",
+      "titles": [
+        "the public shell entry preserves its order but owns no view rules",
+        "shared UI imports concrete style owners, never the seven former catch-all files",
+        "terminal workbench styles are owned by ordered feature sheets, not one oversized plugin entry"
+      ],
+      "count": 3,
+      "mode": "full",
+      "hash": "f4b42649b89aa54df9df13df9d2cbb5023c18345ea72e6f541b2dbd132511f5b",
+      "origin": "new frozen source exact title set"
+    },
+    {
+      "key": "terminal-display-preferences",
+      "file": "plugins/ssh/test/terminal-display-preferences.test.tsx",
+      "titles": [
+        "SSH device font preferences update the mounted terminal cell options without broadcasting a theme change"
+      ],
+      "count": 1,
+      "mode": "full",
+      "hash": "ce4150b7ccea07f9d8fc6f7a744322c14360d3247c37fbcad822b75beaaf438a",
+      "origin": "new frozen source exact title set"
+    }
+  ],
+  "nodeCohorts": [
+    {
+      "key": "report-manifest",
+      "file": "scripts/check-candidate-report.test.mjs",
+      "titles": [
+        "accepts the real seven declared case names independent of order",
+        "credentials: requires its own original test, not any one passing test",
+        "ssh: requires its own original test, not any one passing test",
+        "rejects report stats claim seven but one original is absent",
+        "rejects an extra case is present",
+        "rejects duplicate replaces the missing case",
+        "rejects unrelated passing title replaces the missing case",
+        "rejects same basename from another directory",
+        "rejects same relative filename with a different report root",
+        "rejects different Playwright config selected",
+        "rejects cases attributed to another project",
+        "rejects a second project contributes results",
+        "rejects report contains a duplicate Playwright case ID",
+        "rejects two project results replace a single case",
+        "rejects expected-to-fail is not a passing case",
+        "rejects a skipped result hidden by summary",
+        "rejects a missing result",
+        "rejects retry index without an initial successful attempt",
+        "rejects failed then passed cannot become a green case",
+        "rejects a per-result error hidden by summary",
+        "rejects a top-level reporter error",
+        "rejects a flaky total",
+        "rejects the historical six passed plus one skipped shape",
+        "cannot accept an intentionally truncated six-case package selector",
+        "retains count, skip, flaky, unexpected and top-level error checks for non-packaged modes",
+        "actual command-line entry accepts only the exact package report and rejects misspelled modes"
+      ],
+      "count": 26,
+      "hash": "1486b0c98006c41e88d602677dc92dadf94da9da68fa5d38c6a6275b7637fdb7"
+    },
+    {
+      "key": "dashboard-manifest",
+      "file": "scripts/check-candidate-report-dashboard.test.mjs",
+      "titles": [
+        "current dashboard selector matches the three original packaged dashboard source titles",
+        "historical two-case dashboard report cannot qualify the new selector",
+        "dashboard does not accept a package report or a legacy selector alias",
+        "dashboard rejects three aggregate passes without all three original results",
+        "dashboard rejects an extra case in the report",
+        "dashboard rejects duplicate title hiding the B15 case",
+        "dashboard rejects unrelated green title",
+        "dashboard rejects duplicate case IDs",
+        "dashboard rejects same basename outside the original relative path",
+        "dashboard rejects wrong report root",
+        "dashboard rejects wrong original project test root",
+        "dashboard rejects unexpected second project",
+        "dashboard rejects changed project identity",
+        "dashboard rejects wrong project name",
+        "dashboard rejects configured repeats",
+        "dashboard rejects configured retry",
+        "dashboard rejects original case skipped despite green totals",
+        "dashboard rejects retry after failure",
+        "dashboard rejects per-case missing result",
+        "dashboard rejects per-case error",
+        "dashboard rejects expected failure not a passing case",
+        "dashboard rejects missing per-case errors field",
+        "dashboard rejects one skipped aggregate",
+        "dashboard rejects one flaky aggregate",
+        "dashboard rejects reporter error",
+        "actual CLI accepts the current exact dashboard report and rejects the old two-case report"
+      ],
+      "count": 26,
+      "hash": "975f5bfe18c8bdd77a0579d2f993ce0c5b4c166f89ea58caccc433571505fe18"
+    }
+  ],
+  "witnesses": [
+    {
+      "key": "versioning-desktop",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "桌面版本历史打开原名笔记，Git 全部暂存、取消与提交后换色保留选择"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17",
+      "line": 34
+    },
+    {
+      "key": "versioning-web",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "独立手机 Web 全宽读提交差异，返回、浏览器后退和宽窄切换保留选择"
+      ],
+      "host": "independent Chromium Web",
+      "selector": "review-line",
+      "hash": "39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17",
+      "line": 134
+    },
+    {
+      "key": "versioning-saved",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "U14 无历史文件保存两版，切换比较、取消恢复后打开当前正文"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17",
+      "line": 204
+    },
+    {
+      "key": "versioning-graph",
+      "file": "workflows/versioning-ux11.spec.ts",
+      "titles": [
+        "U14 资料库 Git 与同步共用只读图谱，沿双父切文件和快速返回均不改引用、索引或工作树"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "39d9df857b538f67a3244729c7e739a5537c4d6a81788d6adff45b189e840d17",
+      "line": 263
+    },
+    {
+      "key": "workbench-graph",
+      "file": "agents/u01-commit-graph.spec.ts",
+      "titles": [
+        "U01 工作区提交图谱在 560px 分栏，窄栏按键返回同一节点",
+        "U01 同步提交图谱在 560px 分栏，窄栏按键返回同一节点"
+      ],
+      "host": "real Electron (two separate original cases)",
+      "selector": "review-line",
+      "hash": "1a513e8f8d60a3daf9e03a84751ae2326f517ed70a3d5531d1bd5bf9d6c16dec",
+      "line": 54
+    },
+    {
+      "key": "reminders-narrow",
+      "file": "workflows/tasks-layout.spec.ts",
+      "titles": [
+        "B12 贴边提醒无横滚且可保存：原生窄屏空态、读盘失败、长列表、嵌套日期回焦"
+      ],
+      "host": "real Electron 390/320; retain original screenshot hashes",
+      "selector": "review-line",
+      "hash": "19729a1f9d619d523f8281158ecafb7b019e40944c1bac280786481494fe92f1",
+      "line": 1531
+    },
+    {
+      "key": "tree-tags",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B08 标签浮层与保留的树操作：不占首屏、真实纵向列表、键盘触控与逐层列举"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc",
+      "line": 267
+    },
+    {
+      "key": "tree-desktop-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 五项路径复制和锚点定位：真实跨虚拟视口父子选区、右键键盘一次写及拒绝"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc",
+      "line": 426
+    },
+    {
+      "key": "tree-web-paths",
+      "file": "knowledge/explorer-keyboard.spec.ts",
+      "titles": [
+        "B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用系统定位"
+      ],
+      "host": "independent Chromium Web",
+      "selector": "review-line",
+      "hash": "f1e1ce9e4bf2f06f0f0bed147a6f5e74c0494780c2d8635b64203b41601d91fc",
+      "line": 524
+    },
+    {
+      "key": "attachment-native-web",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 照片信息侧栏与脚本定位，真实桌面和独立 Web 只用合成静态文件"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "a4a9475704e9cad6dc392a16e964a58bd30d366863f12dc085ff9adbf3d4b575",
+      "line": 139
+    },
+    {
+      "key": "attachment-existing",
+      "file": "knowledge/attachments.spec.ts",
+      "titles": [
+        "附件图片从文件树打开为原生图片详情，返回图片目录后缩略图可读并拿到焦点"
+      ],
+      "host": "real Electron; follow-up exact B10 original native gallery test",
+      "selector": "review-line",
+      "hash": "9e1c98413ebee92b8cec49803c77cbe52c512654c3730de5e67fb5de5fb30f0c",
+      "line": 185
+    },
+    {
+      "key": "storage-layout",
+      "file": "workflows/storage-layout.spec.ts",
+      "titles": [
+        "四个存储分区重排与回读：测量过渡后的真实包含块、索引卡与原文件"
+      ],
+      "host": "real Electron",
+      "selector": "review-line",
+      "hash": "9eac1b8d93077f739f0add965b80028a0684a336464edffedaf483c658bddfde",
+      "line": 49
+    },
+    {
+      "key": "dashboard-native-web",
+      "file": "workflows/b15-dashboard-card-settings.spec.ts",
+      "titles": [
+        "B15 卡片设置分区与整板撤销：真实桌面和独立 Web"
+      ],
+      "host": "real Electron and independent Chromium",
+      "selector": "review-line",
+      "hash": "b62e7bb38814804f5306d26bec25300b0619bdb84e4a525bc3abca208688cedb",
+      "line": 6
+    },
+    {
+      "key": "outer-scroll",
+      "file": "workflows/workbench-outer-scroll.spec.ts",
+      "titles": [
+        "A16 设置和健康保留居中栏，真实滚动区域贴工作区和1920px视口外缘"
+      ],
+      "host": "real Electron and independent Chromium Web",
+      "selector": "review-line",
+      "hash": "8fec1503584e6c14e57d5f42281ce9bca6fd4a60bdbda3c9f3e13be8bb6c3d15",
+      "line": 35
+    },
+    {
+      "key": "attachment-original-viewer",
+      "file": "workflows/viewers.spec.ts",
+      "titles": [
+        "图片查看器：直接原生查看、同层信息和返回目录恢复缩略图焦点，两张图轮流打开不串图，超限图有稳定说明"
+      ],
+      "host": "real Electron narrow, reduced motion, exact prior PNGs",
+      "selector": "review-line",
+      "hash": "af67dfc6809f5f0d95b269e4a5e3c38483a3a06340e881627d70a0ac125381e6",
+      "line": 750
+    },
+    {
+      "key": "math-first-use",
+      "file": "workflows/notes-math-style-first-use.spec.ts",
+      "titles": [
+        "A14 普通笔记立即可编辑；含公式文档的第一笔行内和块公式已带真实 KaTeX 样式"
+      ],
+      "host": "real Electron and independent Web ordinary formula",
+      "selector": "review-line",
+      "hash": "a56b2f43b90f908d6af1986944d5f8b8ce1275b7fcd2808da90ac872e4dee267",
+      "line": 77
+    },
+    {
+      "key": "attachment-in-flight",
+      "file": "knowledge/attachment-viewer.spec.ts",
+      "titles": [
+        "B10 原文图片在途读取后关闭并换图：真实桌面与独立 Web 保持原编辑位置"
+      ],
+      "host": "real Electron and independent Chromium, wholly owned static SVG",
+      "selector": "review-line",
+      "hash": "a4a9475704e9cad6dc392a16e964a58bd30d366863f12dc085ff9adbf3d4b575",
+      "line": 335
+    },
+    {
+      "key": "task-links-narrow",
+      "file": "workflows/task-journey.spec.ts",
+      "titles": [
+        "B11 已有笔记在正文和相关资源一致，返回仍保留同一任务"
+      ],
+      "host": "actual narrow detail/authorized ordinary candidate on existing product host",
+      "selector": "review-line",
+      "hash": "fb2377159cd9b2175c40778bfbdf975f668c3d6c8258fc3026690a4b35032398",
+      "line": 2957
+    },
+    {
+      "key": "ssh-settings-layout",
+      "file": "ssh/settings.spec.ts",
+      "titles": [
+        "H10.2 文件表列宽可拖动、键盘调整、重载并恢复，SSH 设置应用到运行视图"
+      ],
+      "host": "real Electron local synthetic SSH/SFTP actual terminal, no external endpoint",
+      "selector": "review-line",
+      "hash": "8b8ca72711a8d3e757dc682e8705571bc00c284e1ed838d7b613392c73b25eae",
+      "line": 406
+    }
+  ],
+  "setup": {
+    "runner": "ubuntu-22.04",
+    "resourceFloor": "reuse #477 authorized temporary guard 10GiB/40GiB initial, 3GiB two consecutive, 10GiB volume stop; same OOM and own-lifecycle invariants",
+    "commands": [
+      [
+        "pnpm",
+        "install",
+        "--frozen-lockfile"
+      ],
+      [
+        "pnpm",
+        "lint"
+      ],
+      [
+        "pnpm",
+        "typecheck"
+      ],
+      [
+        "pnpm",
+        "format:check"
+      ],
+      [
+        "pnpm",
+        "build"
+      ],
+      [
+        "pnpm",
+        "--filter",
+        "@huhu/web",
+        "run",
+        "build"
+      ],
+      [
+        "pnpm",
+        "exec",
+        "playwright",
+        "install",
+        "chromium"
+      ]
+    ],
+    "dependencyPlan": "one detached exact product install; serial commands including both builds. Independent ordinary stage receipts; no child after failed prerequisite or resource hard stop. Desktop actual SHA build-info and Web emitted index/asset bytes; strict source SHA + exact runtime identity. Existing #477 owned subreaper and per-stage samples, redacted source lines and counts only. Selected Vitest intended titles have zero retry/skip/unhandled; excluded declarations separately not run. Playwright exact file:line/title/project/retry/case ID; original B12 screenshot digests."
+  },
+  "branch": "qa/workbench-delivery-joint-ordinary-r2-20261225",
+  "version": "0.0.23",
+  "qualityInventoryReviewed": true,
+  "ticketLabels": {
+    "lint": [
+      "A23"
+    ],
+    "typecheck": [
+      "A23"
+    ],
+    "format": [
+      "A23"
+    ],
+    "product-build": [
+      "A14",
+      "A23"
+    ],
+    "web-build": [
+      "A14",
+      "A23"
+    ],
+    "unit-git-parent": [
+      "B02"
+    ],
+    "unit-graph-model": [
+      "B01",
+      "B02"
+    ],
+    "unit-graph-selection": [
+      "B01",
+      "B02"
+    ],
+    "unit-saved-timeline": [
+      "B05"
+    ],
+    "unit-versioning-motion": [
+      "B01",
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "unit-task-reminders": [
+      "B12"
+    ],
+    "unit-graph-local-worktree": [
+      "B01"
+    ],
+    "unit-graph-target-worktree": [
+      "B01"
+    ],
+    "unit-branch-delivery": [
+      "B04"
+    ],
+    "unit-display-ignore": [
+      "B07"
+    ],
+    "unit-tree-path-actions": [
+      "B09"
+    ],
+    "unit-compact-links": [
+      "B11"
+    ],
+    "unit-task-links": [
+      "B11"
+    ],
+    "unit-image-view": [
+      "B10"
+    ],
+    "unit-file-viewer-routing": [
+      "B10"
+    ],
+    "unit-dashboard-draft": [
+      "B15"
+    ],
+    "unit-clipboard-queue": [
+      "B09"
+    ],
+    "unit-drawer-grip": [
+      "A18"
+    ],
+    "unit-display-ignore-preferences": [
+      "B07"
+    ],
+    "unit-staged-preview": [
+      "B03"
+    ],
+    "unit-token-equivalence": [
+      "A12"
+    ],
+    "unit-math-assets": [
+      "A14"
+    ],
+    "node-report-manifest": [
+      "A23"
+    ],
+    "node-dashboard-manifest": [
+      "A23",
+      "B15"
+    ],
+    "browser-versioning-desktop": [
+      "B02",
+      "B03",
+      "B04",
+      "B05"
+    ],
+    "browser-versioning-web": [
+      "B02"
+    ],
+    "browser-versioning-saved": [
+      "B05"
+    ],
+    "browser-versioning-graph": [
+      "B02"
+    ],
+    "browser-workbench-graph": [
+      "B01",
+      "B02"
+    ],
+    "browser-reminders-narrow": [
+      "B12"
+    ],
+    "browser-tree-tags": [
+      "B08"
+    ],
+    "browser-tree-desktop-paths": [
+      "B09"
+    ],
+    "browser-tree-web-paths": [
+      "B09"
+    ],
+    "browser-attachment-native-web": [
+      "B10"
+    ],
+    "browser-attachment-existing": [
+      "B10"
+    ],
+    "browser-attachment-original-viewer": [
+      "B10"
+    ],
+    "browser-storage-layout": [
+      "B14"
+    ],
+    "browser-dashboard-native-web": [
+      "B15"
+    ],
+    "browser-outer-scroll": [
+      "A16"
+    ],
+    "browser-math-first-use": [
+      "A14"
+    ],
+    "unit-document-image-intents": [
+      "B10"
+    ],
+    "unit-resource-tree-feedback-link": [
+      "A14",
+      "A19"
+    ],
+    "unit-notes-feature-ownership": [
+      "A14",
+      "A19"
+    ],
+    "unit-style-sheet-architecture": [
+      "A16",
+      "A20"
+    ],
+    "unit-terminal-display-preferences": [
+      "A20"
+    ],
+    "browser-attachment-in-flight": [
+      "B10"
+    ],
+    "browser-task-links-narrow": [
+      "B11"
+    ],
+    "browser-ssh-settings-layout": [
+      "A20"
+    ]
+  }
+}
