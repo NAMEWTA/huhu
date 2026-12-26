@@ -110,10 +110,14 @@ test("U02 功能栏与合并顶栏占满视口、单行页签与状态区分配�
     await expect(home).toHaveAttribute("aria-current", "page");
     await home.focus();
     await expect(page.locator("html")).toHaveAttribute("data-mode", "light");
-    const before = await rail.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const surface = rail.locator(":scope > .shell-rail-track");
+    await expect(surface).toBeVisible();
+    const before = await surface.evaluate((node) => getComputedStyle(node).backgroundColor);
+    expect(before).not.toBe("rgba(0, 0, 0, 0)");
     await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
-    await expect(rail).not.toHaveCSS("background-color", before);
+    await expect(surface).not.toHaveCSS("background-color", before);
+    await expect(surface).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(home).toBeFocused();
     await expect(home).toHaveAttribute("aria-current", "page");
     await expect(rail.locator(".shell-rail-mark:visible")).toHaveCount(1);

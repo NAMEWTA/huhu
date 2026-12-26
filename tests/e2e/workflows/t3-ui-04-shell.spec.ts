@@ -162,7 +162,16 @@ test("U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可�
         await page.setViewportSize({ width: 821, height: 720 });
         await expect(drawer).toHaveCount(0);
         await expect(nav).toBeFocused();
-        await expect(rail).toHaveCSS("background-color", colors.rail);
+        const surface = rail.locator(":scope > .shell-rail-track");
+        await expect(surface).toHaveCSS("background-color", colors.rail);
+        const coversRail = await surface.evaluate((node) => {
+          const clip = node.parentElement!.getBoundingClientRect();
+          const paint = node.getBoundingClientRect();
+          return (
+            paint.left <= clip.left && paint.top <= clip.top && paint.right >= clip.right && paint.bottom >= clip.bottom
+          );
+        });
+        expect(coversRail).toBe(true);
         await expect(rail.locator(".hu-rail-bottom .shell-rail-mark")).toHaveCSS("background-color", colors.active);
         await expect(rail.locator('[aria-current="page"]')).toHaveAttribute("data-module-id", "settings");
         await expect(rail.locator('[aria-current="page"] .shell-nav-icon')).toHaveCSS("color", colors.icon);
