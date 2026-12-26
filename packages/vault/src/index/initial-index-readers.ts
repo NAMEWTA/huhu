@@ -137,6 +137,9 @@ export class InitialIndexReaders {
         this.readers[0]!.read(paths.slice(ownEnd, mid)),
         this.readers[1]!.read(paths.slice(mid, end)),
         (async () => {
+          // Register the owning build promise before any local read can
+          // synchronously request close. The two requests are already in flight.
+          if (start === 0) await Promise.resolve();
           for (let i = start; i < ownEnd && !Atomics.load(stop, 0); i++) local(paths[i]!);
         })(),
       ]);
