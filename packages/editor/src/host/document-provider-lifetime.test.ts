@@ -1,5 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { bindDocumentProviderScope, releaseDocumentProviders } from "./document-provider-lifetime.js";
+import {
+  bindDocumentProviderScope,
+  captureDocumentProviderScope,
+  releaseDocumentProviders,
+} from "./document-provider-lifetime.js";
 
 test("releasing a never-mounted rich scope does nothing; switching confirmed scope releases only its original provider", () => {
   const first = vi.fn();
@@ -18,4 +22,24 @@ test("releasing a never-mounted rich scope does nothing; switching confirmed sco
   releaseDocumentProviders("vault-b:1");
   releaseDocumentProviders("vault-b:1");
   expect(second).toHaveBeenCalledOnce();
+});
+
+test("closing a tab only targets the same mounted scope, even after a same-key rebind", () => {
+  const key = "fixture:1";
+  expect(captureDocumentProviderScope(key)).toBeUndefined();
+  bindDocumentProviderScope(key, vi.fn());
+  const original = captureDocumentProviderScope(key)!;
+  expect(original()).toBe(true);
+  expect(captureDocumentProviderScope("fixture:2")).toBeUndefined();
+  bindDocumentProviderScope(key, vi.fn());
+  expect(original()).toBe(true);
+  releaseDocumentProviders(key);
+  expect(original()).toBe(false);
+  bindDocumentProviderScope(key, vi.fn());
+  try {
+    expect(original()).toBe(false);
+    expect(captureDocumentProviderScope(key)?.()).toBe(true);
+  } finally {
+    releaseDocumentProviders(key);
+  }
 });
