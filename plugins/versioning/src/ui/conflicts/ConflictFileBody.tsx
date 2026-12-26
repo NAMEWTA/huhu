@@ -56,9 +56,11 @@ export function FileBody({
     const sideText = (s: Side) =>
       !s.exists
         ? t.conflicts.absent
-        : s.binary
-          ? `${t.conflicts.binary}（${t.conflicts.size(s.size ?? 0)}）`
-          : (s.preview ?? t.conflicts.size(s.size ?? 0));
+        : s.binary && s.size === undefined
+          ? t.conflicts.hidden
+          : s.binary
+            ? `${t.conflicts.binary}（${t.conflicts.size(s.size ?? 0)}）`
+            : (s.preview ?? t.conflicts.size(s.size ?? 0));
     return (
       <div data-testid="conflict-whole">
         <p>
