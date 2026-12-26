@@ -335,3 +335,7 @@ Windows L3 Web [50,000 字节长文](../../2026-12-22-workbench-delivery-program
 ## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
 
 [Windows L1 空闲、计划、授权和入口](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json)。桌面与 Web 的空闲、授权待定各一轮 60 秒通过。计划到期 Web 收到 task-completed，桌面两次均只核实历史从 0 到 1，回执断言失败。入口四段可计，Web 直达笔记因独立 Worker 计时不全失败，按入口判定还有三项宿主不适用。旧端与本次结果严格分开。
+
+## 2026-12-26 · Windows 长文 62aff085f
+
+[Windows L3 工作台](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-62aff085f.json) 37 成 0 败 0 超时 0 跳过。50000 字节长文实际输入 20 次，输入 p50/p95 为 3.2/6.1 ms。保存一次，在线与结束后接口、磁盘均读回 50020 字节，摘要相同且版本变化。打开耗时 40894.641 ms，保存和回读 42275.917 ms，不计入按键延迟。两段仍慢，不作提速结论。

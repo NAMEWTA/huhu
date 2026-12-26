@@ -30,3 +30,7 @@ Windows 隔离桌面运行 tests/e2e/workflows/automation-tasks-chain.spec.ts -g
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：plugins/tasks/test/task-reminder-plans.test.tsx；tasks-layout.spec.ts:1531 原生一例两宽。
 - 原后续缺口（历史记录，不替代已知新事实）：跟任务当前整合；不要把旧两窄宽算两个宿主，补真实Web仅如规格需。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 桌面提醒组合](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-times 包含已完成任务不提醒、改期同步、窄屏贴边编辑同一提醒跨 19 点、午夜与纽约夏令时边界后从自动化回读。三条实跑通过。另两条派遣依赖 Linux 受控运行环境，按条件跳过。

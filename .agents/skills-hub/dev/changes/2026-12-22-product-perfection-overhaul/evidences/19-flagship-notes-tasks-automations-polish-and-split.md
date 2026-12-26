@@ -65,3 +65,11 @@ Automations 当前目录的筛选按钮原无激活数，来源下拉曾只由�
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
 [Windows 批注与索引](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-obs 10/11。真实双向定位在切换源码后再次选文失败。追踪中首次打开批注成功，切换后即时查询 .count() 未等到源码挂载，第二次调用时源码已被选中。f14952b8e 仅改用模式选中与正文真实可编辑状态同步，保留原超时和浮层清理断言，待合入复验。[L3 长文](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json) 保存回读已成功，耗时仍长。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[批注及目录实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ebb231a20.json) 使用测试 ebb231a20 与产品 af29cfd2e，git 对比仅改动测试与开发记录。D03 等待源就绪后原流程通过。初次打开应只读一次的反例实收两条 notes.list，原实现失败。标签、目录、初读与撤权反例见[逐文件记录](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json)，改动前空标签多查一行、首目录重读与迟到失权共 3 败，改后标签 2/2、资源树 30/30。还需新构建验证实际读取和保存回读。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-obs 批注与目录 11/11。首次打开只有一次 notes.list，切换后观察和 D03 再次选择源码都通过。w32-times 3 成，两个需 Linux 固定版本受控 Codex 的任务派遣用例按条件跳过。模板与跟进不能报通过。

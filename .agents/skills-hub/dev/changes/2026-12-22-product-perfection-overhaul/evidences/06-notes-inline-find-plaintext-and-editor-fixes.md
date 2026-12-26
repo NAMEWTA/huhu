@@ -57,3 +57,7 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
 [Windows 真实编辑](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-bridge 11/11，覆盖并发手动保存、停放后组合输入、档案未知草稿恢复或丢弃、三种模式切换、重开、迟到回执。w30-zh 1/1。另见 [L3 实际写回](../../2026-12-22-workbench-delivery-program/source/windows-e2-editor-af29cfd2e.json)，草稿与文件核对通过。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 桌面编辑及退出](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 35 过 2 败。[200 轮切换附表](../../2026-12-22-workbench-delivery-program/source/windows-editor-resources-62aff085f.json) 12 份笔记依次与 PDF、HTML、文本互切。第 12/200 轮监听数 643/643、节点 2355/2366、堆 34152380/35735860 字节。末轮 201 个累计 Worker、0 个存活，未观察到意外请求。C06 结算待定退出时，自动写入和手动保存两种模式的关窗磁盘均符合预期，重开后两者均未看到保存回执，后续草稿回读不能计入。主窗比通知组件先挂载，待 5b3d32578 延后到工作台加载成功、再重验原限。

@@ -47,3 +47,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
 [Windows 独立桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) w30-touch 4/4。320 和 390 H5，1280 Web 和 Electron，粗指针边缘命中、相邻操作和键盘焦点通过。原分隔条失败在本轮复测通过。邮件控件仍受凭据宿主影响，未包含在内。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[壳层实机](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-main 7 过 2 败。U02 与 U16 检查裁剪框的颜色，实得透明。源码和实际示例中背景画在内部 .shell-rail-track。复核常驻栏着色层是否覆盖可见范围，同时保持抽屉底色、对比度、焦点和主题断言。待原限复测。

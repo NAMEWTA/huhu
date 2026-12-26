@@ -97,3 +97,11 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-26 · A12 同机受限检索 af29cfd2e
 
 [Windows L3 受限检索原探针](../../2026-12-22-workbench-delivery-program/source/windows-e2-dispatch-af29cfd2e.json) 正式模式合计 255 成、0 败、0 超时、0 跳过。按可见比例 0%、1%、10%、50%、100% 各取 40 次热请求，按 wallMs 升序第 38 个计，p95 分别 1.468、91.053、511.650、3088.821、11591.356 ms。非空四档共 160 次都超过 25 ms。保留逐次时长、原报告及事件散列。见[路径成本和权限反例](../../2026-12-22-workbench-delivery-program/source/windows-search-cost-20261226.md)。不能把可见比例 0% 一档代作其余档结论，也不能通过跳过权限复查降低耗时。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[治理目录与索引](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json) 旧版对不存在的父目录仍查 commits，新增反例失败。a0de99d2e 延用实时检查发布信息和未决记录，在父目录不存在时省去下层读取。权限测试 6/6，含同次运行中首次出现、待处理与撤回。标签文件 2/2，索引根和边界分别 36/36、1/1。计划规模读取首次失败，位置在测量脚本拦截语句后第一次 list。不能以通过的日志恢复和故障矩阵替代。需核对语句复用与复测。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[L3 普通单读](../../2026-12-22-workbench-delivery-program/source/windows-e2-reads-62aff085f.json) 75 成 0 败 0 超时 0 跳过。笔记和任务各 30/30，p95 分别为 14.6869 和 9.9887 ms。本轮低于 15 ms。先前笔记 18.6694 ms 仍记录。此处不含四档非空受限检索、监听、撤权与链接回归。

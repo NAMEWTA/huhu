@@ -54,3 +54,11 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · Windows 两宿主六十秒与入口 af29cfd2e
 
 [Windows 真实登录等待](../../2026-12-22-workbench-delivery-program/source/windows-e13-af29cfd2e.json) 使用隔离回环发起，桌面与 Web 各一次等待 60 秒，状态查询各 60/60，同一授权尝试保持、交换/刷新/工具调用均 0，取消回读成功。本轮不包含真实系统凭据写入。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[真实示例库](../../2026-12-22-workbench-delivery-program/source/windows-journeys-ebb231a20.json) 导航、网关和工具目录的两项采集成功，人工核对时发现 1440 像素筛选 tasks.list 后名称逐字竖排，说明挤出操作开关。另有后台页遮罩覆盖前台的问题，自动化两档采集等待空清单失败，实库已有 Git 同步和资料库文本索引两项内置计划。上述样本不用于公开文档。新增几何断言与修复分开复测。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 真实过滤](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 1024 像素下仅留 tasks.list，名称实测 10 行、表格溢出，开关右边界超出滚动区。截图流程另在 1024 与 1440 两档命中两个同名计划。比对 versioning.sync-pull 和 versioning.sync-push，周期分别是 30 秒和 1 分钟。待检两个独立计划标识、文本索引和所有操作。不能通过去掉长描述、缩小开关或仅取第一行解决。

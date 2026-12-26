@@ -1,0 +1,849 @@
+{
+  "commit": "62aff085f8fda4609249f767d548e9ca2e7f96a0",
+  "build": "62aff085f8fda4609249f767d548e9ca2e7f96a0",
+  "platform": "Windows x64，独立桌面，图形进程随测试启动，Playwright 1 worker",
+  "platformScope": "定向实跑。合成库。保留各轮首败和跳过。计时按用例取整至毫秒，启动时长另计，不能用作性能结论。",
+  "waves": [
+    {
+      "label": "w32-tool-old",
+      "stats": {
+        "startTime": "2026-12-26T13:31:57.762Z",
+        "duration": 5601.845,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 1,
+        "flaky": 0
+      },
+      "reportSha256": "f515f92b52a2c3e1b5230532d3f53840292fd347c0ebd861b7688e9d32ef24f5",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/gateway-availability.spec.ts",
+          "specBlob": "fdee9f8c8ced29f57349c038beaf7da4b7830a72",
+          "line": 12,
+          "name": "新库默认启用管理插件并可检查内置能力，按键往返所属插件",
+          "result": "failed",
+          "ms": 3701,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-shots1",
+      "stats": {
+        "startTime": "2026-12-26T13:32:04.952Z",
+        "duration": 12855.439,
+        "expected": 0,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "cf542f75aad8871b93434ea7ac0c793263897b604c877cd300bb40f55c538e8d",
+      "cases": [
+        {
+          "spec": "tests/e2e/screenshots.spec.ts",
+          "specBlob": "2909028cf024cc97334d777350bbb06e0889ca4c",
+          "line": 208,
+          "name": "截图 1440×900：各模块主页面",
+          "result": "failed",
+          "ms": 5660,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/screenshots.spec.ts",
+          "specBlob": "2909028cf024cc97334d777350bbb06e0889ca4c",
+          "line": 208,
+          "name": "截图 1024×768：各模块主页面",
+          "result": "failed",
+          "ms": 5448,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-obs",
+      "stats": {
+        "startTime": "2026-12-26T13:32:19.318Z",
+        "duration": 63379.837,
+        "expected": 11,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "8d08f3b7b3f876bc2e4af29c52b2c3a4e9323f2a3a4396b642012e7bf2bb2dac",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 64,
+          "name": "D01/D02：选区批注进真实存储，取消不留伪线程；选区浮层有背景，删除无需二次确认",
+          "result": "passed",
+          "ms": 5433,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 120,
+          "name": "D03/D04/D05：点线程定位正文；前插内容锚点跟随；重复句子锚点唯一；删除原文变孤立不吸附；发表后继续编辑",
+          "result": "passed",
+          "ms": 6671,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 179,
+          "name": "D06：改名后评论仍绑定同一笔记；批注在重开应用后仍锚定",
+          "result": "passed",
+          "ms": 5788,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 212,
+          "name": "D04 删除锚定段落后，同偏移的另一段不亮，磁盘线程保留为孤立",
+          "result": "passed",
+          "ms": 5480,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 246,
+          "name": "D05 flush 确实在途时继续编辑，过期选区须重选，重选后磁盘锚点匹配版本",
+          "result": "passed",
+          "ms": 4987,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 308,
+          "name": "D02 只读 Vault 内可查看和定位已有线程，评论操作与磁盘写入均被拒绝",
+          "result": "passed",
+          "ms": 6034,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 368,
+          "name": "D02 编辑后的批注安全渲染 Markdown，关闭重开和只读 Vault 中保留原文",
+          "result": "passed",
+          "ms": 5962,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 470,
+          "name": "D03 双向定位精确线程，离开编辑视图或批注页清除浮层与焦点",
+          "result": "passed",
+          "ms": 7390,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 589,
+          "name": "D04 已保存线程在强调、表格和链接重写后仍高亮原文，源码偏移与版本更新",
+          "result": "passed",
+          "ms": 4483,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/comments-s4.spec.ts",
+          "specBlob": "d168d4054a62bc5372d57f6a582a80c9fe9772a2",
+          "line": 634,
+          "name": "H04：批注列表读取失败提示重试，恢复后显示磁盘已有线程",
+          "result": "passed",
+          "ms": 4439,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/notes-index-observers.spec.ts",
+          "specBlob": "bfaa250ffa53ebad904a24ca8183d64490dfb7cd",
+          "line": 14,
+          "name": "知识库持续挂载超过五秒，打开和切换正文沿用同一份全量笔记和引用索引",
+          "result": "passed",
+          "ms": 5561,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-local",
+      "stats": {
+        "startTime": "2026-12-26T13:33:24.181Z",
+        "duration": 419183.88700000005,
+        "expected": 35,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "c7a1bd362dd57ee40803f38a9d5a9c9a4e78c1e5762ef77657d49b8a1d9f1c10",
+      "cases": [
+        {
+          "spec": "tests/e2e/knowledge/leak.spec.ts",
+          "specBlob": "4a062ae3521499896e45aebbb2ad44465e0c1dc0",
+          "line": 14,
+          "name": "H06 / F10：逐轮打开、切换并关闭笔记和预览（200 轮）",
+          "result": "passed",
+          "ms": 189417,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/leak.spec.ts",
+          "specBlob": "4a062ae3521499896e45aebbb2ad44465e0c1dc0",
+          "line": 262,
+          "name": "F10：已关闭的笔记读取迟到时保留当前标签、编辑内容与磁盘字节",
+          "result": "passed",
+          "ms": 5107,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 170,
+          "name": "C06 手动保存回执在途时继续输入，下一次点击才写入新内容",
+          "result": "passed",
+          "ms": 4662,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 171,
+          "name": "C06 两次手动保存重叠时，各自只写入触发时的正文",
+          "result": "passed",
+          "ms": 4813,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 246,
+          "name": "C06 停放恢复读盘在途时保留富文本组合输入，条件保存仍保护磁盘新版",
+          "result": "passed",
+          "ms": 5841,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 327,
+          "name": "C06 停放恢复读盘遇到组合输入时，磁盘回退也只自动保存提交后的文字",
+          "result": "passed",
+          "ms": 7888,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 427,
+          "name": "C06 对账无法读取且缓冲等于原文时，笔记仍可保留修改并确认重载",
+          "result": "passed",
+          "ms": 4905,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 497,
+          "name": "C06 保存新笔记正文保留未知草稿，恢复后确认放弃才删除",
+          "result": "passed",
+          "ms": 4795,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 540,
+          "name": "C06 档案记录页可以恢复未知草稿，也可以直接丢弃",
+          "result": "passed",
+          "ms": 6032,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 591,
+          "name": "应用菜单保存当前文档，关窗先处理看板草稿再结算文档",
+          "result": "passed",
+          "ms": 14037,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 692,
+          "name": "W05-W06 关闭时保存看板草稿，结算笔记并暂停专注",
+          "result": "passed",
+          "ms": 4861,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 692,
+          "name": "W05-W06 关闭时放弃看板草稿，结算笔记并暂停专注",
+          "result": "passed",
+          "ms": 4784,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 764,
+          "name": "B09：等待富文本和源码写入回执才切模式，三种视图共用属性和正文",
+          "result": "passed",
+          "ms": 4998,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 814,
+          "name": "B09 / F10：关闭载入中的文件后，迟到回执不能改写另一篇或重开的同路径文档",
+          "result": "passed",
+          "ms": 5778,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 860,
+          "name": "B09：工具栏切换富文本、源码与阅读时保留当前章节",
+          "result": "passed",
+          "ms": 4432,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 889,
+          "name": "A08：移父目录前结算活动 TXT，后台 Markdown 与 JSON 草稿迁至新路径",
+          "result": "passed",
+          "ms": 8739,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 957,
+          "name": "A08：文件操作结果返回前暂停编辑，返回后输入写入新路径",
+          "result": "passed",
+          "ms": 6133,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1008,
+          "name": "C06：正文写入失败可重试；外部移动后保留脏稿并可恢复",
+          "result": "passed",
+          "ms": 5854,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1008,
+          "name": "C06：正文写入失败可重试；外部删除后保留脏稿并可恢复",
+          "result": "passed",
+          "ms": 6072,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1059,
+          "name": "C06 结算待定时退出并重启（自动保存）",
+          "result": "failed",
+          "ms": 9728,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1059,
+          "name": "C06 结算待定时退出并重启（恢复草稿）",
+          "result": "failed",
+          "ms": 10228,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1101,
+          "name": "C06 切笔记排空待结算文本，无编辑重开保留字节和 mtime",
+          "result": "passed",
+          "ms": 4624,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1125,
+          "name": "C06 切换资料库前从尚未报告修改的编辑器收集输入",
+          "result": "passed",
+          "ms": 9450,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1169,
+          "name": "C06 两篇笔记切换资料库时，回执待定且已撤销的笔记也保留草稿",
+          "result": "passed",
+          "ms": 9655,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1273,
+          "name": "C06 手动保存模式：打开设置留下全文草稿，显式重开后可以恢复",
+          "result": "passed",
+          "ms": 4949,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1273,
+          "name": "C06 手动保存模式：切换笔记留下全文草稿，显式重开后可以恢复",
+          "result": "passed",
+          "ms": 4755,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1273,
+          "name": "C06 手动保存模式：关闭标签留下全文草稿，显式重开后可以恢复",
+          "result": "passed",
+          "ms": 5108,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1321,
+          "name": "C06 设置返回：notes.draft.save 在途的新输入留在编辑器和草稿",
+          "result": "passed",
+          "ms": 6158,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1321,
+          "name": "C06 设置返回：notes.read 在途的新输入留在编辑器和草稿",
+          "result": "passed",
+          "ms": 5730,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1395,
+          "name": "C06 退出前草稿写入失败时保留窗口，可再次关闭并保存草稿",
+          "result": "passed",
+          "ms": 6527,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1449,
+          "name": "TB-14/15 关窗缺少保存回执时保留编辑和 Engine",
+          "result": "passed",
+          "ms": 11521,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1498,
+          "name": "TB-15 顶层重载结束旧一轮关窗检查",
+          "result": "passed",
+          "ms": 2474,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1542,
+          "name": "TB-15 应用退出接管在途关窗，另一窗口取消时保留已确认窗口",
+          "result": "passed",
+          "ms": 4411,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1608,
+          "name": "TB-15 参与者失败或超时保留窗口，旧许可不能结束当前检查",
+          "result": "passed",
+          "ms": 5225,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1662,
+          "name": "TB-15 工作台失联时可重新加载，仍保留窗口和 Vault",
+          "result": "passed",
+          "ms": 5465,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1690,
+          "name": "TB-15 启动页资源加载失败且无 Vault 时可关闭",
+          "result": "passed",
+          "ms": 1089,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/knowledge/session-flush.spec.ts",
+          "specBlob": "6423ccd65a20a950b84e3bd9ff02b84834e8a194",
+          "line": 1707,
+          "name": "F19 桌面同 Vault 连续重启后恢复打开和停放的笔记，并向新引擎保存",
+          "result": "passed",
+          "ms": 9910,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-sftp",
+      "stats": {
+        "startTime": "2026-12-26T13:40:24.929Z",
+        "duration": 7895.6539999999995,
+        "expected": 1,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "37edf7c354bf88ad36cecd25d8fe4a672225eb5f5a62827ee130d414136d1eb5",
+      "cases": [
+        {
+          "spec": "tests/e2e/ssh/sftp-virtual-table.spec.ts",
+          "specBlob": "1fef8252183f101508292295f613738a059833ab",
+          "line": 22,
+          "name": "A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯一菜单和原选区",
+          "result": "passed",
+          "ms": 6897,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-main",
+      "stats": {
+        "startTime": "2026-12-26T13:40:34.324Z",
+        "duration": 90498.54,
+        "expected": 7,
+        "skipped": 0,
+        "unexpected": 2,
+        "flaky": 0
+      },
+      "reportSha256": "24c1a771055cc434615e69818fa25d90c268059c1e5e184c40afec7b58145906",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/a14-deferred-skin.spec.ts",
+          "specBlob": "e188c1513d28517bc908a06fb7efef43296a46f6",
+          "line": 16,
+          "name": "A14 通知和任务仅在首次操作加载，键盘取消、触控重试和样式到达先于挂载",
+          "result": "passed",
+          "ms": 5198,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+          "specBlob": "38d402873e312f9e4dd59629055b60dd56a03372",
+          "line": 54,
+          "name": "A14 的无库、登录、恢复 Home 与直达 Notes 分开实取样式与字体",
+          "result": "passed",
+          "ms": 12695,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/t3-ui-04-shell.spec.ts",
+          "specBlob": "e0906779bf654dab953eff204dacc2b74b3ffb23",
+          "line": 26,
+          "name": "T3 工作台及设置左抽屉 819／820／821、归焦与减少动态",
+          "result": "passed",
+          "ms": 9289,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/t3-ui-04-shell.spec.ts",
+          "specBlob": "e0906779bf654dab953eff204dacc2b74b3ffb23",
+          "line": 121,
+          "name": "U16 四主题浅暗下抽屉与常驻栏共享底色、选中位置和可辨的图标",
+          "result": "failed",
+          "ms": 9972,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/t3-ui-04-shell.spec.ts",
+          "specBlob": "e0906779bf654dab953eff204dacc2b74b3ffb23",
+          "line": 187,
+          "name": "T3 命令面板图槽、输入法与焦点恢复",
+          "result": "passed",
+          "ms": 5195,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u02-shell.spec.ts",
+          "specBlob": "56fa070267ecfdf79ad2008a8278fb58dfb832c7",
+          "line": 29,
+          "name": "U02 功能栏与合并顶栏占满视口、单行页签与状态区分配空间，菜单与提示归焦",
+          "result": "failed",
+          "ms": 10224,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u02-shell.spec.ts",
+          "specBlob": "56fa070267ecfdf79ad2008a8278fb58dfb832c7",
+          "line": 139,
+          "name": "U02 Web 双向跨越导航断点，首页和状态控件保留，窄屏页签可收放",
+          "result": "passed",
+          "ms": 5923,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u02-shell.spec.ts",
+          "specBlob": "56fa070267ecfdf79ad2008a8278fb58dfb832c7",
+          "line": 177,
+          "name": "U02 工作台侧栏悬浮展开，文档与知识工具共用一行，通知和调用记录对齐",
+          "result": "passed",
+          "ms": 8353,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/u02-shell.spec.ts",
+          "specBlob": "56fa070267ecfdf79ad2008a8278fb58dfb832c7",
+          "line": 247,
+          "name": "U02 明暗按钮原位变换日月，跟随系统、键盘操作与减少动效均保持一致",
+          "result": "passed",
+          "ms": 6465,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-times",
+      "stats": {
+        "startTime": "2026-12-26T13:42:06.607Z",
+        "duration": 40028.057,
+        "expected": 3,
+        "skipped": 2,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "a245e74f29ff64e9a5ffba97e684a9fa2d2c4a968df88c1122d1420798bde37a",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 62,
+          "name": "完成的 To Do 不提醒",
+          "result": "passed",
+          "ms": 6656,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 82,
+          "name": "模板两次发生各建一单，重传沿原任务",
+          "result": "skipped",
+          "ms": 1,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 136,
+          "name": "跟进从原受理回读",
+          "result": "skipped",
+          "ms": 1,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 170,
+          "name": "任务提醒改期与中心同步",
+          "result": "passed",
+          "ms": 4207,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/automation-tasks-chain.spec.ts",
+          "specBlob": "2ae365cf63a8b00cd3ea297f8001bcacee4e87ac",
+          "line": 208,
+          "name": "组合 3：窄屏贴边编辑同一任务提醒，跨 19:00、午夜和 DST 后从自动化回读",
+          "result": "passed",
+          "ms": 6659,
+          "attempt": 1
+        }
+      ]
+    },
+    {
+      "label": "w32-slots",
+      "stats": {
+        "startTime": "2026-12-26T13:42:48.255Z",
+        "duration": 144215.96,
+        "expected": 15,
+        "skipped": 0,
+        "unexpected": 0,
+        "flaky": 0
+      },
+      "reportSha256": "f407de2469d4f617331825f5f0a5d81a60cb05d198a562badce50895275bd7c7",
+      "cases": [
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 11,
+          "name": "A13 桌面工作台第五页淘汰最久未用页，原标签仍能重新打开",
+          "result": "passed",
+          "ms": 20142,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 隐藏",
+          "result": "passed",
+          "ms": 4841,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 恢复默认",
+          "result": "passed",
+          "ms": 6211,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 41,
+          "name": "A13 习惯先输入再预览并取消 · 服务端已添加但响应丢失",
+          "result": "passed",
+          "ms": 5057,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-lru-settle.spec.ts",
+          "specBlob": "dcc2b97312db4f6a4440787fba96e689f810ab58",
+          "line": 155,
+          "name": "A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 SSH 与 HomeCLI 保留",
+          "result": "passed",
+          "ms": 19396,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-terminals.spec.ts",
+          "specBlob": "a1e3ad9957c4ea40dab0a2e01cc6450941a6c059",
+          "line": 72,
+          "name": "A13 桌面四个非终端槽满员后打开第五页，HomeCLI 与 SSH 原连接仍可交互",
+          "result": "passed",
+          "ms": 8464,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 空范围",
+          "result": "passed",
+          "ms": 8134,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 本页有未保存稿",
+          "result": "passed",
+          "ms": 6912,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 58,
+          "name": "A13 登录枚举失败后原页重试退出 · 另一页后写",
+          "result": "passed",
+          "ms": 14243,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 确认前",
+          "result": "passed",
+          "ms": 8348,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 等待响应",
+          "result": "passed",
+          "ms": 8279,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 保留",
+          "result": "passed",
+          "ms": 9039,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 145,
+          "name": "A13 同一登录双页改写，退出只处理 A 末稿 · 清除",
+          "result": "passed",
+          "ms": 8354,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 237,
+          "name": "A13 同代事件日志到期，布局原件一次不可读后手动核实恢复原稿",
+          "result": "passed",
+          "ms": 6835,
+          "attempt": 1
+        },
+        {
+          "spec": "tests/e2e/workflows/keepalive-web-drafts.spec.ts",
+          "specBlob": "ffb41620e6db6a0a034a30d37f2847fb171d9fa3",
+          "line": 237,
+          "name": "A13 同代事件日志到期，布局原件一次不可读后手动核实未决提交",
+          "result": "passed",
+          "ms": 7058,
+          "attempt": 1
+        }
+      ]
+    }
+  ]
+}

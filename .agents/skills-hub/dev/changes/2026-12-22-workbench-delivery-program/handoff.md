@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-26 21:53 实机重开、主题、四槽与大库
+
+[整合头](source/delivery-branches-20261226.tsv) 62aff085f 含 204/209，尚余工具表、退出回执、侧栏着色、规模测量与链接实测五支待合。21:49 回读远端 100 个头、23 个标签与前次一致。main 两端 e39ebed98。Windows [双端构建](source/windows-build-62aff085f.json)成功，[八组定向](source/windows-journeys-62aff085f.json) 72 过、7 败、2 个 Linux 专用用例跳过。退出回执、主题层、MCP 过滤与示例采集保留首败，下一步合修复后复测。两宿主到期回执、单读达标。SFTP、受限搜索、监听与首屏仍超预算。凭据三度写入失败，需隔离的新测试项可以写、读、删后恢复邮件。未触发开发期 Actions，无主线推送、升版、标签、发行或归档。
+
+## 2026-12-26 21:35 目录、计划心跳、文件表与本地光标回归
+
+整合线 62aff085f 目前包含 [204 个已登记头](source/delivery-branches-20261226.tsv)，177 个直接作为合并的第二亲，27 个由历史后代带入。新增工具目录和计划规模探针两支仍待合入。测试与产品分开提交。见[Windows 回归](source/windows-unit-a0de99d2e.json)与[首次实机反例](source/windows-journeys-ebb231a20.json)。目录、批注新构建实机 11/11，权限失效、首次查询与定时恢复不能据此推断大库时延达标。计划规模测量脚本重写缓存方法失败。宽屏 MCP 目录名称逐字竖排，待合入修正与复验。继续按原票追查。仍未向主线推送或触发 Actions，保留未完成项和凭据阻塞。
+
 ## 2026-12-26 21:14 万文件显示、受限检索与回执核对
 
 af29cfd2e 的 [B07 真实一万文件](source/windows-display-cost-af29cfd2e.json) 热操作 60/60，[A12 受限检索](source/windows-e2-dispatch-af29cfd2e.json) 255/255，四个非空可见档均超时延目标。桌面到期计划和 Web 直达笔记[追加观测](source/windows-e13-diag-af29cfd2e.json)均通过原断言，保留先前失败和预算缺口。[A](../2026-12-22-product-perfection-overhaul/evidence.md) 和 [B](../2026-12-22-git-graph-and-vault-files/evidence.md) 可按原票查同名报告。下一步先合测试复现，再按分支复测目录、权限、首屏、SFTP、调度与编辑器本地在线状态。Windows 凭据写入仍阻塞，未触发 GitHub Actions 或发行。

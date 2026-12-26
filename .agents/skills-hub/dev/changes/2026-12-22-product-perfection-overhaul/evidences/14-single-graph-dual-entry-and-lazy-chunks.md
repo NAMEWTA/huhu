@@ -73,3 +73,15 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-26 · Windows 增补回执 af29cfd2e
 
 [Windows Web 直达笔记追加观测](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-af29cfd2e.json) 不改断言。子目标本轮收到 loadingFinished，265 项实取入账。JS gzip 1522509、CSS 原字节 462201、字体 612220。就绪 4282.8805 ms，首次有效操作 4340.3889 ms。首败保留。与另一次路由统计分列，不能据此宣称资产减少，原预算仍未满足。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[首屏布局与来源](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json) 拆除八份废弃样式前装配断言失败。a0de99d2e 布局 8/8、样式架构 7/7。OK 从固定上游回放 1593 个文件、ORCA 回放 13 个文件，目录及字节一致，额外定时 Worker 已移除。入口仍需按实取核对，源码与文件数不能代替体积。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 双端重建](../../2026-12-22-workbench-delivery-program/source/windows-build-62aff085f.json) 和[七段实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-62aff085f.json) 按脚本 gzip 9、CSS 含注入。桌面无库、独立恢复首页、Web 登录、Web 直达笔记分别实取 CSS 81094、168823、83425、476846 字节，JS gzip 311650、441695、315333、1522502 字节。切库到首页、登录到首页和笔记到首页是同次转场累计。两端首用与分包成功不豁免直达笔记和首页的预算。
+
+## 2026-12-26 · Windows 计划和入口 62aff085f
+
+[Windows 入口载荷](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-62aff085f.json) 冷启动与测量模式分开。原先缺少的独立 Worker 时序没有再引发失败。适用 5 项全过，3 项按宿主不适用。按 E1 的网络口径桌面无库、恢复、Web 登录、恢复、直达笔记 CSS 原字节为 66178、152385、68509、154716、460601。注入样式另见[路由实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-62aff085f.json)，两者不能混用。

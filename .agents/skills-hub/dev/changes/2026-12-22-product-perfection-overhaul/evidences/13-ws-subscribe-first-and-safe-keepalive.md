@@ -73,3 +73,15 @@ Lead 补跑真实四槽受保护与双终端组合。a13-four-live-01，1 过，
 ## 2026-12-26 · Windows 增补回执 af29cfd2e
 
 [Windows 桌面追加观测](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-af29cfd2e.json) 增记单个计划的脱敏回执，未改时间窗和原断言。本轮历史从 0 到 1，同一计划、scheduled 和预定时间均匹配。任务已经完成，按预期得到 skipped 与 task-completed，场景通过。无精确执行时刻，不能从本轮倒推前两轮失败原因。等调度改动后复验。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[调度与本地在线状态](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json) 原调度临近截止等 2 败，中间版 8a9baa5af 提前唤醒后计划和普通心跳偏移 3 败。a0de99d2e 保留单一计时器与原心跳，5/5，日志恢复 22/22，固定终端 3/3，自动化恢复矩阵 12/12。光标本地续期、休眠和换文档原实现 3 败，复用 Awareness 与恢复事件后 3/3，固定上游在线协作测试 5/5。到期与编辑实机另验。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 真实四槽与双终端](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) w32-slots 15/15，含取消和 Esc 还焦、保存释放、SSH 与 HomeCLI 连接保持、同账户双页、退出及过期事件日志。真实第五页与终端的验证只覆盖列出的状态，保密页卸载与重挂仍需纳入最终同版。
+
+## 2026-12-26 · Windows 计划和入口 62aff085f
+
+[Windows 到期计划](../../2026-12-22-workbench-delivery-program/source/windows-e13-diag-62aff085f.json)。桌面和 Web 分别 1 成 0 败，提交已含 ce540ca3d。两个宿主均在原 60 秒窗口内从 0 到 1，同一计划及预定时刻，scheduled、skipped 和 task-completed 符合断言。未记录精确领取时刻，不以观察区间起止代替。

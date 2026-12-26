@@ -38,3 +38,11 @@
 ## 2026-12-26 · 独立桌面与 L3 逐项回读 af29cfd2e
 
 [Windows 真实回环](../../2026-12-22-workbench-delivery-program/source/windows-journeys-af29cfd2e.json) 5000 项首屏、键盘跨窗口、菜单和原选区 1/1。[原生产字体首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-af29cfd2e.json) 5 成 0 败，54.9、48、41.5、44.3、46.4 ms。p50 为 46.4 ms，p95 为 54.9 ms，仍未通过 50 ms。没有剔除首次样本。
+
+## 2026-12-26 · 目录与恢复机制 a0de99d2e
+
+[文件表](../../2026-12-22-workbench-delivery-program/source/windows-unit-a0de99d2e.json) 旧实现 28 项无拖柄行都保留额外布局壳。a0de99d2e 列头与选择 3/3，批量指针 8/8，窗口生命周期 11/11，虚拟表 7/7。首末屏、跨窗口和键盘选择均保留。仍需实机与 5000 项五次首屏。
+
+## 2026-12-26 · Windows 整合版 62aff085f
+
+[Windows 回环](../../2026-12-22-workbench-delivery-program/source/windows-journeys-62aff085f.json) 5000 行、跨窗口选择与菜单 1/1。[5000 项首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-62aff085f.json) 整组 11 成 0 败 0 超时 0 跳过。首次可见 21、挂载 28，五轮均全序核对，47.3、60.6、52.6、44.8、50.8 ms。按升序第 3 和第 5 个计，p50 50.8、p95 60.6 ms，未达 50 ms。
