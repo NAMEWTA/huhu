@@ -12,7 +12,7 @@
       "target": "PATCHES.md",
       "upstream": null,
       "blob": null,
-      "sha256": "b15cc257254d2f029b1a74b0f69f87c64c4b5bf1afca71bb2087cf75beefe86c",
+      "sha256": "b6ff76dfb1be6c2ef27b6feae0821774c42a7805f7fd8667830ee2a3505ec61d",
       "method": "local",
       "description": "本地说明或生成文件，实际改动见重放补丁。"
     },
@@ -1348,9 +1348,9 @@
       "target": "app/src/components/file-tree-utils.ts",
       "upstream": "packages/app/src/components/file-tree-utils.ts",
       "blob": "2b2b71930f1d4dff6b4655d6b5dbf22c92cb7a2d",
-      "sha256": "5e752802067a22f9a93a9ad624f4b58bdf6bf0340fe34e6dd61197c8b063a6dd",
+      "sha256": "a2cf6d72fe648012929cfa491ca01879277a0f241e84f5905f77cf7e3b054f62",
       "method": "patch",
-      "description": "PATCHES.md:71 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、链接失效和祖先链接循环标记。"
+      "description": "PATCHES.md:71 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、符号链接、链接失效和祖先链接循环标记。文件树在显示隐藏文件时保留宿主授权的根 `.agents/skills/` 技能包内的受控文件和目录，排除链接和嵌套点路径，沿用其他项目技能及 `.ok` 的显示规则。"
     },
     {
       "target": "app/src/components/frontmatter-error-utils.ts",
@@ -10574,7 +10574,7 @@
       "blob": "c26ff005d41dbcb8ab4709748d37e380f8a1f137",
       "sha256": "157ae9876f42857e4df7508f9c348aa70a940e95d21a8650f8e6543dc0db714d",
       "method": "patch",
-      "description": "PATCHES.md:71 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、链接失效和祖先链接循环标记。"
+      "description": "PATCHES.md:71 - P-S5-07 `core/src/schemas/api/document-read.ts`、`app/src/components/file-tree-utils.ts`：目录列举保留受保护类别、符号链接、链接失效和祖先链接循环标记。文件树在显示隐藏文件时保留宿主授权的根 `.agents/skills/` 技能包内的受控文件和目录，排除链接和嵌套点路径，沿用其他项目技能及 `.ok` 的显示规则。"
     },
     {
       "target": "core/src/schemas/api/embed-detect.ts",
