@@ -20,6 +20,8 @@ type Review = ManualRequest & {
   authRevision: string | null;
   localBranch: string;
   index: string;
+  tracked: string | null;
+  hasOrigin: boolean;
   candidate: string | null;
 };
 const changed = () => new HuhuError("VERSION_CONFLICT", "同步预览或目标已变化，请重新预览并确认", { retryable: false });
@@ -59,6 +61,38 @@ export class SyncCandidates {
     return { localBranch, index };
   }
 
+  async ensureOrigin(remote: string) {
+    const has = await this.git.run(["remote", "get-url", "origin"]).then(
+      (r) => r.stdout.trim(),
+      () => null,
+    );
+    if (has === null) await this.git.run(["remote", "add", "origin", "--", remote]);
+    else if (has !== remote) await this.git.run(["remote", "set-url", "origin", "--", remote]);
+  }
+
+  private async hasOrigin(signal: AbortSignal) {
+    return (await this.git.run(["remote"], { signal })).stdout.trim().split(/\r?\n/).includes("origin");
+  }
+
+  // Preview files resolve to the exact server-issued snapshot while the old tracking ref is unchanged.
+  async previewHead(comparison: SyncPreview["comparison"], ref?: string) {
+    const current = await this.head(ref);
+    if (ref !== "refs/remotes/origin/" + comparison.branch) return current;
+    for (const review of this.reviews.values()) {
+      const c = review.preview.comparison;
+      if (
+        review.tracked === current &&
+        c.branch === comparison.branch &&
+        c.local === comparison.local &&
+        c.revision === comparison.revision &&
+        c.remote === comparison.remote &&
+        c.base === comparison.base
+      )
+        return c.remote;
+    }
+    return current;
+  }
+
   async assertDestination(remote: string, signal: AbortSignal) {
     if (!remote || !isPlainSyncRemote(remote)) throw changed();
     for (const push of [false, true]) {
@@ -74,7 +108,14 @@ export class SyncCandidates {
     }
   }
 
-  async assertSource(review: Review, signal: AbortSignal) {
+  async prepareFetch(review: Review, signal: AbortSignal, check?: () => void) {
+    await this.assertSource(review, signal, true);
+    check?.();
+    if (!review.hasOrigin) await this.git.run(["remote", "add", "origin", "--", review.remote], { signal });
+    await this.assertDestination(review.remote, signal);
+  }
+
+  async assertSource(review: Review, signal: AbortSignal, beforeFetch = false) {
     const { localBranch, index } = await this.source(signal);
     const { comparison } = review.preview;
     if (
@@ -82,9 +123,14 @@ export class SyncCandidates {
       index !== review.index ||
       comparison.revision !== this.revision() ||
       (await this.head()) !== comparison.local ||
-      (await this.head("refs/remotes/origin/" + comparison.branch)) !== comparison.remote
+      (await this.head("refs/remotes/origin/" + comparison.branch)) !==
+        (beforeFetch ? review.tracked : comparison.remote)
     )
       throw changed();
+    if (beforeFetch && !review.hasOrigin) {
+      if (await this.hasOrigin(signal)) throw changed();
+      return;
+    }
     await this.assertDestination(review.remote, signal);
   }
 
@@ -149,8 +195,21 @@ export class SyncCandidates {
     const { localBranch, index } = await this.source(signal);
     const candidate = await this.candidate(preview.comparison.local, plan, mode, policy, signal);
     const id = randomUUID();
-    const review = { ...request, id, preview, remote: config.remote, authRevision, localBranch, index, candidate };
-    await this.assertSource(review, signal);
+    const tracked = await this.head("refs/remotes/origin/" + config.branch);
+    const hasOrigin = await this.hasOrigin(signal);
+    const review = {
+      ...request,
+      id,
+      preview,
+      remote: config.remote,
+      authRevision,
+      localBranch,
+      index,
+      candidate,
+      tracked,
+      hasOrigin,
+    };
+    await this.assertSource(review, signal, true);
     this.reviews.delete(owner);
     if (this.reviews.size >= 64) this.reviews.delete(this.reviews.keys().next().value!);
     this.reviews.set(owner, review);

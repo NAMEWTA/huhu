@@ -136,6 +136,30 @@ test("B04 保存后台历史不改变同步边界，主机信任记录不会跟�
   expect(readFileSync(path.join(a.root, ".huhu/ssh/known_hosts"), "utf8")).toBe("synthetic host signature");
 });
 
+test("B04 手动预览只取对端对象，保留配置、跟踪引用和 FETCH_HEAD，仍可逐文件查看", async () => {
+  const { a, b, remote } = await twoVaults();
+  const file = "Notes/remote.md";
+  put(a.root, file, "incoming");
+  await a.sync.run("sync");
+  const state = () => ({
+    config: readFileSync(path.join(b.root, ".git/config"), "utf8"),
+    refs: git(b.root, "for-each-ref"),
+    fetched: existsSync(path.join(b.root, ".git/FETCH_HEAD")),
+  });
+  const initial = state();
+  const preview = await b.sync.preview(undefined, undefined, undefined, { mode: "pull", owner: "desktop" });
+  expect(state()).toEqual(initial);
+  expect(preview.comparison.remote).toBe(git(remote, "rev-parse", "main").trim());
+  await expect(
+    b.sync.previewFile(preview.comparison, "pull", file, new AbortController().signal),
+  ).resolves.toMatchObject({ after: { kind: "text", text: "incoming" } });
+  expect(state()).toEqual(initial);
+  await expect(
+    b.sync.run("pull", undefined, undefined, undefined, { owner: "desktop", id: preview.confirmation!.id }),
+  ).resolves.toMatchObject({ pulled: true, pushed: false });
+  expect(git(b.root, "show", "HEAD:" + file)).toBe("incoming");
+});
+
 test("B04 对端在同步确认前前移或分叉时拒绝先提交", async () => {
   const { a, b, remote } = await twoVaults();
   put(a.root, "Notes/base.md", "base");

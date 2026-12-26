@@ -386,7 +386,7 @@ export class VaultSync {
       throw errors.versionConflict(session.id);
   }
 
-  private async ready(c: SyncConfig): Promise<void> {
+  private async ready(c: SyncConfig, inspectOnly = false): Promise<void> {
     this.requireWritable();
     if (!existsSync(path.join(this.root, ".git")))
       throw errors.invalidInput("此 Vault 不是 Git 仓库，请先在 Git 页初始化");
@@ -394,12 +394,7 @@ export class VaultSync {
       this._status = { name: "not-configured", detail: "尚未配置远端" };
       throw errors.invalidInput("尚未配置远端");
     }
-    const has = await this.git.run(["remote", "get-url", "origin"]).then(
-      (r) => r.stdout.trim(),
-      () => null,
-    );
-    if (has === null) await this.git.run(["remote", "add", "origin", "--", c.remote]);
-    else if (has !== c.remote) await this.git.run(["remote", "set-url", "origin", "--", c.remote]);
+    if (!inspectOnly) await this.candidates.ensureOrigin(c.remote);
   }
 
   /**
@@ -602,18 +597,21 @@ export class VaultSync {
     const revision = this.toolConfig().revision;
     let auth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
     check?.();
-    await this.ready(c);
+    await this.ready(c, Boolean(request));
     if (expected) await this.assertEffectiveRemote(c, signal);
+    let remote: string | null;
     try {
-      if (request) await this.candidates.assertDestination(c.remote, signal);
       if (auth === undefined) auth = await this.networkAuth(stored);
-      await this.network(c, auth, signal, undefined, Boolean(expected));
+      if (request) remote = await this.pushHeadOwner.readBranchSnapshot(c, auth, signal);
+      else {
+        await this.network(c, auth, signal, undefined, Boolean(expected));
+        remote = await this.head(`refs/remotes/origin/${c.branch}`);
+      }
     } catch (e) {
       this.track(e);
     }
     const local = await this.head();
 
-    const remote = await this.head(`refs/remotes/origin/${c.branch}`);
     const { base, pull, ahead, behind } = await readSyncComparison(this.git, local, remote, signal);
     if (revision !== this.toolConfig().revision) throw errors.versionConflict("同步配置");
     if (expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
@@ -643,7 +641,7 @@ export class VaultSync {
         git: this.git,
         config: () => this.config(),
         revision: () => this.toolConfig().revision,
-        head: (ref) => this.head(ref),
+        head: (ref) => this.candidates.previewHead(comparison, ref),
       },
       comparison,
       direction,
@@ -764,8 +762,7 @@ export class VaultSync {
       const auth = fixedAuth === undefined ? (preparedAuth ?? (await this.networkAuth(stored))) : fixedAuth;
       const review = approval ? this.candidates.take(approval, mode, c, auth?.scope.revision ?? null) : undefined;
       if (review) {
-        await this.candidates.assertSource(review, signal);
-        check?.();
+        await this.candidates.prepareFetch(review, signal, check);
         await this.network(c, auth, signal);
         await this.candidates.assertSource(review, signal);
       }
@@ -797,6 +794,7 @@ export class VaultSync {
       if (candidate) {
         const source = pulled ? await this.head() : candidate.head;
         if (!source) throw errors.invalidInput("没有可推送的 Git 提交");
+        if (pulled && source !== upstream) localCommit = source;
         if (this.candidateValidation) {
           const issue = await this.validateCandidate(await gitTree(this.git, source));
           if (issue) throw errors.invalidInput(issue.reason, { files: issue.paths });
