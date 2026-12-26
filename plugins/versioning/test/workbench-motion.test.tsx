@@ -60,6 +60,8 @@ const queryKey = vi.hoisted(() => (vault: string, name: string) => (reviewFixtur
 const createPlanIntentId = vi.hoisted(() => vi.fn<() => string>());
 const connection = vi.hoisted(() => ({ engine: newEngine("fixture", 1) }));
 const invalidateQueries = vi.hoisted(() => vi.fn<() => Promise<void>>());
+const refetchCurrent = vi.hoisted(() => vi.fn());
+const openTransfers = vi.hoisted(() => vi.fn(() => ({ isCurrent: () => true, beforeEnter: vi.fn() })));
 const refetchGitStatus = vi.hoisted(() => vi.fn<() => Promise<void>>());
 const requestOpenPath = vi.hoisted(() => vi.fn());
 const CapabilityError = vi.hoisted(
@@ -82,6 +84,7 @@ vi.mock("@huhu/workbench", () => ({
   host: () => ({}),
   queryKey,
   requestOpenPath,
+  createPackageTransferEntry: openTransfers,
   useEngine: () => connection.engine,
   useEngineEvents: () => undefined,
   useQueryClient: () =>
@@ -111,7 +114,10 @@ vi.mock("@huhu/workbench", () => ({
       refetch:
         name === "git.status"
           ? refetchGitStatus
-          : async () => ({ data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) }),
+          : async () => {
+              if (name === "notes.read") refetchCurrent(input);
+              return { data: value, isSuccess: value !== undefined && !failedReads.has(fixtureName) };
+            },
     };
   },
 }));
@@ -139,6 +145,8 @@ beforeEach(() => {
   refetchGitStatus.mockReset();
   refetchGitStatus.mockResolvedValue(undefined);
   requestOpenPath.mockClear();
+  refetchCurrent.mockReset();
+  openTransfers.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   Object.assign(HTMLDialogElement.prototype, {
     showModal(this: HTMLDialogElement) {
@@ -321,7 +329,9 @@ test("从无历史保存命名版本，首版没有前版，比较保留代码�
   data.set("notes.read", { text: "并发编辑", version: "v4" });
   await mount();
   expect(button("确认恢复", dialog()).disabled).toBe(true);
+  refetchCurrent.mockClear();
   await clickButton(button("取消", dialog()));
+  expect(refetchCurrent).toHaveBeenCalledExactlyOnceWith({ path });
   expect(call).toHaveBeenCalledTimes(2);
   await clickButton(button("恢复到此版本"));
   call.mockResolvedValueOnce({ restored: true });
@@ -2209,4 +2219,16 @@ test("Git 弃用结果未知只回查原意图，原回执成功不覆盖后来�
   expect(readOperation.mock.calls.map(([lookup]) => lookup)).toEqual([discardLookup, discardLookup]);
   expect(call.mock.calls.filter(([name]) => name === discardLookup.capability)).toHaveLength(1);
   expect(discardNotice()).toContain("当前工作文件或 Git 状态已变化");
+});
+
+test("A22 版本页使用共享页头，数据包直达存储分区且不自行触发读写", async () => {
+  const onNavigate = vi.fn();
+  await render(<VersioningModule section="history" onSection={() => {}} onNavigate={onNavigate} />);
+  const header = container.querySelector("[data-testid=versioning-module] .hu-page > .hu-page-head");
+  expect(header?.querySelector("h1")?.textContent).toContain("备份");
+  expect(header?.querySelectorAll('nav[aria-label="版本功能"] [aria-pressed]')).toHaveLength(3);
+  await clickButton(button("数据包导入与导出", header!));
+  expect(openTransfers).toHaveBeenCalledOnce();
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith("settings", "data", openTransfers.mock.results[0]?.value);
+  expect(call).not.toHaveBeenCalled();
 });
