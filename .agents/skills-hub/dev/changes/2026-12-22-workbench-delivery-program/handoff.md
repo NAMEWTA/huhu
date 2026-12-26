@@ -1,4 +1,29 @@
-# 工作台云端交接
+# 工作台开发交接
+
+## 2026-12-26 Windows 本机接手
+
+从最新 `main` 开始，先看[可复制的目标](README.md)、[本机核对与定向测试](evidence.md)和[完整分支表](source/branches-20261226.tsv)。[整合检查点 0238d3195](https://github.com/NAMEWTA/huhu/commit/0238d31951f223b21c91fb80fa4d60989ca54ef1) 已推送并回读。原 Mac、云端交接、A12、A13 及本地同步分支均已在主线。无需按旧交接重建这些分支。本地只留主检出与 `main`，远端保留 `main`、73 条修复线和 26 条 QA 线。版本仍是 `0.0.23`。
+
+### 先处理主线失败
+
+[主线 #589](https://github.com/NAMEWTA/huhu/actions/runs/51877452907) 的四个作业均失败。接续时先对照更新后的主线和最新 CI，保留首败及每次修复的提交。
+
+1. [Windows](https://github.com/NAMEWTA/huhu/actions/runs/51877452907/job/160388665364) 与 [macOS](https://github.com/NAMEWTA/huhu/actions/runs/51877452907/job/160388665304) 的 `pnpm lint` 报同样 5 项。检查 `tests/e2e/workflows/storage-behavior.spec.ts:178` 的 finally、`plugins/notes/src/ui/useNotesSecondaryViews.tsx:11` 的未使用导入，以及 `plugins/ssh/test/` 下 `workbench-motion.test.tsx:900`、`transfer-center-progress.test.tsx:108`、`host-sidebar.test.tsx:408` 的可选链和数组展开。行号以检查点为准。
+2. [Linux](https://github.com/NAMEWTA/huhu/actions/runs/51877452907/job/160388665346) 停在 `node scripts/check-development-evidence.mjs`。本机在检查点复现 160 项，157 项是本编排旧 `evidence/` 目录中的文件，另 3 项是 `reproduction/cross-computer-2026-12-25/` 下的 bundle 和两个 ZIP。先保全原始提交、散列、正式结论和复现路径，按证据规则整理正式报告与来源并修正引用。不要放宽检查器或直接清空历史。开发期间保留复现能力，整批完成后按编排第 5 步清除临时交接材料，收尾复核目录与 CI。
+3. [供应商测试](https://github.com/NAMEWTA/huhu/actions/runs/51877452907/job/160388665095) 有 9,176 项通过、1 项失败、2 项跳过。`CodeBlockView.dom.test.tsx` 的 HTML 预览编辑源码场景读取了未定义对象的 `dom`。先在相同宿主和依赖下复现，区分用例时序和编辑器实现。
+4. 对照 `fix/a23-common-product-source-candidate-20261226` 与当前主线。任务编辑器、SSH 主机编辑器的两套拆分需要逐项对照，早期候选另有 `vault-index.ts` 冲突。分支表列明 89 条冲突分支和 10 条无文本冲突但有失败或待选方案的分支，详见[复验条件](evidence.md)。先核对祖先关系，避免对同一修改重复处理。保留独立 QA 的真实历史和普通工作流，未经核对不替换发行工作流。
+
+### 开发进度与验收差距
+
+A 的 24 票和 B 的 15 票都有原票报告。[历史矩阵](evidence/scope-matrix-e179-05a0-r2/summary.md)在当时的统一候选上没有签收任何一票，后续的定向结果也未组成同一版本的 A24 终验。下列结果来自不同提交，不能累加为整批通过率。
+
+- A04 [#584](https://github.com/NAMEWTA/huhu/actions/runs/51837225163) 普通邮件测试 211/211，仍有格式问题。B13 [#578](https://github.com/NAMEWTA/huhu/actions/runs/51832880933) 已跑 Electron 与 Web 旅程，[#582](https://github.com/NAMEWTA/huhu/actions/runs/51835931124) 同产品普通用例 28/28。
+- A12 [#581](https://github.com/NAMEWTA/huhu/actions/runs/51834445140) 五档仅一档观测达到 25 ms，配对不合格。2,000 项监听零漏重，最大心跳间隔约 164 ms，超过 50 ms。A14 [#546](https://github.com/NAMEWTA/huhu/actions/runs/51800530390) 四个冷入口仅两个达标，[#585](https://github.com/NAMEWTA/huhu/actions/runs/51838173950) 的 R29 校验仍失败。
+- A23 [#588](https://github.com/NAMEWTA/huhu/actions/runs/51839494405) 的格式、lint 和 SSH 类型检查失败。A24 尚需在同一产品提交完成全部套件、真实界面、跨 Change 场景、性能及桌面和服务端制品核验。后续开发与知识收尾分别推送，最后只升一次补丁并正式发行，三份 Change 不归档。
+
+---
+
+以下为按当时提交记录的历史交接。旧分支名、主线位置与发行安排仅用于追溯。
 
 ## 2026-12-25 22:54 UTC+8 · A14 #546：四个实测冷入口中两个达标，仍不签收
 
