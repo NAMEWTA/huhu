@@ -28,6 +28,7 @@ import { advanceSchedule, getPlan, type PlanRecord } from "./plan-records.js";
 import type { PlanService } from "./plan-service.js";
 import type { ScheduleGate } from "./schedule-gate.js";
 import { selectSlots, windowMs } from "./missed-slots.js";
+import { scheduledPlans } from "./plan-scheduler-selection.js";
 
 type RetryRequest = {
   pluginId: string;
@@ -76,7 +77,6 @@ function untilAbort<T>(signal: AbortSignal, work: () => T | Promise<T>): Promise
 const pending = (occurrence: Occurrence) => ["waiting", "running", "unknown"].includes(occurrence.state);
 const timingOf = (slot: PlanSlot) => ({ trigger: "scheduled", ...slot }) as const;
 const wallClock = (trigger: PlanSchedule) => trigger.kind === "cron" || trigger.kind === "calendar";
-const batchSize = 64;
 
 export class PlanScheduler {
   private readonly lifetime = new AbortController();
@@ -86,7 +86,7 @@ export class PlanScheduler {
   private readonly reconciliationMs: number;
   private readonly timeoutMs: number;
   private readonly concurrency: number;
-  private timer?: ReturnType<typeof setInterval>;
+  private timer?: { handle: ReturnType<typeof setTimeout>; at: number };
 
   constructor(
     readonly plans: PlanService,
@@ -100,16 +100,25 @@ export class PlanScheduler {
 
   start(): void {
     if (this.timer || this.plans.database.readOnly || this.lifetime.signal.aborted) return;
-    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 计划端口。业务排期、领取与恢复均由此心跳驱动。
-    this.timer = setInterval(
-      () => void this.tick().catch((error: unknown) => this.options.onError?.(error)),
-      this.heartbeatMs,
-    );
-    this.timer.unref();
+    this.arm(this.heartbeatMs);
+  }
+
+  private arm(delay: number) {
+    const at = performance.now() + delay;
+    if (this.timer && this.timer.at <= at) return;
+    if (this.timer) clearTimeout(this.timer.handle);
+    // oxlint-disable-next-line huhu-scheduling/no-private-periodic-timer -- Automations 唯一心跳，在领取前续约，慢动作不会拖延下一跳。
+    const handle = setTimeout(() => {
+      delete this.timer;
+      this.start();
+      void this.tick().catch((error: unknown) => this.options.onError?.(error));
+    }, delay);
+    handle.unref();
+    this.timer = { handle, at };
   }
 
   stop(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer.handle);
     delete this.timer;
     this.lifetime.abort();
   }
@@ -241,46 +250,17 @@ export class PlanScheduler {
     if (!actionIds.length) return [];
     const scope = { ...this.plans.executionScope(), actionIds };
     const now = this.plans.now().getTime();
-    const selected = JSON.stringify(actionIds);
     const gate = this.options.gate.view();
     const zone = this.plans.timeZone();
     if (!gate.paused) {
-      const activeActions = JSON.stringify(actionIds.filter((id) => this.plans.registry.getAction(id)));
-      const connections = JSON.stringify(scope.connections);
-      const due = this.plans.database.read((db) =>
-        db
-          .prepare(`
-        SELECT plan_id FROM (
-          SELECT plan_id, next_at_ms FROM plans
-          WHERE next_at_ms <= :now AND suspended = 0 AND vault_instance = :instance
-            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:selected))
-          UNION
-          SELECT plan_id, next_at_ms FROM plans
-          WHERE suspended = 1 AND next_at_ms IS NOT NULL AND vault_instance = :instance
-            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
-            AND (owner_connection IS NULL OR owner_connection IN (SELECT value FROM json_each(:connections)))
-          UNION
-          SELECT plan_id, next_at_ms FROM plans INDEXED BY plans_wall_clock
-          WHERE schedule_zone < :zone AND vault_instance = :instance
-            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
-          UNION
-          SELECT plan_id, next_at_ms FROM plans INDEXED BY plans_wall_clock
-          WHERE schedule_zone > :zone AND vault_instance = :instance
-            AND (owner_machine IS NULL OR owner_machine = :machine) AND action_id IN (SELECT value FROM json_each(:activeActions))
-        ) ORDER BY next_at_ms, plan_id LIMIT :limit
-      `)
-          .all({
-            now,
-            instance: scope.instance,
-            machine: scope.machine,
-            selected,
-            activeActions,
-            connections,
-            zone,
-            limit: batchSize,
-          }),
-      );
+      const activeActions = actionIds.filter((id) => this.plans.registry.getAction(id));
+      const before = this.timer ? now + this.heartbeatMs : now;
+      const due = this.plans.database.read((db) => scheduledPlans(db, scope, activeActions, zone, now, before));
       for (const row of due ?? []) {
+        if (row["upcoming"] === 1) {
+          if (this.timer) this.arm(Math.max(1, Number(row["next_at_ms"]) - this.plans.now().getTime()));
+          continue;
+        }
         try {
           this.plans.database.write((db) => {
             const record = getPlan(db, String(row["plan_id"]));
