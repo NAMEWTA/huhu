@@ -991,7 +991,9 @@ test("B06 根技能目录与普通文本可复制实际授权父子选区，移�
     };
     await openTree(page);
     await treeSettled(page);
-    const row = (relative: string) => page.getByTestId("notes-resource-tree").locator(`[data-item-path="${relative}"]`);
+    // The sticky ancestor mirrors selection but is not a second tree item.
+    const row = (relative: string) =>
+      page.getByTestId("notes-resource-tree").locator(`[role="treeitem"][data-item-path="${relative}"]`);
     await row(".agents/").click();
     const parent = row(folder + "/");
     await parent.click();

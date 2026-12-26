@@ -160,10 +160,17 @@ test("A13 四槽受保护时取消与 Esc 精准还焦，保存释放一槽且 S
     root,
     server: { host: "127.0.0.1", port: 0, hmr: false, open: false },
     optimizeDeps: {
-      // This fixture serves virtual HTML and TSX. Don't crawl the real Web index
-      // without its editor aliases. Runtime dependency discovery stays enabled.
-      entries: [],
-      include: ["react", "react/jsx-runtime", "react-dom", "react-dom/client"],
+      // The entry is virtual. A second discovery pass while this page is
+      // loading can invalidate the React DOM chunk already sent to the browser.
+      noDiscovery: true,
+      include: [
+        "react",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "react-dom",
+        "react-dom/client",
+        "@huhu/workbench > lucide-react",
+      ],
     },
     plugins: [
       workbenchNotoFonts(resolve(root, "../..")),
