@@ -7,10 +7,10 @@ import {createHash} from "node:crypto";
 import {platformResources,reason as resourceReason,samplePlatformResources} from "./workbench-admission.mjs";
 import {summarizeManifest,unavailableManifest} from "./workbench-a23-manifest-runtime-report.mjs";
 const e=process.env;
-const ref="refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226";
+const ref="refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226";
 const bound=JSON.parse(fs.readFileSync(new URL("./workbench-a23-cause-scope.json",import.meta.url),"utf8"));
 const b=bound.newProduct,old=bound.oldProduct,tree=bound.sources[b].tree,productParents=bound.sources[b].parents;
-const expectedScopeHash="ab94780d28761e3b0d39f31f145f822144bafe82a8eb0eadc46ac5897f7daa35";
+const expectedScopeHash="b4faa24ce29a54ce9bf3ef1e9dcbaeebb93a05dd49fd8f3a66985ee487a7b722";
 const approved=[...bound.workflowOnlyPaths].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -30,7 +30,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report={
-  purpose:"A23 exact real manifest producer contract, new root and stock aggregate; Linux-only, not A24 or release",
+  purpose:"A23 #571 exact five-source correction; real strict root then unchanged stock aggregate; Linux only, not A24 or release",
   productSource:b,productTree:tree,productParents,expectedStages:bound.stages,comparisonSource:old,comparisonTree:bound.sources[old].tree,candidate:e.GITHUB_SHA,run:e.GITHUB_RUN_ID,attempt:e.GITHUB_RUN_ATTEMPT,
   scopeSHA256:expectedScopeHash,originalRootCommand:"pnpm typecheck",thresholds:{startMemoryGiB:10,startVolumeGiB:40,stopMemoryGiB:3,consecutiveLow:2,stopVolumeGiB:10,maximumUsedPercent:85,maximumInodePercent:90,sampleIntervalMs:4000},
   stages:[],
@@ -69,7 +69,7 @@ function checkProduct(expected) {
 function validate() {
   if(bound.status!=="BOUND-REVIEWED"||bound.qualificationOnly!==true||bound.qaRef!==ref||
      digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a23-cause-scope.json")))!==expectedScopeHash||
-     b!=="c47a2395dac7fa48b69b39bc21d426f1e4b1883e"||old!=="1d347620fffe153ae543377d045d2be1406863ef"||e.NODE_OPTIONS!==bound.nodeOptions)throw fail("frozen A23 diagnosis binding differs");
+     b!=="59cc836dc166691d28c1680dc38f4459dd849e20"||old!=="c47a2395dac7fa48b69b39bc21d426f1e4b1883e"||e.NODE_OPTIONS!==bound.nodeOptions)throw fail("frozen A23 diagnosis binding differs");
   if (
     e.GITHUB_ACTIONS !== "true" || e.GITHUB_EVENT_NAME !== "push" || e.GITHUB_REF !== ref ||
     e.GITHUB_REPOSITORY?.toLowerCase() !== "namewta/huhu" || e.RUNNER_ENVIRONMENT !== "github-hosted" ||
@@ -115,7 +115,7 @@ function validate() {
   report.workflowOnlyPaths=approved;
   report.ancestry=[old,...productParents,b,e.GITHUB_SHA];
   report.sharedInstallInventorySHA256=bound.sharedInstallInventorySHA256;
-  report.originalAggregateReexecuted=false; report.historical565=bound.historical565;
+  report.originalAggregateReexecuted=false; report.historical571=bound.historical571;
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
     node: process.version, sqlite: process.versions.sqlite };
 }
@@ -237,20 +237,14 @@ function stages() {
   const reporter=path.join(qa,".github/scripts/workbench-a23-manifest-runtime-report.mjs");
   const test=(name,cohort)=>add(name,b,b,["pnpm","exec","vitest","run",cohort.file,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+reporter,"--outputFile.json="+path.join(own,name+".json")],10*60,{cohort});
   add("create-product",null,b,["git","worktree","add","--detach",product,b],120);
+  add("parser-controls",b,b,["node",path.join(qa,".github/scripts/workbench-a23-aggregate-parser-controls.mjs")],120);
   add("pnpm-version",b,b,["pnpm","--version"],60);
   add("pnpm-store",b,b,["pnpm","store","path","--store-dir="+storeBase],60);
   add("frozen-install",b,b,["pnpm","install","--frozen-lockfile","--store-dir="+storeBase],40*60);
   add("vendor-types",b,b,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"],30*60);
   observe("new-root",b,"plain");
-  observe("new-root-graph",b,"graph");
-  observe("new-owner-graph",b,"owner-graph");
-  add("switch-old",b,old,["git","checkout","--detach",old],120);
-  observe("old-owner",old,"owner");
-  add("switch-new",old,b,["git","checkout","--detach",b],120);
-  observe("new-owner",b,"owner");
-  test("manifest-original",bound.cohorts[0]);
-  test("owner-contract",bound.cohorts[1]);
   add("aggregate",b,b,["pnpm","typecheck"],90*60,{needs:["new-root"],aggregate:true});
+  for(const cohort of bound.cohorts)test(cohort.stage,cohort);
   if(JSON.stringify(list.map(s=>s.name))!==JSON.stringify(bound.stages))throw fail("unexpected stage list");
   return list;
 }
@@ -260,6 +254,7 @@ function copyDiagnostic(stage,exit) {
   const proof=JSON.parse(fs.readFileSync(p,"utf8"));
   if(proof.mode!==stage.mode||proof.product!==stage.before||proof.tree!==bound.sources[stage.before].tree||
      proof.node!==bound.node||proof.compiler!==bound.typescript||proof.nodeOptions!==bound.nodeOptions||
+     JSON.stringify(proof.compilerFiles)!==JSON.stringify(bound.historical571.compilerFiles)||
      proof.project!==(stage.mode.startsWith("owner")?"packages/workbench-app/tsconfig.json":"tsconfig.json")||proof.exactOriginalFlags!==(stage.mode==="plain")||JSON.stringify(proof.additionalFlags)!==JSON.stringify(bound.modeDefinitions[stage.mode])||
      (exit.code===0)!==(proof.exit.code===0&&proof.exit.signal===null&&proof.launchError===null)||![0,1].includes(exit.code)||
      !Number.isFinite(proof.elapsedMs)||proof.elapsedMs<0)throw fail("compiler observer identity or transport differs");
@@ -283,31 +278,9 @@ function copyDiagnostic(stage,exit) {
     receiptSHA256:digest(fs.readFileSync(path.join(publicDir,stage.name+".json"))),compilerFiles:proof.compilerFiles,
     diagnosticRows:proof.diagnosticRows,markers:proof.markers,launchError:proof.launchError};
 }
-function compareGraphs() {
-  const get=(name)=>report.stages.find(s=>s.name===name);
-  if(!["new-root-graph","new-owner-graph"].every(n=>get(n)?.status==="passed"))return {complete:false,reason:"both real graph lists not verified"};
-  const root=JSON.parse(fs.readFileSync(path.join(publicDir,"new-root-graph.json"),"utf8")),
-    owner=JSON.parse(fs.readFileSync(path.join(publicDir,"new-owner-graph.json"),"utf8"));
-  if(JSON.stringify(root.compilerFiles)!==JSON.stringify(owner.compilerFiles))return {complete:false,reason:"actual compiler bytes differ"};
-  const A=new Set(root.graph.trackedRepoRelative),B=new Set(owner.graph.trackedRepoRelative),
-    historical=bound.historical565.priorHeapRootTracked, heavy=bound.historical565.stillTrackedHeavyAdded;
-  const tracked=new Set(git(product,"ls-files","-z").split("\0").filter(Boolean));
-  const by=(list)=>({stillAtRoot:list.filter(f=>A.has(f)),onlyObservedInOwner:list.filter(f=>!A.has(f)&&B.has(f)),
-     neitherObserved:list.filter(f=>!A.has(f)&&!B.has(f)&&tracked.has(f)),noLongerTracked:list.filter(f=>!tracked.has(f))});
-  const excluded=bound.excludedRootGraphMembers.every(f=>!A.has(f));
-  return {complete:excluded,rootTracked:A.size,ownerTracked:B.size,rootOwners:root.graph.byOwner,ownerOwners:owner.graph.byOwner,
-    rootExcluded:bound.excludedRootGraphMembers.map(file=>({file,excluded:!A.has(file),ownerObserved:B.has(file)})),
-    historicalRoot:by(historical),historicalStillTrackedHeavy:by(heavy),
-    newlyListedAtRoot:[...A].filter(f=>!historical.includes(f)),scope:"real tracked compiler graph observations, not substitute for semantic check or direct ownership; neitherObserved is explicitly unreconciled until aggregate"};
-}
 function compilerStagePassed(stage,observation){
   const noAbnormal=observation.compilerExit.signal===null&&observation.launchError===null&&observation.markers.heapFatal===0&&observation.markers.cappedLineCount===0;
   if(!noAbnormal)return false;
-  if(stage.name==="old-owner"){
-    const red=bound.ownerRed,rows=observation.diagnosticRows;
-    return [1,2].includes(observation.compilerExit.code)&&rows.length===1&&rows[0].file===red.file&&rows[0].line===red.line&&red.codes.includes(rows[0].code)&&
-      rows[0].registryMention&&rows[0].contractRegistryMention;
-  }
   return observation.compilerExit.code===0&&observation.diagnosticRows.length===0&&
     (!(stage.mode==="graph"||stage.mode==="owner-graph")||observation.graphComplete===true);
 }
@@ -406,6 +379,160 @@ function aggregateReceipt(log,exit){
     declaredWorkspaceOwners:bound.workspaceInventory,
     aggregateReturnedZero:exit.code===0,heapFatalCount:[...text.matchAll(/FATAL ERROR:.*(?:heap out of memory|Reached heap limit|Ineffective mark-compacts)/gi)].length};
 }
+function aggregateBoundary(log, exit, supervision, product, tracked) {
+  const state = { actualSupervisorExit: exit, supervision, qualification: false,
+    note: "bounded observation only; the unchanged complete aggregate parser remains mandatory" };
+  const size = fs.statSync(log).size;
+  if (size > 12*1024*1024) return {...state, bytes:size, reason:"aggregate log exceeds observation bound"};
+  const raw = fs.readFileSync(log);
+  const lines = raw.toString("utf8").replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").split(/\r?\n/u).map(line=>line.trim());
+  const unique = (token) => {
+    const matches=lines.flatMap((line,index)=>line===token?[index]:[]);
+    return matches.length===1?matches[0]:-1;
+  };
+  const roots = unique("$ "+bound.rootTypecheckScript);
+  const source = unique("$ "+bound.sourceTypecheckScript);
+  const scopes = lines.flatMap((line,index)=>{
+    const m=/^Scope: (\d+) of (\d+) workspace projects$/u.exec(line);
+    return m?[{index,n:Number(m[1]),total:Number(m[2])}]:[];
+  });
+  const total=bound.workspaceInventory.length+1, vCount=Object.keys(bound.vendorBuildCommands).length;
+  const correct=(s,n)=>s?.n===n&&s?.total===total;
+  const vendorIndex=roots>=0&&scopes.length<=2&&correct(scopes[0],vCount)&&scopes[0].index>roots?scopes[0].index:-1;
+  const sourceIndex=vendorIndex>=0&&source>vendorIndex&&(!scopes[1]||scopes[1].index>source)?source:-1;
+  function phase(map, kind, from, limit, nextBoundary) {
+    const expected=Object.values(map);
+    const named=[],anonymous=[];
+    let malformed=0;
+    if(from<0)return {observed:false,format:"unreconciled",started:null,completedAtLeast:null,ownedCompleted:[],lastCommandIndex:null};
+    for(let i=from+1;i<limit;i++){
+      const l=lines[i];
+      const m=/^(.*?) (typecheck|build:types)(\$.*|: Done.*)$/u.exec(l);
+      if(m){
+        if(m[2]!==kind||!Object.hasOwn(map,m[1]))malformed++;
+        else named.push({owner:m[1],index:i,start:m[3].startsWith("$"),
+          valid:m[3]==="$ "+map[m[1]]||m[3]===": Done"});
+      }else if(l.startsWith("$ "))anonymous.push({command:l.slice(2),index:i});
+    }
+    const counts=new Map();
+    for(const row of anonymous)counts.set(row.command,(counts.get(row.command)??0)+1);
+    const validAnon=malformed===0&&!named.length&&anonymous.length>0&&
+      [...counts].every(([cmd,n])=>expected.includes(cmd)&&n<=expected.filter(c=>c===cmd).length);
+    if(validAnon){
+      // Original pnpm command is --workspace-concurrency=1. A later exact
+      // serial start proves the previous invocation returned successfully;
+      // the last start alone does not identify its owner or completion.
+      const complete=nextBoundary===true&&anonymous.length===expected.length;
+      return {observed:true,format:"anonymous-serial",started:anonymous.length,
+        completedAtLeast:complete?anonymous.length:Math.max(0,anonymous.length-1),ownedCompleted:[],
+        lastCommandIndex:anonymous.at(-1).index};
+    }
+    const completed=[],started=[];
+    let active=null,validNamed=malformed===0&&!anonymous.length&&named.length>0;
+    for(const n of named){
+      if(!n.valid)validNamed=false;
+      if(n.start){
+        if(active!==null||started.includes(n.owner))validNamed=false;
+        active=n.owner;started.push(n.owner);
+      }else{
+        if(active!==n.owner||completed.includes(n.owner))validNamed=false;
+        else completed.push(n.owner);
+        active=null;
+      }
+    }
+    if(validNamed)return {observed:true,format:"named-serial",started:started.length,completedAtLeast:completed.length,
+      ownedCompleted:completed,activeOwner:active,lastCommandIndex:named.filter(n=>n.start).at(-1)?.index??null};
+    // Do not emit command payload, malformed owner names, or guessed counts.
+    return {observed:true,format:"unreconciled",started:null,completedAtLeast:null,ownedCompleted:[],lastCommandIndex:null};
+  }
+  const vendor=phase(bound.vendorBuildCommands,"build:types",vendorIndex,sourceIndex>=0?sourceIndex:lines.length,sourceIndex>=0);
+  const sourceVerified=sourceIndex>=0&&vendor.completedAtLeast===vCount;
+  const member=unique("TypeScript directly owned roots: "+bound.expectedDirectTyped+" / "+bound.expectedDirectTyped);
+  const upstream=unique("Upstream editor tests without direct typecheck (not certified): "+bound.expectedUpstreamTests);
+  const supp=lines.flatMap((line,index)=>{
+    const m=/^TypeScript:\s*(\S+)\s*$/u.exec(line);
+    return m?[{config:m[1],index}]:[];
+  });
+  const prefix=sourceVerified&&member>sourceIndex&&upstream>member&&
+    supp.length<=bound.supplementalConfigs.length&&supp.every((s,i)=>s.config===bound.supplementalConfigs[i]&&s.index>upstream);
+  const workspaceIndex=prefix&&supp.length===bound.supplementalConfigs.length&&correct(scopes[1],bound.workspaceInventory.length)&&
+    scopes[1].index>supp.at(-1).index&&scopes.length===2?scopes[1].index:-1;
+  const completedSupp=prefix?(workspaceIndex>=0?supp.length:Math.max(0,supp.length-1)):null;
+  const fullNatural=exit?.code===0&&exit.signal===null&&supervision?.outcome==="child-exit"&&supervision.drained===true;
+  const workspace=phase(bound.workspaceTypecheckCommands,"typecheck",workspaceIndex,lines.length,fullNatural);
+  // For serial anonymous pnpm output, preserve only the unique, exact official
+  // failure footer for the still-active known owner. Never invent attribution
+  // from a relative source filename or a similar-looking package command.
+  function failureFooter() {
+    if(!["anonymous-serial","named-serial"].includes(workspace.format)||workspaceIndex<0||fullNatural)return null;
+    const first=unique("Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL");
+    const tail=lines.flatMap((line,index)=>line.startsWith('× "pnpm recursive run" failed in ')?[index]:[]);
+    if(first<=workspaceIndex||tail.length!==1||tail[0]<=first)return null;
+    const k=tail[0];let ownerPath=lines[k].slice('× "pnpm recursive run" failed in '.length),j=k+1;
+    while(j<lines.length&&lines[j].startsWith("│ ")){ownerPath+=lines[j].slice(2);j++;}
+    const owner=bound.workspaceInventory.find(name=>path.join(product,name)===ownerPath);
+    if(!owner||workspace.lastCommandIndex===null||workspace.lastCommandIndex<=workspaceIndex||workspace.lastCommandIndex>=first||
+      (workspace.format==="named-serial"&&workspace.activeOwner!==owner))return null;
+    const exactLast=workspace.format==="anonymous-serial"?"$ "+bound.workspaceTypecheckCommands[owner]:
+      owner+" typecheck$ "+bound.workspaceTypecheckCommands[owner];
+    if(lines[workspace.lastCommandIndex]!==exactLast)return null;
+    const childExit=lines.slice(workspace.lastCommandIndex+1,first).flatMap(l=>{
+      const m=/^\[ELIFECYCLE\] Command failed with exit code (\d+)\.$/u.exec(l);
+      return m?[Number(m[1])]:[];
+    });
+    const rootExit=lines.slice(j).filter(l=>l!=="");
+    if(childExit.length!==1||childExit[0]<1||childExit[0]>255||rootExit.length!==1||
+       !/^\[ELIFECYCLE\] Command failed with exit code [1-9]\d*\.$/u.test(rootExit[0]))return null;
+    return {owner,childExit:childExit[0],startIndex:workspace.lastCommandIndex,footerIndex:first};
+  }
+  const footer=failureFooter();
+  const diagnostics=[];
+  let codeCount=0;
+  const knownFile=(base,value)=>{
+    if(!base||typeof value!=="string"||value.includes("\0"))return null;
+    const rel=path.relative(product,path.resolve(base,value)).split(path.sep).join("/");
+    return tracked.has(rel)?rel:null;
+  };
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i],tag=/\berror (TS\d+):/u.exec(line);
+    if(!tag)continue;
+    codeCount++;
+    if(diagnostics.length>=1024)continue;
+    let body=line,owner=null,emitterEvidence=null,base=null,config=null;
+    if(prefix&&supp.length&&i>supp[0].index&&(workspaceIndex<0||i<workspaceIndex)){
+      config=supp.filter(s=>s.index<i).at(-1)?.config??null;
+      base=product;
+    }else if(footer&&i>footer.startIndex&&i<footer.footerIndex){
+      owner=footer.owner;emitterEvidence="verified-last-serial-command-and-failure-footer";base=path.join(product,owner);
+      if(body.startsWith(owner+" typecheck: "))body=body.slice((owner+" typecheck: ").length);
+    }else if(/^\//u.test(body)){
+      // An absolute tracked path can be mapped without identifying an owner.
+      base=product;
+    }
+    const pos=/^(.*)\((\d+),(\d+)\): error TS\d+:/u.exec(body);
+    const file=pos?knownFile(base,pos[1]):null;
+    const integer=(n)=>Number.isSafeInteger(n)&&n>0&&n<=10000000;
+    diagnostics.push({ordinal:codeCount,code:tag[1],file,line:pos&&integer(Number(pos[2]))?Number(pos[2]):null,
+      column:pos&&integer(Number(pos[3]))?Number(pos[3]):null,config,owner,emitterEvidence});
+  }
+  const markerCounts={heapFatal:0,workerOutOfMemory:0,signalTextAbort:0,signalTextKill:0,killedText:0,recursiveFirstFail:0};
+  for(const l of lines){
+    if(/FATAL ERROR:.*(?:heap out of memory|Reached heap limit|Ineffective mark-compacts)/i.test(l))markerCounts.heapFatal++;
+    if(/\bERR_WORKER_OUT_OF_MEMORY\b/.test(l))markerCounts.workerOutOfMemory++;
+    if(/\bSIGABRT\b/.test(l))markerCounts.signalTextAbort++;
+    if(/\bSIGKILL\b/.test(l))markerCounts.signalTextKill++;
+    if(/\bKilled\b/.test(l))markerCounts.killedText++;
+    if(l==="Error: ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL")markerCounts.recursiveFirstFail++;
+  }
+  return {...state,bytes:raw.length,SHA256:digest(raw),rootBannerVerified:roots>=0,
+    vendorScopeVerified:vendorIndex>=0,sourceBoundaryVerified:sourceVerified,
+    supplemental:{prefixVerified:prefix,expected:bound.supplementalConfigs.length,started:prefix?supp.length:null,
+      completed:completedSupp,completedConfigs:prefix?bound.supplementalConfigs.slice(0,completedSupp):[],
+      lastStarted:prefix?supp.at(-1)?.config??null:null,followingRecursiveBoundaryVerified:workspaceIndex>=0},
+    vendor,workspace,workspaceFailure:footer?{owner:footer.owner,childExit:footer.childExit}:null,
+    markerCounts,diagnosticCount:codeCount,diagnostics,diagnosticsCapped:codeCount>diagnostics.length};
+}
+
 async function runStage(stage) {
   const record={name:stage.name,before:stage.before,expectedAfter:stage.after,status:"not run",at:new Date().toISOString()};
   report.stages.push(record); persist();
@@ -480,10 +607,17 @@ async function runStage(stage) {
       try{record.provisionalObservation=copyDiagnostic(stage,exit);}
       catch{record.provisionalObservationUnavailable=true;}
     }
-    if(stage.aggregate&&record.supervisor?.outcome==="child-exit"&&record.supervisor.drained&&!childError&&!exit?.signal){
-      report.originalAggregateReexecuted=true;
-      record.aggregate=aggregateReceipt(log,exit);
-      writePublic("aggregate-receipt.json",record.aggregate);
+    if(stage.aggregate){
+      // Retain even a stopped/failed run's bounded observations, never upgrade
+      // them to successful projects absent their actual completion boundary.
+      report.originalAggregateReexecuted=!!record.supervisor&&record.supervisor.rootExitCode!==null;
+      const tracked=new Set(execFileSync("git",["ls-files","-z"],{cwd:product,encoding:"utf8",maxBuffer:16*1024*1024}).split("\0").filter(Boolean));
+      record.aggregateBoundary=aggregateBoundary(log,exit,record.supervisor??null,product,tracked);
+      writePublic("aggregate-boundary.json",record.aggregateBoundary);
+      if(record.supervisor?.outcome==="child-exit"&&record.supervisor.drained&&!childError&&!exit?.signal){
+        record.aggregate=aggregateReceipt(log,exit);
+        writePublic("aggregate-receipt.json",record.aggregate);
+      }
     }
     const final=samplePlatformResources(preflight);sampleRecord(final,"after");
     if(reason||!final.diskQualified||!sameOom(previous.oomCounters,final.oomCounters)||(low>=1&&final.availableGiB<3))throw fail(reason??"final resource/OOM hard stop");
@@ -512,6 +646,14 @@ async function runStage(stage) {
       return;
     }
     if(exit.code!==0)throw fail("owned setup or source transition failed");
+    if(stage.name==="parser-controls"){
+      const receipt=JSON.parse(fs.readFileSync(log,"utf8"));
+      if(!exactKeys(receipt,["syntheticControlCount","actualSourceSHA256","note","boundaryControlCount"])||
+        receipt.syntheticControlCount!==25||receipt.boundaryControlCount!==bound.boundaryControlCount||
+        receipt.actualSourceSHA256!==digest(fs.readFileSync(path.join(qa,".github/scripts/workbench-a23-cause-controller.mjs")))||
+        receipt.note!=="pure parser controls only; no source or compiler launched")throw fail("aggregate parser control receipt unverified");
+      writePublic("aggregate-parser-controls.json",receipt);
+    }
     if(stage.name==="pnpm-version"){
       if(fs.readFileSync(log,"utf8").trim()!==bound.pnpm)throw fail("pinned pnpm version unverified");
       report.pnpm=bound.pnpm;
@@ -546,19 +688,15 @@ async function runStage(stage) {
     if(process.versions.node!==bound.node)throw fail("exact Node version unverified");
     for(const stage of stages())await runStage(stage);
     if(!hardStopped&&!interrupted)checkProduct(b);
-    const comparison=compareGraphs();writePublic("graph-comparison.json",comparison);report.graphComparison=comparison;
-    const actualCompilers=report.stages.filter(s=>s.observation).map(s=>s.observation.compilerFiles);
-    const sameCompiler=actualCompilers.length===5&&actualCompilers.every(c=>JSON.stringify(c)===JSON.stringify(actualCompilers[0]));
-    report.sameActualCompiler=sameCompiler;
-    const allObserved=!hardStopped&&!interrupted&&sameCompiler&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed");
     const get=(n)=>report.stages.find(s=>s.name===n);
-    report.qualification={oldSpecificContractRejected:get("old-owner")?.status==="passed",newOwnerStrict:get("new-owner")?.status==="passed",
-      newRootOriginalFlagsStrict:get("new-root")?.status==="passed",originalManifest75:get("manifest-original")?.status==="passed",
-      newRealOwner2:get("owner-contract")?.status==="passed",original49Qualified:get("aggregate")?.status==="passed",
-      allStagesPassed:allObserved,graphComparisonComplete:comparison.complete,A24:false,release:false};
-    report.status=allObserved&&comparison.complete?"exact Linux manifest owner and stock aggregate qualified; not A24":"incomplete or failed qualification";
-    report.ownedWorktreeDisposition="ephemeral hosted runner teardown; one exact product worktree switched serially; no other worktree touched";
-    if(!allObserved||!comparison.complete)process.exitCode=1;
+    const allObserved=!hardStopped&&!interrupted&&report.stages.length===stages().length&&report.stages.every(s=>s.status==="passed");
+    report.qualification={newRootOriginalFlagsStrict:get("new-root")?.status==="passed",
+      original49Qualified:get("aggregate")?.status==="passed",
+      actualOrdinaryConsumerFixtures:bound.cohorts.map(c=>({file:c.file,expected:c.titles.length,status:get(c.stage)?.status??"not run"})),
+      historicManifest77Only:true,oldRootNotRerun:true,allStagesPassed:allObserved,A24:false,release:false};
+    report.status=allObserved?"exact Linux root, stock aggregate and ordinary fixture consumers qualified; not A24":"incomplete or failed qualification";
+    report.ownedWorktreeDisposition="ephemeral hosted runner teardown; one exact product worktree, no source transition; no other worktree touched";
+    if(!allObserved)process.exitCode=1;
   }
 }catch(error){report.status="blocked";report.reason=resourceReason(error);console.error(report.reason);process.exitCode=1;}
 finally{if(publicDir){try{persist();}catch{process.exitCode=1;}}}

@@ -51,7 +51,7 @@ export default class UnhandledReceiptReporter {
     const destination = env.HUHU_QA_VITEST_RECEIPT;
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !cohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE) ||
-        !/^(?:manifest-original|owner-contract)$/.test(env.HUHU_QA_CASE_STAGE ?? "") ||
+        !cohorts.some((cohort) => cohort.stage === env.HUHU_QA_CASE_STAGE && cohort.file === env.HUHU_QA_CASE_FILE) ||
         !/^[a-f0-9]{40}$/.test(env.HUHU_QA_CASE_SHA ?? "") ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified A12 reporter version, scope or unhandled-error state");
@@ -109,7 +109,7 @@ export function summarizeManifest(reportFile, logFile, receiptFile, product, sta
     new Set(names).size === names.length &&
     names.every((name) => titleSet.has(name)) &&
     items.every((item) => Array.isArray(item.ancestorTitles) &&
-      item.ancestorTitles.length <= 1 && item.ancestorTitles.every((title) => title === "") &&
+      JSON.stringify(item.ancestorTitles.filter((title,index) => !(index===0 && title==="")))===JSON.stringify(cohort.ancestors) &&
       item.fullName === [...item.ancestorTitles, item.title].join(" "));
   // Emit only fixed source titles (never unexpected reporter text), case status,
   // timing, structured numeric totals, and categorized failure signals.

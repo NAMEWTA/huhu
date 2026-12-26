@@ -49,12 +49,11 @@ def command_spec(stage, scope, product, qa, report_root, store):
         "pnpm-store": (new, ["pnpm","store","path",store]),
         "frozen-install": (new, ["pnpm","install","--frozen-lockfile",store]),
         "vendor-types": (new, ["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-        "switch-old": (new, ["git","checkout","--detach",old]),
-        "switch-new": (old, ["git","checkout","--detach",new]),
+        "parser-controls": (new, ["node",str(qa/".github/scripts/workbench-a23-aggregate-parser-controls.mjs")]),
     }
-    for name, rev, mode in (("new-root",new,"plain"),("new-root-graph",new,"graph"),("new-owner-graph",new,"owner-graph"),("old-owner",old,"owner"),("new-owner",new,"owner")):
-        commands[name]=(rev,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,mode,str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/(name+".json"))])
-    for name, cohort in zip(("manifest-original","owner-contract"),scope["cohorts"]):
+    commands["new-root"]=(new,["node",str(qa/".github/scripts/workbench-a23-cause-graph.mjs"),product,"plain",str(qa/".github/scripts/workbench-a23-cause-scope.json"),str(report_root/"new-root.json")])
+    for cohort in scope["cohorts"]:
+        name=cohort["stage"]
         commands[name]=(new,["pnpm","exec","vitest","run",cohort["file"],"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--reporter="+str(qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"),"--outputFile.json="+str(report_root/(name+".json"))])
     commands["aggregate"]=(new,["pnpm","typecheck"])
     return commands.get(stage)
@@ -62,7 +61,7 @@ def command_spec(stage, scope, product, qa, report_root, store):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a23-manifest-contract-r1-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a23-root-aggregate-59cc-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -219,7 +218,7 @@ def main():
     scope_path = qa / ".github/scripts/workbench-a23-cause-scope.json"
     if scope_path.is_symlink() or scope_path.resolve() != scope_path:
         finish("setup-failed", 125,True)
-    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "ab94780d28761e3b0d39f31f145f822144bafe82a8eb0eadc46ac5897f7daa35":
+    if hashlib.sha256(scope_path.read_bytes()).hexdigest() != "b4faa24ce29a54ce9bf3ef1e9dcbaeebb93a05dd49fd8f3a66985ee487a7b722":
         finish("setup-failed", 125, True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
@@ -262,8 +261,8 @@ def main():
         spec=command_spec(stage, scope, product, qa, report_root, store)
         if spec is None or argv!=spec[1]:
             finish("setup-failed",125,True)
-        if stage in ("manifest-original","owner-contract"):
-            cohort=scope["cohorts"][0 if stage=="manifest-original" else 1]
+        if stage in tuple(c["stage"] for c in scope["cohorts"]):
+            cohort=next(c for c in scope["cohorts"] if c["stage"]==stage)
             reporter=qa/".github/scripts/workbench-a23-manifest-runtime-report.mjs"
             if reporter.resolve()!=reporter or reporter.is_symlink() or hashlib.sha256(reporter.read_bytes()).hexdigest()!=scope["runtimeReporterSHA256"]:
                 finish("setup-failed",125,True)
