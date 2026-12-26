@@ -2232,3 +2232,28 @@ test("A22 版本页使用共享页头，数据包直达存储分区且不自行�
   expect(onNavigate).toHaveBeenCalledExactlyOnceWith("settings", "data", openTransfers.mock.results[0]?.value);
   expect(call).not.toHaveBeenCalled();
 });
+
+test("A22 与前一版的小差异不能替当前超预算正文授予恢复批准", async () => {
+  const path = "恢复权限.md";
+  data.set("notes.list", [{ path, title: "恢复权限" }]);
+  data.set(
+    "history.timelinePage",
+    ["selected", "older"].map((id, i) => ({
+      id,
+      path,
+      title: id,
+      at: "2026-12-10T12:00:0" + (2 - i) + "Z",
+      source: "checkpoint",
+    })),
+  );
+  data.set("history.read:selected", { text: "短正文" });
+  data.set("history.read:older", { text: "旧短正文" });
+  data.set("notes.read", { text: "长".repeat(800001), version: "v1" });
+  await mount();
+  await click("history-entry");
+  expect(button("恢复到此版本").disabled).toBe(true);
+  await clickButton(button("与前一版"));
+  expect(container.querySelector('[data-testid="history-stats"]')).toBeTruthy();
+  expect(button("恢复到此版本").disabled).toBe(true);
+  expect(call).not.toHaveBeenCalled();
+});

@@ -60,11 +60,11 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
 });
-const mount = () =>
+const mount = (writable = true) =>
   act(async () =>
     root.render(
       <MotionProvider preference="reduced">
-        <SyncPage writable onResolve={() => {}} onOpenSettings={() => {}} />
+        <SyncPage writable={writable} onResolve={() => {}} onOpenSettings={() => {}} />
       </MotionProvider>,
     ),
   );
@@ -463,4 +463,41 @@ test("原UI观察取消后无账本也不能独立决定清理：若真实Ledger
   expect(get("sync-scope-restore-done").textContent).toContain(nativeName);
   expect(get("sync-scope-receive").textContent).not.toContain("已取消原预览并核实尚无已提交新账本");
   expect(fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm")).toBe(false);
+});
+
+test("A22 撤销写权限后销毁旧的专用远端批准，再授权不恢复原勾选", async () => {
+  await mount();
+  await click("sync-scope-open");
+  await toggle(0);
+  const draft = response({ ...selection, includeLedgerRecords: true });
+  fixture.call.mockResolvedValueOnce(draft);
+  await click("sync-scope-inspect");
+  fixture.call.mockResolvedValueOnce(confirmation(draft));
+  await click("sync-scope-prepare");
+  expect(get("sync-scope-confirm-send").disabled).toBe(false);
+  await mount(false);
+  expect(fixture.call.mock.calls).toContainEqual(["sync.scope.cancel", { id: approvedId }]);
+  await mount();
+  expect(get("sync-scope-confirm-send")).toBeNull();
+  expect(checked().map((field) => field.checked)).toEqual([false, false, false]);
+  expect(fixture.call.mock.calls.some(([name]) => name === "sync.scope.send")).toBe(false);
+});
+
+test("A22 恢复指针回执迟到且已失权，不再向账本发起写入，保留原指针回查", async () => {
+  await mount();
+  await openReceive();
+  await prepareReceive();
+  const delayed = deferred<unknown>();
+  fixture.call.mockReturnValueOnce(delayed.promise);
+  await click("sync-scope-restore-confirm");
+  expect(fixture.call.mock.calls.some(([name]) => name === "sync.scope.restore.track")).toBe(true);
+  await mount(false);
+  await act(async () => delayed.resolve(pointer));
+  expect(
+    fixture.call.mock.calls.some(([name]) => name === "ledger.backups.confirm" || name === "sync.scope.restore.clear"),
+  ).toBe(false);
+  await mount();
+  fixture.call.mockResolvedValueOnce(pointer);
+  await click("sync-scope-receive-open");
+  expect(get("sync-scope-restore-original").textContent).toContain(ledgerPreviewId);
 });
