@@ -2,15 +2,75 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { expect, test, type Route } from "@playwright/test";
 import type { Settings } from "@huhu/contracts";
-import { openOwnedApp } from "../helpers/launch.js";
+import { openOwnedApp, openRestartableOwnedApp } from "../helpers/launch.js";
 import { call, engineReady } from "../knowledge/session-slow-bridge.js";
 
 const note = "B14实际回读.md";
 const term = "b14ordinarywitness";
 const original = "# B14 实际存储回读\n\n" + term + "\n";
 const fixtureNoteCount = 800;
+
+test("B14 关闭前备份开关在两次独立进程重开后控制切库确认", async () => {
+  test.setTimeout(120_000);
+  const fixture = await openRestartableOwnedApp({}, (root) => writeFileSync(path.join(root, note), original));
+  let { app, page } = fixture;
+  const storage = () => page.getByTestId("settings-storage");
+  const prompt = () => storage().getByRole("switch", { name: "关闭前提示导出数据包" });
+  const open = async () => {
+    await engineReady(page);
+    await page.locator('[data-region="rail"]').getByRole("button", { name: "设置", exact: true }).click();
+    await page.getByTestId("settings-nav-data").click();
+    await storage().getByRole("tab", { name: "导出与迁移", exact: true }).click();
+    await expect(prompt()).toBeEnabled();
+  };
+  const verify = async (expected: boolean) => {
+    await expect(prompt()).toHaveAttribute("aria-checked", String(expected));
+    await expect(prompt()).toBeEnabled();
+    const current = await call<Settings>(page, "settings.get", {});
+    expect(current.storage.promptBackupBeforeClose).toBe(expected);
+    const disk = JSON.parse(readFileSync(path.join(fixture.vault, ".huhu/settings.json"), "utf8")) as Settings;
+    expect(disk.storage.promptBackupBeforeClose).toBe(expected);
+    expect(readFileSync(path.join(fixture.vault, note), "utf8")).toBe(original);
+  };
+  try {
+    await open();
+    await verify(false);
+    for (const enabled of [true, false]) {
+      await prompt().click();
+      await verify(enabled);
+      const previous = app.process();
+      await fixture.park();
+      expect(previous.exitCode !== null || previous.signalCode !== null).toBe(true);
+      ({ app, page } = await fixture.reopen());
+      expect(app.process()).not.toBe(previous);
+      await open();
+      await verify(enabled);
+      await page.getByTestId("settings-nav-vault").click();
+      await page.getByTestId("svault-switch").click();
+      const dialog = page.getByTestId("svault-switch-dialog");
+      const confirm = dialog.getByTestId("svault-switch-confirm");
+      if (enabled) {
+        await expect(dialog.getByTestId("svault-backup")).toBeVisible();
+        await expect(confirm).toBeDisabled();
+      } else {
+        await expect(confirm).toBeEnabled();
+        await expect(dialog.getByTestId("svault-backup")).toHaveCount(0);
+      }
+      await dialog.getByRole("button", { name: "取消", exact: true }).click();
+      await expect(dialog).toBeHidden();
+      if (enabled) {
+        await page.getByTestId("settings-nav-data").click();
+        await storage().getByRole("tab", { name: "导出与迁移", exact: true }).click();
+        await verify(true);
+      }
+    }
+  } finally {
+    await fixture.close();
+  }
+});
 
 // Complementary behavior only: the existing storage-layout spec still owns
 // the four-pane geometry and is not copied or weakened here. A genuine cancel
@@ -94,7 +154,27 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
     await expect(dialog).toBeHidden();
     expect(await hasNote()).toBe(true);
     await clear.click();
-    await dialog.getByRole("button", { name: "确认清除", exact: true }).click();
+    const confirm = dialog.getByRole("button", { name: "确认清除", exact: true });
+    // Hold a real competing writer on this fixture only. The failed clear
+    // must retain the live index, the persisted rows and the user's files.
+    const database = path.join(vault, ".huhu/cache/search.sqlite");
+    expect(existsSync(database)).toBe(true);
+    const blocker = new DatabaseSync(database);
+    try {
+      blocker.exec("BEGIN IMMEDIATE");
+      const rows = () => blocker.prepare("SELECT count(*) AS n FROM corpus").get()!.n;
+      const before = rows();
+      expect(before).toBeGreaterThan(0);
+      await confirm.click();
+      await expect(dialog.getByRole("alert")).toBeVisible({ timeout: 20000 });
+      await expect(confirm).toBeEnabled();
+      expect(rows()).toBe(before);
+      expect(await hasNote()).toBe(true);
+      expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
+    } finally {
+      blocker.close();
+    }
+    await confirm.click();
     await expect(dialog).toBeHidden();
     await expect(rebuilt).toContainText("已清除搜索索引");
     expect(await hasNote()).toBe(false);
