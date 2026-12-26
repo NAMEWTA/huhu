@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   receipts: false,
   receiptPage: "a",
   knowledgeAllowed: true,
+  sourceAccess: null as "allowed" | "revoked" | null,
   jobReads: 0,
   focusRead: "changed" as "same" | "changed" | "revoked",
   searchInputs: [] as string[],
@@ -179,6 +180,14 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
               effects: [],
             });
           }
+          if (harness.sourceAccess)
+            return result({
+              ...occurrence,
+              effects: ["task-automation", "homecli-session", "task"].map((kind, i) => ({
+                ...occurrence.effects[i],
+                domainRef: { kind, id: "cached" },
+              })),
+            });
           return result(occurrence);
         case "knowledge.jobs.read":
           if (options?.enabled !== false) harness.jobReads++;
@@ -240,7 +249,19 @@ vi.mock("@huhu/workbench", async (importOriginal) => {
         }
         case "vault.info":
           return result({ readOnly: harness.readOnly });
+        case "tasks.automation.receipt":
+          return result({ createdTaskId: "cached", executions: [] });
+        case "homecli.sessions.list":
+          return {
+            ...result([{ id: "cached", spaceId: "example" }]),
+            error: harness.sourceAccess === "revoked" ? new Error("denied") : null,
+          };
         case "tasks.read":
+          if (harness.sourceAccess)
+            return {
+              ...result({ id: "cached", title: "撤权前任务名" }),
+              error: harness.sourceAccess === "revoked" ? new Error("denied") : null,
+            };
           return result(
             (input as { id?: string } | undefined)?.id === "t1"
               ? { id: "t1", title: "核对采购", status: "open", readOnly: false }
@@ -361,6 +382,7 @@ beforeEach(() => {
   harness.receipts = false;
   harness.receiptPage = "a";
   harness.knowledgeAllowed = true;
+  harness.sourceAccess = null;
   harness.jobReads = 0;
   harness.focusRead = "changed";
   harness.searchInputs = [];
@@ -1396,4 +1418,21 @@ test("同页整理回执仅一次查询精确计划与发生配对，拒绝错�
   expect(host.textContent).toContain("整理回执不可访问");
   expect(harness.calls).toEqual([]);
   expect(harness.jobReads).toBe(0);
+});
+
+test("任务和会话撤权后即使有缓存也不再显示来源标题和跳转", async () => {
+  const { OccurrenceDetail } = await import("../src/ui/OccurrenceDetail.js");
+  const render = () =>
+    act(async () =>
+      root.render(<OccurrenceDetail id="original-occurrence" expectedPlanId="plan-1" onNavigate={() => {}} />),
+    );
+  harness.sourceAccess = "allowed";
+  await render();
+  expect(host.textContent).toContain("撤权前任务名");
+  expect(host.textContent).toContain("打开原会话");
+  expect(host.textContent).toContain("打开原任务");
+  harness.sourceAccess = "revoked";
+  await render();
+  expect(host.textContent).not.toMatch(/撤权前任务名|打开原会话|打开原任务/);
+  expect(host.textContent).toContain("原任务不可访问");
 });
