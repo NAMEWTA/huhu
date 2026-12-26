@@ -11,11 +11,14 @@ import {
 import { BookOpen, Brain } from "lucide-react";
 import { useCallback, useEffect, useReducer, useRef, useState, type RefObject } from "react";
 import type { WikiPages } from "../shared/wiki.js";
-import type { RememberDraft } from "./KnowledgeMemory.js";
-import { KnowledgeJobs } from "./KnowledgeJobs.js";
+import type { RememberDraft } from "./RememberMemory.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
-import { VaultTextIndex } from "./VaultTextIndex.js";
-import { memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
+import {
+  knowledgeStatusAssets,
+  memoryViewAssets,
+  rememberViewAssets,
+  wikiViewAssets,
+} from "./knowledge-view-assets.js";
 import { usePendingMemories } from "./pending-memories.js";
 import { tabFilePath } from "./tabs/docTabs.js";
 import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";
@@ -82,7 +85,7 @@ export function useNotesSecondaryViews(
       ).length ?? 0);
   const [rememberDraft, commitRememberDraft] = useState<RememberDraft | null>(null);
   const setRememberDraft = (draft: RememberDraft | null) => {
-    rememberIntent.run(draft ? memoryViewAssets : null, () => commitRememberDraft(draft));
+    rememberIntent.run(draft ? rememberViewAssets : null, () => commitRememberDraft(draft));
   };
   const rememberVersion = useRef(0);
   const [rememberPending, setRememberPending] = useState(false);
@@ -137,20 +140,20 @@ export function useNotesSecondaryViews(
   };
   const availableViews = () => {
     const KnowledgeWiki = wikiViewAssets.peek()?.KnowledgeWiki;
-    const memoryViews = memoryViewAssets.peek();
-    const KnowledgeMemoryPanel = memoryViews?.KnowledgeMemoryPanel;
-    const RememberMemory = memoryViews?.RememberMemory;
+    const KnowledgeMemoryPanel = memoryViewAssets.peek()?.KnowledgeMemoryPanel;
+    const RememberMemory = rememberViewAssets.peek()?.RememberMemory;
     return { KnowledgeWiki, KnowledgeMemoryPanel, RememberMemory };
   };
   type AvailableViews = ReturnType<typeof availableViews>;
+  const status = visitedViews.size > 1 ? knowledgeStatusAssets.peek() : undefined;
   const renderStatus = (onNavigate: Navigate) => ({
-    header: visitedViews.size > 1 && (
-      <div className="notes-kn-head" hidden={knowledgeView === "files"}>
+    header: status && (
+      <div key={vaultId} className="notes-kn-head" hidden={knowledgeView === "files"}>
         <div className="notes-kn-head-actions">
-          <VaultTextIndex key={vaultId} />
+          <status.VaultTextIndex />
         </div>
         {knowledgeView !== "files" && writable && (
-          <KnowledgeJobs
+          <status.KnowledgeJobs
             writable={vault.data?.readOnly === false}
             {...(onNavigate && { openAutomations: () => onNavigate("automations") })}
           />

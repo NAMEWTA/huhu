@@ -1,3 +1,4 @@
+import "./knowledge-surfaces.css";
 import {
   type KnowledgeCapabilityInput,
   type KnowledgeCapabilityOutput,
