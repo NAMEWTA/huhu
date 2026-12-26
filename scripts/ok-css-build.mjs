@@ -19,7 +19,7 @@ css = css.slice(head.length);
 const prefix = `/* 生成文件（scripts/ok-css-build.mjs），不要手改。上游：vendor/open-knowledge/app/src/globals.css */
 @layer vendor.ok-theme, vendor.ok-base, vendor.ok-components, vendor.ok-utilities, vendor.ok-rules;
 @import "tailwindcss/theme.css" layer(vendor.ok-theme);
-@import "tailwindcss/utilities.css" layer(vendor.ok-utilities);
+@import "tailwindcss/utilities.css" layer(vendor.ok-utilities) source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "react-medium-image-zoom/dist/styles.css" layer(vendor.ok-rules);`;
@@ -43,13 +43,42 @@ css = css.replace(
   }
 `,
 );
-css = css.replace(
-  '@source "./**/*.{tsx,ts,jsx,js}";',
-  '@source "../vendor/open-knowledge/app/src/**/*.{tsx,ts,jsx,js}";\n@source "../vendor/open-knowledge/core/src/**/*.{tsx,ts}";',
-);
-css = css
-  .replace(/@source "\.\.\/node_modules\/streamdown[^\n]*\n/, "")
-  .replace(/@source "\.\.\/(index|uninstall)\.html";\n/g, "");
+// Tailwind's default scanner follows the Vite root, which differs between the
+// workbench, standalone Web and the two editor harnesses. Keep production
+// sources whole (including variant tables, renderer extensions and lazy views).
+// The runtime-closure test guards exclusions against newly reachable imports.
+const app = "../vendor/open-knowledge/app/src";
+const sources = [
+  `${app}/**/*.{tsx,ts,jsx,js}`,
+  "../vendor/open-knowledge/core/src/**/*.{ts,tsx}",
+  "../vendor/open-knowledge/server-bridge/**/*.ts",
+  "../{host,rich,source,reading,math}/**/*.{ts,tsx,mjs}",
+  "../../harness/{main,tree}.tsx",
+];
+const excluded = [
+  "../**/*.{test,test-helper,type-tests,d}.{ts,tsx,js,jsx}",
+  "../**/{test-utils,__tests__,fixtures}/**/*",
+  // The full upstream workspace sidebar, graph and find popup are not
+  // mounted by HUHU. FileTree, the inline finder, comments, property rows
+  // and code editors each have independent live owners.
+  app + "/components/{DocPanel,GraphPanel,GraphLegend,GraphView,LinksPanel,OutlinePanel,PanelScopeHeader}.tsx",
+  app + "/components/{ActivityModeContent,ActivityPanelBurstRow,ActivityPanelFileRow,ProblemsPanel,TimelinePanel}.tsx",
+  app + "/components/{OkFileTree,PropertyPanel,ReadonlyPropertyPanel}.tsx",
+  app + "/components/ui/{input-group,pane-card,toggle-group,toggle}.tsx",
+  app + "/components/handoff/{OpenInAgentContextSubmenu,TerminalLaunchContext}.tsx",
+  app + "/comments/{CommentsTab,CommentProjectPanel}.tsx",
+  app + "/editor/find-replace/{FindReplaceBar,FindReplaceController}.tsx",
+];
+const scan = [
+  ...sources.map((pattern) => '@source "' + pattern + '";'),
+  ...excluded.map((pattern) => '@source not "' + pattern + '";'),
+].join("\n");
+const start = css.indexOf("/*\n * Explicit source root for Tailwind");
+const end = css.indexOf("@custom-variant dark", start);
+if (css.includes("@source")) {
+  if (start < 0 || end < 0) throw new Error("上游 Tailwind 来源声明变化，请人工核对");
+  css = css.slice(0, start) + scan + "\n\n" + css.slice(end);
+}
 // 正文字体随宿主 UI；代码块和代码预览使用独立的按需等宽字族。
 // 改写只进入宿主的生成产物，不修改上游源码与页面根的主题变量。
 css = css
