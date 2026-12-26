@@ -82,7 +82,8 @@ test("普通目录末尾分隔符导致真实根与输入不同，仍逐次使�
       absolute = path.join(root, target);
     const native = vi.mocked(realpathSync.native),
       stats = vi.mocked(lstatSync),
-      relative = vi.spyOn(path, "relative");
+      relative = vi.spyOn(path, "relative"),
+      join = vi.spyOn(path, "join");
     native.mockClear();
     stats.mockClear();
     relative.mockClear();
@@ -102,7 +103,9 @@ test("普通目录末尾分隔符导致真实根与输入不同，仍逐次使�
       ]);
       expect(stats.mock.calls.filter(([, options]) => options?.bigint)).toHaveLength(3);
       expect(relative.mock.calls.filter(([from, to]) => from === root && to === absolute)).toHaveLength(3);
+      expect(join.mock.calls.filter(([from, to]) => from === rawRoot && to === target)).toHaveLength(3);
     } finally {
+      join.mockRestore();
       relative.mockRestore();
     }
   } finally {

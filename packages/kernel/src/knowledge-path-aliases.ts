@@ -26,6 +26,7 @@ function ordinaryProjectedSearchPath(root: string, absolute: string): boolean {
  * Resolve both names and the actual directory entry on every individual visit;
  * the resolver retains no permissions, file identity or native result. */
 export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
+  let localSpelling: boolean | undefined;
   return (
     relative: string,
     normalized = normalizeRelPath(relative),
@@ -33,8 +34,19 @@ export function createKnowledgePathAliases(vaultRoot: string, active: boolean) {
     identity?: (value: SearchAccess) => void,
     projectedHit = false,
   ) => {
-    const absolute = path.join(vaultRoot, normalized);
     if (!active) return [initial];
+    // Only the requested spelling is constant. normalizeRelPath already excluded
+    // empty components, dot segments, drives and backslashes in the suffix.
+    // UNC, device, relative and non-canonical roots still use the platform join.
+    if (identity)
+      localSpelling ??=
+        (path.sep === "/" ? path.isAbsolute(vaultRoot) : /^[a-z]:\\/i.test(vaultRoot)) &&
+        !vaultRoot.endsWith(path.sep) &&
+        path.normalize(vaultRoot) === vaultRoot;
+    const absolute =
+      identity && localSpelling
+        ? vaultRoot + path.sep + (path.sep === "/" ? normalized : normalized.replaceAll("/", path.sep))
+        : path.join(vaultRoot, normalized);
     if (projectedHit && !identity && ordinaryProjectedSearchPath(vaultRoot, absolute)) return [initial];
     try {
       // SearchIdentity visits every visible document before ranking and
