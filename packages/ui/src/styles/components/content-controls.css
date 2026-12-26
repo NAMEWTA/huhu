@@ -178,14 +178,6 @@
     stroke-dashoffset: 26;
   }
 }
-/* Keep the default minima before the shared coarse-pointer hit targets. */
-.hu-control-content[data-content-variant="calendar-day"] {
-  min-block-size: 36px;
-}
-.hu-control-round-submit {
-  min-inline-size: var(--control-min);
-  min-block-size: var(--control-min);
-}
 @media (pointer: coarse) {
   .hu-control-content[data-content-variant],
   .hu-control-completion,

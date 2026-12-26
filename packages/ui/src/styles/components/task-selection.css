@@ -18,6 +18,7 @@
 }
 .hu-control-content[data-content-variant="calendar-day"] {
   display: grid;
+  min-block-size: max(36px, var(--control-min));
   align-content: center;
   justify-content: normal;
   justify-items: center;
@@ -66,6 +67,8 @@
 }
 .hu-control-round-submit {
   aspect-ratio: 1;
+  min-inline-size: var(--control-min);
+  min-block-size: var(--control-min);
   inline-size: var(--control-h);
   block-size: var(--control-h);
   border-radius: 50%;
