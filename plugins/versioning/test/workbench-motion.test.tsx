@@ -443,6 +443,7 @@ async function beginCommitRead() {
   const vaultKey = queryKey(connection.engine.vaultId, "vault.info");
   client.setQueryData(key, status);
   client.setQueryData(vaultKey, { readOnly: false });
+  client.setQueryData(queryKey(connection.engine.vaultId, "sync.status"), { name: "idle" });
   const read = deferred<GitStatus>();
   const queryFn = vi.fn(() => read.promise);
   const observer = new QueryObserver(client, { queryKey: key, queryFn, enabled: false });
@@ -697,6 +698,26 @@ test("同步临时只读后恢复，不自动续接原暂存核对", async () =>
   const key = queryKey(connection.engine.vaultId, "sync.status");
   await act(() => {
     client.setQueryData(key, { name: "read-only" });
+    client.setQueryData(key, { name: "idle" });
+  });
+  await finish();
+  noCommit();
+  expect(commitMessage().value).toBe("保留普通提交说明");
+});
+
+test("同步状态同一帧失败后恢复，不续接原暂存核对", async () => {
+  const { submit, client, finish } = await beginCommitRead();
+  await clickButton(submit);
+  expect(container.textContent).toContain("已请求打开确认窗口");
+  const key = queryKey(connection.engine.vaultId, "sync.status");
+  await act(() => {
+    client
+      .getQueryCache()
+      .find({ queryKey: key, exact: true })
+      ?.setState({
+        status: "error",
+        error: new Error("无法读取同步状态"),
+      });
     client.setQueryData(key, { name: "idle" });
   });
   await finish();
