@@ -69,6 +69,68 @@ async function twoVaults(validateTasks = false) {
   return { remote, a: { root: a.root, sync: asy }, b: { root: broot, sync: bsy } };
 }
 
+test("B04 同步确认绑定同名文件字节、手工暂存、单次意图与目标", async () => {
+  const { a, remote } = await twoVaults();
+  const file = "Notes/draft.md";
+  put(a.root, file, "initial");
+  await a.sync.run("sync");
+  const original = git(a.root, "rev-parse", "HEAD").trim();
+  put(a.root, file, "staged");
+  git(a.root, "add", file);
+  put(a.root, file, "draft1");
+  const before = () => readFileSync(path.join(a.root, ".git", "index"));
+  const index = before();
+  const preview = async () => {
+    const result = await a.sync.preview(undefined, undefined, undefined, { mode: "sync", owner: "desktop" });
+    expect(result.confirmation).toMatchObject({
+      mode: "sync",
+      localBranch: "main",
+      willCommit: true,
+      willMerge: false,
+    });
+    return { id: result.confirmation!.id, owner: "desktop" };
+  };
+  const run = (approval: { id: string; owner: string }) =>
+    a.sync.run("sync", undefined, undefined, undefined, approval);
+  const draft = await preview();
+  expect(before()).toEqual(index);
+  put(a.root, file, "draft2");
+  await expect(run(draft)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const next = await preview();
+  git(a.root, "add", file);
+  await expect(run(next)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  const destination = await preview();
+  git(a.root, "remote", "set-url", "--push", "origin", tmp());
+  await expect(run(destination)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  git(a.root, "config", "--unset", "remote.origin.pushurl");
+  expect(git(a.root, "rev-parse", "HEAD").trim()).toBe(original);
+  expect(git(remote, "rev-parse", "main").trim()).toBe(original);
+  put(a.root, file, "draft3");
+  const current = await preview();
+  await expect(run({ ...current, owner: "other" })).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  await expect(run(current)).resolves.toMatchObject({ committed: true, pushed: true, pulled: false });
+  expect(git(remote, "show", "main:" + file)).toBe("draft3");
+  expect(git(a.root, "show", ":" + file)).toBe("draft2");
+  await expect(run(current)).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+});
+
+test("B04 对端在同步确认前前移或分叉时拒绝先提交", async () => {
+  const { a, b, remote } = await twoVaults();
+  put(a.root, "Notes/base.md", "base");
+  await a.sync.run("sync");
+  await b.sync.run("pull");
+  const head = git(a.root, "rev-parse", "HEAD");
+  put(a.root, "Notes/base.md", "local");
+  const preview = await a.sync.preview(undefined, undefined, undefined, { mode: "sync", owner: "desktop" });
+  put(b.root, "Notes/base.md", "peer");
+  await b.sync.run("push");
+  await expect(
+    a.sync.run("sync", undefined, undefined, undefined, { owner: "desktop", id: preview.confirmation!.id }),
+  ).rejects.toMatchObject({ code: "VERSION_CONFLICT" });
+  expect(git(a.root, "rev-parse", "HEAD")).toBe(head);
+  expect(git(remote, "show", "main:Notes/base.md")).toBe("peer");
+});
+
 test("只推送预览的已提交 HEAD，保留同一文件的部分暂存、工作副本及未跟踪项", async () => {
   const { a, remote } = await twoVaults();
   put(a.root, "Notes/base.md", "base\n");

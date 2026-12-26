@@ -82,7 +82,8 @@ test.skipIf(!(await gitInstalled()))(
           sync: { managementKind: "builtin", intent: "paused" },
         },
       });
-      await call("sync.run", { mode: "pull" });
+      const { confirmation } = await call<{ confirmation: { id: string } }>("sync.preview", { mode: "pull" });
+      await call("sync.run", { mode: "pull", confirmationId: confirmation.id });
       writeFileSync(path.join(peer, "remote.md"), "remote plan fixture");
       git(peer, "add", "remote.md");
       commit(peer, "remote input");

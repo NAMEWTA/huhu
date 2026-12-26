@@ -75,6 +75,15 @@ function clientFor(engine: RunningEngine) {
   return client;
 }
 
+async function manualSync(client: EngineClient, mode: "pull" | "push" | "sync") {
+  const { confirmation } = await client.call<{ confirmation: { id: string } }>(
+    "sync.preview",
+    { mode },
+    { write: true },
+  );
+  return client.call("sync.run", { mode, confirmationId: confirmation.id }, { write: true });
+}
+
 async function capture(pending: Promise<unknown>) {
   try {
     await pending;
@@ -219,7 +228,7 @@ engineTest(
     const initial = await save(null, rejected);
     const config = await live.client.call<{ remote: string; mode: string; revision: string }>("sync.get");
     writeFileSync(path.join(live.vaultPath, "repair.md"), "P4.2 isolated repair fixture");
-    expect(await capture(live.client.call("sync.run", { mode: "sync" }, { write: true }))).toBe("GIT_AUTH_FAILED");
+    expect(await capture(manualSync(live.client, "sync"))).toBe("GIT_AUTH_FAILED");
     expect(await status()).toMatchObject({
       name: "auth-failed",
       pausedReason: "auth-failed",
@@ -284,7 +293,7 @@ engineTest(
         expectedRevision,
         credential: action === "keep" ? { action } : { action, username: user, token: randomUUID() },
       });
-    const pull = (client = live.client) => client.call("sync.run", { mode: "pull" }, { write: true });
+    const pull = (client = live.client) => manualSync(client, "pull");
     const status = (client = live.client) => client.call<SyncState>("sync.status");
 
     await select(a);
@@ -404,7 +413,7 @@ engineTest(
     const config = { remote: `${endpoint.base}/a.git`, branch: "main", mode: "follow" };
     const status = () => live.client.call<SyncState>("sync.status");
     const readAuth = () => live.client.call<Auth>("sync.auth.get");
-    const pull = () => live.client.call("sync.run", { mode: "pull" }, { write: true });
+    const pull = () => manualSync(live.client, "pull");
     const configure = (expectedRevision: string | null, value = token) =>
       live.client.call<Auth>("sync.auth.configure", {
         remote: config.remote,
@@ -518,7 +527,7 @@ engineTest(
         expectedRevision,
         credential: { action: "replace", username: user, token },
       });
-    const operation = (mode: "pull" | "push") => live.client.call("sync.run", { mode }, { write: true });
+    const operation = (mode: "pull" | "push") => manualSync(live.client, mode);
     const first = `${a.base}/a.git`;
     const helperStore = path.join(live.root, "git-credentials");
     const helperContents = `${a.base.replace("://", "://stale:helper-fixture@")}\n`;
@@ -593,7 +602,7 @@ engineTest(
     const first = `${a.base}/a.git`;
     const repoB = `${b.base}/b.git`;
     const choose = (remote: string) => live.client.call("sync.update", { remote }, { write: true });
-    const pull = () => live.client.call("sync.run", { mode: "pull" }, { write: true });
+    const pull = () => manualSync(live.client, "pull");
     await choose(first);
     const input = { remote: first, expectedRevision: null, credential: { action: "replace", username: user, token } };
     const saved = await live.client.call<Auth>("sync.auth.configure", input);
@@ -631,7 +640,7 @@ engineTest(
     vi.stubEnv("GIT_ASKPASS", inheritedAskpass);
     expect(await capture(pull())).toBe("OK");
     writeFileSync(path.join(live.vaultPath, "tls.md"), "HTTPS fixture note");
-    expect(await capture(live.client.call("sync.run", { mode: "push" }, { write: true }))).toBe("OK");
+    expect(await capture(manualSync(live.client, "push"))).toBe("OK");
     expect(git(path.join(live.remoteRoot, "a.git"), "show", "main:tls.md")).toBe("HTTPS fixture note");
     expect(a.seen.some((record) => record.auth === "correct")).toBe(true);
     expect(launchers).not.toContain(inheritedAskpass);
@@ -668,6 +677,12 @@ engineTest(
       denied instanceof CapabilityError && denied.code === "GIT_AUTH_FAILED" && !JSON.stringify(denied).includes(token),
     ).toBe(true);
 
+    a.afterAuth(undefined);
+    const { confirmation } = await live.client.call<{ confirmation: { id: string } }>(
+      "sync.preview",
+      { mode: "pull" },
+      { write: true },
+    );
     const authenticated = event();
     const disconnected = event();
     let heldResponse: ServerResponse | undefined;
@@ -679,7 +694,12 @@ engineTest(
     const cancel = new AbortController();
     const pending = live.engine.dispatcher.call(
       "desktop",
-      { capability: "sync.run", input: { mode: "pull" }, idempotencyKey: randomUUID(), requestId: randomUUID() },
+      {
+        capability: "sync.run",
+        input: { mode: "pull", confirmationId: confirmation.id },
+        idempotencyKey: randomUUID(),
+        requestId: randomUUID(),
+      },
       cancel.signal,
     );
     try {

@@ -1479,6 +1479,44 @@ test("刷新仍有原暂存行或离开后迟到回执，均不产生旧行幽�
   }
 });
 
+function syncReview(mode: "sync" | "push" | "pull" = "pull") {
+  return {
+    comparison: { revision: "r1", branch: "main", local: null, remote: null, base: null },
+    push: [],
+    pull: [],
+    skipped: [],
+    ahead: 0,
+    behind: 0,
+    confirmation: {
+      mode,
+      id: "approval",
+      remote: "fixture",
+      localBranch: "topic",
+      branch: "main",
+      willCommit: mode !== "pull",
+      willMerge: false,
+    },
+  };
+}
+
+test("同步与按范围推送取消或离开后不沿用上次确认", async () => {
+  data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
+  await mount("sync");
+  call.mockResolvedValueOnce(syncReview("sync"));
+  await click("sync-run");
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.preview", { mode: "sync" }, { write: true });
+  expect(container.querySelector('[data-testid="sync-confirmation"]')?.textContent).toContain("提交到本地");
+  await click("sync-cancel");
+  expect(container.querySelector('[data-testid="sync-confirm"]')).toBeNull();
+  call.mockResolvedValueOnce(syncReview("push"));
+  await click("sync-push");
+  expect(call).toHaveBeenLastCalledWith("sync.preview", { mode: "push" }, { write: true });
+  await render(null);
+  await mount("sync");
+  expect(container.querySelector('[data-testid="sync-confirm"]')).toBeNull();
+  expect(call).toHaveBeenCalledTimes(2);
+});
+
 test("同步状态未确认或旧缓存回读失败时禁止发送，恢复后只执行新点击", async () => {
   data.set("sync.get", { remote: "fixture", branch: "main", revision: "r1" });
   const action = (id: string) => container.querySelector<HTMLButtonElement>('[data-testid="sync-' + id + '"]')!;
@@ -1506,9 +1544,12 @@ test("同步状态未确认或旧缓存回读失败时禁止发送，恢复后�
   await mount("sync");
   expect(call).not.toHaveBeenCalled();
   expect(action("pull").disabled).toBe(false);
-  call.mockResolvedValueOnce({ pulled: true, pushed: false, committed: false });
+  call.mockResolvedValueOnce(syncReview());
   await clickButton(action("pull"));
-  expect(call).toHaveBeenCalledExactlyOnceWith("sync.run", { mode: "pull" }, { write: true });
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.preview", { mode: "pull" }, { write: true });
+  call.mockResolvedValueOnce({ pulled: true, pushed: false, committed: false });
+  await click("sync-confirm");
+  expect(call).toHaveBeenLastCalledWith("sync.run", { mode: "pull", confirmationId: "approval" }, { write: true });
 });
 
 test("同步设置读状态失败时保留分支草稿且不沿用旧的写权限", async () => {
@@ -1736,13 +1777,16 @@ test("未配置同步时聚焦设置入口，配置后只有当前操作显示�
   data.set("sync.get", { remote: "fixture" });
   await mount();
   let finish!: (result: unknown) => void;
-  call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  call.mockResolvedValueOnce(syncReview());
   await click("sync-pull");
+  expect(call).toHaveBeenCalledExactlyOnceWith("sync.preview", { mode: "pull" }, { write: true });
+  call.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  await click("sync-confirm");
   const action = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="sync-${id}"]`)!;
   expect(action("pull").getAttribute("aria-busy")).toBe("true");
   expect(action("push").getAttribute("aria-busy")).toBeNull();
   expect(action("push").disabled).toBe(true);
-  expect(call).toHaveBeenCalledExactlyOnceWith("sync.run", { mode: "pull" }, { write: true });
+  expect(call).toHaveBeenLastCalledWith("sync.run", { mode: "pull", confirmationId: "approval" }, { write: true });
   await act(async () => finish({ pulled: true, pushed: false, committed: false }));
   expect(action("pull").getAttribute("aria-busy")).toBeNull();
 });

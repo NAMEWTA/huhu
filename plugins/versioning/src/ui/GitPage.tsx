@@ -69,6 +69,10 @@ export function GitPage(props: GitPageProps) {
     rowAction,
     rows,
   } = state;
+  function openSync() {
+    reviewIntent.cancel();
+    select({ tab: "sync" });
+  }
   const receiptNotice = <GitMutationReceipt active={state.active} mutation={mutation} />;
   if (status.isError)
     return (
@@ -147,6 +151,7 @@ export function GitPage(props: GitPageProps) {
         <VaultCommitGraph
           root={vault.data?.root ?? "当前资料库"}
           source="资料库 Git"
+          onOpenSync={openSync}
           returnLabel="返回 Git 变更"
           worktree={{
             unstaged: status.isSuccess && !status.isFetching ? changes.length : null,
@@ -241,6 +246,9 @@ export function GitPage(props: GitPageProps) {
                   }}
                 >
                   {t.git.log}
+                </Button>
+                <Button variant="ghost" controlSize="compact" data-testid="changes-open-sync" onClick={openSync}>
+                  推送与同步
                 </Button>
               </div>
               <div className="version-search">

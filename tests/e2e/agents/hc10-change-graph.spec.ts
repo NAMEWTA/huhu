@@ -225,6 +225,7 @@ test("hc10 Vault 同步保持待推拉方向，图谱读取独立仓库，显式
       expect(git(remote, "show-ref")).toBe(remoteBefore);
 
       await page.getByTestId("sync-run").click();
+      await page.getByTestId("sync-confirm").click({ timeout: 30000 });
       await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
       expect(git(remote, "show", "refs/heads/main:outgoing.md")).toBe("本地待提交文件");
     } finally {
@@ -264,6 +265,7 @@ test("hc10 Vault 文本冲突显示共同祖先与两侧，预览不自动确认
       await page.getByRole("button", { name: "版本历史" }).first().click();
       await page.getByTestId("versioning-nav-sync").click();
       await page.getByTestId("sync-run").click();
+      await page.getByTestId("sync-confirm").click({ timeout: 30000 });
       await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
       const before = fingerprint(vault);
       const remoteBefore = git(remote, "show-ref");

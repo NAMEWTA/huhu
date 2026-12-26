@@ -35,17 +35,6 @@ function ConflictSessionView({ onBack }: { onBack: () => void }) {
     null,
   );
 
-  async function resync() {
-    if (blocked || busy) return;
-    setBusy(true);
-    setMessage(null);
-    await call("sync.run", { mode: "sync" });
-    setBusy(false);
-    setBlocks({});
-    setWhole({});
-    setSel(null);
-  }
-
   const conflict = list.data?.conflict ?? null;
   const conflictId = conflict?.id;
   const activeConflictId = useRef(conflictId);
@@ -90,12 +79,7 @@ function ConflictSessionView({ onBack }: { onBack: () => void }) {
           action={
             <div className="hu-row">
               {msg?.tone === "stale" ? (
-                <Button
-                  variant="primary"
-                  disabled={blocked || busy}
-                  onClick={() => void resync()}
-                  data-testid="conflict-resync"
-                >
+                <Button variant="primary" disabled={blocked || busy} onClick={onBack} data-testid="conflict-resync">
                   {t.conflicts.resync}
                 </Button>
               ) : null}
@@ -174,7 +158,7 @@ function ConflictSessionView({ onBack }: { onBack: () => void }) {
           tone={msg.tone === "ok" ? "blue" : msg.tone === "stale" ? "warning" : "danger"}
           action={
             msg.tone === "stale" ? (
-              <Button disabled={blocked || busy} onClick={() => void resync()} data-testid="conflict-resync">
+              <Button disabled={blocked || busy} onClick={onBack} data-testid="conflict-resync">
                 {t.conflicts.resync}
               </Button>
             ) : undefined

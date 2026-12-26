@@ -245,7 +245,8 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     expect(preserved()).toEqual(approved);
     await call(page, "sync.update", { exclude });
 
-    await page.getByTestId("versioning-nav-sync").click();
+    await graph.getByTestId("graph-open-sync").click();
+    await expect(page.getByTestId("sync-page")).toBeVisible();
     await page.getByTestId("sync-push-head").click();
     const push = page.getByTestId("push-head-preview");
     await expect(push).toContainText(peer.remote);
@@ -285,6 +286,7 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     await expect(planned).not.toContainText(".huhu/ledger/");
     await expect(planned).not.toContainText(".huhu/mcp");
     await scope.getByRole("checkbox", { name: "账本正文", exact: true }).check();
+    await scope.getByRole("checkbox", { name: "账本附件原件", exact: true }).check();
     await scope.getByRole("checkbox", { name: /MCP 可移植声明/ }).check();
     await scope.getByTestId("sync-scope-inspect").click();
     await expect(planned).toContainText(body);
@@ -308,8 +310,20 @@ test("B01–03 从窄屏图谱切父核对改名，回到工作区只提交同�
     // must preserve this new local commit and leave the other side untouched.
     const theirs = "另一端改名后的正文";
     const competing = peer.edit(committed, file, theirs);
-    await page.getByTestId("sync-run").click();
+    const start = page.getByTestId("sync-run");
+    const review = page.getByTestId("sync-confirmation");
+    await start.click();
+    await expect(review).toContainText("提交到本地", { timeout: 30000 });
+    await expect(review).toContainText("合入本地");
+    await expect(review).toContainText(peer.remote);
+    await page.getByTestId("sync-cancel").click();
+    await expect(start).toBeFocused();
+    expect(preserved()).toEqual(approved);
+    expect(peer.refs()).toBe(competing + " refs/heads/main");
+    await start.click();
+    await page.getByTestId("sync-confirm").click({ timeout: 30000 });
     await expect(page.getByTestId("sync-conflict-banner")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("sync-message")).toContainText(git("rev-parse", "HEAD").trim());
     await page.getByTestId("sync-resolve").click();
     const conflict = page.getByTestId("conflict-view");
     await conflict.getByText("共同祖先", { exact: true }).click();

@@ -152,8 +152,11 @@ test("P10.2 候选安装包：Safe 锁定及停用后 Git 按远端绑定使用�
   const panel = page.getByTestId("sync-auth-panel");
   const authState = panel.getByTestId("sync-auth-state");
   const auth = () => api.call<AuthSummary>("sync.auth.get");
-  const sync = (mode: "pull" | "push") =>
-    api.call("sync.run", { mode }, { write: true, signal: AbortSignal.timeout(30_000) });
+  const sync = async (mode: "pull" | "push") => {
+    const options = { write: true, signal: AbortSignal.timeout(30_000) };
+    const { confirmation } = await api.call<{ confirmation: { id: string } }>("sync.preview", { mode }, options);
+    return api.call("sync.run", { mode, confirmationId: confirmation.id }, options);
+  };
 
   async function selectRemote(remote: string) {
     await page.getByTestId("sync-remote").fill(remote);

@@ -33,7 +33,9 @@ export class SyncContent {
 
   /** 解析 `status --porcelain=v1 -z`：重命名/复制条目后面紧跟一个"旧路径"条目，需要跳过。 */
   async changedPaths(): Promise<string[]> {
-    const parts = (await this.git.run(["status", "--porcelain=v1", "-z", "--untracked-files=all"])).stdout
+    const parts = (
+      await this.git.run(["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    ).stdout
       .split("\0")
       .filter(Boolean);
     const out: string[] = [];

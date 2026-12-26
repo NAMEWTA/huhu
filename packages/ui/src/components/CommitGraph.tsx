@@ -33,6 +33,7 @@ export interface CommitGraphProps {
   source: string;
   context?: { name: string; device: CommitGraphDevice };
   worktree?: CommitGraphWorktree | undefined;
+  onOpenSync?: () => void;
   returnLabel: string;
   load: LoadGitHistory;
   selection?: CommitGraphSelection | undefined;
@@ -56,6 +57,7 @@ function RepositoryGraph({
   source,
   context,
   worktree,
+  onOpenSync,
   returnLabel,
   load,
   selection,
@@ -224,6 +226,11 @@ function RepositoryGraph({
             value={current.query}
             onChange={(query) => change({ query })}
           />
+          {onOpenSync ? (
+            <Button variant="ghost" controlSize="compact" data-testid="graph-open-sync" onClick={onOpenSync}>
+              推送与同步
+            </Button>
+          ) : null}
           {data ? (
             <small role="status">{query ? `${matches.size} 条匹配` : `${data.commits.length} 个提交`}</small>
           ) : null}

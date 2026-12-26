@@ -1,8 +1,7 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { HuhuError, errors } from "@huhu/contracts";
-import { assertCredentialSnapshot } from "./sync-credentials.js";
+import { SyncCandidates, withLocalResult, type ManualApproval, type ManualRequest } from "./sync-confirmation.js";
 import type { CapabilityContext } from "@huhu/kernel";
 import type { z } from "zod";
 import { canSendAuthentication } from "../shared/git-auth.js";
@@ -97,6 +96,7 @@ export class VaultSync {
   private readonly mergeCandidate: SyncMergeCandidate;
   private readonly safeGit: SafeGit;
   private readonly content: SyncContent;
+  private readonly candidates: SyncCandidates;
   private readonly configStore: SyncConfigStore;
   private tail: Promise<unknown> = Promise.resolve();
   private readonly lifetime = new AbortController();
@@ -129,6 +129,14 @@ export class VaultSync {
       () => this.readConfig().config.exclude,
     );
     this.configStore = new SyncConfigStore(root, planConfig);
+    this.candidates = new SyncCandidates(
+      root,
+      this.git,
+      this.content,
+      this.identity,
+      (ref) => this.head(ref),
+      () => this.toolConfig().revision,
+    );
     this.pushHeadOwner = new SyncPushHead({
       root,
       git: this.git,
@@ -579,37 +587,59 @@ export class VaultSync {
     return this.explicitScope.clearScopeRestorePointer(owner, previewId, decision, context, check);
   }
 
-  preview(signal?: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {
-    return this.exclusive(() => this.previewLocked(this.signal(signal), expected, check));
+  preview(
+    signal?: AbortSignal,
+    expected?: SyncTarget,
+    check?: () => void,
+    request?: ManualRequest,
+  ): Promise<SyncPreview> {
+    return this.exclusive(() => this.previewLocked(this.signal(signal), expected, check, request));
   }
 
-  private async previewLocked(signal: AbortSignal, expected?: SyncTarget, check?: () => void): Promise<SyncPreview> {
+  private async previewLocked(
+    signal: AbortSignal,
+    expected?: SyncTarget,
+    check?: () => void,
+    request?: ManualRequest,
+  ): Promise<SyncPreview> {
     if (signal.aborted) throw gitCancelled();
     const stored = this.readConfig();
     const c = stored.config;
     const revision = this.toolConfig().revision;
-    const auth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
+    let auth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
     check?.();
     await this.ready(c);
     if (expected) await this.assertEffectiveRemote(c, signal);
     try {
-      await this.network(
-        c,
-        auth === undefined ? await this.networkAuth(stored) : auth,
-        signal,
-        undefined,
-        Boolean(expected),
-      );
+      if (request) await this.candidates.assertDestination(c.remote, signal);
+      if (auth === undefined) auth = await this.networkAuth(stored);
+      await this.network(c, auth, signal, undefined, Boolean(expected));
     } catch (e) {
       this.track(e);
     }
     const local = await this.head();
-    const { push, skipped } = await this.safeGit.withLock(() => this.content.planIncluded(local, c.exclude));
+
     const remote = await this.head(`refs/remotes/origin/${c.branch}`);
     const { base, pull, ahead, behind } = await readSyncComparison(this.git, local, remote, signal);
     if (revision !== this.toolConfig().revision) throw errors.versionConflict("同步配置");
     if (expected && (await this.head()) !== expected.head) throw errors.versionConflict("Git HEAD");
-    return { push, skipped, pull, ahead, behind, comparison: { revision, branch: c.branch, local, remote, base } };
+    return this.safeGit.withLock(async () => {
+      const policy = this.knowledgeSync?.();
+      const plan = await this.content.planIncluded(local, c.exclude, policy);
+      const preview = {
+        push: plan.push,
+        skipped: plan.skipped,
+        pull,
+        ahead,
+        behind,
+        comparison: { revision, branch: c.branch, local, remote, base },
+      };
+      const result = request
+        ? await this.candidates.issue(request, preview, plan, c, auth?.scope.revision ?? null, policy, signal)
+        : preview;
+      check?.();
+      return result;
+    });
   }
 
   previewFile(comparison: SyncComparison, direction: "push" | "pull", file: string, signal: AbortSignal) {
@@ -631,51 +661,6 @@ export class VaultSync {
   private async head(ref = "HEAD"): Promise<string | null> {
     const result = await this.git.run(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { okCodes: [1] });
     return result.stdout.trim() || null;
-  }
-
-  /** 从固定 HEAD 构造候选，只把没有手工暂存的路径与新 HEAD 对齐。 */
-  private async commitIncluded(
-    message: string,
-    exclude: readonly string[],
-    policy: KnowledgeSyncPolicy | undefined,
-  ): Promise<{ head: string | null; committed: boolean }> {
-    const oldHead = await this.head();
-    const plan = await this.content.planIncluded(oldHead, exclude, policy);
-    const { files, previousSafe, selectedSafe, safeChanged, pruned, blocked, credentials } = plan;
-    if (blocked) throw errors.invalidInput(blocked);
-    if (!files.length && !safeChanged && !credentials.changed && !pruned.length)
-      return { head: oldHead, committed: false };
-    if (await this.head("MERGE_HEAD")) throw errors.invalidInput("请先完成当前 Git 合并，再运行同步");
-    const stagedBefore = new Set(
-      (await this.git.run(["diff", "--cached", "--no-renames", "--name-only", "-z"])).stdout.split("\0"),
-    );
-    const dir = mkdtempSync(path.join(os.tmpdir(), "huhu-idx-"));
-    const env = {
-      GIT_INDEX_FILE: path.join(dir, "index"),
-      GIT_AUTHOR_NAME: this.identity.name,
-      GIT_AUTHOR_EMAIL: this.identity.email,
-      GIT_COMMITTER_NAME: this.identity.name,
-      GIT_COMMITTER_EMAIL: this.identity.email,
-    };
-    try {
-      const tree = await this.content.stageCandidate(oldHead, plan, env, policy);
-      if (!tree) return { head: oldHead, committed: false };
-      const parent = oldHead ? ["-p", oldHead] : [];
-      const commit = (await this.git.run(["commit-tree", tree, ...parent, "-m", message], { env })).stdout.trim();
-      // 带旧值校验：同步期间用户自己做了提交时不会被覆盖
-      policy?.assertCurrent();
-      assertCredentialSnapshot(this.root, credentials.captured);
-      await this.git.run(["update-ref", "-m", "huhu sync", "HEAD", commit, oldHead ?? "0".repeat(commit.length)]);
-      // 用户自己的 index 与新的 HEAD 对齐：只重置用户没有手动暂存过的路径，用户暂存的内容保留
-      const safePaths = safeChanged ? [...previousSafe.keys(), ...selectedSafe.keys()] : [];
-      const toReset = [
-        ...new Set([...files, ...safePaths, ...pruned, ...(credentials.changed ? credentials.files : [])]),
-      ].filter((f) => !stagedBefore.has(f));
-      if (toReset.length) await this.git.run(["reset", "--quiet", commit, "--", ...toReset]).catch(() => undefined);
-      return { head: commit, committed: true };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   }
 
   private verifyMergedSafe(
@@ -712,8 +697,11 @@ export class VaultSync {
     signal?: AbortSignal,
     expected?: SyncTarget,
     check?: () => void,
+    approval?: ManualApproval,
   ): Promise<{ pulled: boolean; pushed: boolean; committed: boolean }> {
-    return this.exclusive(() => this.runLocked(mode, this.signal(signal), undefined, undefined, expected, check));
+    return this.exclusive(() =>
+      this.runLocked(mode, this.signal(signal), undefined, undefined, expected, check, approval),
+    );
   }
 
   runAutomatic(
@@ -765,28 +753,42 @@ export class VaultSync {
     preparedAuth?: NetworkAuth,
     expected?: SyncTarget,
     check?: () => void,
+    approval?: ManualApproval,
   ): Promise<{ pulled: boolean; pushed: boolean; committed: boolean }> {
     if (signal.aborted) throw gitCancelled();
     const c = stored.config;
     const fixedAuth = expected ? await this.assertToolTarget(stored, expected, signal) : undefined;
     check?.();
-    await this.ready(c);
+    this.requireWritable();
+    if (!approval) await this.ready(c);
+    let localCommit: string | undefined;
     try {
       if (expected) {
         await this.assertEffectiveRemote(c, signal);
         if (mode !== "pull") await this.assertEffectiveRemote(c, signal, true);
       }
       const auth = fixedAuth === undefined ? (preparedAuth ?? (await this.networkAuth(stored))) : fixedAuth;
+      const review = approval ? this.candidates.take(approval, mode, c, auth?.scope.revision ?? null) : undefined;
+      if (review) {
+        await this.candidates.assertSource(review, signal);
+        check?.();
+        await this.network(c, auth, signal);
+        await this.candidates.assertSource(review, signal);
+      }
       const policy = this.knowledgeSync?.();
       const candidate =
-        mode === "pull"
+        mode === "pull" && !review
           ? null
           : await this.withCandidateWrite(() =>
-              this.safeGit.withLock(() => this.commitIncluded("HUHU 同步", c.exclude, policy)),
+              this.safeGit.withLock(() => this.candidates.publish(mode, c.exclude, policy, signal, review, check)),
             );
-      await this.network(c, auth, signal, undefined, Boolean(expected));
+      if (candidate?.committed && candidate.head) localCommit = candidate.head;
+      check?.();
+      if (!review || localCommit) await this.network(c, auth, signal, undefined, Boolean(expected));
       const remoteRef = `refs/remotes/origin/${c.branch}`;
       const upstream = await this.head(remoteRef);
+      if (review && upstream !== review.preview.comparison.remote) throw errors.versionConflict("Git 远端");
+      check?.();
       if (signal.aborted) throw gitCancelled();
       if (candidate && (await this.head()) !== candidate.head)
         throw errors.invalidInput("本地 Git 提交已变化，请重新同步");
@@ -810,13 +812,15 @@ export class VaultSync {
         const pushUrl = (await this.git.run(["remote", "get-url", "--push", "--all", "origin"])).stdout;
         await this.content.verifyOutbound(source, fetchUrl === pushUrl ? upstream : null, c.exclude, signal, policy);
         policy?.assertCurrent();
+        if (review) await this.candidates.assertDestination(review.remote, signal);
+        check?.();
         await this.network(c, auth, signal, source, Boolean(expected));
         pushed = true;
       }
       this._status = { name: "idle", detail: "" };
       return { pulled, pushed, committed: candidate?.committed ?? false };
     } catch (e) {
-      return this.track(e);
+      return this.track(withLocalResult(e, localCommit));
     }
   }
 

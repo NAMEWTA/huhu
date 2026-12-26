@@ -6,6 +6,7 @@ import {
 } from "@huhu/contracts/git-history";
 import { defineCapabilityDescriptor as descriptor, durableExternal } from "@huhu/kernel";
 import { z } from "zod";
+import { SyncMode, SyncConfirmation } from "./sync-contract.js";
 import { ConfigureGitAuth, GitAuthSummary } from "./remote-auth.js";
 import {
   PushHeadApproval,
@@ -330,13 +331,13 @@ export const versioningTools = {
   syncPreview: descriptor({
     name: "sync.preview",
     title: "获取远端同步预览",
-    description: "获取远端同步预览",
+    description: "获取远端同步预览。工作台指定操作时返回当前范围、影响和一次性确认标识。",
     ...common,
     risk: "high",
     ...durableExternal,
     scope: "execute",
     timeoutMs: 120_000,
-    input: z.object({ expected: SyncTarget.optional() }),
+    input: z.object({ expected: SyncTarget.optional(), mode: SyncMode.optional() }),
     output: z.object({
       push: z.array(z.string()),
       skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
@@ -344,6 +345,7 @@ export const versioningTools = {
       ahead: z.number(),
       behind: z.number(),
       comparison: SyncComparison,
+      confirmation: SyncConfirmation.optional(),
     }),
   }),
   ...defineSyncScopeDescriptors(common),
@@ -390,13 +392,17 @@ export const versioningTools = {
   syncRun: descriptor({
     name: "sync.run",
     title: "同步 Git 远端",
-    description: "同步 Git 远端",
+    description: "工作台按预览确认执行提交并推送、拉取或同步。外部调用须绑定仓库、HEAD、目标和认证修订。",
     ...common,
     risk: "high",
     ...durableExternal,
     scope: "execute",
     timeoutMs: 10 * 60_000,
-    input: z.object({ mode: z.enum(["pull", "push", "sync"]).default("sync"), expected: SyncTarget.optional() }),
+    input: z.object({
+      mode: SyncMode.default("sync"),
+      confirmationId: z.uuidv4().optional(),
+      expected: SyncTarget.optional(),
+    }),
     output: z.object({ pulled: z.boolean(), pushed: z.boolean(), committed: z.boolean() }),
   }),
   conflictsList: descriptor({
