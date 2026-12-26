@@ -23,10 +23,7 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
-import { toString } from "mdast-util-to-string";
-import { visit } from "unist-util-visit";
 import type { Editor } from "@tiptap/core";
 import type * as Y from "yjs";
 import { getEditorForDoc, subscribeEditorRegistry } from "@/editor/active-editor";
@@ -39,10 +36,8 @@ import { isOverlayLayerOpen } from "@/lib/overlay-layers";
 import { InlineFind, type FindHandle } from "./InlineFind";
 import { Button } from "@huhu/ui";
 import { getMarkdownSourceViewForDoc } from "@/editor/full-page-cm-views";
-import { DeferredPropertyPanel, DeferredReadonlyPropertyPanel } from "@/components/DeferredPropertyPanel";
+import { DeferredPropertyPanel } from "@/components/DeferredPropertyPanel";
 import { documentHistory } from "@/editor/document-history";
-import { getSharedMarkdownManager } from "@/editor/utils/md-singleton";
-import { stripFrontmatter } from "../vendor/open-knowledge/core/src/extensions/frontmatter";
 import { useSourceView } from "./use-source-view";
 import { TiptapEditor } from "@/editor/TiptapEditor";
 import { openFilePickerAndUpload } from "@/editor/slash-command/component-items";
@@ -54,57 +49,12 @@ import { FILE_LOAD_ORIGIN } from "../host/doc-source";
 import type { LocalDocProvider } from "../host/hocuspocus-provider";
 import { DocumentProvider, useDocumentContext } from "../host/document-context";
 import { useRememberedPassages } from "./remembered-passages";
+import { outlineHeadings, type OutlineHeading } from "./outline-headings";
+import { ReadonlyProperties } from "./ReadonlyProperties";
 
+export type { OutlineHeading } from "./outline-headings";
 export type EditorViewMode = "rich" | "source" | "read";
 export type EditorVariant = "document" | "compact";
-
-export interface OutlineHeading {
-  level: number;
-  title: string;
-  line: number;
-}
-
-function outlineHeadings(source: string): OutlineHeading[] {
-  const { frontmatter, body } = stripFrontmatter(source);
-  const lineOffset = (frontmatter.match(/\n/g) ?? []).length;
-  const headings: OutlineHeading[] = [];
-  visit(getSharedMarkdownManager().parseToEditorMdast(body), "heading", (node) => {
-    if (node.position)
-      headings.push({ level: node.depth, title: toString(node), line: lineOffset + node.position.start.line });
-  });
-  return headings;
-}
-
-function ReadonlyProperties({
-  provider,
-  heading,
-  managedKeys,
-  managedHint,
-}: {
-  provider: LocalDocProvider;
-  heading: string;
-  managedKeys: readonly string[];
-  managedHint: string;
-}) {
-  const ytext = provider.document.getText("source");
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      ytext.observe(onChange);
-      return () => ytext.unobserve(onChange);
-    },
-    [ytext],
-  );
-  const snapshot = useCallback(() => stripFrontmatter(ytext.toString()).frontmatter, [ytext]);
-  const frontmatter = useSyncExternalStore(subscribe, snapshot, snapshot);
-  return (
-    <DeferredReadonlyPropertyPanel
-      text={frontmatter}
-      heading={heading}
-      managedKeys={managedKeys}
-      managedHint={managedHint}
-    />
-  );
-}
 
 /** EditorPort + 大纲跳转 / 撤销重做。批注锚点不经由这里：富文本选区不会被换算成源码偏移（S4，D05）。 */
 export interface RichEditorPort extends EditorPort {

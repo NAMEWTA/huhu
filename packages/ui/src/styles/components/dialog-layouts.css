@@ -1,0 +1,108 @@
+.hu-form-surface {
+  display: grid;
+  gap: var(--space-2);
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-popover);
+  background: var(--elevated);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+.hu-form-surface[data-surface="filter"] {
+  inline-size: 16rem;
+  padding: var(--space-2);
+}
+.hu-form-surface[data-surface="panel"] {
+  inline-size: 18rem;
+}
+.hu-form-surface[data-surface="list"] {
+  inline-size: 22rem;
+  gap: var(--space-3);
+}
+
+/* An explicit subordinate detail may open inside a navigation drawer without replacing its native owner. */
+dialog.hu-modal[data-dialog-layout="detail-drawer"] {
+  --detail-drawer-top: max(
+    env(safe-area-inset-top, 0px),
+    var(--hu-drawer-chrome, 0px),
+    var(--hu-drawer-viewport-top, 0px)
+  );
+  position: fixed;
+  inset: var(--detail-drawer-top) env(safe-area-inset-right, 0px) auto auto;
+  margin: 0;
+  inline-size: min(38rem, calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-inline-size: none;
+  block-size: calc(
+    var(--hu-drawer-viewport-bottom, 100dvh) - var(--detail-drawer-top) - env(safe-area-inset-bottom, 0px)
+  );
+  max-block-size: none;
+  border-end-end-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.hu-modal[data-dialog-layout="small-form"] {
+  inline-size: min(425px, calc(100% - 30px));
+  max-block-size: 85dvh;
+}
+.hu-modal[data-dialog-layout="small-form"]::backdrop {
+  overflow: hidden;
+  backdrop-filter: none;
+}
+.hu-modal[data-dialog-layout="small-form"] .hu-form-primary {
+  gap: var(--space-2);
+}
+.hu-modal[data-dialog-layout="form"] {
+  width: min(560px, calc(100vw - 24px));
+  max-height: min(78dvh, 680px);
+}
+.hu-modal[data-dialog-layout="large-form"] {
+  inline-size: min(44rem, calc(100vw - 32px));
+}
+/* A media viewer gives its image/document surface and inspector their own scrolling regions. */
+dialog.hu-modal[data-dialog-layout="media-viewer"] {
+  inline-size: min(1400px, calc(100vw - 28px));
+}
+dialog.hu-modal[data-dialog-layout="media-viewer"] > .hu-modal-body {
+  padding: 0;
+  overflow: hidden;
+}
+.hu-modal[data-dialog-layout="steps"] > .hu-modal-body {
+  padding-block-end: 0;
+}
+.hu-modal[data-dialog-layout="steps"] > .hu-modal-footer {
+  padding-block-start: 18px;
+}
+.hu-modal[data-dialog-layout="confirmation"] {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.hu-modal[data-dialog-layout="confirmation"] .hu-modal-footer {
+  flex-wrap: wrap;
+}
+.hu-modal[data-dialog-layout="confirmation"]::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.hu-slide-drawer[data-variant="sidebar"] {
+  inline-size: min(300px, 84vw);
+  background: var(--elevated);
+  border-color: var(--line-strong);
+}
+.hu-slide-drawer[data-variant="sidebar"] > .hu-slide-drawer-head {
+  padding: 20px 22px 8px;
+  border: 0;
+}
+.hu-slide-drawer[data-variant="sidebar"] > .hu-slide-drawer-body {
+  padding: 10px 22px 20px;
+}
+
+.hu-slide-drawer[data-variant="panel"] {
+  max-width: calc(100vw - 28px);
+}
+.hu-slide-drawer[data-variant="panel"] > .hu-slide-drawer-body {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}

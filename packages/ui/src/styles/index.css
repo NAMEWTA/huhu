@@ -21,6 +21,7 @@
 @import "./components/content-frame.css";
 @import "./components/panel-card.css";
 @import "./components/page-body.css";
+@import "./components/button-base.css" layer(components);
 @import "./components/btn.css" layer(components);
 @import "./components/content-controls.css" layer(components);
 @import "./components/control-motion.css" layer(components);
@@ -51,6 +52,7 @@
 @import "./components/combobox-popup.css";
 @import "./components/theme-switch.css" layer(components);
 @import "./components/overlays.css" layer(components);
+@import "./components/dialog-layouts.css" layer(components);
 @import "./components/data.css" layer(components);
 @import "./components/tabs.css" layer(components);
 @import "./components/collapsible-row.css" layer(components);

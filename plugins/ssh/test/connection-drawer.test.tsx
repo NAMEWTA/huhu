@@ -5,12 +5,8 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { TransferLocation } from "../src/shared/transfers.js";
 import type { ConnectionStatus } from "../src/shared/trust.js";
-import {
-  ConnectionProgress,
-  ConnectionWorkspace,
-  connectionCancelled,
-  type ResumeSession,
-} from "../src/ui/ConnectionWorkspace.js";
+import { ConnectionProgress, connectionCancelled } from "../src/ui/ConnectionProgress.js";
+import { ConnectionWorkspace, type ResumeSession } from "../src/ui/ConnectionWorkspace.js";
 import type { Host } from "../src/ui/host-record.js";
 
 // Reuse the desktop renderer for the component test.

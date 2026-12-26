@@ -1,7 +1,8 @@
-import type { GitHistoryResponse } from "@huhu/contracts/git-history";
+import type { GitHistoryRequest, GitHistoryResponse } from "@huhu/contracts/git-history";
 import { useEffect, useRef, useState } from "react";
-import type { LoadGitHistory } from "./CommitGraph.js";
 import { graphRows, type GraphRow } from "./commit-graph-model.js";
+
+export type LoadGitHistory = (request: GitHistoryRequest, signal: AbortSignal) => Promise<GitHistoryResponse>;
 
 type HistoryData = Extract<GitHistoryResponse, { kind: "history" }>;
 type Series = { ref: string; revision: number; load: LoadGitHistory };
