@@ -121,7 +121,7 @@ test("策略变化清退同页回执，旧批次晚到也不能覆盖同一计�
   await emit("knowledge.policyChanged");
   expect(reads).toHaveLength(6);
   expect(reads.slice(2, 4).every((r) => r.signal.aborted)).toBe(true);
-  await complete(4, "budget");
+  await complete(4, "daily-budget");
   await complete(2, "no-material");
   expectBoth("今日整理预算已用完");
   expect(reads.filter((r) => r.name === "knowledge.jobs.list").map((r) => r.input)).toEqual(
@@ -142,7 +142,7 @@ test("知识库停用时同步丢弃旧内容，重新启用只实读一次，�
   expect(reads).toHaveLength(2);
   await emit("plugin.stateChanged", { id: "notes", state: "active" });
   expect(host.textContent).not.toContain("暂无材料");
-  await complete(2, "budget");
+  await complete(2, "daily-budget");
   expectBoth("今日整理预算已用完");
   await emit("knowledge.policyChanged");
   await emit("engine.closing");
@@ -167,7 +167,7 @@ test("权限重读时隐藏旧缓存，撤权和后台页不读，重新授权�
   await render(false);
   expect(reads).toHaveLength(2);
   await render();
-  await complete(2, "budget");
+  await complete(2, "daily-budget");
   expectBoth("今日整理预算已用完");
   expect(reads).toHaveLength(4);
 });
