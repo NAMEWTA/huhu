@@ -1,0 +1,235 @@
+{
+  "commit": "bc6478f6a5a78caa4b81ee4624fa6d714bb09e01",
+  "platform": "Windows",
+  "spec": "tests/e2e/workflows/home-route-style-first-use.spec.ts",
+  "build": [
+    "pnpm build",
+    "pnpm --filter @huhu/web run build"
+  ],
+  "note": "单次路由实测，非冷热启动对照。转场统计包含本次页面累计资源，不能作为全新入口预算。资产摘要取附件的原始 JSON 字节，最大样式按 raw 排序，最大脚本按 gzip9 排序。",
+  "routes": [
+    {
+      "host": "desktop",
+      "scenario": "no-vault",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 552.7999999523163,
+      "cssRaw": 70939,
+      "jsGzip9": 311555,
+      "fontRaw": 542320,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 85855,
+      "assetCount": 78,
+      "attachmentSha256": "d4b440c8306b84b6bd327c6b8b97be8276bf6b4f227f2fc59db711a730c94063",
+      "cssLargest": {
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-chrome-Yt4J4MSj.css": 6556,
+        "assets/workbench-control-interactions-6o52BCsQ.css": 2625,
+        "assets/workbench-overlays-Z1TM4f1H.css": 2616,
+        "assets/workbench-feedback-DpvlDlo5.css": 2593
+      },
+      "jsLargest": {
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/ui-ACCUFgEL.js": 43332,
+        "assets/src-Bc9NiLXw.js": 30529,
+        "assets/schemas-DzdIvt85.js": 30087,
+        "assets/src-DQkC8p0t.js": 28406,
+        "assets/react-uxhQJH8k.js": 19633
+      }
+    },
+    {
+      "host": "desktop",
+      "scenario": "vault-to-home",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 2703.2999999523163,
+      "cssRaw": 166638,
+      "jsGzip9": 439800,
+      "fontRaw": 667488,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 181554,
+      "assetCount": 150,
+      "attachmentSha256": "63a422a2b46fe47eb9601d6452c70ba62c7513a5d988691e4495b8d5e8854eb4",
+      "cssLargest": {
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-workspace-shell-CdZQmaWb.css": 20044,
+        "assets/workbench-workspace-page-content-TK72hoIg.css": 16205,
+        "assets/HomeModule-DFUKaZhU.css": 14819,
+        "assets/workbench-workspace-tabs-CT07P0OC.css": 12057
+      },
+      "jsLargest": {
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/ui-ACCUFgEL.js": 43332,
+        "assets/HomeModule-CmhNDJrA.js": 38204,
+        "assets/src-Bc9NiLXw.js": 30529,
+        "assets/schemas-DzdIvt85.js": 30087,
+        "assets/src-DQkC8p0t.js": 28406
+      }
+    },
+    {
+      "host": "desktop",
+      "scenario": "restored-home",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 17739.200000047684,
+      "cssRaw": 166638,
+      "jsGzip9": 439800,
+      "fontRaw": 549820,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 181554,
+      "assetCount": 148,
+      "attachmentSha256": "f42b50794464fed69b61d7f9080cf68b28c3c7f8ef1076c2188419b8488004ab",
+      "cssLargest": {
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-workspace-shell-CdZQmaWb.css": 20044,
+        "assets/workbench-workspace-page-content-TK72hoIg.css": 16205,
+        "assets/HomeModule-DFUKaZhU.css": 14819,
+        "assets/workbench-workspace-tabs-CT07P0OC.css": 12057
+      },
+      "jsLargest": {
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/ui-ACCUFgEL.js": 43332,
+        "assets/HomeModule-CmhNDJrA.js": 38204,
+        "assets/src-Bc9NiLXw.js": 30529,
+        "assets/schemas-DzdIvt85.js": 30087,
+        "assets/src-DQkC8p0t.js": 28406
+      }
+    },
+    {
+      "host": "web",
+      "scenario": "login",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 548,
+      "cssRaw": 73270,
+      "jsGzip9": 315237,
+      "fontRaw": 428668,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 88186,
+      "assetCount": 77,
+      "attachmentSha256": "e83a3e9197bfa936df3fc97a53ec924586adb737ccd0e9dfd071077336239b33",
+      "cssLargest": {
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-chrome-Yt4J4MSj.css": 6556,
+        "assets/workbench-control-interactions-6o52BCsQ.css": 2625,
+        "assets/workbench-overlays-Z1TM4f1H.css": 2616,
+        "assets/workbench-feedback-DpvlDlo5.css": 2593
+      },
+      "jsLargest": {
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/ui-ACCUFgEL.js": 43332,
+        "assets/src-Bc9NiLXw.js": 30529,
+        "assets/schemas-DzdIvt85.js": 30087,
+        "assets/src-DQkC8p0t.js": 28406,
+        "assets/react-uxhQJH8k.js": 19633
+      }
+    },
+    {
+      "host": "web",
+      "scenario": "login-to-home",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 1690.3999999761581,
+      "cssRaw": 168969,
+      "jsGzip9": 438787,
+      "fontRaw": 612264,
+      "injectedStyleTextBytes": 14916,
+      "cssIncludingInjected": 183885,
+      "assetCount": 146,
+      "attachmentSha256": "c28b3e935f7f3548ef005f68ab67fe04855e7410b4aaf0ae8fb67335c7d285ab",
+      "cssLargest": {
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-workspace-shell-CdZQmaWb.css": 20044,
+        "assets/workbench-workspace-page-content-TK72hoIg.css": 16205,
+        "assets/HomeModule-DFUKaZhU.css": 14819,
+        "assets/workbench-workspace-tabs-CT07P0OC.css": 12057
+      },
+      "jsLargest": {
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/ui-ACCUFgEL.js": 43332,
+        "assets/HomeModule-CmhNDJrA.js": 38204,
+        "assets/src-Bc9NiLXw.js": 30529,
+        "assets/schemas-DzdIvt85.js": 30087,
+        "assets/src-DQkC8p0t.js": 28406
+      }
+    },
+    {
+      "host": "web",
+      "scenario": "direct-notes",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 2313.399999976158,
+      "cssRaw": 475827,
+      "jsGzip9": 1555151,
+      "fontRaw": 612220,
+      "injectedStyleTextBytes": 16245,
+      "cssIncludingInjected": 492072,
+      "assetCount": 261,
+      "attachmentSha256": "a3217db7d4399efe76ff2f50693981dd1bdb224c140902e02743a21004554fd8",
+      "cssLargest": {
+        "assets/host-fetch-DmSZWheU.css": 287800,
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/ui-5d4n1Q2I.css": 25456,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-workspace-shell-CdZQmaWb.css": 20044,
+        "assets/workbench-workspace-page-content-TK72hoIg.css": 16205
+      },
+      "jsLargest": {
+        "assets/rich-BcJhB7JY.js": 234233,
+        "assets/md-singleton-DSHBPeQG.js": 142774,
+        "assets/messages-Hb_es8ks.js": 92637,
+        "assets/dist-CJUhZckX.js": 85497,
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/useFileTree-Drad49dV.js": 69516
+      }
+    },
+    {
+      "host": "web",
+      "scenario": "notes-to-home",
+      "networkDocuments": 1,
+      "observedPages": 1,
+      "visibleMs": 3180.2000000476837,
+      "cssRaw": 498609,
+      "jsGzip9": 1609183,
+      "fontRaw": 612220,
+      "injectedStyleTextBytes": 16245,
+      "cssIncludingInjected": 514854,
+      "assetCount": 277,
+      "attachmentSha256": "a6f38777f7a3cf4eda95c5b0ed68cad83ff75a57d2b43cbe4ef346c5bbdf0741",
+      "cssLargest": {
+        "assets/host-fetch-DmSZWheU.css": 287800,
+        "assets/client-CvCiARKq.css": 28240,
+        "assets/ui-5d4n1Q2I.css": 25456,
+        "assets/workbench-control-surfaces-D5TZPi5_.css": 23149,
+        "assets/workbench-workspace-shell-CdZQmaWb.css": 20044,
+        "assets/workbench-workspace-page-content-TK72hoIg.css": 16205
+      },
+      "jsLargest": {
+        "assets/rich-BcJhB7JY.js": 234233,
+        "assets/md-singleton-DSHBPeQG.js": 142774,
+        "assets/messages-Hb_es8ks.js": 92637,
+        "assets/dist-CJUhZckX.js": 85497,
+        "assets/client-sBLbip9V.js": 80167,
+        "assets/useFileTree-Drad49dV.js": 69516
+      }
+    }
+  ],
+  "batch": {
+    "startTime": "2026-12-26T06:08:25.012Z",
+    "duration": 133404.01,
+    "expected": 5,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  },
+  "routeCase": {
+    "status": "passed",
+    "duration": 28310,
+    "startTime": "2026-12-26T06:10:10.039Z"
+  }
+}

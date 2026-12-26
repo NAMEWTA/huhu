@@ -1,0 +1,362 @@
+{
+  "revision": "bc6478f6a5a78caa4b81ee4624fa6d714bb09e01",
+  "platform": "Windows x64",
+  "spec": "tests/e2e/workflows/a15-mono-glyphs.spec.ts",
+  "cases": [
+    {
+      "test": "A15 原始双宿字形：代码块、JSON/TXT、mono 列三字号及无代码登录页字体字节",
+      "status": "passed",
+      "attachmentSha256": "9ab6782c1d490ddfa3e156cb5c699cd92b69a31f0ad9ed3bc833cf2981767231",
+      "schema": 1,
+      "rows": [
+        {
+          "host": "web",
+          "ui": 12,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 12,
+          "width": 129.61,
+          "height": 16,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 12,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 12,
+          "width": 129.61,
+          "height": 16,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 12,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 13.71,
+          "width": 115.17,
+          "height": 18,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "web",
+          "ui": 12,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 13.71,
+          "width": 189.2,
+          "height": 18,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        },
+        {
+          "host": "web",
+          "ui": 14,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 12.5,
+          "width": 135,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 14,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 12.5,
+          "width": 135,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 14,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 16,
+          "width": 134.41,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "web",
+          "ui": 14,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 16,
+          "width": 220.81,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        },
+        {
+          "host": "web",
+          "ui": 18,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 16.07,
+          "width": 173.56,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 18,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 16.07,
+          "width": 173.56,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "web",
+          "ui": 18,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 20.57,
+          "width": 172.8,
+          "height": 27,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "web",
+          "ui": 18,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 20.57,
+          "width": 283.88,
+          "height": 27,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        },
+        {
+          "host": "desktop",
+          "ui": 12,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 12,
+          "width": 129.61,
+          "height": 16,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 12,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 12,
+          "width": 129.61,
+          "height": 16,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 12,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 13.71,
+          "width": 115.17,
+          "height": 18,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "desktop",
+          "ui": 12,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 13.71,
+          "width": 189.2,
+          "height": 18,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        },
+        {
+          "host": "desktop",
+          "ui": 14,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 12.5,
+          "width": 135,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 14,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 12.5,
+          "width": 135,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 14,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 16,
+          "width": 134.41,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "desktop",
+          "ui": 14,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 16,
+          "width": 220.81,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        },
+        {
+          "host": "desktop",
+          "ui": 18,
+          "kind": "vault-id",
+          "cssIsJetBrains": true,
+          "fontPx": 16.07,
+          "width": 173.56,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 18,
+          "kind": "markdown-code",
+          "cssIsJetBrains": true,
+          "fontPx": 16.07,
+          "width": 173.56,
+          "height": 21,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 18
+        },
+        {
+          "host": "desktop",
+          "ui": 18,
+          "kind": "json",
+          "cssIsJetBrains": true,
+          "fontPx": 20.57,
+          "width": 172.8,
+          "height": 27,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 14
+        },
+        {
+          "host": "desktop",
+          "ui": 18,
+          "kind": "txt",
+          "cssIsJetBrains": true,
+          "fontPx": 20.57,
+          "width": 283.88,
+          "height": 27,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 23
+        }
+      ],
+      "login": {
+        "observed": 8,
+        "unknown": 0,
+        "jetbrains": 0
+      },
+      "fontBytes": [
+        {
+          "bytes": 40404,
+          "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+        }
+      ],
+      "untouched": true
+    },
+    {
+      "test": "A15 原始 SSH 终端回环输出在三档 UI 字号使用真实等宽字形",
+      "status": "passed",
+      "attachmentSha256": "5c9e3f97ed04eaae955bf6cbc3876f6383b355c0429501bd4348a8fafa384ade",
+      "schema": 1,
+      "rows": [
+        {
+          "host": "desktop",
+          "ui": 12,
+          "kind": "ssh",
+          "serverReceived": true,
+          "cssIsJetBrains": true,
+          "fontPx": 13,
+          "width": 202.53,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 26
+        },
+        {
+          "host": "desktop",
+          "ui": 14,
+          "kind": "ssh",
+          "serverReceived": true,
+          "cssIsJetBrains": true,
+          "fontPx": 13,
+          "width": 350.53,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 45
+        },
+        {
+          "host": "desktop",
+          "ui": 18,
+          "kind": "ssh",
+          "serverReceived": true,
+          "cssIsJetBrains": true,
+          "fontPx": 13,
+          "width": 498.53,
+          "height": 17,
+          "unclipped": true,
+          "actualJetBrains": true,
+          "glyphs": 64
+        }
+      ]
+    }
+  ]
+}

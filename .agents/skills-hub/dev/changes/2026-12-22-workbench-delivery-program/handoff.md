@@ -1,5 +1,13 @@
 # 工作台开发交接
 
+## 2026-12-26 工作台 Windows 实机首轮
+
+本机整合到 `ffeb8be8d`。详见 [44 个单测文件](source/windows-unit-f6ac40bfe.json)、[四条入口实取](source/windows-a14-bc6478f6a.json)、[27 项字形样本](source/windows-a15-bc6478f6a.json)和[支线合并证据](source/delivery-branches-20261226.tsv)。受管示例、双端任务定位和断线回执共 8/8。主题、B04、B10 仍须复核。`wt-owner-ssh-26` 中的图分支已合入，复用同一检出分离到 `81ed9dc1d` 准备旧端同机测量。未向远端写入。
+
+## 2026-12-26 写锁恢复、命令入口和受控同步
+
+复核至 `d67ced4ed`。A12 的 7 项崩溃恢复首败均已复测成功。`f6ac40bfe` 定向 44 文件通过 655 项、失败 1 项、按平台跳过 2 项。Git 发送首次超时，重跑单例通过，整文件复验仍需完成。继续处理 A14 入口负载、A16 样式归属、B10 旧查看器引用、B04 Git 重复读取，随后在独立桌面核对工作台实际操作。见[复验](source/delivery-20261226.md)、[分支双亲](source/delivery-branches-20261226.tsv)、[39 票](source/delivery-tickets-20261226.md)。本机 Windows 串行，未向远端推送、未打标签。
+
 ## 2026-12-26 双宿主实测与第三组 Windows 复验
 
 已核实到 `f349b2a20`。A22 已接回 B01–05，B06–10、通知和工作台外壳已合入整合线。按[首败与复验](source/delivery-20261226.md)、[分支台账](source/delivery-branches-20261226.tsv)与[39 票](source/delivery-tickets-20261226.md)接续。`d714cb573` 修复真实点击关闭属性面板，不能替代新壳层的入口预算复测。A12、A14、A17、A18 和受控同步继续整改。未写远端，也未改版本或标签。

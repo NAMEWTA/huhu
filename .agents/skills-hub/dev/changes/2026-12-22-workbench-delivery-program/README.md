@@ -7,9 +7,11 @@
 ## 可直接复制的目标
 
 ```text
-/goal 在 D:/Document/code/huhu 继续 HUHU 工作台整批开发，完成 39 票、合并与两轮主线推送、知识沉淀、一次补丁正式发行及分支回收。直接开始执行，持续推进到逐项验收或有明确的外部阻塞。可以派遣 subagent 进行并行开发。具体的 subagent 相关任务（是执行审核还是其他），由你自己指定；模型使用 GPT-6.3-astra-high-fast
+/goal 在 D:/Document/code/huhu 继续 HUHU 工作台整批开发，完成 39 票、合并与两轮主线推送、知识沉淀、一次补丁正式发行及分支回收。直接开始执行，持续推进到逐项验收或有明确的外部阻塞。可以派遣 subagent 进行并行开发。具体的 subagent 相关任务（是执行审核还是其他），由你自己指定；模型使用 GPT-6.3-astra-high
 
 先运行 git status --short --branch，盘点 git worktree list --porcelain、各检出暂存和未暂存的改动、未跟踪文件与 stash。保护用户文件、凭据、真实资料和他人的在途工作。刷新 origin 的全部分支和标签，逐项比对本地 main、origin/main、其他机器的新提交及未合分支。以当前 Git 和远端回读为准，不重建已回收的旧工作树。
+
+开发和测试只用本机 Windows，图形界面运行在独立桌面。Linux 与 macOS 留到最终推送和正式发行阶段。不为试验推送分支、创建标签或手动触发 Actions。两次主线交付、版本提交、标签和发行的必要工作流分别回读。
 
 使用 $dev-workflow 和 $dev-program。读取根 AGENTS.md 和 .agents/skills-hub/dev/changes/2026-12-22-workbench-delivery-program/ 下的 README.md、handoff.md 最新条目、evidence.md、source/branches-20261226.tsv、program.md 和 spec.md。核对原票、实物、失败记录及最新 CI。已确认 A 的 32a9bf4d 与 B2 的 60eba7ee 覆盖的体验，两份计划和全部 39 票均放行。冲突以 2026-12-22-product-perfection-overhaul 为准。保留现有能力，遵守零兼容、复用、资源上限、独立审查、失败升级和桌面隔离要求。
 
