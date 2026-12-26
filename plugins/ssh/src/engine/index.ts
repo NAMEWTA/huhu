@@ -87,12 +87,12 @@ export function savedSshHostIds(files: HuhuApi["vault"]["files"]): string[] {
   return readPortableHosts(files).map(({ id }) => id);
 }
 
-export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"]) {
-  return [...hostPackageFiles(files), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
+export function sshPortablePackageFiles(files: HuhuApi["vault"]["files"], fullBackup = false) {
+  return [...hostPackageFiles(files, fullBackup), keyLibraryPackageFile(files), ...outboundProxyPackageFiles(files)];
 }
 
 export function validateSshPackage(files: HuhuApi["vault"]["files"]) {
-  hostPackageFiles(files);
+  hostPackageFiles(files, true);
 }
 
 export interface SshOptions {

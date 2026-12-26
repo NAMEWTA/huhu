@@ -9,7 +9,7 @@
 | 实际 descriptor | handler 与对象 | Desktop / 获邀 Web | 外部 CLI / MCP |
 | --- | --- | --- | --- |
 | `ssh.hosts.{list,directory,organize}` | `HostConfigurations`、`HostDirectory` | 两端工作台目录和整理 | 可开放。只投影已选主机，整理要求相应路由绑定和意图，目录返回脱敏结果 |
-| `ssh.hosts.{credentialStatus,unlock}` | `VaultHosts` | 桌面和有管理权限的 Web 工作台可查询状态或设置当前副本的解锁口令 | 均不可开放，不回显口令 |
+| `ssh.hosts.{credentialStatus,unlock}` | `VaultHosts` | 桌面和有管理权限的 Web 工作台可查询状态或验证口令后向资料库写入解锁密钥 | 均不可开放，不回显口令 |
 | `ssh.hosts.{configure,copy,remove,testDraft}` | `HostConfigurations`、`HostIntents`、`testSshDraft` | Desktop 可写，Web 受描述符限制 | 可开放。configure 需要已有 hostId、expectedRevision、routeRevision、intentKey，主机地址、端口、账号、认证类型与跳板不变。copy 不扩展授权。remove 检查引用。testDraft 绑定原主机与路由 |
 | `ssh.routes.edit` | `HostConfigurations.editRoutes`、`HostIntents` | 两端可提交，当前 UI 入口另查 | 可开放。目标与新跳板逐个提交路由绑定，版本冲突整笔失败 |
 | `ssh.quickConnections.{start,status,close}` | `registerQuickConnections` → `SshManager` | Desktop 专用。缺密码的当前输入会走 agent | 内部 |
@@ -61,8 +61,9 @@
 
 ## 数据格式及保全
 
-- 主机定义与加密凭据由 [VaultHosts](../src/engine/vault-hosts.ts) 一次发布到 `.huhu/ssh/hosts/index.json`。独立口令保护的密钥封装位于 `.huhu/ssh/credentials/key.json`，随 Huhu 导出和同步一同携带。当前副本的自动解锁口令存放在 `.huhu/local/ssh/passphrase`，不会随 Huhu 导出或同步。直接复制整个文件夹会带上口令。独立密钥库和设备代理仍使用本机凭据服务。
-- 外部身份文件本身、密钥库私钥与口令、用户证书、伴随公钥、Agent 配置、出站代理凭据仍需另行保全。用仓库外受保护备份或凭据管理器。信任单独保全 `stateDir/ssh/known_hosts`（OpenSSH 文本）、现有 CA 范围及指纹记录。系统 OpenSSH 配置和 Agent/Herdr 全局数据归原所有者。
+- 主机定义与加密凭据由 [VaultHosts](../src/engine/vault-hosts.ts) 一次发布到 `.huhu/ssh/hosts/index.json`。独立口令保护的密钥封装位于 `.huhu/ssh/credentials/key.json`。自动解锁使用同目录的 `unlock.json`，包含随机数据密钥，不保存用户的加密口令。解锁文件缺失时可输入原口令，校验封装和现有密文后重新生成。丢失密钥和口令后只能重新配置。
+- **持有完整副本、完整备份或同步仓库的人可使用其中保存的 SSH 凭据**，包括密钥库私钥和出站代理凭据。只向可信位置同步和备份，并单独保管口令。分享包和外部导出不含可用密钥，仍含主机定义、主机密文和口令保护的密钥封装。旧备份和 Git 历史中的密钥不会随当前文件删除而失效。
+- 外部身份文件本身、用户证书、伴随公钥、Agent 配置、设备代理和授权均需在目标设备另行准备或核准。信任单独保全 `stateDir/ssh/known_hosts`（OpenSSH 文本）、现有 CA 范围及指纹记录。系统 OpenSSH 配置和 Agent/Herdr 全局数据归原所有者。
 - Vault `.huhu/ssh/` 保存主机目录、转发规则、工作区模板、快捷命令、连接偏好、监控面板，网关策略为 `.huhu/gateway/tool-access.json` 的 formatVersion 1。按需保全仍要重建的规则/布局和授权清单。插件运行目录另有 Audit、exec/host intents NDJSON、传输恢复和终端录制；仅按用户需要保全实际历史与未完成传输的来源/部分文件。对外证据只用脱敏副本，用户项目文件与外部全局数据由原所有者维护。
 
 ## 四节点夹具与性能复测

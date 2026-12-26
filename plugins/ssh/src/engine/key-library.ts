@@ -32,7 +32,7 @@ function translate(error: unknown): never {
     case "cancelled":
       throw new HuhuError("SSH_DISCONNECTED", "SSH 操作已取消");
     default:
-      throw new HuhuError("SSH_AUTH_FAILED", "本机 SSH 密钥不可用", { details: { reason: error.code } });
+      throw new HuhuError("SSH_AUTH_FAILED", "资料库的 SSH 密钥不可用", { details: { reason: error.code } });
   }
 }
 
@@ -80,7 +80,7 @@ export class KeyLibrary {
   }
 
   private credentials() {
-    if (!this.owner) throw new HuhuError("SSH_AUTH_FAILED", "本机密钥保护不可用");
+    if (!this.owner) throw new HuhuError("SSH_AUTH_FAILED", "无法访问资料库的 SSH 密钥");
     return this.owner;
   }
 
@@ -141,7 +141,9 @@ export class KeyLibrary {
   async use(id: string, connect: (auth: ConnectionAuth) => Promise<void>) {
     const key = (await this.list()).find((candidate) => candidate.id === id);
     if (!key?.available)
-      throw new HuhuError("SSH_AUTH_FAILED", "所选密钥在本机不可用", { details: { reason: "stored-key-unavailable" } });
+      throw new HuhuError("SSH_AUTH_FAILED", "所选密钥在当前资料库不可用", {
+        details: { reason: "stored-key-unavailable" },
+      });
     const result = await this.credentials()
       .use(id, key.encrypted ? ["privateKey", "passphrase"] : ["privateKey"], async (_definition, values, revision) => {
         try {

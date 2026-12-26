@@ -164,7 +164,10 @@ export function KeyLibraryPanel() {
 
   return (
     <section className="hu-view-content">
-      <PageHead title="SSH 密钥" description="管理保存在本机的 SSH 私钥。身份文件和 SSH Agent 在主机配置中选择。" />
+      <PageHead
+        title="SSH 密钥"
+        description="私钥随资料库同步和完整备份，持有完整副本的人可使用私钥。身份文件和 SSH Agent 在主机配置中选择。"
+      />
       <div className="ssh-workspace-controls">
         <Button onClick={() => setAdd("import")}>导入私钥</Button>
         <Button onClick={() => setAdd("generate")}>生成 Ed25519</Button>
@@ -198,7 +201,7 @@ export function KeyLibraryPanel() {
                   {key.keyType} {key.fingerprint}
                 </code>
                 <p>
-                  {key.encrypted ? "需要私钥口令" : "无私钥口令"} · {key.available ? "本机可用" : "本机不可用"}
+                  {key.encrypted ? "需要私钥口令" : "无私钥口令"} · {key.available ? "可用" : "不可用"}
                   {key.referenced ? " · 已被主机引用" : ""}
                 </p>
                 <div className="ssh-workspace-controls">
@@ -249,7 +252,7 @@ export function KeyLibraryPanel() {
                 </>
               }
             >
-              <p>此操作会删除本机保存的私钥。</p>
+              <p>此操作会删除资料库中保存的私钥。</p>
               {error && <p role="alert">{error}</p>}
             </Dialog>
           )

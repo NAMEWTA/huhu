@@ -266,7 +266,7 @@ export class HostConfigurations {
       const keyId = authKind === "key" ? (selectedKey === undefined ? old?.definition.keyId : selectedKey) : undefined;
       const selected = keyId ? (await this.keys.list()).find((key) => key.id === keyId) : undefined;
       if (keyId && (!selected || (!selected.available && keyId !== old?.definition.keyId)))
-        throw errors.invalidInput("所选密钥在本机不可用");
+        throw errors.invalidInput("所选密钥在当前资料库不可用");
       const disabled = routeDisabled ?? (profile.jumpHostIds.length > 0 && old?.definition.routeDisabled);
       const shell =
         viaShell ??

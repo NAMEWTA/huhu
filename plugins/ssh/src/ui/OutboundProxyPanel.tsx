@@ -175,7 +175,7 @@ export function OutboundProxyPanel() {
             <li key={profile.id} className="ssh-workspace-controls">
               <strong>{profile.name}</strong>{" "}
               <span>
-                {labels[profile.protocol]} · {hostEndpoint(profile)} · {profile.available ? "可用" : "本机凭据待配置"}
+                {labels[profile.protocol]} · {hostEndpoint(profile)} · {profile.available ? "可用" : "凭据待配置"}
               </span>
               <Button type="button" disabled={saving} onClick={() => edit(profile)} aria-label={`编辑 ${profile.name}`}>
                 编辑
@@ -255,7 +255,7 @@ export function OutboundProxyPanel() {
                     凭据处理
                     <Select name="auth" value={auth} onChange={(event) => setAuth(event.currentTarget.value)}>
                       <option value="none">无需认证</option>
-                      {editor?.authenticated ? <option value="keep">保留本机凭据</option> : null}
+                      {editor?.authenticated ? <option value="keep">保留已保存的凭据</option> : null}
                       <option value="replace">填写代理账号和口令</option>
                     </Select>
                   </label>
@@ -279,7 +279,10 @@ export function OutboundProxyPanel() {
                     </>
                   ) : null}
                   {auth !== "none" ? (
-                    <p>凭据由本机加密保存。连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。</p>
+                    <p>
+                      代理凭据随资料库同步和完整备份，持有完整副本的人可使用凭据。
+                      连接代理时，所选协议的代理认证在第一段链路上以未加密方式发送。
+                    </p>
                   ) : null}
                 </fieldset>
               </form>

@@ -43,7 +43,7 @@ export const sshOutboundProxyDescriptors = {
     ...desktop,
     name: "ssh.outboundProxies.save",
     title: "保存 SSH 出站代理",
-    description: "保存协议、地址及本机加密的代理凭据。",
+    description: "保存协议、地址及加密的代理凭据，随完整备份和同步携带。",
     scope: "write",
     risk: "high",
     input: SaveProxyProfile,

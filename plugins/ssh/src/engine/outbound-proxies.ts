@@ -99,7 +99,7 @@ function proxyError(error: unknown): never {
   if (error.code === "conflict") throw new HuhuError("VERSION_CONFLICT", "SSH 出站代理配置已更新");
   if (error.code === "not-found") throw errors.notFound("SSH 出站代理配置");
   if (error.code === "cancelled") throw new HuhuError("SSH_DISCONNECTED", "SSH 出站代理操作已取消");
-  throw new HuhuError("SSH_AUTH_FAILED", "本机 SSH 出站代理配置或凭据不可用", {
+  throw new HuhuError("SSH_AUTH_FAILED", "资料库的 SSH 出站代理配置或凭据不可用", {
     details: { reason: error.code, stage: "proxy" },
   });
 }
@@ -127,7 +127,7 @@ export class OutboundProxies {
   }
 
   private credentialStore() {
-    if (!this.owner) throw new HuhuError("SSH_AUTH_FAILED", "SSH 本机凭据保护不可用");
+    if (!this.owner) throw new HuhuError("SSH_AUTH_FAILED", "无法访问资料库的 SSH 代理凭据");
     return this.owner;
   }
 

@@ -19,7 +19,7 @@ import type { ProxyProfile } from "../shared/outbound-proxy.js";
 import { routeForHost, validateConfiguredRoutes } from "../shared/route.js";
 import type { EditHostRoutes, HostRouteImpact } from "../engine/route-edits.js";
 import { hasSharedRouteImpact, RouteImpactDialog } from "./RouteImpactDialog.js";
-import { PassphraseHint } from "./UnlockCredentials.js";
+import { PassphraseField, PassphraseHint } from "./UnlockCredentials.js";
 import type { LockState } from "../engine/vault-key.js";
 import { useDevicePreferences } from "./device-preferences.js";
 import {
@@ -78,6 +78,7 @@ export function HostEditorDialog({
   const routeControl = useRef<HTMLInputElement>(null);
   const directRadio = useId();
   const passwordRadio = useId();
+  const phraseHint = useId();
   const engine = useEngine();
   const qc = useQueryClient();
   const desktop = Boolean(desktopHost());
@@ -556,7 +557,7 @@ export function HostEditorDialog({
                 {keys.data?.map((key) => (
                   <option key={key.id} value={key.id} disabled={!key.available && key.id !== editing?.keyId}>
                     {key.name} · {key.keyType}
-                    {key.available ? "" : " · 本机不可用"}
+                    {key.available ? "" : " · 不可用"}
                   </option>
                 ))}
               </Select>
@@ -690,35 +691,18 @@ export function HostEditorDialog({
                 ? "本库主机凭据共用一个加密口令，请另设与登录密码不同的口令。"
                 : "请输入原加密口令以解锁此副本。忘记口令后无法恢复原密码。"}
             </p>
-            <EditorField label={credentialStatus.data === "new" ? "独立加密口令" : "加密口令"}>
-              {(id) => (
-                <input
-                  id={id}
-                  type="password"
-                  autoComplete="off"
-                  maxLength={4096}
-                  value={phrase}
-                  onChange={(event) => setPhrase(event.target.value)}
-                />
-              )}
-            </EditorField>
+            <PassphraseField
+              label={credentialStatus.data === "new" ? "独立加密口令" : "加密口令"}
+              hint={phraseHint}
+              value={phrase}
+              onChange={setPhrase}
+            />
             {credentialStatus.data === "new" && (
-              <EditorField label="再次输入口令">
-                {(id) => (
-                  <input
-                    id={id}
-                    type="password"
-                    autoComplete="off"
-                    maxLength={4096}
-                    value={confirmPhrase}
-                    onChange={(event) => setConfirmPhrase(event.target.value)}
-                  />
-                )}
-              </EditorField>
+              <PassphraseField label="再次输入口令" hint={phraseHint} value={confirmPhrase} onChange={setConfirmPhrase} />
             )}
-            <PassphraseHint />
           </fieldset>
         )}
+        {replacing && (needsPhrase || credentialStatus.data === "ready") && <PassphraseHint id={phraseHint} />}
         {storageUnavailable && (
           <Button
             onClick={() => {

@@ -540,6 +540,7 @@ test("无系统钥匙串保存主机并在另一副本解锁", async () => {
       await form.getByLabel("端口", { exact: true }).fill(String(remote.port));
       await form.getByLabel("密码", { exact: true }).fill(password);
       await setPassphrase(form, phrase);
+      await expect(form.getByText(/完整备份.*解锁密钥/)).toBeVisible();
       await form.getByLabel("再次输入口令").fill(randomUUID());
       await form.getByTestId("ssh-host-save").click();
       await expect(form.getByRole("alert")).toContainText("相同的加密口令");
@@ -570,22 +571,25 @@ test("无系统钥匙串保存主机并在另一副本解锁", async () => {
       await selectHost(page, "随库主机");
       const connect = moduleView(page).getByRole("button", { name: "连接", exact: true });
       const drawer = page.getByRole("dialog", { name: "解锁 SSH 凭据" });
-      const local = path.join(vault, ".huhu/local/ssh/passphrase");
+      const unlock = path.join(vault, ".huhu/ssh/credentials/unlock.json");
       await connect.click();
+      await expect(drawer.getByText(/完整备份.*解锁密钥/)).toBeVisible();
       await drawer.getByRole("button", { name: "取消", exact: true }).click();
-      expect(existsSync(local)).toBe(false);
+      expect(existsSync(unlock)).toBe(false);
       await connect.click();
       await drawer.getByLabel("加密口令", { exact: true }).fill(randomUUID());
       await drawer.getByRole("button", { name: "解锁", exact: true }).click();
       await expect(drawer.getByRole("alert")).toContainText("口令不正确");
-      expect(existsSync(local)).toBe(false);
+      expect(existsSync(unlock)).toBe(false);
       expect(remote.conns).toHaveLength(0);
       await drawer.getByLabel("加密口令", { exact: true }).fill(phrase);
       await drawer.getByRole("button", { name: "解锁", exact: true }).click();
       await expect(drawer).toBeHidden();
       await page.getByTestId("hostkey-dialog").getByRole("button", { name: "仅本次信任", exact: true }).click();
       await expect(moduleView(page).getByRole("button", { name: "断开连接", exact: true })).toBeVisible();
-      expect(existsSync(local)).toBe(true);
+      const material = readFileSync(unlock);
+      expect(material.includes(password) || material.includes(phrase)).toBe(false);
+      expect(existsSync(path.join(vault, ".huhu/local/ssh/passphrase"))).toBe(false);
       for (const [name, data] of portable) expect(readFileSync(path.join(vault, name)).equals(data)).toBe(true);
     } finally {
       await copy.close();
