@@ -131,7 +131,7 @@ export const t = {
     syncFailed: (code: string) =>
       `，但随后的同步没有完成（${({ GIT_OFFLINE: "无法连接远端", GIT_AUTH_FAILED: "认证失败", GIT_CONFLICT: "又出现新的冲突" } as Record<string, string>)[code] ?? "出错了"}），可稍后在同步页重试`,
     stale: "冲突已过期（本地或远端又有变化）。请重新同步以获取最新冲突。",
-    resync: "重新同步",
+    resync: "返回同步预览",
     cancelled: "已放弃，文件没有改动",
     back: "返回同步页",
   },

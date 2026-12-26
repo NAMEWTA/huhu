@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import { t } from "../i18n.js";
 import { useCall } from "../useCall.js";
 import type { PushHeadPreview, PushHeadResult, SyncPreview } from "../../engine/sync.js";
@@ -15,32 +15,81 @@ export function useSyncOperations(
   writable: boolean,
   revision: string | undefined,
   scopeOpenRef: RefObject<boolean>,
+  active: boolean,
 ) {
   const call = useCall();
-  async function doPreview() {
-    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
-    view.update({ operation: "preview", msg: null, headPreview: null });
-    const r = await call<SyncPreview>("sync.preview", {});
+  type Mode = NonNullable<SyncPreview["confirmation"]>["mode"];
+  const epoch = useRef(0);
+  useLayoutEffect(() => {
+    return () => {
+      epoch.current++;
+      if (view.getSnapshot().preview?.confirmation) view.update({ preview: null });
+    };
+  }, [view, active, writable]);
+  async function doPreview(mode?: Mode) {
+    if (!active || !writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown)
+      return;
+    const current = epoch.current;
+    view.update({ operation: "preview", msg: null, preview: null, headPreview: null });
+    const r = await call<SyncPreview>("sync.preview", mode ? { mode } : {});
+    if (mode && epoch.current !== current) {
+      view.update({ operation: null });
+      return;
+    }
     if (!r.ok) view.update({ operation: null, msg: { tone: "error", text: describe(r.code, r.message) } });
-    else if (revision && r.data.comparison.revision !== revision)
+    else if ((revision && r.data.comparison.revision !== revision) || r.data.confirmation?.mode !== mode)
       view.update({ operation: null, msg: { tone: "error", text: "同步配置已变化，请重新预览。" } });
-    else view.update({ operation: null, preview: r.data });
-  }
-
-  async function doRun(m: "pull" | "push" | "sync") {
-    if (!writable || scopeOpenRef.current || view.getSnapshot().operation || view.getSnapshot().headUnknown) return;
-    view.update({ operation: m, msg: null, preview: null, headPreview: null, group: "push", paths: {} });
-    const r = await call<RunResult>("sync.run", { mode: m });
-    if (r.ok)
-      view.update({
-        operation: null,
-        msg: { tone: "ok", text: `${t.sync.done}：${t.sync.pulledPushed(r.data.pulled, r.data.pushed)}` },
-      });
     else
       view.update({
         operation: null,
-        msg: r.code === "GIT_CONFLICT" ? null : { tone: "error", text: describe(r.code, r.message) },
+        preview: r.data,
+        ...(mode && { group: mode === "pull" ? "pull" : "push", paths: {} }),
       });
+  }
+
+  async function doRun(id: string) {
+    const current = view.getSnapshot();
+    const preview = current.preview;
+    const confirmation = preview?.confirmation;
+    if (
+      !active ||
+      !writable ||
+      scopeOpenRef.current ||
+      current.operation ||
+      current.headUnknown ||
+      !confirmation ||
+      confirmation.id !== id ||
+      (revision && revision !== preview.comparison.revision)
+    )
+      return;
+    const { mode } = confirmation;
+    view.update({ operation: mode, msg: null, preview: null, headPreview: null, group: "push", paths: {} });
+    const r = await call<RunResult>("sync.run", { mode, confirmationId: id });
+    if (r.ok) {
+      view.update({
+        operation: null,
+        msg: {
+          tone: "ok",
+          text: [
+            t.sync.done,
+            r.data.committed ? "已在本地提交" : "未产生本地提交",
+            t.sync.pulledPushed(r.data.pulled, r.data.pushed),
+          ].join(" · "),
+        },
+      });
+    } else {
+      const commit = r.details?.localCommit;
+      const local =
+        typeof commit === "string" && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit)
+          ? "已在本地提交 " + commit + "。"
+          : "";
+      const outcome =
+        mode === "pull" ? "" : r.code === "GIT_CONFLICT" ? "未推送到远端。" : "远端结果未确认，请重新预览核对。";
+      view.update({
+        operation: null,
+        msg: { tone: "error", text: local + describe(r.code, r.message) + " " + outcome },
+      });
+    }
   }
 
   async function previewHead() {

@@ -15,6 +15,7 @@ interface Props {
   worktree?: CommitGraphWorktree | undefined;
   linkedCommit?: string | undefined;
   onSelectionChange(selection: CommitGraphSelection): void;
+  onOpenSync?: () => void;
   onClose(): void;
 }
 

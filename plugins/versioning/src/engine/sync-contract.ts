@@ -13,7 +13,19 @@ export const SyncComparison = z.object({
   base: syncOid,
 });
 export type SyncComparison = z.infer<typeof SyncComparison>;
+export const SyncMode = z.enum(["pull", "push", "sync"]);
+export type SyncMode = z.infer<typeof SyncMode>;
+export const SyncConfirmation = z.strictObject({
+  id: z.uuidv4(),
+  mode: SyncMode,
+  remote: z.string(),
+  branch: z.string(),
+  localBranch: z.string(),
+  willCommit: z.boolean(),
+  willMerge: z.boolean(),
+});
 export interface SyncPreview {
+  confirmation?: z.infer<typeof SyncConfirmation>;
   comparison: SyncComparison;
   push: string[];
   skipped: { path: string; reason: string }[];

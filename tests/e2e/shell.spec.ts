@@ -3587,6 +3587,7 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     await expect(shared).toHaveAttribute("aria-selected", "true");
     await expect(preview.getByRole("region", { name: "差异 共享.md", exact: true })).toContainText("第0行");
     await page.getByTestId("sync-run").click();
+    await page.getByTestId("sync-confirm").click({ timeout: 30000 });
     await expect(page.getByTestId("sync-message")).toContainText("同步完成", { timeout: 30_000 });
 
     // 另一台设备（克隆）改第 3 行并推送；本机也改第 3 行
@@ -3597,6 +3598,7 @@ test("同步：配置本地远端 → 预览 → 同步；远端副本制造冲�
     writeFileSync(path.join(vault, "共享.md"), lines({ 3: "本地改的" }));
 
     await page.getByTestId("sync-run").click();
+    await page.getByTestId("sync-confirm").click({ timeout: 30000 });
     await expect(page.getByTestId("sync-conflict-banner")).toContainText("1 个文件存在冲突", { timeout: 30_000 });
     await expect(page.getByTestId("sync-state")).toHaveText("有冲突");
     expect(readFileSync(path.join(vault, "共享.md"), "utf8")).toBe(lines({ 3: "本地改的" })); // 工作区没有冲突标记

@@ -111,13 +111,30 @@ function SyncActions({
     returning.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     onResolve();
   }
-  const { doPreview, doRun, previewHead, confirmHead } = useSyncOperations(view, writable, revision, scopeOpenRef);
+  const { doPreview, doRun, previewHead, confirmHead } = useSyncOperations(
+    view,
+    writable,
+    revision,
+    scopeOpenRef,
+    active && !graphOpen,
+  );
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const { operation, msg, preview, headPreview, headUnknown, group, paths, graph } = useSyncExternalStore(
     view.subscribe,
     view.getSnapshot,
     view.getSnapshot,
   );
   const busy = operation !== null;
+  const confirmation = preview?.confirmation;
+  useLayoutEffect(() => {
+    if (active && confirmation && !graphOpen) cancel.current?.focus();
+  }, [active, confirmation, graphOpen]);
+  function cancelReview() {
+    if (view.getSnapshot().operation) return;
+    view.update({ preview: null });
+    trigger.current?.focus();
+  }
   const conflictCount = status.name === "conflict" ? status.detail.split("、").filter(Boolean).length : 0;
 
   return (
@@ -199,6 +216,7 @@ function SyncActions({
                 disabled={busy || scopeOpen || headUnknown}
                 onClick={() => {
                   if (!view.getSnapshot().operation && !view.getSnapshot().headUnknown) {
+                    view.update({ preview: null, headPreview: null });
                     scopeOpenRef.current = true;
                     setScopeOpen(true);
                   }
@@ -210,7 +228,10 @@ function SyncActions({
             <Button
               loading={operation === "pull"}
               disabled={busy || scopeOpen || !writable || headUnknown}
-              onClick={() => void doRun("pull")}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                void doPreview("pull");
+              }}
               data-testid="sync-pull"
             >
               {t.sync.pull}
@@ -226,7 +247,10 @@ function SyncActions({
             <Button
               loading={operation === "push"}
               disabled={busy || scopeOpen || !writable || headUnknown}
-              onClick={() => void doRun("push")}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                void doPreview("push");
+              }}
               data-testid="sync-push"
             >
               {t.sync.push}
@@ -235,7 +259,10 @@ function SyncActions({
               variant="primary"
               loading={operation === "sync"}
               disabled={busy || scopeOpen || !writable || headUnknown}
-              onClick={() => void doRun("sync")}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                void doPreview("sync");
+              }}
               data-testid="sync-run"
             >
               {t.sync.run}
@@ -340,6 +367,45 @@ function SyncActions({
             </section>
           </Card>
         ) : null}
+        {!scopeOpen && confirmation ? (
+          <Card>
+            <section aria-label="确认同步范围" data-testid="sync-confirmation">
+              <p>
+                从 {confirmation.localBranch} 到 {confirmation.remote} / {confirmation.branch}
+              </p>
+              <p>
+                {confirmation.mode === "pull"
+                  ? "只拉取，不在本地提交或向远端推送。"
+                  : confirmation.willCommit
+                    ? "会将下方范围内的工作文件提交到本地，保留手工暂存。"
+                    : "本次不会自动创建本地候选提交。"}
+                {confirmation.mode === "push"
+                  ? "不合并远端，直接推送本地提交。"
+                  : confirmation.willMerge
+                    ? "会把下方远端更改合入本地。"
+                    : "当前无需合入远端更改。"}
+                {confirmation.mode === "sync" ? "合入成功且无冲突后推送。" : null}
+              </p>
+              <div className="hu-row">
+                <Button ref={cancel} disabled={busy} data-testid="sync-cancel" onClick={cancelReview}>
+                  取消
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={busy || !active || !writable}
+                  data-testid="sync-confirm"
+                  onClick={() => void doRun(confirmation.id)}
+                >
+                  {confirmation.mode === "pull"
+                    ? "确认拉取"
+                    : confirmation.mode === "push"
+                      ? "确认按范围提交并推送"
+                      : "确认同步"}
+                </Button>
+              </div>
+            </section>
+          </Card>
+        ) : null}
         {!scopeOpen && preview ? (
           <SyncComparisonView
             preview={preview}
@@ -397,8 +463,14 @@ function SyncComparisonView({
         value={group}
         onChange={onGroup}
         options={[
-          { value: "push", label: `${t.sync.willPush} · ${preview.push.length}` },
-          { value: "pull", label: `${t.sync.willPull} · ${preview.pull.length}` },
+          {
+            value: "push",
+            label: `${preview.confirmation?.mode === "pull" ? "本地更改（不推送）" : t.sync.willPush} · ${preview.push.length}`,
+          },
+          {
+            value: "pull",
+            label: `${preview.confirmation?.mode === "push" ? "远端更改（不合入）" : t.sync.willPull} · ${preview.pull.length}`,
+          },
           { value: "skip", label: `${t.sync.skipped} · ${preview.skipped.length}` },
           { value: "conflict", label: `冲突 · ${conflictCount}` },
         ]}

@@ -127,7 +127,13 @@ export function registerSyncCapabilities(
   api.defineCapability(
     bindCapability(caps.syncPreview, async (c, i) => {
       try {
-        return await sync.preview(c.signal, required(c, i.expected, "expected"), () => check(c, caps.syncPreview.name));
+        if (external(c) && i.mode) throw errors.invalidInput("外部预览请提供 expected");
+        return await sync.preview(
+          c.signal,
+          required(c, i.expected, "expected"),
+          () => checkPushHead(c, caps.syncPreview.name),
+          i.mode ? { owner: pushHeadOwner(c), mode: i.mode } : undefined,
+        );
       } catch (e) {
         auto.noteManualFailure(e);
         throw e;
@@ -345,8 +351,14 @@ export function registerSyncCapabilities(
   api.defineCapability(
     bindCapability(caps.syncRun, async (c, i) => {
       try {
-        const r = await sync.run(i.mode, c.signal, required(c, i.expected, "expected"), () =>
-          check(c, caps.syncRun.name),
+        if (!external(c) && !i.confirmationId) throw errors.invalidInput("请先预览并确认同步范围");
+        if (external(c) && i.confirmationId) throw errors.invalidInput("外部调用请提供 expected");
+        const r = await sync.run(
+          i.mode,
+          c.signal,
+          required(c, i.expected, "expected"),
+          () => checkPushHead(c, caps.syncRun.name),
+          i.confirmationId ? { owner: pushHeadOwner(c), id: i.confirmationId } : undefined,
         );
         auto.restart(); // 手动同步成功：清除暂停与退避
         return r;
