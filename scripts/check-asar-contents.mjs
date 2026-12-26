@@ -71,6 +71,9 @@ export function verifyDesktopAsar(archive, projections) {
   const builderRequire = createRequire(desktopRequire.resolve("electron-builder"));
   const libraryRequire = createRequire(builderRequire.resolve("app-builder-lib"));
   const { extractFile, listPackage, statFile } = libraryRequire("@electron/asar");
+  // ASAR indexes native paths. Keep manifest comparisons in portable slash form.
+  const readEntry = (name) => extractFile(archive, path.normalize(name));
+  const statEntry = (name) => statFile(archive, path.normalize(name));
   const entries = listPackage(archive).map((name) => name.replaceAll("\\", "/").replace(/^\//, ""));
   const excluded = entries.filter(
     (name) =>
@@ -80,28 +83,24 @@ export function verifyDesktopAsar(archive, projections) {
   );
   if (excluded.length) throw new Error(excluded.join("\n"));
   for (const file of requiredDesktop)
-    if (!entries.includes(file) || !extractFile(archive, file).length)
-      throw new Error(`Missing Desktop runtime: ${file}`);
-  const app = JSON.parse(extractFile(archive, "package.json").toString("utf8"));
-  const build = JSON.parse(extractFile(archive, "out/build-info.json").toString("utf8"));
+    if (!entries.includes(file) || !readEntry(file).length) throw new Error(`Missing Desktop runtime: ${file}`);
+  const app = JSON.parse(readEntry("package.json").toString("utf8"));
+  const build = JSON.parse(readEntry("out/build-info.json").toString("utf8"));
   if (app.name !== "@huhu/desktop" || build.version !== app.version || !build.commit)
     throw new Error("应用名、版本或提交标识无效");
-  const d = parseRendererManifest(
-    JSON.parse(extractFile(archive, asarRenderer + RENDERER_MANIFEST).toString("utf8")),
-    "desktop",
-  );
+  const d = parseRendererManifest(JSON.parse(readEntry(asarRenderer + RENDERER_MANIFEST).toString("utf8")), "desktop");
   const w = directoryManifest(path.join(path.dirname(archive), "web"), "web");
   assertShared(d, w);
   const assets = entries
-    .filter((name) => name.startsWith(asarRenderer) && !statFile(archive, name).files)
+    .filter((name) => name.startsWith(asarRenderer) && !statEntry(name).files)
     .map((name) => name.slice(asarRenderer.length));
   equalFiles(assets, [RENDERER_MANIFEST, ...Object.keys(d.files).filter((name) => !d.files[name].shared)]);
   for (const [name, expected] of Object.entries(d.files)) {
     if (expected.shared) continue;
-    if (statFile(archive, asarRenderer + name).unpacked) throw new Error(`Renderer asset must remain in ASAR: ${name}`);
-    checkBytes(name, extractFile(archive, asarRenderer + name), expected);
+    if (statEntry(asarRenderer + name).unpacked) throw new Error(`Renderer asset must remain in ASAR: ${name}`);
+    checkBytes(name, readEntry(asarRenderer + name), expected);
   }
-  verifyHtml(d, extractFile(archive, asarRenderer + d.entry));
+  verifyHtml(d, readEntry(asarRenderer + d.entry));
   if (projections) {
     const actualD = directoryManifest(projections.desktop, "desktop");
     const actualW = directoryManifest(projections.web, "web");

@@ -37,9 +37,9 @@ function cssOnlyGraph(): Plugin {
         JSON.stringify(appearance) +
         ";\n" +
         code +
-        "\n document.addEventListener('click',()=>import(" +
+        "\n document.addEventListener('click',()=>Promise.all([import(" +
         JSON.stringify(norm(path.relative(path.dirname(id), workspace))) +
-        ")); globalThis.__huhuCssFixture=[" +
+        "), import('@huhu/ui/resize-handle')])); globalThis.__huhuCssFixture=[" +
         items.map((x) => x.symbol).join(",") +
         "];"
       );
@@ -107,6 +107,15 @@ test("Vite puts the real compiled appearance before named style slots in both pr
       ).toHaveLength(1);
       return hits[0]!.name;
     };
+    const handle = owner(".hu-resize-handle", "touch-action", "none");
+    const component = built.output.find(
+      (out) =>
+        out.type === "chunk" &&
+        out.isDynamicEntry &&
+        norm(out.facadeModuleId ?? "").endsWith("/ui/src/resize-handle.ts"),
+    );
+    if (component?.type !== "chunk") throw Error("Missing lazy ResizeHandle entry");
+    expect(component.viteMetadata?.importedCss.has(handle.slice(1))).toBe(true);
     const pages = built.output.filter((a) => a.type === "asset" && a.fileName.endsWith(".html"));
     expect(pages).toHaveLength(files.length);
     for (const a of pages) {
@@ -126,9 +135,9 @@ test("Vite puts the real compiled appearance before named style slots in both pr
         [".hu-module-nav-hidden>.hu-module-layout>.hu-resource-pane", "display", "none"],
         [".hu-settings-section>.hu-btn", "align-self", "flex-start"],
         [".hu-adjustable-separator", "position", "relative"],
-        [".hu-resize-handle", "touch-action", "none"],
       ] as const)
         expect(preloads, selector + " is used only in a real workspace").not.toContain(owner(selector, prop, value));
+      expect(preloads).not.toContain(handle);
       expect(preloads).toContain(owner(".hu-tooltip", "pointer-events", "none"));
       expect(preloads).toContain(
         owner("button.hu-control-completion:focus-visible", "outline", "var(--focus-width) solid var(--focus)"),

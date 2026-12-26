@@ -390,9 +390,15 @@ test("Linux package web directory matches manifest and has required runtime entr
     "lib/agy-dispatch-helper.cjs",
   ])
     f.write(server, file, "fixture");
-  chmodSync(path.join(server, "bin/node"), 0o755);
+  const node = path.join(server, "bin/node");
+  chmodSync(node, 0o644);
   chmodSync(path.join(server, "bin/huhu"), 0o755);
-  assert.doesNotThrow(() => verifyServerDirectory(server));
+  assert.throws(() => verifyServerDirectory(server), /Missing server runtime: bin\/node/);
+  chmodSync(node, 0o755);
+  // NTFS chmod cannot grant a Unix execute bit. The Linux verifier must reject that tree.
+  if (process.platform === "win32")
+    assert.throws(() => verifyServerDirectory(server), /Missing server runtime: bin\/node/);
+  else assert.doesNotThrow(() => verifyServerDirectory(server));
   if (process.platform === "linux") {
     const archive = (label) => {
       const result = path.join(f.root, `${label}.tar.gz`);
