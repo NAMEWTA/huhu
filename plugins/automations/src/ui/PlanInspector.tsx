@@ -1,6 +1,6 @@
-import { DOMAIN_AUTOMATION_ACTIONS, type PlanMutationResultSchema } from "@huhu/contracts";
+import { DOMAIN_AUTOMATION_ACTIONS } from "@huhu/contracts";
 import { Badge, Button, Dialog, useRetainedValue, useWorkbenchFeedback } from "@huhu/ui";
-import { createPlanIntentId, useEngine, useQueryClient, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
+import { useEngine, useWorkbenchTimeZone, type ModuleProps } from "@huhu/workbench";
 import {
   AutomationPlanFields,
   usePlanSubmission,
@@ -8,7 +8,6 @@ import {
 } from "@huhu/workbench/automation-plan-fields";
 import { useState, useEffect, useRef } from "react";
 import { AlertCircle, ArrowUpRight, Clock3 } from "lucide-react";
-import type { z } from "zod";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { blockedLabel, nextTriggerText } from "./plan-presentation.js";
 import { occurrenceStateLabel } from "./OccurrenceDetail.js";
@@ -21,6 +20,7 @@ import {
   type Operation,
   type OperationRequest,
 } from "./plan-directory-model.js";
+import { usePlanUndo } from "./plan-undo.js";
 
 export function PlanInspector({
   returning,
@@ -59,7 +59,7 @@ export function PlanInspector({
 }) {
   const write = usePlanSubmission("operate:" + plan.planId);
   const engine = useEngine();
-  const cache = useQueryClient();
+  const offerUndo = usePlanUndo(feedback);
   const [confirm, setConfirm] = useState<OperationRequest | null>(null);
   const displayed = useRetainedValue(confirm);
   const [admitted, setAdmitted] = useState<string>();
@@ -127,47 +127,10 @@ export function PlanInspector({
       return;
     }
     setConfirm(null);
-    const message = operationSuccess[input.operation];
-    if (result.outcome === "completed" && (input.operation === "pause" || input.operation === "resume")) {
-      const next = input.operation === "pause" ? "resume" : "pause";
-      const receipt = result.plan;
-      const intentId = createPlanIntentId();
-      let used = false;
-      feedback(message, "success", {
-        duration: 5000,
-        action: { label: "撤销", onClick: () => void undo() },
-      });
-      async function undo() {
-        if (used) return;
-        used = true;
-        try {
-          const inverse = await engine.call<z.infer<typeof PlanMutationResultSchema>>(
-            "automations.plans." + next,
-            {
-              planId: receipt.planId,
-              expectedRevision: receipt.revision,
-              intentId,
-            },
-            { write: true, idempotencyKey: intentId },
-          );
-          if (
-            inverse.outcome === "completed" &&
-            inverse.plan.planId === receipt.planId &&
-            inverse.plan.intent === (next === "pause" ? "paused" : "enabled")
-          )
-            feedback("已撤销，" + operationSuccess[next]);
-          else feedback("撤销未完成，请重新查看计划", "error");
-        } catch {
-          feedback("无法确认撤销结果，请重新查看计划", "error");
-        } finally {
-          await cache.invalidateQueries({
-            predicate: ({ queryKey }) =>
-              queryKey[0] === engine.vaultId && String(queryKey[1]).startsWith("automations.plans."),
-          });
-        }
-      }
+    if (input.operation === "pause" || input.operation === "resume") {
+      offerUndo(input.operation, result.plan);
     } else {
-      feedback(message);
+      feedback(operationSuccess[input.operation]);
     }
     await reload();
   }

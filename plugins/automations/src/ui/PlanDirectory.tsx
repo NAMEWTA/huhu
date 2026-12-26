@@ -1,9 +1,7 @@
 import { type ActionDescriptor, type PluginStatus, type PlanListPageSchema } from "@huhu/contracts";
 import {
-  ActionMenu,
   Badge,
   Button,
-  IconButton,
   SlideDrawer,
   SearchBox,
   Select,
@@ -28,7 +26,7 @@ import {
 } from "@huhu/workbench";
 import { useAutomationPlanTargetName, type AutomationPlanDetail } from "@huhu/workbench/automation-plan-fields";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ListFilter, MoreHorizontal, Plus } from "lucide-react";
+import { ListFilter, Plus } from "lucide-react";
 import { z } from "zod";
 import { isConsolidation, KnowledgeReceipt } from "./KnowledgeReceipt.js";
 import { PlanBatch } from "./PlanBatch.js";
@@ -38,8 +36,9 @@ import { formatVaultInstant } from "@huhu/contracts/vault-time";
 import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { PlanInspector } from "./PlanInspector.js";
-import { stateLabel, operationLabel, type OperationRequest } from "./plan-directory-model.js";
+import { stateLabel, type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
+import { PlanRowActions } from "./PlanRowActions.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
 
@@ -428,9 +427,11 @@ export function PlanDirectory({
                 ),
               },
             ]}
-            rowActionsWidth={52}
+            rowActionsWidth={88}
             rowActions={(row) => (
               <PlanRowActions
+                feedback={feedback}
+                beforeLeave={beforeLeave}
                 row={row}
                 writable={writable}
                 permission={rowPermissions.get(row.planId)}
@@ -574,57 +575,5 @@ export function PlanDirectory({
         />
       )}
     </section>
-  );
-}
-
-function PlanRowActions({
-  row,
-  writable,
-  permission,
-  openPlan,
-  openHistory,
-  operate,
-}: {
-  row: Row;
-  writable: boolean;
-  permission: Page["permissions"][number] | undefined;
-  openPlan(): void;
-  openHistory(): void;
-  operate(request: OperationRequest): void;
-}) {
-  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const label = `更多操作 ${row.title}`;
-  const operations =
-    writable && permission?.planId === row.planId && permission.revision === row.revision
-      ? permission.allowedOperations.filter((op) => op !== "update")
-      : [];
-  return (
-    <>
-      <IconButton
-        ref={setAnchor}
-        icon={MoreHorizontal}
-        label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-      />
-      <ActionMenu
-        open={open}
-        anchor={anchor}
-        align="end"
-        label={label}
-        onOpenChange={setOpen}
-        items={[
-          { id: "open", label: "打开计划", run: openPlan },
-          { id: "history", label: "查看触发记录", run: openHistory },
-          ...operations.map((operation) => ({
-            id: operation,
-            label: operationLabel[operation],
-            run: () => operate({ id: row.planId, revision: row.revision, operation }),
-          })),
-        ]}
-      />
-    </>
   );
 }
