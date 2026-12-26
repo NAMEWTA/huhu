@@ -4,9 +4,9 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 
 [下载最新版](https://github.com/NAMEWTA/huhu/releases/latest) · [工作台图解](docs/workbench.md) · [Agent 技能](skills/README.md) · [MCP 接入](docs/mcp.md) · [Linux 服务部署](docs/linux-server.md)
 
-![在 HUHU 知识库编辑湖畔观察，左侧是文件树和标签，右侧是笔记属性与 Markdown 正文](docs/screenshots/workbench.png)
+![在 HUHU 知识库编辑湖畔观察，左侧是文件树和标签列表入口，右侧是笔记属性与 Markdown 正文](docs/screenshots/workbench.png)
 
-图中是用示例资料库「山海笔记」打开的 v0.0.19 桌面工作台。在左下角点击 **周末** 后，文件树会保留原有目录，只显示带这个标签的文件。点击顶部正中胶囊的任意位置可展开[通知灵动岛](docs/workbench.md#通知灵动岛)。通知面板跟随当前主题。点击工具栏右侧的太阳或月牙可以[切换明暗主题](docs/workbench.md#切换明暗主题)。工作台、编辑器和插件界面统一使用随包提供的 Noto Sans SC。
+图中是 Windows 桌面工作台里的示例资料库「山海笔记」。点文件树下方的 **标签列表**，选择 **周末**，文件树会保留原有目录，只显示带这个标签的文件。点击顶部正中胶囊的任意位置可展开[通知灵动岛](docs/workbench.md#通知灵动岛)。通知面板跟随当前主题。点击工具栏右侧的太阳或月牙可以[切换明暗主题](docs/workbench.md#切换明暗主题)。工作台、编辑器和插件界面统一使用随包提供的 Noto Sans SC。
 
 ## 下载与首次使用
 
