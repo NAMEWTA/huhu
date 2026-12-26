@@ -15,7 +15,7 @@ import {
 } from "../../packages/contracts/src/renderer-assets.ts";
 import { listRendererFiles } from "../../scripts/renderer-projection.mjs";
 
-const product = "ad0cd1a7f82963f7c1d8f14cc969197c6865f101";
+const product = "e37f61b75c3beecea0842cf9778c891a48e62af1";
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", timeout: 15_000 }).trim();
 const candidate = process.env.GITHUB_SHA;
 const qaRoot = fs.realpathSync.native(process.env.GITHUB_WORKSPACE);
@@ -24,14 +24,14 @@ const runRoot = path.join(
   "h13-" + process.env.GITHUB_RUN_ID + "-" + process.env.GITHUB_RUN_ATTEMPT,
 );
 assert.match(candidate ?? "", /^[a-f0-9]{40}$/);
-assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-r27-r28-source-qualification-20261226");
+assert.equal(process.env.GITHUB_REF, "refs/heads/qa/workbench-delivery-a14-r29-precommit-stock-20261226");
 assert.equal(git("-C", qaRoot, "rev-parse", "HEAD"), candidate);
 assert.equal(git("-C", qaRoot, "show", "-s", "--format=%P", "HEAD"), product);
 assert.equal(fs.realpathSync.native(process.cwd()), path.join(runRoot, "product"));
 assert.equal(git("rev-parse", "HEAD"), product);
-assert.equal(git("show", "-s", "--format=%T", "HEAD"), "9a4669bf576c7a4bb60d110feaf98ddc861e5451");
+assert.equal(git("show", "-s", "--format=%T", "HEAD"), "b0cb7e9452288d6cf5bfcc83037c04743538d306");
 assert.equal(process.env.HUHU_QA_PUBLIC_DIR, path.join(runRoot, "public"));
-assert(["--source-qualification", "--owner-projection-qualification", "--lint-set"].includes(process.argv[2]), "precommit owner qualification forbids full renderer or browser modes");
+assert(["--renderer", "--source-qualification", "--owner-projection-qualification", "--r29-owner-qualification", "--source-inventory"].includes(process.argv[2]), "precommit source and stock static graph only; live budgets/browser are separate");
 const output = process.env.HUHU_QA_PUBLIC_DIR;
 assert(output && path.isAbsolute(output), "missing absolute owned evidence directory");
 assert.equal(fs.realpathSync.native(output), output);
@@ -57,22 +57,24 @@ if (process.argv[2] === "--source-qualification") {
     "docs/upstream/ok-parity/source-file-catalog.jsonl.gz",
   ];
   const formatFiles = [
-    "packages/editor/build/ok-scope-plugin.mjs",
-    "packages/editor/src/ok/ok-globals.css",
-    "packages/editor/test/source-view-ownership.test.ts",
-    "scripts/check-ok-class-collisions.test.mjs",
-    "scripts/check-ui-authors.mjs",
-    "scripts/ok-css-build.mjs",
-    "scripts/ui-author-vendor.test.mjs",
-    "tests/e2e/workflows/notes-source-mode-first-use.spec.ts",
-    "packages/editor/src/rich/RichMarkdownEditor.tsx",
-    "packages/editor/src/rich/index.ts",
-    "packages/editor/test/editor-navigation-event-ownership.test.ts",
-    "packages/editor/test/hosted-property-row-demand-ownership.test.ts",
-  ];
+  "packages/editor/build/ok-scope-plugin.mjs",
+  "packages/editor/src/ok/ok-globals.css",
+  "packages/editor/test/source-view-ownership.test.ts",
+  "scripts/check-ok-class-collisions.test.mjs",
+  "scripts/check-ui-authors.mjs",
+  "scripts/ok-css-build.mjs",
+  "scripts/ui-author-vendor.test.mjs",
+  "tests/e2e/workflows/notes-source-mode-first-use.spec.ts",
+  "packages/editor/src/rich/RichMarkdownEditor.tsx",
+  "packages/editor/src/rich/index.ts",
+  "packages/editor/test/editor-navigation-event-ownership.test.ts",
+  "packages/editor/test/hosted-property-row-demand-ownership.test.ts",
+  "packages/editor/test/deferred-editor-owner-css.test.ts",
+  "tests/e2e/workflows/editor-deferred-owner-styles.spec.ts"
+];
   const okRoot = "packages/editor/src/vendor/open-knowledge";
   const orcaRoot = "plugins/notes/src/vendor/orca/pdf";
-  const oldSupplier = "bfc462ddd638179fb8c11e4a82ac285941d62a3d";
+  const oldSupplier = "cd7ff71ccd491c6284126cc6c6272c4a3494a7a4";
   const safe = (name) =>
     typeof name === "string" && !path.isAbsolute(name) && name.split("/").every(
       (part) => part && part !== "." && part !== ".." && part !== ".git" && !part.includes("\\") && !part.includes("\0"),
@@ -88,8 +90,8 @@ if (process.argv[2] === "--source-qualification") {
   }
   function reportExit(reason, passed) {
     fs.writeFileSync(path.join(output, "source-qualification.json"), JSON.stringify({
-      scope: "canonical candidate output generation only; no product acceptance, builds or user journeys",
-      precommitOnly: true, immutableSourceAccepted: false,
+      scope: "precommit actual supplier candidate and locked format qualification only; not immutable product acceptance or user journeys",
+      precommitOnly: true, immutableSupplierSourceAccepted: false, productAccepted: false,
       product, candidate, expectedProductTree: git("show", "-s", "--format=%T", "HEAD"),
       checks, stages, formatBefore: before, formatAfter: after, changedFormat,
       changedCanonical, passed, reason,
@@ -334,8 +336,8 @@ if (process.argv[2] === "--source-qualification") {
       file.startsWith(okRoot + "/") || file.startsWith(orcaRoot + "/") ||
       file.startsWith("docs/upstream/ok-parity/") || file.startsWith("patches/") || direct.has(file),
     );
-    assert.equal(selected.length, 1651);
-    assert.equal(selected.filter(({ file }) => file.startsWith(okRoot + "/")).length, 1592);
+    assert.equal(selected.length, 1655);
+    assert.equal(selected.filter(({ file }) => file.startsWith(okRoot + "/")).length, 1594);
     assert.equal(selected.filter(({ file }) => file.startsWith(orcaRoot + "/")).length, 13);
     assert([...direct].every((file) => selected.some((row) => row.file === file)));
     // Exact content-addressed materialization. No glob-selected user files,
@@ -391,10 +393,10 @@ if (process.argv[2] === "--source-qualification") {
     const version = child("locked-formatter-version", formatter, ["--version"], process.cwd());
     assert(/(?:^|\s)0\.78\.0(?:\s|$)/u.test(version));
     for (const file of formatFiles) before[file] = digest(state(file));
-    child("format-twelve-source-shadow", formatter, formatFiles, shadow);
+    child("format-fourteen-source-shadow", formatter, formatFiles, shadow);
     child("generate-original-ok-css-shadow", process.execPath, ["scripts/ok-css-build.mjs"], shadow);
     child("format-generated-css-shadow", formatter, ["packages/editor/src/ok/ok-globals.css"], shadow);
-    child("check-twelve-source-shadow", formatter, ["--check", ...formatFiles], shadow);
+    child("check-fourteen-source-shadow", formatter, ["--check", ...formatFiles], shadow);
     for (const file of formatFiles) {
       const bytes = readName(shadow, file);
       after[file] = digest(bytes);
@@ -403,34 +405,29 @@ if (process.argv[2] === "--source-qualification") {
         writeCandidate(file, bytes);
       }
     }
-    // This is deliberately a precommit source tree: actual vendor bytes have
-    // changed, but its committed reader metadata is still the exact bfc ledger.
-    // Count the real tracked vendor set, not a fabricated newer metadata map.
-    const old = JSON.parse(bytesAt(oldSupplier, metaFiles[0]).toString("utf8"));
-    const oldMap = new Map(old.files.map((row) => [row.target, row.sha256]));
-    const actualMap = new Map(selected.filter(({ file }) => file.startsWith(okRoot + "/"))
-      .map(({ file }) => [file.slice(okRoot.length + 1), digest(state(file))]));
-    const expectedStale = [...new Set([...oldMap.keys(), ...actualMap.keys()])]
-      .filter((name) => oldMap.get(name) !== actualMap.get(name)).sort();
-    assert.deepEqual(expectedStale, ["PATCHES.md", "app/src/components/DeferredPropertyPanel.tsx", "app/src/components/FrontmatterRow.tsx", "app/src/components/LinksPanel.tsx", "app/src/components/OutlinePanel.tsx", "app/src/components/ProblemsPanel.tsx", "app/src/components/PropertyAddFooter.tsx", "app/src/components/PropertyPanel.tsx", "app/src/components/PropertyPanelController.tsx", "app/src/components/PropertyPanelRows.tsx", "app/src/components/PropertyWidgets.tsx", "app/src/components/ReadonlyPropertyPanel.tsx", "app/src/components/ReadonlyPropertyPanelController.tsx", "app/src/components/ReadonlyPropertyRows.tsx", "app/src/components/hosted-property-row-demand.dom.test.tsx", "app/src/components/property-rows-contract.ts", "app/src/components/property-value-model.ts", "app/src/editor/SourceEditor.tsx", "app/src/editor/TiptapEditor.tsx", "app/src/editor/extensions/markdown-lint-decorations.ts", "app/src/editor/navigation-event-contract.ts", "app/src/editor/source-editor-navigation.ts"]);
-    for (const file of metaFiles) {
-      assert(state(file).equals(bytesAt(oldSupplier, file)));
-      shadowSet(file, state(file));
-    }
-    const script = ["scripts/ok-patches.mjs"];
-    const stale = child("committed-bfc-metadata-refused", process.execPath, [...script, "--replay"], shadow, 1);
-    const marker = "Error: 闭包清单与 vendor 不符：\n";
+    // e37 is an exact precommit source; the three committed supplier files
+    // must be the original accepted cd7 bytes and fail for precisely R29's
+    // seven changed/local vendor paths, not any unrecognized discrepancy.
+    const old=JSON.parse(bytesAt(oldSupplier,metaFiles[0]).toString("utf8"));
+    const oldMap=new Map(old.files.map(row=>[row.target,row.sha256]));
+    const actualMap=new Map(selected.filter(({file})=>file.startsWith(okRoot+"/")).map(({file})=>[file.slice(okRoot.length+1),digest(state(file))]));
+    const expectedStale=[...new Set([...oldMap.keys(),...actualMap.keys()])].filter(name=>oldMap.get(name)!==actualMap.get(name)).sort();
+    assert.deepEqual(expectedStale,["PATCHES.md", "app/src/components/OkBlob.tsx", "app/src/components/ok-blob.css", "app/src/editor/components/CodeMirrorPropInput.tsx", "app/src/editor/components/CodePreviewEditModal.tsx", "app/src/editor/components/code-input-overlays.css", "app/src/globals.css"]);
+    for(const file of metaFiles){assert(state(file).equals(bytesAt(oldSupplier,file)));shadowSet(file,state(file));}
+    const script=["scripts/ok-patches.mjs"];
+    const stale=child("committed-cd7-metadata-refused",process.execPath,[...script,"--replay"],shadow,1);
+    const marker="Error: 闭包清单与 vendor 不符：\n";
     assert(stale.includes(marker));
-    assert.deepEqual(stale.split(marker)[1].split("\n    at ", 1)[0].trimEnd().split("\n").sort(), expectedStale);
-    checks.oldStalePaths = expectedStale;
-    checks.committedOkReaderRejected = true;
-    // The untouched independent ORCA supplier remains valid in the precommit
-    // product. The source's stale OK ledger cannot be represented as passed.
-    child("committed-replay-orca", process.execPath, [...script, "--replay", "--orca"], process.cwd());
+    assert.deepEqual(stale.split(marker)[1].split("\n    at ",1)[0].trimEnd().split("\n").sort(),expectedStale);
+    checks.oldStalePaths=expectedStale;checks.committedOkReaderRejected=true;
+    // The independent unchanged ORCA reader must really pass on the exact
+    // committed product; never replace it with a regenerated fixture.
+    child("committed-replay-orca",process.execPath,[...script,"--replay","--orca"],process.cwd());
+    checks.actualCommittedOrcaReaderPassed=true;
     const rawExpected = [
-      "2c8b4a32cc5584b6d33f2c45800c598247925fb2ee37063b3ec7a57ff57ea911",
-      "6070ee4821a5ea34e195ec86c83ee51273bb130e78059269aa09081f5a751292",
-      "c168ec292649b35dbab492813bcc6ef523c9f9a5be260d459b87b3cec1cf2db6",
+      "f279013a20c890d02bd439dc29883e4d1e199bba0042033d9aa2b8790d38ad05",
+      "6d3735a2c7b5621d4ce4511e9d254058eaeeb4eec34550dbca2c98b47a1e9234",
+      "937a7bffebdefc21b73c6e29f8be614f5f22762306a8f5b7abf53e00edc45b54",
     ];
     // Generate once for this exact source and verify a second deterministic
     // pass on the same shadow. Never test a modified product checkout.
@@ -458,7 +455,7 @@ if (process.argv[2] === "--source-qualification") {
         const value = JSON.parse(result);
         assert.deepEqual(Object.keys(value).sort(), ["added", "modified", "removed", "stale", "testsModified", "unregistered"]);
         const counts = Object.fromEntries(Object.entries(value).map(([name, rows]) => [name, rows.length]));
-        assert.deepEqual(counts, { modified: 196, testsModified: 49, removed: 12, added: 418, unregistered: 0, stale: 0 });
+        assert.deepEqual(counts, { modified: 197, testsModified: 49, removed: 12, added: 420, unregistered: 0, stale: 0 });
         assert(value.testsModified.includes("core/src/markdown/fixtures/perf/generate.ts"));
         checks.actualG02 = counts;
       }
@@ -506,147 +503,404 @@ if (process.argv[2] === "--source-qualification") {
     // No real product build may run against a different/mutated source.
     assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
     active = "source-identity-final";
-    checks.candidateGenerationQualified = rawMatches;
-    assert.equal(changedCanonical.length, 3, "precommit source is expected to carry the old complete supplier");
+    checks.candidateGenerationQualified=rawMatches;
+    assert.equal(changedCanonical.length,3,"exact precommit e37 carries previous cd7 supplier");
     reportExit(rawMatches
-      ? "canonical candidate delta retained; immutable source NOT accepted; only narrow source-owner qualification allowed"
-      : "canonical raw mismatch; exact allowed delta retained, no qualification",
-    rawMatches);
+      ? "exact original two-pin replay and canonical fourteen-path format candidate retained; source is precommit, not immutable acceptance; original graph checks may run against the unmodified e37 tree"
+      : "canonical raw mismatch; exact allowed candidate retained but not qualified",rawMatches);
   } catch {
     reportExit("source qualification failed at " + active, false);
   }
 }
 
 
+
 if (process.argv[2] === "--owner-projection-qualification") {
-  // Both negative trials use the actual tests-first commits, not a fabricated
-  // reverted product. Both positives use the same immutable product commit.
-  // These scoped Vite graphs are not complete renderer builds or byte budgets.
-  const plans = [{"id":"navigation","old":"3b724abe7989beea5826b6cfdc2a59f9d0fa5c3c","test":"packages/editor/test/editor-navigation-event-ownership.test.ts","name":"closed ordinary and source editor navigation does not ship either hidden upstream presentation owner","paths":["packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts","packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldErrorTokens":["outline","problems","events"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"c23e6c3fb43e24ed03e1da01623d2b393ebe6689","sha256":"c2a0bf3c86d6ca271e66772946eebb5bce5c5dfb617c0c15d626c6c97788b1e5"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"c7eb1e313918ff7a270b81a9f9e8cd8bf0d94eae","sha256":"6808c1685c463435920bdfc5e2a1e52aa3918342765a9d1196531d0a73ccda35"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"9bc7bdaba5e932fabdcd7d61b486c419c21677e7","sha256":"7ab5200c044edaea9f9e692e512fc9b7b679e07c223163b0fac13c3d7de36405"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"8c2ccba0fe7ee9d7fa0e2f964d6b0c97a878ba69","sha256":"e0699e46c46c99e30ed7b6fc28148ad08176a930bfc67d8465ffc505c212597e"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"53033d819f9950799439615fafe197dd69c40f3b","sha256":"4e309973d8590617a69844f022cd3a59b52840c5cb867b2e085dc3cd5dda297f"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"8397f0dbeecb993529366620a6f6f3de0aa2b209","sha256":"b13c50451957b314d6f8698e11453e5df583127f6808f6bee7bb436497dd29cf"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"581f6e0da4a51a64dfcc256c47f27f977fda1173","sha256":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"e8c4a0faf3469c8ff7a29de0cabd0e96791ad9a3","sha256":"49832497bfa3aa9c97095c5974911744880b42fabaaa2d394ef1542b2246f6ba"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"dba38d829f33c3cfd22b29941466057928cc674f","sha256":"42f297c3deb8504560e6b0acaca130c32076bf492de382d27c39373c257cba34"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"26ae10e6d29f9ce20d5ade8d1374ee406178985e","sha256":"f124a46f6d9871e9d65524c45bc3a71b89451d2b8acd012087057095de79fe77"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"a468980b8f57858ea22be882c9bdbd3d162d1ea6","sha256":"7a59f31879a7e4a2cd8455e4558acf8365dd9bc10aeed182e46b38321c021b95"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"2e81ff2d980c380c5f89613e39c33200e3ee0286","sha256":"434c1d81efb676615acccb4eb092d2bd705cea9706b4ff3d051d8790d2d41f84"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"e86d233159e08f32d05db77c49d45c1bcd7fb136","sha256":"9ed37eacbe0124026ea0043a24df4a137e47523e9bbbfbd754b262e7437b55ce"},"packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts":{"blob":"a4004686369f5b47050d9e1300bdde6b2d4893a9","sha256":"33983c7cd829ee86d9d1c6d89e9137e7f17a6411183df8f2d965cfabdf47703a"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"581f6e0da4a51a64dfcc256c47f27f977fda1173","sha256":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"oldTree":"5dfc2cb189f43948e4c3a83749b08fef92e8e998"},{"id":"property-rows","old":"68148cfc0ef9ab749572d3f6d68b0341f53e767d","test":"packages/editor/test/hosted-property-row-demand-ownership.test.ts","name":"hosted rich entry leaves actual property rows for property use, including the public readonly export","paths":["packages/editor/src/rich/index.ts","packages/editor/src/rich/RichMarkdownEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx","packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx"],"oldErrorTokens":["row","widget"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"584bb01eed0d32b3ea5365aef6fd5e2fd8bd82c3","sha256":"8d6f02bd419143cc8775e4e40578c3aa91ac8dc71d1e2072e0fd0566229f3846"},"packages/editor/src/rich/index.ts":{"blob":"c2f73d8ebd6f9ef33cbd9ccad6c80312957305b3","sha256":"c587b9c6c70e76f02a23aa5568b747605dd564ca9f50833b0241f3ad7c1849f7"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"a2dbd21c3af3a90be862d0eab62f1bff9852ccbb","sha256":"d74bd209c2d6b55c3e721101320ffb0b48a0ff09209e8322bf02772573fce9dd"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"38dc9c5bd70684d3294e502791801e6e4de744f3","sha256":"79d3995a0c87b696e4cd8dc575a729bb3608c82230d12ed96fdb559d974a966c"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"3ec5325f9a0c63dcb0f2730395e848cb258bd5f1","sha256":"fc73f9923adbeceebb87695f0d7716f006f7a99abeda51410527499b198769ab"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"183ac32d6c8c123c25ae0c3cc36453c4bc819595","sha256":"d952016c430ce1170a58e840695364466f944d6eda9332e0dd6a2a1c234f6d7b"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"86bca5e5c667b181955ca10f09d3ec3083325aea","sha256":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"1f1186ad21bbca08d01b90972c29270d867e0a4e","sha256":"2bc4dec94b6ad7f18321f2d2dc39684ed22e23a6a719c5f4c14b14bc1202cb74"},"packages/editor/src/rich/index.ts":{"blob":"6c556111bf72db0eca0d6edbf34a3c5e0797b51c","sha256":"55b6880a731576f11d4008523c224fa91bfefdfee0cb21080fefa5c5b9109ad2"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx":{"blob":"7594b7af314f98e243c3f11f162c3ae6268b8c8e","sha256":"282334d298c5a1314210f99b0a9c0a5bcdcc3159c77fb8d620da22734d1c7705"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"57ce9ad281a18495c20fe51fa0d0a5cf7927e0d5","sha256":"12ac0364459cd95f2e965693dae91df49e6e7b570e8f2b2020b2e3a01d9a46f7"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx":{"blob":"1cdf314bd93cc2149b22a6cd902bc970a5beadc2","sha256":"d812e34bfe46e7f2f694aff1d88008279c5efbb5ff51fcd03621f368b3f3b212"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"7c2e7cfefaa390f73e09bccdad0ce707ab623ae4","sha256":"f49fa30d8a2e53588b1b7d6574c4b8f33415620446949642f7774fa99ceb923d"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx":{"blob":"729315d762928a34f8c9d522627a989cd1643abe","sha256":"30f71632330644f5ca13746d0e4814d4881ff712160309adf1fbf977e7b3fad0"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx":{"blob":"2bdb8cfdd6eecaddca6034bd98777b1d3d00cfeb","sha256":"8bd1973936de8b38c60d43a27a8be27f4cc5250e3e61f96f4c6c81d1096e6f89"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"9a30c88cc20e1332a738cbab0bb35f7bc15fa8fe","sha256":"baa88d683e26996ff83559e58b444e899516a144fc1d37839e3be07dce160d46"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"6495fda8deaa62752a87652d6898f4eeaf35d372","sha256":"5b8fc28d8fc63eb1e1403d75665f78aa833d70854150b452cb57c9c34ebdba3a"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx":{"blob":"0fd09d09b50521497fcabd0bf98ad67ed1fc3d08","sha256":"073e7f462630ba208e0582aa7f5ee803360bdf15f9973d5c4f5fa1ce0c8afcf9"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx":{"blob":"5cfa109839d143be7788f8846b7a1241683b913a","sha256":"e087c6f151650e521c366923a3a54c0e94944cdc081ec190a7f7642c25be5076"},"packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts":{"blob":"02c7955f0560e56f23b851fd84049097979a6ead","sha256":"f98c3b86a9d6a2ed59e1f6445e986ad48d66c4369a76b95938de2d8f334a7b54"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"86bca5e5c667b181955ca10f09d3ec3083325aea","sha256":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8"}},"oldTree":"8d89e46cce2222f29475a77b856709d5161481a9"}];
+  const plans = [{"id":"navigation","old":"3b724abe7989beea5826b6cfdc2a59f9d0fa5c3c","test":"packages/editor/test/editor-navigation-event-ownership.test.ts","name":"closed ordinary and source editor navigation does not ship either hidden upstream presentation owner","paths":["packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts","packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts"],"oldErrorTokens":["outline","problems","events"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"c23e6c3fb43e24ed03e1da01623d2b393ebe6689","sha256":"c2a0bf3c86d6ca271e66772946eebb5bce5c5dfb617c0c15d626c6c97788b1e5"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"c7eb1e313918ff7a270b81a9f9e8cd8bf0d94eae","sha256":"6808c1685c463435920bdfc5e2a1e52aa3918342765a9d1196531d0a73ccda35"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"9bc7bdaba5e932fabdcd7d61b486c419c21677e7","sha256":"7ab5200c044edaea9f9e692e512fc9b7b679e07c223163b0fac13c3d7de36405"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"8c2ccba0fe7ee9d7fa0e2f964d6b0c97a878ba69","sha256":"e0699e46c46c99e30ed7b6fc28148ad08176a930bfc67d8465ffc505c212597e"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"53033d819f9950799439615fafe197dd69c40f3b","sha256":"4e309973d8590617a69844f022cd3a59b52840c5cb867b2e085dc3cd5dda297f"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"8397f0dbeecb993529366620a6f6f3de0aa2b209","sha256":"b13c50451957b314d6f8698e11453e5df583127f6808f6bee7bb436497dd29cf"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"581f6e0da4a51a64dfcc256c47f27f977fda1173","sha256":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/vendor/open-knowledge/app/src/components/LinksPanel.tsx":{"blob":"e8c4a0faf3469c8ff7a29de0cabd0e96791ad9a3","sha256":"49832497bfa3aa9c97095c5974911744880b42fabaaa2d394ef1542b2246f6ba"},"packages/editor/src/vendor/open-knowledge/app/src/components/OutlinePanel.tsx":{"blob":"dba38d829f33c3cfd22b29941466057928cc674f","sha256":"42f297c3deb8504560e6b0acaca130c32076bf492de382d27c39373c257cba34"},"packages/editor/src/vendor/open-knowledge/app/src/components/ProblemsPanel.tsx":{"blob":"26ae10e6d29f9ce20d5ade8d1374ee406178985e","sha256":"f124a46f6d9871e9d65524c45bc3a71b89451d2b8acd012087057095de79fe77"},"packages/editor/src/vendor/open-knowledge/app/src/editor/SourceEditor.tsx":{"blob":"a468980b8f57858ea22be882c9bdbd3d162d1ea6","sha256":"7a59f31879a7e4a2cd8455e4558acf8365dd9bc10aeed182e46b38321c021b95"},"packages/editor/src/vendor/open-knowledge/app/src/editor/TiptapEditor.tsx":{"blob":"2e81ff2d980c380c5f89613e39c33200e3ee0286","sha256":"434c1d81efb676615acccb4eb092d2bd705cea9706b4ff3d051d8790d2d41f84"},"packages/editor/src/vendor/open-knowledge/app/src/editor/extensions/markdown-lint-decorations.ts":{"blob":"e86d233159e08f32d05db77c49d45c1bcd7fb136","sha256":"9ed37eacbe0124026ea0043a24df4a137e47523e9bbbfbd754b262e7437b55ce"},"packages/editor/src/vendor/open-knowledge/app/src/editor/navigation-event-contract.ts":{"blob":"a4004686369f5b47050d9e1300bdde6b2d4893a9","sha256":"33983c7cd829ee86d9d1c6d89e9137e7f17a6411183df8f2d965cfabdf47703a"},"packages/editor/test/editor-navigation-event-ownership.test.ts":{"blob":"5a84f64d137a40ab5de0eb2eeaed8a5f1e8df1a4","sha256":"725f0419cf50dab233249e467ddbc2cea7d83a336ab1c5a05eac3fab2da86d51"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"}},"oldTree":"5dfc2cb189f43948e4c3a83749b08fef92e8e998","originalTestSha":"9e0b98e819a8fcba0b3ee2484858ecf3ba15ff38af344a9ca97b3dc2425d111d","canonicalTestSha":"725f0419cf50dab233249e467ddbc2cea7d83a336ab1c5a05eac3fab2da86d51"},{"id":"property-rows","old":"68148cfc0ef9ab749572d3f6d68b0341f53e767d","test":"packages/editor/test/hosted-property-row-demand-ownership.test.ts","name":"hosted rich entry leaves actual property rows for property use, including the public readonly export","paths":["packages/editor/src/rich/index.ts","packages/editor/src/rich/RichMarkdownEditor.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx","packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx"],"oldMissing":["packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx","packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx"],"oldErrorTokens":["row","widget"],"exactOldEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"584bb01eed0d32b3ea5365aef6fd5e2fd8bd82c3","sha256":"8d6f02bd419143cc8775e4e40578c3aa91ac8dc71d1e2072e0fd0566229f3846"},"packages/editor/src/rich/index.ts":{"blob":"c2f73d8ebd6f9ef33cbd9ccad6c80312957305b3","sha256":"c587b9c6c70e76f02a23aa5568b747605dd564ca9f50833b0241f3ad7c1849f7"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"a2dbd21c3af3a90be862d0eab62f1bff9852ccbb","sha256":"d74bd209c2d6b55c3e721101320ffb0b48a0ff09209e8322bf02772573fce9dd"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"38dc9c5bd70684d3294e502791801e6e4de744f3","sha256":"79d3995a0c87b696e4cd8dc575a729bb3608c82230d12ed96fdb559d974a966c"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"3ec5325f9a0c63dcb0f2730395e848cb258bd5f1","sha256":"fc73f9923adbeceebb87695f0d7716f006f7a99abeda51410527499b198769ab"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"183ac32d6c8c123c25ae0c3cc36453c4bc819595","sha256":"d952016c430ce1170a58e840695364466f944d6eda9332e0dd6a2a1c234f6d7b"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"86bca5e5c667b181955ca10f09d3ec3083325aea","sha256":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8"}},"exactNewEntries":{"package.json":{"blob":"18cf6aa683f496566beaa4d6498dbe0639375399","sha256":"ce9548a9bdcaba097ca322f116edff7ab1bc95fabfd0e7eadd5a64d6770dea25"},"packages/editor/package.json":{"blob":"d8135b5a8f00f8059f8bba9c5a7dd328c4d4e1b6","sha256":"616b99fe2d990e2318c4ad8bb145c699722cc680d7cc9581d3aec3726ffdb5c8"},"packages/editor/src/rich/RichMarkdownEditor.tsx":{"blob":"8e6938c0dfacd51004671d79cfcdc21710d0ec46","sha256":"2130899fe75098834e0e64971b977cd275829b2be774a6ab86b804c57e249cfb"},"packages/editor/src/rich/index.ts":{"blob":"6c556111bf72db0eca0d6edbf34a3c5e0797b51c","sha256":"55b6880a731576f11d4008523c224fa91bfefdfee0cb21080fefa5c5b9109ad2"},"packages/editor/src/vendor/open-knowledge/app/src/comments/PropertyCommentButton.tsx":{"blob":"3013a20f4253e356cffaeb97c575b120c9d184f4","sha256":"50e3098adfc4485475892764df66cd718d6e93ccffc6c00e25c1930a15ec0097"},"packages/editor/src/vendor/open-knowledge/app/src/components/AddPropertyNameField.tsx":{"blob":"9ea6c7dabc6e6485ff2688112904f2935a7a074d","sha256":"42c0651f491a9c8f830373cdb16726b455f8a015392505c56f159e41d228cde1"},"packages/editor/src/vendor/open-knowledge/app/src/components/DeferredPropertyPanel.tsx":{"blob":"7594b7af314f98e243c3f11f162c3ae6268b8c8e","sha256":"282334d298c5a1314210f99b0a9c0a5bcdcc3159c77fb8d620da22734d1c7705"},"packages/editor/src/vendor/open-knowledge/app/src/components/FrontmatterRow.tsx":{"blob":"57ce9ad281a18495c20fe51fa0d0a5cf7927e0d5","sha256":"12ac0364459cd95f2e965693dae91df49e6e7b570e8f2b2020b2e3a01d9a46f7"},"packages/editor/src/vendor/open-knowledge/app/src/components/ObjectWidget.tsx":{"blob":"d7a5524f6b7e7fd71b46aa94cda825c216d8359b","sha256":"685c2514b97cd3aad428fb58ea714c55a67e11157a23acc6e901e7239749c2de"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyAddFooter.tsx":{"blob":"1cdf314bd93cc2149b22a6cd902bc970a5beadc2","sha256":"d812e34bfe46e7f2f694aff1d88008279c5efbb5ff51fcd03621f368b3f3b212"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanel.tsx":{"blob":"7c2e7cfefaa390f73e09bccdad0ce707ab623ae4","sha256":"f49fa30d8a2e53588b1b7d6574c4b8f33415620446949642f7774fa99ceb923d"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelController.tsx":{"blob":"729315d762928a34f8c9d522627a989cd1643abe","sha256":"30f71632330644f5ca13746d0e4814d4881ff712160309adf1fbf977e7b3fad0"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyPanelRows.tsx":{"blob":"2bdb8cfdd6eecaddca6034bd98777b1d3d00cfeb","sha256":"8bd1973936de8b38c60d43a27a8be27f4cc5250e3e61f96f4c6c81d1096e6f89"},"packages/editor/src/vendor/open-knowledge/app/src/components/PropertyWidgets.tsx":{"blob":"9a30c88cc20e1332a738cbab0bb35f7bc15fa8fe","sha256":"baa88d683e26996ff83559e58b444e899516a144fc1d37839e3be07dce160d46"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanel.tsx":{"blob":"6495fda8deaa62752a87652d6898f4eeaf35d372","sha256":"5b8fc28d8fc63eb1e1403d75665f78aa833d70854150b452cb57c9c34ebdba3a"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyPanelController.tsx":{"blob":"0fd09d09b50521497fcabd0bf98ad67ed1fc3d08","sha256":"073e7f462630ba208e0582aa7f5ee803360bdf15f9973d5c4f5fa1ce0c8afcf9"},"packages/editor/src/vendor/open-knowledge/app/src/components/ReadonlyPropertyRows.tsx":{"blob":"5cfa109839d143be7788f8846b7a1241683b913a","sha256":"e087c6f151650e521c366923a3a54c0e94944cdc081ec190a7f7642c25be5076"},"packages/editor/src/vendor/open-knowledge/app/src/components/property-value-model.ts":{"blob":"02c7955f0560e56f23b851fd84049097979a6ead","sha256":"f98c3b86a9d6a2ed59e1f6445e986ad48d66c4369a76b95938de2d8f334a7b54"},"packages/editor/test/fixtures/vite-ownership-output.mjs":{"blob":"69dafa01d11dbdbe07b20325988312f33f386005","sha256":"1a421ff1d5cb2ee36b64838d3503a4d498098311b542c46e35168703a69a5140"},"packages/editor/test/hosted-property-row-demand-ownership.test.ts":{"blob":"89847c4553be8730c9da3d7f389b4da349aea920","sha256":"4470155265d218ee90c69257b0752e3aa2ac4cd8d23b4bfabbd3b1c73ff4d51e"}},"oldTree":"8d89e46cce2222f29475a77b856709d5161481a9","originalTestSha":"d3480dbe4a9da50cd85a9d1163a2124d4e49e192371b3aa151ac3d9e4c4e60c8","canonicalTestSha":"4470155265d218ee90c69257b0752e3aa2ac4cd8d23b4bfabbd3b1c73ff4d51e"}];
   const proof = [];
   let active = "owner-projection-preflight";
+  let shapeControls;
   const ownerRoot = path.join(runRoot, "owner-projection");
   const productNodeModules = path.join(process.cwd(), "node_modules");
   const digest = rendererDigest;
-  const lock = fs.readFileSync("pnpm-lock.yaml");
-  const lockHash = digest(lock);
-  function report(passed) {
-    fs.writeFileSync(path.join(output, "owner-projection-qualification.json"), JSON.stringify({
-      product, candidate, scope: "actual tests-first negative and actual same-product scoped Vite positive",
-      nativeFirstUse: false, fullRendererBuild: false, productAccepted: false,
-      passed, active, lockHash, proof,
-    }, null, 2) + "\n", { flag: "wx" });
-    process.exit(passed ? 0 : 1);
+  const lockHash = digest(fs.readFileSync("pnpm-lock.yaml"));
+  const require = createRequire(path.join(process.cwd(),"package.json"));
+  function report(passed){
+    fs.writeFileSync(path.join(output,"owner-projection-qualification.json"),JSON.stringify({
+      product,candidate,scope:"actual old/new scoped Vite with diagnostic-only shadow instrumentation; original assertions unchanged",
+      nativeFirstUse:false,fullRendererBuild:false,productAccepted:false,passed,active,lockHash,shapeControls,proof,
+    },null,2)+"\n",{flag:"wx"});process.exit(passed?0:1);
   }
-  function bytesAt(commit, file, expected) {
-    assert(!path.isAbsolute(file) && file.split("/").every(p => p && p !== "." && p !== ".." && p !== ".git"));
-    const value = execFileSync("git", ["show", commit + ":" + file], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
-    assert.equal(createHash("sha1").update("blob " + value.length + "\0").update(value).digest("hex"), expected.blob);
-    assert.equal(digest(value), expected.sha256);
-    return value;
+  function bytesAt(commit,file,expected){
+    assert(!path.isAbsolute(file)&&file.split("/").every(p=>p&&p!=="."&&p!==".."&&p!==".git"));
+    const value=execFileSync("git",["show",commit+":"+file],{timeout:20000,maxBuffer:2*1024*1024});
+    assert.equal(createHash("sha1").update("blob "+value.length+"\0").update(value).digest("hex"),expected.blob);
+    assert.equal(digest(value),expected.sha256);return value;
   }
-  try {
-    assert.equal(fs.realpathSync.native(productNodeModules), productNodeModules);
-    assert(fs.lstatSync(productNodeModules).isDirectory());
-    assert.equal(json(path.join(productNodeModules, "vite/package.json")).version, "8.3.7");
-    assert.equal(json(path.join(productNodeModules, "vitest/package.json")).version, "3.2.7");
-    assert.equal(json(path.join(productNodeModules, "typescript/package.json")).version, "5.9.3");
-    fs.mkdirSync(ownerRoot, { mode: 0o700 });
-    for (const plan of plans) {
-      assert.equal(git("show", "-s", "--format=%T", plan.old), plan.oldTree);
-      git("merge-base", "--is-ancestor", plan.old, product);
-      for (const trial of ["old", "new"]) {
-        active = plan.id + "-" + trial;
-        const commit = trial === "old" ? plan.old : product;
-        const expected = trial === "old" ? plan.exactOldEntries : plan.exactNewEntries;
-        assert.equal(digest(execFileSync("git", ["show", commit + ":pnpm-lock.yaml"], { maxBuffer: 8 * 1024 * 1024 })), lockHash);
-        const dir = path.join(ownerRoot, active);
-        fs.mkdirSync(dir, { mode: 0o700 });
-        const paths = ["package.json", "packages/editor/package.json", "packages/editor/test/fixtures/vite-ownership-output.mjs", plan.test, ...plan.paths];
-        const absent = paths.filter(name => !expected[name]);
-        assert.deepEqual(absent.sort(), (trial === "old" ? [...plan.oldMissing] : []).sort());
-        const actualRows = execFileSync("git", ["ls-tree", "-rz", commit, "--", ...paths], { maxBuffer: 2 * 1024 * 1024 })
-          .toString("utf8").split("\0").filter(Boolean).map(line => {
-            const [meta, name] = line.split("\t");
-            const [mode, kind, oid] = meta.split(" ");
-            assert.equal(mode, "100644"); assert.equal(kind, "blob");
-            assert.equal(oid, expected[name]?.blob);
-            return name;
-          });
-        assert.deepEqual(actualRows.sort(), Object.keys(expected).sort());
-        for (const [name, identity] of Object.entries(expected)) {
-          const dst = path.join(dir, name);
-          fs.mkdirSync(path.dirname(dst), { recursive: true, mode: 0o700 });
-          fs.writeFileSync(dst, bytesAt(commit, name, identity), { flag: "wx", mode: 0o600 });
+  function syntaxShape(source,filename){
+    const ts=require("typescript");assert.equal(ts.version,"5.9.3");
+    const sf=ts.createSourceFile(filename,source.toString("utf8"),ts.ScriptTarget.Latest,true);
+    assert.equal(sf.parseDiagnostics.length,0);
+    const semanticFlags=ts.NodeFlags.BlockScoped|ts.NodeFlags.Ambient|ts.NodeFlags.Namespace|ts.NodeFlags.GlobalAugmentation;
+    const walk=node=>{
+      const children=[];ts.forEachChild(node,child=>{children.push(walk(child));});
+      return [node.kind,node.flags&semanticFlags,!ts.isSourceFile(node)&&typeof node.text==="string"?node.text:null,
+        typeof node.operator==="number"?node.operator:null,typeof node.token==="number"?node.token:null,children];
+    };
+    return digest(Buffer.from(JSON.stringify(walk(sf))));
+  }
+
+  function instrument(original,plan) {
+    let source=original;
+    const before=(needle,addition)=>{
+      assert(source.split(needle).length===2, "diagnostic insertion anchor differs");
+      source=source.replace(needle,addition+needle);
+    };
+    source='import { appendFileSync, lstatSync, realpathSync } from "node:fs";\n'+source;
+    const rootExpression=plan.id==="navigation"?'path.resolve(editorRoot,"../..")':'path.resolve(root,"../..")';
+    const roots=plan.id==="navigation"?"{ outline, problems, events: eventOwner, ...inputs }":"{ widget, row, body, readonlyBody, demand, model, ...inputs }";
+    const helpers=`
+function qaRecord(phase: string, data: Record<string, unknown> = {}) {
+  const target = path.join(${rootExpression}, "owner-graph-observations.jsonl");
+  if(process.env["HUHU_OWNER_GRAPH_EVIDENCE"]!==target||
+     realpathSync.native(target)!==target||!lstatSync(target).isFile()||lstatSync(target).isSymbolicLink()||lstatSync(target).nlink!==1)
+    throw new Error("private graph observation destination differs");
+  appendFileSync(target, JSON.stringify({phase,...data})+"\\n");
+}
+async function qaBuild(options: Parameters<typeof build>[0]) {
+  qaRecord("build-start");
+  const result=await build(options);
+  const chunks=emittedOwnershipChunks(result);
+  const known=${roots};
+  const names=new Map(chunks.map((chunk,index)=>[chunk.fileName,index] as const));
+  const exportsToCheck=["OutlinePanel","OUTLINE_NAV_EVENT","ProblemsPanel","LINT_NAV_EVENT","ReadonlyPropertyPanel","ReadonlyRow","PropertyPanel"];
+  const knownModules=(ids: string[])=>Object.entries(known).filter(([,id])=>ids.some(value=>normalized(value)===normalized(id))).map(([key])=>key).sort();
+  qaRecord("emitted-graph", {count:chunks.length, chunks:chunks.map((chunk,index)=>({
+    index, isEntry:chunk.isEntry,
+    namedEntry:Object.keys(inputs).filter(key=>key===chunk.name),
+    facadeMatches:chunk.facadeModuleId?knownModules([chunk.facadeModuleId]):[],
+    modules:knownModules(Object.keys(chunk.modules)),
+    knownExports:exportsToCheck.filter(name=>chunk.exports.includes(name)),
+    staticLocal:chunk.imports.flatMap(name=>names.has(name)?[names.get(name)!]:[]),
+    dynamicLocal:chunk.dynamicImports.flatMap(name=>names.has(name)?[names.get(name)!]:[]),
+  }))});
+  return result;
+}
+`;
+    before('test("',helpers+"\n");
+    assert(source.split("const result = await build({").length===2);
+    source=source.replace("const result = await build({","const result = await qaBuild({");
+    if(plan.id==="navigation"){
+      before('  expect(entry("outline").exports)', '  qaRecord("compat-outline-before");\n');
+      before('  expect(entry("problems").exports)', '  qaRecord("compat-outline-passed");\n  qaRecord("compat-problems-before");\n');
+      before('  const observation = Object.fromEntries(', '  qaRecord("compat-problems-passed");\n');
+      before('  expect(observation).toEqual(', '  qaRecord("closure-before",{observation});\n');
+      before('  // The leaf must stay completely synchronous:', '  qaRecord("closure-passed");\n');
+      before('  const source = ts.createSourceFile(', '  qaRecord("leaf-before");\n');
+    }else{
+      before('  expect(entry("host").exports)', '  qaRecord("compat-host-before");\n');
+      before('  expect(entry("eager").exports)', '  qaRecord("compat-host-passed");\n  qaRecord("compat-eager-before");\n');
+      before('  expect(entry("eagerReadonly").exports)', '  qaRecord("compat-eager-passed");\n  qaRecord("compat-readonly-before");\n');
+      before('  expect(closure("eager", false)', '  qaRecord("compat-readonly-passed");\n  qaRecord("legacy-row-before");\n');
+      before('  expect(closure("eagerReadonly", false)', '  qaRecord("legacy-row-passed");\n  qaRecord("legacy-widget-before");\n');
+      before('  // The old graph fails here', '  qaRecord("legacy-widget-passed");\n');
+      before('    expect({ row: cold.has(normalized(row))', '    qaRecord("cold-before",{name,row:cold.has(normalized(row)),widget:cold.has(normalized(widget))});\n');
+      before('    expect(cold.has(normalized(inputs.eager)))', '    qaRecord("cold-row-widget-passed",{name});\n');
+      before('    const used = closure(name, true);', '    qaRecord("cold-all-passed",{name});\n');
+      before('    for (const owner of [row, widget, body, readonlyBody])', '    qaRecord("dynamic-before",{name,row:used.has(normalized(row)),widget:used.has(normalized(widget)),body:used.has(normalized(body)),readonlyBody:used.has(normalized(readonlyBody))});\n');
+    }
+    const ending=source.lastIndexOf("\n});");
+    assert(ending>0);
+    source=source.slice(0,ending)+'\n  qaRecord("test-passed");'+source.slice(ending);
+    return source;
+  }
+
+  const knownPhases=new Set(["build-start","emitted-graph","compat-outline-before","compat-outline-passed","compat-problems-before","compat-problems-passed","closure-before","closure-passed","leaf-before","compat-host-before","compat-host-passed","compat-eager-before","compat-eager-passed","compat-readonly-before","compat-readonly-passed","legacy-row-before","legacy-row-passed","legacy-widget-before","legacy-widget-passed","cold-before","cold-row-widget-passed","cold-all-passed","dynamic-before","test-passed"]);
+  const moduleNames=new Set(["rich","source","lint","links","outline","problems","events","host","eager","eagerReadonly","widget","row","body","readonlyBody","demand","model"]);
+  const exportsNames=new Set(["OutlinePanel","OUTLINE_NAV_EVENT","ProblemsPanel","LINT_NAV_EVENT","ReadonlyPropertyPanel","ReadonlyRow","PropertyPanel"]);
+  const validKeys=(obj,keys)=>obj&&typeof obj==="object"&&JSON.stringify(Object.keys(obj).sort())===JSON.stringify([...keys].sort());
+  function readObservations(file){
+    assert(fs.lstatSync(file).isFile()&&fs.realpathSync.native(file)===file&&fs.statSync(file).size<=128*1024);
+    const rows=fs.readFileSync(file,"utf8").split("\n").filter(Boolean).map(line=>JSON.parse(line));assert(rows.length<=40);
+    for(const row of rows){
+      assert(knownPhases.has(row.phase));
+      if(row.phase==="emitted-graph"){
+        assert(validKeys(row,["phase","count","chunks"])&&Number.isSafeInteger(row.count)&&row.count>=0&&row.count<=100&&row.chunks.length===row.count);
+        const ids=new Set();
+        for(const c of row.chunks){
+          assert(validKeys(c,["index","isEntry","namedEntry","facadeMatches","modules","knownExports","staticLocal","dynamicLocal"]));
+          assert(Number.isSafeInteger(c.index)&&c.index>=0&&c.index<row.count&&!ids.has(c.index));ids.add(c.index);assert(typeof c.isEntry==="boolean");
+          for(const k of ["namedEntry","facadeMatches","modules"])assert(Array.isArray(c[k])&&c[k].every(x=>moduleNames.has(x)));
+          assert(Array.isArray(c.knownExports)&&c.knownExports.every(x=>exportsNames.has(x)));
+          for(const k of ["staticLocal","dynamicLocal"])assert(Array.isArray(c[k])&&c[k].every(x=>Number.isSafeInteger(x)&&x>=0&&x<row.count));
         }
-        // The same lock-installed read-only dependency closure serves each
-        // independent graph. Vite/runner caches belong only to this trial.
-        fs.symlinkSync(productNodeModules, path.join(dir, "node_modules"), "dir");
-        const config = path.join(dir, "owner-qualification.config.mjs");
-        const reportFile = path.join(dir, "vitest.json");
-        fs.writeFileSync(config, "export default " + JSON.stringify({
-          cacheDir: path.join(dir, ".owner-cache"),
-          test: { include: [plan.test], environment: "node", maxWorkers: 1, minWorkers: 1, watch: false },
-        }) + ";\n", { flag: "wx", mode: 0o600 });
-        const started = performance.now();
-        const child = spawnSync(process.execPath, [
-          path.join(productNodeModules, "vitest/vitest.mjs"), "run", plan.test,
-          "--config", config, "--root", dir, "--maxWorkers=1", "--minWorkers=1",
-          "--reporter=default", "--reporter=json", "--outputFile.json=" + reportFile,
-        ], { cwd: dir, env: { ...process.env, NO_COLOR: "1", CI: "true" },
-          timeout: 120000, maxBuffer: 8 * 1024 * 1024 });
-        const item = {
-          id: active, commit, tree: git("show", "-s", "--format=%T", commit),
-          sourceFiles: actualRows.length, absentExact: absent,
-          expectedExit: trial === "old" ? 1 : 0, actualExit: child.status,
-          processExited: !child.error && !child.signal && Number.isInteger(child.status),
-          elapsedMs: Math.round(performance.now() - started),
-          stdoutSha256: digest(child.stdout ?? Buffer.alloc(0)), stderrSha256: digest(child.stderr ?? Buffer.alloc(0)),
-        };
+      }else if(row.phase==="closure-before"){
+        assert(validKeys(row,["phase","observation"])&&validKeys(row.observation,["rich","source","lint","links"]));
+        for(const c of Object.values(row.observation))assert(validKeys(c,["outline","problems","events"])&&Object.values(c).every(x=>typeof x==="boolean"));
+      }else if(row.phase==="cold-before"){
+        assert(validKeys(row,["phase","name","row","widget"])&&["host","rich"].includes(row.name)&&typeof row.row==="boolean"&&typeof row.widget==="boolean");
+      }else if(row.phase==="dynamic-before"){
+        assert(validKeys(row,["phase","name","row","widget","body","readonlyBody"])&&["host","rich"].includes(row.name)&&[row.row,row.widget,row.body,row.readonlyBody].every(x=>typeof x==="boolean"));
+      }else if(["cold-row-widget-passed","cold-all-passed"].includes(row.phase))assert(validKeys(row,["phase","name"])&&["host","rich"].includes(row.name));
+      else assert(validKeys(row,["phase"]));
+    }
+    return rows;
+  }
+  function graphAssertionObserved(plan,trial,rows){
+    const emitted=rows.find(x=>x.phase==="emitted-graph");
+    if(!emitted)return {kind:"build-or-earlier",matched:false};
+    const last=rows.at(-1)?.phase;
+    if(trial==="new")return {kind:last==="test-passed"?"original-all-assertions-passed":"new-original-assertion-incomplete",matched:last==="test-passed"};
+    if(plan.id==="navigation"&&last==="closure-before"){
+      const actual=rows.at(-1).observation;
+      const panels=Object.values(actual).some(x=>x.outline||x.problems);
+      return {kind:panels?"actual-old-navigation-static-owner":"old-no-observed-static-panel",matched:panels&&rows.some(x=>x.phase==="compat-problems-passed")};
+    }
+    if(plan.id==="property-rows"&&last==="cold-before"){
+      const actual=rows.at(-1);
+      return {kind:"actual-old-property-static-owner",matched:actual.name==="host"&&actual.row&&actual.widget&&rows.some(x=>x.phase==="legacy-widget-passed")};
+    }
+    return {kind:"earlier-real-assertion-or-facade",matched:false};
+  }
+  try{
+    assert.equal(fs.realpathSync.native(productNodeModules),productNodeModules);assert(fs.lstatSync(productNodeModules).isDirectory());
+    assert.equal(json(path.join(productNodeModules,"vite/package.json")).version,"8.3.7");
+    assert.equal(json(path.join(productNodeModules,"vitest/package.json")).version,"3.2.7");
+    assert.equal(json(path.join(productNodeModules,"typescript/package.json")).version,"5.9.3");
+    const controlA=Buffer.from("const check=(value: number)=>({ value: value + 1 });");
+    const controlB=Buffer.from("// formatted only\nconst check = (value: number) => ({\n  value: value + 1,\n});\n");
+    const valueChanged=Buffer.from("const check=(value: number)=>({ value: value + 2 });");
+    const operatorChanged=Buffer.from("const check=(value: number)=>({ value: value - 1 });");
+    const shapeA=syntaxShape(controlA,"control.ts");
+    assert.equal(shapeA,syntaxShape(controlB,"control.ts"));
+    assert.notEqual(shapeA,syntaxShape(valueChanged,"control.ts"));
+    assert.notEqual(shapeA,syntaxShape(operatorChanged,"control.ts"));
+    shapeControls={formatOnly:1,semanticNegative:2};
+    fs.mkdirSync(ownerRoot,{mode:0o700});
+    for(const plan of plans){
+      const oldCode=bytesAt(plan.old,plan.test,plan.exactOldEntries[plan.test]);
+      const newCode=bytesAt(product,plan.test,plan.exactNewEntries[plan.test]);
+      const oldShape=syntaxShape(oldCode,plan.test),newShape=syntaxShape(newCode,plan.test);
+      assert.equal(oldShape,newShape,"canonical formatter changed original test semantic syntax shape");
+      assert.equal(git("show","-s","--format=%T",plan.old),plan.oldTree);
+      git("merge-base","--is-ancestor",plan.old,product);
+      for(const trial of ["old","new"]){
+        active=plan.id+"-"+trial;
+        const commit=trial==="old"?plan.old:product, expected=trial==="old"?plan.exactOldEntries:plan.exactNewEntries;
+        assert.equal(digest(execFileSync("git",["show",commit+":pnpm-lock.yaml"],{maxBuffer:8*1024*1024})),lockHash);
+        const dir=path.join(ownerRoot,active);fs.mkdirSync(dir,{mode:0o700});
+        const paths=["package.json","packages/editor/package.json","packages/editor/test/fixtures/vite-ownership-output.mjs",plan.test,...plan.paths];
+        const absent=paths.filter(name=>!expected[name]);assert.deepEqual(absent.sort(),(trial==="old"?[...plan.oldMissing]:[]).sort());
+        const actualRows=execFileSync("git",["ls-tree","-rz",commit,"--",...paths],{maxBuffer:2*1024*1024})
+          .toString("utf8").split("\0").filter(Boolean).map(line=>{
+            const [meta,name]=line.split("\t"),[mode,kind,oid]=meta.split(" ");
+            assert.equal(mode,"100644");assert.equal(kind,"blob");assert.equal(oid,expected[name]?.blob);return name;
+          });
+        assert.deepEqual(actualRows.sort(),Object.keys(expected).sort());
+        // Keep the actual old fixture as the byte-identical diagnostic input
+        // for both sides after proving semantic equivalence to formatted cd7.
+        const instrumented=Buffer.from(instrument(oldCode.toString("utf8"),plan));
+        const original=trial==="old"?oldCode:newCode;
+        for(const [name,identity] of Object.entries(expected)){
+          const dst=path.join(dir,name);fs.mkdirSync(path.dirname(dst),{recursive:true,mode:0o700});
+          const bytes=bytesAt(commit,name,identity);
+          fs.writeFileSync(dst,name===plan.test?instrumented:bytes,{flag:"wx",mode:0o600});
+        }
+        const evidence=path.join(dir,"owner-graph-observations.jsonl");fs.writeFileSync(evidence,"",{flag:"wx",mode:0o600});
+        fs.symlinkSync(productNodeModules,path.join(dir,"node_modules"),"dir");
+        const config=path.join(dir,"owner-qualification.config.mjs"),reportFile=path.join(dir,"vitest.json");
+        fs.writeFileSync(config,"export default "+JSON.stringify({cacheDir:path.join(dir,".owner-cache"),test:{include:[plan.test],environment:"node",maxWorkers:1,minWorkers:1,watch:false}})+";\n",{flag:"wx",mode:0o600});
+        const started=performance.now();
+        const child=spawnSync(process.execPath,[path.join(productNodeModules,"vitest/vitest.mjs"),"run",plan.test,"--config",config,"--root",dir,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--outputFile.json="+reportFile],
+          {cwd:dir,env:{...process.env,NO_COLOR:"1",CI:"true",HUHU_OWNER_GRAPH_EVIDENCE:evidence},timeout:120000,maxBuffer:8*1024*1024});
+        const item={id:active,commit,tree:git("show","-s","--format=%T",commit),sourceFiles:actualRows.length,absentExact:absent,
+          originalTestSHA256:digest(original),commonOriginalTestSHA256:digest(oldCode),semanticShapeSHA256:oldShape,diagnosticOnlyTestSHA256:digest(instrumented),
+          expectedExit:trial==="old"?1:0,actualExit:child.status,processExited:!child.error&&!child.signal&&Number.isInteger(child.status),
+          elapsedMs:Math.round(performance.now()-started),stdoutSha256:digest(child.stdout??Buffer.alloc(0)),stderrSha256:digest(child.stderr??Buffer.alloc(0)),qualified:false};
         proof.push(item);
-        assert(item.processExited);
-        assert(fs.lstatSync(reportFile).isFile());
-        const raw = fs.readFileSync(reportFile);
-        assert(raw.length <= 2 * 1024 * 1024);
-        item.reportSha256 = digest(raw);
-        const observed = JSON.parse(raw.toString("utf8"));
-        assert.equal(observed.testResults.length, 1);
-        const found = observed.testResults[0];
-        assert.equal(path.isAbsolute(found.name) ? path.resolve(found.name) : path.resolve(dir, found.name), path.join(dir, plan.test));
-        assert.equal(found.assertionResults.length, 1);
-        const assertion = found.assertionResults[0];
-        assert.equal(assertion.fullName, plan.name);
-        item.caseName = assertion.fullName;
-        item.caseStatus = assertion.status;
-        item.counts = { total: observed.numTotalTests, passed: observed.numPassedTests, failed: observed.numFailedTests,
-          pending: observed.numPendingTests, todo: observed.numTodoTests };
-        assert.equal(item.actualExit, item.expectedExit);
-        assert.equal(observed.numTotalTests, 1);
-        assert.equal(observed.numPendingTests, 0);
-        assert.equal(observed.numTodoTests ?? 0, 0);
-        assert.equal(observed.numFailedTests, trial === "old" ? 1 : 0);
-        assert.equal(observed.numPassedTests, trial === "old" ? 0 : 1);
-        if (trial === "old") {
-          // A parser/module/fixture failure does not count as a true red
-          // ownership test. Require the actual assertion's observed graph fields.
-          const messages = assertion.failureMessages.join("\n");
-          item.observedGraphTokens = plan.oldErrorTokens.filter(token => messages.includes(token));
-          item.ownershipAssertionMatched = /AssertionError|expected[\s\S]+to (?:deeply )?equal/u.test(messages) &&
-            item.observedGraphTokens.length === plan.oldErrorTokens.length;
-          assert.equal(assertion.status, "failed");
-          assert(item.ownershipAssertionMatched);
-        } else {
-          assert.equal(assertion.status, "passed");
-          assert.equal(assertion.failureMessages.length, 0);
+        assert(item.processExited,"actual graph trial abnormal process termination");
+        // A normally completed but red/unqualified trial must not suppress the
+        // other three trials. Keep actual failures, never mark them green.
+        try{
+          assert(fs.lstatSync(reportFile).isFile());
+          const raw=fs.readFileSync(reportFile);assert(raw.length<=2*1024*1024);item.reportSha256=digest(raw);
+          const observed=JSON.parse(raw.toString("utf8"));assert.equal(observed.testResults.length,1);
+          const found=observed.testResults[0];
+          assert.equal(path.isAbsolute(found.name)?path.resolve(found.name):path.resolve(dir,found.name),path.join(dir,plan.test));
+          assert.equal(found.assertionResults.length,1);
+          const assertion=found.assertionResults[0];assert.equal(assertion.fullName,plan.name);
+          item.caseName=assertion.fullName;item.caseStatus=assertion.status;
+          item.counts={total:observed.numTotalTests,passed:observed.numPassedTests,failed:observed.numFailedTests,pending:observed.numPendingTests,todo:observed.numTodoTests};
+          item.observations=readObservations(evidence);item.assertionStage=graphAssertionObserved(plan,trial,item.observations);
+          // Still require a true assertion failure on the target old graph,
+          // not a build or compatibility-export failure.
+          const messages=assertion.failureMessages.join("\n");
+          const actualAssertion=/AssertionError|expected[\s\S]+to (?:deeply )?equal/u.test(messages);
+          if(trial==="old")item.actualAssertion=actualAssertion;
+          assert.equal(item.actualExit,item.expectedExit);assert.equal(observed.numTotalTests,1);
+          assert.equal(observed.numPendingTests,0);assert.equal(observed.numTodoTests??0,0);
+          assert.equal(observed.numFailedTests,trial==="old"?1:0);assert.equal(observed.numPassedTests,trial==="old"?0:1);
+          assert.equal(assertion.status,trial==="old"?"failed":"passed");
+          assert(item.assertionStage.matched);
+          if(trial==="old")assert(actualAssertion);else assert.equal(assertion.failureMessages.length,0);
+          item.qualified=true;
+        }catch{
+          if(!item.observations){try{item.observations=readObservations(evidence);item.assertionStage=graphAssertionObserved(plan,trial,item.observations);}catch{}}
+          item.qualified=false;
         }
       }
     }
-    assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
-    active = "exact-all-four-scoped-projections";
-    report(true);
-  } catch {
-    report(false);
+    assert.equal(git("status","--porcelain","--untracked-files=no"),"");
+    active="all-four-scoped-projection-attempts";
+    report(proof.length===4&&proof.every(item=>item.qualified));
+  }catch{report(false);}
+}
+
+
+if(process.argv[2]==="--r29-owner-qualification"){
+  const owned=path.join(runRoot,"s");
+  const trialsRoot=path.join(owned,"r29-actual-owner-trials");
+  const testFile="packages/editor/test/deferred-editor-owner-css.test.ts";
+  const originalTestSHA="ff81452287b0bd9d843e865137f18825cc18c3b2bb27eb7ee7ad6f3f661068c6";
+  const lockHash="1af6ff021f9a7cc0d806a3e9c3fdfb2238ca1e66760c41997333a7221abe83a2";
+  const old="534f2c1ce20ceb028af1c7039d23d8d2affe913e";
+  const cases=["existing deferred presentation owners do not leave their private styles in the global editor sheet",
+    "actual host scope and font mapping for each moved rule family, with an unrelated path rejected",
+    "actual Vite scoped importer graph leaves both style owners off the eager editor paths"];
+  const trialPlan=[
+    {side:"old",source:old,tree:"52abc9807593c2ca51adead421bc2d13edeb034e",files:1760,bytes:19529050,indexSHA:"c5b2dca4c0caaa31d1b1302c73e7a3ebb80febbfcf8e441eba68f478225a4c84"},
+    {side:"new",source:product,tree:"b0cb7e9452288d6cf5bfcc83037c04743538d306",files:1762,bytes:19520331,indexSHA:"5a784ac8ae434e71d0950ef69c60c96c1068c5143823ae5ee8107fb174af18ea"}
+  ];
+  const safe=name=>typeof name==="string"&&!path.isAbsolute(name)&&name.split("/").every(x=>x&&x!=="."&&x!==".."&&x!==".git"&&!x.includes("\\")&&!x.includes("\0"));
+  const H=bytes=>rendererDigest(bytes);
+  const report=[];let phase="initial";let instrumentedSHA=null;
+  function finish(ok){fs.writeFileSync(path.join(output,"r29-actual-owner-qualification.json"),JSON.stringify({
+    product,candidate,sourceScope:"same exact precommit test bytes in true old/new scoped Vite/Tailwind/PostCSS; owned editor-only shadows, not stock/cold budget or live UI",
+    originalTestSHA,instrumentedSHA,phase,report,ok},null,2)+"\n",{flag:"wx"});process.exit(ok?0:1);}
+  function instrument(text){
+    const once=(needle,replacement)=>{assert.equal(text.split(needle).length,2,"original R29 diagnostic anchor");text=text.replace(needle,replacement);};
+    once('import { readFileSync } from "node:fs";','import { readFileSync, appendFileSync, lstatSync, realpathSync } from "node:fs";');
+    const helper='\nfunction ownerObservation(phase: string, fields: Record<string, unknown>) {\n  const target=path.join(editorRoot,"r29-owner-observations.jsonl");\n  if(process.env["HUHU_R29_OBSERVATIONS"]!==target||realpathSync.native(target)!==target||!lstatSync(target).isFile()||lstatSync(target).nlink!==1) throw Error("unowned observation path");\n  appendFileSync(target,JSON.stringify({phase,...fields})+"\\n");\n}\n';
+    once('const app = path.join(editorRoot, "src/vendor/open-knowledge/app/src");','const app = path.join(editorRoot, "src/vendor/open-knowledge/app/src");'+helper);
+    once('    expect(owners(css)).toEqual({ mascot: false, property: false, preview: false });',
+      '    ownerObservation("global",{file:filename===globalCss?"host":"vendor",...owners(css)});\n    expect(owners(css)).toEqual({ mascot: false, property: false, preview: false });');
+    once('    root: editorRoot,','    root: editorRoot,\n    cacheDir: path.join(editorRoot,".r29-vite-cache"),');
+    once('  expect(property).toBe(preview);',
+      '  ownerObservation("graph",{assets:[...css.values()],feature:{mascot:css.get(mascot)!.sha256,property:css.get(property)!.sha256,preview:css.get(preview)!.sha256},roots:(Object.keys(inputs) as (keyof typeof inputs)[]).map(key=>({owner:key,eager:[...closure(key,false)].map(f=>css.get(f)!.sha256),reachable:[...closure(key,true)].map(f=>css.get(f)!.sha256)}))});\n  expect(property).toBe(preview);');
+    return Buffer.from(text);
   }
+  const rootNames=["rich","explorer","handoff","nodePanel","preview"];
+  const hex=x=>typeof x==="string"&&/^[a-f0-9]{64}$/.test(x);
+  const exact=(v,keys)=>v&&typeof v==="object"&&JSON.stringify(Object.keys(v).sort())===JSON.stringify([...keys].sort());
+  function observations(file){
+    assert(fs.lstatSync(file).isFile()&&fs.realpathSync.native(file)===file&&fs.statSync(file).size<=128*1024);
+    const rows=fs.readFileSync(file,"utf8").split("\n").filter(Boolean).map(line=>JSON.parse(line));
+    assert(rows.length<=3);
+    for(const r of rows){
+      if(r.phase==="global")assert(exact(r,["phase","file","mascot","property","preview"])&&["host","vendor"].includes(r.file)&&[r.mascot,r.property,r.preview].every(x=>typeof x==="boolean"));
+      else {
+        assert(r.phase==="graph"&&exact(r,["phase","assets","feature","roots"])&&Array.isArray(r.assets)&&r.assets.length<=128&&Array.isArray(r.roots)&&r.roots.length===5);
+        assert(exact(r.feature,["mascot","property","preview"])&&Object.values(r.feature).every(hex));
+        const hashes=new Set();
+        for(const a of r.assets){assert(exact(a,["bytes","sha256","families"])&&hex(a.sha256)&&Number.isSafeInteger(a.bytes)&&a.bytes>=0&&exact(a.families,["mascot","property","preview"])&&Object.values(a.families).every(v=>typeof v==="boolean"));hashes.add(a.sha256);}
+        assert(Object.values(r.feature).every(h=>hashes.has(h)));
+        assert.deepEqual(r.roots.map(x=>x.owner),rootNames);
+        for(const x of r.roots)assert(exact(x,["owner","eager","reachable"])&&Array.isArray(x.eager)&&Array.isArray(x.reachable)&&[...x.eager,...x.reachable].every(h=>hashes.has(h)));
+      }
+    }
+    return rows;
+  }
+  function trueAssertion(messages){return typeof messages==="string"&&/AssertionError|expected[\s\S]+to (?:deeply )?(?:equal|be)/u.test(messages);}
+  try{
+    assert(fs.realpathSync.native(owned)===owned&&fs.lstatSync(owned).isDirectory());
+    fs.mkdirSync(trialsRoot,{mode:0o700});
+    const productDir=process.cwd(),rootDeps=path.join(productDir,"node_modules"),editorDeps=path.join(productDir,"packages/editor/node_modules");
+    for(const d of [rootDeps,editorDeps])assert(fs.realpathSync.native(d)===d&&fs.lstatSync(d).isDirectory());
+    for(const [dir,pkg,version] of [[rootDeps,"vite","8.3.7"],[rootDeps,"vitest","3.2.7"],[rootDeps,"postcss","8.5.32"],[editorDeps,"@tailwindcss/vite","4.3.5"]]){
+      assert.equal(json(path.join(dir,pkg,"package.json")).version,version);
+    }
+    assert.equal(git("show","-s","--format=%P",product),old);
+    assert.equal(git("show","-s","--format=%P",old),"cd7ff71ccd491c6284126cc6c6272c4a3494a7a4");
+    for(const t of trialPlan){
+      phase=t.side+"-materialization";
+      assert.equal(git("show","-s","--format=%T",t.source),t.tree);
+      const selection=["packages/editor","scripts/workbench-font-assets.ts","package.json","pnpm-lock.yaml"];
+      const entries=execFileSync("git",["ls-tree","-r","-l","-z",t.source,"--",...selection],{timeout:30000,maxBuffer:2*1024*1024})
+        .toString("utf8").split("\0").filter(Boolean).map(line=>{const [meta,name]=line.split("\t"),[mode,kind,blob,size]=meta.trim().split(/\s+/u);assert(mode==="100644"&&kind==="blob"&&/^[0-9a-f]{40}$/u.test(blob)&&safe(name)&&/^\d+$/u.test(size));return [name,mode,blob,Number(size)];});
+      assert.equal(entries.length,t.files);assert.equal(entries.reduce((n,x)=>n+x[3],0),t.bytes);assert.equal(H(Buffer.from(JSON.stringify(entries))),t.indexSHA);
+      const dest=path.join(trialsRoot,t.side);fs.mkdirSync(dest,{mode:0o700});
+      const batch=execFileSync("git",["cat-file","--batch"],{input:Buffer.from(entries.map(x=>x[2]).join("\n")+"\n"),timeout:60000,maxBuffer:48*1024*1024});
+      let offset=0;
+      for(const [name,,blob,size] of entries){
+        const eol=batch.indexOf(10,offset);assert(eol>=offset);
+        assert.equal(batch.toString("ascii",offset,eol),blob+" blob "+size);
+        const bytes=batch.subarray(eol+1,eol+1+size);
+        assert(bytes.length===size&&batch[eol+1+size]===10);
+        assert.equal(createHash("sha1").update("blob "+size+"\0").update(bytes).digest("hex"),blob);
+        const p=path.join(dest,name);fs.mkdirSync(path.dirname(p),{recursive:true,mode:0o700});
+        if(name==="pnpm-lock.yaml")assert.equal(H(bytes),lockHash);
+        if(name===testFile){assert.equal(H(bytes),originalTestSHA);const transformed=instrument(bytes.toString("utf8"));const h=H(transformed);if(instrumentedSHA)assert.equal(h,instrumentedSHA);instrumentedSHA=h;fs.writeFileSync(p,transformed,{flag:"wx",mode:0o600});}
+        else fs.writeFileSync(p,bytes,{flag:"wx",mode:0o600});
+        offset=eol+size+2;
+      }
+      assert.equal(offset,batch.length);
+      const editor=path.join(dest,"packages/editor");
+      // Link only named installed dependency entries; keep Vite's private cache
+      // and temporary config files in the owned shadow, never the product tree.
+      function dependencyLinks(from,to){
+        fs.mkdirSync(to,{mode:0o700});
+        for(const entry of fs.readdirSync(from)){if(entry.startsWith("."))continue;assert(safe(entry)&&!entry.includes("/"));const src=path.join(from,entry),real=fs.realpathSync.native(src);assert(real.startsWith(productDir+path.sep),"dependency outside owned product");fs.symlinkSync(real,path.join(to,entry));}
+      }
+      dependencyLinks(rootDeps,path.join(dest,"node_modules"));dependencyLinks(editorDeps,path.join(editor,"node_modules"));
+      const observation=path.join(editor,"r29-owner-observations.jsonl");fs.writeFileSync(observation,"",{flag:"wx",mode:0o600});
+      const config=path.join(editor,"r29-owner-qualification.config.mjs"),resultFile=path.join(editor,"r29-vitest.json");
+      fs.writeFileSync(config,'import base from "./vitest.config.ts"; export default {...base,cacheDir:'+JSON.stringify(path.join(editor,".r29-test-cache"))+'};\n',{flag:"wx",mode:0o600});
+      phase=t.side+"-vitest";
+      const args=[path.join(rootDeps,"vitest/vitest.mjs"),"run","test/deferred-editor-owner-css.test.ts","--config",config,"--root",editor,"--maxWorkers=1","--minWorkers=1","--reporter=default","--reporter=json","--outputFile.json="+resultFile];
+      if(t.side==="old")args.push("--testNamePattern","^(?:"+cases[0]+"|"+cases[2]+")$");
+      const start=performance.now();
+      const child=spawnSync(process.execPath,args,{cwd:editor,env:{...process.env,HUHU_R29_OBSERVATIONS:observation,HUHU_A14_OWNER_BYTES:"1",CI:"true",NO_COLOR:"1"},timeout:180000,maxBuffer:16*1024*1024});
+      const row={side:t.side,source:t.source,tree:t.tree,files:t.files,bytes:t.bytes,indexSHA:t.indexSHA,actualExit:child.status,normalExit:!child.error&&!child.signal&&Number.isInteger(child.status),elapsedMs:Math.round(performance.now()-start),
+        stdoutSHA256:H(child.stdout??Buffer.alloc(0)),stderrSHA256:H(child.stderr??Buffer.alloc(0)),qualified:false};
+      report.push(row);assert(row.normalExit,"abnormal scope process");
+      try{
+        assert(fs.lstatSync(resultFile).isFile()&&fs.realpathSync.native(resultFile)===resultFile);
+        const resultBytes=fs.readFileSync(resultFile);assert(resultBytes.length<=4*1024*1024);
+        const r=JSON.parse(resultBytes);row.resultSHA256=H(resultBytes);row.observations=observations(observation);
+        assert.equal(r.testResults.length,1);const test=r.testResults[0];assert.equal(path.isAbsolute(test.name)?path.resolve(test.name):path.resolve(editor,test.name),path.join(dest,testFile));
+        const found=new Map(test.assertionResults.map(x=>[x.fullName,x]));assert.equal(found.size,test.assertionResults.length);
+        assert([...found.keys()].every(n=>cases.includes(n)));assert.equal(r.numTodoTests??0,0);assert.equal(r.numRuntimeErrorTestSuites??0,0);
+        row.actualCases=cases.map(n=>({name:n,status:found.get(n)?.status??"not-selected"}));
+        row.counts={total:r.numTotalTests,passed:r.numPassedTests,failed:r.numFailedTests,notSelected:r.numPendingTests??0};
+        const g=row.observations.find(x=>x.phase==="graph"),globals=row.observations.filter(x=>x.phase==="global");
+        assert(g,"actual emitted graph unavailable");
+        const expectedCases=t.side==="old"?[cases[0],cases[2]]:cases;
+        if(t.side==="old"){
+          assert.equal(child.status,1);assert.equal(r.numFailedTests,2);assert.equal(r.numPassedTests,0);
+          assert.equal(r.numTotalTests,found.size);assert(found.size===2||found.size===3);
+          if(found.size===3)assert(["pending","skipped"].includes(found.get(cases[1])?.status)&&row.counts.notSelected===1);
+          else assert.equal(row.counts.notSelected,0);
+          assert(expectedCases.every(n=>found.get(n)?.status==="failed"&&trueAssertion(found.get(n).failureMessages.join("\n"))));
+          const global=globals.find(x=>x.file==="host");assert(global&&global.mascot&&global.property&&global.preview);
+          const rich=g.roots.find(x=>x.owner==="rich"),explorer=g.roots.find(x=>x.owner==="explorer");
+          assert(g.feature.property===g.feature.preview&&g.feature.mascot===g.feature.property&&rich.eager.includes(g.feature.mascot)&&explorer.eager.includes(g.feature.mascot));
+          row.oldActualOwnerRed=true;
+        }else{
+          assert.equal(child.status,0);assert.equal(r.numTotalTests,3);assert.equal(r.numPassedTests,3);assert.equal(r.numFailedTests,0);assert.equal(row.counts.notSelected,0);
+          assert(expectedCases.every(n=>found.get(n)?.status==="passed"&&found.get(n).failureMessages.length===0));
+          assert(globals.length===2&&globals.every(x=>!x.mascot&&!x.property&&!x.preview));
+          assert(g.feature.property===g.feature.preview&&g.feature.mascot!==g.feature.property&&g.roots.every(x=>!x.eager.includes(g.feature.mascot)&&!x.eager.includes(g.feature.property)));
+          assert(g.roots.find(x=>x.owner==="handoff").reachable.includes(g.feature.mascot)&&g.roots.find(x=>x.owner==="nodePanel").reachable.includes(g.feature.property)&&g.roots.find(x=>x.owner==="preview").reachable.includes(g.feature.preview));
+        }
+        row.qualified=true;
+      }catch{
+        if(!row.observations){try{row.observations=observations(observation);}catch{}}
+        row.qualified=false;
+      }
+    }
+    assert.equal(git("status","--porcelain","--untracked-files=no"),"");
+    phase="both-scoped-results";finish(report.length===2&&report.every(x=>x.qualified));
+  }catch{finish(false);}
 }
 
 if (process.argv[2] === "--lint-set") {
@@ -1145,6 +1399,150 @@ if (process.argv[2] === "--source-inventory") {
   const layerFamilies = new Set(["theme", "tokens", "base", "vendor", "components", "shell", "modules", "properties"]);
   const postcss = createRequire(path.resolve("package.json"))("postcss");
   const fingerprints = new Map();
+
+  // Diagnostic only: reuse actual already-hash-qualified emitted sheet bytes
+  // and parsed AST; no source selectors, values or private paths published.
+  const compositionLayers=new Set(["theme","tokens","base","components","shell","modules","vendor",
+    "vendor.ok-theme","vendor.ok-base","vendor.ok-components","vendor.ok-utilities","vendor.ok-rules","vendor.ok-host","properties","properties.huhu-ok"]);
+  const ruleDiagnostics=new Map();
+  function cssCanonical(node) {
+    if(node.type==="comment")return undefined;
+    const children=node.nodes?.map(cssCanonical).filter(x=>x!==undefined)??null;
+    if(node.type==="root")return ["root",children];
+    if(node.type==="rule")return ["rule",node.raws.selector?.raw??node.selector,children];
+    if(node.type==="decl")return ["decl",node.prop,node.raws.value?.raw??node.value,Boolean(node.important)];
+    if(node.type==="atrule")return ["atrule",node.name,node.raws.params?.raw??node.params,children];
+    throw Error("unknown-css-node");
+  }
+  const tokenDigest=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  function nestedCssComposition(css,bytes) {
+    const text=bytes.toString("utf8");
+    assert(Buffer.from(text,"utf8").equals(bytes)&&css.toString()===text,"exact css byte reconstruction");
+    const sizes={},claims=new Map();
+    const add=(label,n)=>{assert(Number.isSafeInteger(n)&&n>=0);sizes[label]=(sizes[label]??0)+n;};
+    // Verify original UTF-16 offset/serialization before converting its exact
+    // span to UTF-8. Unverifiable spans are not attributed or counted as zero.
+    function span(node) {
+      const source=node.toString(),start=node.source?.start?.offset;
+      assert(Number.isSafeInteger(start)&&start>=0&&text.slice(start,start+source.length)===source,"exact source span unavailable");
+      return {start,end:start+source.length,bytes:Buffer.byteLength(source)};
+    }
+    function childrenSpans(node,outer) {
+      let prior=outer.start,total=0;
+      for(const child of node.nodes??[]){
+        const x=span(child);
+        assert(x.start>=prior&&x.end<=outer.end,"overlapping or outside css span");
+        prior=x.end;total+=x.bytes;
+      }
+      return total;
+    }
+    const hasNestedLayer=node=>(node.nodes??[]).some(x=>(x.type==="atrule"&&x.name==="layer"&&x.nodes)||hasNestedLayer(x));
+    function leafCategory(node,layer) {
+      if(layer)return compositionLayers.has(layer)?layer:"other-layer";
+      if(node.type==="atrule"&&node.name==="layer")return "layer-order";
+      if(node.type==="atrule"&&node.name==="import")return "unlayered-import";
+      if(node.type==="atrule"&&node.name.endsWith("keyframes"))return "unlayered-keyframes";
+      if(node.type==="atrule"&&node.name==="property")return "unlayered-property";
+      return "unlayered-other";
+    }
+    function account(node,layer) {
+      const outer=span(node);
+      if(node.type==="atrule"&&node.name==="layer"&&node.nodes){
+        const next=layer?layer+"."+node.params.trim():node.params.trim();
+        add("layer-container-syntax",outer.bytes-childrenSpans(node,outer));
+        for(const c of node.nodes)account(c,next);
+      }else if(node.nodes&&hasNestedLayer(node)){
+        add("layer-container-syntax",outer.bytes-childrenSpans(node,outer));
+        for(const c of node.nodes)account(c,layer);
+      }else add(leafCategory(node,layer),outer.bytes);
+    }
+    let previous=0,top=0,ordinal=0;
+    for(const node of css.nodes){
+      const outer=span(node);
+      assert(outer.start>=previous,"top-level css overlap");
+      previous=outer.end;top+=outer.bytes;account(node,"");
+    }
+    add("separators",bytes.length-top);
+    assert.equal(Object.values(sizes).reduce((a,b)=>a+b,0),bytes.length);
+    function collect(node,ancestors) {
+      // Exact raw selector/values, order/importance and all ancestor contexts.
+      // Even a matching rule cannot be removed without surrounding cascade proof.
+      if(node.type==="rule"&&node.nodes?.every(x=>x.type==="decl"||x.type==="comment")){
+        const id=tokenDigest([ancestors,cssCanonical(node)]),n=span(node).bytes;
+        const row=claims.get(id)??{instances:0,bytes:0,firstOrdinal:ordinal,lastOrdinal:ordinal};
+        row.instances++;row.bytes+=n;row.lastOrdinal=ordinal++;claims.set(id,row);
+        return;
+      }
+      const next=node.type==="root"?ancestors:[...ancestors,[node.type,node.name??null,node.raws?.params?.raw??node.params??null,node.raws?.selector?.raw??node.selector??null]];
+      for(const child of node.nodes??[])collect(child,next);
+    }
+    collect(css,[]);
+    const whole=tokenDigest(cssCanonical(css));
+    return {published:{qualified:true,checkedRawBytes:bytes.length,nestedLayerBytes:sizes,orderedAstSHA256:whole,leafRuleInstances:ordinal,distinctLeafFingerprints:claims.size}, claims};
+  }
+  function compositionTest() {
+    const sample="@layer vendor.ok-utilities{.a{display:grid}}@layer vendor{@layer ok-rules{.b{content:'盒'}}}@keyframes fade{from{opacity:0}to{opacity:1}}";
+    const run=(text)=>nestedCssComposition(postcss.parse(text),Buffer.from(text,"utf8"));
+    const result=run(sample);
+    assert(result.published.nestedLayerBytes["vendor.ok-utilities"]>0&&result.published.nestedLayerBytes["vendor.ok-rules"]>0&&result.published.nestedLayerBytes["unlayered-keyframes"]>0);
+    assert.equal(result.published.checkedRawBytes,Buffer.byteLength(sample,"utf8"));
+    const a=run("@layer vendor.ok-rules{.a{display:grid;color:red}}");
+    const b=run("@layer vendor.ok-rules{.a{display:grid;color:red}}");
+    const different=[
+      run("@layer vendor.ok-utilities{.a{display:grid;color:red}}"),
+      run("@layer vendor.ok-rules{.a{display:grid;color:red!important}}"),
+      run("@layer vendor.ok-rules{@media (hover:hover){.a{display:grid;color:red}}}"),
+      run("@layer vendor.ok-rules{.a{color:red;display:grid}}"),
+    ];
+    const common=(x,y)=>[...x.claims.keys()].filter(id=>y.claims.has(id)).length;
+    assert.equal(common(a,b),1);assert.equal(a.published.orderedAstSHA256,b.published.orderedAstSHA256);
+    for(const n of different){assert.equal(common(a,n),0);assert.notEqual(a.published.orderedAstSHA256,n.published.orderedAstSHA256);}
+    return {qualified:true,positive:2,negative:different.length};
+  }
+  let compositionControls;
+  try{compositionControls=compositionTest();}catch{compositionControls={qualified:false,reason:"fixed-byte-or-ordered-context-control-failed"};}
+  function cssOverlap(rows){
+    const observed=rows.filter(x=>x.composition?.qualified&&ruleDiagnostics.has(x.sha256));
+    const byId=new Map(observed.map(x=>[x.sha256,x])),byClaim=new Map();
+    for(const [digest,row] of byId){
+      for(const [fingerprint,claim] of ruleDiagnostics.get(digest).claims){
+        const refs=byClaim.get(fingerprint)??[];refs.push({digest,claim});byClaim.set(fingerprint,refs);
+      }
+    }
+    const pairs=new Map();
+    for(const refs of byClaim.values())for(let i=0;i<refs.length;i++)for(let j=i+1;j<refs.length;j++){
+      const [a,b]=[refs[i],refs[j]].sort((x,y)=>x.digest.localeCompare(y.digest));
+      const key=a.digest+":"+b.digest;
+      const row=pairs.get(key)??{leftSHA256:a.digest,rightSHA256:b.digest,matchingFingerprints:0,minRuleInstances:0,minMatchingRawSpanBytes:0};
+      row.matchingFingerprints++;
+      row.minRuleInstances+=Math.min(a.claim.instances,b.claim.instances);
+      row.minMatchingRawSpanBytes+=Math.min(a.claim.bytes,b.claim.bytes);
+      pairs.set(key,row);
+    }
+    const ordered=[...pairs.values()].map(row=>({
+      ...row,
+      leftAsset:byId.get(row.leftSHA256).name,rightAsset:byId.get(row.rightSHA256).name,
+      leftDirectAssetReferrers:byId.get(row.leftSHA256).directAssetReferrers.length,
+      rightDirectAssetReferrers:byId.get(row.rightSHA256).directAssetReferrers.length,
+      sameDirectAssetReferrerSet:JSON.stringify(byId.get(row.leftSHA256).directAssetReferrers)===JSON.stringify(byId.get(row.rightSHA256).directAssetReferrers),
+    })).sort((a,b)=>b.minMatchingRawSpanBytes-a.minMatchingRawSpanBytes||a.leftSHA256.localeCompare(b.leftSHA256)||a.rightSHA256.localeCompare(b.rightSHA256));
+    const sameOrderedAstDifferentRaw=[],byWhole=new Map();
+    for(const row of observed){
+      const same=byWhole.get(row.composition.orderedAstSHA256)??[];
+      if(!same.some(x=>x.sha256===row.sha256))same.push(row);
+      byWhole.set(row.composition.orderedAstSHA256,same);
+    }
+    for(const [semanticSHA256,members] of byWhole)if(members.length>1)sameOrderedAstDifferentRaw.push({semanticSHA256,assets:members.map(x=>({name:x.name,sha256:x.sha256,raw:x.raw,directAssetReferrers:x.directAssetReferrers.length}))});
+    const complete=compositionControls.qualified&&observed.length===rows.length;
+    const largest=new Set([...rows].sort((a,b)=>b.raw-a.raw||a.sha256.localeCompare(b.sha256)).slice(0,3).map(x=>x.sha256));
+    const focus=ordered.filter(x=>largest.has(x.leftSHA256)||largest.has(x.rightSHA256));
+    const comparison={differentRawHashMatchingRulePairCount:ordered.length,topPairs:ordered.slice(0,64),unlistedPairs:Math.max(0,ordered.length-64),
+      largestThreeAssetPairs:focus.slice(0,256),unlistedLargestThreePairs:Math.max(0,focus.length-256),sameOrderedAstDifferentRaw};
+    return {complete,observedAssetCount:observed.length,expectedAssetCount:rows.length,
+      exactRawHashDuplicatesWithinProjection:rows.length-new Set(rows.map(x=>x.sha256)).size,
+      completeComparison:complete?comparison:null,partialObservedComparison:!complete&&observed.length>=2?comparison:null,
+      scope:"exact emitted leaf rules with ancestor contexts; potential repeated raw spans are not achievable savings, cascade/host/route closure still required"};
+  }
   function cssStructure(root, name, meta) {
     let result = fingerprints.get(meta.sha256);
     if (!result) {
@@ -1197,9 +1595,25 @@ if (process.argv[2] === "--source-inventory") {
           if (present.size > 1) groupedPaletteRules++;
         });
       });
+      const deferredOwnerMarkers={mascot:false,property:false,preview:false};
+      css.walkRules(rule=>{
+        if(rule.selector.includes(".ok-blob-"))deferredOwnerMarkers.mascot=true;
+        if(rule.selector.includes(".ok-prop-codemirror"))deferredOwnerMarkers.property=true;
+        if(rule.selector.includes(".ok-codepreview-cm"))deferredOwnerMarkers.preview=true;
+      });
+      let composition={qualified:false,reason:"composition-controls-not-qualified"};
+      if(compositionControls.qualified){
+        try{
+          const detailed=nestedCssComposition(css,bytes);
+          composition=detailed.published;
+          ruleDiagnostics.set(meta.sha256,detailed);
+        }catch{composition={qualified:false,reason:"exact-emitted-css-span-unavailable"};}
+      }
       result = {
         layers,
         separators: bytes.length - nodes,
+        composition,
+        deferredOwnerMarkers,
         themeStructure: {
           palettes: [...palettes].sort(),
           modes: [...modes].sort(),
@@ -1266,6 +1680,21 @@ if (process.argv[2] === "--source-inventory") {
       };
     }),
   };
+  const sourceRoot="packages/editor/src/vendor/open-knowledge/";
+  const explicitGlobCandidates=[...trackedSources].filter(id=>
+    id.startsWith(sourceRoot)&&/^(?:app\/src\/.*\.(?:tsx|ts|jsx|js)|core\/src\/.*\.(?:tsx|ts))$/u.test(id.slice(sourceRoot.length)));
+  const emittedAll=new Set([...inventory.editorModules.dual,...inventory.editorModules.standalone]);
+  const unobserved=explicitGlobCandidates.filter(id=>!emittedAll.has(id));
+  inventory.explicitOkSourceGlobCensus={
+    sourceFileSHA256:createHash("sha256").update(fs.readFileSync("packages/editor/src/ok/ok-globals.css")).digest("hex"),
+    exactCurrentSourcePatterns:fs.readFileSync("packages/editor/src/ok/ok-globals.css","utf8").includes('@source "../vendor/open-knowledge/app/src/**/*.{tsx,ts,jsx,js}";')&&
+      fs.readFileSync("packages/editor/src/ok/ok-globals.css","utf8").includes('@source "../vendor/open-knowledge/core/src/**/*.{tsx,ts}";'),
+    candidatePaths:explicitGlobCandidates.length,emittedBothGraphs:explicitGlobCandidates.length-unobserved.length,notEmitted:unobserved.length,
+    notEmittedTestOrFixtureNamed:unobserved.filter(id=>/(?:\.test|\.spec|\.bench)\./u.test(id)||id.includes("/test/")||id.includes("/fixtures/")).length,
+    scope:"immutable candidate paths for two literal explicit globs, not actual Tailwind scanner candidates or proof of dead style; CWD automatic scanning and authored class contracts remain separate"
+  };
+  inventory.cssCompositionControls=compositionControls;
+  inventory.crossAssetCssOverlap=inventory.projections.map(({kind,css})=>({kind,...cssOverlap(css)}));
   inventory.requiredTheme = inventory.projections.map(({ kind, css }) => {
     const entries = css.filter((c) => c.required && c.layers.theme);
     const bytes = entries.reduce((n, c) => n + c.layers.theme, 0),
@@ -1292,6 +1721,73 @@ if (process.argv[2] === "--source-inventory") {
       },
     ]),
   );
+
+  // Original actual full-product bundle inventory and exact root static
+  // threshold. The live seven inputs/injected CSS have not been measured here.
+  const rolePaths={
+    rich:"packages/editor/src/rich/OkRoot.tsx",
+    explorer:"packages/editor/src/host/explorer.tsx",
+    handoff:"packages/editor/src/vendor/open-knowledge/app/src/components/handoff/ExternalHandoffGate.tsx",
+    nodePanel:"packages/editor/src/vendor/open-knowledge/app/src/editor/components/NodePropertyPanel.tsx",
+    preview:"packages/editor/src/vendor/open-knowledge/app/src/editor/components/DeferredCodePreviewEditModal.tsx",
+    mascot:"packages/editor/src/vendor/open-knowledge/app/src/components/OkBlob.tsx",
+    codeInput:"packages/editor/src/vendor/open-knowledge/app/src/editor/components/CodeMirrorPropInput.tsx",
+  };
+  const stockRows=[];
+  for(const projection of inventory.projections){
+    const {kind,js,css}=projection;
+    const row={kind,qualified:false,phase:"module-and-css-inventory"};
+    stockRows.push(row);
+    try{
+      const byJs=new Map(js.filter(x=>x.graphNode).map(x=>[x.name,x]));
+      const byCss=new Map(css.map(x=>[x.name,x]));
+      const owners={};
+      for(const family of ["mascot","property","preview"])owners[family]=css.filter(x=>x.deferredOwnerMarkers?.[family]);
+      row.ownerAssets=Object.fromEntries(Object.entries(owners).map(([k,rows])=>[k,rows.map(x=>({name:x.name,raw:x.raw,sha256:x.sha256,required:x.required,directReferrers:x.directAssetReferrers}))]));
+      row.phase="real-stock-closure";
+      const roleRoots=Object.fromEntries(Object.entries(rolePaths).map(([k,p])=>[k,js.filter(x=>x.trackedSources.includes(p)).map(x=>x.name)]));
+      row.roleRoots=roleRoots;
+      function closure(heads,dynamic){
+        const pending=[...heads],seen=new Set(),sheets=new Set(),missingJs=new Set(),missingCss=new Set();
+        while(pending.length){
+          const name=pending.pop();if(seen.has(name))continue;seen.add(name);
+          const entry=byJs.get(name);if(!entry){missingJs.add(name);continue;}
+          for(const cssName of entry.assets??[])if(cssName.endsWith(".css")){if(!byCss.has(cssName))missingCss.add(cssName);else sheets.add(cssName);}
+          pending.push(...entry.staticImports??[]);
+          if(dynamic)pending.push(...entry.dynamicImports??[]);
+        }
+        return {css:[...sheets].sort(),jsCount:seen.size,missingJs:missingJs.size,missingCss:missingCss.size};
+      }
+      row.relations=Object.fromEntries(Object.entries(roleRoots).map(([k,heads])=>[k,{static:closure(heads,false),all:closure(heads,true)}]));
+      // No fake absent owner or unobserved graph edge can count as success.
+      const validRoots=Object.values(roleRoots).every(r=>r.length>0);
+      const validClosures=Object.values(row.relations).every(x=>x.static.missingJs===0&&x.static.missingCss===0&&x.all.missingJs===0&&x.all.missingCss===0);
+      const validAssets=Object.values(owners).every(a=>a.length===1);
+      if(!validRoots||!validClosures||!validAssets){row.phase="incomplete-actual-owner-or-edge";continue;}
+      const mascot=owners.mascot[0].name,property=owners.property[0].name,preview=owners.preview[0].name;
+      row.phase="exact-owner-assertions";
+      const early=["rich","explorer","handoff","nodePanel","preview"];
+      const eagerClear=early.every(k=>!row.relations[k].static.css.includes(mascot)&&!row.relations[k].static.css.includes(property));
+      const actualDynamic=row.relations.handoff.all.css.includes(mascot)&&row.relations.nodePanel.all.css.includes(property)&&row.relations.preview.all.css.includes(preview);
+      const actualComponent=row.relations.mascot.static.css.includes(mascot)&&row.relations.codeInput.static.css.includes(property);
+      row.qualified=mascot!==property&&property===preview&&Object.values(owners).every(a=>!a[0].required)&&eagerClear&&actualDynamic&&actualComponent;
+      row.assertions={distinctAndSharedExpected:mascot!==property&&property===preview,notRootRequired:Object.values(owners).every(a=>!a[0].required),eagerClear,actualDynamic,actualComponent};
+    }catch{row.phase="stock-owner-instrumentation-incomplete";row.qualified=false;}
+  }
+  const graphBudget=evidence.projections.map(p=>({kind:p.kind,css:p.requiredCssRawBytes,js:p.requiredJsGzipLevel9Bytes,
+    within:p.requiredCssRawBytes<=120000&&p.requiredJsGzipLevel9Bytes<=600000}));
+  assert.deepEqual(graphBudget.map(p=>p.kind),["desktop","dual-web","standalone-web"]);
+  const stockGraphWithin=graphBudget.every(r=>r.within),stockOwnerQualified=stockRows.length===3&&stockRows.every(r=>r.qualified);
+  const stockReceipt={product,candidate,precommitOnly:true,immutableAccepted:false,rootQualityNotCertified:true,
+    scope:"actual unchanged e37 stock renderer graphs/bytes and CSS owner closure only; no native UI, request or injected-style observation",
+    graphBudget,stockGraphWithin,stockOwnerQualified,owners:stockRows,stockCompositionAvailable:inventory.cssCompositionControls?.qualified===true&&inventory.crossAssetCssOverlap?.every(x=>x.complete)===true,
+    live:{complete:false,met:null,cases:null,missing:["no-vault","restored-home","login","direct-notes","notes-to-home","vault-to-home","login-to-home"]},
+    unreplacedHistoricalLive546:{source:"99e078429463d2194489bc86eb233532a8a6820b",candidate:"ef3849fec92eaf1bbfef0ef6d44ac82f86cbcb7c",
+      measuredThenNotCurrent:true,exceeded:["restored-home","direct-notes"],scope:"actual older seven live observations including injected style; not reused as e37",
+      cases:[{name:"no-vault",css:114874,js:303553},{name:"vault-to-home",css:193620,js:429927},{name:"restored-home",css:193620,js:429927},
+        {name:"login",css:116416,js:306749},{name:"login-to-home",css:195162,js:428545},{name:"direct-notes",css:547208,js:1601064},{name:"notes-to-home",css:563741,js:1648951}]},
+    wholeA14Accepted:false};
+  fs.writeFileSync(path.join(output,"r29-precommit-stock-graph-verdict.json"),JSON.stringify(stockReceipt,null,2)+"\n",{flag:"wx"});
   fs.writeFileSync(
     path.join(output, "emitted-css-and-editor-source-inventory.json"),
     JSON.stringify(inventory, null, 2) + "\n",
@@ -1307,7 +1803,7 @@ if (process.argv[2] === "--source-inventory") {
       "shipped grouped theme and byte reduction unavailable",
     );
   }
-  process.exit(0);
+  process.exit(stockGraphWithin&&stockOwnerQualified?0:1);
 }
 fs.writeFileSync(path.join(output, "renderer-structure.json"), JSON.stringify(evidence, null, 2) + "\n", {
   flag: "wx",
