@@ -1,17 +1,22 @@
 import { SshStartup } from "@huhu/plugin-ssh/ui-runtime";
+import { withFeatureSkin } from "./feature-skin.js";
 import { deferredUi } from "@huhu/ui/deferred";
 import { WorkbenchApp, type DesktopViews, type WorkbenchAppProps } from "./workbench.js";
 
 const desktopViews: DesktopViews = {
   Startup: SshStartup,
   TerminalWindow: deferredUi("SSH 终端", () =>
-    import("@huhu/plugin-ssh/ui-desktop-windows").then(({ SshTerminalWindow }) => SshTerminalWindow),
+    withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(
+      ({ SshTerminalWindow }) => SshTerminalWindow,
+    ),
   ).component,
   ToolWindow: deferredUi("SSH 工具", () =>
-    import("@huhu/plugin-ssh/ui-desktop-windows").then(({ SshToolWindow }) => SshToolWindow),
+    withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(({ SshToolWindow }) => SshToolWindow),
   ).component,
   WorkspaceWindow: deferredUi("SSH 工作区", () =>
-    import("@huhu/plugin-ssh/ui-desktop-windows").then(({ SshWorkspaceWindow }) => SshWorkspaceWindow),
+    withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-desktop-windows")).then(
+      ({ SshWorkspaceWindow }) => SshWorkspaceWindow,
+    ),
   ).component,
 };
 

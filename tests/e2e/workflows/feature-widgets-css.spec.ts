@@ -16,7 +16,16 @@ test("A14 私有数据表、步骤、滑动行、目录和图片CSS不进入三�
     ".hu-master-detail",
     ".hu-collapsible-header",
   ];
-  const shared = [".hu-table", ".hu-sortable-list", ".hu-settings-row", ".hu-collapsible-row[data-collapse-finished]"];
+  const shared = [
+    ".hu-table",
+    ".hu-sortable-list",
+    ".hu-settings-row",
+    ".hu-collapsible-row[data-collapse-finished]",
+    ".hu-system-pane-search .hu-search-box",
+    "dialog.hu-modal[data-dialog-layout=detail-drawer]",
+    ".hu-metric-cell",
+    ".hu-segmented.hu-compact-tabs",
+  ];
   await verifyCssOwners(markers, shared, info);
 });
 
@@ -95,14 +104,18 @@ async function verifyCssOwners(markers: string[], shared: string[], info: TestIn
 }
 
 const commonSkin = {
+  ".hu-system-pane-search .hu-search-box": ["feature", "workbench-system-tools"],
+  "dialog.hu-modal[data-dialog-layout=detail-drawer]": ["feature", "workbench-preview-drawer"],
+  ".hu-metric-cell": ["feature", "workbench-dashboard-controls"],
+  ".hu-segmented.hu-compact-tabs": ["feature", "workbench-note-tabs"],
   ".hu-table": ["workspace", "workbench-workspace-tabs"],
-  ".hu-sortable-list": ["workspace", "workbench-workspace-details"],
+  ".hu-sortable-list": ["feature", "workbench-reorder"],
   ".hu-settings-row": ["workspace", "workbench-workspace-settings"],
   ".hu-collapsible-row[data-collapse-finished]": ["workspace", "workbench-workspace-tabs"],
   ".hu-date-box:has(:focus-visible)": ["access", "workbench-control-surfaces"],
   ".hu-date-popup[role=dialog]": ["access", "workbench-overlays"],
   ".hu-view-content": ["workspace", "workbench-workspace-settings"],
-  ".hu-select": ["workspace", "workbench-workspace-settings"],
+  ".hu-select": ["workspace", "workbench-workspace-inputs"],
 } as const;
 
 /** Check the actual client import, source module and emitted CSS, not a filename prefix or optional flag alone. */
@@ -121,6 +134,7 @@ function verifyCommonSkin(
   const boot = unique(host === "desktop" ? "apps/desktop/src/renderer/main.tsx" : "apps/web/src/main.tsx");
   const access = unique("packages/workbench-app/src/access-skin.tsx");
   const workspace = unique("packages/workbench-app/src/workspace-skin.ts");
+  const feature = unique("packages/workbench-app/src/feature-skin.ts");
   const eager = new Set<string>();
   function visit(name: string) {
     if (eager.has(name)) return;
@@ -129,6 +143,7 @@ function verifyCommonSkin(
   }
   visit(boot);
   expect(eager.has(access), host + " startup must load the real access skin").toBe(true);
+  expect(eager.has(feature), host + " feature skin must not be on the access path").toBe(false);
   expect(eager.has(workspace), host + " workspace skin must not be on the access path").toBe(false);
   expect(
     [...eager].some((name) => graph[name]?.dynamicImports.includes(workspace)),
@@ -139,7 +154,7 @@ function verifyCommonSkin(
     expect(contract, host + " source-owned skin marker " + marker).toBeDefined();
     const [scope, group] = contract;
     const required = scope === "access";
-    const owner = required ? access : workspace,
+    const owner = required ? access : scope === "feature" ? feature : workspace,
       other = required ? workspace : access;
     const entries = [...(found.get(marker) ?? [])];
     expect(entries, host + " unique shipped owner " + marker).toHaveLength(1);

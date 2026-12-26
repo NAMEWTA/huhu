@@ -345,11 +345,15 @@ export function builtinUiModules(
   // The shell needs metadata synchronously, including disabled icons. Immutable code is
   // imported only for a requested primary page, visible widget, or settings view.
   const main = {
-    notes: deferredUi("知识库", () => import("@huhu/plugin-notes/ui").then(({ NotesModule }) => NotesModule)),
+    notes: deferredUi("知识库", () =>
+      withFeatureSkin("notes", import("@huhu/plugin-notes/ui")).then(({ NotesModule }) => NotesModule),
+    ),
     tasks: deferredUi("任务", () =>
       withFeatureSkin("tasks", import("@huhu/plugin-tasks/ui")).then(({ TasksModule }) => TasksModule),
     ),
-    ledger: deferredUi("账本", () => import("@huhu/plugin-ledger/ui").then(({ LedgerModule }) => LedgerModule)),
+    ledger: deferredUi("账本", () =>
+      withFeatureSkin("reorder", import("@huhu/plugin-ledger/ui")).then(({ LedgerModule }) => LedgerModule),
+    ),
     mail: deferredUi("邮件", () => import("@huhu/plugin-mail/ui").then(({ MailModule }) => MailModule)),
     safe: deferredUi("保险箱", () =>
       withFeatureSkin("safe", import("@huhu/plugin-safe/ui")).then(({ SafeModule }) => SafeModule),
@@ -360,7 +364,9 @@ export function builtinUiModules(
     automations: deferredUi("自动化", () =>
       import("@huhu/plugin-automations/ui").then(({ AutomationsModule }) => AutomationsModule),
     ),
-    ssh: deferredUi("远程连接", () => import("@huhu/plugin-ssh/ui").then(({ SshModule }) => SshModule)),
+    ssh: deferredUi("远程连接", () =>
+      withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui")).then(({ SshModule }) => SshModule),
+    ),
     versioning: deferredUi("版本", () =>
       withFeatureSkin("versioning", import("@huhu/plugin-versioning/ui")).then(
         ({ VersioningModule }) => VersioningModule,
@@ -476,7 +482,9 @@ export function builtinUiModules(
           import("@huhu/plugin-ssh/ui-widget").then(({ SshHomeWidgetConfig }) => SshHomeWidgetConfig),
         ).component,
         SshSettingsPage: deferredUi("SSH 设置", () =>
-          import("@huhu/plugin-ssh/ui-settings").then(({ SshSettingsPage }) => SshSettingsPage),
+          withFeatureSkin("reorder", import("@huhu/plugin-ssh/ui-settings")).then(
+            ({ SshSettingsPage }) => SshSettingsPage,
+          ),
         ).component,
       }),
     ),

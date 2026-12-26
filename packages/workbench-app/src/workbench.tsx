@@ -1,4 +1,4 @@
-import { prepareFeatureSkin } from "./feature-skin.js";
+import { prepareFeatureSkin, withFeatureSkin } from "./feature-skin.js";
 import { BrowserNavigation, createBrowserNavigation } from "@huhu/workbench/web-location";
 import { parseWebLocation } from "@huhu/contracts";
 import { EmptyState, WorkbenchToaster } from "@huhu/ui";
@@ -14,8 +14,7 @@ import {
   EngineProvider,
   FocusPauseOnClose,
   host,
-  HomeModule,
-  preloadHomeModule,
+  preloadHomeModule as loadHomeModule,
   CommandPalette,
   writeAutomationOccurrenceLink,
   readAutomationOccurrenceLink,
@@ -73,6 +72,10 @@ import {
 } from "./system-views.js";
 
 export type EngineState = "starting" | "ready" | "stopped" | "crashed";
+// The preloader and the first visit share the same code and stylesheet barrier.
+const { component: HomeModule, preload: preloadHomeModule } = deferredUi("工作台首页", () =>
+  withFeatureSkin("home", loadHomeModule()),
+);
 const taskAutomationViews = {
   PlanScheduleControls: deferredUi("计划调度", () =>
     import("@huhu/plugin-automations/ui-schedule").then(({ PlanScheduleControls }) => PlanScheduleControls),
@@ -84,7 +87,7 @@ const taskAutomationViews = {
   describePlanTrigger,
 };
 const SshFileWindow = deferredUi("SSH 文件", () =>
-  import("@huhu/plugin-ssh/ui-file-window").then(({ SshFileWindow }) => SshFileWindow),
+  withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui-file-window")).then(({ SshFileWindow }) => SshFileWindow),
 ).component;
 
 export interface DesktopViews {

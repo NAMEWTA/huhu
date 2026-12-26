@@ -1,0 +1,32 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  @media (forced-colors: active) {
+    .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item[data-selected] {
+      border-color: Highlight;
+    }
+
+    .hu-segmented-alt > button[aria-selected="true"] {
+      text-decoration: underline;
+    }
+    .hu-segmented-underline > .hu-segmented-indicator,
+    .hu-segmented-underline:not([data-measured]) > button[aria-selected="true"]::after {
+      border-block-end: 2px solid Highlight;
+    }
+  }
+  @media (pointer: coarse) {
+    .hu-tabstrip[data-appearance="framed"] .hu-tabstrip-item,
+    .hu-segmented-underline > button {
+      min-block-size: var(--control-hit-size);
+    }
+  }
+
+  .hu-tabstrip[data-appearance="workspace"] {
+    --hu-tab-height: max(38px, var(--control-h));
+  }
+  @media (pointer: coarse) {
+    .hu-tabstrip[data-appearance="workspace"] {
+      padding-block: var(--space-2);
+    }
+  }
+}
