@@ -46,6 +46,29 @@ function summary(samples: number[]) {
   return { samplesMs: samples, p50Ms: percentile(0.5), p95Ms: percentile(0.95) };
 }
 
+test("profile counts repeated cached SQL exactly once per execution without patching the shared statement", async () => {
+  const root = directory();
+  const env = await open(root);
+  const plan = await env.create();
+  const sql = "SELECT plan_id FROM plans WHERE plan_id = ?";
+  const database = env.runtime.plans.database;
+  const cached = database.read((db) => db.prepare(sql))!;
+  const get = cached.get;
+  const read = () => database.read((db) => db.prepare(sql).get(plan.planId)?.["plan_id"]);
+
+  for (let pass = 0; pass < 2; pass++) {
+    const observed = await profile(env, path.join(root, AUTOMATION_DATABASE_PATH), undefined, async () => [
+      read(),
+      read(),
+    ]);
+    expect(observed.result).toEqual([plan.planId, plan.planId]);
+    expect(observed.diagnostics.queries).toMatchObject([{ sql, calls: 2, sqliteResultRows: 2 }]);
+    expect(database.read((db) => db.prepare(sql))).toBe(cached);
+    expect(cached.get).toBe(get);
+    expect(read()).toBe(plan.planId);
+  }
+});
+
 test(
   "seeded SQLite plan directory, stable history pages and restart recovery",
   async () => {
