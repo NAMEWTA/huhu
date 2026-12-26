@@ -10,11 +10,11 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a12-e2-pair-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-a12-stages-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -29,12 +29,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        os.replace(temporary, receipt)
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
+        try:
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
+        finally:
+            temporary.unlink()
         raise SystemExit(code)
     stopping = False
 
@@ -54,8 +59,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -145,23 +148,41 @@ def main():
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
     revisions = {
+        "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
         "7b9f59ce3aa776e408bda7600a2ec6224415156a",
         "de2478550586b0e8396e98651f52a128c255b4ad",
     }
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
-    driver = Path(os.environ["HUHU_QA_E2_DRIVER_DIR"])
-    scratch = Path(os.environ["HUHU_QA_SCRATCH_DIR"])
-    if driver.parent != scratch or driver.resolve(strict=True) != driver or not driver.is_dir():
-        finish("setup-failed", 125, True)
-    entry = driver / "run.mjs"
-    if entry.resolve(strict=True) != entry or not entry.is_file():
-        finish("setup-failed", 125, True)
-    e2_commands = [
-        ["node", str(entry), "--root", product, "--phase", "dispatcher",
-         "--label", label, "--power", "unknown", "--idle", "shared",
-         "--timeout-sec", "600", "--resource-budget", "10,3,40,10"]
-        for label in ("a12a", "a12b")
-    ]
+    expected_files = {
+        "packages/kernel/test/search-restricted-stages.test.ts",
+        "packages/kernel/test/search-restricted.test.ts",
+        "packages/kernel/test/search-path-syntax.test.ts",
+        "packages/vault/test/search-restricted.test.ts",
+        "packages/vault/test/search-source-key.test.ts",
+    }
+    safe_test = False
+    reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
+                                   ".github/scripts/workbench-a12-report.mjs")
+    if (
+        len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
+        and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
+        and argv[10].startswith("--outputFile.json=")
+    ):
+        output = Path(argv[10].split("=", 1)[1])
+        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
+        report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
+        stage = os.environ["HUHU_QA_CASE_STAGE"]
+        safe_test = (
+            output == report_dir / (stage + ".json")
+            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
+            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
+            and len({output, vitest_receipt, supervisor_receipt}) == 3
+            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
+            and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
+            and os.environ["HUHU_QA_CASE_SHA"] in revisions
+            and not output.exists() and not output.is_symlink()
+            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
+        )
     safe = (
         (argv == ["git", "worktree", "add", "--detach", product, "de2478550586b0e8396e98651f52a128c255b4ad"]
          and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
@@ -169,7 +190,8 @@ def main():
             and Path.cwd() == Path(product))
         or (Path.cwd() == Path(product) and (
             argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
-                     ["pnpm", "install", "--frozen-lockfile", store]) or argv in e2_commands
+                     ["pnpm", "install", "--frozen-lockfile", store],
+                     ["pnpm", "exec", "vitest", "--version"]) or safe_test
         ))
     )
     if not safe:

@@ -186,8 +186,7 @@ function linuxMemory(platformProbe = false) {
           if (!present.some(Boolean)) {
             if (depth === groups.length - 1) {
               // Root cgroup has no memory.high/max; descendants can still have limits.
-              samples.push({ version: 2, depth, status: "visible-root-no-limit-files",
-                absent: [...names, ...(!exists(currentFile) ? ["memory.current"] : [])] });
+              samples.push({ version: 2, depth, status: "visible-root-no-limit-files" });
               continue;
             }
             const parentControl = read(path.join(groups[depth + 1], "cgroup.subtree_control")).split(/\s+/u);
@@ -558,7 +557,6 @@ export function samplePlatformResources(preflight) {
   let native = null;
   let available;
   let oomCounters;
-  let linuxHierarchy;
   if (win) {
     native = windows(
       "$o=Get-CimInstance Win32_OperatingSystem;" +
@@ -590,7 +588,6 @@ export function samplePlatformResources(preflight) {
       throw admissionError("runtime Linux memory hierarchy unverified");
     available = current.available;
     oomCounters = current.oomCounters;
-    linuxHierarchy = current.detail;
   }
   const checked = [];
   for (const [role, input] of resourcePaths()) {
@@ -636,7 +633,6 @@ export function samplePlatformResources(preflight) {
   return {
     availableGiB: gib(available),
     oomCounters,
-    ...(linuxHierarchy && { linuxHierarchy }),
     volumes: checked,
     diskQualified: checked.every((x) => x.qualified),
   };
