@@ -16,6 +16,8 @@ let emit: (event: { type: string; payload: unknown }) => void;
 let canSetRules = true;
 const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
+const lookup = vi.fn();
+const queries = { getQueryCache: () => ({ find: lookup }) };
 vi.mock("@huhu/workbench", () => ({
   host: () => null,
   useEngine: () => engine,
@@ -23,7 +25,8 @@ vi.mock("@huhu/workbench", () => ({
     data: ["notes.hidden.get", "vault.list", ...(canSetRules ? ["notes.hidden.set"] : [])].map((name) => ({ name })),
   }),
   useWorkbenchTimeZone: () => ({ lastKnownZone: "UTC" }),
-  useQueryClient: () => ({}),
+  queryKey: (...parts: unknown[]) => parts,
+  useQueryClient: () => queries,
   useEngineEvents: (handler: typeof emit) => {
     emit = handler;
   },
@@ -96,6 +99,7 @@ const skill = { name: "SKILL.md", kind: "file", path: ".agents/SKILL.md", protec
 beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   root = createRoot(document.createElement("div"));
+  lookup.mockReset();
   engine.call.mockReset().mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
     entries: dir === ".agents" ? [skill] : [],
   }));
@@ -112,6 +116,60 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 const send = (type: string, payload: unknown) => act(() => emit({ type, payload }));
+
+function activeCatalog() {
+  return {
+    isActive: () => true,
+    state: {
+      status: "success",
+      fetchStatus: "idle",
+      isInvalidated: false,
+      data: [{ path: "visible.md" }, { path: ".agents/private.md" }],
+    },
+  };
+}
+
+test("同页首个文档目录沿用活动的全部笔记，过滤点目录，后续显式刷新重新核验", async () => {
+  lookup.mockReturnValue(activeCatalog());
+  engine.call.mockReset().mockResolvedValue([{ path: "new.md" }]);
+  const read = tree.deps.listDocumentPaths;
+  expect(await read()).toEqual([{ path: "visible.md", name: "visible.md", kind: "file" }]);
+  expect(lookup).toHaveBeenCalledWith({ queryKey: ["notes-test", "notes.list", { filter: "all" }], exact: true });
+  expect(engine.call).not.toHaveBeenCalled();
+  expect(await read()).toEqual([{ path: "new.md", name: "new.md", kind: "file" }]);
+  expect(engine.call).toHaveBeenCalledTimes(1);
+});
+
+test.each(["revoked", "structure", "failed", "invalid", "inactive", "paused"])(
+  "文档目录拒用旧快照 %s",
+  async (mode) => {
+    const query = activeCatalog();
+    if (mode === "failed") query.state.status = "error";
+    if (mode === "invalid") query.state.isInvalidated = true;
+    if (mode === "inactive") query.isActive = () => false;
+    if (mode === "paused") query.state.fetchStatus = "paused";
+    lookup.mockReturnValue(query);
+    if (mode === "revoked") await send("knowledge.policyChanged", {});
+    if (mode === "structure") await send("vault.dirChanged", { path: "" });
+    engine.call.mockReset().mockResolvedValue([]);
+    expect(await tree.deps.listDocumentPaths()).toEqual([]);
+    expect(engine.call).toHaveBeenCalledTimes(1);
+  },
+);
+
+test("初始目录等候同页全量笔记期间撤权，拒绝迟到的内容", async () => {
+  const query = activeCatalog();
+  const request = Promise.withResolvers<typeof query.state.data>();
+  query.state.fetchStatus = "fetching";
+  lookup.mockReturnValue({ ...query, promise: request.promise });
+  engine.call.mockReset().mockReturnValue(request.promise);
+  const result = tree.deps.listDocumentPaths();
+  await send("knowledge.policyChanged", {});
+  query.state.fetchStatus = "idle";
+  request.resolve(query.state.data);
+  await expect(result).rejects.toThrow("目录读取已失效");
+  expect(engine.call).not.toHaveBeenCalled();
+});
 
 test("暂显末页失败保留原树计数，重试按目录替换，失效与撤权不保留权限", async () => {
   rules = { ...rules, version: "v2", displayIgnore: "*.tmp" };

@@ -40,6 +40,7 @@ test("知识库持续挂载超过五秒，打开和切换正文沿用同一份�
     await treeSettled(page);
     const existing = reads.slice();
     expect(existing).toEqual(expect.arrayContaining(["notes.list", "vault.indexSnapshot"]));
+    expect(existing.filter((name) => name === "notes.list")).toHaveLength(1);
     const start = await page.evaluate(() => Date.now());
     for (const [index, name] of names.entries()) {
       // 只推进渲染器日期，不让计时器跳过回执或失效事件。
