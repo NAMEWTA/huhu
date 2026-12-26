@@ -16,6 +16,7 @@ let emit: (event: { type: string; payload: unknown }) => void;
 let canSetRules = true;
 const initialRules = { kind: "displayRules", displayIgnore: "", version: "v1" };
 let rules = initialRules;
+let rulesPending = false;
 const lookup = vi.fn();
 const queries = { getQueryCache: () => ({ find: lookup }) };
 vi.mock("@huhu/workbench", () => ({
@@ -30,7 +31,9 @@ vi.mock("@huhu/workbench", () => ({
   useEngineEvents: (handler: typeof emit) => {
     emit = handler;
   },
-  useCapability: (name: string) => ({ data: name === "notes.hidden.get" ? rules : { root: "vault", readOnly: false } }),
+  useCapability: (name: string) => ({
+    data: name === "notes.hidden.get" ? (rulesPending ? undefined : rules) : { root: "vault", readOnly: false },
+  }),
 }));
 vi.mock("../src/ui/useKnowledgeLocale.js", () => ({ useKnowledgeEditorLocale: () => "zh-Hans" }));
 
@@ -106,6 +109,7 @@ beforeEach(async () => {
   openSkill.mockClear();
   canSetRules = true;
   rules = initialRules;
+  rulesPending = false;
   await act(() => root.render(<Harness />));
   await act(async () => {
     for (const dir of ["", "left", "right", "left/nested", ".agents"]) await tree.deps.list(dir);
@@ -130,7 +134,11 @@ function activeCatalog() {
 }
 
 test("同页首个文档目录沿用活动的全部笔记，过滤点目录，后续显式刷新重新核验", async () => {
+  rulesPending = true;
+  await act(() => root.render(<Harness key="cold" />));
   lookup.mockReturnValue(activeCatalog());
+  rulesPending = false;
+  await act(() => root.render(<Harness key="cold" />));
   engine.call.mockReset().mockResolvedValue([{ path: "new.md" }]);
   const read = tree.deps.listDocumentPaths;
   expect(await read()).toEqual([{ path: "visible.md", name: "visible.md", kind: "file" }]);
@@ -169,6 +177,21 @@ test("初始目录等候同页全量笔记期间撤权，拒绝迟到的内容",
   request.resolve(query.state.data);
   await expect(result).rejects.toThrow("目录读取已失效");
   expect(engine.call).not.toHaveBeenCalled();
+});
+
+test("初始目录等候期间切换显示规则，必须重读而不交付旧请求", async () => {
+  const query = activeCatalog();
+  const request = Promise.withResolvers<typeof query.state.data>();
+  query.state.fetchStatus = "fetching";
+  lookup.mockReturnValue({ ...query, promise: request.promise });
+  engine.call.mockReset().mockResolvedValue([]);
+  const result = tree.deps.listDocumentPaths();
+  rules = { ...rules, version: "v2", displayIgnore: "visible.md" };
+  await act(() => root.render(<Harness />));
+  query.state.fetchStatus = "idle";
+  request.resolve(query.state.data);
+  expect(await result).toEqual([]);
+  expect(engine.call).toHaveBeenCalledTimes(1);
 });
 
 test("暂显末页失败保留原树计数，重试按目录替换，失效与撤权不保留权限", async () => {
