@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp } from "../helpers/launch.js";
+import { openOwnedApp as openApp } from "../helpers/launch.js";
 import { treeSettled } from "../helpers/tree.js";
 
 /** B06 read-only slice. Actual Electron, synthetic Vault and normal tree

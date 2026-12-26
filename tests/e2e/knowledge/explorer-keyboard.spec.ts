@@ -966,7 +966,7 @@ test("B09 Web 无可信宿主根仅展示与复制真实相对路径，不调用
 });
 
 test("B06 根技能目录与普通文本可复制实际授权父子选区，移走一项拒绝整批", async () => {
-  const { app, page, vault, close } = await openApp();
+  const { app, page, vault, close } = await openOwnedApp();
   const folder = ".agents/B06-personal";
   const file = folder + "/B06-SKILL.md";
   try {

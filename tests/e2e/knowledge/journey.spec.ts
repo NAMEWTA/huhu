@@ -2,7 +2,7 @@
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { openApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
+import { openApp, openOwnedApp, rmTree, root, USER_DATA_ARG } from "../helpers/launch.js";
 import {
   openNoteProperties,
   treeFolder,
@@ -502,7 +502,7 @@ test("MO08 档案列表 → 记录页：宽屏分栏、窄屏推入与返回（�
 });
 
 test("B07 显示规则反选与移动跟随：真实设置保存、取消、暂显、冲突、清空", async () => {
-  const { page, vault, close } = await openApp();
+  const { page, vault, close } = await openOwnedApp();
   try {
     const out = path.join(vault, "B07-out");
     mkdirSync(out);
