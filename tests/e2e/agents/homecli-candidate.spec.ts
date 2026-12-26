@@ -153,6 +153,7 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
       rows.push({ ...target, machine, space, scope, terminal, identity });
     }
     const [box, lab] = rows;
+    if (rows.length !== 2 || !box || !lab) throw new Error("双机夹具未得到完整的两个目标会话");
     expect(box.terminal.address.split("/")[1]).toBe(lab.terminal.address.split("/")[1]);
     expect(box.machine.id).not.toBe(lab.machine.id);
     await page.getByRole("button", { name: "HomeCLI", exact: true }).first().click();
@@ -217,7 +218,9 @@ test("#19 11 停用 SSH 后用两台隔离 HC 启动 Agent，断流重挂并区�
         pinned,
       });
     }
-    expect(evidence[0].sourceId).not.toBe(evidence[1].sourceId);
+    const [boxEvidence, labEvidence] = evidence;
+    if (evidence.length !== 2 || !boxEvidence || !labEvidence) throw new Error("双机历史证据不完整");
+    expect(boxEvidence.sourceId).not.toBe(labEvidence.sourceId);
     await test
       .info()
       .attach("homecli-loopback-endpoints.json", { body: JSON.stringify(evidence), contentType: "application/json" });

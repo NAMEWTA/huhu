@@ -8,17 +8,27 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { inventory, prefix, prefixFailures, schedule, sha256, summarize, treeBudgetMs } from "./scale-baseline.ts";
+import {
+  captureScaleStep,
+  inventory,
+  prefix,
+  prefixFailures,
+  requireScaleSteps,
+  schedule,
+  sha256,
+  summarize,
+  treeBudgetMs,
+} from "./scale-baseline.ts";
 
 const [mode, layer, profile = "fresh"] = process.argv.slice(2);
 assert(
-  ["aa", "diagnostic"].includes(mode) && ["copied", "settled"].includes(layer) && ["fresh", "reuse"].includes(profile),
+  (mode === "aa" || mode === "diagnostic") &&
+    (layer === "copied" || layer === "settled") &&
+    (profile === "fresh" || profile === "reuse"),
   "Expected: aa|diagnostic copied|settled [fresh|reuse]",
 );
-assert(
-  process.platform !== "win32" && existsSync(process.env.HUHU_HOMECLI_HC_BIN ?? ""),
-  "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN",
-);
+const hc = process.env.HUHU_HOMECLI_HC_BIN;
+assert(process.platform !== "win32" && hc && existsSync(hc), "Fixed prefix requires POSIX and HUHU_HOMECLI_HC_BIN");
 const base = path.resolve("temp/skills-hub/dev/2026-12-08-whole-system-performance/tasks/01-baseline-and-invariants");
 const source = process.env.HUHU_SCALE_SEED;
 if (source)
@@ -26,10 +36,43 @@ if (source)
 mkdirSync(base, { recursive: true });
 const run = mkdtempSync(path.join(base, "run-"));
 const seed = source ? path.join(base, source) : run;
+/**
+ * @param {string} file
+ * @returns {unknown}
+ */
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
+/**
+ * Decoded JSON objects, never arrays or primitives. The callers still check
+ * each required result field against its actual expected type.
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/**
+ * @param {unknown} value
+ * @param {string} context
+ * @returns {Record<string, unknown>}
+ */
+function record(value, context) {
+  if (!isRecord(value)) throw new Error("Invalid actual " + context);
+  return value;
+}
+/**
+ * @param {unknown} value
+ * @param {string} context
+ * @returns {unknown[]}
+ */
+function rows(value, context) {
+  if (!Array.isArray(value)) throw new Error("Missing actual " + context);
+  return value;
+}
 const plan = schedule(mode === "diagnostic");
+/** @typedef {{id:string,arm:string,treeMs:number|null,failure:string|null,prefixMs:number|null,prefixFailures?:string[]}} Sample */
+/** @type {Sample[]} */
 const samples = plan.map(({ id, arm }) => ({ id, arm, treeMs: null, failure: "not started", prefixMs: null }));
-const summary = {
+const initialSummary = {
   mode,
   layer,
   profile,
@@ -41,11 +84,13 @@ const summary = {
   desktopBuild: read("apps/desktop/out/build-info.json"),
   desktopOut: inventory("apps/desktop/out").digest,
   lock: sha256(readFileSync("pnpm-lock.yaml")),
-  hc: sha256(readFileSync(process.env.HUHU_HOMECLI_HC_BIN)),
+  hc: sha256(readFileSync(hc)),
   node: process.version,
   platform: process.platform,
   started: new Date().toISOString(),
 };
+/** @type {typeof initialSummary & {digest?:string,abort?:string}} */
+const summary = initialSummary;
 function publish() {
   writeFileSync(path.join(run, "summary.json"), JSON.stringify({ ...summary, groups: summarize(samples) }, null, 2));
 }
@@ -54,6 +99,10 @@ publish();
 
 // Recheck local headroom between serial E2E invocations. Lead still owns the
 // shared slot, host-wide preflight and monitoring while a child is running.
+/**
+ * @param {string} dir
+ * @param {string} scratch
+ */
 function checkHeadroom(dir, scratch) {
   for (const volume of [dir, scratch, "node_modules", "apps/desktop/out"]) {
     const fs = statfsSync(volume);
@@ -87,6 +136,12 @@ function checkHeadroom(dir, scratch) {
   }
 }
 
+/**
+ * @param {string} dir
+ * @param {"prefix" | "seed" | "aa" | "diagnostic"} phase
+ * @param {string} scratch
+ * @param {string} profileDir
+ */
 function invoke(dir, phase, scratch, profileDir) {
   checkHeadroom(dir, scratch);
   const before = phase === "prefix";
@@ -108,8 +163,9 @@ function invoke(dir, phase, scratch, profileDir) {
     "PI_CODING_AGENT_SESSION_DIR",
     "ANTIGRAVITY_CLI_HOME",
   ]) {
-    env[key] = path.join(scratch, key);
-    mkdirSync(env[key], { recursive: true });
+    const privatePath = path.join(scratch, key);
+    env[key] = privatePath;
+    mkdirSync(privatePath, { recursive: true });
   }
   const args = [
     "node_modules/@playwright/test/cli.js",
@@ -131,7 +187,7 @@ function invoke(dir, phase, scratch, profileDir) {
       ...env,
       TMPDIR: scratch,
       PLAYWRIGHT_JSON_OUTPUT_FILE: json,
-      HUHU_HOMECLI_HC_BIN: process.env.HUHU_HOMECLI_HC_BIN,
+      HUHU_HOMECLI_HC_BIN: hc,
       HUHU_HOMECLI_ISOLATED_CORE: "1",
       HUHU_PERF_STRICT: "1",
       HUHU_SCALE_BASELINE: phase,
@@ -143,14 +199,32 @@ function invoke(dir, phase, scratch, profileDir) {
     },
   });
   if (result.error) throw result.error;
-  const report = read(json);
+  const report = record(read(json), "Playwright report");
   assert.deepEqual(report.errors, []);
-  const specs = report.suites.flatMap((s) => s.specs);
-  const records = specs.flatMap((spec) =>
-    spec.tests.flatMap((t) =>
-      t.results.map((r) => ({ title: spec.title, status: r.status, error: r.error, errors: r.errors })),
-    ),
+  const specs = rows(report.suites, "report suites").flatMap((suite) =>
+    rows(record(suite, "report suite").specs, "suite specs"),
   );
+  /** @type {Parameters<typeof prefixFailures>[0]} */
+  const records = specs.flatMap((item) => {
+    const spec = record(item, "report spec");
+    const title = spec.title;
+    if (typeof title !== "string") throw new Error("Missing actual Playwright spec title");
+    return rows(spec.tests, "spec tests").flatMap((test) =>
+      rows(record(test, "report test").results, "test results").map((item) => {
+        const result = record(item, "test result");
+        if (typeof result.status !== "string") throw new Error("Missing actual Playwright result status");
+        const error = result.error == null ? undefined : record(result.error, "test error");
+        const stack = error?.stack;
+        if (stack !== undefined && typeof stack !== "string") throw new Error("Invalid actual Playwright error stack");
+        return {
+          title,
+          status: result.status,
+          ...(stack === undefined ? {} : { error: { stack } }),
+          errors: rows(result.errors, "result errors"),
+        };
+      }),
+    );
+  });
   const failures = before ? prefixFailures(records) : [];
   if (!before)
     assert.deepEqual(
@@ -168,8 +242,10 @@ function invoke(dir, phase, scratch, profileDir) {
 const work = mkdtempSync(path.join(tmpdir(), "huhu-p01-"));
 try {
   if (!source) invoke(run, "seed", work, "");
-  summary.digest = read(path.join(seed, "inventory.json")).digest;
-  assert.match(summary.digest, /^[a-f0-9]{64}$/);
+  const inventoryDigest = record(read(path.join(seed, "inventory.json")), "seed inventory").digest;
+  assert(typeof inventoryDigest === "string", "Missing actual seed digest");
+  assert.match(inventoryDigest, /^[a-f0-9]{64}$/);
+  summary.digest = inventoryDigest;
   for (const row of samples) {
     const dir = path.join(run, row.id);
     mkdirSync(dir);
@@ -177,7 +253,7 @@ try {
     const profileDir = profile === "fresh" ? path.join(scratch, "profile") : path.join(work, row.arm);
     row.failure = "interrupted";
     publish();
-    try {
+    const measured = captureScaleStep(() => {
       if (row.arm === "after") {
         const start = performance.now();
         try {
@@ -188,18 +264,23 @@ try {
       }
       invoke(dir, mode, scratch, profileDir);
       row.failure = row.prefixFailures?.length ? "Prefix budget exceeded: " + row.prefixFailures.join(", ") : null;
-    } catch (error) {
-      row.failure = String(error);
-      throw error; // Never relabel a missing or failed prefix as an independent launch.
-    } finally {
+    });
+    if (!measured.ok) row.failure = String(measured.error);
+    const sampled = captureScaleStep(() => {
       const file = path.join(dir, "sample.json");
       if (existsSync(file)) {
-        const sample = read(file);
+        const sample = record(read(file), "scale sample");
+        if (sample.treeMs !== null && typeof sample.treeMs !== "number")
+          throw new Error("Invalid actual scale sample tree time");
+        if (sample.failure != null && typeof sample.failure !== "string")
+          throw new Error("Invalid actual scale sample failure");
         row.treeMs = sample.treeMs;
-        row.failure = sample.failure ?? row.failure;
+        if (measured.ok) row.failure = sample.failure ?? row.failure;
       }
-      publish();
-    }
+    });
+    if (!sampled.ok && measured.ok) row.failure = String(sampled.error);
+    const published = captureScaleStep(publish);
+    requireScaleSteps(measured, sampled, published);
     rmSync(scratch, { recursive: true });
   }
   // Collect the whole interleave even if a timing budget is exceeded. A
@@ -211,7 +292,7 @@ try {
   );
   if (mode === "aa")
     assert(
-      samples.every((s) => s.treeMs <= treeBudgetMs),
+      samples.every((s) => s.treeMs !== null && s.treeMs <= treeBudgetMs),
       "P01 tree budget exceeded",
     );
 } catch (error) {

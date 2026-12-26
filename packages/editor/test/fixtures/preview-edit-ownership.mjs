@@ -1,4 +1,9 @@
 import path from "node:path";
+import { emittedOwnershipChunks } from "./vite-ownership-output.mjs";
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} editorRoot
+ */
 export async function measurePreviewModalOwnership(build, editorRoot) {
   const base = path.join(editorRoot, "src/vendor/open-knowledge/app/src/editor");
   const inputs = {
@@ -11,6 +16,10 @@ export async function measurePreviewModalOwnership(build, editorRoot) {
   ]);
 }
 
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} editorRoot
+ */
 export async function measurePropertyPanelOwnership(build, editorRoot) {
   const base = path.join(editorRoot, "src/vendor/open-knowledge/app/src/editor");
   const cases = ["JsxComponentView", "JsxInlineView", "MathInlineView"];
@@ -23,10 +32,18 @@ export async function measurePropertyPanelOwnership(build, editorRoot) {
   return { panels, languageFields };
 }
 
+/**
+ * @param {typeof import("vite").build} build
+ * @param {string} editorRoot
+ * @param {Record<string, string>} inputs
+ * @param {string} heavy
+ * @param {string[]} via
+ */
 async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via) {
   const nodes = new Set([...Object.values(inputs), heavy, ...via]);
   const selected = new Set([...nodes].map((x) => path.basename(x, ".tsx")));
-  const asPath = (x) => x.split("?")[0].replaceAll("\\", "/");
+  /** @param {string} x */
+  const asPath = (x) => x.replace(/\?[\s\S]*$/u, "").replaceAll("\\", "/");
   const result = await build({
     root: editorRoot,
     configFile: false,
@@ -50,13 +67,19 @@ async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via)
       },
     },
   });
-  const chunks = (Array.isArray(result) ? result : [result]).flatMap((x) => x.output).filter((x) => x.type === "chunk");
+  const chunks = emittedOwnershipChunks(result);
   const byName = new Map(chunks.map((x) => [x.fileName, x]));
+  /**
+   * @param {string} entry
+   * @param {boolean} dynamic
+   */
   function closure(entry, dynamic) {
-    const queue = [entry],
-      seen = new Set();
+    const queue = [entry];
+    /** @type {Set<string>} */
+    const seen = new Set();
     while (queue.length) {
       const next = queue.pop();
+      if (next === undefined) throw new Error("Missing queued optional editor asset");
       if (seen.has(next)) continue;
       seen.add(next);
       const chunk = byName.get(next);
@@ -68,7 +91,9 @@ async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via)
   const target = chunks
     .filter((x) => Object.keys(x.modules).some((id) => asPath(id) === asPath(heavy)))
     .map((x) => x.fileName);
-  if (target.length !== 1) throw new Error("the real optional editor module must appear exactly once");
+  const [targetName] = target;
+  if (target.length !== 1 || targetName === undefined)
+    throw new Error("the real optional editor module must appear exactly once");
   return Object.fromEntries(
     Object.entries(inputs).map(([name, file]) => {
       const e = chunks.find((x) => x.facadeModuleId && asPath(x.facadeModuleId) === asPath(file));
@@ -76,8 +101,8 @@ async function measureOptionalEditorOwner(build, editorRoot, inputs, heavy, via)
       return [
         name,
         {
-          initiallyLoaded: closure(e.fileName, false).has(target[0]),
-          presentAfterRequest: closure(e.fileName, true).has(target[0]),
+          initiallyLoaded: closure(e.fileName, false).has(targetName),
+          presentAfterRequest: closure(e.fileName, true).has(targetName),
         },
       ];
     }),

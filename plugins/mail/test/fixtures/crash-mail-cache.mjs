@@ -4,14 +4,16 @@ import { readOverridePath, readOverrides } from "../../src/engine/read-overrides
 import { identifiers, mail } from "./cache-crash-fixture.ts";
 
 const [root, accountId, draftId, phase] = process.argv.slice(2);
-if (!root || !accountId || !draftId || !["marks", "cleared"].includes(phase))
+if (!root || !accountId || !draftId || (phase !== "marks" && phase !== "cleared"))
   throw new Error("invalid synthetic mail crash arguments");
 assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);
 const files = vault.files;
 const names = identifiers(accountId, draftId);
 const invoke = mail(files);
-if ((await invoke("mail.cache.usage")).files !== 1) throw new Error("actual original cache entry not found");
+const usage = await invoke("mail.cache.usage");
+if (typeof usage !== "object" || usage === null || !("files" in usage) || usage.files !== 1)
+  throw new Error("actual original cache entry not found");
 const marked = () => readOverrides(files, accountId).ids.has(names.localMessageId);
 const mark = () => {
   holdCrashBoundary(root, `mail-${phase}-actual-cache-boundary`);

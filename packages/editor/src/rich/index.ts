@@ -9,7 +9,7 @@ export {
   type RichMarkdownEditorProps,
 } from "./RichMarkdownEditor";
 export { preloadSourceMode } from "./source-view";
-export { ReadonlyPropertyPanel } from "@/components/ReadonlyPropertyPanel";
+export { DeferredReadonlyPropertyPanel as ReadonlyPropertyPanel } from "@/components/DeferredPropertyPanel";
 export { ReadonlyMarkdown } from "./ReadonlyMarkdown";
 export { SourceMarkdownEditor } from "../source/SourceMarkdownEditor";
 export { coreRoutes, type CoreRouteDeps, type HostPageSummary, type HostDocumentEntry } from "../host/routes/core";

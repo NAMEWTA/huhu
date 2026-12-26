@@ -117,6 +117,7 @@ beforeEach(() => {
     "ResizeObserver",
     class {
       observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );
@@ -897,7 +898,7 @@ test("A23 SSH 远程命令对话框保留同一请求、取消状态与已打开
       await click(button("运行", dialog));
       const requested = fixtures.call.mock.calls.find(([name]) => name === "ssh.exec.run");
       expect(requested?.[1]).toMatchObject({ hostId: "a", command: "echo fixture", timeoutSec: 60 });
-      const execId = (requested?.[1] as { execId: string }).execId;
+      const execId = (requested?.[1] as { execId?: unknown } | undefined)?.execId;
       expect(typeof execId).toBe("string");
       expect(button("运行", dialog).disabled).toBe(true);
       await click(button("关闭", dialog));

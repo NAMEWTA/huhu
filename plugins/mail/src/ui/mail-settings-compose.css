@@ -1,0 +1,211 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .hu-mail-workspace h2,
+  .hu-mail-workspace h3,
+  .hu-mail-workspace p {
+    margin-block: 0;
+  }
+
+  .hu-mail-form,
+  .hu-mail-group {
+    overflow-wrap: anywhere;
+  }
+
+  .hu-mail-fields {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  .hu-mail-group {
+    min-width: 0;
+    padding: 10px;
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+
+  .hu-mail-server {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hu-mail-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+  }
+
+  .hu-mail-help {
+    color: var(--muted);
+  }
+
+  .hu-mail-step {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-inline-size: 0;
+  }
+
+  .hu-mail-step-info {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 172px), 1fr));
+  }
+
+  .hu-mail-step-connection {
+    grid-column: 1 / -1;
+  }
+
+  .hu-mail-step-connection,
+  .hu-mail-step-server-settings {
+    display: grid;
+    gap: 8px;
+  }
+
+  .hu-mail-step-server-settings .hu-mail-server {
+    grid-template-columns: minmax(0, 1fr) 5rem minmax(5.5rem, 0.6fr);
+  }
+
+  .hu-mail-step-server-settings .hu-mail-server > * {
+    min-inline-size: 0;
+  }
+
+  .hu-mail-step-verify,
+  .hu-mail-step-folders {
+    min-block-size: 175px;
+  }
+
+  .hu-mail-step-verify h3 {
+    margin: 0;
+  }
+
+  .hu-mail-step-folders .hu-mail-group {
+    border: 0;
+    padding: 0;
+  }
+
+  .hu-mail-step-folders legend {
+    font-weight: 600;
+  }
+
+  .hu-mail-step-folders .hu-mail-check {
+    min-block-size: 40px;
+  }
+
+  @media (max-width: 420px) {
+    .hu-mail-step-server-settings .hu-mail-server {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .hu-mail-step-server-settings .hu-mail-server > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .hu-mail-summary {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 12px;
+    margin: 0;
+  }
+
+  .hu-mail-summary dt {
+    color: var(--muted);
+  }
+
+  .hu-mail-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hu-mail-compose {
+    overflow: auto;
+    max-block-size: 46%;
+    flex-shrink: 0;
+    padding: var(--space-2) var(--space-3);
+    border-block-start: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  .hu-mail-compose-window {
+    display: flex;
+    flex-direction: column;
+    max-block-size: min(64dvh, 50rem);
+  }
+
+  .hu-mail-compose-window .hu-mail-compose-content {
+    flex: 1 1 auto;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .hu-mail-compose-window .hu-mail-compose-actions {
+    flex: none;
+  }
+
+  .hu-mail-compose-actions {
+    padding-block-start: var(--space-2);
+    border-block-start: 1px solid var(--line);
+  }
+
+  .hu-mail-address-fields {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-end: var(--space-2);
+  }
+
+  .hu-mail-visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hu-mail-compose .hu-mail-editor [contenteditable] {
+    min-block-size: 3.5rem;
+  }
+
+  .hu-mail-editor {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+  }
+
+  .hu-mail-editor [contenteditable] {
+    min-height: 8rem;
+    padding: 10px;
+  }
+
+  .hu-mail-attachments,
+  .hu-mail-attachments > ul {
+    display: grid;
+    gap: 8px;
+  }
+
+  .hu-mail-attachments > ul {
+    margin: 0;
+    padding: 0;
+  }
+
+  .hu-mail-attachments li > span {
+    flex: 1;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hu-mail-addresses:not([hidden]) {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hu-mail-source {
+    max-height: 20rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}

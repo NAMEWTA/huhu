@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { openImapFixture } from "../../../plugins/mail/test/fixtures/imap.js";
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import { openApp } from "../helpers/launch.js";
 import { expectDate, fillDate } from "../helpers/date-fields.js";
 import { treeItem, treeSettled } from "../helpers/tree.js";
@@ -25,7 +25,7 @@ const test = base.extend<{ desktop: Awaited<ReturnType<typeof openApp>> }>({
 test.skip(!process.env["HUHU_A09_ROOT"], "由 tests/e2e/helpers/a09/run.sh 校验签收原型后运行");
 test.use({ trace: "off", screenshot: "off", video: "off", deviceScaleFactor: 1, timezoneId: "Asia/Taipei" });
 test.setTimeout(120_000);
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const button = (page: Page | Locator, name: string) => page.getByRole("button", { name, exact: true });
 const enter = (p: Page, name: string) =>
   p.getByRole("navigation", { name: "功能图标栏" }).getByRole("button", { name, exact: true }).click();
 const wide = { width: 1360, height: 840 };
@@ -422,7 +422,10 @@ test("A09 UI P1 已填写任务的四像素键盘焦点", async ({ desktop, page
     await pair(proto, app, "ui-task-focus", { host: "Electron", draft: "草稿", focus: "添加任务", width: 4 });
   } finally {
     await title.fill("");
-    await style.evaluate((el) => el.remove());
+    await style.evaluate((el) => {
+      if (!(el instanceof HTMLStyleElement)) throw new Error("焦点夹具样式元素身份无效");
+      el.remove();
+    });
   }
 });
 

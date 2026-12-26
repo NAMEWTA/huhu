@@ -48,7 +48,7 @@ import {
   OUTLINE_NAV_EVENT,
   OUTLINE_NAV_SETTLED_BREADCRUMB,
   type OutlineNavDetail,
-} from '@/components/OutlinePanel';
+} from '@/editor/navigation-event-contract';
 import { emitDiagnosticBreadcrumb } from '@/lib/diagnostic-breadcrumb';
 import { anchorFromHash } from '@/lib/doc-hash';
 import { claimNoteWindowInitialFocus } from '@/lib/note-window-focus';

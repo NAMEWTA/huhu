@@ -31,7 +31,8 @@ export async function sampleImageWheel(page: Page, scroller: Locator, label: str
       const sample = new Promise<Parameters<typeof finish>[0]>((resolve) => {
         finish = resolve;
       });
-      function input(event: WheelEvent) {
+      function input(event: Event) {
+        if (!(event instanceof WheelEvent)) return;
         if (!event.isTrusted || Math.sign(event.deltaY) !== direction || inputAt !== undefined) return;
         inputAt = event.timeStamp;
         performance.mark(`${mark}:input`, { startTime: inputAt });

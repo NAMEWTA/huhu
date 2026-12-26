@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import postcss from "postcss";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { URL as FileURL } from "node:url";
@@ -198,12 +199,43 @@ test("单栏时选中对话推入阅读栏；返回邮件列表保住联系人�
   expect(document.activeElement).toBe(rowOf("李四"));
 });
 
+// Follow the own module sheets actually delivered by the Mail UI entry.
+function publishedMailCss() {
+  const entry = new FileURL("../src/ui/mail.css", import.meta.url);
+  const css = postcss.parse(readFileSync(entry, "utf8"));
+  css.walkAtRules("import", (rule) => {
+    const sibling = /^"(\.\/mail-[a-z-]+\.css)"$/.exec(rule.params)?.[1];
+    if (!sibling) throw new Error("Unexpected Mail stylesheet owner");
+    const child = postcss.parse(readFileSync(new FileURL(sibling, entry), "utf8"));
+    child.walkAtRules("import", () => {
+      throw new Error("Unexpected nested Mail stylesheet");
+    });
+    rule.replaceWith(...child.nodes);
+  });
+  return css.toString();
+}
+
 test("联系人栏的定位覆盖只适用于并排布局", () => {
-  const css = readFileSync(new FileURL("../src/ui/mail.css", import.meta.url), "utf8");
+  const css = publishedMailCss();
   expect(css).toMatch(
     /\.hu-mail-contact-columns \.hu-master-detail\[data-layout="split"\] > \.hu-master-detail-master\s*\{[^}]*position: relative;/,
   );
   expect(css).not.toMatch(/\.hu-mail-contact-columns \.hu-master-detail-master\s*\{[^}]*position:/);
+});
+
+test("已发布的 Mail 样式保留各栏、正文展开与宽屏覆盖的原顺序", () => {
+  const css = publishedMailCss();
+  const anchors = [
+    ".hu-mail-account-columns {",
+    ".hu-mail-account-row {",
+    ".hu-mail-compose-window {",
+    '.hu-mail-body-viewport[data-expanded="true"] {',
+    "@container mail (min-width: 700px) {",
+    "@container mail (min-width: 920px) {",
+  ].map((text) => css.indexOf(text));
+  expect(anchors.every((at, i) => at >= 0 && (i === 0 || at > anchors[i - 1]!))).toBe(true);
+  expect(css).toMatch(/\.hu-mail-body-viewport\[data-expanded="true"\]\s*\{\s*max-block-size: none;/);
+  expect(css).toMatch(/@media \(pointer: coarse\)\s*\{\s*\.hu-mail-subject-line > button\s*\{\s*min-inline-size: 44px;\s*min-block-size: 44px;/);
 });
 
 test("阅读布局以 Mail 容器的 700px 为界，跨阈值保留会话、滚动与阅读栏", async () => {

@@ -262,10 +262,13 @@ test("已开 Vault 的真实提醒深链崩溃后，无桥接页保留原目标�
     // and click through Electron's native input, not a DOM .click() or a fake bridge.
     await app.evaluate(async ({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
-      const { x, y } = await win.webContents.mainFrame.executeJavaScript(`(() => {
+      const target: unknown = await win.webContents.mainFrame.executeJavaScript(`(() => {
         const r = document.querySelector("main a").getBoundingClientRect();
         return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) };
       })()`);
+      if (!target || typeof target !== "object" || !("x" in target) || !("y" in target) || typeof target.x !== "number" || typeof target.y !== "number" || !Number.isFinite(target.x) || !Number.isFinite(target.y))
+        throw new Error("恢复链接未返回真实坐标");
+      const { x, y } = target;
       win.focus();
       win.webContents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
       win.webContents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });

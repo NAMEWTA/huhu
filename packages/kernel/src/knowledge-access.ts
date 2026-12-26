@@ -449,6 +449,8 @@ export class KnowledgeAccessGate {
             return false;
           if (!state.available) return false;
           const matches = candidate === initial ? logical : matching(candidate, subtree);
+          if (matches.length)
+            return !subtree && matches.every(({ order }) => visibleRule(state.paths[order]!, purpose, check));
           const managed = roots.some(
             (root) => AT_OR_UNDER(candidate, root) || (subtree && AT_OR_UNDER(root, candidate)),
           );
@@ -461,10 +463,9 @@ export class KnowledgeAccessGate {
                 AT_OR_UNDER(candidate, directory) ||
                 (subtree && AT_OR_UNDER(directory, candidate)),
             );
-          if (subtree && (managed || governed || matches.length)) return false;
+          if (subtree && (managed || governed)) return false;
           if (
             managed &&
-            !matches.length &&
             !rules.some(
               ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
             )
@@ -472,13 +473,12 @@ export class KnowledgeAccessGate {
             return false;
           if (
             governed &&
-            !matches.length &&
             !rules.some(
               ({ key, order }) => AT_OR_UNDER(key, candidate) && visibleRule(state.paths[order]!, purpose, check),
             )
           )
             return false;
-          return matches.every(({ order }) => visibleRule(state.paths[order]!, purpose, check));
+          return true;
         });
         if (!allowed) return false;
         if (!state.allowUnregistered || registered.has(relative)) return true;

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { expectedTypeProjects, verifyTypeCoverage } from "./check-type-project-coverage.mjs";
+import ts from "typescript";
+import { expectedTypeProjects, verifyTypeCoverage, verifyTypeProject } from "./check-type-project-coverage.mjs";
 
 function fixture(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "huhu-type-coverage-"));
@@ -159,3 +160,125 @@ test("all tracked workspace test JS and fixture sources enter root, including de
     assert.equal(result.passed, true);
     assert(extra.every((name) => expectedTypeProjects(files)[0].sources.includes(name)));
   }));
+
+test("workspace configuration and editor browser and probe entrypoints have direct root ownership", () =>
+  fixture(({ root, files, rootConfig, write }) => {
+    const owned = [
+      "vitest.workspace.ts",
+      "packages/editor/test/e2e/browser.spec.ts",
+      "packages/editor/test/probes/probe.ts",
+    ];
+    for (const source of owned) {
+      files.push(source);
+      write(source, "export {};\n");
+    }
+    const missing = verifyTypeCoverage(root, files).projects[0].missing;
+    assert(owned.every((source) => missing.includes(source)));
+    write("tsconfig.json", {
+      ...rootConfig,
+      include: [...rootConfig.include, "vitest.workspace.ts", "packages/editor/test/e2e/**/*", "packages/editor/test/probes/**/*"],
+    });
+    assert.equal(verifyTypeCoverage(root, files).passed, true);
+  }));
+
+test("a real workspace source cannot pass through transitive imports or an unexecuted compiler project", () =>
+  fixture(({ root, files, strict, write }) => {
+    const manifests = [
+      ["package.json", {
+        typecheck: 'pnpm --workspace-concurrency=1 --filter "./vendor/*" run build:types && pnpm run typecheck:source',
+        "typecheck:source": "node scripts/typecheck-supplemental.mjs && pnpm -r --workspace-concurrency=1 run typecheck",
+      }],
+      ["apps/desktop/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+      ["apps/server/package.json", { typecheck: "tsc -p tsconfig.json" }],
+      ["plugins/example/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+      ["packages/example/package.json", { typecheck: "tsc --noEmit -p tsconfig.json" }],
+    ];
+    for (const [name, scripts] of manifests) {
+      files.push(name);
+      write(name, { scripts });
+    }
+    files.push(
+      "tsconfig.json",
+      "apps/desktop/tsconfig.json",
+      "apps/server/tsconfig.json",
+      "plugins/example/tsconfig.json",
+      "plugins/example/tsconfig.engine.json",
+      "plugins/example/tsconfig.ui.json",
+      "packages/example/tsconfig.json",
+      "packages/example/tsconfig.unused.json",
+    );
+    write("apps/desktop/tsconfig.json", { compilerOptions: strict, include: ["src"] });
+    const app = "packages/example/src/main.ts";
+    const orphan = "packages/example/scripts/prepare.ts";
+    files.push(app, orphan);
+    write(app, 'import "../scripts/prepare.js";\nexport {};\n');
+    write(orphan, "export const value = 1;\n");
+    write("packages/example/tsconfig.json", { compilerOptions: strict, include: ["src"] });
+    // An unexecuted config cannot qualify the file, even if it would list it.
+    write("packages/example/tsconfig.unused.json", { compilerOptions: strict, include: ["scripts"] });
+    const excluded = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
+    assert.equal(excluded.passed, false);
+    assert(excluded.workspaceMembership.missing.includes(orphan));
+    write("packages/example/tsconfig.json", { compilerOptions: strict, include: ["src", "scripts"] });
+    assert.equal(verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).passed, true);
+    write("packages/example/package.json", { scripts: { typecheck: "echo passed" } });
+    const bypass = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
+    assert.equal(bypass.passed, false);
+    assert(bypass.workspaceMembership.invalid.includes("packages/example:unverified-typecheck-caller"));
+    write("packages/example/package.json", { scripts: { typecheck: "tsc --noEmit -p tsconfig.json" } });
+    files.splice(files.indexOf("packages/example/package.json"), 1);
+    assert(verifyTypeCoverage(root, files, { requireWorkspaceInventory: true }).workspaceMembership.invalid.includes(
+      "packages/example:missing-package-manifest",
+    ));
+  }));
+
+test("the editor Find public declaration and its separately resolved implementation are both direct strict roots", () => {
+  const root = path.resolve(import.meta.dirname, "..");
+  const editor = "packages/editor";
+  const exports = JSON.parse(fs.readFileSync(path.join(root, editor, "package.json"), "utf8")).exports;
+  const entry = exports["./editor-find-shortcut"];
+  assert.equal(entry.types, "./src/host/editor-find-shortcut.d.ts");
+  assert.equal(entry.default, "./src/host/editor-find-shortcut.ts");
+  const types = path.join(editor, entry.types).split(path.sep).join("/");
+  const runtime = path.join(editor, entry.default).split(path.sep).join("/");
+  const consumer = path.join(root, "plugins/notes/src/ui/viewers/PdfView.tsx");
+  const notesConfig = path.join(root, "plugins/notes/tsconfig.json");
+  const notes = ts.readConfigFile(notesConfig, ts.sys.readFile);
+  assert.equal(notes.error, undefined);
+  const parsed = ts.parseJsonConfigFileContent(notes.config, ts.sys, path.dirname(notesConfig), {}, notesConfig);
+  assert.deepEqual(parsed.errors, []);
+  const imported = ts.preProcessFile(fs.readFileSync(consumer, "utf8"), true, true).importedFiles;
+  assert(imported.some(({ fileName }) => fileName === "@huhu/editor/editor-find-shortcut"));
+  const resolved = ts.resolveModuleName("@huhu/editor/editor-find-shortcut", consumer, parsed.options, ts.sys).resolvedModule;
+  assert(resolved, "the real Notes public package types must resolve");
+  assert.equal(fs.realpathSync(resolved.resolvedFileName), fs.realpathSync(path.join(root, types)));
+
+  const read = (file) => ts.createSourceFile(file, fs.readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+  const typesSource = read(types);
+  const runtimeSource = read(runtime);
+  const declaration = typesSource.statements.find(ts.isFunctionDeclaration);
+  const statement = runtimeSource.statements.find(ts.isVariableStatement);
+  assert(declaration && declaration.name?.text === "matchesEditorFind");
+  assert(statement);
+  assert(ts.getModifiers(declaration)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
+  assert(ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
+  const implementation = statement.declarationList.declarations.find(({ name }) => name.getText() === "matchesEditorFind");
+  assert(implementation?.initializer && ts.isArrowFunction(implementation.initializer));
+  const signature = (node) => ({
+    parameters: node.parameters.map((parameter) => ({ name: parameter.name.getText(), type: parameter.type?.getText() })),
+    returns: node.type?.getText(),
+  });
+  assert.deepEqual(signature(declaration), {
+    parameters: [{ name: "event", type: "KeyboardEvent" }],
+    returns: "boolean",
+  });
+  assert.deepEqual(signature(implementation.initializer), signature(declaration));
+
+  const membership = verifyTypeProject(root, {
+    config: "packages/editor/tsconfig.host.json",
+    sources: [types, runtime],
+  });
+  assert.deepEqual(membership.invalid, []);
+  assert.deepEqual(membership.missing, []);
+  assert.equal(membership.included, 2);
+});

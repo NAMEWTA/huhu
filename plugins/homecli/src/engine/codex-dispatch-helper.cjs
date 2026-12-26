@@ -21,9 +21,15 @@ const { tmpdir } = require("node:os");
 const path = require("node:path");
 const { createInterface } = require("node:readline");
 
+/**
+ * @param {unknown} value
+ * @param {number} limit
+ * @returns {value is string}
+ */
 const validText = (value, limit) =>
   typeof value === "string" && value.length <= limit && /\S/.test(value) && value.isWellFormed();
 
+/** @param {string} file */
 function executableSha256(file) {
   const handle = openSync(file, "r");
   try {
@@ -36,11 +42,13 @@ function executableSha256(file) {
   }
 }
 
+/** @returns {import("./codex-dispatch-types.cjs").OutputReader} */
 function createNativeAnswerOutputReader() {
+  /** @type {Map<string, boolean>} */
   const calls = new Map();
   const tool = "request_user_input";
   return (method, params, threadId, turnId) => {
-    if (!turnId || params?.threadId !== threadId || params?.turnId !== turnId || !params.item) return null;
+    if (!turnId || params?.threadId !== threadId || params?.turnId !== turnId || !params?.item) return null;
     const { item } = params;
     let itemId;
     let pairedRaw = false;
@@ -77,13 +85,16 @@ function createNativeAnswerOutputReader() {
   };
 }
 
+/** @param {string | undefined} file */
 function main(file) {
+  if (file === undefined) throw new Error("Invalid control");
   const config = JSON.parse(readFileSync(file, "utf8"));
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   const digest = /^[a-f0-9]{64}$/;
   const id = /^[A-Za-z0-9._-]{1,128}$/;
   if (!address || !id.test(address) || !digest.test(config.secret)) throw new Error("Invalid control");
+  /** @param {string} filePath */
   const stamp = (filePath) => {
     const stat = statSync(filePath, { bigint: true });
     return createHash("sha256")
@@ -93,20 +104,33 @@ function main(file) {
   // A recovered shell or a second process with the same argv cannot start another App Server.
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", flush: true });
   const key = Buffer.from(config.secret, "hex");
+  /**
+   * @param {string} purpose
+   * @param {unknown} data
+   */
   const sign = (purpose, data) =>
     createHmac("sha256", key)
       .update(JSON.stringify([purpose, data]))
       .digest("hex");
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const authentic = (actual, expected) =>
     typeof actual === "string" &&
     digest.test(actual) &&
     timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+  /**
+   * @param {string} name
+   * @param {unknown} data
+   */
   const save = (name, data) => {
     const target = path.join(directory, name + ".json");
     const temp = target + ".tmp";
     writeFileSync(temp, JSON.stringify({ data, mac: sign(name, data) }), { flag: "wx", flush: true });
     renameSync(temp, target);
   };
+  /** @param {string} reason */
   function refuse(reason) {
     save("startup-refusal", { attempt: config.attempt, address, pid: process.pid, reason });
     throw new Error(reason);
@@ -131,7 +155,10 @@ function main(file) {
         realpathSync(workspace.root) === workspace.root &&
         stat.isDirectory() &&
         JSON.stringify([identity, String(stat.birthtimeNs)]) === workspace.rootIdentity &&
-        workspace.files.every(({ path, stamp: expected }) => stamp(path) === expected)
+        workspace.files.every(
+          /** @param {{ path: string; stamp: string }} fileEntry */
+          ({ path, stamp: expected }) => stamp(path) === expected,
+        )
       );
     } catch {
       return false;
@@ -170,6 +197,7 @@ function main(file) {
     refuse("provider_binary_changed");
   }
 
+  /** @param {string} state */
   const log = (state) => process.stdout.write("HUHU Codex: " + state + "\n");
   const windows = process.platform === "win32";
   const systemKeys = new Set(
@@ -284,37 +312,63 @@ function main(file) {
       stdio: ["pipe", "pipe", "ignore"],
     },
   );
+  /** @type {Map<number, import("./codex-dispatch-types.cjs").ReplyCallback>} */
   const pending = new Map();
+  /** @type {Set<import("node:net").Socket>} */
   const sockets = new Set();
+  /** @type {import("node:net").Server | undefined} */
   let server;
+  /** @type {string | undefined} */
   let threadId;
+  /** @type {string | undefined} */
   let resumedStamp;
+  /** @type {number | undefined} */
   let resumeTurnOffset;
   let defaultChoices = false;
+  /** @type {string | undefined} */
   let turnId;
+  /** @type {import("./codex-dispatch-types.cjs").ExecutionBinding | undefined} */
   let executionBinding;
+  /** @type {string | undefined} */
   let stopRequest;
+  /** @type {"allow_no_update" | undefined} */
   let resultMode;
+  /** @type {Map<import("./codex-dispatch-types.cjs").RpcId, import("./codex-dispatch-types.cjs").QuestionEntry>} */
   const questions = new Map();
+  /** @type {Map<import("./codex-dispatch-types.cjs").RpcId, import("./codex-dispatch-types.cjs").SubmittedAnswer>} */
   const submittedAnswers = new Map();
   let readAnswerOutput = createNativeAnswerOutputReader();
+  /** @type {Set<import("./codex-dispatch-types.cjs").RpcId>} */
   const seenQuestionIds = new Set();
+  /** @type {Set<string>} */
   const seenQuestionItems = new Set();
+  /** @type {import("./codex-dispatch-types.cjs").QuestionEntry | undefined} */
   let currentQuestion;
+  /** @type {Map<string, { source: import("./codex-dispatch-types.cjs").FinalSource; text: string } | null>} */
   const finals = new Map();
+  /** @type {Map<string, import("./codex-dispatch-types.cjs").Completion>} */
   const completed = new Map();
+  /** @type {Set<string>} */
   const emitted = new Set();
+  /** @type {Set<string>} */
   const observedTurns = new Set();
   let closing = false;
   let submitted = false;
   let serial = 0;
+  /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
+  /**
+   * @param {string} method
+   * @param {unknown} params
+   * @param {import("./codex-dispatch-types.cjs").ReplyCallback} accept
+   */
   const request = (method, params, accept) => {
     const rpcId = ++serial;
     pending.set(rpcId, accept);
     send({ id: rpcId, method, params });
   };
 
+  /** @param {string} state */
   function stop(state) {
     if (closing) return;
     closing = true;
@@ -339,8 +393,14 @@ function main(file) {
     log(state);
   }
 
+  /**
+   * @param {unknown} value
+   * @returns {value is string}
+   */
   const validId = (value) => typeof value === "string" && id.test(value);
+  /** @param {unknown} values */
   const hash = (values) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution */
   const executionFields = ({ vaultId, taskId, runId, attempt, dispatchId, sessionBinding: b }) => [
     vaultId,
     taskId,
@@ -355,14 +415,24 @@ function main(file) {
     b.provider,
     b.nativeSessionId,
   ];
+  /** @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding | null | undefined} execution */
   const sameExecution = (execution) =>
     execution?.sessionBinding &&
     executionBinding &&
     JSON.stringify(executionFields(execution)) === JSON.stringify(executionFields(executionBinding));
+  /**
+   * @param {import("./dispatch-helper-protocol.cjs").ExecutionBinding} execution
+   * @param {string} name
+   */
   const runFile = (execution, name) => "run-" + hash(executionFields(execution)) + "-" + name;
 
-  function report(source, payload) {
-    const { vaultId, runId, attempt, dispatchId, sessionBinding } = executionBinding;
+  /**
+   * @param {import("./codex-dispatch-types.cjs").ExecutionBinding} execution
+   * @param {import("./codex-dispatch-types.cjs").QuestionSource | import("./codex-dispatch-types.cjs").FinalSource} source
+   * @param {unknown} payload
+   */
+  function report(execution, source, payload) {
+    const { vaultId, runId, attempt, dispatchId, sessionBinding } = execution;
     const receiptId =
       "codex-" +
       hash([
@@ -379,12 +449,13 @@ function main(file) {
         source.questionId,
       ]);
     if (emitted.has(receiptId)) return false;
-    const receipt = { version: 1, receiptId, execution: executionBinding, kind: source.kind, payload };
+    const receipt = { version: 1, receiptId, execution, kind: source.kind, payload };
     save("report-" + receiptId, { source, receipt });
     emitted.add(receiptId);
     return true;
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").QuestionSource} source */
   function questionIdentity(source) {
     const nativeRequestId = "codex-request-" + hash([source.threadId, source.turnId, source.itemId, source.rpcId]);
     return {
@@ -395,14 +466,14 @@ function main(file) {
   }
 
   function publishBoundReports() {
-    if (!turnId) return;
+    if (!turnId || !executionBinding) return;
     const completion = completed.get(turnId);
     if (!completion) {
       for (const entry of questions.values()) {
         const { source, question } = entry;
         if (source.turnId !== turnId) continue;
         if (
-          report(source, {
+          report(executionBinding, source, {
             mode: "native_deferred",
             ...questionIdentity(source),
             text: question.question,
@@ -416,7 +487,7 @@ function main(file) {
     const final = finals.get(turnId);
     const { status, error } = completion;
     endTaskMcp();
-    if (status === "completed" && final) report(final.source, { message: final.text });
+    if (status === "completed" && final) report(executionBinding, final.source, { message: final.text });
     const withoutFinal =
       status === "completed" && !final
         ? final === undefined && resultMode === "allow_no_update"
@@ -443,10 +514,25 @@ function main(file) {
     readAnswerOutput = createNativeAnswerOutputReader();
   }
 
+  /** @param {unknown} option
+   * @returns {option is import("./codex-dispatch-types.cjs").ChoiceOption}
+   */
+  function isChoiceOption(option) {
+    return !!option && typeof option === "object" && "label" in option &&
+      validText(option.label, 512) && "description" in option && typeof option.description === "string" &&
+      (!("isOther" in option) || option.isOther !== true);
+  }
+
+  /**
+   * @param {unknown} rpcId
+   * @param {import("./codex-dispatch-types.cjs").QuestionEnvelope | null | undefined} params
+   */
   function boundQuestion(rpcId, params) {
+    if (!(typeof rpcId === "number" && Number.isSafeInteger(rpcId)) && !validId(rpcId)) return false;
     if (seenQuestionIds.has(rpcId)) return true;
     if (
       !submitted ||
+      !threadId ||
       params?.threadId !== threadId ||
       !validId(params.turnId) ||
       !validId(params.itemId) ||
@@ -455,7 +541,6 @@ function main(file) {
     )
       return false;
     if (
-      !(Number.isSafeInteger(rpcId) || validId(rpcId)) ||
       !Array.isArray(params.questions) ||
       params.questions.length !== 1
     )
@@ -476,16 +561,12 @@ function main(file) {
       question.isOther === true &&
       questions.size === 0;
     if (!legacyChoice && !defaultChoice) return false;
-    if (!Array.isArray(question.options) || question.options.length < 2 || question.options.length > 8) return false;
-    if (
-      !question.options.every(
-        (option) => validText(option?.label, 512) && typeof option.description === "string" && option.isOther !== true,
-      )
-    )
-      return false;
-    if (new Set(question.options.map(({ label }) => label)).size !== question.options.length) return false;
+    const options = question.options;
+    if (!Array.isArray(options) || options.length < 2 || options.length > 8 || !options.every(isChoiceOption)) return false;
+    if (new Set(options.map(({ label }) => label)).size !== options.length) return false;
     const itemKey = hash([params.turnId, params.itemId]);
     if (questions.size >= 32 || seenQuestionIds.size >= 128 || seenQuestionItems.has(itemKey)) return false;
+    /** @type {import("./codex-dispatch-types.cjs").QuestionSource} */
     const source = {
       kind: "question",
       threadId,
@@ -501,8 +582,12 @@ function main(file) {
     return true;
   }
 
+  /**
+   * @param {string} turn
+   * @param {import("./codex-dispatch-types.cjs").OutputEnvelope["item"]} item
+   */
   function recordFinal(turn, item) {
-    if (item?.type !== "agentMessage" || item.phase !== "final_answer") return;
+    if (!threadId || item?.type !== "agentMessage" || item.phase !== "final_answer") return;
     const prior = finals.get(turn);
     if (prior === null || (prior === undefined && finals.size >= 32)) return;
     if (
@@ -516,9 +601,14 @@ function main(file) {
     }
   }
 
+  /**
+   * @param {string} method
+   * @param {import("./codex-dispatch-types.cjs").NativeNotice | null | undefined} params
+   */
   function nativeNotice(method, params) {
-    if (!submitted || params?.threadId !== threadId) return;
+    if (!submitted || !params || params.threadId !== threadId) return;
     if (method === "serverRequest/resolved") {
+      if (typeof params.requestId !== "number" && typeof params.requestId !== "string") return;
       questions.delete(params.requestId);
       const answer = submittedAnswers.get(params.requestId);
       if (!answer) return;
@@ -547,7 +637,7 @@ function main(file) {
     ) {
       const { id: completedId, status, error, items } = params.turn;
       if (
-        !["completed", "failed", "interrupted"].includes(status) ||
+        (status !== "completed" && status !== "failed" && status !== "interrupted") ||
         completed.has(completedId) ||
         completed.size >= 32
       )
@@ -569,6 +659,7 @@ function main(file) {
     }
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").ReadOutput | null} evidence */
   function recordAnswerOutput(evidence) {
     if (!evidence) return;
     const answer = [...submittedAnswers.values()].find((entry) => entry.source.itemId === evidence.itemId);
@@ -582,12 +673,14 @@ function main(file) {
     confirmAnswer(answer);
   }
 
+  /** @param {import("./codex-dispatch-types.cjs").SubmittedAnswer} answer */
   function confirmAnswer(answer) {
     if (!answer.resolved || !answer.consumed || answer.accepted) return;
     save("answer-ack-" + answer.fingerprint, { fingerprint: answer.fingerprint });
     answer.accepted = true;
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").AnswerCommand} data */
   function nativeAnswer(data) {
     const { execution, requestId, requestVersion, nativeRequestId, replyId, answer, operation } = data;
     if (!turnId || closing || completed.has(turnId) || stopRequest || !sameExecution(execution) || !currentQuestion)
@@ -621,6 +714,7 @@ function main(file) {
     return "unknown";
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").StopCommand} command */
   function nativeStop({ execution, stopId, operation }) {
     if (closing || !sameExecution(execution)) return "stale";
     if (!turnId || completed.has(turnId)) return "unknown";
@@ -635,6 +729,7 @@ function main(file) {
     return "unknown";
   }
 
+  /** @param {import("./dispatch-helper-protocol.cjs").SubmitCommand} data */
   function submit(data) {
     const { execution, input, resultMode: requestedResultMode } = data ?? {};
     const binding = execution?.sessionBinding;
@@ -662,7 +757,7 @@ function main(file) {
       taskMcp &&
       observedTurns.size === 0 &&
       Object.entries(taskMcp.key).some(([key, value]) =>
-        key === "machineId" ? binding.machineId !== value : execution[key] !== value,
+        key === "machineId" ? binding.machineId !== value : Reflect.get(execution, key) !== value,
       )
     )
       return;
@@ -697,6 +792,7 @@ function main(file) {
     });
   }
 
+  /** @param {import("node:net").Socket} socket */
   function authorize(socket) {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -704,6 +800,7 @@ function main(file) {
     // Only the first frame is needed to authenticate the endpoint. The second frame binds the input to that nonce.
     socket.setTimeout(10_000, () => socket.destroy());
     socket.setEncoding("utf8");
+    /** @type {string | undefined} */
     let nonce;
     let buffer = "";
     socket.on("data", (chunk) => {
@@ -793,7 +890,7 @@ function main(file) {
   function listenForControl() {
     const socketDir = windows ? undefined : mkdtempSync(path.join(tmpdir(), "huhu-codex-"));
     const socket = socketDir ? path.join(socketDir, "control.sock") : undefined;
-    if (socket && Buffer.byteLength(socket) > 103) {
+    if (socketDir && socket && Buffer.byteLength(socket) > 103) {
       rmdirSync(socketDir);
       throw new Error("Control socket path is too long");
     }
@@ -820,6 +917,10 @@ function main(file) {
     });
   }
 
+  /**
+   * @param {string | undefined} cursor
+   * @param {number} remaining
+   */
   function prepareDefaultChoices(cursor, remaining) {
     request("experimentalFeature/list", { threadId, limit: 100, ...(cursor && { cursor }) }, (result) => {
       const feature = Array.isArray(result?.data)
@@ -849,8 +950,9 @@ function main(file) {
         ...(config.fast ? { serviceTier: "priority" } : {}),
         ...(config.effort ? { config: { model_reasoning_effort: config.effort } } : {}),
       };
+      /** @param {import("./codex-dispatch-types.cjs").RpcReply | null | undefined} started */
       const ready = (started) => {
-        if (!validId(started?.thread?.id)) return stop("thread startup is unconfirmed");
+        if (!started?.thread || !validId(started.thread.id)) return stop("thread startup is unconfirmed");
         if (workspace) {
           const sandbox = started.sandbox;
           if (
@@ -877,8 +979,10 @@ function main(file) {
           { ...settings, ephemeral: true, ...(nativeChoiceBridge && { experimentalRawEvents: true }) },
           ready,
         );
+      /** @param {import("./codex-dispatch-types.cjs").ThreadView | null | undefined} thread */
       const sameSource = (thread) =>
-        thread?.id === resume.threadId &&
+        thread != null &&
+        thread.id === resume.threadId &&
         typeof thread.path === "string" &&
         realpathSync(thread.path) === resume.file &&
         typeof thread.cwd === "string" &&
@@ -906,7 +1010,8 @@ function main(file) {
               return stop("the selected thread has an active writer");
             }
             if (
-              !sameSource(restored?.thread) ||
+              !restored?.thread ||
+              !sameSource(restored.thread) ||
               restored.thread.status?.type !== "idle" ||
               restored.approvalPolicy !== settings.approvalPolicy ||
               restored.sandbox?.type !== "readOnly" ||
@@ -924,6 +1029,13 @@ function main(file) {
   );
 }
 
+/**
+ * @param {string} command
+ * @param {string[]} argv
+ * @param {NodeJS.ProcessEnv} env
+ * @param {NodeJS.Platform} [platform]
+ * @returns {import("./codex-history-types.cjs").HistoryInvocation}
+ */
 function historyInvocation(command, argv, env, platform = process.platform) {
   const batch = platform === "win32" && /\.(?:cmd|bat)$/i.test(command);
   if (!batch) return { command, argv, env, windowsVerbatimArguments: false };
@@ -949,16 +1061,24 @@ function historyInvocation(command, argv, env, platform = process.platform) {
   };
 }
 
+/** @param {string | undefined} file */
 async function openHistory(file) {
+  if (file === undefined) throw new Error("native history launch unavailable");
+  /** @type {import("./codex-history-types.cjs").HistoryLaunchConfig} */
   const config = JSON.parse(readFileSync(file, "utf8"));
   const directory = path.dirname(file);
   const address = process.env.HC_TERMINAL_ID;
   const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+  /** @param {string} location */
   const stamp = (location) => {
     const stat = statSync(location, { bigint: true });
     if (!stat.isFile() || realpathSync(location) !== location) throw new Error("File changed");
     return [stat.dev, stat.ino, stat.birthtimeNs, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
   };
+  /**
+   * @param {unknown} actual
+   * @param {string} expected
+   */
   const sameFile = (actual, expected) =>
     typeof actual === "string" && path.isAbsolute(actual) && path.relative(realpathSync(actual), expected) === "";
   const commandTarget = config.commandTarget ?? config.command;
@@ -985,29 +1105,38 @@ async function openHistory(file) {
   )
     throw new Error("Invalid history request");
   sourceUnchanged();
+  /** @type {NodeJS.ProcessEnv} */
   const env = { ...process.env, CODEX_HOME: config.profile };
   delete env.ELECTRON_RUN_AS_NODE;
   // Reject invalid TUI arguments before sending any fork request.
   historyInvocation(config.command, config.argv, env);
-  const spawnCodex = (args, stdio) => {
+  /** @param {string[]} args */
+  const historyLaunch = (args) => {
     const launch = historyInvocation(config.command, args, env);
-    return spawn(launch.command, launch.argv, {
-      cwd: config.cwd,
-      env: launch.env,
-      windowsHide: true,
-      windowsVerbatimArguments: launch.windowsVerbatimArguments,
-      stdio,
-    });
+    return {
+      command: launch.command,
+      argv: launch.argv,
+      options: {
+        cwd: config.cwd,
+        env: launch.env,
+        windowsHide: true,
+        windowsVerbatimArguments: launch.windowsVerbatimArguments,
+      },
+    };
   };
   writeFileSync(path.join(directory, "helper-started"), "", { flag: "wx", mode: 0o600, flush: true });
-  const app = spawnCodex(["app-server", "--listen", "stdio://"], ["pipe", "pipe", "ignore"]);
+  const appLaunch = historyLaunch(["app-server", "--listen", "stdio://"]);
+  const app = spawn(appLaunch.command, appLaunch.argv, { ...appLaunch.options, stdio: ["pipe", "pipe", "ignore"] });
   const output = createInterface({ input: app.stdout });
+  /** @type {Map<number, import("./codex-history-types.cjs").PendingHistoryRequest>} */
   const pending = new Map();
   let serial = 0;
+  /** @param {Error} error */
   const stop = (error) => {
     for (const request of pending.values()) request.reject(error);
     pending.clear();
   };
+  /** @type {Promise<void>} */
   const ended = new Promise((resolve) => {
     app.once("error", (error) => {
       stop(error);
@@ -1020,26 +1149,42 @@ async function openHistory(file) {
   });
   app.stdin.on("error", stop);
   output.on("line", (line) => {
+    /** @type {unknown} */
     let response;
     try {
       response = JSON.parse(line);
     } catch {
       return;
     }
-    if (!response || typeof response !== "object") return;
-    const request = pending.get(response.id);
-    if (!request || response.method) return;
-    pending.delete(response.id);
-    if (response.error || !response.result) request.reject(new Error("Codex rejected the history request"));
+    if (!response || typeof response !== "object" || !("id" in response) || typeof response.id !== "number") return;
+    const responseId = response.id;
+    const request = pending.get(responseId);
+    if (!request || ("method" in response && response.method)) return;
+    pending.delete(responseId);
+    if (("error" in response && response.error) || !("result" in response) || !response.result)
+      request.reject(new Error("Codex rejected the history request"));
     else request.resolve(response.result);
   });
+  /** @param {unknown} message */
   const send = (message) => app.stdin.write(JSON.stringify(message) + "\n");
+  /**
+   * @template {keyof import("./codex-history-types.cjs").HistoryRequests} Method
+   * @param {Method} method
+   * @param {import("./codex-history-types.cjs").HistoryRequests[Method]} params
+   * @returns {Promise<unknown>}
+   */
   const request = (method, params) =>
     new Promise((resolve, reject) => {
       const id = ++serial;
       pending.set(id, { resolve, reject });
       send({ id, method, params });
     });
+  /** @param {unknown} result */
+  const historyThread = (result) => {
+    if (!result || typeof result !== "object" || !("thread" in result)) return undefined;
+    const thread = result.thread;
+    return thread && typeof thread === "object" ? thread : undefined;
+  };
   const timeout = setTimeout(() => stop(new Error("Codex did not confirm the history request")), 15_000);
   let id = config.nativeId;
   let rollout = config.file;
@@ -1049,29 +1194,42 @@ async function openHistory(file) {
       capabilities: { experimentalApi: true },
     });
     send({ method: "initialized", params: {} });
-    const { thread: source } = await request("thread/read", { threadId: config.nativeId, includeTurns: false });
+    const source = historyThread(await request("thread/read", { threadId: config.nativeId, includeTurns: false }));
     if (
-      source?.id?.toLowerCase() !== config.nativeId.toLowerCase() ||
+      !source ||
+      !("id" in source) ||
+      typeof source.id !== "string" ||
+      source.id.toLowerCase() !== config.nativeId.toLowerCase() ||
+      !("path" in source) ||
       !sameFile(source.path, config.file) ||
+      !("cwd" in source) ||
       !sameFile(source.cwd, config.cwd)
     )
       throw new Error("Codex resolved a different history source");
     sourceUnchanged();
     if (config.mode === "fork") {
-      const { thread } = await request("thread/fork", {
+      const thread = historyThread(await request("thread/fork", {
         threadId: config.nativeId,
         path: config.file,
         cwd: config.cwd,
         ephemeral: false,
         excludeTurns: true,
         deferGoalContinuation: true,
-      });
+      }));
       if (
-        !uuid.test(thread?.id) ||
+        !thread ||
+        !("id" in thread) ||
+        typeof thread.id !== "string" ||
+        !uuid.test(thread.id) ||
         thread.id.toLowerCase() === config.nativeId.toLowerCase() ||
-        thread.forkedFromId?.toLowerCase() !== config.nativeId.toLowerCase() ||
+        !("forkedFromId" in thread) ||
+        typeof thread.forkedFromId !== "string" ||
+        thread.forkedFromId.toLowerCase() !== config.nativeId.toLowerCase() ||
+        !("cwd" in thread) ||
         !sameFile(thread.cwd, config.cwd) ||
-        !path.isAbsolute(thread.path ?? "")
+        !("path" in thread) ||
+        typeof thread.path !== "string" ||
+        !path.isAbsolute(thread.path)
       )
         throw new Error("Codex did not confirm an independent fork");
       const child = realpathSync(thread.path);
@@ -1114,21 +1272,24 @@ async function openHistory(file) {
   writeFileSync(receipt + ".tmp", JSON.stringify({ data, mac }), { flag: "wx", mode: 0o600, flush: true });
   renameSync(receipt + ".tmp", receipt);
   if (!commandUnchanged()) throw new Error("Codex entry point changed before interactive launch");
-  const terminal = spawnCodex(["resume", id, ...config.argv.slice(2)], "inherit");
-  process.exitCode = await new Promise((resolve, reject) => {
+  const terminalLaunch = historyLaunch(["resume", id, ...config.argv.slice(2)]);
+  const terminal = spawn(terminalLaunch.command, terminalLaunch.argv, { ...terminalLaunch.options, stdio: "inherit" });
+  /** @type {Promise<number>} */
+  const terminalExit = new Promise((resolve, reject) => {
     terminal.once("error", reject);
     terminal.once("exit", (code) => resolve(code ?? 1));
   });
+  process.exitCode = await terminalExit;
 }
 
 module.exports = { createNativeAnswerOutputReader, historyInvocation };
 if (require.main === module) {
   if (process.argv[2] === "--history") {
-    openHistory(process.argv[3]).catch((error) => {
+    openHistory(process.argv[3]).catch(/** @param {unknown} error */ (error) => {
       writeSync(
         2,
         "HUHU Codex: " +
-          (error instanceof Error && !error.code ? error.message : "native history launch unavailable") +
+          (error instanceof Error && (!("code" in error) || !error.code) ? error.message : "native history launch unavailable") +
           "\n",
       );
       process.exitCode = 1;

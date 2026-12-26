@@ -1,5 +1,5 @@
 import { chromium, expect, test, type Browser } from "@playwright/test";
-import type { ManagedHostView } from "../../../plugins/ssh/src/engine/auth-profile.js";
+import type { Host } from "../../../plugins/ssh/src/ui/host-record.js";
 import { startWorkbenchTopology } from "../../../plugins/ssh/test/workbench-topology.js";
 import { openApp, withPluginChoices } from "../helpers/launch.js";
 import { browserBinary, desktopCall, localWebLink, sshSessionPanel, sshSidebar } from "./workbench.js";
@@ -13,6 +13,7 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
   try {
     await expect(desktop.getByTestId("engine-state")).toHaveText("引擎就绪", { timeout: 20_000 });
     const invite = await localWebLink(desktop);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ viewport: { width: 960, height: 720 } });
     await web.goto(invite);
@@ -41,7 +42,7 @@ test("B02 F06 F08 获邀 Web 从空配置连接四跳，核对冲突和客户端
       await expect(form).toBeHidden();
     }
 
-    const profile = (await desktopCall<ManagedHostView[]>(desktop, "ssh.hosts.list")).find(({ name }) => name === "D")!;
+    const profile = (await desktopCall<Host[]>(desktop, "ssh.hosts.list")).find(({ name }) => name === "D")!;
     await ssh.getByTestId("ssh-host-edit").click();
     await form.getByLabel("显示名称").fill("Web 的旧草稿");
     const { id, revision, auth, authState: _authState, configured: _configured, ...input } = profile;

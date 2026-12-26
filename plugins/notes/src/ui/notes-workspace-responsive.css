@@ -1,0 +1,147 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  @media (min-width: 1750px) {
+    .notes-reading-pane {
+      padding-left: 80px;
+      padding-right: 80px;
+    }
+  }
+  @media (max-width: 1280px) {
+    .notes-document-toolbar > .row .notes-breadcrumb {
+      display: none;
+    }
+  }
+  @media (max-width: 1280px) {
+    .notes-document-toolbar > .row > svg:not([data-file-icon]) {
+      display: none;
+    }
+  }
+  @media (max-width: 1280px) {
+    .notes-reading-pane {
+      padding: 28px 35px 40px;
+    }
+  }
+  @media (max-width: 1280px) {
+    .notes-reading-pane .markdown h1 {
+      font-size: 25px;
+    }
+  }
+  @media (max-width: 1050px) {
+    .notes-document-status .row {
+      gap: 5px;
+    }
+  }
+  @media (max-width: 1050px) {
+    .notes-document-status .row:last-child > span {
+      display: none;
+    }
+  }
+  @media (max-width: 1050px) {
+    .notes-reading-pane {
+      padding-left: 25px;
+      padding-right: 25px;
+    }
+  }
+  @media (max-width: 1050px) {
+    .notes-reading-pane .markdown h1 {
+      font-size: 23px;
+    }
+  }
+  @media (max-width: 1050px) {
+    .notes-reading-pane .markdown {
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 900px) {
+    .notes-reading-pane {
+      padding: 30px 45px 40px;
+    }
+  }
+  @media (max-width: 900px) {
+    .notes-reading-pane .markdown {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 900px) {
+    .notes-reading-pane .markdown h1 {
+      font-size: 27px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-document-toolbar > .row {
+      display: none;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-document-toolbar {
+      justify-content: flex-start;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-reading-pane {
+      padding: 24px 22px 35px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-reading-pane .markdown {
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-reading-pane .markdown h1 {
+      font-size: 23px;
+      line-height: 1.5;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-reading-pane .markdown h2 {
+      font-size: 17px;
+      margin-top: 28px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-reading-pane .markdown > blockquote {
+      font-size: 12px;
+      padding: 10px 12px;
+      margin: 15px 0 22px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-document-status {
+      padding: 4px 10px;
+      gap: 5px;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-document-status > .row:first-child > span:nth-last-child(1) {
+      display: none;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-document-status > .row:last-child > button:first-child {
+      display: none;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-editor-body.is-split {
+      flex-direction: column;
+      overflow: auto;
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-editor-body.is-split > .notes-source-pane {
+      flex: 0 0 45%;
+      min-height: 240px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+  @media (max-width: 620px) {
+    .notes-editor-body.is-split > .notes-reading-pane {
+      flex: 1;
+      min-height: 280px;
+      padding: 22px;
+    }
+  }
+}

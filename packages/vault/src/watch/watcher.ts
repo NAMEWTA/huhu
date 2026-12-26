@@ -5,6 +5,7 @@ import { RootChanged, type ReadOnlyRoot } from "../identity.js";
 import type { ReceiptLog } from "../receipts.js";
 import { versionOf } from "../write.js";
 import { infoOf, isIgnored, moduleAncestor, SnapshotIncomplete, takeSnapshot, type FileInfo } from "./snapshot.js";
+import { preparationFence, type WatchPreparationRenewal } from "./preparation-fence.js";
 
 export interface FileChange {
   path: string;
@@ -17,11 +18,10 @@ export interface WatcherOptions {
   readOnlyRoot?: ReadOnlyRoot | undefined;
   receipts: ReceiptLog;
   onChanges(changes: FileChange[]): void;
-  /** An optional native ordinary batch may own asynchronous private work and
-   * the exact same ordered publication. Return undefined to use onChanges.
-   * While this promise is pending no later batch or directory notification
-   * may overtake it. Rejection is a real failed publication, not a receipt. */
-  prepareChanges?(changes: FileChange[], current: () => boolean): Promise<void> | undefined;
+  /** Optional private work owns the same ordered publication. While pending no
+   * later notification may overtake it. A renewal permits one fresh private
+   * attempt, not a receipt; rejection remains an actual failure. */
+  prepareChanges?(changes: FileChange[], current: () => boolean, renew: WatchPreparationRenewal): Promise<void> | undefined;
   /**
    * 目录（含空目录）的创建 / 删除 / 改名：只给路径，供资源目录（vault.list）失效。
    * 原生监听可用时才有；轮询回退只比较文件快照，检测不到空目录变化（文件树仍会在下次文件事件或手动刷新时更新）。
@@ -583,20 +583,18 @@ export class VaultWatcher {
       if (refreshRoots.size && !this.closing) this.refreshNativeSubscription([...refreshRoots]);
     };
     if (changes.length) {
-      const revision = this.eventRevision;
-      const current = () =>
-        this.eventRevision === revision &&
-        !this.preparingStopped &&
-        !this.closing &&
-        !this.closed &&
-        this.mode === "native" &&
-        this.subscription !== null &&
-        this.refreshingSubscription === null;
+      const { current, renew, retire } = preparationFence(
+        () => this.eventRevision,
+        () => !this.preparingStopped && !this.closing && !this.closed && this.mode === "native" &&
+          this.subscription !== null && this.refreshingSubscription === null,
+        changes.every((c) => c.change === "created" && c.from === undefined),
+      );
       const prepared =
         !polled && !this.starting && !this.checkRoot && current()
-          ? this.o.prepareChanges?.(changes, current)
+          ? this.o.prepareChanges?.(changes, current, renew)
           : undefined;
-      if (prepared) return prepared.then(finish);
+      if (prepared) return prepared.then(finish).finally(retire);
+      retire();
       this.o.onChanges(changes);
     }
     finish();

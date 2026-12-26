@@ -8,6 +8,9 @@ import { gzipSync } from "node:zlib";
 import ts from "typescript";
 import { build } from "vite";
 import { okAliases } from "../../../../packages/editor/build/aliases.mjs";
+import { fixtureChunks } from "./vite-fixture-output.mjs";
+
+/** @typedef {{bytes:number,engines:string[]}} LintChunk */
 
 const requiredConsumers = [
   "editor/SourceEditor.tsx",
@@ -16,6 +19,10 @@ const requiredConsumers = [
   "editor/useFrontmatterDiagnostics.ts",
   "lib/frontmatter-schema-fields.ts",
 ];
+/**
+ * @param {string} dir
+ * @returns {string[]}
+ */
 function sourceFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(dir, entry.name);
@@ -30,9 +37,12 @@ function sourceFiles(dir) {
 const api = "@inkeep/open-knowledge-core/markdown/lint";
 const engines = ["ajv", "ajv-formats", "markdownlint"];
 
+/** @param {string} editor */
 function importSurface(editor) {
+  /** @type {Map<string, [string, string]>} */
   const imports = new Map();
   const sourceRoot = path.join(editor, "src/vendor/open-knowledge/app/src");
+  /** @type {Set<string>} */
   const found = new Set();
   for (const file of sourceFiles(sourceRoot)) {
     const text = readFileSync(file, "utf8");
@@ -70,6 +80,10 @@ function importSurface(editor) {
     .join("\n");
 }
 
+/**
+ * @param {string} editor
+ * @returns {Array<[string, string]>}
+ */
 function lookupRoots(editor) {
   const require = createRequire(path.join(editor, "package.json"));
   return engines.map((name) => {
@@ -77,11 +91,14 @@ function lookupRoots(editor) {
     for (;;) {
       let named;
       try {
-        named = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")).name;
+        /** @type {unknown} */
+        const metadata = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+        if (typeof metadata === "object" && metadata !== null && "name" in metadata)
+          named = metadata.name;
       } catch (error) {
-        if (error.code !== "ENOENT") throw error;
+        if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") throw error;
       }
-      if (named === name) return [name, dir];
+      if (named === name) return /** @type {[string,string]} */ ([name, dir]);
       const up = path.dirname(dir);
       if (up === dir) throw Error("Package root not found: " + name);
       dir = up;
@@ -91,6 +108,10 @@ function lookupRoots(editor) {
 
 // Use actual renderer imports, the shipped alias map and browser linker. No backend is mocked or
 // marked external. Report only emitted chunks actually loaded in a fresh native ESM process.
+/**
+ * @param {string} root
+ * @param {string} out
+ */
 export async function buildLintScope(root, out, fullApi = false) {
   const editor = path.join(root, "packages/editor");
   const vault = path.join(root, "packages/vault");
@@ -101,8 +122,13 @@ export async function buildLintScope(root, out, fullApi = false) {
     input,
     fullApi ? "export {DEFAULT_LINTER_CONFIG,fixDocument} from " + JSON.stringify(api) + ";" : importSurface(editor),
   );
-  const codec = JSON.parse(readFileSync(path.join(vault, "package.json"), "utf8")).exports["./frontmatter-codec"];
-  assert.equal(typeof codec, "string");
+  /** @type {unknown} */
+  const manifest = JSON.parse(readFileSync(path.join(vault, "package.json"), "utf8"));
+  if (typeof manifest !== "object" || manifest === null || !("exports" in manifest) ||
+      typeof manifest.exports !== "object" || manifest.exports === null ||
+      !("./frontmatter-codec" in manifest.exports) || typeof manifest.exports["./frontmatter-codec"] !== "string")
+    throw new Error("Missing actual frontmatter-codec export");
+  const codec = manifest.exports["./frontmatter-codec"];
   const result = await build({
     root,
     configFile: false,
@@ -126,9 +152,9 @@ export async function buildLintScope(root, out, fullApi = false) {
       },
     },
   });
+  /** @type {Record<string, LintChunk>} */
   const chunks = {};
-  for (const chunk of (Array.isArray(result) ? result : [result]).flatMap((x) => x.output)) {
-    if (chunk.type !== "chunk") continue;
+  for (const chunk of fixtureChunks(result)) {
     const dest = path.join(out, chunk.fileName);
     mkdirSync(path.dirname(dest), { recursive: true });
     writeFileSync(dest, chunk.code);
@@ -144,6 +170,10 @@ export async function buildLintScope(root, out, fullApi = false) {
   return { out, chunks };
 }
 
+/**
+ * @param {{out:string,chunks:Record<string,LintChunk>}} scope
+ * @param {string} profile
+ */
 export function exerciseLint({ out, chunks }, profile, blockMarkdown = false) {
   const block = blockMarkdown ? Object.entries(chunks).find(([, c]) => c.engines.includes("markdownlint"))?.[0] : null;
   if (blockMarkdown)
@@ -165,11 +195,30 @@ export function exerciseLint({ out, chunks }, profile, blockMarkdown = false) {
   if (run.error) throw run.error;
   assert.equal(run.status, 0, run.stderr);
   const result = JSON.parse(run.stdout);
-  for (const stage of result.stages) {
-    assert.ok(stage.files.includes("entry.mjs"));
-    for (const file of stage.files) assert.ok(chunks[file], "ESM trace is outside emitted graph: " + file);
-    stage.engines = [...new Set(stage.files.flatMap((file) => chunks[file].engines))].sort();
-    stage.gzip9 = stage.files.reduce((sum, file) => sum + chunks[file].bytes, 0);
+  /** @param {string} file */
+  function getChunk(file) {
+    const chunk = chunks[file];
+    assert.ok(chunk, "ESM trace is outside emitted graph: " + file);
+    return chunk;
+  }
+  assert.ok(Array.isArray(result.stages), "missing real ESM trace");
+  for (const rawStage of result.stages) {
+    /** @type {unknown} */
+    const stage = rawStage;
+    if (typeof stage !== "object" || stage === null || !("files" in stage) || !Array.isArray(stage.files))
+      throw new Error("invalid real ESM trace stage");
+    /** @type {unknown[]} */
+    const values = stage.files;
+    const files = values.map((file) => {
+      if (typeof file !== "string") throw new Error("invalid emitted file identity");
+      return file;
+    });
+    assert.ok(files.includes("entry.mjs"));
+    for (const file of files) getChunk(file);
+    Object.assign(stage, {
+      engines: [...new Set(files.flatMap((file) => getChunk(file).engines))].sort(),
+      gzip9: files.reduce((sum, file) => sum + getChunk(file).bytes, 0),
+    });
   }
   return result;
 }

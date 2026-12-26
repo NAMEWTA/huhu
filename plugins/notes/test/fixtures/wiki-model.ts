@@ -16,7 +16,12 @@ export async function wikiModel(reply?: (request: WikiModelRequest) => Promise<u
   const calls: WikiModelRequest[] = [];
   const server = createServer(async (req, res) => {
     try {
-      const text = Buffer.concat(await Array.fromAsync(req)).toString("utf8");
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        if (!Buffer.isBuffer(chunk)) throw new Error("合成 HTTP 请求流必须是字节");
+        chunks.push(chunk);
+      }
+      const text = Buffer.concat(chunks).toString("utf8");
       const envelope = JSON.parse(text);
       const request = JSON.parse(envelope.messages.at(-1).content) as WikiModelRequest;
       calls.push(request);

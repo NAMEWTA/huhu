@@ -1,0 +1,63 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .tasks-calendar {
+    margin-block: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-calendar-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) max-content minmax(0, 1fr) auto;
+    align-items: center;
+    padding: var(--space-2);
+  }
+  .tasks-calendar-head strong {
+    grid-column: 3;
+  }
+  .tasks-calendar-today {
+    justify-self: center;
+  }
+  .tasks-calendar-grid {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  .tasks-weekday {
+    padding: var(--space-1);
+    text-align: center;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-calendar-cell {
+    padding: 0;
+  }
+  .tasks-calendar-dots {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    block-size: 6px;
+  }
+  .tasks-calendar-dots > span {
+    inline-size: 5px;
+    block-size: 5px;
+    border-radius: 50%;
+    background: var(--warning-text);
+  }
+  .tasks-calendar-dots > [data-calendar-mark="completed"] {
+    background: var(--success-text);
+  }
+  .tasks-calendar-marks {
+    display: flex;
+    min-block-size: 1em;
+    gap: var(--space-1);
+    font-size: var(--fs-meta);
+  }
+  .tasks-calendar-marks > [data-calendar-mark="due"] {
+    color: var(--warning-text);
+  }
+  .tasks-calendar-marks > [data-calendar-mark="completed"] {
+    color: var(--success-text);
+  }
+}

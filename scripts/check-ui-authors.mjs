@@ -154,7 +154,8 @@ function sourceFile(target) {
 function importsOf(source, file) {
   const imports = [];
   if (file.endsWith(".css")) {
-    source.walkAtRules("import", (rule) => {
+    source.walkAtRules((rule) => {
+      if (rule.name !== "import" && rule.name !== "reference") return;
       const reference = /^\s*(?:url\(\s*)?["']([^"']+)["']/.exec(rule.params)?.[1];
       if (reference) imports.push(reference);
     });

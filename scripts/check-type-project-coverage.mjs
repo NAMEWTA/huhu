@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
+import { verifyWorkspaceTypeRoots } from "./check-workspace-type-roots.mjs";
 
 const source = /\.[cm]?[jt]sx?$/u;
 const typed = /\.[cm]?tsx?$/u;
@@ -24,6 +25,8 @@ export function expectedTypeProjects(files) {
     source.test(f);
   const rootSource = (f) =>
     (!f.includes("/") && /(?:^|\.)config\.[cm]?tsx?$/u.test(f)) ||
+    f === "vitest.workspace.ts" ||
+    (/^packages\/editor\/test\/(?:e2e|probes)\//u.test(f) && source.test(f)) ||
     workspaceTestJs(f) ||
     workspaceFixture(f) ||
     ((f.startsWith("tests/") || f.startsWith("apps/desktop/test/")) && source.test(f)) ||
@@ -82,13 +85,18 @@ export function verifyTypeProject(root, { config, sources }) {
   return { config, expected: sources.length, included: sources.length - missing.length, missing, invalid };
 }
 
-export function verifyTypeCoverage(root, files) {
+export function verifyTypeCoverage(root, files, options = {}) {
   const rows = expectedTypeProjects(files).map((project) => verifyTypeProject(root, project));
   assert.ok(
     rows.some((r) => r.config === "tsconfig.json") && rows.some((r) => r.config === "apps/server/tsconfig.json"),
     "root and server source coverage required",
   );
-  return { projects: rows, passed: rows.every((row) => row.missing.length === 0 && row.invalid.length === 0) };
+  const workspaceMembership = verifyWorkspaceTypeRoots(root, files, options);
+  return {
+    projects: rows,
+    workspaceMembership,
+    passed: workspaceMembership.passed && rows.every((row) => row.missing.length === 0 && row.invalid.length === 0),
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
@@ -96,7 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8" })
     .split("\u0000")
     .filter(Boolean);
-  const result = verifyTypeCoverage(root, files);
+  const result = verifyTypeCoverage(root, files, { requireWorkspaceInventory: true });
   console.log(JSON.stringify(result, null, 2));
   if (!result.passed) process.exitCode = 1;
 }

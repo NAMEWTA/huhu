@@ -884,7 +884,9 @@ test("L7 账本启用和中心暂停操作同一个固定收支计划，预览�
         "ledger.recurring.list",
         { bookId: activeBookId },
       );
-    const [{ plan: paused }] = (await read()).rows as [{ plan: { planId: string; revision: string } }];
+    const [pausedRow] = (await read()).rows;
+    if (!pausedRow) throw new Error("缺少已暂停计划的实际回执");
+    const { plan: paused } = pausedRow;
     await row.hover();
     await row.getByRole("button", { name: "启用计划" }).click();
     // The row already shows the start day (`next`) while paused; wait for the enabled plan's next occurrence.

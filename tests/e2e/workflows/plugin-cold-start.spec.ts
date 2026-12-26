@@ -29,13 +29,17 @@ const rail = (page: Page) => page.locator('[data-region="rail"]');
 const moduleButton = (page: Page, id: string) => rail(page).locator(`[data-module-id="${id}"]`);
 const pluginRow = (page: Page, id: string) => page.locator(`[data-testid="plugin-row"][data-plugin="${id}"]`);
 
-type ColdWindow = Window & {
-  coldStart: {
-    waiting: boolean;
-    release(): void;
-    stop(): { installed: string; pending: string[]; seen: string[]; firstRailFrame: string[]; frames: number };
-  };
-};
+interface ColdStartProbe {
+  waiting: boolean;
+  release(): void;
+  stop(): { installed: string; pending: string[]; seen: string[]; firstRailFrame: string[]; frames: number };
+}
+
+declare global {
+  interface Window {
+    coldStart?: ColdStartProbe;
+  }
+}
 
 // Installed in the main world before either workbench's first script. Hold the real
 // request, recording even transient rail contributions between Playwright assertions.
@@ -92,7 +96,7 @@ function observeColdStart() {
       return { installed, pending: [...pending], seen: [...seen], firstRailFrame, frames };
     },
   };
-  (window as ColdWindow).coldStart = probe;
+  window.coldStart = probe;
   window.fetch = async (input, init) => {
     if (
       !released &&
@@ -109,19 +113,22 @@ function observeColdStart() {
 
 async function firstScreen(page: Page) {
   try {
-    await page.waitForFunction(() => (window as ColdWindow).coldStart?.waiting);
+    await page.waitForFunction(() => window.coldStart?.waiting);
     await expect(moduleButton(page, "plugins")).toBeVisible();
     await expect(page.locator('[data-instance-id="default-tasks"]')).toContainText("正在读取卡片目录");
     await page.evaluate(
       () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
     );
   } finally {
-    await page.evaluate(() => (window as ColdWindow).coldStart?.release());
+    await page.evaluate(() => window.coldStart?.release());
   }
   await engineReady(page);
   for (const id of defaults) await expect(moduleButton(page, id)).toBeVisible();
   await expect(page.getByTestId("card-tasks")).toBeVisible();
-  const first = await page.evaluate(() => (window as ColdWindow).coldStart.stop());
+  const first = await page.evaluate(() => {
+    if (!window.coldStart) throw new Error("首屏探针未安装");
+    return window.coldStart.stop();
+  });
   expect(first.installed).toBe("loading");
   expect(first.frames).toBeGreaterThan(0);
   expect(first.firstRailFrame).toContain("plugins");

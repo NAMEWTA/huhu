@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "include": ["src/engine/**/*"],
   "compilerOptions": {
+    "lib": ["ES2023", "ES2024.String", "DOM", "DOM.Iterable"],
     "allowJs": true,
     "checkJs": true
   }

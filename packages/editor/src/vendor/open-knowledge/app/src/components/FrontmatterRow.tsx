@@ -461,6 +461,7 @@ interface AddPropertyRowProps {
   onCancel: () => void;
   rowId?: string;
   autoFocus?: 'name' | 'value' | 'none';
+  canAutoFocus?: () => boolean;
   enumConstraint?: { values: string[]; multi: boolean };
   fieldSuggestions?: readonly AddPropertyFieldSuggestion[];
   onPickField?: (suggestion: AddPropertyFieldSuggestion) => void;
@@ -475,6 +476,7 @@ export function AddPropertyRow({
   onCancel,
   rowId = '__add__',
   autoFocus = 'name',
+  canAutoFocus,
   enumConstraint,
   fieldSuggestions = [],
   onPickField,
@@ -484,6 +486,13 @@ export function AddPropertyRow({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const valueCellRef = useRef<HTMLDivElement>(null);
 
+  const nameFocusClaimed = useRef(false);
+  useEffect(() => {
+    if (autoFocus !== 'name' || !canAutoFocus || nameFocusClaimed.current) return;
+    nameFocusClaimed.current = true;
+    if (canAutoFocus()) nameInputRef.current?.focus();
+  }, [autoFocus, canAutoFocus]);
+
   const wantsValueFocus = autoFocus === 'value';
   const valueFocusClaimed = useRef(false);
   useEffect(() => {
@@ -492,8 +501,8 @@ export function AddPropertyRow({
     const focusable = valueCellRef.current?.querySelector<HTMLElement>(
       'input:not([type="hidden"]), select, textarea, button, [tabindex]:not([tabindex="-1"])',
     );
-    focusable?.focus();
-  }, [wantsValueFocus]);
+    if (!canAutoFocus || canAutoFocus()) focusable?.focus();
+  }, [wantsValueFocus, canAutoFocus]);
 
   function handlePickField(suggestion: AddPropertyFieldSuggestion): void {
     if (onPickField) {
@@ -526,7 +535,7 @@ export function AddPropertyRow({
           value={draft.name}
           suggestions={fieldSuggestions}
           inputRef={nameInputRef}
-          autoFocus={autoFocus === 'name'}
+          autoFocus={autoFocus === 'name' && !canAutoFocus}
           error={draft.error !== null}
           errorId={errorId}
           onChange={onChangeName}

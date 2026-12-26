@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, normalize, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { fixtureFirstOutput } from "./vite-fixture-output.mjs";
 
 const usage = `
  import { createHash } from "node:crypto";
@@ -18,6 +19,9 @@ const usage = `
  process.stdout.write(JSON.stringify(states));
 `;
 
+/**
+ * @param {string} path
+ */
 const portable = (path) => normalize(path).replaceAll("\\", "/");
 const rootEntry = `
  import {i18n} from "@/lib/i18n";
@@ -28,6 +32,11 @@ const rootEntry = `
 `;
 
 /** Only the real two catalogs and the real locale owners are linked. Emit to a unique directory, then run native ESM. */
+/**
+ * @param {{build: typeof import("vite").build, root: string, editorRoot: string,
+ * compiler: import("vite").Plugin[], keyspace: import("vite").Plugin[],
+ * aliases: NonNullable<import("vite").UserConfig["resolve"]>["alias"], tempParent?: string}} options
+ */
 export async function compareEditorCatalogGraphs({
   build,
   root,
@@ -41,6 +50,10 @@ export async function compareEditorCatalogGraphs({
   try {
     const input = join(temp, "probe.mjs");
     writeFileSync(input, rootEntry);
+    /**
+     * @param {string} label
+     * @param {import("vite").Plugin[]} plugins
+     */
     async function one(label, plugins) {
       const outDir = join(temp, label);
       const result = await build({
@@ -51,7 +64,7 @@ export async function compareEditorCatalogGraphs({
         logLevel: "silent",
         cacheDir: join(temp, "cache-" + label),
         plugins,
-        resolve: { alias: aliases },
+        resolve: aliases === undefined ? {} : { alias: aliases },
         build: {
           outDir,
           emptyOutDir: false,
@@ -66,9 +79,12 @@ export async function compareEditorCatalogGraphs({
           },
         },
       });
-      const output = Array.isArray(result) ? result[0].output : result.output;
+      const output = fixtureFirstOutput(result);
       const chunks = output.filter((file) => file.type === "chunk");
       const byName = new Map(chunks.map((file) => [file.fileName, file]));
+      /**
+       * @param {string} locale
+       */
       const catalogue = (locale) =>
         chunks.find((file) =>
           Object.keys(file.modules).some(
@@ -80,8 +96,11 @@ export async function compareEditorCatalogGraphs({
         zh = catalogue("zh-Hans"),
         entry = chunks.find((chunk) => chunk.isEntry);
       if (!en || !zh || !entry || en === zh) throw Error("Expected distinct emitted English/Chinese catalog ownership");
+      /** @param {...(typeof chunks)[number]} start */
       function closure(...start) {
+        /** @type {Set<string>} */
         const seen = new Set();
+        /** @param {string} name */
         function visit(name) {
           if (seen.has(name)) return;
           const node = byName.get(name);
@@ -96,8 +115,13 @@ export async function compareEditorCatalogGraphs({
         selected = closure(entry, zh);
       if (!cold.has(en.fileName) || cold.has(zh.fileName))
         throw Error("English fallback must be synchronous; Chinese must remain selected");
+      /** @param {Iterable<string>} files */
       const sumGzip = (files) =>
-        [...files].reduce((sum, name) => sum + gzipSync(byName.get(name).code, { level: 9 }).byteLength, 0);
+        [...files].reduce((sum, name) => {
+          const chunk = byName.get(name);
+          if (!chunk) throw Error("Missing reachable catalog fixture chunk");
+          return sum + gzipSync(chunk.code, { level: 9 }).byteLength;
+        }, 0);
       const scenarios = Object.fromEntries(
         ["normal", "amend-en", "race"].map((scenario) => [
           scenario,
@@ -127,6 +151,11 @@ export async function compareEditorCatalogGraphs({
 }
 
 // Exercise valid future catalog shapes without changing the checked-in PO files.
+/**
+ * @param {string} editorRoot
+ * @param {string} shape
+ * @returns {import("vite").Plugin}
+ */
 export function catalogShapeFixture(editorRoot, shape) {
   const base = resolve(editorRoot, "src/vendor/open-knowledge/app/src/locales");
   const en = portable(join(base, "en/messages.po")),

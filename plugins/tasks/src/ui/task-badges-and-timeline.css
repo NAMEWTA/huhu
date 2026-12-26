@@ -1,0 +1,58 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .tasks-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 8px;
+    border-radius: var(--radius-badge);
+    background: var(--tag-1-bg);
+    color: var(--tag-1-text);
+    font-family: var(--font-ui);
+    font-size: var(--fs-meta);
+  }
+  .tasks-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 4px 0 8px;
+  }
+  .tasks-attention {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: var(--radius-badge);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: var(--fs-meta);
+  }
+  .tasks-composer-editor {
+    min-height: 90px;
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+  }
+  .tasks-comment {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-comment-system {
+    background: var(--muted-bg);
+  }
+  .tasks-comment > header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  .tasks-ask {
+    margin: 4px 0;
+    color: var(--warning-text);
+  }
+}

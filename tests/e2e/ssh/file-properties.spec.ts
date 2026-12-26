@@ -416,6 +416,7 @@ test("A07 独立 Web 文件会话按路径前进和返回，保留桌面来源�
     const sessionId = await opened.getAttribute("data-file-session-id");
     const connectionId = await opened.getAttribute("data-connection-id");
     const link = await localWebLink(page);
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ viewport: { width: 950, height: 820 } });
     await web.goto(link);

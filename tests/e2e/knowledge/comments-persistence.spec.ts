@@ -9,6 +9,7 @@ async function openComments(page: Page): Promise<void> {
   await expect(toggle).toBeVisible();
   // 详情栏随文档挂载。按钮就绪后，在同一次 DOM 调用中读取状态并按需打开。
   await toggle.evaluate((button) => {
+    if (!(button instanceof HTMLElement)) throw new Error("实际文档详情按钮身份无效");
     if (button.getAttribute("aria-expanded") === "false") button.click();
   });
   await page.getByTestId("note-inspector").getByRole("tab", { name: "批注" }).click();

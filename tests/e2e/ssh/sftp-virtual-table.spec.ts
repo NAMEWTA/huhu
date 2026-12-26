@@ -240,7 +240,7 @@ test("A20 5000项本机回环合成SFTP：首屏、真实键盘跨窗口、唯�
           targetInOwner: false,
           targetInInner: false,
         };
-        const witness = (event: WheelEvent) => {
+        const witness = (event: Event) => {
           state.trusted = event.isTrusted;
           state.targetInOwner = event.target instanceof Node && owner.contains(event.target);
           state.targetInInner = event.target instanceof Node && inner.contains(event.target);

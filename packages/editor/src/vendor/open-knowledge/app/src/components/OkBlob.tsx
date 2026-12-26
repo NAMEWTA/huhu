@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { MASCOT_OUTLINE_PATH } from './mascot-outline';
+import './ok-blob.css';
 import {
   type ActiveClickLevel,
   type ClickLevel,

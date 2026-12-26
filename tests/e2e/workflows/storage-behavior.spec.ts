@@ -41,7 +41,7 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
   };
   const select = (name: string) => storage.getByRole("tab", { name, exact: true }).click();
   let promptChanged = false;
-  let originalError: unknown;
+  const failures: unknown[] = [];
   try {
     await engineReady(page);
     await expect.poll(hasNote, { timeout: 30_000 }).toBe(true);
@@ -147,12 +147,10 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
     promptChanged = false;
     expect(readFileSync(path.join(vault, note), "utf8")).toBe(original);
   } catch (error) {
-    originalError = error;
-    throw error;
+    failures.push(error);
   } finally {
     // Only restore our own synthetic prompt via its real UI, when the actual
     // setting confirms it is enabled. Never bypass a backup confirmation.
-    const cleanupErrors: unknown[] = [];
     if (promptChanged) {
       try {
         await openStorage();
@@ -166,15 +164,15 @@ test("B14 存储实际回执：索引取消与重试、清除确认、数据包�
           expect((await setting()).storage.promptBackupBeforeClose).toBe(false);
         }
       } catch (error) {
-        cleanupErrors.push(error);
+        failures.push(error);
       }
     }
     try {
       await close();
     } catch (error) {
-      cleanupErrors.push(error);
+      failures.push(error);
     }
-    if (cleanupErrors.length)
-      throw new AggregateError(originalError === undefined ? cleanupErrors : [originalError, ...cleanupErrors], "B14 夹具原旅程和清退");
   }
+  if (failures.length > 1) throw new AggregateError(failures, "B14 夹具原旅程和清退");
+  if (failures.length) throw failures[0];
 });

@@ -33,7 +33,9 @@ function pickWeighted<T>(rand: () => number, items: readonly [T, number][]): T {
     r -= w;
     if (r <= 0) return item;
   }
-  return items[items.length - 1][0];
+  const last = items[items.length - 1];
+  if (!last) throw new Error('Weighted fixture items are empty');
+  return last[0];
 }
 
 const WORDS = [
@@ -85,7 +87,11 @@ const MDX_COMPONENTS = ['Note', 'Warning', 'Tip', 'Info', 'Callout'];
 
 function words(rand: () => number, n: number): string {
   const out: string[] = [];
-  for (let i = 0; i < n; i++) out.push(WORDS[pickIndex(rand, WORDS.length)]);
+  for (let i = 0; i < n; i++) {
+    const word = WORDS[pickIndex(rand, WORDS.length)];
+    if (word === undefined) throw new Error('Fixture word index out of range');
+    out.push(word);
+  }
   return out.join(' ');
 }
 

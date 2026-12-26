@@ -2488,6 +2488,63 @@ test("原操作结果未知时重试只核对，确认成功后保留在途新�
   expect(fixture.engine.call.mock.calls[2]?.[1]).toMatchObject({ expectedVersion: "v2", patch: { title: "第二次" } });
   expect(title.value).toBe("第二次");
 });
+test.each([
+  ["重试", "撤权"],
+  ["重试", "卸载"],
+  ["核对草稿与原操作", "撤权"],
+  ["核对草稿与原操作", "卸载"],
+])("%s 等待更新回执时%s，停止读取并保留原意图供再次核对", async (action, change) => {
+  const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const task = makeTask("pending-update", { title: "原任务", version: "v1" });
+  const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks/" + task.id)!;
+  const latest = { ...task, title: "已提交标题", version: "v2" };
+  const receipt = {
+    capability: "tasks.update",
+    state: "completed",
+    operationId: "original",
+    result: { ok: true, data: { id: task.id } },
+  };
+  const first = deferred<typeof receipt>();
+  fixture.tasks = [task];
+  fixture.engine.call.mockRejectedValueOnce(new Error("响应丢失")).mockResolvedValueOnce(latest);
+  fixture.engine.readOperation.mockReturnValueOnce(first.promise).mockResolvedValueOnce(receipt);
+  render();
+  await click(get("task-open"));
+  typeInput(get<HTMLInputElement>("detail-title"), latest.title);
+  await blurDetail(get("detail-title"));
+  const intentKey = fixture.engine.call.mock.calls[0]![2].intentKey;
+  const reopen = async () => {
+    act(() => root.render(null));
+    render();
+    await click(get("task-open"));
+  };
+  if (action !== "重试") await reopen();
+  await click(button(action));
+  expect(fixture.engine.readOperation).toHaveBeenCalledExactlyOnceWith({ capability: "tasks.update", intentKey });
+  if (change === "卸载") act(() => root.render(null));
+  else {
+    fixture.readOnly = true;
+    render();
+    expect(get("task-detail-editor").textContent).toContain("复制本地修改");
+  }
+  await act(async () => first.resolve(receipt));
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.update"]);
+  expect(JSON.parse(storage.read()!)).toMatchObject({
+    inFlight: { intentKey, capability: "tasks.update" },
+    patch: { title: latest.title },
+  });
+
+  if (change === "卸载") await reopen();
+  else {
+    fixture.readOnly = false;
+    render();
+  }
+  await click(button(change === "卸载" ? "核对草稿与原操作" : action));
+  expect(fixture.engine.readOperation).toHaveBeenNthCalledWith(2, { capability: "tasks.update", intentKey });
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.update", "tasks.read"]);
+  expect(storage.read()).toBeNull();
+});
+
 test("其他窗口只改了正文时合并最新基线并自动重交标题", async () => {
   const row = makeTask("distinct", { title: "旧标题", body: "旧正文", version: "v1" });
   const fresh = { ...row, body: "他人修改", version: "v2", editHash: "fresh" };
@@ -4080,6 +4137,39 @@ test.each(["vault-readonly", "reminder-grant", "grant-with-existing", "closed"] 
     expect(storage.read()).toBeNull();
   },
 );
+
+test("核对建单回执期间关闭编辑器，迟到回执不再读取任务，重开沿用原意图", async () => {
+  const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");
+  const storage = browserDraftStorage(fixture.engine.endpoint!, "tasks-new/next")!;
+  const task = makeTask("created", { title: "等待原建单" });
+  const receipt = {
+    capability: "tasks.create",
+    state: "completed",
+    operationId: "created",
+    result: { ok: true, data: { id: task.id } },
+  };
+  const first = deferred<typeof receipt>();
+  fixture.engine.readOperation.mockReturnValueOnce(first.promise).mockResolvedValueOnce(receipt);
+  fixture.engine.call.mockRejectedValueOnce(new Error("响应丢失")).mockResolvedValueOnce(task);
+  render();
+  await click(get("task-new"));
+  typeInput(editorTitle(), task.title);
+  await click(get("task-save"));
+  const intentKey = fixture.engine.call.mock.calls[0]![2].intentKey;
+  await click(get("task-save"));
+  expect(fixture.engine.readOperation).toHaveBeenCalledExactlyOnceWith({ capability: "tasks.create", intentKey });
+  act(() => root.render(null));
+  await act(async () => first.resolve(receipt));
+  expect(fixture.engine.call).toHaveBeenCalledOnce();
+  expect(JSON.parse(storage.read()!).intent.intentKey).toBe(intentKey);
+
+  render();
+  await click(get("task-new"));
+  await click(get("task-save"));
+  expect(fixture.engine.readOperation).toHaveBeenNthCalledWith(2, { capability: "tasks.create", intentKey });
+  expect(fixture.engine.call.mock.calls.map(([cap]) => cap)).toEqual(["tasks.create", "tasks.read"]);
+  expect(storage.read()).toBeNull();
+});
 
 async function createWithLostResponse() {
   const { browserDraftStorage } = await import("../../../packages/workbench/src/state/browser-drafts.js");

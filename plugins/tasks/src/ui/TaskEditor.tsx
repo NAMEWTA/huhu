@@ -34,7 +34,6 @@ import {
 } from "./task-drafts.js";
 import { t } from "./i18n.js";
 import { dependencyChoices } from "./TaskDependencyPanel.js";
-import { recoverTaskReminder } from "./task-reminder-operations.js";
 import { taskEditorFields } from "./TaskEditorFields.js";
 import { renderTaskEditorInline } from "./TaskEditorInline.js";
 import { renderTaskEditorCreate } from "./TaskEditorCreate.js";
@@ -469,8 +468,10 @@ export function TaskEditor({
     };
   }, []);
 
-  const { inspectRecovery, readReminderTask, discardReminderRecord } = taskEditorRecoveryActions({
+  const editorActive = () => !frozen.current && writeAllowed.current && draftSessionActive(engine);
+  const { inspectRecovery, recoverCreate, discardReminderRecord } = taskEditorRecoveryActions({
     engine,
+    editorActive,
     recovery,
     start,
     frozen,
@@ -487,6 +488,9 @@ export function TaskEditor({
     confirmDiscard,
     reminderTask,
     creating,
+    setCreating,
+    liveDraft,
+    keepNew,
     savingRef,
     setReminderTask,
     setSaving,
@@ -524,66 +528,31 @@ export function TaskEditor({
   }
   async function writeOnce(scopeCurrent: () => boolean, permit?: SavePermit): Promise<boolean> {
     const closed = () => !scopeCurrent() || frozen.current;
-    const mayStartReminder = () =>
-      !closed() && draftSessionActive(engine) && writeAllowed.current && reminderAllowed.current;
+    const active = () => scopeCurrent() && editorActive();
+    const mayStartReminder = () => active() && reminderAllowed.current;
     const allowed = () =>
       scopeCurrent() && (!permit || (permit.current() && permit.revision === revision() && !!start));
     if (!allowed()) return false;
     invalidAgent.current = null;
-    if (
-      !slot.ready ||
-      draftInvalid ||
-      recovery ||
-      !open ||
-      !writeAllowed.current ||
-      closed() ||
-      !draftSessionActive(engine) ||
-      conflict ||
-      inComposition()
-    )
-      return false;
-    setFailure(null);
+    if (!slot.ready || draftInvalid || recovery || !open || !active() || conflict || inComposition()) return false;
+    if (!operation.current) setFailure(null);
     try {
       const original = base.current;
       if (!original && creating) {
-        const active = () => !closed() && draftSessionActive(engine) && writeAllowed.current;
-        const result = creating.taskId
-          ? await readReminderTask(creating.taskId)
-          : await taskReceipt(engine, "tasks.create", creating);
-        if (!active()) return false;
-        if (creating.taskId && (!result || result.id !== creating.taskId))
-          throw new Error("读取的任务与原任务不匹配。");
-        if (result) {
-          const current = liveDraft();
-          if (current.reminderAt) {
-            const intent = {
-              ...creating,
-              taskId: result.id,
-              reminderIntentId: creating.reminderIntentId ?? createPlanIntentId(),
-            };
-            setReminderTask(result);
-            setCreating(intent);
-            if (!(await keepNew(current, intent)) || !active()) return false;
-            await recoverTaskReminder(engine, result, current.reminderAt, intent.reminderIntentId, active, mayStartReminder);
-          }
-          if (!active() || !(await persist(null))) return false;
+        const result = await recoverCreate(creating, active, mayStartReminder);
+        if (!result) return false;
+        if (result !== "retry") {
           if (!closed()) onSaved(result, source.current);
           return true;
         }
-        if (result === null) {
-          setCreating(null);
-          await keepNew(liveDraft(), null);
-          if (!active()) return false;
-          setFailure("原创建操作已失败，请检查草稿后重新提交。");
-          return false;
-        }
-        // A missing receipt can only be retried with this same key and locked form.
+        if (!active()) return false;
       }
       if (original && operation.current) {
         const previous = operation.current;
-        const fresh = await taskReceipt(engine, "tasks.update", previous, original.id);
-        if (!allowed() || closed() || !draftSessionActive(engine) || !writeAllowed.current) return false;
+        const fresh = await taskReceipt(engine, "tasks.update", previous, original.id, active);
+        if (!allowed() || !active()) return false;
         if (fresh) {
+          setFailure(null);
           const sent = { ...original, ...previous.patch };
           const remaining = detailPatch(sent, liveDraft());
           operation.current = null;
@@ -602,11 +571,11 @@ export function TaskEditor({
           return true;
         }
         const remote = await engine.call<TaskDto>("tasks.read", { id: original.id });
-        if (closed() || !draftSessionActive(engine)) return false;
+        if (!allowed() || !active()) return false;
         retryIntent.current = fresh === undefined ? previous : null;
         operation.current = null;
         setConflict(remote);
-        if (retryIntent.current) setFailure("未查到原操作。请核对最新版本，重提将沿用原操作标识。");
+        setFailure(retryIntent.current ? "未查到原操作。请核对最新版本，重提将沿用原操作标识。" : null);
         await keepLocal();
         return false;
       }
@@ -659,7 +628,7 @@ export function TaskEditor({
           throw new Error("任务正在运行，暂时无法更换执行目标。");
         const intentKey = retryIntent.current?.intentKey ?? createRequestId();
         operation.current = { capability: "tasks.update", intentKey, patch };
-        if (!(await keepLocal()) || closed() || !writeAllowed.current || !draftSessionActive(engine) || !allowed()) {
+        if (!(await keepLocal()) || !active() || !allowed()) {
           operation.current = null;
           if (permit && !closed()) await keepLocal();
           return false;
@@ -675,13 +644,13 @@ export function TaskEditor({
         } catch (error) {
           // Leave the durable in-flight intent for the next owner to inspect. A
           // detached or revoked writer must not fetch the old record or adopt it.
-          if (closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
+          if (!active()) return false;
           if (error instanceof CapabilityError && error.code === "VERSION_CONFLICT" && rejectedWrite(error)) {
             operation.current = null;
             await keepLocal();
-            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
+            if (!allowed() || !active()) return false;
             const fresh = await engine.call<TaskDto>("tasks.read", { id: original.id });
-            if (!allowed() || closed() || !writeAllowed.current || !draftSessionActive(engine)) return false;
+            if (!allowed() || !active()) return false;
             const merged = mergeDetail(original, liveDraft(), fresh);
             if (merged.conflicts.length || fresh.version === original.version) {
               setConflict(fresh);
@@ -740,8 +709,7 @@ export function TaskEditor({
         intentKey: createRequestId(),
         ...(reminderAt && { reminderIntentId: createPlanIntentId() }),
       };
-      if (!(await keepNew(current, intent)) || closed() || !writeAllowed.current || !draftSessionActive(engine))
-        return false;
+      if (!(await keepNew(current, intent)) || !active()) return false;
       let created: Awaited<ReturnType<NonNullable<TaskEditorProps["onCreate"]>>>;
       try {
         created = await onCreate(
@@ -772,7 +740,7 @@ export function TaskEditor({
       if (!closed()) onSaved(saved, source.current);
       return true;
     } catch (e) {
-      if (!closed()) setFailure(e instanceof Error ? e.message : String(e));
+      if (!closed() && (!operation.current || active())) setFailure(e instanceof Error ? e.message : String(e));
       return false;
     }
   }

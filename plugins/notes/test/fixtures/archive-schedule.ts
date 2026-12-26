@@ -148,7 +148,12 @@ export async function archiveModel(facts = true, exhaustFirstBatch = false) {
   const batches: string[][] = [];
   const server = createServer(async (req, res) => {
     try {
-      const body = Buffer.concat(await Array.fromAsync(req)).toString("utf8");
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) {
+        if (!Buffer.isBuffer(chunk)) throw new Error("合成 HTTP 请求流必须是字节");
+        chunks.push(chunk);
+      }
+      const body = Buffer.concat(chunks).toString("utf8");
       const { messages, max_tokens } = JSON.parse(body);
       const work = JSON.parse(messages[1].content);
       const extracting = work.stage === "extract";

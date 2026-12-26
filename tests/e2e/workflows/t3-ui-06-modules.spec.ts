@@ -238,9 +238,9 @@ test("T3 历史差异、保险箱锁定与复制反馈", async () => {
       await expect(page.getByText(password, { exact: true })).toHaveCount(0);
     } finally {
       await app.evaluate(
-        ({ clipboard }, { password, previous }) => {
-          if (clipboard.readText() !== password) return;
-          if (previous) clipboard.writeText(previous);
+        async ({ clipboard }, { password, previous }) => {
+          if ((await clipboard.readText()) !== password) return;
+          if (previous) await clipboard.writeText(previous);
           else clipboard.clear();
         },
         { password, previous },

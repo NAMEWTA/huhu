@@ -80,8 +80,9 @@ test("缺值、倒退、漏扫、失去身份都不能生成虚假峰值或零�
 });
 
 if (process.platform !== "win32") {
-  const skip = process.env["VITEST"] ? (await import("vitest")).test.skip : nodeTest.skip;
-  skip("Windows PowerShell 进程树筛选和原生命令启动需要 Windows", () => {});
+  const name = "Windows PowerShell 进程树筛选和原生命令启动需要 Windows";
+  if (process.env["VITEST"]) (await import("vitest")).test.skip(name, () => {});
+  else nodeTest.skip(name, () => {});
 } else {
   test("PowerShell 实际筛选函数拒绝同号外树、旧子进程、无时间成员和根退出后的首次绑定", () => {
     const probe = readFileSync(join(import.meta.dirname, "process-tree-windows.ps1"), "utf8");

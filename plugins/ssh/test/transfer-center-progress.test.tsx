@@ -105,7 +105,12 @@ async function mount(...jobs: TransferJob[]) {
 async function publish(...jobs: TransferJob[]) {
   await act(async () => {
     incoming = queue(...jobs);
-    for (const listener of [...engineListeners]) listener({ type: "entity.changed", payload: { kind: "ssh-transfer", id: jobs[0]?.transferId ?? "history", op: "updated" } });
+    for (const listener of engineListeners) {
+      listener({
+        type: "entity.changed",
+        payload: { kind: "ssh-transfer", id: jobs[0]?.transferId ?? "history", op: "updated" },
+      });
+    }
   });
 }
 function row(id: string) {

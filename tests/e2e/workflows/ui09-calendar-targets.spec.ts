@@ -114,7 +114,10 @@ async function keyboardFocus(target: Locator) {
   try {
     await expect(target).toHaveCSS("outline-width", "4px");
   } finally {
-    await wider.evaluate((style) => style.remove());
+    await wider.evaluate((style) => {
+      if (!(style instanceof HTMLStyleElement)) throw new Error("实际样式夹具元素身份无效");
+      style.remove();
+    });
   }
   await expect(target).toHaveCSS("outline-width", "2px");
 }

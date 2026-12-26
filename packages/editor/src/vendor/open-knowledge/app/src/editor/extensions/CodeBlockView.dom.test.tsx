@@ -26,6 +26,7 @@ function makeConfigValue(merged: Config | null): ConfigContextValue {
 
 function makeEditor(): NodeViewProps['editor'] {
   return {
+    view: { dom: document.createElement('div') },
     isEditable: true,
     isDestroyed: false,
     state: {
@@ -88,8 +89,8 @@ describe('CodeBlockView edit-source modal language wiring', () => {
     cleanup();
   });
 
-  test('html-preview fence opens edit-source modal with language="html"', () => {
-    const { container } = render(
+  test('html-preview fence opens edit-source modal with language="html"', async () => {
+    const { container, findByTestId } = render(
       <ConfigContext value={makeConfigValue(null)}>
         <CodeBlockView {...makeProps()} />
       </ConfigContext>,
@@ -99,9 +100,11 @@ describe('CodeBlockView edit-source modal language wiring', () => {
     ) as HTMLButtonElement | null;
     expect(editBtn).toBeTruthy();
     fireEvent.click(editBtn as HTMLButtonElement);
-    const sourceHost = document.querySelector('[data-testid="ok-code-preview-edit-modal-source"]');
-    expect(sourceHost).toBeTruthy();
-    expect(sourceHost?.getAttribute('data-language')).toBe('html');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const sourceHost = await findByTestId('ok-code-preview-edit-modal-source');
+    expect(sourceHost.getAttribute('data-language')).toBe('html');
   });
 });
 

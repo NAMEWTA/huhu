@@ -1,0 +1,188 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  /* ───────── 工作台骨架：三栏 / 左树加列表详情 / 单栏。栏数由容器宽度决定（data-tier），不看视口。 ───────── */
+  .tasks-module {
+    --tasks-row-min-height: 57px;
+    container: tasks / inline-size;
+  }
+  .tasks-workspace {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-sidebar {
+    flex: 0 0 var(--tasks-sidebar-width);
+    inline-size: var(--tasks-sidebar-width);
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 12px 10px;
+    background: var(--sidebar);
+    border-inline-end: 1px solid var(--line);
+  }
+  .tasks-sidebar[hidden] {
+    display: none;
+  }
+  .tasks-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-pane.is-detail-empty[data-layout="split"] > .tasks-detail-pane {
+    display: none;
+  }
+  .tasks-pane[data-layout="split"] > .tasks-detail-pane {
+    flex: 0 0 var(--tasks-detail-width);
+    border-inline-start: 1px solid var(--line);
+  }
+  .tasks-pane[data-layout="split"] > .tasks-master {
+    flex: 1 1 0;
+    inline-size: auto;
+  }
+  .tasks-pane > .tasks-master {
+    background: var(--bg);
+    border-inline-end: 0;
+  }
+  .tasks-pane > .tasks-detail-pane {
+    background: var(--sidebar);
+  }
+  .tasks-views,
+  .tasks-folder-views {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-view {
+    background: var(--bg);
+  }
+  .tasks-column-edge {
+    display: flex;
+    flex: none;
+    z-index: 2;
+  }
+  @media (pointer: coarse) {
+    .tasks-workspace[data-tier="wide"] > .tasks-sidebar {
+      border-inline-end: 0;
+    }
+    .tasks-pane[data-layout="split"] > .tasks-detail-pane {
+      border-inline-start: 0;
+    }
+  }
+
+  .tasks-truncate {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ───────── 左栏 ───────── */
+  .tasks-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 100%;
+  }
+  .tasks-brand {
+    display: flex;
+    align-items: center;
+    min-block-size: 32px;
+    padding-inline: 4px;
+    margin-block-end: 6px;
+    font-size: var(--fs-label);
+  }
+  .tasks-search {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-block-end: 6px;
+    padding-inline: 11px;
+    font-size: var(--fs-list);
+    box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+    color: var(--muted);
+  }
+  .tasks-count {
+    display: inline-block;
+    white-space: nowrap;
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-nav-title {
+    display: flex;
+    align-items: center;
+    padding: 18px 8px 6px;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-nav-title > span {
+    margin-inline-end: auto;
+  }
+  .tasks-tree {
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    list-style: none;
+  }
+  .tasks-folderline {
+    display: flex;
+    align-items: center;
+    padding-inline-start: calc(var(--depth, 0) * 11px);
+    border-radius: var(--radius-control);
+  }
+  .tasks-fold-space {
+    inline-size: 18px;
+    min-height: 24px;
+    block-size: 24px;
+    padding: 0;
+    flex: none;
+  }
+  .tasks-folderline > button:not([aria-controls]) {
+    flex: 1;
+  }
+  .tasks-folder-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .tasks-folder-glyph,
+  .tasks-chip,
+  .tasks-chip-dot {
+    --tasks-folder-ink: light-dark(
+      var(--tasks-folder-ink-light, currentColor),
+      var(--tasks-folder-ink-dark, var(--tasks-folder-ink-light, currentColor))
+    );
+  }
+  .tasks-folder-glyph {
+    display: inline-flex;
+    flex: none;
+    color: var(--tasks-folder-ink);
+  }
+  .tasks-folderline .tasks-folder-glyph {
+    color: color-mix(in srgb, var(--tasks-folder-ink) 76%, var(--text));
+  }
+  .tasks-folderline .tasks-folder-glyph > svg {
+    stroke-width: 1.7;
+  }
+  .tasks-nav-bottom {
+    margin-block-start: auto;
+    padding-block-start: var(--space-4);
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-nav-bottom p {
+    margin: var(--space-2) 10px 0;
+    line-height: 1.7;
+  }
+}

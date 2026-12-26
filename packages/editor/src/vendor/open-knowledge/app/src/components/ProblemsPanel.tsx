@@ -4,7 +4,6 @@
 
 import { isEditableTextDocFile } from '@inkeep/open-knowledge-core/constants/code-languages';
 import {
-  type FrontmatterScope,
   isAuditEmptyScopeWarning,
   type ValidationAuditResponse,
   type ValidationDocResult,
@@ -66,6 +65,7 @@ import {
   useProjectLintConfig,
 } from '@/editor/lint-config-client';
 import { localizedValidationMessage } from '@/editor/localized-validation-message';
+import { LINT_NAV_EVENT, type LintNavDetail } from '@/editor/navigation-event-contract';
 import { rememberPendingSourceNavigation } from '@/editor/source-editor-navigation';
 import { AUDIT_SUPERSEDED, runValidationAudit } from '@/editor/validation-audit-client';
 import { createPageFromSeedAndUpdate } from '@/lib/create-page';
@@ -81,16 +81,7 @@ import { openProjectPluginsSettings } from '@/lib/use-settings-route';
 import { cn } from '@/lib/utils';
 import { replaceValidationFromAudit } from '@/lib/validation-store';
 
-export interface LintNavDetail {
-  docName: string;
-  line: number;
-  column: number;
-  source?: string;
-  frontmatterScope?: FrontmatterScope;
-  onNavigated?: (target: HTMLElement) => void;
-}
-
-export const LINT_NAV_EVENT = 'open-knowledge:lint-nav';
+export { LINT_NAV_EVENT, type LintNavDetail };
 
 export type DiagnosticLike = ValidationDocResult['diagnostics'][number];
 

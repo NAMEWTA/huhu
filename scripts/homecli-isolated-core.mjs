@@ -10,11 +10,16 @@ import { promisify } from "node:util";
 
 const execute = promisify(execFile);
 
+/** @param {string} value */
 export function shellQuote(value) {
   return "'" + value.replaceAll("'", "'\"'\"'") + "'";
 }
 
-/** Private Linux Core with a distinct socket, home and daemon state. */
+/**
+ * Private Linux Core with a distinct socket, home and daemon state.
+ * @param {string} directory
+ * @param {string} hc
+ */
 export async function isolatedCore(directory, hc) {
   const home = path.join(directory, "home");
   const bin = path.join(directory, "bin");
@@ -39,7 +44,9 @@ export async function isolatedCore(directory, hc) {
     ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^HC_|^HERDR_/u.test(name))),
     ...isolated,
   };
+  /** @param {...string} args */
   const call = (...args) => execute(hc, args, { env, cwd: directory, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 });
+  /** @param {...string} args */
   const json = async (...args) => {
     const separator = args.indexOf("--");
     args.splice(separator === -1 ? args.length : separator, 0, "--json");
@@ -76,13 +83,21 @@ export async function isolatedCore(directory, hc) {
   };
 }
 
+/** @typedef {{seed:number,dropEvery:number,delay:number}} WireProfile */
+/** @typedef {{eligible:number,dropped:number,passed:number}} WireCounts */
+/**
+ * @param {WireProfile} profile
+ * @param {WireCounts} counts
+ */
 function shapedWire(profile, counts) {
+  /** @type {Buffer} */
   let buffer = Buffer.alloc(0);
   let framed = false;
   let position = profile.seed;
   return new Transform({
     transform(chunk, _encoding, callback) {
       buffer = Buffer.concat([buffer, chunk]);
+      /** @type {Buffer[]} */
       const ready = [];
       while (buffer.length) {
         if (framed && buffer.length < 9) break;
@@ -117,9 +132,15 @@ function shapedWire(profile, counts) {
   });
 }
 
-/** Private loopback relay with optional, deterministic message shaping. */
+/**
+ * Private loopback relay with optional, deterministic message shaping.
+ * @param {string} endpoint
+ * @param {string} destination
+ * @param {WireProfile | undefined} [profile]
+ */
 export async function localCoreRelay(endpoint, destination, profile = undefined) {
   let enabled = true;
+  /** @type {Set<{downstream:import("node:net").Socket,upstream:import("node:net").Socket}>} */
   const connections = new Set();
   const traffic = {
     upstream: { eligible: 0, dropped: 0, passed: 0 },

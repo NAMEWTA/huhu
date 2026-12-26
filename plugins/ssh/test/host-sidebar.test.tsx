@@ -402,10 +402,13 @@ test("主机连接字段在输入法、取消重开及保存错误后保持原�
   const trigger = () => container.querySelector<HTMLButtonElement>('[aria-label="新建主机"]')!;
   const dialog = () => container.querySelector<HTMLDialogElement>('dialog[open][data-testid="ssh-host-dialog"]')!;
   const input = (name: string) => dialog().querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-  const radio = (label: string) =>
-    [...dialog().querySelectorAll("label")]
+  const radio = (label: string) => {
+    const control = [...dialog().querySelectorAll("label")]
       .find((node) => node.textContent?.trim() === label)
-      ?.querySelector<HTMLInputElement>('input[type="radio"]')!;
+      ?.querySelector<HTMLInputElement>('input[type="radio"]');
+    if (!control) throw new Error(`找不到单选按钮「${label}」`);
+    return control;
+  };
   const fieldSelect = (label: string) => {
     const id = [...dialog().querySelectorAll("label")].find((node) => node.textContent?.trim() === label)?.htmlFor;
     const select = [...dialog().querySelectorAll("select")].find((node) => node.id === id);

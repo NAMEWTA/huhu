@@ -29,7 +29,18 @@ test.describe.configure({ mode: "serial" });
 test("紧凑编辑器的 @ 菜单随索引就绪和撤权更新，旧行不能写入草稿", async () => {
   const { app, page } = await boot();
   try {
-    const publish = (paths: string[]) => page.evaluate((next) => window.__harness.setReferencePaths(next), paths);
+    const publish = (paths: string[]) =>
+      page.evaluate((next) => {
+        const harness: unknown = "__harness" in window ? window.__harness : undefined;
+        if (
+          typeof harness !== "object" ||
+          harness === null ||
+          !("setReferencePaths" in harness) ||
+          typeof harness.setReferencePaths !== "function"
+        )
+          throw new Error("缺少实际引用索引 harness");
+        harness.setReferencePaths(next);
+      }, paths);
     await publish([]);
     const input = page.locator(".ProseMirror[contenteditable=true]").first();
     await input.click();
@@ -55,7 +66,20 @@ test("紧凑编辑器的 @ 菜单随索引就绪和撤权更新，旧行不能�
     await publish(["public.md"]);
     await expect(option).toContainText("public.md");
     await page.keyboard.press("Enter");
-    await expect.poll(() => page.evaluate(() => window.__harness.writes.at(-1)?.text)).toContain("[[public.md]]");
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const harness: unknown = "__harness" in window ? window.__harness : undefined;
+          if (typeof harness !== "object" || harness === null || !("writes" in harness) || !Array.isArray(harness.writes))
+            throw new Error("缺少实际引用编辑写入记录");
+          const last: unknown = harness.writes.at(-1);
+          if (last === undefined) return undefined;
+          if (typeof last !== "object" || last === null || !("text" in last) || typeof last.text !== "string")
+            throw new Error("实际引用编辑写入记录无效");
+          return last.text;
+        }),
+      )
+      .toContain("[[public.md]]");
   } finally {
     await app.close();
   }

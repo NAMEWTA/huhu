@@ -482,9 +482,9 @@ test("E05 档案附件使用统一查看器，笔记 @ 引用与档案反链使�
       ["展示.html", "html"],
       ["密码.pdf", "pdf"],
       ["图像.png", "image"],
-    ]) {
+    ] as const) {
       await page.getByTestId("archive-file").filter({ hasText: name }).click();
-      await expect(viewer).toHaveAttribute("data-viewer", kind!);
+      await expect(viewer).toHaveAttribute("data-viewer", kind);
       const attachmentTab = page.getByTestId("document-tab").filter({ hasText: name });
       await expect(attachmentTab).toHaveAttribute("title", `${dir}/${name}`);
       if (kind === "html")

@@ -304,7 +304,7 @@ export class IndexProjection {
     return rootUnavailable() ? [] : (this.notes.get(rel)?.tags ?? []);
   }
 
-  counts(rootUnavailable: () => boolean, allow?: (path: string) => boolean): Record<string, number> {
+  counts(rootUnavailable: () => boolean, allow?: (path: string) => boolean): { files: number; notes: number } {
     if (rootUnavailable()) return { files: 0, notes: 0 };
     let files = 0;
     for (const e of this.tree.values()) if (e.type === "file" && (!allow || allow(e.path))) files++;

@@ -5,15 +5,16 @@ import {
 } from '@inkeep/open-knowledge-core/agent-registry';
 import type { HandoffOutcome, HandoffTarget } from '@inkeep/open-knowledge-core/handoff';
 import { useLingui } from '@lingui/react/macro';
-import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react';
+import { Button } from '@huhu/ui/controls';
+import { createContext, type ReactNode, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   type AgentConnection,
   type ApplyConnections,
-  ConfigureConnectionDialog,
   connectionsFromSnapshot,
   hasPairedConnectionRows,
   intentsForParts,
-} from '@/components/settings/AgentConnectionDialogs';
+} from '@/components/settings/agent-connection-dialog-model';
 import { deriveRowConnectionStatus } from '@/components/settings/agent-connection-status';
 import {
   type ApplyAgentConnectionsResult,
@@ -22,9 +23,35 @@ import {
 import { loadBoolPref, saveBoolPref } from '@/lib/bool-pref';
 import { recordHandoff } from '@/lib/handoff/telemetry';
 import { scopedStorageKey } from '@/lib/storage-scope';
+import { getOkPortalContainer } from '@/lib/ok-portal';
 import type { HandoffDispatchOptions } from './useHandoffDispatch';
 
 type RawHandoffDispatch = () => Promise<HandoffOutcome>;
+
+type ConfigureDialog = typeof import('@/components/settings/AgentConnectionDialogs').ConfigureConnectionDialog;
+
+let configureDialog: ConfigureDialog | null = null;
+let configureDialogRequest: Promise<ConfigureDialog> | null = null;
+function loadAgentConfigureDialog(): Promise<ConfigureDialog> {
+  if (configureDialog) return Promise.resolve(configureDialog);
+  if (configureDialogRequest) return configureDialogRequest;
+  const request = import('@/components/settings/AgentConnectionDialogs').then(
+    (module) => module.ConfigureConnectionDialog,
+  );
+  configureDialogRequest = request;
+  void request.then(
+    (dialog) => {
+      if (configureDialogRequest === request) {
+        configureDialog = dialog;
+        configureDialogRequest = null;
+      }
+    },
+    () => {
+      if (configureDialogRequest === request) configureDialogRequest = null;
+    },
+  );
+  return request;
+}
 
 interface PendingHandoff {
   readonly id: number;
@@ -51,9 +78,15 @@ type GateState =
       readonly visible: boolean;
     }
   | {
+      readonly kind: 'setup-loading' | 'setup-load-failed';
+      readonly pending: PendingHandoff;
+      readonly connection: AgentConnection;
+    }
+  | {
       readonly kind: 'setup';
       readonly pending: PendingHandoff;
       readonly connection: AgentConnection;
+      readonly Dialog: ConfigureDialog;
     };
 
 interface ExternalHandoffGateDispatchOptions extends HandoffDispatchOptions {
@@ -200,15 +233,19 @@ export function setSetupPromptDismissed(
 export function ExternalHandoffGateProvider({
   children,
   applyConnections = applyAgentConnectionIntents,
+  loadConfigureDialog = loadAgentConfigureDialog,
 }: {
   children: ReactNode;
   applyConnections?: ApplyConnections;
+  loadConfigureDialog?: () => Promise<ConfigureDialog>;
 }) {
   const { t } = useLingui();
   const [state, setState] = useState<GateState>({ kind: 'idle' });
   const [rememberSkip, setRememberSkip] = useState(false);
   const activeRef = useRef<PendingHandoff | null>(null);
   const requestVersion = useRef(0);
+  const setupLoad = useRef<{ id: number } | null>(null);
+  const setupLoadingPanel = useRef<HTMLDivElement>(null);
 
   function isActive(pending: PendingHandoff): boolean {
     return activeRef.current?.id === pending.id;
@@ -217,6 +254,7 @@ export function ExternalHandoffGateProvider({
   function detach(pending: PendingHandoff): boolean {
     if (!isActive(pending)) return false;
     activeRef.current = null;
+    if (setupLoad.current?.id === pending.id) setupLoad.current = null;
     stopCheck(pending);
     setState({ kind: 'idle' });
     return true;
@@ -227,6 +265,7 @@ export function ExternalHandoffGateProvider({
       const pending = activeRef.current;
       if (pending === null) return;
       activeRef.current = null;
+      setupLoad.current = null;
       stopCheck(pending);
       settleWithoutDispatch(pending, 'superseded');
     },
@@ -252,6 +291,69 @@ export function ExternalHandoffGateProvider({
     activeRef.current = refreshed;
     return refreshed;
   }
+
+  function cancelPendingSetup(pending: PendingHandoff, restore: boolean): void {
+    if (!detach(pending)) return;
+    settleWithoutDispatch(pending, 'setup-canceled');
+    if (restore) {
+      if (pending.returnFocus?.isConnected === true)
+        pending.returnFocus.focus({ preventScroll: true });
+      else pending.restoreFocus?.();
+    }
+  }
+
+  function demandSetupDialog(pending: PendingHandoff, connection: AgentConnection): void {
+    if (!isActive(pending) || setupLoad.current?.id === pending.id) return;
+    const lease = { id: pending.id };
+    setupLoad.current = lease;
+    setState({ kind: 'setup-loading', pending, connection });
+    // The readiness check is already settled: a resource failure must never convert a
+    // known disconnected target into a timeout bypass or another raw dispatch.
+    void Promise.resolve()
+      .then(() => (isActive(pending) && setupLoad.current === lease ? loadConfigureDialog() : null))
+      .then(
+        (Dialog) => {
+          if (!Dialog || !isActive(pending) || setupLoad.current !== lease) return;
+          setupLoad.current = null;
+          setState({ kind: 'setup', pending, connection, Dialog });
+        },
+        () => {
+          if (!isActive(pending) || setupLoad.current !== lease) return;
+          setupLoad.current = null;
+          setState({ kind: 'setup-load-failed', pending, connection });
+        },
+      );
+  }
+
+  const pendingSetup = state.kind === 'setup-loading' || state.kind === 'setup-load-failed' ? state : null;
+  // During the async gap there is no Radix dialog yet. Cancel on an explicit escape
+  // or departure; a late import may populate its cache but cannot reopen this intent.
+  useLayoutEffect(() => {
+    if (pendingSetup === null) return;
+    const { pending } = pendingSetup;
+    const target = pending.returnFocus;
+    const doc = target?.ownerDocument ?? document;
+    function escape(event: KeyboardEvent) {
+      if (!isActive(pending) || event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      event.stopPropagation();
+      cancelPendingSetup(pending, true);
+    }
+    function departed(event: Event) {
+      if (!isActive(pending) || event.target === doc.body) return;
+      const route = event.composedPath();
+      if ((target && route.includes(target)) || (setupLoadingPanel.current && route.includes(setupLoadingPanel.current))) return;
+      cancelPendingSetup(pending, false);
+    }
+    doc.addEventListener('keydown', escape, true);
+    doc.addEventListener('pointerdown', departed, true);
+    doc.addEventListener('focusin', departed, true);
+    return () => {
+      doc.removeEventListener('keydown', escape, true);
+      doc.removeEventListener('pointerdown', departed, true);
+      doc.removeEventListener('focusin', departed, true);
+    };
+  }, [pendingSetup]);
 
   async function check(pending: PendingHandoff): Promise<void> {
     const agentId = agentIdForHandoffTarget(pending.target);
@@ -288,11 +390,7 @@ export function ExternalHandoffGateProvider({
     }
     stopCheck(pending);
     setRememberSkip(false);
-    setState({
-      kind: 'setup',
-      pending: refreshReturnFocus(pending),
-      connection: readiness.connection,
-    });
+    demandSetupDialog(refreshReturnFocus(pending), readiness.connection);
   }
 
   function dispatch(
@@ -356,11 +454,13 @@ export function ExternalHandoffGateProvider({
 
   const setupState = state.kind === 'setup' ? state : null;
   const handoffLabel = setupState?.connection.label ?? '';
+  const ConfigureConnectionDialog = setupState?.Dialog;
+  const setupPortal = pendingSetup !== null ? getOkPortalContainer() : undefined;
   const checkingLabel =
     state.kind === 'checking'
       ? (KNOWN_HANDOFF_TARGETS.find((target) => target.id === state.target)?.displayName ??
         state.target)
-      : '';
+      : (pendingSetup?.connection.label ?? '');
 
   return (
     <ExternalHandoffGateContext value={{ dispatch }}>
@@ -374,7 +474,42 @@ export function ExternalHandoffGateProvider({
           {t`Checking connection to ${checkingLabel}…`}
         </div>
       ) : null}
-      {setupState !== null ? (
+      {pendingSetup !== null && setupPortal !== undefined
+        ? createPortal(
+        <div
+          ref={setupLoadingPanel}
+          role={pendingSetup.kind === 'setup-load-failed' ? 'alert' : 'status'}
+          aria-live="polite"
+          className="fixed left-1/2 top-4 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-background px-4 py-2 text-sm text-foreground shadow-md"
+        >
+          {pendingSetup.kind === 'setup-load-failed'
+            ? t`Something went wrong`
+            : t`Checking connection to ${checkingLabel}…`}
+          {pendingSetup.kind === 'setup-load-failed' ? (
+            <Button
+              controlSize="compact"
+              type="button"
+              onClick={() => {
+                if (pendingSetup.pending.returnFocus?.isConnected === true)
+                  pendingSetup.pending.returnFocus.focus({ preventScroll: true });
+                demandSetupDialog(pendingSetup.pending, pendingSetup.connection);
+              }}
+            >
+              {t`Retry`}
+            </Button>
+          ) : null}
+          <Button
+            controlSize="compact"
+            variant="ghost"
+            type="button"
+            onClick={() => cancelPendingSetup(pendingSetup.pending, true)}
+          >
+            {t`Cancel`}
+          </Button>
+        </div>,
+        setupPortal,
+      ) : null}
+      {setupState !== null && ConfigureConnectionDialog !== undefined ? (
         <ConfigureConnectionDialog
           key={setupState.pending.id}
           connection={setupState.connection}

@@ -8,7 +8,7 @@ import type { RememberDraft } from "./KnowledgeMemory.js";
 import { KnowledgeJobs } from "./KnowledgeJobs.js";
 import { KnowledgeRestoreNotice } from "./KnowledgeRestoreNotice.js";
 import { VaultTextIndex } from "./VaultTextIndex.js";
-import { inspectorViewAssets, memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
+import { memoryViewAssets, wikiViewAssets } from "./knowledge-view-assets.js";
 import { usePendingMemories } from "./pending-memories.js";
 import { tabFilePath } from "./tabs/docTabs.js";
 import { useNotesFeatureIntent } from "./useNotesFeatureIntent.js";

@@ -209,7 +209,12 @@ export async function collectStates(
   // 状态矩阵读取的是“稳定后的值”：读取期间关掉过渡与动画，避免读到过渡中间态（默认状态快照里仍记录真实的 transition 声明）
   await page
     .addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" })
-    .then((h) => h.evaluate((e) => e.setAttribute("data-vq-style", "")));
+    .then((h) =>
+      h.evaluate((e) => {
+        if (!(e instanceof HTMLStyleElement)) throw new Error("实际视觉夹具样式元素身份无效");
+        e.setAttribute("data-vq-style", "");
+      }),
+    );
   const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
   const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: "[data-vq-i]" });
   const step = Math.max(1, Math.ceil(nodeIds.length / limit));

@@ -1,16 +1,18 @@
 import { TaskDtoSchema, TaskPatchSchema, type TaskDto } from "@huhu/contracts";
-import { CapabilityError, type EngineClient } from "@huhu/workbench";
+import { CapabilityError, createPlanIntentId, type EngineClient } from "@huhu/workbench";
 import type { RefObject } from "react";
 import { draftFromTask, draftToWritable } from "../shared/draft.js";
 import { detailPatch, mergeDetail, type TaskDetailSnapshot } from "./detail-draft.js";
 import { draftSessionActive, taskReceipt, type CreateIntent, type useTaskDraft } from "./task-drafts.js";
 import type { EditorDraft, TaskEditorComparison, TaskEditorProps } from "./task-editor-types.js";
+import { recoverTaskReminder } from "./task-reminder-operations.js";
 
 /** Reconcile only the original saved operation and local reminder continuation.
  * All editor state, owner refs, persistence and close actions remain supplied by
  * the mounted editor; this is a render-scoped callback factory, not a new writer. */
 export function taskEditorRecoveryActions({
   engine,
+  editorActive,
   recovery,
   start,
   frozen,
@@ -27,6 +29,9 @@ export function taskEditorRecoveryActions({
   confirmDiscard,
   reminderTask,
   creating,
+  setCreating,
+  liveDraft,
+  keepNew,
   savingRef,
   setReminderTask,
   setSaving,
@@ -35,6 +40,7 @@ export function taskEditorRecoveryActions({
   onClose,
 }: {
   engine: EngineClient;
+  editorActive(): boolean;
   recovery: string | null;
   start: TaskDto | null;
   frozen: RefObject<boolean>;
@@ -51,6 +57,9 @@ export function taskEditorRecoveryActions({
   confirmDiscard: boolean;
   reminderTask: TaskDto | "missing" | null;
   creating: CreateIntent | null;
+  setCreating(intent: CreateIntent | null): void;
+  liveDraft(): EditorDraft;
+  keepNew(draft: EditorDraft, intent: CreateIntent | null): Promise<boolean>;
   savingRef: RefObject<boolean>;
   setReminderTask(value: TaskDto | "missing" | null): void;
   setSaving(value: boolean): void;
@@ -59,7 +68,7 @@ export function taskEditorRecoveryActions({
   onClose: TaskEditorProps["onClose"];
 }) {
   async function inspectRecovery() {
-    if (!recovery || !start || frozen.current || checkingRecovery || !draftSessionActive(engine)) return;
+    if (!recovery || !start || checkingRecovery || !editorActive()) return;
     setCheckingRecovery(true);
     try {
       const saved = JSON.parse(recovery) as TaskDetailSnapshot;
@@ -70,11 +79,11 @@ export function taskEditorRecoveryActions({
       const inflight = saved.inFlight;
       if (inflight && (inflight.capability !== "tasks.update" || !inflight.intentKey))
         throw new Error("草稿缺少原操作标识");
-      const completed = inflight ? await taskReceipt(engine, "tasks.update", inflight, start.id) : null;
-      if (frozen.current || !draftSessionActive(engine)) return;
+      const completed = inflight ? await taskReceipt(engine, "tasks.update", inflight, start.id, editorActive) : null;
+      if (!editorActive()) return;
       const retry = inflight && completed === undefined ? inflight : null;
       const latest = completed ?? (await engine.call<TaskDto>("tasks.read", { id: start.id }));
-      if (frozen.current || !draftSessionActive(engine)) return;
+      if (!editorActive()) return;
       const remaining = { ...patch };
       if (completed && inflight?.patch) {
         // A field changed back to its old value while saving drops out of the original patch.
@@ -103,7 +112,7 @@ export function taskEditorRecoveryActions({
             : null,
       );
     } catch (error) {
-      if (!frozen.current)
+      if (editorActive())
         setFailure(
           error instanceof Error && error.name !== "ZodError" && !(error instanceof SyntaxError)
             ? error.message
@@ -124,6 +133,40 @@ export function taskEditorRecoveryActions({
       }
       throw error;
     }
+  }
+
+  async function recoverCreate(
+    original: CreateIntent,
+    active: () => boolean,
+    mayStartReminder: () => boolean,
+  ): Promise<TaskDto | "retry" | false> {
+    const task = original.taskId
+      ? await readReminderTask(original.taskId)
+      : await taskReceipt(engine, "tasks.create", original, undefined, active);
+    if (!active()) return false;
+    if (original.taskId && task?.id !== original.taskId) throw new Error("读取的任务与原任务不匹配。");
+    // Only a missing receipt allows the locked form to retry with the original key.
+    if (task === undefined) return "retry";
+    if (task === null) {
+      setCreating(null);
+      await keepNew(liveDraft(), null);
+      if (active()) setFailure("原创建操作已失败，请检查草稿后重新提交。");
+      return false;
+    }
+    const current = liveDraft();
+    if (current.reminderAt) {
+      const intent = {
+        ...original,
+        taskId: task.id,
+        reminderIntentId: original.reminderIntentId ?? createPlanIntentId(),
+      };
+      setReminderTask(task);
+      setCreating(intent);
+      if (!(await keepNew(current, intent)) || !active()) return false;
+      await recoverTaskReminder(engine, task, current.reminderAt, intent.reminderIntentId, active, mayStartReminder);
+    }
+    if (!active() || !(await persist(null))) return false;
+    return task;
   }
 
   async function discardReminderRecord() {
@@ -150,7 +193,7 @@ export function taskEditorRecoveryActions({
     }
   }
 
-  return { inspectRecovery, readReminderTask, discardReminderRecord };
+  return { inspectRecovery, recoverCreate, discardReminderRecord };
 }
 
 /** Actions on the existing inline revision. Focus uses the editor's real

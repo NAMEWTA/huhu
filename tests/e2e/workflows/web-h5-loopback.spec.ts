@@ -78,8 +78,8 @@ async function sampler(web: Page, origin: string) {
     item.durationMs = (timestamp - firstRequest) * 1000 - item.startMs;
     item.receivedHttpBytes = encodedDataLength;
     item.completedIn = phase;
-    breakdown[phase] ??= {};
-    const group = (breakdown[phase][item.kind] ??= { count: 0, receivedHttpBytes: 0 });
+    const phaseBreakdown = (breakdown[phase] ??= {});
+    const group = (phaseBreakdown[item.kind] ??= { count: 0, receivedHttpBytes: 0 });
     group.count++;
     group.receivedHttpBytes += encodedDataLength;
     pending.delete(requestId);
@@ -101,7 +101,9 @@ async function sampler(web: Page, origin: string) {
         for (const entry of list.getEntries()) {
           const { startTime, duration } = entry;
           const timing = entry as PerformanceEventTiming;
-          const interactionId = timing.interactionId;
+          const interactionId = "interactionId" in timing && typeof timing.interactionId === "number"
+            ? timing.interactionId
+            : undefined;
           if (type === "event") {
             const { processingStart, processingEnd } = timing;
             entries.push({

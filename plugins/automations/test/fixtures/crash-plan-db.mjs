@@ -7,7 +7,7 @@ import { AUTOMATION_DATABASE_PATH, Vault } from "@huhu/vault";
 import { PlanDatabase } from "../../src/engine/plan-database.ts";
 
 const [root, planId, phase] = process.argv.slice(2);
-if (!root || !planId || !["before", "after", "nonhot"].includes(phase))
+if (!root || !planId || (phase !== "before" && phase !== "after" && phase !== "nonhot"))
   throw new Error("invalid synthetic plan crash arguments");
 assertSyntheticCrashRoot(root);
 const vault = await Vault.open(root);

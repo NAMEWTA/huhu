@@ -23,7 +23,7 @@ test("M09a Wiki 构建可查看准确来源并保留并发编辑草稿，知识�
   const { page, vault } = desktop;
   try {
     await engineReady(page);
-    const sources = [];
+    const sources: KnowledgeCapabilityOutput<"knowledge.sources.configure">[] = [];
     for (const rel of ["铜湾.md", "南港.txt", "星桥.md"]) {
       sources.push(
         await call<KnowledgeCapabilityOutput<"knowledge.sources.configure">>(

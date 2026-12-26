@@ -443,6 +443,7 @@ test("Linux 普通 Agent 环境可编辑并在保护服务缺席时进入真实 
     await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0]!;
       const [width, height] = win.getSize();
+      if (width === undefined || height === undefined) throw new Error("真实桌面窗口尺寸未取得");
       win.setSize(width > 1000 ? 920 : 1180, height > 720 ? 680 : 800);
     });
     await expect

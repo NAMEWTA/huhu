@@ -1,0 +1,337 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  /* ───────── 页头与添加栏 ───────── */
+  .tasks-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tasks-heading {
+    flex: none;
+    padding: 22px clamp(14px, 3%, 36px) 10px;
+  }
+  .tasks-crumb {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-headingline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-block-size: 30px;
+    gap: 6px;
+  }
+  .tasks-headingline h1 {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--fs-page);
+    line-height: 1.4;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+  .tasks-head-actions {
+    margin-inline-start: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+  .tasks-entry {
+    flex: none;
+    margin: 0 clamp(14px, 3%, 36px) 8px;
+  }
+  .tasks-quick-target {
+    max-inline-size: min(11rem, 35%);
+    min-inline-size: 0;
+  }
+  .tasks-quick-problem {
+    margin: 6px 12px 0;
+    color: var(--danger-text);
+    font-size: var(--fs-meta);
+  }
+  .tasks-scroll {
+    --tasks-list-gutter: clamp(14px, 3%, 36px);
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overflow-x: hidden;
+    padding: 0 var(--tasks-list-gutter) 42px;
+  }
+  @media (pointer: coarse) {
+    /* 七列日期加两侧边框，窄中栏和手机只收窄月历留白，保留下方列表的边距。 */
+    .tasks-scroll:has(> .tasks-calendar) {
+      padding-inline: 0;
+      overflow-x: auto;
+    }
+    .tasks-calendar {
+      inline-size: max(calc(7 * var(--control-hit-size) + 2px), calc(100% - 2 * var(--tasks-list-gutter)));
+      margin-inline: auto;
+    }
+    .tasks-calendar-results {
+      margin-inline: var(--tasks-list-gutter);
+    }
+    .tasks-calendar-head {
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) minmax(max-content, 1fr) auto;
+    }
+    .tasks-calendar-head strong {
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
+  }
+
+  /* ───────── 分组与任务行 ───────── */
+  .tasks-group-title {
+    margin: 10px 0 5px;
+  }
+  .tasks-group-title small {
+    font-weight: 400;
+  }
+  .tasks-groupbox {
+    position: relative;
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-groupbox[hidden] {
+    display: none;
+  }
+  .tasks-row-wrap + .tasks-row-wrap,
+  .tasks-next-row-batch + .tasks-next-row-batch {
+    border-block-start: 1px solid var(--line);
+  }
+  @supports (content-visibility: auto) {
+    /* Keep the first rows and the height-measured dependency tracks in normal layout. */
+    .tasks-groupbox
+      > .tasks-row-wrap:nth-child(n + 33)
+      > [data-swipe-variant]:not(:focus-within, [data-open], [data-armed], [data-collapsing]) {
+      content-visibility: auto;
+      contain-intrinsic-block-size: auto var(--tasks-row-min-height);
+    }
+  }
+  .tasks-row {
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    min-height: var(--tasks-row-min-height);
+    padding-inline: 2px 9px;
+  }
+  .tasks-row-body {
+    flex: 1;
+    min-width: 0;
+    padding: 4px;
+  }
+  .tasks-row > button {
+    flex: none;
+  }
+  .tasks-row-body > button {
+    flex-wrap: wrap;
+    line-height: 1.4;
+    min-block-size: var(--control-min);
+  }
+  .tasks-row-title {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-body);
+    font-weight: 550;
+  }
+  .tasks-row.is-wait .tasks-row-title {
+    color: var(--muted);
+  }
+  .tasks-detail-heading[data-status="completed"],
+  .tasks-row.is-done .tasks-row-title {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .tasks-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 9px;
+    margin-block-start: 2px;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-piece {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .tasks-chip {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    gap: 5px;
+    padding: 2px 7px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--tasks-chip-fill, var(--muted-bg));
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--fs-meta);
+    line-height: 1.25;
+    text-align: start;
+  }
+  .tasks-chip[data-color-slot] {
+    background: var(--tasks-chip-fill, color-mix(in srgb, var(--tasks-folder-ink) 10%, var(--panel)));
+    color: var(--tasks-chip-text, color-mix(in srgb, var(--tasks-folder-ink) 55%, var(--text)));
+  }
+  .tasks-chip > span:last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .tasks-chip-dot {
+    flex: none;
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: var(--tasks-chip-dot, var(--tasks-folder-ink));
+  }
+  .tasks-piece.is-danger {
+    color: var(--danger-text);
+  }
+  .tasks-piece.is-warn {
+    color: var(--warning-text);
+  }
+  .tasks-piece.is-good {
+    color: var(--success-text);
+  }
+  .tasks-row.is-rail > .tasks-row-pick {
+    margin-inline-start: var(--rail-x);
+  }
+  .tasks-plan-actions:not(:empty) {
+    margin-block-start: var(--space-3);
+  }
+  .tasks-plan-actions,
+  .tasks-organization-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .tasks-batch-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .tasks-batch-head > [role="status"] {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .tasks-organization-bar[aria-label="批量操作"] {
+    gap: var(--space-1);
+    margin-block-end: 7px;
+  }
+  .tasks-row-note {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-chain-progress {
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-chain {
+    padding-block-end: var(--space-1);
+  }
+  .tasks-dependency-picker {
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .tasks-dependency-picker > input {
+    inline-size: 100%;
+  }
+  .tasks-chain-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 37px;
+    padding: 3px 15px 3px 35px;
+  }
+  .tasks-chain-line::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 21px;
+    border-inline-start: 2px solid var(--line-strong);
+  }
+  .tasks-chain-line.selected {
+    background: var(--selection);
+  }
+  .tasks-chain-line > button {
+    flex: 1;
+    min-width: 0;
+  }
+  .tasks-chain-line small {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-chain-line small.is-good {
+    color: var(--success-text);
+  }
+  .tasks-chain-note {
+    margin: 0;
+    padding: var(--space-2) 35px;
+    color: var(--muted);
+    font-size: var(--fs-meta);
+  }
+  .tasks-chain-note.is-danger {
+    color: var(--danger-text);
+  }
+  .tasks-empty {
+    max-inline-size: 32em;
+    margin: 35px auto;
+    color: var(--muted);
+    text-align: center;
+  }
+  .tasks-empty p {
+    margin: 0 0 var(--space-2);
+  }
+  .tasks-group {
+    min-width: 0;
+  }
+  .tasks-skeleton {
+    overflow: clip;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--panel);
+  }
+  .tasks-row-skeleton {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 57px;
+    padding-inline: var(--space-3);
+    border-block-end: 1px solid var(--line);
+  }
+  .tasks-row-skeleton > span {
+    block-size: 10px;
+    inline-size: 38%;
+    border-radius: var(--radius-control);
+    background: var(--muted-bg);
+  }
+  .tasks-row-skeleton > span:first-child {
+    block-size: 20px;
+    inline-size: 20px;
+    border-radius: 50%;
+  }
+}

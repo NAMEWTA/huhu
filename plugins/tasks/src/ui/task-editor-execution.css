@@ -1,0 +1,170 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer modules {
+  .tasks-detail-subsection {
+    border-top: 1px solid var(--line);
+    margin-top: 23px;
+    padding-top: 15px;
+  }
+  .tasks-detail-subsection h3 {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 12px;
+    font-size: var(--fs-list);
+    font-weight: 550;
+  }
+  .tasks-round-options {
+    min-inline-size: 0;
+    margin: 0;
+    border: 1px solid var(--line);
+  }
+  .tasks-round-options label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+  .tasks-mcp-tools {
+    min-inline-size: 0;
+  }
+  .tasks-mcp-tool-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    min-block-size: 44px;
+    overflow-wrap: anywhere;
+  }
+  .tasks-mcp-tool-choice > input {
+    margin: 0;
+  }
+  .tasks-github-delivery-actions {
+    flex-wrap: wrap;
+  }
+  .tasks-task-run {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    background: var(--bg);
+  }
+  .tasks-task-run header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 9px;
+  }
+  .tasks-task-run small,
+  .tasks-task-run time {
+    font-size: var(--fs-meta);
+    color: var(--muted);
+  }
+  .tasks-task-run .markdown {
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .tasks-task-run .markdown h2 {
+    font-size: 13px;
+  }
+  .tasks-execution-fields {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .tasks-execution-fields > legend {
+    margin-block-end: var(--space-1);
+    padding: 0;
+  }
+  .tasks-execution-fields[hidden] {
+    display: none;
+  }
+  .tasks-execution-pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--space-2);
+  }
+  .tasks-execution-pair > *,
+  .tasks-directory,
+  .tasks-execution-fields select {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .tasks-directory-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .tasks-directory-row > :first-child {
+    flex: 1 1 13rem;
+    min-inline-size: 0;
+  }
+  .tasks-directory .tasks-hint {
+    font-size: var(--fs-meta);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .tasks-hint {
+    font-size: var(--fs-meta);
+    line-height: 1.8;
+    color: var(--muted);
+    margin: 0;
+  }
+  .tasks-tag-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .tasks-tag-field > input {
+    flex: 1 1 120px;
+    min-inline-size: 0;
+  }
+  .tasks-editor,
+  .tasks-create-plan {
+    display: grid;
+    min-inline-size: 0;
+    gap: var(--space-2);
+  }
+  .tasks-editor .tasks-execution-fields {
+    gap: var(--space-2);
+  }
+  .tasks-inline-editor,
+  .tasks-inline-editor > fieldset {
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+  .tasks-inline-editor :focus {
+    scroll-margin-block: 64px var(--space-1);
+  }
+
+  .tasks-editor .tasks-tag {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .tasks-editor .tasks-tag button {
+    flex: none;
+  }
+  .tasks-body-editor {
+    block-size: 78px;
+    min-block-size: 78px;
+    max-block-size: 240px;
+    resize: vertical;
+    overflow: auto;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: var(--panel);
+  }
+  .tasks-body-editor > [data-ok-root] {
+    block-size: 100%;
+  }
+}

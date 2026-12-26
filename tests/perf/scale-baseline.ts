@@ -125,3 +125,24 @@ export function verifySave(original: string, status: string | null, disk: Buffer
   assert.equal(sha256(disk), expected, "Saved bytes differ from the expected edit");
   assert.equal(version, expected.slice(0, 16), "Wrong notes.save receipt");
 }
+
+type ScaleStep = { ok: true } | { ok: false; error: unknown };
+
+// Capture the measurement, its sample file and its publication separately.
+// A later diagnostic failure must not erase the original failed command.
+export function captureScaleStep(action: () => void): ScaleStep {
+  try {
+    action();
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export function requireScaleSteps(...steps: readonly ScaleStep[]) {
+  const errors = steps.flatMap((step) => (step.ok ? [] : [step.error]));
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) {
+    throw new AggregateError(errors, errors.map(String).join("; "), { cause: errors[0] });
+  }
+}

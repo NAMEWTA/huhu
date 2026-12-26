@@ -59,6 +59,7 @@ test("D01 D04 D05 Web 从客户端分块上传和下载，保留同名远端原�
     });
     const link = webKeyLink(host, key.token);
     if (!link) throw new Error("测试 Host 不可用");
+    if (!browserBinary) throw new Error("未找到原 Chromium 测试夹具可执行文件");
     browser = await chromium.launch({ executablePath: browserBinary });
     const web = await browser.newPage({ acceptDownloads: true });
     await web.addInitScript(() => Object.defineProperty(window, "showSaveFilePicker", { value: undefined }));

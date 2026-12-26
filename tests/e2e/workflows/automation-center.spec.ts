@@ -444,9 +444,10 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
   test.skip(!["linux", "win32"].includes(process.platform), "此用例覆盖本机 sh 和 Windows PowerShell");
   const choices = withPluginChoices({ homecli: true, automations: true, safe: true });
   const packaged = process.env["HUHU_ACCEPTANCE_MODE"] === "rule";
-  const desktop = packaged
+  const packagedDesktop = packaged
     ? await openCandidateDesktop({ prepareVault: choices, identityAttachment: "fixed-terminal-plan-candidate" })
-    : await openApp({}, choices);
+    : undefined;
+  const desktop = packagedDesktop ?? (await openApp({}, choices));
   const { page, close } = desktop;
   try {
     await engineReady(page);
@@ -491,12 +492,12 @@ test("固定终端计划在桌面批准后只启动一次，撤销后保留原�
     await expect.poll(async () => (await detail()).effects[0]?.domainRef?.kind).toBe("homecli-session");
     const sessionId = (await detail()).effects[0]!.domainRef!.id;
     if (packaged && process.platform === "linux") {
-      if (!("env" in desktop)) throw new Error("缺少实包会话环境");
+      if (!packagedDesktop) throw new Error("缺少实包会话环境");
       const session = (await call<{ id: string; terminalId: string }[]>(page, "homecli.sessions.list", {})).find(
         (item) => item.id === sessionId,
       );
       if (!session?.terminalId) throw new Error("计划回执没有对应的终端");
-      const client = new HerdrClient({ endpoint: candidateCoreEndpoint(desktop.env) });
+      const client = new HerdrClient({ endpoint: candidateCoreEndpoint(packagedDesktop.env) });
       const signal = AbortSignal.timeout(8000);
       try {
         await client.connect(signal);

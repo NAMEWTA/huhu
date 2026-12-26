@@ -3,7 +3,9 @@ import { appendFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const { stdin, stdout, stderr, env } = process;
+/** @param {string} text */
 const emit = (text) => stdout.write(text);
+/** @param {...string} args */
 const stty = (...args) =>
   execFileSync("/usr/bin/stty", args, { encoding: "utf8", stdio: ["inherit", "pipe", "inherit"] }).trim();
 
@@ -23,9 +25,12 @@ async function run() {
     plainMatched: plain === "fixture-ordinary",
     hasCredentialVariable: Object.hasOwn(env, "HUHU_AGENT_FIXTURE_SECRET"),
   };
+  const proof = env.HUHU_AGENT_FIXTURE_PROOF;
+  if (proof === undefined) throw new Error("Missing owned terminal fixture proof");
+  /** @param {string} event */
   const record = (event) => {
     const { columns = 0, rows = 0 } = stdout;
-    appendFileSync(env.HUHU_AGENT_FIXTURE_PROOF, JSON.stringify({ ...facts, event, columns, rows }) + "\n", {
+    appendFileSync(proof, JSON.stringify({ ...facts, event, columns, rows }) + "\n", {
       mode: 0o600,
     });
   };
@@ -49,6 +54,7 @@ async function run() {
   }
 }
 
+/** @param {(event:string) => void} record */
 async function ordinaryInput(record) {
   const lines = createInterface({ input: stdin, terminal: false, crlfDelay: Infinity });
   const interrupt = () => {
