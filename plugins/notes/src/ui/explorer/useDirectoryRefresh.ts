@@ -1,13 +1,12 @@
 import { useCrossfadePaneActive } from "@huhu/ui";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { folderFileCounts, type createFilesDeps, type ListedDirState } from "./filesDeps.js";
+import { useEffect, useLayoutEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { folderFileCounts, projectFolder, type FolderProjection, type createFilesDeps, type ListedDirState } from "./filesDeps.js";
 import type { DisplayHidden } from "./displayRules.js";
 
 type FilesDeps = ReturnType<typeof createFilesDeps>;
 type Projection = { deps: FilesDeps; version: string; showHidden: boolean; pending: boolean; token: number };
 
 type Affected = (dir: string) => boolean;
-type Badge = { text: string; requested: boolean };
 
 function discard<T>(previous: Map<string, T>, affected: Affected) {
   let next: Map<string, T> | undefined;
@@ -19,10 +18,9 @@ function discard<T>(previous: Map<string, T>, affected: Affected) {
   return next ?? previous;
 }
 
-// 暂显时文件树按目录替换已完成的列表。只保留数字，不能让旧目录项继续授权路径操作。
+// 根目录或子树末页失败时，文件树保留整批旧行。已成功的子树独立更新父目录的汇总。
 export function useFolderCounts(
-  engine: object,
-  generation: number,
+  deps: FilesDeps,
   version: string | undefined,
   indexed: ReadonlyMap<string, number> | undefined,
   loaded: ReadonlyMap<string, ListedDirState>,
@@ -30,22 +28,14 @@ export function useFolderCounts(
   visible: ReadonlySet<string> | null,
   locale: string,
 ) {
-  const [badges, setBadges] = useState(() => new Map<string, Badge>());
-  // 折叠的目录不重列，直接跟随新规则。只有树实际发起的刷新才会保留原列表。
-  const onListing = useCallback((dir: string) => {
-    setBadges((current) => {
-      const before = current.get(dir);
-      return before && !before.requested ? new Map(current).set(dir, { ...before, requested: true }) : current;
-    });
-  }, []);
+  const [badges, setBadges] = useState(() => new Map<string, FolderProjection>());
   useLayoutEffect(() => {
     setBadges((current) => (current.size ? new Map() : current));
-  }, [engine, generation, version, visible]);
+  }, [deps, version, visible]);
   const folderCount = useMemo(() => {
-    const counts = folderFileCounts(indexed, loaded, rules, visible);
+    const counts = folderFileCounts(indexed, loaded, rules, visible, badges);
     return (dir: string) => {
-      const before = badges.get(dir);
-      const text = before?.requested && !loaded.has(dir) ? before.text : counts(dir);
+      const text = counts(dir);
       if (!text) return;
       const description = locale === "en" ? `${text} files including subfolders` : `${text} 个文件（含子目录）`;
       return { text, description };
@@ -53,13 +43,11 @@ export function useFolderCounts(
   }, [indexed, rules, loaded, locale, visible, badges]);
 
   function retainCounts() {
-    const next = new Map<string, Badge>();
-    for (const [dir, badge] of badges) {
-      if (badge.requested && !loaded.has(dir)) next.set(dir, { text: badge.text, requested: false });
-    }
-    for (const dir of loaded.keys()) {
-      const label = dir && folderCount(dir);
-      if (label) next.set(dir, { text: label.text, requested: false });
+    const next = new Map<string, FolderProjection>();
+    for (const dir of deps.expandedDirectories()) {
+      const listing = loaded.get(dir);
+      const previous = listing ? projectFolder(listing, rules, visible) : badges.get(dir);
+      if (previous) next.set(dir, previous);
     }
     setBadges(next);
   }
@@ -67,7 +55,7 @@ export function useFolderCounts(
   function discardCounts(affected: Affected) {
     setBadges((current) => discard(current, affected));
   }
-  return { folderCount, retainCounts, discardCounts, onListing };
+  return { folderCount, retainCounts, discardCounts };
 }
 
 export function useDirectoryRefresh(

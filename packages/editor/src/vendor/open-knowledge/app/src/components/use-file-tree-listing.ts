@@ -305,7 +305,7 @@ export function useFileTreeListing({
         if (expandedFolderPathsRef.current.has(path)) startLazyFolderListing(path, true);
       }
       if (affected('')) scheduler.request();
-    });
+    }, () => Array.from(expandedFolderPathsRef.current, treeDirectoryPathToFolderPath));
     const handleResume = () => {
       if (document.visibilityState === 'visible') refreshAll();
     };

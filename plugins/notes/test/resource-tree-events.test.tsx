@@ -45,7 +45,7 @@ vi.mock("@huhu/editor/ok-explorer", () => ({
           explorerReads.push("structure");
           void deps.list("");
         }
-      });
+      }, () => []);
     }, [deps]);
     useEffect(() => {
       if (refreshToken > 0) {
@@ -191,6 +191,13 @@ test("暂显后根读取失败或子树仍排队时不抢跑，父目录汇总�
     await tree.deps.list("P/D");
   });
   expect(both()).toEqual(["2", "2"]);
+  await act(() => tree.setShowHidden(false));
+  engine.call.mockRejectedValueOnce(new Error("父级失败"));
+  await expect(tree.deps.list("P")).rejects.toThrow("父级失败");
+  await act(async () => {
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["1", "1"]);
   stop();
 });
 
@@ -229,6 +236,7 @@ test("隐藏期间未命中或目录已清空时沿用原计数快照，精确�
   const observed: string[][] = [];
   const stop = explorer.watchDirectories((affected) =>
     observed.push(["", "else", "else/a", "else/a/sub", "else/ab", "else/z", "other"].filter(affected)),
+    () => [],
   );
   await act(() => root.render(<Harness hidden />));
   await act(() => {
@@ -250,6 +258,7 @@ test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即�
   const invalidated: string[][] = [];
   const stop = tree.explorer.watchDirectories((affected) =>
     invalidated.push(["", "left", "right", "other/nested"].filter(affected)),
+    () => [],
   );
   await act(() => root.render(<Harness hidden />));
   await act(() => {
@@ -276,7 +285,7 @@ test("隐藏时大量不同路径合并为一次全树校准，溢出后仍即�
 test("B07 在设置保存时先收到不带路径的变更，再收到规则，返回已展开树只校准一次", async () => {
   const { deps, explorer } = tree;
   const changed = vi.fn();
-  const stop = explorer.watchDirectories(changed);
+  const stop = explorer.watchDirectories(changed, () => []);
   await act(() => root.render(<Harness hidden />));
   await send("entity.changed", { kind: "note", id: "", op: "updated" });
   expect(tree.loaded.size).toBe(0);
@@ -302,6 +311,7 @@ test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未�
   const invalidated: string[][] = [];
   const stop = explorer.watchDirectories((affected) =>
     invalidated.push(["", "left", "left/nested", "right", ".agents"].filter(affected)),
+    () => [],
   );
   const stale = Promise.withResolvers<unknown>();
   engine.call.mockClear().mockReturnValueOnce(stale.promise);
@@ -329,14 +339,14 @@ test("隐藏时立即拦截旧分页，回来只重列受影响的目录，未�
 test("隐藏期间撤权再授权，旧目录回执和延后重列不能跨代复用", async () => {
   const { explorer, deps, generation } = tree;
   const changed = vi.fn();
-  const stop = explorer.watchDirectories(changed);
+  const stop = explorer.watchDirectories(changed, () => []);
   await act(() => root.render(<Harness hidden />));
   await send("vault.dirChanged", { path: "left" });
   await send("plugin.stateChanged", { id: "notes", state: "disabled" });
   expect(tree.loaded.size).toBe(0);
   await send("plugin.stateChanged", { id: "notes", state: "active" });
   const current = vi.fn();
-  const stopCurrent = tree.explorer.watchDirectories(current);
+  const stopCurrent = tree.explorer.watchDirectories(current, () => []);
   await act(() => root.render(<Harness />));
   expect(tree.generation).toBeGreaterThan(generation);
   expect(changed).not.toHaveBeenCalled();
@@ -375,6 +385,7 @@ test("跨目录移动仅失效两个父目录和失去归属的子树，目录�
   const invalidated: string[] = [];
   const unsubscribe = tree.explorer.watchDirectories((affected) =>
     invalidated.push(...["", "left", "right", "other"].filter(affected)),
+    () => [],
   );
   await send("vault.fileChanged", { path: "right/a.md", from: "left/a.md", change: "renamed" });
   expect(tree.explorer.refreshToken).toBe(first);

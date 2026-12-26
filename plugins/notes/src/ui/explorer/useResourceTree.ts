@@ -158,16 +158,6 @@ export function useResourceTree(
   const cb = useRef(p);
   cb.current = p;
 
-  const { folderCount, retainCounts, discardCounts, onListing } = useFolderCounts(
-    engine,
-    generation,
-    readFailed ? undefined : prefs?.version,
-    indexed,
-    loaded,
-    rules,
-    p.visibleFilePaths,
-    locale,
-  );
   const deps = useMemo(
     () =>
       createFilesDeps({
@@ -178,15 +168,23 @@ export function useResourceTree(
         beforeMutate: (paths) => cb.current.beforeMutate(paths),
         holdOpenPaths: (from, move) => cb.current.holdOpenPaths(from, move),
         onMoved: (m) => cb.current.onMoved(m),
-        onListing,
         onListed: (dir, state) => {
           setLoaded((previous) => new Map(previous).set(dir, state));
         },
         getRoot: () => rootRef.current || "/",
       }),
-    [engine, generation, suspended, onListing],
+    [engine, generation, suspended],
   );
 
+  const { folderCount, retainCounts, discardCounts } = useFolderCounts(
+    deps,
+    readFailed ? undefined : prefs?.version,
+    indexed,
+    loaded,
+    rules,
+    p.visibleFilePaths,
+    locale,
+  );
   const { token, invalidate, ...controls } = useDirectoryRefresh(deps, prefs?.version, showHidden, setLoaded);
 
   useEngineEvents((event) => {
