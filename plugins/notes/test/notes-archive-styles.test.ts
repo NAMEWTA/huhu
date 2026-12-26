@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
 import { withArchiveStyles } from "../src/ui/archives/archive-styles.js";
-import { notesFeature } from "../src/ui/notes-feature-intent.js";
+import { latestNotesFeatureIntent, notesFeature } from "../src/ui/notes-feature-intent.js";
 
 const original = new Set(document.head.children);
 afterEach(() => {
@@ -74,6 +74,52 @@ test("archive retries only failed styles inserted by this import, once per attem
   expect(prior.nextElementSibling).toBe(home());
   expect(swipe().nextElementSibling).toBe(later);
   expect(document.head.querySelector('link[href*="untrusted"]')).toBeNull();
+});
+
+test("Chromium can report error with a non-disabled sheet, even after leaving the first archive", async () => {
+  const first = Promise.withResolvers<object>();
+  const load = vi.fn<() => Promise<object>>().mockReturnValueOnce(first.promise).mockResolvedValue({});
+  const feature = withArchiveStyles(
+    notesFeature(() => {
+      if (!load.mock.calls.length) append("/assets/home.css");
+      return load();
+    }),
+  );
+  const home = () => document.head.querySelector<HTMLLinkElement>('link[href$="/home.css"]')!;
+  const fail = (link: HTMLLinkElement) => {
+    Object.defineProperty(link, "sheet", { value: { disabled: false } });
+    link.dispatchEvent(new Event("error"));
+  };
+  const intent = latestNotesFeatureIntent();
+  const stale = vi.fn();
+  intent.run(feature, stale, stale);
+  const abandoned = feature.load();
+  const initial = home();
+  intent.cancel();
+  fail(initial);
+  first.reject(new Error("failed CSS preload"));
+  await expect(abandoned).rejects.toThrow();
+  expect(stale).not.toHaveBeenCalled();
+
+  const second = feature.load();
+  const retry = home();
+  expect(retry).not.toBe(initial);
+  fail(retry);
+  await expect(second).rejects.toThrow();
+  expect(feature.ready()).toBe(false);
+  expect(load).toHaveBeenCalledTimes(1);
+
+  const show = vi.fn();
+  intent.run(feature, show, stale);
+  const third = feature.load();
+  expect(home()).not.toBe(retry);
+  expect(show).not.toHaveBeenCalled();
+  expect(feature.peek()).toBeUndefined();
+  done(home());
+  await third;
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(show).toHaveBeenCalledOnce();
+  expect(stale).not.toHaveBeenCalled();
 });
 
 test("a failed archive link reassigned to another location is never fetched or replaced by retry", async () => {
