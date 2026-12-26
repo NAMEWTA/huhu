@@ -2,7 +2,7 @@ import path from "node:path";
 import { realpathSync } from "node:fs";
 import type { PublicHostConfig } from "@huhu/contracts";
 import { runEngine } from "./run-engine.js";
-import { ServerCredentialProtection } from "./server-credential-protection.js";
+import { ensureServerState } from "./server-state.js";
 
 export interface ServeOptions {
   vaultPath: string;
@@ -20,13 +20,12 @@ interface ForegroundReady {
 /** The foreground command owns the Vault lock and both listeners for its entire process lifetime. */
 export async function serve(options: ServeOptions, ready: (status: ForegroundReady) => void): Promise<void> {
   const vaultPath = realpathSync.native(options.vaultPath);
-  const { stateRoot, protection } = ServerCredentialProtection.open(options.stateDir, vaultPath);
+  const stateRoot = ensureServerState(vaultPath, options.stateDir);
   await runEngine({
     vaultPath,
     create: true,
     mode: "resident",
     moduleCredentialRoot: stateRoot,
-    moduleCredentialProtection: protection,
     webAssetsDir: process.env["HUHU_WEB_ASSETS_DIR"] || path.resolve(import.meta.dirname, "../../web/out/standalone"),
     publicHost: { mode: "required", ...(options.overrides && { overrides: options.overrides }) },
     onReady(engine) {
