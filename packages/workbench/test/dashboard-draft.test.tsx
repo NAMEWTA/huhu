@@ -568,8 +568,13 @@ test("B15 卡片设置按实例分区；修改标题与尺寸、复制及移除�
     await act(async () => api.cancel());
     expect(fixture.call).toHaveBeenCalledTimes(1);
   } finally {
-    width.mockRestore();
-    HTMLDialogElement.prototype.showModal = showModal;
-    HTMLDialogElement.prototype.close = closeModal;
+    try {
+      // A failed assertion may leave a live dialog. Unmount before restoring the jsdom prototype.
+      await act(async () => root.render(null));
+    } finally {
+      width.mockRestore();
+      HTMLDialogElement.prototype.showModal = showModal;
+      HTMLDialogElement.prototype.close = closeModal;
+    }
   }
 });
