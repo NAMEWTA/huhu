@@ -119,6 +119,7 @@ test("暂显末页失败保留原树计数，重试按目录替换，失效与�
     for (const name of ["left", "right", "extra"]) await tree.deps.list(name);
   });
   const count = (dir: string) => tree.explorer.folderCount(dir)?.text;
+  const stop = tree.explorer.watchDirectories(vi.fn(), () => ["left", "right"]);
   expect(count("left")).toBe("1");
   await act(() => tree.setShowHidden(true));
   expect(tree.loaded.size).toBe(0);
@@ -141,7 +142,7 @@ test("暂显末页失败保留原树计数，重试按目录替换，失效与�
   await act(async () => {
     await tree.deps.inspectDirectory("right");
   });
-  expect(count("right")).toBeUndefined();
+  expect(count("right")).toBe("2");
   await act(async () => {
     for (const dir of ["left", "right"]) {
       engine.call.mockRejectedValueOnce(new Error("请求失败"));
@@ -154,6 +155,43 @@ test("暂显末页失败保留原树计数，重试按目录替换，失效与�
   expect(count("right")).toBe("2");
   await send("plugin.stateChanged", { id: "notes", state: "disabled" });
   expect(count("right")).toBeUndefined();
+  stop();
+});
+
+test("暂显后根读取失败或子树仍排队时不抢跑，父目录汇总采用失败子树的上次可见计数", async () => {
+  rules = { ...rules, version: "v2", displayIgnore: "*.tmp" };
+  await act(() => root.render(<Harness />));
+  const stop = tree.explorer.watchDirectories(vi.fn(), () => ["P", "P/D"]);
+  const children = [
+    { name: "x.md", path: "P/D/x.md", kind: "file" },
+    { name: "y.tmp", path: "P/D/y.tmp", kind: "file" },
+  ];
+  const parent = [{ name: "D", path: "P/D", kind: "dir" }];
+  engine.call.mockImplementation(async (_name: string, { dir }: { dir: string }) => ({
+    entries: dir === "P" ? parent : children,
+  }));
+  const both = () => ["P", "P/D"].map((dir) => tree.explorer.folderCount(dir)?.text);
+  await act(async () => {
+    await tree.deps.list("P");
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["1", "1"]);
+  await act(() => tree.setShowHidden(true));
+  engine.call.mockRejectedValueOnce(new Error("根失败"));
+  await expect(tree.deps.list("")).rejects.toThrow("根失败");
+  expect(both()).toEqual(["1", "1"]);
+  await act(async () => {
+    await tree.deps.list("P");
+  });
+  expect(both()).toEqual(["1", "1"]);
+  engine.call.mockRejectedValueOnce(new Error("子树失败"));
+  await expect(tree.deps.list("P/D")).rejects.toThrow("子树失败");
+  expect(both()).toEqual(["1", "1"]);
+  await act(async () => {
+    await tree.deps.list("P/D");
+  });
+  expect(both()).toEqual(["2", "2"]);
+  stop();
 });
 
 test("隐藏后重新授权的新树只在可见时首次列举，保留树才接收合并广播", async () => {
