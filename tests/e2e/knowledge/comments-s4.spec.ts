@@ -531,9 +531,15 @@ test("D03 双向定位精确线程，离开编辑视图或批注页清除浮层�
         await page.evaluate(() => document.activeElement?.closest('[data-testid="comment-composer"]') ?? null),
       ).toBeNull();
       if (target === closeDetail) await expect(panel).toBeHidden();
-      if (await page.getByRole("tab", { name: "源码", selected: true }).count()) {
-        await page.getByRole("tab", { name: "实时预览" }).click();
+      if (target === modeTab) {
+        // The draft disappears before the lazy source editor and its mode transition settle.
+        await expect(modeTab).toHaveAttribute("aria-selected", "true");
+        await expect(page.getByRole("textbox", { name: "Markdown 源码" })).toBeVisible();
+        const live = page.getByRole("tab", { name: "实时预览" });
+        await live.click();
+        await expect(live).toHaveAttribute("aria-selected", "true");
         await expect(prose(page)).toContainText("文首目标");
+        await expect(prose(page)).toBeEditable();
         await expect(draft).toHaveCount(0);
       }
     }
