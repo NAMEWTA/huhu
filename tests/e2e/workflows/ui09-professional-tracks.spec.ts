@@ -335,7 +335,8 @@ test("UI09 Electron SSH 连接面板和双栏文件表可独立调宽与排序",
     const files = panel.getByTestId("files-panel");
     await expect(files.getByRole("button", { name: "ui09.txt", exact: true })).toBeVisible();
     const track = panel.getByRole("separator", { name: "调整面板宽度" });
-    await initialTrackSize(track, "width", 8);
+    await expect(track).toHaveAttribute("data-separator", "pane");
+    await initialTrackSize(track, "width", 12);
     const cdp = await enableTouch(page);
     await adjust(cdp, track, module.locator(".ssh-terminal-grid").or(panel), -1);
     await expect(track).toHaveAttribute("aria-valuenow", "404");

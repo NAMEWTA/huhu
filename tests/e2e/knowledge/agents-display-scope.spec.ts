@@ -95,7 +95,13 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       await treeSettled(page);
     });
     const tree = page.getByTestId("notes-resource-tree");
-    const row = (path: string) => tree.locator(`[data-item-path="${path}"]`);
+    const row = (path: string) => tree.locator(`[role="treeitem"][data-item-path="${path}"]`);
+    const expand = async (path: string) => {
+      const folder = row(path);
+      await expect(folder).toHaveAttribute("aria-expanded", /^(true|false)$/);
+      if ((await folder.getAttribute("aria-expanded")) === "false") await folder.click();
+      await expect(folder).toHaveAttribute("aria-expanded", "true");
+    };
     const viewer = page.getByTestId("agents-text-view");
     const editor = viewer.locator(".cm-content[contenteditable=true]");
     await test.step("创建个人技能并核对首次保存", async () => {
@@ -112,14 +118,14 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       await expect(viewer.getByTestId("save-state")).toHaveText("已保存");
     });
     await test.step("核对随包来源只读，重开个人技能并保留新草稿", async () => {
-      await row(".agents/skills/huhu-guide/").click();
+      await treeSettled(page);
+      await expand(".agents/skills/huhu-guide/");
+      await expect(row(managed)).toBeVisible();
       await row(managed).click();
       await expect(viewer.getByRole("status")).toHaveText("随包维护 · 只读");
       await expect(viewer.getByTestId("note-save")).toHaveCount(0);
       await expect(viewer.locator(".cm-content")).toHaveCount(0);
-      const created = row(".agents/skills/自建/");
-      await expect(created).toHaveAttribute("aria-expanded", /^(true|false)$/);
-      if ((await created.getAttribute("aria-expanded")) === "false") await created.click();
+      await expand(".agents/skills/自建/");
       await row(personal).click();
       await expect(editor).toHaveText(saved);
       await editor.press("ControlOrMeta+End");

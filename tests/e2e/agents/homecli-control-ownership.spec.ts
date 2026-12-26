@@ -196,8 +196,12 @@ test("HomeCLI 本机与目标机历史行的悬停、焦点与独立固定，机
     try {
       await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
       await expectTouchTarget(remoteSummary);
-      await expectTouchTarget(machine.getByRole("button", { name: "连接 box" }));
-      await expectTouchTarget(machine.getByRole("button", { name: "检测与更新" }));
+      const overview = machine.locator(".homecli-machine-overview");
+      await expectTouchTarget(overview.getByRole("button", { name: "连接 box" }));
+      await expectTouchTarget(overview.getByRole("button", { name: "检测与更新", exact: true }));
+      await expectTouchTarget(
+        machine.locator(".homecli-machine-details").getByRole("button", { name: "检测与更新", exact: true }),
+      );
     } finally {
       await cdp.detach();
     }
