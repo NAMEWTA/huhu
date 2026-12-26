@@ -322,7 +322,7 @@ export function builtinUiModules(
       withFeatureSkin("tasks", import("@huhu/plugin-tasks/ui")).then(({ TasksModule }) => TasksModule),
     ),
     ledger: deferredUi("账本", () =>
-      withFeatureSkin("reorder", import("@huhu/plugin-ledger/ui")).then(({ LedgerModule }) => LedgerModule),
+      withFeatureSkin("ledger", import("@huhu/plugin-ledger/ui")).then(({ LedgerModule }) => LedgerModule),
     ),
     mail: deferredUi("邮件", () => import("@huhu/plugin-mail/ui").then(({ MailModule }) => MailModule)),
     safe: deferredUi("保险箱", () =>
@@ -335,7 +335,7 @@ export function builtinUiModules(
       import("@huhu/plugin-automations/ui").then(({ AutomationsModule }) => AutomationsModule),
     ),
     ssh: deferredUi("远程连接", () =>
-      withFeatureSkin("ssh", import("@huhu/plugin-ssh/ui")).then(({ SshModule }) => SshModule),
+      withFeatureSkin("sshModule", import("@huhu/plugin-ssh/ui")).then(({ SshModule }) => SshModule),
     ),
     versioning: deferredUi("版本", () =>
       withFeatureSkin("versioning", import("@huhu/plugin-versioning/ui")).then(

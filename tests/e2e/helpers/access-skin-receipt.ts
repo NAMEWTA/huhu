@@ -6,8 +6,8 @@ const base = [10, 30, 32, 50, 70, 90, 110],
 const routes = {
   gate: base,
   home: [...workspace, 77, 78],
-  notes: [...workspace, 77, 79],
-  "notes-to-home": [...workspace, 77, 78, 79],
+  notes: [...workspace, 36, 77, 79],
+  "notes-to-home": [...workspace, 36, 77, 78, 79],
 };
 export async function observeAccessSkin(
   page: Page,
@@ -125,6 +125,10 @@ export async function observeAccessSkin(
       adjustableSeparatorOwners: ownerSlots(".hu-adjustable-separator"),
       resizeHandleOwners: ownerSlots(".hu-resize-handle"),
       completionFocusOwners: ownerSlots("button.hu-control-completion:focus-visible"),
+      resourceListOwners: ownerSlots(".hu-resource-list"),
+      archiveActionOwners: ownerSlots(".hu-row-actions"),
+      avatarOwners: ownerSlots(".hu-control-initial"),
+      cardActionOwners: ownerSlots(".hu-control-card-action"),
       // Even a collapsed first-access control must not depend on workspace-only CSS.
       workspaceContentPresent: !!document.querySelector(
         ".hu-page-head,.hu-page-actions,.hu-search-box,.hu-module-layout,.hu-palette-search,.markdown,.hu-settings-section,.hu-setting-row,.hu-resource-pane,.hu-resource-head,.hu-breadcrumb>.hu-badge,.hu-adjustable-separator,.hu-resize-handle",
@@ -161,6 +165,11 @@ export async function observeAccessSkin(
   expect(seen.adjustableSeparatorOwners).toEqual(mode === "gate" ? [] : [31]);
   expect(seen.resizeHandleOwners).toEqual([]);
   expect(seen.completionFocusOwners).toEqual([30]);
+  const hasNotes = mode === "notes" || mode === "notes-to-home";
+  expect(seen.resourceListOwners).toEqual(hasNotes ? [36] : []);
+  expect(seen.archiveActionOwners).toEqual(hasNotes ? [79] : []);
+  expect(seen.avatarOwners).toEqual([]);
+  expect(seen.cardActionOwners).toEqual([]);
   expect(seen.order).toEqual([...routes[mode]].sort((a, b) => a - b));
   expect(new Set(seen.files).size).toBe(seen.files.length);
   expect(seen.staticCount).toBe(1);

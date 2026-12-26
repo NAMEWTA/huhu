@@ -18,12 +18,6 @@
     --page-gutter: 20px;
   }
 }
-@media (max-width: 900px) {
-  .hu-module-versioning .hu-resource-pane {
-    width: 196px;
-    flex-basis: 196px;
-  }
-}
 @media (max-width: 780px) {
   :root {
     --page-gutter: 16px;
