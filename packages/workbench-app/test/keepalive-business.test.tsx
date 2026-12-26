@@ -412,6 +412,68 @@ async function checkLostLockEvent(mode: string) {
   expect(catalogReads).toBe(1);
   cache.setQueryData(key, secret);
 
+  if (mode.startsWith("remote")) {
+    phase = "offline";
+    const event = {
+      ...next,
+      reason: "manual",
+      ...(mode === "remote-instance" && { instanceId: "22222222-2222-4222-8222-222222222222" }),
+      ...(mode === "remote-gap" && { generation: 3 }),
+    };
+    await act(() => Socket.current.send("safe.locked", undefined, event));
+    await settle();
+    expect(failedReads).toBeGreaterThan(0);
+    expect(row.isConnected).toBe(false);
+    expect(cache.getQueryData(key)).toBeUndefined();
+    expect(cache.getQueryData(queryKey("v", "safe.status"))).toBeUndefined();
+    expect(host.textContent).not.toContain(secret);
+    expect(inputs).toEqual([]);
+    expect(catalogReads).toBe(1);
+    if (mode === "remote-instance" || mode === "remote-gap") {
+      expect(password()).toBeNull();
+      return;
+    }
+    const original = password();
+    expect(original?.value).toBe("");
+    await visit("home");
+    expect(original?.isConnected).toBe(false);
+    const before = failedReads;
+    await visit("safe");
+    await settle();
+    expect(failedReads).toBeGreaterThan(before);
+    expect(host.textContent).toContain("读取保险箱状态失败");
+    const field = password()!;
+    expect(field.value).toBe("");
+    await type(field, "fixture-only");
+    expect(submit()?.disabled).toBe(true);
+    await act(() => {
+      field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    if (mode !== "remote") {
+      if (mode === "remote-revoke") await act(() => Socket.current.send("knowledge.policyChanged"));
+      else {
+        const later =
+          mode === "remote-switch"
+            ? { ...event, instanceId: "22222222-2222-4222-8222-222222222222" }
+            : { ...event, generation: 3 };
+        await act(() => Socket.current.send("safe.locked", undefined, later));
+      }
+      await settle();
+      expect(field.isConnected).toBe(false);
+      expect(password()).toBeNull();
+    } else {
+      phase = "normal";
+      await click(button("重新读取状态"));
+      await settle();
+      expect(password()).toBe(field);
+      expect(field.value).toBe("fixture-only");
+      expect(submit()?.disabled).toBe(false);
+    }
+    expect(catalogReads).toBe(1);
+    expect(inputs).toEqual([]);
+    return;
+  }
+
   await command();
   await settle();
   expect(inputs).toEqual([{ session }]);
@@ -529,6 +591,10 @@ async function checkLostLockEvent(mode: string) {
   expect(catalogReads).toBe(1);
   expect(host.textContent).not.toContain(secret);
 }
+test.each(["remote", "remote-instance", "remote-gap", "remote-revoke", "remote-switch", "remote-next"])(
+  "A05 他端锁事件清空真实查询后只保留有依据的禁提交表单 (%s)",
+  checkLostLockEvent,
+);
 test.each([
   "verify",
   "late-lock",

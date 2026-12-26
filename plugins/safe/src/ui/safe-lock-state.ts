@@ -130,20 +130,41 @@ function createLockState() {
           const plugin = EVENT_PAYLOADS["plugin.stateChanged"].safeParse(event.payload);
           if (plugin.success && plugin.data.id === "safe") clearFormEvidence();
         }
-        if (
-          event.type !== "safe.locked" ||
-          !formBasis ||
-          !current ||
-          current.phase === "lookup" ||
-          current.phase === "rejected" ||
-          !covers(current, formBasis)
-        )
-          return;
+        if (event.type !== "safe.locked") return;
         const lock = EVENT_PAYLOADS["safe.locked"].safeParse(event.payload);
-        if (!lock.success || !invalidates(formBasis, lock.data)) return;
+        if (!lock.success) return;
         const next = { instanceId: lock.data.instanceId, generation: lock.data.generation };
-        if (lock.data.reason === "corrupt") clearFormEvidence();
         const last = events.get(next.instanceId);
+        if (!formBasis) {
+          // The provider purges safe.status before publishing a remote lock. Only
+          // a confirmed, mounted, unlocked view can identify the adjacent form.
+          // A second event cannot use the disabled hint as its own evidence.
+          if (eventForm) {
+            if (lock.data.reason === "corrupt" || !invalidates(next, eventForm.session)) {
+              clearFormEvidence();
+              recordEvent(next);
+            }
+            return;
+          }
+          if (current || lock.data.reason === "corrupt" || (last && invalidates(next, last))) return;
+          const mounted = [...views.keys()];
+          const source = mounted[0]?.basis;
+          if (
+            !source?.initialized ||
+            source.instanceId !== next.instanceId ||
+            source.generation + 1 !== next.generation ||
+            mounted.some((view) => view.locked || !view.basis?.initialized || !sameSession(view.basis, source))
+          )
+            return;
+          const { initialized, ...basis } = source;
+          eventForm = { basis, session: next, initialized };
+          current = waitForStatus(basis, next);
+          recordEvent(next);
+          return;
+        }
+        if (!current || current.phase === "lookup" || current.phase === "rejected" || !covers(current, formBasis)) return;
+        if (!invalidates(formBasis, next)) return;
+        if (lock.data.reason === "corrupt") clearFormEvidence();
         if (last && invalidates(next, last)) return;
         if (formBasis && next.generation > formBasis.generation) {
           const { initialized, ...basis } = formBasis;
@@ -171,10 +192,8 @@ function createLockState() {
     },
     publish(lock: Lock | Lookup | undefined) {
       current = lock;
-      if (
-        formBasis &&
-        (!lock || lock.phase === "lookup" || lock.phase === "rejected" || !sameSession(lock.session, formBasis))
-      )
+      const basis = formBasis ?? eventForm?.basis;
+      if (basis && (!lock || lock.phase === "lookup" || lock.phase === "rejected" || !sameSession(lock.session, basis)))
         clearFormEvidence();
       notify();
     },
