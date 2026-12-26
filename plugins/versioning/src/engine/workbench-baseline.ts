@@ -189,12 +189,13 @@ export async function observeWorkbenchRepository(
 /**
  * Bind an ordinary read to equal observations immediately before and after it.
  * Not a lock or an authorization token, and never sufficient for a later write.
- * In the list-only fallback no comparison token is returned at all.
+ * Only the list-only fallback can call the reader with no opening observation.
+ * A failed observation never yields a comparison token.
  */
 export async function readWorkbenchStable<T>(
   root: string,
   git: GitRunner,
-  read: () => Promise<T>,
+  read: (before: Readonly<WorkbenchRepositoryBaseline> | null) => Promise<T>,
   options: { signal?: AbortSignal; expected?: WorkbenchRepositoryBaseline; listOnlyFallback?: boolean } = {},
 ): Promise<{ value: T; workbenchRepository: WorkbenchRepositoryBaseline | null }> {
   const { expected, signal, listOnlyFallback } = options;
@@ -203,11 +204,11 @@ export async function readWorkbenchStable<T>(
     before = await observeWorkbenchRepository(root, git, signal);
   } catch (e) {
     signal?.throwIfAborted();
-    if (!expected && listOnlyFallback) return { value: await read(), workbenchRepository: null };
+    if (!expected && listOnlyFallback) return { value: await read(null), workbenchRepository: null };
     throw e;
   }
   if (expected && !sameWorkbenchBaseline(expected, before)) throw changed();
-  const value = await read();
+  const value = await read(Object.freeze(before));
   const after = await observeWorkbenchRepository(root, git, signal);
   if (!sameWorkbenchBaseline(before, after)) throw changed();
   return { value, workbenchRepository: after };

@@ -178,6 +178,44 @@ test("实际VaultSync正常入口：预览/核对远端均不发送或读取可�
   reopened.dispose();
 });
 
+test.each(["同一提交换分支", "更新暂存区"])(
+  "核对远端前围绕真实资料读取各观察一次仓库，拒绝读取中%s",
+  async (change) => {
+    const f = fixture();
+    const draft = await f.sync.previewScope(selection);
+    const observed = vi.spyOn(GitRunner.prototype, "run");
+    const observations = () => observed.mock.calls.filter(([args]) => args.includes("--show-toplevel")).length;
+    const atRead: number[] = [];
+    const original = f.sources.ledger;
+    const ledger = vi.spyOn(f.sources, "ledger").mockImplementationOnce(async (...args) => {
+      atRead.push(observations());
+      if (change === "同一提交换分支") {
+        f.git(f.root, "branch", "another", "HEAD");
+        f.git(f.root, "symbolic-ref", "HEAD", "refs/heads/another");
+      } else {
+        f.put("ordinary.md", "new staged content");
+        f.git(f.root, "add", "ordinary.md");
+      }
+      return original(...args);
+    });
+    try {
+      await expect(f.sync.prepareScopeSend(draft, undefined, permit, owner)).rejects.toMatchObject({
+        code: "VERSION_CONFLICT",
+      });
+      expect(f.git(f.root, "rev-parse", "HEAD")).toBe(f.main);
+      expect(f.captured()).toBe(0);
+      expect(f.sync.scopeReceipt(owner)).toBeNull();
+      expect(observed.mock.calls.some(([args]) => ["ls-remote", "fetch", "push"].includes(args[0] ?? ""))).toBe(false);
+      expect(atRead).toEqual([1]);
+      expect(observations()).toBe(2);
+    } finally {
+      ledger.mockRestore();
+      observed.mockRestore();
+      f.sync.dispose();
+    }
+  },
+);
+
 test("普通取消、暂存区更新与权限撤回均使旧确认不能发送，不回退到普通主分支", async () => {
   const f = fixture(),
     before = f.fingerprint();

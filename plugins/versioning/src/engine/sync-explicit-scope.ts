@@ -5,8 +5,7 @@ import { errors } from "@huhu/contracts";
 import type { CapabilityContext } from "@huhu/kernel";
 import type { SyncScopeSelection, SyncScopePreview } from "../shared/sync-scope.js";
 import { ScopeSendConfirmation, SCOPE_MANIFEST_PATH } from "../shared/sync-scope-confirmation.js";
-import type { GitRunner } from "./git.js";
-import { VaultGit } from "./repo.js";
+import { GitRunner } from "./git.js";
 import { matchingExclude } from "./sync-policy.js";
 import type { StoredSyncConfig, SyncConfig } from "./sync-config-store.js";
 import { buildScopePreview, readScopeDestination, type SyncScopeSources } from "./sync-scope-preview.js";
@@ -22,7 +21,11 @@ import {
   type ScopeInvocation,
 } from "./sync-scope-snapshot.js";
 import { ScopeReceiveSession, type ScopeReceiveContext } from "./sync-scope-receive-session.js";
-import type { WorkbenchRepositoryBaseline } from "./workbench-baseline.js";
+import {
+  readWorkbenchStable,
+  workbenchBaselineChanged,
+  type WorkbenchRepositoryBaseline,
+} from "./workbench-baseline.js";
 
 type ApprovedScope = {
   owner: string;
@@ -121,24 +124,30 @@ export class ExplicitScopeSync<Auth> {
     check();
     active.throwIfAborted();
     const stored = this.d.readConfig();
-    const baseline = await new VaultGit(this.d.root).workbenchBaseline(active);
-    const draft = await this.previewScopeLocked(selection, active);
-    if (
-      draft.destination.status !== "matched" ||
-      draft.revision !== this.d.configRevision(stored) ||
-      draft.head !== baseline.head
-    )
-      throw errors.versionConflict("同步目标或本机工作区已变化");
-    const auth = await this.d.networkAuth(stored);
-    const actual = await new VaultGit(this.d.root).workbenchBaseline(active);
-    if (
-      JSON.stringify(actual) !== JSON.stringify(baseline) ||
-      this.d.configRevision(this.d.readConfig()) !== draft.revision
-    )
+    // Each phase gets its own stable read. Only local metadata and the auth
+    // summary belong inside it, never consent, byte capture or transport.
+    const { value } = await readWorkbenchStable(
+      this.d.root,
+      new GitRunner({ workTree: this.d.root }),
+      async (baseline) => {
+        if (!baseline) throw workbenchBaselineChanged();
+        const draft = await this.previewScopeLocked(selection, active);
+        if (
+          draft.destination.status !== "matched" ||
+          draft.revision !== this.d.configRevision(stored) ||
+          draft.head !== baseline.head
+        )
+          throw errors.versionConflict("同步目标或本机工作区已变化");
+        const auth = await this.d.networkAuth(stored);
+        return { baseline, draft, config: stored.config, auth };
+      },
+      { signal: active },
+    );
+    if (this.d.configRevision(this.d.readConfig()) !== value.draft.revision)
       throw errors.versionConflict("同步范围或暂存区已变化");
     check();
     active.throwIfAborted();
-    return { baseline, draft, config: stored.config, auth };
+    return value;
   }
 
   private assertApprovalContext(
