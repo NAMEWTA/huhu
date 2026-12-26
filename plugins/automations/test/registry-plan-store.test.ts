@@ -929,7 +929,8 @@ test("单页计划操作按当前主体与实际修订同步返回，不另读�
         : await env.call("read", { planId }, caller),
     );
   for (const who of ["desktop", "web:local", "plugin:fixture"] as const) {
-    const page = await list(who);
+    const page = await list(who, { includeSources: true });
+    expect(page).toMatchObject({ sources: who === "plugin:fixture" ? ["fixture"] : ["fixture", "other"] });
     const expected = [];
     for (const row of page.plans) {
       const detail = await read(row.planId, who);
@@ -945,12 +946,17 @@ test("单页计划操作按当前主体与实际修订同步返回，不另读�
     }
     if (who === "plugin:fixture") expect(page.plans.map(({ planId }) => planId)).toEqual([normal.planId]);
   }
-  const firstPage = await list("desktop", { limit: 1 });
+  const firstPage = await list("desktop", { limit: 1, includeSources: true });
   expect(firstPage.plans).toHaveLength(1);
   expect(firstPage.nextCursor).not.toBeNull();
-  const secondPage = await list("desktop", { limit: 1, cursor: firstPage.nextCursor });
+  const secondPage = await list("desktop", { limit: 1, includeSources: true, cursor: firstPage.nextCursor });
   expect(secondPage.plans).toHaveLength(1);
+  expect(await list("desktop", { query: "no-such-plan", includeSources: true })).toMatchObject({
+    plans: [],
+    sources: ["fixture", "other"],
+  });
   for (const page of [firstPage, secondPage]) {
+    expect(page).toMatchObject({ sources: ["fixture", "other"] });
     expect(page).toMatchObject({
       permissions: [
         { planId: page.plans[0]!.planId, revision: page.plans[0]!.revision, allowedOperations: expect.any(Array) },
