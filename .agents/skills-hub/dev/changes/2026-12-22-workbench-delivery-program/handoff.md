@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 第二组 Windows 复验
+
+当前核实到 `25baf93bb`，整合线仍未向 main 交付。[复验记录](source/delivery-20261226.md)列明首败、修正与范围，[票表](source/delivery-tickets-20261226.md)和[分支头](source/delivery-branches-20261226.tsv)同步更新。继续复验 B11、A14 构建与入口、A12 动态授权和整机性能。B01–05 从 A22 的 `87cc72907` 开发，须先双亲合回 A22 再入整合；B06–10 单独核实。仅本机 Windows，尚未推送、清退或发行。
+
 ## 2026-12-26 Windows 本地定向复验
 
 最新已核实节点 `5ee202693`，位于整合线，尚未合回主线。见[首败与复验](source/delivery-20261226.md)、[39 票](source/delivery-tickets-20261226.md)、[双亲台账](source/delivery-branches-20261226.tsv)。A19 和 A20 多项定向修复已通过。继续核实 A21、A22 与旧回执，A12 检索及心跳超限，A14 需重建实测，A23 编辑器严格宿主检查有首败。只在 Windows 本地串行验证，开发期没有触发新 Actions。终验、主线推送、知识清理、版本、发行与回收均未放行。
