@@ -18,6 +18,7 @@ export function useCanvasGestures(
   remote: boolean,
   editable: boolean,
   retained: PaneLeaf | null,
+  onMoveStart: (leaf: PaneLeaf) => void,
   onMoveCancel: () => void,
 ) {
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -77,6 +78,13 @@ export function useCanvasGestures(
     };
   }, [remote, targetLocked, targetMove]);
 
+  function grab(event: PointerEvent<HTMLElement>, leaf: PaneLeaf, active: boolean) {
+    if (!editable || !host.current || moving.current) return;
+    host.current.setPointerCapture(event.pointerId);
+    moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active };
+    if (active) onMoveStart(leaf);
+  }
+
   function cancelMove(event: PointerEvent<HTMLDivElement>) {
     const gesture = moving.current;
     if (!gesture || gesture.pointer !== event.pointerId) return;
@@ -90,5 +98,5 @@ export function useCanvasGestures(
     setPreview(null);
   }
 
-  return { preview, setPreview, drop, setDrop, moving, drag, cancelMove, cancelDrag };
+  return { preview, setPreview, drop, setDrop, moving, drag, grab, cancelMove, cancelDrag };
 }

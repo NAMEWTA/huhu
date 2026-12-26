@@ -312,11 +312,12 @@ export function WorkspaceCanvas({
   const track = useRef<HTMLSpanElement>(null);
   const [measurement, setMeasurement] = useState<(Size & { gap: number }) | null>(null);
   const available = measurement ?? { ...minPane, gap: fineGap };
-  const { preview, setPreview, drop, setDrop, moving, drag, cancelMove, cancelDrag } = useCanvasGestures(
+  const { preview, setPreview, drop, setDrop, moving, drag, grab, cancelMove, cancelDrag } = useCanvasGestures(
     host,
     remote,
     editable,
     retained,
+    onMoveStart,
     onMoveCancel,
   );
   useLayoutEffect(() => {
@@ -405,6 +406,7 @@ export function WorkspaceCanvas({
         : "终止并关闭") + name;
     const header = (
       <WorkspacePaneHeader
+        key={leaf.id}
         compact={compact}
         editable={editable}
         name={name}
@@ -412,12 +414,7 @@ export function WorkspaceCanvas({
         status={paneStatus}
         moveLabel={isSource ? "取消移动" : retained ? "交换分栏" : "移动分栏"}
         onMove={() => (isSource ? onMoveCancel() : retained ? onMoveDrop(leaf.id, "center") : onMoveStart(leaf))}
-        grab={(event, active) => {
-          if (!editable || !host.current || moving.current) return;
-          host.current.setPointerCapture(event.pointerId);
-          moving.current = { leaf, pointer: event.pointerId, x: event.clientX, y: event.clientY, active };
-          if (active) onMoveStart(leaf);
-        }}
+        grab={(event, active) => grab(event, leaf, active)}
       >
         {leaf.sessionId ? (
           <>
