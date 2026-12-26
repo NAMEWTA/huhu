@@ -383,10 +383,30 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
   test.setTimeout(120_000);
   const desktop = await openApp();
   const observations: unknown[] = [];
-  const inspect = async (page: Page, theme: string, mode: string, forced: boolean, focused: boolean) => {
+  const openGlass = async (page: Page) => {
+    await page.getByTestId("workbench-nav-button").click();
+    // Keyboard activation keeps the floating rail open alongside the modal.
+    await page.getByTestId("search-toggle").press("Enter");
+    await expect(page.getByTestId("palette-dialog").getByRole("combobox")).toBeFocused();
+    await expect(page.locator('.hu-app[data-rail="icons"] > .rail[data-expanded]')).toBeVisible();
+  };
+  const closeGlass = async (page: Page) => {
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("palette-dialog")).toBeHidden();
+    await page.getByTestId("workbench-nav-button").click();
+  };
+  const inspect = async (
+    page: Page,
+    theme: string,
+    mode: string,
+    forced: boolean,
+    focused: boolean,
+    reduced = false,
+  ) => {
     // Read the rendered titlebar and resolve tokens through the actual browser cascade.
     const title = page.getByTestId("window-titlebar");
-    const result = await title.evaluate((element) => {
+    await expect(title).toHaveAttribute("data-window-focused", String(focused));
+    const result = await title.evaluate((element, overlays) => {
       const actual = getComputedStyle(element);
       const probe = document.createElement("span");
       document.body.append(probe);
@@ -395,7 +415,20 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
           probe.style.backgroundColor = value;
           return getComputedStyle(probe).backgroundColor;
         };
+        const surface = (selector: string, token: string) => {
+          const node = document.querySelector(selector);
+          if (!node) throw new Error("Missing open surface " + selector);
+          const style = getComputedStyle(node);
+          return { selector, backdrop: style.backdropFilter, background: style.backgroundColor, opaque: color(token) };
+        };
         return {
+          overlays: overlays
+            ? [
+                surface('.hu-app[data-rail="icons"] > .rail[data-expanded] .shell-rail-track', "var(--rail-base)"),
+                surface('dialog[open][data-dialog-layout="command-palette"]', "var(--elevated)"),
+              ]
+            : [],
+          reduced: matchMedia("(prefers-reduced-transparency: reduce)").matches,
           supportsBlur: CSS.supports("backdrop-filter", "blur(1px)"),
           forced: matchMedia("(forced-colors: active)").matches,
           backdrop: actual.backdropFilter,
@@ -408,20 +441,26 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
       } finally {
         probe.remove();
       }
-    });
+    }, theme === "apple");
     observations.push({ theme, mode, expectedForced: forced, focused, ...result });
     expect(result.forced).toBe(forced);
+    expect(result.reduced).toBe(reduced);
+    const glass = theme === "apple" && focused && result.supportsBlur && !forced && !reduced;
+    for (const surface of result.overlays) {
+      expect(surface.backdrop || "none", surface.selector).toBe(glass ? result.backdrop : "none");
+      expect(surface.background, surface.selector).toBe(forced ? result.canvas : glass ? result.glass : surface.opaque);
+    }
     if (forced) {
       expect(result.backdrop || "none").toBe("none");
       expect(result.background).toBe(result.canvas);
       expect(result.border).toBe("solid");
-    } else if (theme === "apple" && focused && result.supportsBlur) {
+    } else if (glass) {
       expect(result.backdrop).toContain("blur(20px)");
       expect(result.background).toBe(result.glass);
       expect(result.glass).not.toBe(result.opaque);
     } else {
       // This branch checks an actual non-supporting browser if one is available;
-      // otherwise only non-Apple and the native unfocused fallback are exercised.
+      // otherwise the opaque modes and window focus changes exercise the fallback.
       expect(result.backdrop || "none").toBe("none");
       expect(result.background).toBe(result.opaque);
     }
@@ -445,6 +484,7 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
     for (const theme of ["claude", "apple", "notion", "vercel"]) {
       for (const mode of ["light", "dark"] as const) {
         await choose(desktop.page, theme, mode);
+        if (theme === "apple") await openGlass(desktop.page);
         await inspect(desktop.page, theme, mode, false, true);
         await desktop.page.emulateMedia({ forcedColors: "active" });
         await inspect(desktop.page, theme, mode, true, true);
@@ -472,20 +512,44 @@ test("A15 真实双宿主题材料：聚焦、失焦、强制色与透明底衬"
         }
         await expect(title).toHaveAttribute("data-window-focused", "true");
         await inspect(desktop.page, theme, mode, false, true);
+        await closeGlass(desktop.page);
       }
     }
     const access = await createWebAccess(desktop.page, await startLocalHost(desktop.page), "A15 主题材料");
-    const browser = await chromium.launch();
+    // Full headless Chromium has real tabs. Disable Playwright's per-page
+    // focus override and verify the browser's own focus, not just our marker.
+    const browser = await chromium.launch({ channel: "chromium" });
     try {
-      const page = await browser.newPage({ viewport: { width: 1440, height: 930 } });
+      const context = await browser.newContext({ viewport: { width: 1440, height: 930 } });
+      const other = await context.newPage();
+      const page = await context.newPage();
+      const session = await context.newCDPSession(page);
+      await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+      await page.bringToFront();
       await connectWebWorkbench(page, access.link);
+      await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
       for (const theme of ["claude", "apple", "notion", "vercel"]) {
         for (const mode of ["light", "dark"] as const) {
           await choose(page, theme, mode);
+          if (theme === "apple") await openGlass(page);
           await inspect(page, theme, mode, false, true);
           await page.emulateMedia({ forcedColors: "active" });
           await inspect(page, theme, mode, true, true);
           await page.emulateMedia({ forcedColors: "none" });
+          if (theme !== "apple") continue;
+          await other.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(false);
+          await inspect(page, theme, mode, false, false);
+          await page.bringToFront();
+          await expect.poll(() => page.evaluate(() => document.hasFocus())).toBe(true);
+          await inspect(page, theme, mode, false, true);
+          await session.send("Emulation.setEmulatedMedia", {
+            features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+          });
+          await inspect(page, theme, mode, false, true, true);
+          await session.send("Emulation.setEmulatedMedia", { features: [] });
+          await inspect(page, theme, mode, false, true);
+          await closeGlass(page);
         }
       }
     } finally {

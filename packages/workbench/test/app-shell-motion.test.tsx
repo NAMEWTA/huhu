@@ -1453,6 +1453,29 @@ test("模块分组导航的选中项、展开状态和原页面跨宽窄导航�
   expect(host.querySelector('[data-testid="count-tasks"]')?.textContent).toBe("1");
 });
 
+test("A15 Web 标题栏读取当前文档焦点，切换控件不失焦，后台恢复时重读", async () => {
+  const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+  try {
+    await mount();
+    const title = host.querySelector('[data-testid="window-titlebar"]')!;
+    expect(title.getAttribute("data-window-focused")).toBe("false");
+    focus.mockReturnValue(true);
+    await act(() => void window.dispatchEvent(new Event("focus")));
+    expect(title.getAttribute("data-window-focused")).toBe("true");
+    await act(() => host.querySelector<HTMLButtonElement>('[data-testid="search-slot"]')!.focus());
+    await act(() => rail("任务").focus());
+    expect(title.getAttribute("data-window-focused")).toBe("true");
+    focus.mockReturnValue(false);
+    await act(() => void window.dispatchEvent(new Event("blur")));
+    expect(title.getAttribute("data-window-focused")).toBe("false");
+    focus.mockReturnValue(true);
+    await act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(title.getAttribute("data-window-focused")).toBe("true");
+  } finally {
+    focus.mockRestore();
+  }
+});
+
 test("A17 工作台只保留一个应用菜单，标签、新建与专注都在标题栏，状态在底栏", async () => {
   await mount();
   const title = host.querySelector('[data-testid="window-titlebar"]')!;

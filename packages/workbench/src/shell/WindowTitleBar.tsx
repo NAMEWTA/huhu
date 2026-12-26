@@ -1,6 +1,6 @@
 import { IconButton, type MenuAction } from "@huhu/ui";
 import { House } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { host, type WindowChromeState } from "../settings/host.js";
 import { AppMenuButton } from "./AppMenuButton.js";
 
@@ -22,9 +22,25 @@ export function WindowTitleBar({
   menuItems?: readonly MenuAction[];
 }) {
   const chrome = host()?.windowChrome;
+  const title = useRef<HTMLElement>(null);
+  const [webFocused, setWebFocused] = useState(false);
   const [state, setState] = useState<WindowChromeState>();
-  useEffect(() => {
-    if (!chrome) return;
+  useLayoutEffect(() => {
+    if (!chrome) {
+      const doc = title.current?.ownerDocument;
+      const view = doc?.defaultView;
+      if (!doc || !view) return;
+      const update = () => setWebFocused(!doc.hidden && doc.hasFocus());
+      view.addEventListener("focus", update);
+      view.addEventListener("blur", update);
+      doc.addEventListener("visibilitychange", update);
+      update();
+      return () => {
+        view.removeEventListener("focus", update);
+        view.removeEventListener("blur", update);
+        doc.removeEventListener("visibilitychange", update);
+      };
+    }
     let current = true;
     let receivedChange = false;
     const off = chrome.onChange((next) => {
@@ -45,11 +61,12 @@ export function WindowTitleBar({
 
   return (
     <header
+      ref={title}
       className="shell-window-titlebar"
       data-testid="window-titlebar"
       data-platform={chrome?.platform}
       data-workbench={tabs ? "" : undefined}
-      data-window-focused={state?.focused}
+      data-window-focused={chrome ? state?.focused : webFocused}
       data-window-maximized={state?.maximized}
       data-window-fullscreen={state?.fullScreen}
       style={
