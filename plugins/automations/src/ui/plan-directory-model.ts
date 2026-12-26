@@ -1,4 +1,5 @@
-import type { PlanOperation } from "@huhu/contracts";
+import type { PlanOperation, PlanListPageSchema } from "@huhu/contracts";
+type Row = (typeof PlanListPageSchema._output)["plans"][number];
 export type Operation = Exclude<PlanOperation, "update">;
 export type OperationRequest = { id: string; revision: string; operation: Operation };
 export const stateLabel = {
@@ -22,3 +23,19 @@ export const operationLabel = {
   restoreDefaults: "还原默认值",
   runNow: "立即运行",
 };
+
+export function sortPlanPage(rows: Row[], order: string) {
+  if (order === "default") return rows;
+  const byTitle = (a: Row, b: Row) => a.title.localeCompare(b.title, "zh-CN", { numeric: true });
+  return [...rows].sort((a, b) => {
+    if (order === "next") {
+      const next = (row: Row) => (row.nextAt ? Date.parse(row.nextAt) : Infinity);
+      return next(a) - next(b) || byTitle(a, b);
+    }
+    if (order === "recent") {
+      const last = (row: Row) => (row.lastOccurrence ? Date.parse(row.lastOccurrence.at) : -Infinity);
+      return last(b) - last(a) || byTitle(a, b);
+    }
+    return byTitle(a, b);
+  });
+}

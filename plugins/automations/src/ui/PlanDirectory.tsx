@@ -20,7 +20,7 @@ import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail } from "./OccurrenceDetail.js";
 import { usePlanDrawer } from "./plan-undo.js";
 import { PlanInspector } from "./PlanInspector.js";
-import { type OperationRequest } from "./plan-directory-model.js";
+import { sortPlanPage, type OperationRequest } from "./plan-directory-model.js";
 import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 import { PlanRowActions } from "./PlanRowActions.js";
 import { usePlanSource } from "./plan-source.js";
@@ -35,21 +35,6 @@ const navigation = new WeakMap<
   { filter: Filters; cursors: string[]; order: string; scroll: number; tableScroll: number; planId: string }
 >();
 
-export function sortPlanPage(rows: Row[], order: string) {
-  if (order === "default") return rows;
-  const byTitle = (a: Row, b: Row) => a.title.localeCompare(b.title, "zh-CN", { numeric: true });
-  return [...rows].sort((a, b) => {
-    if (order === "next") {
-      const next = (row: Row) => (row.nextAt ? Date.parse(row.nextAt) : Infinity);
-      return next(a) - next(b) || byTitle(a, b);
-    }
-    if (order === "recent") {
-      const last = (row: Row) => (row.lastOccurrence ? Date.parse(row.lastOccurrence.at) : -Infinity);
-      return last(b) - last(a) || byTitle(a, b);
-    }
-    return byTitle(a, b);
-  });
-}
 export function PlanDirectory({
   active,
   hostActive = true,

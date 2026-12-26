@@ -24,19 +24,18 @@ const harness = vi.hoisted(() => ({
   pauseRevision: "pause-r2",
   paused: false,
   release: undefined as undefined | (() => void),
-  feedback:
-    vi.fn<
-      (
-        text: string,
-        tone?: string,
-        options?: {
-          duration?: number;
-          action?: { label: string; onClick(): void };
-          onAutoClose?(): void;
-          onDismiss?(): void;
-        },
-      ) => void
-    >(),
+  feedback: vi.fn<
+    (
+      text: string,
+      tone?: string,
+      options?: {
+        duration?: number;
+        action?: { label: string; onClick(): void };
+        onAutoClose?(): void;
+        onDismiss?(): void;
+      },
+    ) => void
+  >(),
 }));
 
 const plan = (id: string, title: string) => ({
@@ -1021,6 +1020,11 @@ async function pauseInsidePlan() {
   await click(detailButton("暂停"));
   await click([...document.querySelectorAll("dialog[open] button")].find((item) => item.textContent === "确认暂停"));
   expect(planDrawer()).not.toBeNull();
+  // The mock cache does not publish on invalidation. Keep the same root and deliver the actual read result.
+  expect(harness.paused).toBe(true);
+  expect(detailButton("撤销")).toBeUndefined();
+  await mountDirectory();
+  expect(planDrawer()).not.toBeNull();
   return harness.feedback.mock.calls.find(([label]) => label === "计划已暂停")?.[2];
 }
 
@@ -1117,7 +1121,7 @@ test("工作台保留有范围的触发记录，并在同一运行结果里切�
 });
 
 test("本页排序保留输入顺序和行标识，未排期和从未触发的计划排在末尾", async () => {
-  const { sortPlanPage } = await import("../src/ui/PlanDirectory.js");
+  const { sortPlanPage } = await import("../src/ui/plan-directory-model.js");
   const rows = [
     plan("none", "提醒 10"),
     { ...plan("late", "提醒 2"), nextAt: "2026-12-15T00:00:00Z", lastOccurrence: { at: "2026-12-14T08:00:00Z" } },
