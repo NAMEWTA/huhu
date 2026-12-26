@@ -395,6 +395,36 @@ test.each(["create", "patch"])("监听直写 %s 每次发布钩子核盘，失�
   repo.list("task");
   expect(read).not.toHaveBeenCalled();
 });
+test("目录枚举后文件短暂消失时不可发布缺项的监听代，原同 ID 冲突不靠下一次事件恢复", async () => {
+  const { files, repo: raw } = setup();
+  const repo = new SemanticRepository(files, raw.operations, undefined, true);
+  const task = await repo.create("task", taskData("original"));
+  expect(repo.list("task")).toHaveLength(1);
+  const duplicate = repo.dirOf("task") + "/duplicate.md";
+  writeFileSync(files.abs(duplicate), readFileSync(files.abs(task.path)));
+  repo.invalidatePaths([duplicate]);
+  const read = files.read.bind(files);
+  const probe = vi.spyOn(files, "read").mockImplementationOnce((relative) => {
+    const source = files.abs(relative);
+    const parked = source + ".parked";
+    renameSync(source, parked);
+    try {
+      return read(relative);
+    } finally {
+      renameSync(parked, source);
+    }
+  });
+  expect(() => repo.list("task")).toThrow(expect.objectContaining({ code: "VERSION_CONFLICT" }));
+  expect(repo.list("task")).toEqual([]);
+  expect(repo.problemList()).toMatchObject([
+    { code: "ID_CONFLICT", entityId: task.id },
+    { code: "ID_CONFLICT", entityId: task.id },
+  ]);
+  probe.mockClear();
+  expect(repo.list("task")).toEqual([]);
+  expect(probe).not.toHaveBeenCalled();
+});
+
 test("声明 ID 与冲突文件名无关，诊断不能被调用方改写", async () => {
   const { files, repo: raw } = setup();
   const repo = new SemanticRepository(files, raw.operations, undefined, true);
