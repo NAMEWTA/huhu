@@ -61,6 +61,7 @@ let qc: ReturnType<typeof useQueryClient>;
 
 class Socket {
   static current: Socket;
+  sequence = 0;
   onmessage?: (message: { data: string }) => void;
   constructor() {
     Socket.current = this;
@@ -68,7 +69,7 @@ class Socket {
   close() {}
 }
 function emit(type: string) {
-  Socket.current.onmessage!({ data: JSON.stringify({ type, vaultId: "vault", seq: 1, payload: {} }) });
+  Socket.current.onmessage!({ data: JSON.stringify({ type, vaultId: "vault", seq: ++Socket.current.sequence, payload: {} }) });
 }
 function Client() {
   qc = useQueryClient();
@@ -223,7 +224,7 @@ test("不同任务的提醒独立取消，显式取消、非活动面板及离�
   expect(requests[4]!.signal.aborted).toBe(true);
 });
 
-test("浏览器重同步移除查询后原编辑器重新订阅，撤权中断旧读并清空候选", async () => {
+test("浏览器重同步清退旧结果后原编辑器重新订阅，撤权中断旧读并清空候选", async () => {
   await render(input("body"));
   const search = fields.get("body")!.referenceSearch;
   connect("body");
@@ -261,35 +262,49 @@ test("同库切换连接和会话均隔离旧快照，冻结和关闭期间不�
   const original = qc;
   endpoint = endpointFor("second");
   await render(input("body"));
-  expect(qc).toBe(original);
+  expect(qc).not.toBe(original);
   expect(requests[1]!.signal.aborted).toBe(true);
   expect(search("")).toEqual([]);
+  // Each engine generation mounts a fresh editor. Old completion callbacks
+  // stay empty, even after a late response and a successful read on the new one.
+  function reconnect() {
+    const next = fields.get("body")!.referenceSearch;
+    expect(next("")).toEqual([]);
+    connect("body");
+    return next;
+  }
+  const second = reconnect();
   await finish(2, "second.md");
   await finish(1, "late.md");
-  expect(search("")[0]?.path).toBe("second.md");
+  expect(second("")[0]?.path).toBe("second.md");
+  expect(search("")).toEqual([]);
   endpoint = endpointFor("second");
   await render(input("body"));
-  expect(search("")).toEqual([]);
+  expect(second("")).toEqual([]);
+  const frozen = reconnect();
   act(() => browserSessionLifetime(endpoint)!.abort());
   expect(requests[3]!.signal.aborted).toBe(true);
   await finish(3, "frozen.md");
-  expect(search("")).toEqual([]);
+  expect(frozen("")).toEqual([]);
   expect(requests).toHaveLength(4);
   endpoint = endpointFor("third");
   await render(input("body"));
+  const closed = reconnect();
   act(() => emit("engine.closing"));
   expect(requests[4]!.signal.aborted).toBe(true);
   await finish(4, "closed.md");
-  expect(search("")).toEqual([]);
+  expect(closed("")).toEqual([]);
   expect(requests).toHaveLength(5);
   act(() => emit("hello"));
   await settle();
-  expect(search("")).toEqual([]);
+  expect(closed("")).toEqual([]);
   expect(requests).toHaveLength(5);
   endpoint = endpointFor("fourth");
   await render(input("body"));
+  const reopened = reconnect();
   await finish(5, "reopened.md");
-  expect(search("")[0]?.path).toBe("reopened.md");
+  expect(reopened("")[0]?.path).toBe("reopened.md");
+  for (const stale of [search, second, frozen, closed]) expect(stale("")).toEqual([]);
 });
 
 test("可写任务仍需知识库开放引用新建，撤权会中止核对并保留现有目标跳转", async () => {
