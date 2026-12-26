@@ -10,9 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a22-sync-owners-34:
-    name: A22 ordinary independent Sync owner extraction (Linux; not release)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
+  b13-native:
+    name: Scoped B13 source quality only (no native or final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-b13-r10-source-qualification-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 180
     env:
@@ -23,26 +23,40 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Existing real resource admission before tool setup
-        run: node .github/scripts/workbench-sync-owner-run.mjs --preflight
+      - name: Verify the exact six disposable QA inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c <<'B13_HASHES'
+          be998e6a4de31f3f45db67e4726b86866a7ea804fb2764e5f3f128cf84cce1eb  .github/scripts/b13-r10-prototype-leading-qualification-input.zip
+          45a86437cb4218b3ebf2564bbb887c28d1414afe7408a9047bca07e9776f2f0e  .github/scripts/run-r10-qualification.py
+          e7f5aa760e5e089fd79883a411a27e630146e9facc7b6e8e73c2d824785d4592  .github/scripts/workbench-admission.mjs
+          ec82334738eb8f8ba3536f75568b2224df7967f9d3049b457d6e0c4f88e04938  .github/scripts/workbench-b13-report.mjs
+          99b6c20dfa9741c3f7cffb72b06838909583f0c947f303ccef2deedece562583  .github/scripts/workbench-owned-command.py
+          1ccdfdb8a7a8397f0845fee823311efdcd554ac8666937c9d9a20b42dac450c5  .github/scripts/workbench-platform-probes.mjs
+          B13_HASHES
+      - name: Real resource admission before tool setup
+        run: node .github/scripts/workbench-platform-probes.mjs --preflight
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Phase 1 actual pure controls then Phase 2 isolated exact-C ordinary owner qualification
-        run: node .github/scripts/workbench-sync-owner-run.mjs --run
+      - name: Actual synthetic full-chain low-resource decision controls
+        run: node .github/scripts/workbench-platform-probes.mjs --quality-resource-controls
+      - name: Serial exact installed-source format, syntax AST and lint
+        run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a22-sync-owner-34-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/u3-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: b13-r10-source-quality-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-b13-native-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r10-source-qualification-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +207,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a22-sync-owners-34-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-b13-r10-source-qualification-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
