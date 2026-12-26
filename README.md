@@ -24,6 +24,8 @@ HUHU 把本地文件夹当作资料库（Vault）。你可以在同一个工作�
 3. 在笔记属性中填写 `tags`。点文件树底部的标签筛选，再点一次清除。**标签列表** 可切换到平铺结果。
 4. 打开 **插件中心 → 已安装**。点击插件名查看详情，点击右侧开关启停。每个资料库独立保存选择。新库默认启用任务、知识库、自动化和 MCP 管理。可用手柄[调整插件顺序](docs/workbench.md#排列和启停插件)，左侧导航同步更新。对外提供 MCP 服务还需单独配置。
 
+从当前源码构建的工作台将模块凭据保存在打开的资料库内。换机前先关闭资料库，完整复制文件夹（含隐藏的 `.huhu/`），或在桌面创建完整备份。拿到完整副本的人可以使用其中仍有效的凭据。详见[换机和凭据同步](docs/workbench.md#换机和凭据同步)。
+
 ## 工作台里能做什么
 
 | 工作 | 入口和用法 |
@@ -64,7 +66,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-关闭开发服务器后再运行验证。开发阶段每次选一个受影响的测试文件，例如 `pnpm exec vitest run packages/workbench/test/plugin-center.test.tsx`。桌面 E2E 由 Lead 按 spec 选择。真实终端需要 `hc`，Web 旅程需要 Playwright Chromium。Linux 可用 Xvfb，涉及凭据存储的旅程还需要 Secret Service。参见 [CI 配置](.github/workflows/ci.yml)。
+关闭开发服务器后再运行验证。开发阶段每次选一个受影响的测试文件，例如 `pnpm exec vitest run packages/workbench/test/plugin-center.test.tsx`。桌面 E2E 由 Lead 按 spec 选择。真实终端需要 `hc`，Web 旅程需要 Playwright Chromium。Linux 可用 Xvfb。模块凭据由打开的资料库保存，测试使用独立的临时资料库。参见 [CI 配置](.github/workflows/ci.yml)。
 
 | 命令 | 作用 |
 | --- | --- |

@@ -92,6 +92,7 @@ async function findOrStart(root: string, opts: StartOptions, expected?: EngineMo
       ],
       {
         detached: true,
+        windowsHide: true,
         stdio: "ignore",
         ...(desktopUserData && { env: { ...process.env, HUHU_DESKTOP_USER_DATA: desktopUserData } }),
       },

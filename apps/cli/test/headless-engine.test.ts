@@ -29,16 +29,17 @@ const jobTools = [
   "ssh.jobs.get",
   "ssh.jobs.output.read",
 ];
-const secretService = process.platform === "linux" && process.env["HUHU_HEADLESS_SECRET_SERVICE_TEST"] === "1";
-
-test.skipIf(!secretService).each([false, true])(
+// The desktop and CLI deliberately use different device directories.
+test.each([false, true])(
   "CLI 自启动复用桌面 SSH 密码并完成静默 Exec（锁定 Safe：%s）",
   { timeout: 45_000 },
   async (locked) => {
     const root = mkdtempSync(path.join(tmpdir(), "huhu-cli-headless-"));
     const vaultPath = path.join(root, "vault");
     const config = path.join(root, "config");
-    const userData = path.join(config, "@huhu", "desktop");
+    const userData = path.join(root, "desktop");
+    const temporary = locked || process.platform === "win32";
+    mkdirSync(config);
     mkdirSync(vaultPath);
     mkdirSync(userData, { recursive: true, mode: 0o700 });
     const password = `synthetic-ssh-${randomUUID()}`;
@@ -96,9 +97,9 @@ test.skipIf(!secretService).each([false, true])(
     };
     const processId = () => (JSON.parse(readFileSync(descriptor!, "utf8")) as { pid: number }).pid;
     try {
-      vi.stubEnv("XDG_CONFIG_HOME", config);
+      vi.stubEnv("HUHU_SERVER_RUNTIME", undefined);
       vi.stubEnv("HUHU_ENGINE_ENTRY", engineEntry);
-      vi.stubEnv("HUHU_DESKTOP_USER_DATA", undefined);
+      vi.stubEnv("HUHU_DESKTOP_USER_DATA", config);
       seedPluginPreferences(vaultPath, { ssh: true, safe: locked });
       desktop = await boot({ vaultPath, create: true, desktopUserData: userData });
       descriptor = desktop.descriptorPath;
@@ -133,9 +134,10 @@ test.skipIf(!secretService).each([false, true])(
       desktop = undefined;
       expect(existsSync(descriptor)).toBe(false);
 
-      if (locked) {
-        await connect(vaultPath, { idleExitMs: idleMs });
-      } else {
+      // Windows lacks Unix signal handling. Start through the normal CLI connector
+      // with the existing idle deadline, then verify clean retirement on disk.
+      if (temporary) await connect(vaultPath, { idleExitMs: idleMs });
+      if (!locked) {
         const { stdout } = await promisify(execFile)(
           process.execPath,
           [
@@ -148,7 +150,7 @@ test.skipIf(!secretService).each([false, true])(
             "--input-json",
             JSON.stringify({ hostId }),
           ],
-          { timeout: 20_000 },
+          { timeout: 20_000, windowsHide: true },
         );
         expect(CapabilityResultSchema.parse(JSON.parse(stdout))).toMatchObject({
           ok: true,
@@ -224,7 +226,7 @@ test.skipIf(!secretService).each([false, true])(
       });
       expect(commands).toEqual([admission.command]);
       expect(auth.filter((method) => method === "password")).toHaveLength(1);
-      if (locked) {
+      if (temporary) {
         await delay(idleMs / 2);
         expect(processId()).toBe(pid);
         await vi.waitFor(() => expect(existsSync(descriptor!)).toBe(false), { timeout: 5000 });
@@ -237,13 +239,16 @@ test.skipIf(!secretService).each([false, true])(
       vi.restoreAllMocks();
       vi.unstubAllEnvs();
       await desktop?.shutdown();
-      if (descriptor && existsSync(descriptor)) {
-        const pid = processId();
-        if (pid !== process.pid) process.kill(pid, "SIGTERM");
-        await vi.waitFor(() => expect(existsSync(descriptor!)).toBe(false), { timeout: 5000 });
+      try {
+        if (descriptor && existsSync(descriptor)) {
+          const pid = processId();
+          if (pid !== process.pid && !temporary) process.kill(pid, "SIGTERM");
+          await vi.waitFor(() => expect(existsSync(descriptor!)).toBe(false), { timeout: 5000 });
+        }
+      } finally {
+        await ssh.close();
+        rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
-      await ssh.close();
-      rmSync(root, { recursive: true, force: true });
     }
   },
 );
