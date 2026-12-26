@@ -3,6 +3,8 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFil
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gitHistoryEnvironment } from "@huhu/contracts/git-history";
+import { graphGitOverrides } from "../../../../packages/ui/test/commit-graph-fixture.js";
 import { fixtureHcTemplates, startHcMachineCore } from "./hc-machine-core.js";
 
 const shared = "/srv/app";
@@ -26,12 +28,14 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
   const base = realpathSync(await mkdtemp(path.join(tmpdir(), "huhu-target-machine-")));
   const hostname = (id: string) => path.join(base, id);
   const temp = (id: string) => path.join(hostname(id), "temp");
-  const git = (cwd: string, args: string[], input?: Buffer) =>
-    spawnSync("git", args, {
+  // Both fixture setup and machine.exec run in the test worker, outside Electron's isolated environment.
+  const git = (cwd: string, args: string[], input?: Buffer, history = false) =>
+    spawnSync("git", ["-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null", ...args], {
       ...(input && { input }),
       cwd,
       encoding: "utf8",
-      env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+      windowsHide: true,
+      env: { ...process.env, ...graphGitOverrides(base), ...(history && gitHistoryEnvironment) },
     });
   const write = (id: string, relative: string, contents: string) =>
     writeFileSync(path.join(hostname(id), relative), contents);
@@ -46,7 +50,7 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
       mkdirSync(temp(id));
       write(id, "app/readme.txt", `${id} content\n`);
       write(id, "app/staged.txt", "original\n");
-      runGit(id, ["init", "-b", "main"]);
+      runGit(id, ["init", "-b", "main", "--template="]);
       runGit(id, ["config", "user.name", "Fixture"]);
       runGit(id, ["config", "user.email", "fixture@example.invalid"]);
       runGit(id, ["add", "--", "readme.txt", "staged.txt"]);
@@ -87,10 +91,13 @@ export async function startHcTargetWorkspaces(projectRoot = shared) {
           return execResult(0, JSON.stringify({ templates: fixtureHcTemplates }));
         if (argv[0] === "uname") return execResult(0, id === "host-box" ? "Linux x86_64\n" : "Linux aarch64\n");
         if (argv[0] === "git") {
+          // Only carry over the history reader's stricter no-fetch policy, never arbitrary RPC variables.
+          const env = params.env as Record<string, unknown> | undefined;
           const result = git(
             cwd,
             argv.slice(1).map(translate),
             typeof params.input === "string" ? Buffer.from(params.input, "base64") : undefined,
+            env?.GIT_ALLOW_PROTOCOL === "" && env.GIT_NO_LAZY_FETCH === "1",
           );
           return execResult(result.status, back(result.stdout), back(result.stderr));
         }
