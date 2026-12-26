@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a01-legacy:
-    name: A01 old Web Notes and 10k saved editor diagnostics (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a01-legacy-web-editor-20261225'
+  imap-red-green:
+    name: Scoped IMAP exact old-red and new-green witness (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-imap-red-green-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 180
+    timeout-minutes: 120
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial original worker and real 10k editor witnesses
+      - name: Serial exact old-red and new-green witness
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a01-legacy-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a01-legacy-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: imap-red-green-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-imap-red-green-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-legacy-web-editor-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-imap-red-green-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-legacy-web-editor-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-imap-red-green-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

@@ -10,11 +10,11 @@ from pathlib import Path
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a01-legacy-web-editor-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-imap-red-green-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
-    receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
+    supervisor_receipt = Path(os.environ["HUHU_QA_SUPERVISOR_FILE"])
     own = os.getpid()
     reaped = 0
     child = None
@@ -29,12 +29,17 @@ def main():
             "reaped": reaped,
             "drained": drained,
         }
-        temporary = receipt.with_suffix(".tmp")
+        temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
         with os.fdopen(handle, "w") as stream:
             json.dump(value, stream)
             stream.write("\n")
-        os.replace(temporary, receipt)
+        # A completed Vitest reporter owns its independent receipt. Neither
+        # that file nor any previously created supervision proof may be replaced.
+        try:
+            os.link(temporary, supervisor_receipt, follow_symlinks=False)
+        finally:
+            temporary.unlink()
         raise SystemExit(code)
     stopping = False
 
@@ -54,8 +59,6 @@ def main():
     if os.getppid() != parent or stopping or stop.exists():
         finish("interrupted-before-launch", 124, True)
     membership = Path("/proc/self/cgroup").read_text()
-    if Path(f"/proc/{parent}/cgroup").read_text() != membership:
-        finish("setup-failed", 125, True)
     # Verify child-list and kernel-stable process handles before starting a command.
     Path(f"/proc/self/task/{own}/children").read_text()
     if not hasattr(os, "pidfd_open") or not hasattr(signal, "pidfd_send_signal"):
@@ -144,20 +147,56 @@ def main():
     # the single owned product worktree and the pinned detached revisions.
     argv = sys.argv[1:]
     product = os.environ["HUHU_QA_PRODUCT_DIR"]
-    store="--store-dir="+os.environ["npm_config_store_dir"]
-    root=Path(os.environ["HUHU_QA_SCRATCH_DIR"]); e1=root/"e13-assets-d7"; e2=root/"e2"
-    for d in (e1,e2):
-        if not d.is_dir() or d.resolve(strict=True)!=d: finish("setup-failed",125,True)
-    allowed=[["pnpm","--version"],["pnpm","store","path",store],["pnpm","install","--frozen-lockfile",store],["pnpm","build"],["pnpm","exec","playwright","install","chromium"],
-        ["node","--test","--test-reporter=tap","--test-concurrency=1",str(e1/"renderer-build.test.mjs")],["node","--test","--test-reporter=tap","--test-concurrency=1",str(e2/"web-build-fingerprint.test.mjs")],
-        ["node",str(e1/"run.mjs"),"--root",product,"--mode","diagnostic","--suite","assets","--host","web","--case","notes","--runs","1","--power","unknown","--load","unknown","--hz","unknown","--tier","L1"],
-        ["node",str(e2/"run.mjs"),"--root",product,"--phase","editor","--label","a01editor","--power","unknown","--idle","shared","--timeout-sec","1800","--resource-budget","10,3,40,10"]]
-    safe=(Path.cwd()==Path(product) and argv in allowed) or (argv==["git","worktree","add","--detach",product,"81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1"] and Path.cwd()==Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+    revisions = {
+        "6c8c6769eb4af0e04d7ab95610971c58167aacf6",
+        "7b9f59ce3aa776e408bda7600a2ec6224415156a",
+        "de2478550586b0e8396e98651f52a128c255b4ad",
+    }
+    store = "--store-dir=" + os.environ["npm_config_store_dir"]
+    expected_files = {
+        "packages/kernel/test/search-restricted-stages.test.ts",
+        "packages/kernel/test/search-restricted.test.ts",
+        "packages/kernel/test/search-path-syntax.test.ts",
+        "packages/vault/test/search-restricted.test.ts",
+        "packages/vault/test/search-source-key.test.ts",
+    }
+    safe_test = False
+    reporter = "--reporter=" + str(Path(os.environ["GITHUB_WORKSPACE"]).resolve() /
+                                   ".github/scripts/workbench-a12-report.mjs")
+    if (
+        len(argv) == 11 and argv[:4] == ["pnpm", "exec", "vitest", "run"] and argv[4] in expected_files
+        and argv[5:10] == ["--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json", reporter]
+        and argv[10].startswith("--outputFile.json=")
+    ):
+        output = Path(argv[10].split("=", 1)[1])
+        vitest_receipt = Path(os.environ["HUHU_QA_VITEST_RECEIPT"])
+        report_dir = Path(os.environ["HUHU_QA_REPORT_DIR"])
+        stage = os.environ["HUHU_QA_CASE_STAGE"]
+        safe_test = (
+            output == report_dir / (stage + ".json")
+            and vitest_receipt == report_dir / (stage + "-vitest-receipt.json")
+            and supervisor_receipt == report_dir / (stage + "-supervisor.json")
+            and len({output, vitest_receipt, supervisor_receipt}) == 3
+            and not supervisor_receipt.exists() and not supervisor_receipt.is_symlink()
+            and os.environ["HUHU_QA_CASE_FILE"] == argv[4]
+            and os.environ["HUHU_QA_CASE_SHA"] in revisions
+            and not output.exists() and not output.is_symlink()
+            and not vitest_receipt.exists() and not vitest_receipt.is_symlink()
+        )
+    safe = (
+        (argv == ["git", "worktree", "add", "--detach", product, "de2478550586b0e8396e98651f52a128c255b4ad"]
+         and Path.cwd() == Path(os.environ["GITHUB_WORKSPACE"]).resolve())
+        or (len(argv) == 4 and argv[:3] == ["git", "switch", "--detach"] and argv[3] in revisions
+            and Path.cwd() == Path(product))
+        or (Path.cwd() == Path(product) and (
+            argv in (["pnpm", "--version"], ["pnpm", "store", "path", store],
+                     ["pnpm", "install", "--frozen-lockfile", store],
+                     ["pnpm", "exec", "vitest", "--version"]) or safe_test
+        ))
+    )
     if not safe:
         finish("setup-failed", 125, True)
-    child_env=os.environ.copy()
-    if argv==["pnpm","build"]: child_env.pop("GITHUB_SHA",None)  # build-info resolves actual detached product HEAD
-    child=subprocess.Popen(argv,stdin=subprocess.DEVNULL,env=child_env)
+    child = subprocess.Popen(argv, stdin=subprocess.DEVNULL)
     reason = None
     try:
         while child.poll() is None:
