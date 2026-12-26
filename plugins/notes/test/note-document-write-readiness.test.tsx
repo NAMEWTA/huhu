@@ -60,7 +60,13 @@ const key = (name: string, input: unknown) => JSON.stringify([vaultId, name, inp
 const vaultKey = key("vault.info", { view: "metadata" });
 const grantsKey = (connection: number) => key("capabilities.discovered", { connection });
 const call = vi.fn();
-let engine = { vaultId, connectionGeneration: 1, endpoint: { host: { kind: "desktop" } }, call };
+let engine = {
+  vaultId,
+  connectionGeneration: 1,
+  endpoint: { host: { kind: "desktop" } },
+  call,
+  onSessionObservation: () => () => {},
+};
 const retry = vi.fn();
 let autosave = false;
 let menu: ((action: { document: string; kind: string }) => void) | undefined;

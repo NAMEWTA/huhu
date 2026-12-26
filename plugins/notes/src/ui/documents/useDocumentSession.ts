@@ -29,6 +29,81 @@ type Source = "note" | "agents";
 const metadata = { view: "metadata" } as const;
 type Grants = readonly { name: string }[];
 type Read<T> = { status: "pending" | "success" | "error"; data: T | undefined } | undefined;
+type Client = ReturnType<typeof useEngine>;
+type Queries = ReturnType<typeof useQueryClient>;
+const grantsKey = (engine: Client) =>
+  queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration });
+
+// 停用事件先于能力重列的回执。只记录本连接的失效边界，不缓存授权或另发请求。
+function createWithdrawal() {
+  const listeners = new Set<() => void>();
+  let reason: "denied" | "pending" | undefined;
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    get: () => reason,
+    set(next: typeof reason) {
+      if (next === reason) return;
+      reason = next;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+const withdrawals = new WeakMap<Client, ReturnType<typeof createWithdrawal>>();
+function withdrawal(engine: Client) {
+  const current = withdrawals.get(engine);
+  if (current) return current;
+  const created = createWithdrawal();
+  withdrawals.set(engine, created);
+  return created;
+}
+
+function observeNotesStop(engine: Client, qc: Queries) {
+  const boundary = withdrawal(engine);
+  let cancel: (() => void) | undefined;
+  const off = engine.onSessionObservation((event) => {
+    if (event) {
+      if (event.vaultId !== engine.vaultId || event.type !== "plugin.stateChanged") return;
+      const payload = event.payload;
+      if (!("id" in payload) || payload.id !== "notes" || !("state" in payload)) return;
+      if (payload.state === "disabled" || payload.state === "failed") {
+        cancel?.();
+        boundary.set("denied");
+        return;
+      }
+      if (payload.state !== "active") return;
+    }
+    // 重新启用或事件断档后，只等既有发现查询的新成功。普通失效不改变编辑状态。
+    if (!boundary.get()) return;
+    cancel?.();
+    boundary.set("pending");
+    const cache = qc.getQueryCache();
+    const key = grantsKey(engine);
+    const unsubscribe = cache.subscribe((change) => {
+      if (change.type !== "updated" || change.action.type !== "success" || change.action.manual) return;
+      const query = change.query;
+      if (query.state !== qc.getQueryState(key)) return;
+      // 首读可能被共享，工作台会在原 promise 结算后追加重读。
+      void query.promise?.then(() => {
+        const state = qc.getQueryState(key);
+        if (cancel !== release || state !== query.state || state.isInvalidated || state.fetchStatus !== "idle") return;
+        release();
+        boundary.set(undefined);
+      });
+    });
+    const release = () => {
+      unsubscribe();
+      cancel = undefined;
+    };
+    cancel = release;
+  });
+  return () => {
+    off();
+    cancel?.();
+  };
+}
 
 function bodyAccess(vaultId: string, vault: Read<VaultMetadata>, grants: Read<Grants>) {
   if (vault?.status === "success" && vault.data?.id === vaultId && vault.data.readOnly) return "readonly";
@@ -67,7 +142,10 @@ export function useNoteWriteAccess(session: DocumentSession | null) {
   const engine = useEngine();
   const vault = useCapability<VaultMetadata>("vault.info", metadata);
   const grants = useDiscoveredCapabilities();
-  const state = bodyAccess(engine.vaultId, vault, grants);
+  const boundary = withdrawal(engine);
+  const blocked = useSyncExternalStore(boundary.subscribe, boundary.get);
+  const access = bodyAccess(engine.vaultId, vault, grants);
+  const state = access === "ready" ? (blocked ?? access) : access;
   const paused = state !== "ready";
   useLayoutEffect(() => {
     if (paused) return session?.holdAutosave();
@@ -86,12 +164,7 @@ export function useNoteWriteAccess(session: DocumentSession | null) {
   return { notice, retry: state === "failed" ? retry : undefined };
 }
 
-function bindDocument(
-  engine: ReturnType<typeof useEngine>,
-  qc: ReturnType<typeof useQueryClient>,
-  path: string,
-  source: Source = "note",
-): SessionConnection {
+function bindDocument(engine: Client, qc: Queries, path: string, source: Source = "note"): SessionConnection {
   const archive = archiveNoteRoute(path);
   const autosave = () =>
     qc.getQueryData<{ editor: { autosave: boolean } }>(queryKey(engine.vaultId, "settings.get"))?.editor.autosave;
@@ -99,12 +172,11 @@ function bindDocument(
   // The shell observes both queries across pages. Inspect their current
   // generation at submission, including queued saves after the editor parks.
   const canSaveBody = () =>
+    !withdrawal(engine).get() &&
     bodyAccess(
       engine.vaultId,
       qc.getQueryState<VaultMetadata>(queryKey(engine.vaultId, "vault.info", metadata)),
-      qc.getQueryState<Grants>(
-        queryKey(engine.vaultId, "capabilities.discovered", { connection: engine.connectionGeneration }),
-      ),
+      qc.getQueryState<Grants>(grantsKey(engine)),
     ) === "ready";
   return {
     engine,
@@ -128,6 +200,7 @@ export function DocumentSessionConnection() {
   const qc = useQueryClient();
   useLayoutEffect(() => {
     const { vaultId, connectionGeneration } = engine;
+    const stopObserving = observeNotesStop(engine, qc);
     const disconnect = documentSessions.bindVault(
       vaultId,
       connectionGeneration,
@@ -135,6 +208,7 @@ export function DocumentSessionConnection() {
       browserSessionLifetime(engine.endpoint)?.signal,
     );
     return () => {
+      stopObserving();
       disconnect();
       // Preserve the deferred rebind check without importing an unmounted editor.
       queueMicrotask(() => {
