@@ -51,3 +51,7 @@
 - Windows 日志：主检出 `temp/skills-hub/dev/2026-12-22-workbench-delivery-program/{vendor-pre,vendor-post,vendor-format,vendor-format-02}.log`，另见 `temp/skills-hub/dev/2026-12-22-product-perfection-overhaul/replay-format-01/out.log`。未在此步重跑完整 vendor 套件。
 
 - Windows 整合线 `a9b99ddd4336aa48c5e1a9257b77fdc0a808abcb`（另有本批未提交资料），12:26–12:42 单槽串行。`pnpm --config.verify-deps-before-run=false build` 含样式核对 A/B/C 全零，`pnpm --config.verify-deps-before-run=false typecheck` 两阶段 3/27 与 26/27 工作区项目，`node scripts/check-css-classes.mjs` 共 1,742 类和 55 项已登记历史例外，命令均退出 0。原件在主检出 A 临时目录 `w1-repair-build-01`、`w1-repair-types-01`、`w1-repair-css-01`。中间运行的三份定向 E2E 见 A05、06、09，非终版全套。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[登记及启动](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 内置 UI 四文件 18/18，插件清单 75/75，启动回滚 9/9、真实启动 6/6。node scripts/check-plugin-manifests.mjs 实测 10 个内置插件和 684 项能力，无漂移。未代替整仓类型及格式终验。

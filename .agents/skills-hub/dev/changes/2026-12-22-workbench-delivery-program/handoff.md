@@ -1,5 +1,9 @@
 # 工作台开发交接
 
+## 2026-12-26 18:12 首页与账本复测、真实目录及图谱缺口
+
+截至 7593335c6，177 个已登记分支头均在整合线内，含启动保留的 99 个。main 与 origin/main 仍为 e39ebed98。双端旧版空闲六态已补齐，[旧版长文](source/windows-e2-editor-81ed9dc1d.json) 回读超时不计输入。Windows [存储、目录和账本](source/windows-journeys-cae23bc33.json)、[快捷入口原限复测](source/windows-journeys-1722d505b.json)、[分波和门禁](source/windows-unit-067bc9379.json) 已登记。下一步按相同产品构建复验图谱、首用样式、目录失败恢复及新版性能。图谱深页分支还在开发。凭据写入 Win32 8、A12 和 A14 预算未解除。未推送、升版、打标签或发行，开发期不用 Actions。
+
 ## 2026-12-26 17:37 双机与技能通过定向复测，凭据宿主阻塞
 
 整合线产品 dbb40d82c。全部 173 个已登记分支头均在整合线内，含启动时保留的 99 个。main 和 origin/main 仍在 e39ebed98，未推送、未升版、未打标签、未发版。[技能草稿与邮件实测](source/windows-journeys-eef63659a.json)、[安全复验](source/windows-journeys-dbb40d82c.json)、[单测与凭据宿主取证](source/windows-unit-25e453fa3.json)。个人技能五项与保险箱十项均过，邮件仍有两项在账户保存失败。Win32 独立桌面的全新合成凭据写入失败，需正常隔离凭据宿主后重跑。旧端空闲三项和 Web 六态正在串行补采。继续 A12、A14 性能与组合 4、5，勿用旧侧或不同版本的定向结果代替整批候选。开发期不用 Actions。

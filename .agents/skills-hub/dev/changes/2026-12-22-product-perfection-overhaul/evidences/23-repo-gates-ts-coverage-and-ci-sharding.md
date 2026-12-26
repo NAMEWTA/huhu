@@ -37,3 +37,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：pnpm typecheck、lint、format:check、knip、build、check:ok-css；scripts/check-plugin-manifests.mjs、check-asar-contents.mjs；适用精确安装包。
 - 原后续缺口（历史记录，不替代已知新事实）：大文件拆解后收紧；最终未授权提前发行；普通 CI 及真实三平台产品+Linux server。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 检查](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 原证据结构失败为 B13 六图放入仅收 Markdown 的报告目录。656f14fbe 逐一复核 SHA-256，将六图原样移动到 B 的 source/13-time-arc，更新六个相对引用。node scripts/check-development-evidence.mjs 再次通过 52 个变更与 730 对票据及报告。CSS 复检见 A16。未触发 Actions。

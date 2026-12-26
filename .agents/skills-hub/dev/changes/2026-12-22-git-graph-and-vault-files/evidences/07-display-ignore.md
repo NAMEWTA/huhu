@@ -28,3 +28,7 @@
 ## 2026-12-26 · Windows 实机与故障复核
 
 Windows eef63659a，独立桌面，tests/e2e/knowledge/agents-display-scope.spec.ts 的[组合 2](../../2026-12-22-workbench-delivery-program/source/windows-journeys-eef63659a.json) 通过。之前 c3f2d73f2 的反例确认草稿已写、原件不变，返回时却出现恢复按钮。90e1a5460 对仍挂载的技能编辑器保留编辑状态，离开时仍交付草稿。逐次核验隐藏、暂显、撤回暂显、清空和保存，含随包字节、原主体工具集合和受限检索。另有[定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-25e453fa3.json) 覆盖隔离 Git 对照、10000 项的 200 行规则单实例匹配及授权边界。合成投影匹配不代表真实 10000 文件宿主的延时。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 真实目录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 初版实测按 5 页各 2000 个普通文件核对全树路径，200 行规则与独立 Git 结果一致。展开、保存、刷新、重开、清空分别 10000、5200、5200、5200、10000 项，整个观察窗口的峰值挂载行为 41、40、40、40、41。时长含 Playwright 检查，单轮不作 p95。刷新相同内容无法排除沿用旧树，d79524125 已补末页中断及手动恢复，待复测。

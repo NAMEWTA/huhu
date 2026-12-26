@@ -1,0 +1,561 @@
+{
+  "id": "win-old-ed26-20261226T100555844Z-771e93e2",
+  "sha": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "driver": {
+    "browser.mjs": "3e5b05ee857b5a64acadb3f47ead8267454a297751298f8678caf398de9252e0",
+    "editor.mjs": "65feccfc746ab65265cf94b63b41073b4e7185a9c38a7d7a21000e3182f11d11",
+    "engine.mjs": "8caa7bfeb6aae61837608d2a478e43c91361761c249e1dc38847134261f1d4a3",
+    "external.mjs": "a03001020b81c7f0baec08a55767c28cf96abda601b19d1735950f088e053416",
+    "observations.mjs": "a4dd43d34a3a01860201c8db28a138ef2b53173ea5ffc4c969e935916ee2a4fe",
+    "packages.mjs": "627f50a34ec7b32e2c8132f2c67cf4db689ddf5e0abb4fedcceaf416d8beb8d9",
+    "restricted.mjs": "e1faf80ba764b1fc25a304ce4a89415a786ba225fb1a12618e670fd3ff40d008",
+    "run.mjs": "74b12482238dc4677244ec5f0498a7850f32cdc3312680e70514c4b2a6349cfd",
+    "search.mjs": "78f66c4eea64446875f15784af71bbe9c0f6b7a44defa4e1f043d3a40a40b476",
+    "sftp-entry.mjs": "e5ffaeb24511f7b64b322fd5c49b8407da8f26b7152dcd15e4cf5507fa669f77",
+    "web-build-fingerprint.mjs": "e6274cbc0b39e70a36c3c9ce60bd1cebb65144c5c9525a6a11ab7d9bd5d8fee2",
+    "worker.mjs": "55a93036ff9ae67b60165d1bcdb3a2d7067c4f48722608cdcc3f58a18c846b70"
+  },
+  "lockfile": "57108dbe532c90ba87807d0845784cbbc108a3d6fa166c34c292c714c003ea8e",
+  "resourceBudget": {
+    "kind": "original",
+    "ramStartGiB": 20,
+    "ramStopGiB": 6,
+    "diskStartGiB": 41,
+    "diskStopGiB": 40,
+    "diskUsedMax": 0.85,
+    "inodeUsedMax": 0.9
+  },
+  "endSha": "81ed9dc1d9374d785c8d5ae99cd5cb6b9af5c0e1",
+  "productClean": true,
+  "driverUnchanged": true,
+  "state": "failed",
+  "memory": "bytes, process.memoryUsage.rss and process.resourceUsage.maxRSS * 1024; per Node worker, excludes browser descendants and supervisor",
+  "phases": [
+    "editor"
+  ],
+  "timeoutSecondsPerWorker": 1800,
+  "host": {
+    "platform": "win32",
+    "release": "10.0.26300",
+    "arch": "x64",
+    "node": "v24.21.0",
+    "sqlite": "3.53.4",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700",
+    "threads": 20,
+    "powerReported": "unknown",
+    "idleReported": "shared"
+  },
+  "hashes": {
+    "events.ndjson": "5b8d9aa44c56c695ee51c2f4b1a024162fe4a2d564e195ec47a0591ed8093ea0",
+    "report.json": "3bbfc5272342c47f90cda208d1fccbd5621a6ae5dd78d795a44f348b1246f53c"
+  },
+  "mode": "Windows，L3 合成资料，原探针正式模式。只用阶段最终判定。原始事件中的按键计时必须通过保存回读才能成为有效样本。插件与工作台耗时不可互换。原始报告含更细的事件和宿主诊断，仅登记摘要。",
+  "stages": [
+    {
+      "name": "editor",
+      "done": true,
+      "minAvailable": 35285184512,
+      "minVolumeFree": 46245380096,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "planned": {
+        "editor.preEdit": 1,
+        "editor.host": 1,
+        "editor.workbench": 1,
+        "editor.open": 1,
+        "editor.focus": 1,
+        "editor.key": 20,
+        "editor.persist": 1,
+        "editor.terminal": 1,
+        "setup.seed": 1,
+        "setup.boot": 1,
+        "setup.waitIndex": 1,
+        "preflight.notes.list": 1,
+        "preflight.tasks.list": 1,
+        "preflight.notes.read": 2,
+        "preflight.tasks.read": 2,
+        "editor.legacy89": 1
+      },
+      "totals": {
+        "ok": 14,
+        "failed": 20,
+        "timeout": 2,
+        "skipped": 1
+      },
+      "series": {
+        "setup.seed": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 12000.455399999999,
+            "p50": 12000.455399999999,
+            "p95": 12000.455399999999,
+            "max": 12000.455399999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            12000.455399999999
+          ]
+        },
+        "setup.boot": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 4761.767500000002,
+            "p50": 4761.767500000002,
+            "p95": 4761.767500000002,
+            "max": 4761.767500000002
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            4761.767500000002
+          ]
+        },
+        "setup.waitIndex": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 2071.3546000000024,
+            "p50": 2071.3546000000024,
+            "p95": 2071.3546000000024,
+            "max": 2071.3546000000024
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            2071.3546000000024
+          ]
+        },
+        "preflight.notes.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 89.70460000000094,
+            "p50": 89.70460000000094,
+            "p95": 89.70460000000094,
+            "max": 89.70460000000094
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            89.70460000000094
+          ]
+        },
+        "preflight.tasks.list": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 1071.1330000000016,
+            "p50": 1071.1330000000016,
+            "p95": 1071.1330000000016,
+            "max": 1071.1330000000016
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            1071.1330000000016
+          ]
+        },
+        "preflight.notes.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 12.588700000000244,
+            "p50": 12.588700000000244,
+            "p95": 13.8679000000011,
+            "max": 13.8679000000011
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            12.588700000000244,
+            13.8679000000011
+          ]
+        },
+        "preflight.tasks.read": {
+          "attempts": 2,
+          "success": 2,
+          "ms": {
+            "n": 2,
+            "min": 866.895800000002,
+            "p50": 866.895800000002,
+            "p95": 923.3267999999989,
+            "max": 923.3267999999989
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            866.895800000002,
+            923.3267999999989
+          ]
+        },
+        "editor.preEdit": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 32.335800000000745,
+            "p50": 32.335800000000745,
+            "p95": 32.335800000000745,
+            "max": 32.335800000000745
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            32.335800000000745
+          ]
+        },
+        "editor.host": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 190.04339999999866,
+            "p50": 190.04339999999866,
+            "p95": 190.04339999999866,
+            "max": 190.04339999999866
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 653549568,
+          "okMs": [
+            190.04339999999866
+          ]
+        },
+        "editor.workbench": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 614.9356000000001,
+            "p50": 614.9356000000001,
+            "p95": 614.9356000000001,
+            "max": 614.9356000000001
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 183496704,
+          "okMs": [
+            614.9356000000001
+          ]
+        },
+        "editor.open": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 129744.25249999999,
+            "p50": 129744.25249999999,
+            "p95": 129744.25249999999,
+            "max": 129744.25249999999
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 207265792,
+          "okMs": [
+            129744.25249999999
+          ]
+        },
+        "editor.focus": {
+          "attempts": 1,
+          "success": 1,
+          "ms": {
+            "n": 1,
+            "min": 184.22669999999925,
+            "p50": 184.22669999999925,
+            "p95": 184.22669999999925,
+            "max": 184.22669999999925
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 207265792,
+          "okMs": [
+            184.22669999999925
+          ]
+        },
+        "editor.key": {
+          "attempts": 20,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 20,
+          "timeout": 0,
+          "skipped": 0,
+          "peakRssBytes": 207265792,
+          "okMs": [],
+          "exceptions": [
+            {
+              "status": "failed",
+              "wallMs": 27.66840000002412,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 37.291499999992084,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 11.824200000002747,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 11.906199999997625,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 10.379799999995157,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 13.215599999995902,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 33.728000000002794,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 28.020000000018626,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 30.068499999993946,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 32.806500000006054,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 24.749400000000605,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 28.615400000009686,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 29.39749999999185,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 28.559299999993527,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 29.855299999995623,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 29.510800000018207,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 28.070000000006985,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 28.83990000002086,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 29.649199999985285,
+              "reason": "unconfirmed-document"
+            },
+            {
+              "status": "failed",
+              "wallMs": 30.02489999998943,
+              "reason": "unconfirmed-document"
+            }
+          ]
+        },
+        "editor.persist": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 1,
+          "skipped": 0,
+          "peakRssBytes": 209600512,
+          "okMs": [],
+          "exceptions": [
+            {
+              "status": "timeout",
+              "wallMs": 119877.0847,
+              "reason": "editor-readback",
+              "step": "operation"
+            }
+          ]
+        },
+        "editor.terminal": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 0,
+          "skipped": 1,
+          "peakRssBytes": null,
+          "okMs": [],
+          "exceptions": [
+            {
+              "status": "skipped",
+              "reason": "not-reached"
+            }
+          ]
+        },
+        "editor.legacy89": {
+          "attempts": 1,
+          "success": 0,
+          "ms": {
+            "n": 0,
+            "min": null,
+            "p50": null,
+            "p95": null,
+            "max": null
+          },
+          "failed": 0,
+          "timeout": 1,
+          "skipped": 0,
+          "peakRssBytes": null,
+          "okMs": [],
+          "exceptions": [
+            {
+              "status": "timeout"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "editorWrite": {
+    "write": "receipt",
+    "saves": 1,
+    "uiSaved": true,
+    "readbackStarted": true,
+    "readbackReturned": false
+  },
+  "editorLegacy": {
+    "status": "timeout",
+    "limitMs": 89000,
+    "titleVisible": false,
+    "observedMs": 89000.87539999999,
+    "missing": [
+      "read",
+      "title",
+      "editable",
+      "mounted",
+      "manual",
+      "markers"
+    ],
+    "firstMissing": "read"
+  },
+  "editorConfirmation": {
+    "build": {
+      "entryName": "index.html",
+      "layout": "legacy-vite-index",
+      "entry": "77ac5510203aa4823e294e4a1bb9d443eeba50b63251fc92f13825b7371e516c",
+      "sourceAssetHash": "7735a339d0cb39560655c5fdcc7c391fa22156572d88c42d35e56a4eb51b7d7b",
+      "fullArtifactHash": "6608bed8b419df8827369435b9d81f5ede5014b43ff039bf259b998b33dafd51",
+      "manifestSha256": null,
+      "sourceAssetCount": 235
+    },
+    "editor.step.begin": {
+      "sourceUtc": "2026-12-26T10:09:31.098Z",
+      "limit": 65000
+    },
+    "editor.liveReadback": {
+      "sourceUtc": "2026-12-26T10:10:59.713Z",
+      "fullReadback": true,
+      "apiMatch": true,
+      "diskMatch": true,
+      "changedVersion": true,
+      "bytes": 50020,
+      "savedSha256": "d2a886f7b162b7a81be1147bdee6ea24068e50c5818dbb5ded09d4f5f3e654a8"
+    },
+    "editor.step.end": {
+      "sourceUtc": "2026-12-26T10:10:36.109Z",
+      "ms": 65010.424099999975,
+      "status": "timeout",
+      "reason": "editor-readback"
+    },
+    "entry": {
+      "scoped": true,
+      "matched": true,
+      "bytes": 2725,
+      "sha256": "77ac5510203aa4823e294e4a1bb9d443eeba50b63251fc92f13825b7371e516c"
+    },
+    "editor.unconfirmedTerminal": {
+      "sourceUtc": "2026-12-26T10:10:59.759Z",
+      "fullReadback": true,
+      "apiMatch": true,
+      "diskMatch": true,
+      "changedVersion": true,
+      "bytes": 50020,
+      "savedSha256": "d2a886f7b162b7a81be1147bdee6ea24068e50c5818dbb5ded09d4f5f3e654a8"
+    }
+  }
+}

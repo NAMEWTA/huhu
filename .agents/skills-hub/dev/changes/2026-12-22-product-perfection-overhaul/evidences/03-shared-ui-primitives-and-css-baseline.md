@@ -48,3 +48,7 @@ Lead 对 `3c2a178c8ac55a0e7ced74eb0b75f715f180ec4d` 使用 w1-safe-r4-build 的�
 
 t1hd/report11 接受三份测试改动与 U07 三项。图谱产品验收 REQUEST_CHANGES。Lead 在 Windows 单 worker、隔离桌面以原测试的临时副本记录命中。前两次 w1-graph-hit-diag、diag2 详情未出现，diag3 单独观察 30 秒，图谱正在读提交时消失，失败上下文已回到“工作区变更”。diag4 在图谱退出后重新用原按钮打开，仅为定位遮挡。324px 下实测提交行按钮 x1116 宽314，调宽手柄 x1112 宽9。x1118 的上中下三点顶层均为 hu-adjustable-separator，其余六点为按钮。四次均失败，不计入原测试复验。保留原九点与首次打开不退回的要求，整合线工作区宿主修复见 t1hk/task05，A20 与 B01 接手该宿主时需复核。
 t1hk/report05 按用户暂停要求交回调查，未开始产品修改。两项工作区图谱缺陷留待接续。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 分波](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 在 cae23bc33 上逐文件实跑，密码、确认框、冲突、键值、快捷键及旧入口归属分别通过 4、3、2、3、5、4 项。旧入口字面量只在禁止解析的负例保留。生产 lint 样例 91 项及移除规则的反证通过。CSS 重复首败转 A16 处理。

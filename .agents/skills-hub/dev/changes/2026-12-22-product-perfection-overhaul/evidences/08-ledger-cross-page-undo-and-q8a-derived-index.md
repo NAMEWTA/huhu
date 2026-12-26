@@ -41,3 +41,7 @@
 ### 整合实跑复核
 
 Lead 复核首轮 Windows 的 `wave1-e2e/a08-ledger.out.log`，`tests/e2e/workflows/ledger-ux10.spec.ts` 单 worker 7 过、0 失败、0 跳过。逐条覆盖即时筛选和独立 Web 下钻、第 4 秒跨页撤销、首页到期仅删原流水、外改冲突保留新版本、取消切库后继续倒计时并撤销、关窗删除、时区改变重算。原件未把重启及 Web 换键列为这七条的独立动作，不能据此推断通过。此为既有分波结果，终版仍需再验。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 定向单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 的 record-deletion 57/57 和 derived-index 8/8 均通过。[隔离桌面](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 的 ledger-ux10 与报表共 8/8，含第 4 秒跨页撤销、首页到期、并发更新拒删、取消切库、关窗结算、时区重排及独立 Web 下钻。测试源 cae23bc33，桌面与 Web 产品 dbb40d82c。

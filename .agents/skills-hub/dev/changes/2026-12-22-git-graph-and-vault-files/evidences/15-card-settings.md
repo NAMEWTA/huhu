@@ -27,3 +27,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：packages/workbench/test/dashboard-draft.test.tsx；dashboard-appearance-package 原两个候选用例仅包模式；新增精确普通原生/候选。
 - 原后续缺口（历史记录，不替代已知新事实）：与A17首页绑定，一次候选真实产品普通case + 最终包，保留取消后恢复业务对象。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 工作室及卡片](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 通过。覆盖窄屏重开、冲突、停用占位、零卡恢复、桌面与 Web 分区及整板撤销。构建 dbb40d82c。候选安装包未验证。

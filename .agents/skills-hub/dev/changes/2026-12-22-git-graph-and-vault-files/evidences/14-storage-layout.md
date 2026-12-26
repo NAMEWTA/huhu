@@ -20,3 +20,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：StoragePage、storage.css；ux-system-settings.spec.ts:171及旧storage正常入口；新增storage-layout真实 spec。
 - 原后续缺口（历史记录，不替代已知新事实）：A16/A22依赖；独立 storage owner，普通真实按钮回读并可与A17设置组合。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[Windows 真实回读](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 中 storage-behavior、storage-layout 均通过。覆盖索引取消及重试、清除确认、同名导入拒绝、开关重开、四区包含块、索引卡与原文件。测试提交 cae23bc33，构建 dbb40d82c。

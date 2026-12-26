@@ -19,3 +19,7 @@
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：tests/e2e/window-chrome.spec.ts；普通workbench shell、standalone-web、dashboard原入口。
 - 原后续缺口（历史记录，不替代已知新事实）：A16样式前置；顶栏及恢复独立真实平台+真实prototype，兼管B15。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+产品 dbb40d82c，Windows 独立桌面。[组合 4](../../2026-12-22-workbench-delivery-program/source/windows-journeys-cae23bc33.json) 的工作室、卡片、存储回读通过，首页 U03 首败 4 项。按日期前缀和实际快捷菜单限定检查，新增第二次取消后的空写回读。[下一轮](../../2026-12-22-workbench-delivery-program/source/windows-journeys-7fd56c9a3.json) 引擎首屏超时，保存流水后没有首页标题。改为显式回到首页，断言菜单打开后再点标题关闭。[1722d505b 的五项](../../2026-12-22-workbench-delivery-program/source/windows-journeys-1722d505b.json) 按原时限全过，含跨断点触控、回焦和单次提交。

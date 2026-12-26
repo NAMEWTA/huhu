@@ -27,3 +27,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 - 原入口索引（历史矩阵 f017accd2d12，必须按当前源确认）：shell/shell.css、7 `*-etc.css`、scripts/check-css-{classes,duplicates}.mjs、设置及健康真实入口。
 - 原后续缺口（历史记录，不替代已知新事实）：先按所有权拆CSS、普通窄宽滚动实证；与A17依赖组，禁止盲删动态样式。
 - 结构报告、分支祖先、[skip ci]、单次旧宿/普通单测 scoped pass 均不代替全部原验收。须同一新候选真实覆盖原成功、失败、退出、权限/副作用及资源限制，才可逐票签；此处不写总 Change 根 evidence.md、不宣称 main 或发布完成。
+
+## 2026-12-26 · Windows 目录规模、跨页撤销和入口回归
+
+[本机门禁](../../2026-12-22-workbench-delivery-program/source/windows-unit-067bc9379.json) 首次发现日历日与圆形提交在基础和任务样式中各有一条重复。067bc9379 将最小尺寸放回任务控件，日历日保留 36px 下限并服从 44px 触控密度。重复 0/登记 0，类 1773、历史例外 55，归属登记 33，control-feedback 14/14。尚需双构建及真实粗指针复验。
