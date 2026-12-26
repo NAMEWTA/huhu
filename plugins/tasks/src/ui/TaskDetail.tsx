@@ -13,12 +13,11 @@ import { t } from "./i18n.js";
 import { TaskDescriptionView, TaskMarkdownInput, TaskMarkdownView } from "./compact.js";
 import { TaskCompletion } from "./TaskRows.js";
 import { readableReason, relativeDay } from "./format.js";
-import type { TaskDispatchView, TaskRunSummary } from "../engine/dispatch-store.js";
 import type { DispatchSummaryView } from "./task-summary-query.js";
-import { TaskDispatchPanel } from "./TaskDispatchPanel.js";
 import { TaskFollowUp } from "./TaskFollowUp.js";
 import { TaskReminderPlans } from "./TaskReminderPlans.js";
 import { TaskDependencyPanel } from "./TaskDependencyPanel.js";
+import { TaskRunRecords } from "./TaskRunRecords.js";
 
 interface Space {
   id: string;
@@ -345,7 +344,7 @@ export function TaskDetail({
               <div className="tasks-detail-section-head">
                 <h3>{t.detail.agentSection}</h3>
               </div>
-              <RunRecords
+              <TaskRunRecords
                 dispatchSummary={dispatchSummary}
                 task={writable ? task : { ...task, readOnly: true }}
                 zone={zone}
@@ -562,37 +561,5 @@ function CommentComposer({
         ) : null}
       </div>
     </section>
-  );
-}
-
-function RunRecords({
-  dispatchSummary,
-  task,
-  zone,
-  onOpenAgent,
-  onNavigate,
-  destination,
-}: {
-  task: TaskDto;
-  dispatchSummary: DispatchSummaryView;
-  zone: string | undefined;
-  onOpenAgent(): void;
-  onNavigate?: ModuleProps["onNavigate"];
-  destination?: TaskDestination | undefined;
-}) {
-  const runs = useCapability<TaskRunSummary[]>("tasks.runs", { id: task.id });
-  const managed = useCapability<TaskDispatchView[]>("tasks.dispatch.list", { taskId: task.id });
-  return (
-    <TaskDispatchPanel
-      dispatchSummary={dispatchSummary}
-      task={task}
-      zone={zone}
-      destination={destination}
-      runs={runs.data ?? []}
-      rows={managed.data}
-      readError={managed.error ?? runs.error}
-      onOpenAgent={onOpenAgent}
-      onNavigate={onNavigate}
-    />
   );
 }

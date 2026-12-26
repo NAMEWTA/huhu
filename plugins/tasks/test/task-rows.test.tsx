@@ -7,7 +7,7 @@ import { act, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { installFakeAnimate, removeFakeAnimate } from "../../../packages/ui/test/fake-animate.js";
 import { folderBadgeLabels } from "../src/ui/TaskBadges.js";
-import { NextBody } from "../src/ui/TaskPages.js";
+import { NextBody } from "../src/ui/NextTaskPage.js";
 import { TaskCount, TaskGroup, TaskRow, useTaskRowActions, type RowContext } from "../src/ui/TaskRows.js";
 import { baseTask, makeTask } from "./ui-task-fixture.js";
 

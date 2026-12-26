@@ -12,15 +12,15 @@ import {
   FolderBody,
   FolderMenuButton,
   GraphPage,
-  NextBody,
-  NextHeaderActions,
   PageShell,
   SearchBody,
   type FoldState,
   type ListStatus,
 } from "./TaskPages.js";
 import type { RowContext, RowData } from "./TaskRows.js";
-import { BatchHeader, BatchToolbar, type TaskOperation, type TaskSelection } from "./TaskOrganization.js";
+import { NextBody, NextHeaderActions } from "./NextTaskPage.js";
+import { BatchHeader, BatchToolbar } from "./TaskBatchActions.js";
+import type { TaskOperation, TaskSelection } from "./TaskOrganization.js";
 import type { PageKey } from "./TasksNav.js";
 import { NO_FILTER, type TaskFilter } from "./task-lists.js";
 import type { TaskPageProjection } from "./task-page-projection.js";
@@ -80,17 +80,7 @@ interface TaskPageSurfaceProps {
 /** Build the controlled page element directly. CrossfadeSwitch retains that
  * original PageShell, not a new wrapper or a second stateful page owner. */
 export function renderTaskPage({
-  projection: {
-    index,
-    folderIds,
-    visibleSections,
-    remaining,
-    filtered,
-    dayGroups,
-    folderOpen,
-    folderDone,
-    searchRows,
-  },
+  projection: { index, folderIds, visibleSections, remaining, filtered, dayGroups, folderOpen, folderDone, searchRows },
   page,
   pageTitle,
   searching,

@@ -42,6 +42,7 @@ import type { TaskReceiptInbox } from "./receipt-inbox.js";
 import type { TasksService } from "./service.js";
 import { sameResponseActor, type ResponseActor } from "./response-actor.js";
 import type { z } from "zod";
+import { sameStop, stopView } from "./dispatch-stop.js";
 
 type ReplyInput = z.infer<typeof TaskReplyInput>;
 type ReplyLookup = z.infer<typeof TaskReplyLookup>;
@@ -64,31 +65,6 @@ function selectedInput(task: TaskDto, text: string | undefined, messageIds: read
   if (!AgentDispatchInputSchema.shape.input.safeParse(body.replaceAll("\r\n", "\n")).success)
     throw errors.invalidInput("输入与所选消息不符合发送格式");
   return body;
-}
-
-// The workspace close action uses a generation-bound key. A concurrent desktop
-// stop uses a UI request id. Only these two entrances may share the persisted stop.
-export function sameStop(
-  record: {
-    stop?: Pick<StopRecord, "stopId" | "toolOwner"> | undefined;
-    boundExecution?: DispatchRecord["boundExecution"];
-  },
-  requested: string,
-  toolOwner?: string,
-) {
-  const stop = record.stop;
-  if (!stop || (toolOwner !== undefined && stop.toolOwner !== toolOwner)) return false;
-  if (stop.stopId === requested) return true;
-  const execution = record.boundExecution;
-  if (toolOwner !== undefined || stop.toolOwner !== undefined || !execution) return false;
-  const key = fingerprint([execution.dispatchId, execution.runId, execution.sessionBinding.processGeneration]);
-  return requested === key || stop.stopId === key;
-}
-
-function stopView({ receipt }: DispatchRecord, stop: StopRecord): StopReceipt {
-  const { taskId, dispatchId, runId } = receipt;
-  const { toolOwner: _, ...visible } = stop;
-  return { taskId, dispatchId, runId, ...visible };
 }
 
 interface ContinuationPorts {

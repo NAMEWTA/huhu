@@ -61,7 +61,7 @@ import type { ResponseActor } from "./response-actor.js";
 import { TaskDispatchRuntime } from "./dispatch-runtime.js";
 import { TaskDispatchContinuations } from "./dispatch-continuations.js";
 import { TaskDispatchTargetPolicy } from "./dispatch-target-policy.js";
-export { sameStop } from "./dispatch-continuations.js";
+export { sameStop } from "./dispatch-stop.js";
 import { maySend, rejectDispatch, type TaskDispatchExecutor, type TaskDispatchWork } from "./dispatch-types.js";
 export type {
   TaskDispatchWork,
@@ -812,7 +812,7 @@ export class TaskDispatch {
         record.receipt.attempt !== key.attempt
       )
         return "原任务发送身份已失效";
-      const issue = this.runtime.sendingIssue(record);
+      const issue = this.runtime.attempt.sendingIssue(record);
       if (issue) return issue.detail ?? (issue.reason === "task_closed" ? "任务已完成" : "原派遣计划已失效或过期");
       if (!this.retrySourceSafe(record)) return "原派遣还需核实";
     } catch (error) {
