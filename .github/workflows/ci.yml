@@ -10,30 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  resource-admission-only:
-    name: Resource admission only (not verification) / ${{ matrix.os }}
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-w12-admission'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, macos-15, ubuntu-22.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      # Use only the runner's already-installed Node. No setup action or dependencies.
-      - name: Read real runner resource floors (admission only, not acceptance)
-        env:
-          HUHU_ADMISSION_RUNNER_LABEL: ${{ matrix.os }}
-        run: node .github/scripts/workbench-admission.mjs
-
-  a14-assets:
-    name: Scoped A14 theme and network receipts, three projections, four observed entries and quality (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a14-quality-r5-20261225'
+  a01-e1-pair:
+    name: A01 E1 paired original Web Notes measurement witnesses, same product/build only
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a01-e1-original-response-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 300
+    timeout-minutes: 180
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -50,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial full quality, genuine theme assets, single-page response/timing, four entries and Home return
+      - name: Serial original Web Notes E1 witnesses, no E2 editor run
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a14-quality-r5-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a14-quality-r5-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a01-e1-pair-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/huhu-a01-e1-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r5-20261225')
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-original-response-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -212,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || (github.ref != 'refs/heads/qa/workbench-delivery-w12-admission' && github.ref != 'refs/heads/qa/workbench-delivery-a14-quality-r5-20261225')
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a01-e1-original-response-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
