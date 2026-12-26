@@ -1,6 +1,5 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
-@import "../components/module-layout.css";
 @import "../components/native-select.css";
 @import "../components/hint-text.css";
 @import "../components/theme-switch.css" layer(components);

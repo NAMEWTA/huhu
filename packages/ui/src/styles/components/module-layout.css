@@ -1,9 +1,0 @@
-@layer theme, tokens, base, vendor, components, shell, modules;
-
-@layer components {
-  .hu-view-content,
-  .hu-module-layout {
-    min-width: 0;
-    min-height: 0;
-  }
-}
