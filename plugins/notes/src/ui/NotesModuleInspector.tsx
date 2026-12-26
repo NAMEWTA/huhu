@@ -3,7 +3,8 @@ import type { RichEditorPort, OutlineHeading } from "@huhu/editor/rich";
 import { Button } from "@huhu/ui";
 import type { ModuleProps } from "@huhu/workbench";
 import { PanelRight } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { notesFeature } from "./notes-feature-intent.js";
 import { documentSessions } from "./documents/useDocumentSession.js";
 import { n } from "./i18n.js";
 import { inspectorViewAssets } from "./knowledge-view-assets.js";
@@ -75,56 +76,92 @@ export function useNotesInspector(inspectorIntent: ReturnType<typeof useNotesFea
 
 type InspectorOwner = ReturnType<typeof useNotesInspector>;
 
-/** 订阅正文或批注面板实际使用的事件源。隐藏的清退只能复用已请求的模块。 */
+const commentEvents = notesFeature(() => import("@huhu/editor/rich"));
+
+/** 正文和已访问的批注面板共享编辑器自己的事件源，不因挂载或隐藏附件而加载它。 */
 export function useNotesInspectorComments(
   { inspector, inspectorTab, setInspector, setInspectorTab, visitedInspector }: InspectorOwner,
-  inspectable: boolean,
+  scope: string | null,
   markdown: boolean,
+  canStart: boolean,
 ) {
-  const needed = markdown || (inspectable && visitedInspector && inspectorTab === "comments");
-  const requested = useRef<Promise<typeof import("@huhu/editor/rich")> | null>(null);
-  /** 工具栏“添加批注”：触发 OK 的选区入口（选区 / 取消 / 上下文冻结都在编辑器里；引用文字在已保存文本上由引擎解析）。 */
-  const addComment = () => {
-    setInspector(true);
-    setInspectorTab("comments");
-    void import("@huhu/editor/rich").then((m) => m.startComment());
-  };
-  // 发布或从正文打开批注时，显示详情栏的批注页。
-  useEffect(() => {
-    if (!needed) return;
-    let off: (() => void) | null = null;
-    let live = true;
-    requested.current = import("@huhu/editor/rich");
-    void requested.current.then((m) => {
-      if (!live) return;
-      const showComments = () => {
-        setInspector(true);
-        setInspectorTab("comments");
-      };
-      const stopPosted = m.onCommentPosted(showComments);
-      const stopOpened = m.onCommentThreadOpened(showComments);
-      off = () => {
-        stopPosted();
-        stopOpened();
-      };
-    });
-    return () => {
-      live = false;
-      off?.();
-    };
-  }, [needed]);
+  const needed = scope !== null && (markdown || (visitedInspector && inspectorTab === "comments"));
   const commentsVisible = needed && inspector && inspectorTab === "comments";
-  useEffect(() => {
-    if (commentsVisible || !requested.current) return;
-    let live = true;
-    void requested.current.then((m) => {
-      if (live) m.dismissOpenCommentThread();
-    });
-    return () => {
-      live = false;
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const command = useRef<(() => void) | null>(null);
+  const startRequested = useRef(false);
+  const visible = useRef(false);
+  const loaded = useRef<ReturnType<typeof commentEvents.peek>>(undefined);
+
+  useLayoutEffect(() => {
+    if (!canStart) startRequested.current = false;
+  }, [canStart]);
+
+  useLayoutEffect(() => {
+    visible.current = commentsVisible;
+    if (!commentsVisible) loaded.current?.dismissOpenCommentThread();
+  }, [commentsVisible]);
+
+  useLayoutEffect(() => {
+    setFailed(false);
+    if (!needed) return;
+    let current = true;
+    let stopPosted: (() => void) | undefined;
+    let stopOpened: (() => void) | undefined;
+    const showComments = () => {
+      if (!current) return;
+      setInspector(true);
+      setInspectorTab("comments");
     };
-  }, [commentsVisible, needed]);
-  return addComment;
+    // 冷加载期间的点击只交付给本次挂载，失败后的重试不重放旧选区。
+    command.current = () => {
+      startRequested.current = true;
+    };
+    void commentEvents.load().then(
+      (events) => {
+        if (!current) return;
+        loaded.current = events;
+        stopPosted = events.onCommentPosted(showComments);
+        stopOpened = events.onCommentThreadOpened(showComments);
+        if (!visible.current) events.dismissOpenCommentThread();
+        const start = () => {
+          showComments();
+          events.startComment();
+        };
+        command.current = start;
+        if (startRequested.current) {
+          startRequested.current = false;
+          start();
+        }
+      },
+      () => {
+        if (!current) return;
+        startRequested.current = false;
+        command.current = null;
+        setFailed(true);
+      },
+    );
+    return () => {
+      current = false;
+      startRequested.current = false;
+      command.current = null;
+      stopPosted?.();
+      stopOpened?.();
+    };
+  }, [scope, needed, attempt]);
+
+  return {
+    addComment: () => {
+      if (canStart) command.current?.();
+    },
+    error: needed && failed && (
+      <div role="alert">
+        <p>无法加载批注。</p>
+        <Button onClick={() => setAttempt((value) => value + 1)}>重试加载批注</Button>
+      </div>
+    ),
+  };
 }
 
 export function useNotesInspectorHeadings(editorPort: RichEditorPort | null, docText: string, outlineVisible: boolean) {

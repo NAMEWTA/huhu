@@ -6,7 +6,7 @@ import { NoteReviewDiff } from "./documents/NoteReviewDiff.js";
 import { useConflictComparison } from "./documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, createRequestId, host, useCapability } from "@huhu/workbench";
 import { Save } from "lucide-react";
-import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { DocumentSession, MarkdownEquivalence } from "./documents/DocumentSession.js";
 import { documentSessions, useDocumentSession, useNoteEditorPort } from "./documents/useDocumentSession.js";
 import { useFlushedMode } from "./documents/useFlushedMode.js";
@@ -16,14 +16,11 @@ import { unsupportedEncoding } from "../shared/text-encoding.js";
 import { EncodingConversion } from "./viewers/EncodingConversion.js";
 import { useSourceMemories } from "./SourceMemories.js";
 import { NoteDocumentToolbar, type NoteToolbarProps, type Mode } from "./NoteDocumentToolbar.js";
-import { notesFeature } from "./notes-feature-intent.js";
-
-const { load: loadEditorSurface } = notesFeature(() => import("./documents/NoteEditorSurface.js"));
-const NoteEditorSurface = lazy(loadEditorSurface);
+import { editorSurface, NoteEditorGate } from "./documents/NoteEditorGate.js";
 
 /** F09：打开或创建正文时即并行载入编辑器块，不等待文档内容回读。 */
 export function preloadEditorSurface(): void {
-  void loadEditorSurface().catch(() => undefined); // 预取失败由实际打开时的 lazy 重试并交给错误边界。
+  void editorSurface.load().catch(() => undefined); // 正文入口处理加载错误和同页重试。
 }
 
 /** 超过这个字符数的文档默认用源码模式打开：富文本要为整份文档建节点视图，1 MiB 级别会让“打开到可编辑”超过 500 ms。 */
@@ -48,7 +45,7 @@ export interface NoteDocumentProps extends NoteToolbarProps {
 
 const VIEW: Record<Mode, EditorViewMode> = { live: "rich", source: "source", preview: "read" };
 function admitNoteMode(next: Mode): Promise<void> | undefined {
-  if (next === "source") return loadEditorSurface().then((surface) => surface.preloadSourceMode());
+  if (next === "source") return editorSurface.load().then((surface) => surface.preloadSourceMode());
   return undefined;
 }
 
@@ -496,35 +493,36 @@ export function NoteDocument(props: NoteDocumentProps) {
             }
           }}
         >
-          <Suspense fallback={<NoteLoading />}>
-            {/* 阅读视图 = 同一个编辑器 editable:false；保留既有的阅读区测试标识 */}
-            <div
-              className="notes-editor-surface"
-              {...(reading ? { "data-testid": "notes-reading-pane" } : {})}
-              data-editor-mode={mode}
-            >
-              <NoteEditorSurface
-                path={path}
-                value={text}
-                onChange={onChange}
-                mode={VIEW[mode]}
-                persistedPropertySource={session?.getPersistedText() ?? text}
-                rememberedPassages={located}
-                readOnly={readOnly}
-                retainSession={retainSession}
-                notes={props.notes}
-                referenceEntries={props.referenceEntries}
-                flush={flushForComments}
-                onOpen={props.onOpen}
-                onRevealPath={props.onRevealPath}
-                onPort={onPort}
-                linkPreviewsEnabled={ed?.linkPreviews === true}
-                onRevealSource={revealSource}
-                contentWidth={ed?.readableWidth && ed.readableWidth !== "full" ? Number(ed.readableWidth) : null}
-                {...(ed ? { fontSize: ed.fontSize } : {})}
-              />
-            </div>
-          </Suspense>
+          <NoteEditorGate fallback={<NoteLoading />}>
+            {(NoteEditorSurface) => (
+              <div
+                className="notes-editor-surface"
+                {...(reading ? { "data-testid": "notes-reading-pane" } : {})}
+                data-editor-mode={mode}
+              >
+                <NoteEditorSurface
+                  path={path}
+                  value={text}
+                  onChange={onChange}
+                  mode={VIEW[mode]}
+                  persistedPropertySource={session?.getPersistedText() ?? text}
+                  rememberedPassages={located}
+                  readOnly={readOnly}
+                  retainSession={retainSession}
+                  notes={props.notes}
+                  referenceEntries={props.referenceEntries}
+                  flush={flushForComments}
+                  onOpen={props.onOpen}
+                  onRevealPath={props.onRevealPath}
+                  onPort={onPort}
+                  linkPreviewsEnabled={ed?.linkPreviews === true}
+                  onRevealSource={revealSource}
+                  contentWidth={ed?.readableWidth && ed.readableWidth !== "full" ? Number(ed.readableWidth) : null}
+                  {...(ed ? { fontSize: ed.fontSize } : {})}
+                />
+              </div>
+            )}
+          </NoteEditorGate>
         </div>
         {props.detail}
       </div>
