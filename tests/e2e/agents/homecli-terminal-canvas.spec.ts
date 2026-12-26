@@ -28,6 +28,36 @@ async function center(item: Locator) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+test("单分栏手柄在拖动阈值前 Escape，松开不会启动移动且后续点击和 Enter 有效", async () => {
+  const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
+  try {
+    const { strip, read } = await createTabs(page, 1);
+    const before = await read();
+    const handle = strip.getByTestId("workspace-pane-drag");
+    const { x, y } = await center(handle);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(x + 3, y);
+      await page.keyboard.press("Escape");
+    } finally {
+      await page.mouse.up();
+    }
+    await expect(handle).toHaveAccessibleName("移动分栏");
+    await handle.press("Enter");
+    await expect(handle).toHaveAccessibleName("取消移动");
+    await page.keyboard.press("Escape");
+    await expect(handle).toHaveAccessibleName("移动分栏");
+    await handle.click();
+    await expect(handle).toHaveAccessibleName("取消移动");
+    await page.keyboard.press("Escape");
+    await expect(handle).toHaveAccessibleName("移动分栏");
+    expect(await read()).toEqual(before);
+  } finally {
+    await close();
+  }
+});
+
 test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次", async () => {
   const { page, close } = await openApp({}, withPluginChoices({ homecli: true }));
   try {

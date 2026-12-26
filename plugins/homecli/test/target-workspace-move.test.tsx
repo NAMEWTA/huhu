@@ -198,3 +198,90 @@ test("目标机有效跨标签交换只送一次版本化布局并接受回执",
   expect(onView).toHaveBeenCalledWith({ ...view, version: 6 });
   expect(finish).toHaveBeenCalledWith(true);
 });
+
+function pendingGrip() {
+  const button = handle();
+  let held: number | undefined;
+  button.setPointerCapture = (id) => {
+    held = id;
+  };
+  button.hasPointerCapture = (id) => held === id;
+  const release = vi.fn((id: number) => {
+    if (held === id) held = undefined;
+  });
+  button.releasePointerCapture = release;
+  const canvas = outer.querySelector<HTMLElement>('[data-testid="homecli-workspace-canvas"]')!;
+  const transferred = vi.fn();
+  canvas.setPointerCapture = transferred;
+  canvas.hasPointerCapture = () => false;
+  const pointer = (type: string, clientX: number, pointerId = 7) =>
+    act(() => {
+      const event = new MouseEvent(type, { bubbles: true, clientX, cancelable: true, detail: type === "click" ? 1 : 0 });
+      button.dispatchEvent(Object.assign(event, { isPrimary: true, pointerId }));
+    });
+  return { button, pointer, release, transferred };
+}
+
+test.each(["Escape", "blur", "撤权后恢复", "pointercancel"])(
+  "目标机手柄在越过阈值前 %s，取消旧按下、释放捕获且不吞下次输入",
+  async (reason) => {
+    await render();
+    const { button, pointer, release, transferred } = pendingGrip();
+    button.focus();
+    await pointer("pointerdown", 1);
+    await pointer("pointermove", 6);
+    expect(button.hasPointerCapture(7)).toBe(true);
+    if (reason === "撤权后恢复") {
+      await render({ writable: false });
+      await render();
+    } else if (reason === "Escape") await escape();
+    else if (reason === "pointercancel") await pointer("pointercancel", 6);
+    else
+      await act(() => {
+        window.dispatchEvent(new Event("blur"));
+      });
+    expect(release).toHaveBeenCalledWith(7);
+    expect(button.hasPointerCapture(7)).toBe(false);
+    await pointer("pointermove", 9);
+    expect(transferred).not.toHaveBeenCalled();
+    await pointer("pointerup", 9);
+    await pointer("click", 9);
+    expect(handle().getAttribute("aria-label")).toBe("移动分栏");
+    await pointer("pointerdown", 10);
+    await pointer("pointerup", 10);
+    await pointer("click", 10);
+    expect(handle().getAttribute("aria-label")).toBe("取消移动");
+    await escape();
+    expectNoWrite();
+  },
+);
+
+test("未达阈值时嵌套菜单先消费 Escape，卸载释放原手柄捕获", async () => {
+  await render();
+  const { pointer, release, button } = pendingGrip();
+  await pointer("pointerdown", 0);
+  await pointer("lostpointercapture", 0, 8);
+  await click(menu());
+  await escape();
+  expect(menu().getAttribute("aria-expanded")).toBe("false");
+  expect(button.hasPointerCapture(7)).toBe(true);
+  await act(() => root.render(null));
+  expect(release).toHaveBeenCalledExactlyOnceWith(7);
+  expectNoWrite();
+});
+
+test("丢失捕获后即使旧点击未到达也允许键盘激活", async () => {
+  await render();
+  const { pointer, button, transferred } = pendingGrip();
+  await pointer("pointerdown", 0);
+  button.releasePointerCapture(7);
+  await pointer("lostpointercapture", 0);
+  await pointer("pointermove", 9);
+  expect(transferred).not.toHaveBeenCalled();
+  await click(button);
+  expect(handle().getAttribute("aria-label")).toBe("取消移动");
+  await escape();
+  await pointer("click", 9);
+  expect(handle().getAttribute("aria-label")).toBe("移动分栏");
+  expectNoWrite();
+});
