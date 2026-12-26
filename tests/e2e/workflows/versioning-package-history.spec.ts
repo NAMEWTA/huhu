@@ -13,10 +13,26 @@ test("A22 版本页直达导出与迁移，返回后普通设置可自行切换�
     const transfers = storage.getByRole("tab", { name: "导出与迁移" });
     for (let visit = 0; visit < 2; visit++) {
       await versions.click();
+      await page.setViewportSize({ width: visit === 0 ? 1280 : 390, height: 850 });
       const module = page.getByTestId("versioning-module");
       await expect(module.getByRole("heading", { level: 1, name: /备份/ })).toBeVisible();
+      const nav = module.getByRole("navigation", { name: "版本功能" });
+      await expect(nav).toBeVisible();
+      await expect
+        .poll(() =>
+          nav.evaluate((node) => {
+            const rect = node.getBoundingClientRect();
+            return (
+              rect.left >= 0 &&
+              rect.right <= document.documentElement.clientWidth + 1 &&
+              node.scrollWidth <= node.clientWidth + 1
+            );
+          }),
+        )
+        .toBe(true);
       await module.getByRole("button", { name: "数据包导入与导出" }).click();
       await expect(transfers).toHaveAttribute("aria-selected", "true");
+      await page.setViewportSize({ width: 1280, height: 850 });
       await expect(storage.getByTestId("storage-export")).toBeVisible();
       await expect(storage.getByText(/PlanDatabase/)).toBeVisible();
       await expect(storage.getByTestId("storage-import")).toBeDisabled();
