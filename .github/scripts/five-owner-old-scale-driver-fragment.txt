@@ -1,0 +1,29 @@
+    row.failure = "interrupted";
+    publish();
+    try {
+      if (row.arm === "after") {
+        const start = performance.now();
+        try {
+          row.prefixFailures = invoke(dir, "prefix", mkdtempSync(path.join(scratch, "prefix-")), "");
+        } finally {
+          row.prefixMs = performance.now() - start;
+        }
+      }
+      invoke(dir, mode, scratch, profileDir);
+      row.failure = row.prefixFailures?.length ? "Prefix budget exceeded: " + row.prefixFailures.join(", ") : null;
+    } catch (error) {
+      row.failure = String(error);
+      throw error; // Never relabel a missing or failed prefix as an independent launch.
+    } finally {
+      const file = path.join(dir, "sample.json");
+      if (existsSync(file)) {
+        const sample = record(read(file), "scale sample");
+        if (sample.treeMs !== null && typeof sample.treeMs !== "number")
+          throw new Error("Invalid actual scale sample tree time");
+        if (sample.failure != null && typeof sample.failure !== "string")
+          throw new Error("Invalid actual scale sample failure");
+        row.treeMs = sample.treeMs;
+        row.failure = sample.failure ?? row.failure;
+      }
+      publish();
+    }

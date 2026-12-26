@@ -41,53 +41,140 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-REF='refs/heads/qa/workbench-delivery-a23-workspace-tail-583-20261226'
-PRODUCT='d2634ce68af82dfa3ba9e640b6660fa18bc3e333'
-SCOPE='447356800cd2ecf3175c9d2590bd7652fe465adf755cdfa1d6e1ac51483ac951'
-def command_allowed(argv,env,cwd):
+FOUR_REF='refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226'
+FOUR_OLD='0a57a4c58a8bb117644a2627048a5ad5709ff24d'
+FOUR_NEW='b1fc440b09eb7c0413239cd607887f9af6c937c8'
+FOUR_SCOPE='9e8dc0ded99b44ddd4f02f1249a086e9b5ebdc5c5d35f148211e9ed726c1e1e7'
+
+def command_allowed(argv, env, cwd):
+    """Validate exactly the controller's one owned stage, before any child can start."""
     try:
-        if (env["GITHUB_ACTIONS"],env["GITHUB_EVENT_NAME"],env["GITHUB_REF"],env["RUNNER_ENVIRONMENT"],env["RUNNER_OS"],env["RUNNER_ARCH"],env["HUHU_ADMISSION_RUNNER_LABEL"])!=("true","push",REF,"github-hosted","Linux","X64","ubuntu-22.04") or env["GITHUB_REPOSITORY"].lower()!="namewta/huhu" or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ID"]) or not re.fullmatch(r"[0-9]+",env["GITHUB_RUN_ATTEMPT"]):return False
-        qa=Path(env["GITHUB_WORKSPACE"]).resolve();root=Path(env["RUNNER_TEMP"]).resolve()/("w6-"+env["GITHUB_RUN_ID"]+"-"+env["GITHUB_RUN_ATTEMPT"])
-        product=root/"product";scratch=root/"s";store=root/"pnpm-store";public=root/"public"
-        if not all(p.is_dir() and p.resolve()==p and not p.is_symlink() for p in (qa,root,scratch,store,public,root/"home")):return False
-        if any(Path(env[k])!=p for k,p in (("HUHU_QA_REPORT_DIR",root),("HUHU_QA_PRODUCT_DIR",product),("HUHU_QA_SCRATCH_DIR",scratch),("HUHU_QA_PUBLIC_DIR",public),("npm_config_store_dir",store),("TMPDIR",scratch),("TMP",scratch),("TEMP",scratch))) or "ELECTRON_RENDERER_URL" in env:return False
-        p=qa/".github/scripts/workbench-workspace-scope.json"
-        if not p.is_file() or p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!=SCOPE:return False
-        scope=json.loads(p.read_bytes());b=PRODUCT
-        if scope["status"]!="BOUND-DIAGNOSTIC-STATIC" or scope["productSource"]!=b:return False
-        script=qa/scope["runnerFile"]["file"]
-        if not script.is_file() or script.is_symlink() or script.resolve()!=script or hashlib.sha256(script.read_bytes()).hexdigest()!=scope["runnerFile"]["sha256"]:return False
-        plan={q["name"]:("","",qa,q["args"]) for q in scope["phases"]}
-        plan.update({
-          "reporter-controls":("","",qa,["node",str(script),"--controls"]),
-          "create-product":("",b,qa,["git","worktree","add","--detach",str(product),b]),
-          "pnpm-version":(b,b,product,["pnpm","--version"]),
-          "pnpm-store":(b,b,product,["pnpm","store","path","--store-dir="+str(store)]),
-          "frozen-install":(b,b,product,["pnpm","install","--frozen-lockfile","--store-dir="+str(store)]),
-          "vendor-types":(b,b,product,["pnpm","--workspace-concurrency=1","--filter","./vendor/*","run","build:types"]),
-          "workspace-tail":(b,b,product,["node",str(script),"--diagnose"])})
-        name=env["HUHU_QA_STAGE"];before,after,expected,args=plan[name]
-        if (env["HUHU_QA_STAGE_BEFORE"],env["HUHU_QA_STAGE_AFTER"],Path(cwd),argv)!=(before,after,expected,args):return False
-        if (not before and (product.exists() or product.is_symlink())) or (before and (not product.is_dir() or product.is_symlink() or product.resolve()!=product)):return False
-        if before:
-            for f,v in scope["fixedInputs"].items():
-                p=product/f
-                if not p.is_file() or p.is_symlink() or p.resolve()!=p or hashlib.sha256(p.read_bytes()).hexdigest()!=v["sha256"]:return False
-        stop=root/(name+".stop");supervisor=root/(name+"-supervisor.json")
-        if Path(env["HUHU_QA_STOP_FILE"])!=stop or Path(env["HUHU_QA_SUPERVISOR_FILE"])!=supervisor or any(p.exists() or p.is_symlink() for p in (stop,supervisor)):return False
-        if name=="reporter-controls" and any(p.exists() or p.is_symlink() for p in (root/"reporter-control.json",public/"reporter-controls.json")):return False
-        if name in ("create-product","pnpm-version","pnpm-store","frozen-install","vendor-types","workspace-tail"):
-            marker=root/"reporter-control.json"
-            if not marker.is_file() or marker.is_symlink() or marker.resolve()!=marker:return False
-            proof=json.loads(marker.read_bytes())
-            if proof["source"]!=b or proof["pnpm"]!="12.10.1" or proof["selected"] not in ("ndjson","append-only") or proof["pureControls"]!=scope["expectedPureControls"] or len([p for p in proof["attempts"] if p["qualified"] and p["mode"]==proof["selected"]])!=1:return False
-            if name=="workspace-tail" and any(p.exists() or p.is_symlink() for p in (root/"workspace-tail.raw",root/"workspace-tail.other",public/"workspace-tail-attribution.json")):return False
+        if (
+            (env["GITHUB_ACTIONS"], env["GITHUB_EVENT_NAME"], env["GITHUB_REF"],
+             env["RUNNER_ENVIRONMENT"], env["RUNNER_OS"], env["RUNNER_ARCH"],
+             env["HUHU_ADMISSION_RUNNER_LABEL"]) !=
+            ("true", "push", FOUR_REF, "github-hosted", "Linux", "X64", "ubuntu-22.04")
+            or env["GITHUB_REPOSITORY"].lower() != "namewta/huhu"
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ID"])
+            or not re.fullmatch(r"[0-9]+", env["GITHUB_RUN_ATTEMPT"])
+        ):
+            return False
+        qa = Path(env["GITHUB_WORKSPACE"]).resolve()
+        parent = Path(env["RUNNER_TEMP"]).resolve()
+        owned = parent / ("h5-" + env["GITHUB_RUN_ID"] + "-" + env["GITHUB_RUN_ATTEMPT"])
+        product = owned / "product"
+        scratch = owned / "s"
+        public = owned / "public"
+        store_base = owned / "pnpm-store"
+        if not all(p.is_dir() and p.resolve() == p and not p.is_symlink()
+                   for p in (qa, owned, scratch, public, store_base)):
+            return False
+        if (
+            Path(env["HUHU_QA_REPORT_DIR"]) != owned
+            or Path(env["HUHU_QA_PRODUCT_DIR"]) != product
+            or Path(env["HUHU_QA_SCRATCH_DIR"]) != scratch
+            or Path(env["HUHU_QA_PUBLIC_DIR"]) != public
+            or Path(env["npm_config_store_dir"]) != store_base
+        ):
+            return False
+        stage = env["HUHU_QA_STAGE"]
+        old, b = FOUR_OLD, FOUR_NEW
+        scope_path = qa / ".github/scripts/workbench-joint-scope.json"
+        if scope_path.is_symlink() or scope_path.resolve()!=scope_path or not scope_path.is_file() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!=FOUR_SCOPE:
+            return False
+        scope=json.loads(scope_path.read_bytes())
+        if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
+            return False
+        if stage not in scope["projectionRepair"]["stageNames"]:
+            return False
+        if any(env.get(k)!=str(scratch) for k in ("TMPDIR","TMP","TEMP")):
+            return False
+        store = "--store-dir=" + str(store_base)
+        stop = owned / (stage + ".stop")
+        supervisor = owned / (stage + "-supervisor.json")
+        case_keys = ("HUHU_QA_CASE_STAGE", "HUHU_QA_CASE_SHA", "HUHU_QA_CASE_FILE", "HUHU_QA_VITEST_RECEIPT")
+        reporter_file = qa / ".github/scripts/workbench-scoped-ordinary-report.mjs"
+        stages = {
+            "create-product": ("", b, qa, ["git", "worktree", "add", "--detach", str(product), b]),
+            "pnpm-version": (b, b, product, ["pnpm", "--version"]),
+            "pnpm-store": (b, b, product, ["pnpm", "store", "path", store]),
+            "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
+            "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
+            "switch-old": (b, old, product, ["git", "switch", "--detach", old]),
+            "switch-new": (old, b, product, ["git", "switch", "--detach", b]),
+        }
+        for q in scope["phaseOne"]:
+            stages[q["name"]]=("","",qa,q["args"])
+        for q in scope["qualityCommands"]:
+            stages[q["name"]]=(b,b,product,q["args"])
+        for q in scope["specialCommands"]:
+            side=old if q["side"]=="old" else b
+            args=[x.replace("$PRODUCT",str(product)).replace("$QA",str(qa)).replace("$SCRATCH",str(scratch)) for x in q["args"]]
+            stages[q["name"]]=(side,side,product,args)
+        matches=[(b,c) for c in scope["cohorts"] if stage=="new-"+c["key"]]
+        for label,sha in (("old",old),("new",b)):
+            c=scope["projectionCohort"]
+            if stage==label+"-"+c["key"]:matches.append((sha,c))
+        if len(matches)>1:return False
+        case_sha,cohort=matches[0] if matches else (None,None)
+        if case_sha:
+            if cohort["key"]==scope["projectionCohort"]["key"]:
+                projection=scratch/("mail-css-old" if case_sha==old else "mail-css-new")
+                if env.get("HUHU_CSS_OWNER_PROOF_FAMILY")!="mail" or env.get("HUHU_CSS_OWNER_PROOF_DIR")!=str(projection) or not projection.is_dir() or projection.is_symlink() or projection.resolve()!=projection:return False
+                fixture=product/cohort["file"]
+                if cohort["file"]!=scope["projectionRepair"]["fixture"] or fixture.parent.resolve()!=fixture.parent or fixture.is_symlink():
+                    return False
+                st=fixture.lstat()
+                if not fixture.is_file() or st.st_nlink!=1 or st.st_uid!=os.geteuid() or (st.st_mode&0o777)!=0o600:
+                    return False
+            elif any(k in env for k in ("HUHU_CSS_OWNER_PROOF_FAMILY","HUHU_CSS_OWNER_PROOF_DIR")):return False
+            output = owned / (stage + ".json")
+            receipt = owned / (stage + "-vitest-receipt.json")
+            if (
+                env["HUHU_QA_CASE_STAGE"] != stage
+                or env["HUHU_QA_CASE_SHA"] != case_sha
+                or env["HUHU_QA_CASE_FILE"] != cohort["file"]
+                or Path(env["HUHU_QA_VITEST_RECEIPT"]) != receipt
+                or not reporter_file.is_file() or reporter_file.is_symlink()
+                or reporter_file.resolve() != reporter_file
+                or not (product / cohort["file"]).is_file()
+                or (product / cohort["file"]).resolve() != product / cohort["file"]
+                or hashlib.sha256((product / cohort["file"]).read_bytes()).hexdigest()!=cohort["hash"]
+                or any(p.exists() or p.is_symlink() for p in (output, receipt))
+                or len({output, receipt, supervisor, stop}) != 4
+            ):
+                return False
+            stages[stage] = (case_sha, case_sha, product, [
+                "pnpm", "exec", "vitest", "run", cohort["file"],
+                "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
+                "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
+            ])
+        elif any(key in env for key in case_keys):
+            return False
+        if stage not in stages:
+            return False
+        before, after, expected_cwd, expected_argv = stages[stage]
+        if (
+            env["HUHU_QA_STAGE_BEFORE"] != before
+            or env["HUHU_QA_STAGE_AFTER"] != after
+            or Path(cwd) != expected_cwd
+            or argv != expected_argv
+            or ((stage == "create-product" or stage in [q["name"] for q in scope["phaseOne"]]) and (product.exists() or product.is_symlink()))
+            or (stage != "create-product" and stage not in [q["name"] for q in scope["phaseOne"]] and
+                (not product.is_dir() or product.is_symlink() or product.resolve() != product))
+            or Path(env["HUHU_QA_STOP_FILE"]) != stop
+            or Path(env["HUHU_QA_SUPERVISOR_FILE"]) != supervisor
+            or any(p.exists() or p.is_symlink() for p in (stop, supervisor))
+        ):
+            return False
         return True
-    except (KeyError,OSError,ValueError,TypeError,RuntimeError):return False
+    except (KeyError, OSError, TypeError, ValueError, RuntimeError):
+        return False
+
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", REF, "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-five-owners-css-projection-r2-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv=sys.argv[1:]
