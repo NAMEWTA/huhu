@@ -93,7 +93,24 @@ async function requestLock(
   const current = () => state.snapshot() === lock && newest === generation && (!command || command.isCurrent());
   const finish = (next: Lock | undefined, feedback?: string | null, through = generation) => {
     if (state.snapshot() !== lock) return;
-    if (newest > through) return state.publish(waitForStatus(session, { instanceId, generation: newest }));
+    if (newest > through) {
+      const latest = { instanceId, generation: newest };
+      state.publish(waitForStatus(session, latest));
+      // safe.locked can precede a lost HTTP reply. It advances the read barrier,
+      // but cannot confirm which write took effect. Never refresh a newer view.
+      const event = state.eventForm(engine);
+      if (
+        next?.phase === "read" &&
+        feedback &&
+        command?.isCurrent() &&
+        newest === generation + 1 &&
+        event &&
+        sameSession(event.basis, session) &&
+        sameSession(event.session, latest)
+      )
+        showWorkbenchFeedback(feedback, "error");
+      return;
+    }
     state.publish(next);
     if (manual && !manual.isCurrent()) return;
     void refresh?.().catch(() => undefined);

@@ -2080,7 +2080,7 @@ test.each(["事件先到", "回执先丢", "命令失效", "再次锁定", "已�
         harness.listener?.({
           type: "safe.unlocked",
           vaultId: "vault-safe",
-          payload: { ...session, generation: 134 },
+          payload: {},
         }),
       );
     }

@@ -1119,17 +1119,20 @@ test("A05 工作台锁写已送达但回执丢失，再次发令只读新代状�
     await page.getByTestId("workbench-tabs").getByRole("tab", { name: "工作台", exact: true }).click();
     await expect(page.getByTestId("safe-module")).toHaveCount(0);
     let writes = 0;
+    let receipt: unknown;
     await page.route("**/api/v1/call", async (route) => {
       const request = route.request();
       if (request.method() !== "POST" || request.postDataJSON().capability !== "safe.lock") return route.continue();
       writes++;
       const response = await route.fetch();
+      receipt = (await response.json()).data;
       await response.dispose();
       return route.abort("failed");
     });
     await lockFromPalette(page);
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "锁定结果尚未确认" })).toBeVisible();
     const locked = { instanceId, generation: generation + 1, locked: true };
+    expect(receipt).toMatchObject({ locked: true, generation: locked.generation });
     expect(await call("safe.status")).toMatchObject(locked);
     const read = page.waitForResponse(
       (response) =>
