@@ -9,7 +9,13 @@ function staticRuntimeEdges(start: string) {
   function visit(file: string) {
     if (local.has(file)) return;
     local.add(file);
-    if (file.endsWith(".css")) return;
+    if (file.endsWith(".css")) {
+      const sheet = readFileSync(file, "utf8");
+      for (const [, spec] of sheet.matchAll(/^@import ["'](\.\/.+?)["'];/gm)) {
+        if (spec) visit(path.resolve(path.dirname(file), spec));
+      }
+      return;
+    }
     const ast = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
     for (const n of ast.statements) {
       if (!ts.isImportDeclaration(n) && !ts.isExportDeclaration(n)) continue;
@@ -69,6 +75,29 @@ test("direct ordinary Notes owns its actual editor and governance; it does not s
   expect(staticRuntimeEdges("ui/NoteInspector.tsx").local).toContain("ui/KnowledgeSources.tsx");
 });
 
+test("one archive entry owns the home, type list and record without loading them for ordinary Notes", () => {
+  const ordinary = staticRuntimeEdges("ui/index.tsx").local;
+  const archive = staticRuntimeEdges("ui/NotesArchivePane.tsx").local;
+  expect(ordinary).toContain("ui/archives/ArchivesSidebar.tsx");
+  expect(ordinary).toContain("ui/NotesArchiveGate.tsx");
+  const assets = readFileSync(path.join(root, "ui/knowledge-view-assets.ts"), "utf8");
+  expect(assets).toContain('notesFeature(() => import("./NotesArchivePane.js"))');
+  for (const owner of [
+    "ui/NotesArchivePane.tsx",
+    "ui/archives/ArchivesHome.tsx",
+    "ui/archives/ArchiveBrowser.tsx",
+    "ui/archives/ArchiveTypeCollection.tsx",
+    "ui/archives/ArchiveRecordView.tsx",
+    "ui/archives/ArchivesViews.tsx",
+    "ui/archives/ArchiveBodyEditor.tsx",
+    "ui/archives/TypeEditorDialog.tsx",
+    "ui/notes-archive-records.css",
+  ]) {
+    expect(ordinary).not.toContain(owner);
+    expect(archive).toContain(owner);
+  }
+});
+
 test("the ordinary file never ships the panel body styles, but each real first-use owner does", () => {
   const styles = (start: string) =>
     staticRuntimeEdges(start)
@@ -77,7 +106,21 @@ test("the ordinary file never ships the panel body styles, but each real first-u
       .join("\n");
   const file = styles("ui/index.tsx");
   expect(file).toContain(".notes-document-toolbar");
-  expect(file).toContain(".notes-archive-view[data-detail-focus]");
+  const archive = styles("ui/NotesArchivePane.tsx");
+  for (const marker of [".notes-archive-crumb-bar {", ".notes-archive-crumb-bar button", ".notes-archive-tree {"]) {
+    expect(file).toContain(marker);
+    expect(archive).not.toContain(marker);
+  }
+  for (const marker of [
+    ".notes-archive-view[data-detail-focus]",
+    ".notes-archive-icons",
+    ".notes-archive-body",
+    ".notes-archive-invalid",
+    ".notes-file-branch",
+  ]) {
+    expect(file).not.toContain(marker);
+    expect(archive).toContain(marker);
+  }
   for (const marker of [".notes-kn-wiki-layout", ".notes-kn-source-memories", ".notes-kn-timeline-range"]) {
     expect(file, "ordinary document owns " + marker).not.toContain(marker);
     for (const view of ["ui/KnowledgeWiki.tsx", "ui/KnowledgeMemory.tsx", "ui/NoteInspector.tsx"])
