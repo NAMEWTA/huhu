@@ -5,7 +5,6 @@ import fs, {
   existsSync,
   fstatSync,
   fsyncSync,
-  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -25,7 +24,7 @@ import { errors, HuhuError } from "@huhu/contracts";
 import { guardSynchronousCommit, queueCommit } from "./commit-queue.js";
 import { type ReadOnlyRoot } from "./identity.js";
 import { CREATION_STAGE_PREFIX, normalizeRelPath, resolveInVault, resolveReadableAsset } from "./paths.js";
-import { publishByMove, renameNoReplace } from "./rename.js";
+import { renameNoReplace } from "./rename.js";
 import { readAsset } from "./read-asset.js";
 import { ReceiptLog } from "./receipts.js";
 import {
@@ -35,6 +34,7 @@ import {
   directoryIdentity,
   confirmedExistingParent,
   matchesStage,
+  publishCreatedFile,
 } from "./write-stage.js";
 export { publicationIdentity, directoryIdentity } from "./write-stage.js";
 
@@ -499,18 +499,7 @@ export class VaultFiles {
         try {
           check();
           if (create) {
-            if (exclusiveCreateMove) renameNoReplace(stage, target, rel);
-            else if (!publishByMove(stage, target, rel)) {
-              validate();
-              try {
-                linkSync(stage, target);
-              } catch (error) {
-                check();
-                if (!linkUnsupported(error)) throw error;
-                validate();
-                renameNoReplace(stage, target, rel);
-              }
-            }
+            publishCreatedFile(evidence!, target, rel, exclusiveCreateMove, validate, check, transaction?.identify);
           } else if (transaction) transaction.replace(target, stage);
           else if (expectedVersion === undefined && !beforeCommit) {
             // Keep the lease and path reservation until the callback settles.
@@ -612,9 +601,4 @@ export class VaultFiles {
     timer.unref();
     this.retries.set(timer, { stage, target, release });
   }
-}
-
-function linkUnsupported(error: unknown): boolean {
-  const code = (error as NodeJS.ErrnoException).code;
-  return code === "EPERM" || code === "EXDEV" || code === "ENOTSUP" || code === "EOPNOTSUPP";
 }

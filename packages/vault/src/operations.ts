@@ -531,7 +531,7 @@ export class OperationLog {
     }
     // The formal commit is final, including when a subsequent probe fails.
     try {
-      this.clean(j);
+      this.staging.clean(j);
     } catch (error) {
       console.error("[huhu] operation cleanup deferred", opId, error);
     }
@@ -795,30 +795,8 @@ export class OperationLog {
         next.diagnostics = problems;
       } else next.state = "rolled_back";
     });
-    if (j.record.state === "rolled_back") this.clean(j);
+    if (j.record.state === "rolled_back") this.staging.clean(j);
     return j.record;
-  }
-
-  private clean(j: Journal, only?: ReadonlySet<string>) {
-    const op = j.record;
-    if (op.state === "committed" && op.stagingCleared && !op.diagnostics) return { complete: true, cleared: 0 };
-    const { problems: diagnostics, cleared } = this.staging.inspect(j.record, j, only);
-    if (diagnostics.length) {
-      console.error("[huhu] operation cleanup deferred", j.record.opId, diagnostics);
-      if (JSON.stringify(diagnostics) !== JSON.stringify(j.record.diagnostics))
-        j.save((next) => {
-          next.diagnostics = diagnostics;
-        });
-      return { complete: false, cleared };
-    }
-    // 已提交并不代表清理成功。只在逐项核实后登记，复制资料库后也不再认领同名文件。
-    const settled = op.state === "committed" && op.steps.some((s) => s.creationStage || s.renameStage || s.retained);
-    if (!only && (settled || op.diagnostics))
-      j.save((next) => {
-        if (settled) next.stagingCleared = true;
-        delete next.diagnostics;
-      });
-    return { complete: true, cleared };
   }
 
   purgeRetained(paths: ReadonlySet<string>): number {
@@ -829,7 +807,7 @@ export class OperationLog {
       this.inspect(op, (j) => {
         if (op.state === "prepared" || op.state === "needs_attention")
           throw new HuhuError("WRITE_PARTIAL", "待恢复操作仍持有需清理的版本", { retryable: true });
-        const result = this.clean(j, paths);
+        const result = this.staging.clean(j, paths);
         if (!result.complete) throw errors.permissionDenied("仍有待清理的操作副本");
         cleared += result.cleared;
       });
@@ -848,7 +826,7 @@ export class OperationLog {
       if (op.state === "needs_attention") continue;
       this.inspect(op, (j) => {
         if (op.state === "prepared") results.push(this.rollbackReserved(j));
-        else if (this.clean(j).complete && !(op.state === "committed" && op.retainCommitProof)) {
+        else if (this.staging.clean(j).complete && !(op.state === "committed" && op.retainCommitProof)) {
           const file = this.logPath(op.opId);
           if (this.now() - statSync(file).mtimeMs > RETENTION_MS) {
             j.check();

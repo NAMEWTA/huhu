@@ -74,6 +74,28 @@ export class OperationStaging {
     );
   }
 
+  clean(j: Journal, only?: ReadonlySet<string>) {
+    const op = j.record;
+    if (op.state === "committed" && op.stagingCleared && !op.diagnostics) return { complete: true, cleared: 0 };
+    const { problems: diagnostics, cleared } = this.inspect(j.record, j, only);
+    if (diagnostics.length) {
+      console.error("[huhu] operation cleanup deferred", j.record.opId, diagnostics);
+      if (JSON.stringify(diagnostics) !== JSON.stringify(j.record.diagnostics))
+        j.save((next) => {
+          next.diagnostics = diagnostics;
+        });
+      return { complete: false, cleared };
+    }
+    // 已提交并不代表清理成功。只在逐项核实后登记，复制资料库后也不再认领同名文件。
+    const settled = op.state === "committed" && op.steps.some((s) => s.creationStage || s.renameStage || s.retained);
+    if (!only && (settled || op.diagnostics))
+      j.save((next) => {
+        if (settled) next.stagingCleared = true;
+        delete next.diagnostics;
+      });
+    return { complete: true, cleared };
+  }
+
   // A dry run examines *all* registered names, including prepared steps.
   // Only a settled record may supply a journal for destructive cleanup.
   inspect(op: OpRecord, j?: Journal, only?: ReadonlySet<string>, refuseExisting = false) {

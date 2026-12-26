@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -52,6 +52,10 @@ test("显式无覆盖移动在双步事务每次授权时仅一个实际目录�
       log.run("exclusive-conflict", "fixture-two-step", steps, { exclusiveCreateMove: true }),
     ).rejects.toThrow();
     expect(vault.files.read(body)?.bytes.toString("utf8")).toBe("ordinary external modification");
+    renameSync(path.join(root, body), path.join(root, "original.txt"));
+    writeFileSync(path.join(root, body), "ordinary external modification", { flag: "wx" });
+    expect(log.ownsCommittedWrite(accepted.opId, accepted.kind, body)).toBe(false);
+    expect(log.ownsCommittedWrite(accepted.opId, accepted.kind, pointer)).toBe(true);
   } finally {
     await vault.close();
     rmSync(root, { recursive: true, force: true });
