@@ -372,6 +372,30 @@ export class SearchIndex {
     return true;
   }
 
+  // A proven negative can exclude a group. Every remaining path still
+  // requires the caller's own live authorization, in original global order.
+  private excludedParents(denyParent?: SearchOptions["denyParent"]) {
+    let excluded: Set<string> | undefined;
+    let skipped = 0;
+    if (denyParent) {
+      for (const [parent, count] of this.parentCounts) {
+        if (denyParent(parent)) {
+          (excluded ??= new Set()).add(parent);
+          skipped += count;
+        }
+      }
+    }
+    return skipped === this.ids.size ? null : excluded;
+  }
+
+  *searchCandidates(denyParent: (parent: string) => boolean) {
+    const excluded = this.excludedParents(denyParent);
+    if (excluded === null) return;
+    for (const [relative, { parent }] of this.ids) {
+      if (!parent || !excluded?.has(parent)) yield relative;
+    }
+  }
+
   // 仅缓存最近一个可见集合。每次重算授权，主体键不能替代物理路径与撤权检查。
   private visible(
     allow: (path: string) => boolean,
@@ -380,19 +404,8 @@ export class SearchIndex {
   ): DatabaseSync | undefined {
     const ids: number[] = [];
     try {
-      let excluded: Set<string> | undefined;
-      let skipped = 0;
-      if (denyParent) {
-        // Recompute negative proofs from this invocation. This is neither a
-        // cached principal nor a positive shortcut for any filesystem check.
-        for (const [parent, count] of this.parentCounts) {
-          if (denyParent(parent)) {
-            (excluded ??= new Set()).add(parent);
-            skipped += count;
-          }
-        }
-      }
-      if (skipped !== this.ids.size) {
+      const excluded = this.excludedParents(denyParent);
+      if (excluded !== null) {
         // Keep the exact original global iteration order for every remaining
         // row, irrespective of group insertion/rebuild history.
         for (const [path, { id, parent }] of this.ids) {

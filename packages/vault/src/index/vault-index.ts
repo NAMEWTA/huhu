@@ -453,6 +453,14 @@ export class VaultIndex {
     return this.search.recheckSearchPaths(provenDenied, verify);
   }
 
+  /** Only large, readable projections need a resumable first pass. The
+   * dispatcher checks generation and authority before resuming the iterator. */
+  searchCandidates(denyParent: (parent: string) => boolean) {
+    if (this.search.size <= 256 || this.awaitingFirstBuild || this.closed || this.rootUnavailable) return;
+    if (this.publication.requested === null || this.search.needsRebuild) throw errors.notFound("资料不存在或不可访问");
+    return this.search.searchCandidates(denyParent);
+  }
+
   query(term: string, opts: SearchOptions = {}): { indexing: boolean; hits: SearchHit[] } {
     if (opts.allow && (this.publication.requested === null || this.search.needsRebuild))
       throw errors.notFound("资料不存在或不可访问");

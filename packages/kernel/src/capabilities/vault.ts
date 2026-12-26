@@ -207,7 +207,7 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
       }),
       exposable: true,
       defaultExposed: false,
-      handler: (c, i) => {
+      handler: async (c, i) => {
         // 证明只随本次调用保留。排名取决于整组可见文件，包括非命中与被截断的行。
         const generation = index.searchGeneration;
         const guard = c.knowledge?.filterSearch ? c.knowledge : undefined;
@@ -223,6 +223,46 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
           // 已核对真实相对路径等于当前 Map 键，因此这里只需比较本次文件键。
           return key;
         };
+        const denyParent = (parent: string) => {
+          if (!guard?.searchParentDenied(parent)) return false;
+          deniedParents.add(parent);
+          return true;
+        };
+        // Only the first pass can yield. Ranking and both full delivery
+        // checks retain their original synchronous observation boundaries.
+        const candidates =
+          guard && c.currentKnowledge && c.assertCapabilityCurrent && index.searchCandidates(denyParent);
+        const sliced = candidates && guard?.canSliceSearch();
+        if (sliced && candidates && guard) {
+          let live = guard;
+          let count = 0;
+          let deadline = performance.now() + 12;
+          try {
+            for (const path of candidates) {
+              if (count >= 256 || (count > 0 && count % 16 === 0 && performance.now() >= deadline)) {
+                await new Promise<void>((resolve) => setImmediate(resolve));
+                c.signal.throwIfAborted();
+                c.assertCapabilityCurrent?.();
+                const current = c.currentKnowledge?.();
+                if (
+                  index.searchGeneration !== generation ||
+                  !current?.filterSearch ||
+                  current.stamp !== guard.stamp ||
+                  !current.canSliceSearch()
+                )
+                  throw errors.notFound("资料不存在或不可访问");
+                live = current;
+                count = 0;
+                deadline = performance.now() + 12;
+              }
+              identities.set(path, check(live, path));
+              count++;
+            }
+          } catch (error) {
+            index.invalidateVisibility();
+            throw error;
+          }
+        }
         const r = index.query(i.query, {
           limit: i.limit,
           ...(i.kind ? { kind: i.kind } : {}),
@@ -231,12 +271,13 @@ export function registerVaultCapabilities(registry: CapabilityRegistry, vault: V
             // description. Neither digest substitutes for the live allow check.
             scopeKey: JSON.stringify([c.caller, guard.policyStamp]),
             policyStamp: guard.stamp,
-            denyParent: (parent: string) => {
-              if (!guard.searchParentDenied(parent)) return false;
-              deniedParents.add(parent);
-              return true;
-            },
+            denyParent: sliced ? (parent: string) => deniedParents.has(parent) : denyParent,
             allow: (path: string) => {
+              if (sliced) {
+                const identity = identities.get(path);
+                if (identity === undefined) throw errors.notFound("资料不存在或不可访问");
+                return identity !== false;
+              }
               const identity = check(guard, path);
               identities.set(path, identity);
               return identity !== false;

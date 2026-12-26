@@ -148,21 +148,24 @@ export class KnowledgeAccessGate {
       const rule = state.paths[order]!;
       return rule.state !== "admitted" || !rule.purposes.includes(purpose) || !allowScope(rule.scope, purpose);
     };
-    // Qualification lives only in this guard. We neither store decisions
-    // across invocations nor infer a current file identity from a policy stamp.
-    let staticSearchPolicy: boolean | undefined;
-    const searchParentDenied = (relative: string): boolean => {
+    // Guard-local structural proofs only. Published rules can still contain dynamic byte callbacks.
+    let staticInputs: boolean | undefined;
+    let plainRules: boolean | undefined;
+    const staticSearchPolicy = (allowPublishedRules: boolean) => {
       if (!active || owner) return false;
       try {
-        staticSearchPolicy ??=
-          Number.isSafeInteger(state.revision) &&
-          plainSearchPolicy(selected) &&
-          ((isPublishedSearchPolicy(state) && Object.isFrozen(selected)) || plainSearchPolicy(state));
-        if (!staticSearchPolicy || normalizeRelPath(relative) !== relative) return false;
-        // Any matching ancestor that is logically denied denies all its
-        // canonical immediate children, even if a more specific rule admits
-        // them. The original allowPath uses this exact same prerequisite
-        // before it checks physical names, bytes or dynamic callbacks.
+        staticInputs ??= Number.isSafeInteger(state.revision) && plainSearchPolicy(selected);
+        if (!staticInputs) return false;
+        if (allowPublishedRules && isPublishedSearchPolicy(state) && Object.isFrozen(selected)) return true;
+        return (plainRules ??= plainSearchPolicy(state));
+      } catch {
+        return false;
+      }
+    };
+    const searchParentDenied = (relative: string): boolean => {
+      try {
+        if (!staticSearchPolicy(true) || normalizeRelPath(relative) !== relative) return false;
+        // A denied ancestor wins over a narrower grant before any physical or dynamic check.
         return matching(KEY(relative), false).some((entry) => deniesLogical(entry, "recall"));
       } catch {
         return false;
@@ -199,8 +202,7 @@ export class KnowledgeAccessGate {
         const normalized = syntax?.normalized ?? normalizeRelPath(relative);
         const initial = syntax?.initial ?? KEY(normalized);
         const logical = matching(initial, subtree, syntax?.parent);
-        // Both the logical and physical names must be permitted. A logical denial
-        // is final even for a link. An allowed logical name never skips the disk check.
+        // Both logical and physical names must be permitted, even for links.
         if (!owner && logical.some((entry) => deniesLogical(entry, purpose))) return false;
         const candidates = aliases(
           relative,
@@ -306,6 +308,7 @@ export class KnowledgeAccessGate {
       allowProjectedSearchHit: (relative: string, purpose: Purpose) =>
         allowPath(relative, purpose, false, undefined, true),
       searchParentDenied,
+      canSliceSearch: () => staticSearchPolicy(false),
       searchIdentity(relative: string, syntaxMemo?: SearchPathSyntaxMemo): SearchAccess | false {
         // 摘要只在这次授权期间采集。祖先规则和递归链接的读证据不能替目标文件背书。
         const check: SearchCheck = { relative, syntaxMemo, dynamic: false };
@@ -496,11 +499,7 @@ export class KnowledgeAccessGate {
   allowsEvent(actor: KnowledgeActor, type: string, payload: unknown): boolean {
     if (!/^(?:vault\.|entity\.changed$)/.test(type)) return true;
     const state = this.state();
-    // An exact owner is inactive precisely when the freshly loaded state is
-    // inactive. Its eventual decision is already true in this case: there is
-    // no grant lookup, path check or binding stamp to perform. Never cache this
-    // decision; a new publication, pending write or unavailable state takes the
-    // normal guard path on the next event, also for an idle replay journal.
+    // An inactive exact owner needs no grant, path or stamp. Re-evaluate on every event, including replay.
     if (
       actor.caller === "desktop" &&
       actor.subject === "desktop" &&
