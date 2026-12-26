@@ -1,5 +1,5 @@
 import { hasPluginContributions, type CapabilityCatalogEntry, type PluginStatus } from "@huhu/contracts";
-import { Banner, Button, KeyValueGrid, type KeyValueItem } from "@huhu/ui";
+import { Banner, Button, IconButton, KeyValueGrid, type KeyValueItem } from "@huhu/ui";
 import { Blocks, ExternalLink, RotateCcw, Settings2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ModuleProps, SettingsPageContribution } from "../contributions.js";
@@ -7,6 +7,17 @@ import { PluginCenterSwitch } from "./PluginCenterSwitch.js";
 import { reasonText, RuntimeBadge, stateLabel } from "./PluginCenterStatus.js";
 import type { ExternalCommandRef } from "./run-command.js";
 import { requiresTrust, type PluginCenterActions, type PluginCenterRead } from "./usePluginCenterActions.js";
+import { useEngine } from "../engine-client/react.js";
+import { catalogReturn } from "./capability-link.js";
+
+function toolAvailability(entry?: CapabilityCatalogEntry) {
+  if (!entry) return "未核实";
+  if (!entry.exposable) return "不可对外开放";
+  if (entry.selected === null) return "未确认授权";
+  if (!entry.selected) return "未开放";
+  if (entry.exposed) return "已选择开放，主体授权须另行核实";
+  return "已选择开放，当前不可用";
+}
 
 type Props = {
   plugin: PluginStatus;
@@ -43,6 +54,10 @@ export function PluginCenterDetail({
   openUninstall,
   runCommand,
 }: Props) {
+  const engine = useEngine();
+  const canInspect = plugins.some(
+    (p) => p.id === "mcp" && p.contributes.modules.includes("mcp") && hasPluginContributions(p),
+  );
   const blocked = cannotChange(plugin);
   const settings = settingsPages.find((page) => page.plugin === plugin.id);
   const module = plugin.contributes?.modules[0];
@@ -228,19 +243,22 @@ export function PluginCenterDetail({
             )}
             {plugin.contributes.capabilities.map((name) => {
               const entry = catalog.isError ? undefined : registered?.find((item) => item.name === name);
-              const grant = !entry
-                ? "未核实"
-                : !entry.exposable
-                  ? "不可对外开放"
-                  : entry.selected === null
-                    ? "未确认授权"
-                    : entry.selected
-                      ? "已选择开放"
-                      : "未开放";
+
               return (
                 <div className="shell-plugin-capability" key={name}>
                   <code>{name}</code>
-                  <span>{grant}</span>
+                  <span>{toolAvailability(entry)}</span>
+                  {canInspect && onNavigate && entry?.exposable && (
+                    <IconButton
+                      icon={ExternalLink}
+                      label={`在能力目录核对 ${name}`}
+                      title={`在能力目录核对 ${name}`}
+                      onClick={() => {
+                        catalogReturn.set(engine, name);
+                        onNavigate("mcp");
+                      }}
+                    />
+                  )}
                 </div>
               );
             })}

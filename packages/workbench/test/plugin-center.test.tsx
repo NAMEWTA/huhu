@@ -280,7 +280,7 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
   reply = (name) =>
     name === "capabilities.list"
       ? ok([
-          { plugin: "任务", name: "tasks.list", exposable: true, selected: true },
+          { plugin: "任务", name: "tasks.list", exposable: true, selected: true, exposed: false },
           { plugin: "任务", name: "tasks.create", exposable: true, selected: false },
           { plugin: "任务", name: "tasks.internal", exposable: false, selected: false },
           { plugin: "其他", name: "tasks.unknown", exposable: true, selected: true },
@@ -295,7 +295,12 @@ test("声明的能力按当前连接标明授权，未核实项不推断为已�
     await act(flush);
     expect(
       [...byId("plugin-capabilities").querySelectorAll("code")].map((code) => code.parentElement?.textContent),
-    ).toEqual(["tasks.list已选择开放", "tasks.create未开放", "tasks.internal不可对外开放", "tasks.unknown未核实"]);
+    ).toEqual([
+      "tasks.list已选择开放，当前不可用",
+      "tasks.create未开放",
+      "tasks.internal不可对外开放",
+      "tasks.unknown未核实",
+    ]);
   });
   expect(writes()).toHaveLength(0);
 });
