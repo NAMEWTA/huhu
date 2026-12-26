@@ -46,6 +46,15 @@ export const FileTableDataRow = memo(function FileTableDataRow({
   onOpen,
 }: RowProps) {
   const selectable = entry.type === "file" || entry.type === "dir";
+  const checkbox = selection && selectable && (
+    <input
+      type="checkbox"
+      aria-label={`选择 ${entry.name}`}
+      checked={selected}
+      disabled={selection.disabled}
+      onChange={() => selection.toggle(entry.name)}
+    />
+  );
   return (
     <tr
       ref={measureRef}
@@ -67,27 +76,21 @@ export const FileTableDataRow = memo(function FileTableDataRow({
     >
       {selection && (
         <td>
-          {selectable && (
+          {checkbox && selection.handle ? (
             <div className="ssh-file-selection">
-              <input
-                type="checkbox"
-                aria-label={`选择 ${entry.name}`}
-                checked={selected}
-                disabled={selection.disabled}
-                onChange={() => selection.toggle(entry.name)}
-              />
-              {selection.handle && (
-                <span
-                  aria-hidden="true"
-                  className="ssh-file-drag-handle"
-                  data-testid="ssh-file-drag-handle"
-                  data-drag-enabled={selection.canDrag}
-                  {...selection.handle(entry.name)}
-                >
-                  <GripVertical size={14} />
-                </span>
-              )}
+              {checkbox}
+              <span
+                aria-hidden="true"
+                className="ssh-file-drag-handle"
+                data-testid="ssh-file-drag-handle"
+                data-drag-enabled={selection.canDrag}
+                {...selection.handle(entry.name)}
+              >
+                <GripVertical size={14} />
+              </span>
             </div>
+          ) : (
+            checkbox
           )}
         </td>
       )}

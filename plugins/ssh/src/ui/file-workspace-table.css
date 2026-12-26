@@ -111,6 +111,11 @@
     text-align: start;
   }
 
+  /* 单个复选框保持原来的块级尺寸，无需为每行建立弹性布局。 */
+  .ssh-file-table td > input[type="checkbox"] {
+    display: block;
+  }
+
   .ssh-file-selection {
     display: flex;
     align-items: center;
