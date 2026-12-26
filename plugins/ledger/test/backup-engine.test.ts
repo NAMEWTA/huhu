@@ -145,6 +145,15 @@ async function populate(notes = false) {
 
 test("L9 portable backup remaps financial relationships and preserves outcomes on another Vault", async () => {
   const source = await populate();
+  const category = await source.engine.call<{ id: string }>("ledger.dictionaries.save", {
+    ...(await source.version()),
+    kind: "category",
+    name: "家庭保险",
+  });
+  await source.engine.call("ledger.reports.savePreferences", {
+    ...(await source.version()),
+    healthCategories: { passiveIncome: [], insurance: [category.id] },
+  });
   expect(await source.engine.invoke("ledger.backups.export", { ...source.ref, modules: ["records"] })).toMatchObject({
     ok: false,
     error: { code: "INVALID_INPUT", details: { issues: { missing: ["accounts"] } } },
@@ -202,7 +211,16 @@ test("L9 portable backup remaps financial relationships and preserves outcomes o
   const restored = await target.call<Book>("ledger.backups.confirm", confirm);
   expect(restored.id).not.toBe(source.book.id);
   const targetRef = { bookId: restored.id };
-  const [raw] = (await target.call<AccountsView>("ledger.accounts.list", targetRef)).accounts;
+  const {
+    accounts: [raw],
+    dictionary,
+  } = await target.call<AccountsView>("ledger.accounts.list", targetRef);
+  const restoredCategory = dictionary.find((row) => row.name === "家庭保险");
+  expect(restoredCategory).toBeDefined();
+  expect(restoredCategory?.id).not.toBe(category.id);
+  expect(await target.call("ledger.reports.preferences", targetRef)).toMatchObject({
+    healthCategories: { passiveIncome: [], insurance: [restoredCategory?.id] },
+  });
   expect(raw?.id).not.toBe(source.account.id);
   expect(raw?.balanceMinor).toBe((await source.accounts()).accounts[0]?.balanceMinor);
   const records = await target.call<RecordsPage>("ledger.records.list", targetRef);

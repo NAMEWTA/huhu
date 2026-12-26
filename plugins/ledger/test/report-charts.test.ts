@@ -134,3 +134,15 @@ test("每日收支各自从零基线比较，保留横向短标签和完整时�
   expect(tip.textContent).toContain("支出 CNY 130.00");
   expect(tip.textContent).not.toContain("合计");
 });
+
+test.each([
+  ["CNY", 0.1 + 0.2, "0.3", 0.01],
+  ["KWD", -0.00000001, "0", 0.001],
+  ["KWD", 12345.678, "1.2345678万", 0.001],
+  ["JPY", 10001, "1.0001万", 1],
+] as const)("金额轴用 %s 的最小单位去浮点尾数，万元刻度不丢有效位", (currency, value, label, interval) => {
+  const option = cartesianOption(theme, currency, ["2026-01"], [{ name: "账户", amounts: ["1"] }], "bar");
+  expect(option.yAxis).toMatchObject({ name: currency, minInterval: interval });
+  const axis = option.yAxis as { axisLabel: { formatter(value: number): string } };
+  expect(axis.axisLabel.formatter(value)).toBe(label);
+});

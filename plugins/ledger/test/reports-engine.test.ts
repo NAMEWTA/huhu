@@ -404,3 +404,87 @@ test("两本账在 UTC 和台北之间切换时即时重算月界并保留流水
     }
   }
 });
+
+test("财务健康按账本保存分类映射，改名与保存卡片不丢失，撤销映射后重新使用默认分类", async () => {
+  const { engine, root, book, accounts, first, day } = await setup();
+  const bookId = book.id;
+  const version = async () => ({ bookId, expectedRevision: (await accounts()).book.revision });
+  const category = async (name: string) =>
+    engine.call<{ id: string }>("ledger.dictionaries.save", {
+      ...(await version()),
+      kind: "category",
+      name,
+      status: "active",
+    });
+  const passive = await category("房租回款");
+  const insurance = await category("年度保单");
+  for (const [type, amountMinor, categoryId] of [
+    ["income", "10000", passive.id],
+    ["expense", "1000", insurance.id],
+  ] as const)
+    await engine.call("ledger.records.create", {
+      ...(await version()),
+      title: type,
+      intentKey: randomUUID(),
+      record: {
+        type,
+        amountMinor,
+        categoryId,
+        currency: "CNY",
+        accountId: first.id,
+        occurredAt: ledgerBusinessDayRange(day, "Asia/Taipei").from,
+        tagIds: [],
+        payee: null,
+        memo: null,
+        attachmentIds: [],
+      },
+    });
+  const health = async (session: typeof engine) => {
+    const report = await session.call<ReportView>("ledger.reports.query", {
+      bookId,
+      from: day,
+      to: day,
+      chartDetail: true,
+    });
+    const metrics = report.series[0]!.charts!.health;
+    return ["财务自由度", "保障充足度"].map((label) => metrics.find((m) => m.label === label)?.score);
+  };
+  expect(await health(engine)).toEqual([20, 20]);
+  const healthCategories = { passiveIncome: [passive.id], insurance: [insurance.id] };
+  expect(
+    await engine.invoke("ledger.reports.savePreferences", {
+      ...(await version()),
+      healthCategories: { ...healthCategories, insurance: [first.id] },
+    }),
+  ).toMatchObject({ ok: false });
+  await engine.call("ledger.reports.savePreferences", { ...(await version()), healthCategories });
+  await engine.call("ledger.dictionaries.save", {
+    ...(await version()),
+    id: passive.id,
+    kind: "category",
+    name: "租金",
+    status: "active",
+  });
+  const cards = [
+    { id: "recent", visible: true },
+    { id: "balances", visible: true },
+    { id: "summary", visible: false },
+  ];
+  await engine.call("ledger.reports.savePreferences", { ...(await version()), cards });
+  await engine.close();
+  const reopened = await ledgerEngine(root);
+  cleanup.push(reopened.close);
+  const prefs = await reopened.call<{ revision: string }>("ledger.reports.preferences", { bookId });
+  expect(prefs).toMatchObject({ cards, healthCategories });
+  expect(await health(reopened)).toEqual([100, 100]);
+  await reopened.call("ledger.reports.savePreferences", {
+    bookId,
+    expectedRevision: prefs.revision,
+    healthCategories: null,
+  });
+  expect(await health(reopened)).toEqual([20, 20]);
+  expect(await reopened.call("ledger.reports.preferences", { bookId })).toMatchObject({
+    cards,
+    healthCategories: null,
+  });
+});

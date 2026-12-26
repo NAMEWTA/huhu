@@ -5,15 +5,14 @@ import {
   ledgerMinorToDecimal,
   ledgerSourceTime,
 } from "@huhu/contracts";
-import { FileInput, type DialogPresentation, Button, Dialog, FormDialog, Select } from "@huhu/ui";
+import { Field, Button, FormDialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
-import { createRequestId, useCapability, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
+import { createRequestId, useWorkbenchTimeZone, WorkbenchTimeZoneStatus } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { Book } from "../shared/books.js";
-import { maxAttachmentBytes, type AccountsView, type AttachmentRead, type RecordView } from "../shared/entries.js";
-import { bookVersion, downloadFile, fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
+import type { AccountsView, RecordView } from "../shared/entries.js";
+import { bookVersion, fieldValue, useLedgerAction } from "./primitives.js";
 import { AmountField, type AmountName } from "./AmountField.js";
-
 export const recordKinds = { expense: "支出", income: "收入", transfer: "转账" };
 type RecordKind = keyof typeof recordKinds;
 
@@ -32,6 +31,7 @@ export function RecordEditor({
   onClose(): void;
   onSaved(id: string, businessDate: string): void;
 }) {
+  const fieldId = useId();
   const [open, setOpen] = useState(true);
   const action = useLedgerAction();
   const settings = useWorkbenchTimeZone();
@@ -190,15 +190,16 @@ export function RecordEditor({
       )}
       main={
         <>
-          <LedgerField label="事项">
-            <input name="title" required maxLength={150} defaultValue={row?.title} />
-          </LedgerField>
+          <Field htmlFor={fieldId + "-title"} label="事项">
+            <input id={fieldId + "-title"} name="title" required maxLength={150} defaultValue={row?.title} />
+          </Field>
           {row?.offset ? (
             <p>此笔流水已平账。撤销整组后可修改金额、账户、方向和日期。</p>
           ) : (
             <>
-              <LedgerField label="交易类型">
+              <Field htmlFor={fieldId + "-type"} label="交易类型">
                 <Select
+                  id={fieldId + "-type"}
                   name="type"
                   value={type}
                   onChange={(event) => {
@@ -212,7 +213,7 @@ export function RecordEditor({
                     </option>
                   ))}
                 </Select>
-              </LedgerField>
+              </Field>
               <AmountField
                 name="amount"
                 currency={sourceCurrency}
@@ -236,8 +237,13 @@ export function RecordEditor({
             </>
           )}
           {type !== "transfer" && (
-            <LedgerField label="分类">
-              <Select name="category" value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
+            <Field htmlFor={fieldId + "-category"} label="分类">
+              <Select
+                id={fieldId + "-category"}
+                name="category"
+                value={category}
+                onChange={(event) => setCategory(event.currentTarget.value)}
+              >
                 <option value="">未分类</option>
                 {view.dictionary
                   .filter(
@@ -250,19 +256,20 @@ export function RecordEditor({
                     </option>
                   ))}
               </Select>
-            </LedgerField>
+            </Field>
           )}
-          <LedgerField label="备注">
-            <textarea name="memo" rows={3} maxLength={500} defaultValue={previous?.memo ?? ""} />
-          </LedgerField>
+          <Field htmlFor={fieldId + "-memo"} label="备注">
+            <textarea id={fieldId + "-memo"} name="memo" rows={3} maxLength={500} defaultValue={previous?.memo ?? ""} />
+          </Field>
         </>
       }
       aside={
         <>
           {!row?.offset && (
             <>
-              <LedgerField label={type === "transfer" ? "转出账户" : "资金账户"}>
+              <Field htmlFor={fieldId + "-account"} label={type === "transfer" ? "转出账户" : "资金账户"}>
                 <Select
+                  id={fieldId + "-account"}
                   name="account"
                   required
                   value={sourceId}
@@ -279,10 +286,11 @@ export function RecordEditor({
                     </option>
                   ))}
                 </Select>
-              </LedgerField>
+              </Field>
               {type === "transfer" && (
-                <LedgerField label="转入账户">
+                <Field htmlFor={fieldId + "-to"} label="转入账户">
                   <Select
+                    id={fieldId + "-to"}
                     name="to"
                     required
                     value={targetId}
@@ -302,7 +310,7 @@ export function RecordEditor({
                         </option>
                       ))}
                   </Select>
-                </LedgerField>
+                </Field>
               )}
               <WorkbenchTimeZoneStatus status={settings} />
               <CalendarDateField
@@ -316,9 +324,9 @@ export function RecordEditor({
               />
             </>
           )}
-          <LedgerField label="交易对方">
-            <input name="payee" maxLength={500} defaultValue={previous?.payee ?? ""} />
-          </LedgerField>
+          <Field htmlFor={fieldId + "-payee"} label="交易对方">
+            <input id={fieldId + "-payee"} name="payee" maxLength={500} defaultValue={previous?.payee ?? ""} />
+          </Field>
           {view.dictionary.some(({ kind }) => kind === "tag") && (
             <fieldset className="ledger-record-tags">
               <legend>标签</legend>
@@ -337,132 +345,5 @@ export function RecordEditor({
         </>
       }
     />
-  );
-}
-
-export function AttachmentsDialog({
-  presentation,
-  book,
-  recordId,
-  readOnly,
-  onClose,
-}: { book: Book; recordId: string; readOnly: boolean; onClose(): void } & { presentation?: DialogPresentation }) {
-  const query = useCapability<RecordView>("ledger.records.get", { bookId: book.id, recordId });
-  const action = useLedgerAction();
-  const [file, setFile] = useState<File>();
-  const [preparing, setPreparing] = useState(false);
-  const formId = useId();
-  const busy = preparing || action.working;
-  const view = query.data;
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!file || !view) return;
-    const form = event.currentTarget;
-    if (!file.size || file.size > maxAttachmentBytes) {
-      action.setError("请选择不超过 2 MiB 的文件");
-      return;
-    }
-    setPreparing(true);
-    try {
-      const base64 = await fileBase64(file);
-      if (
-        await action.run("ledger.attachments.upload", {
-          ...bookVersion(book),
-          recordId,
-          recordRevision: view.record.revision,
-          fileName: file.name,
-          mediaType: file.type || "application/octet-stream",
-          base64,
-        })
-      ) {
-        form.reset();
-        setFile(undefined);
-      }
-    } catch (error) {
-      action.setError(error instanceof Error ? error.message : "无法读取凭证");
-    } finally {
-      setPreparing(false);
-    }
-  }
-
-  async function download(attachmentId: string) {
-    const result = await action.run<import("zod").infer<typeof AttachmentRead>>(
-      "ledger.attachments.read",
-      { bookId: book.id, attachmentId },
-      false,
-    );
-    if (!result) return;
-    if (result.status === "missing") {
-      action.setError("凭证文件缺失或内容已变化");
-      return;
-    }
-    const bytes = Uint8Array.from(atob(result.base64), (value) => value.charCodeAt(0));
-    downloadFile(result.attachment.fileName, new Blob([bytes], { type: "application/octet-stream" }));
-  }
-
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="流水凭证"
-      error={action.error ?? query.error?.message}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      actions={
-        <>
-          <Button disabled={busy} onClick={onClose}>
-            完成
-          </Button>
-          {!readOnly && (
-            <Button form={formId} type="submit" variant="primary" disabled={busy || !file || !view}>
-              上传凭证
-            </Button>
-          )}
-        </>
-      }
-    >
-      {query.isPending ? (
-        <p role="status">正在读取凭证…</p>
-      ) : (
-        view && (
-          <>
-            <p>{view.title}</p>
-            {view.attachments.length === 0 ? (
-              <p>尚无凭证。</p>
-            ) : (
-              <ul className="hu-stack">
-                {view.attachments.map((attachment) => (
-                  <li key={attachment.id}>
-                    {attachment.fileName}{" "}
-                    {attachment.missing ? (
-                      <span>· 文件缺失</span>
-                    ) : (
-                      <Button
-                        disabled={busy}
-                        onClick={() => void download(attachment.id)}
-                        aria-label={`下载 ${attachment.fileName}`}
-                      >
-                        下载
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {!readOnly && (
-              <form id={formId} onSubmit={upload}>
-                <LedgerField label="选择凭证文件">
-                  <FileInput
-                    disabled={busy}
-                    name="attachment"
-                    onChange={(event) => setFile(event.currentTarget.files?.[0])}
-                  />
-                </LedgerField>
-              </form>
-            )}
-          </>
-        )
-      )}
-    </Dialog>
   );
 }

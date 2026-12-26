@@ -10,7 +10,7 @@ import { shiftMonth, type ReportView } from "../shared/reports.js";
 import { displayGroupedMoney } from "../shared/money.js";
 import { BudgetTotals } from "./Budgets.js";
 import { MonthlyTrend, categoryFilter, type OpenDrill } from "./ReportCharts.js";
-import { useRecordDrill } from "./Reports.js";
+import { useRecordDrill } from "./RecordDrill.js";
 
 export type CycleTarget = "fixed" | "loan";
 
@@ -85,21 +85,13 @@ export function OverviewReportCharts({
   const series = result.data.series.filter(({ count }) => count > 0);
   if (!series.length)
     return (
-      <>
-        <Card title={label + "支出分类"}>
-          <p className="muted">{label}暂无支出分类。</p>
-        </Card>
-        <Card
-          title="近六个月收支趋势"
-          metadata={
-            <Button variant="ghost" controlSize="compact" onClick={openReports}>
-              查看报表
-            </Button>
-          }
-        >
-          <p className="muted">近六个月暂无流水。</p>
-        </Card>
-      </>
+      <article className="ledger-analysis-guide hu-toolbar">
+        <h3>近六个月收支趋势</h3>
+        <span className="muted">{label}暂无支出分类。近六个月暂无流水。</span>
+        <Button variant="ghost" controlSize="compact" onClick={openReports}>
+          查看报表
+        </Button>
+      </article>
     );
   return (
     <>
@@ -157,55 +149,67 @@ export function OverviewActivityCards({
   const { budgetTotals, recurring, loans } = query.data;
   const next = recurring.nextAt;
 
-  return (
-    <div className="ledger-activity-cards">
-      <Card
-        title="当月预算"
-        metadata={
-          <Button variant="ghost" controlSize="compact" onClick={openBudgets}>
-            查看本月预算
-          </Button>
-        }
-      >
-        {budgetTotals.length ? <BudgetTotals totals={budgetTotals} /> : <p className="muted">本月暂无预算。</p>}
+  const items = [
+    {
+      title: "当月预算",
+      empty: "本月暂无预算。",
+      action: "查看本月预算",
+      open: openBudgets,
+      content: budgetTotals.length > 0 && <BudgetTotals totals={budgetTotals} />,
+    },
+    {
+      title: "固定收支下一期",
+      empty: "暂无已排定的下一期。",
+      action: "查看固定收支",
+      open: () => openCycles("fixed"),
+      content: next && (
+        <p>
+          <time dateTime={next}>{formatVaultInstant(next, zone)}</time>
+        </p>
+      ),
+      status: (recurring.rules > 0 || recurring.failedPeriods > 0) && (
+        <p className="muted">
+          {recurring.enabled} 项启用 · {recurring.failedPeriods} 期需处理
+        </p>
+      ),
+    },
+    {
+      title: "贷款补记",
+      empty: "暂无贷款。",
+      action: "查看贷款补记",
+      open: () => openCycles("loan"),
+      content: loans.count > 0 && (
+        <p>
+          {loans.count} 项贷款 · 已补记 {loans.generated} / {loans.installments} 期
+        </p>
+      ),
+    },
+  ];
+  const hasActivity = items.some((item) => item.content || item.status);
+  const sections = items.map(({ title, empty, action, open, content, status }) => {
+    const button = (
+      <Button variant="ghost" controlSize="compact" onClick={open}>
+        {action}
+      </Button>
+    );
+    return hasActivity ? (
+      <Card key={title} title={title} metadata={button}>
+        {content || <p className="muted">{empty}</p>}
+        {status}
       </Card>
-      <Card
-        title="固定收支下一期"
-        metadata={
-          <Button variant="ghost" controlSize="compact" onClick={() => openCycles("fixed")}>
-            查看固定收支
-          </Button>
-        }
-      >
-        {next ? (
-          <p>
-            <time dateTime={next}>{formatVaultInstant(next, zone)}</time>
-          </p>
-        ) : (
-          <p className="muted">暂无已排定的下一期。</p>
-        )}
-        {(recurring.rules > 0 || recurring.failedPeriods > 0) && (
-          <p className="muted">
-            {recurring.enabled} 项启用 · {recurring.failedPeriods} 期需处理
-          </p>
-        )}
-      </Card>
-      <Card
-        title="贷款补记"
-        metadata={
-          <Button variant="ghost" controlSize="compact" onClick={() => openCycles("loan")}>
-            查看贷款补记
-          </Button>
-        }
-      >
-        {loans.count ? (
-          <p>
-            {loans.count} 项贷款 · 已补记 {loans.generated} / {loans.installments} 期
-          </p>
-        ) : (
-          <p className="muted">暂无贷款。</p>
-        )}
-      </Card>
-    </div>
+    ) : (
+      <article key={title}>
+        <h3>{title}</h3>
+        <span className="muted">{empty}</span>
+        {button}
+      </article>
+    );
+  });
+  return hasActivity ? (
+    <div className="ledger-activity-cards">{sections}</div>
+  ) : (
+    <nav aria-label="预算与期次指引" className="ledger-activity-guide">
+      {sections}
+    </nav>
   );
 }

@@ -1,0 +1,262 @@
+@layer modules {
+  .ledger-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+    gap: 16px;
+    min-inline-size: 0;
+  }
+
+  .ledger-distributions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @container ledger-page (max-width: 760px) {
+    .ledger-distributions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .ledger-calendar-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .ledger-calendar-navigation {
+    display: flex;
+    gap: var(--space-1);
+    margin-inline-start: auto;
+  }
+  .ledger-calendar-grid table {
+    table-layout: fixed;
+  }
+  .ledger-calendar-grid td {
+    min-inline-size: 0;
+    block-size: 46px;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+  .ledger-calendar-grid td[data-calendar-selected] {
+    background: var(--accent-soft);
+  }
+  @media (pointer: coarse) {
+    /* 表格在 ReportTable 内横滚，给七个紧凑按钮各自留足两位数字和内边距。 */
+    .ledger-calendar-grid table {
+      min-inline-size: calc(7 * max(var(--control-hit-size), 2ch + var(--space-4)));
+    }
+    .ledger-calendar-grid :is(th, td) {
+      padding-inline: 0;
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+  @container ledger-page (max-width: 850px) {
+    .ledger-summary-grid[data-balance] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container ledger-page (max-width: 760px) {
+    /* 筛选后列表很短，空态操作靠左，避开右下角的记账回执。 */
+    .ledger-record-table .hu-empty-state {
+      align-items: flex-start;
+      text-align: start;
+      min-block-size: 0;
+    }
+    .ledger-calendar-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container ledger-page (max-width: 480px) {
+    .ledger-summary-grid:not([data-balance]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ledger-summary-grid:not([data-balance]) > :last-child {
+      grid-column: 1 / -1;
+    }
+    .ledger-summary-grid > .hu-card {
+      padding: var(--space-3);
+    }
+    .ledger-book-controls {
+      flex: 1 1 8rem;
+    }
+    .ledger-money-list > div {
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .ledger-money-list dd {
+      margin-inline-start: auto;
+    }
+  }
+  .ledger-report-row {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    white-space: normal;
+    inline-size: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .ledger-report-label {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ledger-report-row .ledger-amount:first-of-type {
+    margin-inline-start: auto;
+  }
+  .ledger-chart-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+  .ledger-chart {
+    position: relative;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: clamp(206px, 25cqi, 258px);
+    overflow: hidden;
+  }
+  .ledger-chart-tooltip > div:first-child {
+    font-weight: 600;
+  }
+  .ledger-chart-compact {
+    block-size: max(164px, 9.5rem);
+  }
+  .ledger-chart-table {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .ledger-chart-table td {
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+  .ledger-chart-table caption {
+    text-align: start;
+    color: var(--muted);
+  }
+  .ledger-chart-table caption.ledger-caption-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ledger-chart-tooltip {
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    max-inline-size: 12rem;
+    overflow-wrap: anywhere;
+  }
+  .ledger-budget-card {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .ledger-budget-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .ledger-budget-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-2);
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .ledger-budget-totals > li,
+  .ledger-budget-progress {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+  .ledger-budget-progress progress {
+    inline-size: min(100%, 15rem);
+    min-inline-size: 5rem;
+  }
+  .ledger-budget-fields {
+    display: grid;
+    min-inline-size: 0;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .ledger-budget-fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 12px;
+  }
+  .ledger-budget-table {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+  .ledger-budget-table caption {
+    text-align: start;
+    color: var(--muted);
+  }
+  .ledger-budget-table td {
+    white-space: nowrap;
+  }
+  .ledger-budget-table th[scope="row"] {
+    min-inline-size: 8rem;
+    font-weight: 500;
+  }
+  .ledger-reference-list {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  .ledger-reference-list > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    padding-block: 8px;
+  }
+  .ledger-resource-path,
+  .ledger-review-markdown {
+    overflow-wrap: anywhere;
+  }
+  .ledger-resource-choices {
+    display: grid;
+    gap: 4px;
+    max-block-size: 18rem;
+    overflow-y: auto;
+  }
+  .ledger-resource-choices label {
+    display: flex;
+    align-items: center;
+    min-block-size: 28px;
+    gap: 8px;
+  }
+  @media (pointer: coarse) {
+    .ledger-resource-choices label {
+      min-block-size: 44px;
+    }
+  }
+  .ledger-review-markdown {
+    white-space: pre-wrap;
+    padding: 12px;
+    margin: 0;
+    background: var(--muted-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+  }
+  .ledger-activity-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: var(--space-4);
+  }
+}

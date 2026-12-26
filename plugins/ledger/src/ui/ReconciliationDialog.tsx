@@ -1,4 +1,4 @@
-import { type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
+import { Field, type DialogPresentation, Button, Dialog, Select } from "@huhu/ui";
 import { useCapability } from "@huhu/workbench";
 import { useId, useRef, useState, type FormEvent } from "react";
 import type { AccountsView, RecordFilters } from "../shared/entries.js";
@@ -12,7 +12,7 @@ import type {
   ReconciliationRow,
 } from "../shared/reconciliation.js";
 import { recordKinds } from "./RecordEditor.js";
-import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
+import { displayMoney, fieldValue, useLedgerAction } from "./primitives.js";
 
 export type ReconciliationTarget =
   | { mode: "merge" }
@@ -247,8 +247,8 @@ export function ReconciliationDialog({
               ))}
             </ul>
             {!review && target.mode === "merge" && (
-              <LedgerField label="保留流水">
-                <Select name="keeper" required defaultValue={group[0]?.record.id}>
+              <Field htmlFor={formId + "-keeper"} label="保留流水">
+                <Select id={formId + "-keeper"} name="keeper" required defaultValue={group[0]?.record.id}>
                   {group
                     .filter(({ record }) => !excluded.includes(record.id))
                     .map((row) => (
@@ -257,7 +257,7 @@ export function ReconciliationDialog({
                       </option>
                     ))}
                 </Select>
-              </LedgerField>
+              </Field>
             )}
             {review?.mode === "offset" && (
               <p>平账金额 {displayMoney(review.preview.amountMinor, review.preview.currency)}。整组从收支统计排除。</p>
@@ -270,8 +270,8 @@ export function ReconciliationDialog({
                 </p>
                 {blockedMerge && <p role="alert">选中流水关联了不同计划期次，请保留独立流水。</p>}
                 {review.preview.accounts.length > 1 && (
-                  <LedgerField label="保留账户">
-                    <Select name="account" required defaultValue="">
+                  <Field htmlFor={formId + "-account"} label="保留账户">
+                    <Select id={formId + "-account"} name="account" required defaultValue="">
                       <option value="" disabled>
                         选择账户
                       </option>
@@ -281,11 +281,11 @@ export function ReconciliationDialog({
                         </option>
                       ))}
                     </Select>
-                  </LedgerField>
+                  </Field>
                 )}
                 {review.preview.toAccounts.length > 1 && (
-                  <LedgerField label="保留转入账户">
-                    <Select name="dest" required defaultValue="">
+                  <Field htmlFor={formId + "-dest"} label="保留转入账户">
+                    <Select id={formId + "-dest"} name="dest" required defaultValue="">
                       <option value="" disabled>
                         选择转入账户
                       </option>
@@ -295,11 +295,11 @@ export function ReconciliationDialog({
                         </option>
                       ))}
                     </Select>
-                  </LedgerField>
+                  </Field>
                 )}
                 {review.preview.categories.length > 1 && (
-                  <LedgerField label="保留分类">
-                    <Select name="category" required defaultValue="">
+                  <Field htmlFor={formId + "-category"} label="保留分类">
+                    <Select id={formId + "-category"} name="category" required defaultValue="">
                       <option value="" disabled>
                         选择分类
                       </option>
@@ -309,12 +309,18 @@ export function ReconciliationDialog({
                         </option>
                       ))}
                     </Select>
-                  </LedgerField>
+                  </Field>
                 )}
                 {review.preview.memoOverflow && <p>合并备注超过 500 字，请复核要保留的内容。</p>}
-                <LedgerField label="合并备注">
-                  <textarea name="memo" rows={3} maxLength={500} defaultValue={review.preview.suggestedMemo ?? ""} />
-                </LedgerField>
+                <Field htmlFor={formId + "-memo"} label="合并备注">
+                  <textarea
+                    id={formId + "-memo"}
+                    name="memo"
+                    rows={3}
+                    maxLength={500}
+                    defaultValue={review.preview.suggestedMemo ?? ""}
+                  />
+                </Field>
               </>
             )}
           </>
@@ -322,29 +328,45 @@ export function ReconciliationDialog({
           <>
             {target.mode === "merge" ? (
               <>
-                <LedgerField label="时间匹配精度">
-                  <Select name="precision" defaultValue="minute">
+                <Field htmlFor={formId + "-precision"} label="时间匹配精度">
+                  <Select id={formId + "-precision"} name="precision" defaultValue="minute">
                     <option value="second">同一秒</option>
                     <option value="minute">同一分钟</option>
                     <option value="day">同一业务日</option>
                     <option value="any">不限</option>
                   </Select>
-                </LedgerField>
+                </Field>
                 <label>
                   <input name="samePayee" type="checkbox" defaultChecked /> 交易对方相同
                 </label>
               </>
             ) : (
-              <LedgerField label="最大相隔天数">
-                <input name="windowDays" required type="number" min={1} max={365} defaultValue={30} />
-              </LedgerField>
+              <Field htmlFor={formId + "-windowDays"} label="最大相隔天数">
+                <input
+                  id={formId + "-windowDays"}
+                  name="windowDays"
+                  required
+                  type="number"
+                  min={1}
+                  max={365}
+                  defaultValue={30}
+                />
+              </Field>
             )}
             <label>
               <input name="sameAccount" type="checkbox" defaultChecked={target.mode === "merge"} /> 资金账户相同
             </label>
-            <LedgerField label="最低备注相似度">
-              <input name="similarity" required type="number" min={0} max={100} defaultValue={0} />
-            </LedgerField>
+            <Field htmlFor={formId + "-similarity"} label="最低备注相似度">
+              <input
+                id={formId + "-similarity"}
+                name="similarity"
+                required
+                type="number"
+                min={0}
+                max={100}
+                defaultValue={0}
+              />
+            </Field>
             {candidates && (
               <>
                 <p role="status">

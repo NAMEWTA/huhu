@@ -16,7 +16,7 @@ import { BookId, type Book, type BookList, type CreateBook, type RemovalPreview 
 import { AccountLabels, Attachment, DictionaryItem, EntryId } from "../shared/entries.js";
 import { ImportMapping, ImportReceipt } from "../shared/imports.js";
 import { RecordReference } from "../shared/reconciliation.js";
-import { defaultCards, HolidayData, HolidayYear, ReportCards } from "../shared/reports.js";
+import { defaultCards, HealthCategories, HolidayData, HolidayYear, ReportCards } from "../shared/reports.js";
 import { RecurringPeriod, RecurringRule } from "../shared/recurring.js";
 import { Budget } from "../shared/budgets.js";
 import { Loan, LoanPayment } from "../shared/loans.js";
@@ -54,6 +54,7 @@ export const stateSchema = z.strictObject({
   recordReferences: z.array(RecordReference).default([]),
   resourceReferences: z.array(Reference).default([]),
   reportCards: ReportCards.default(defaultCards),
+  healthCategories: HealthCategories.nullable().default(null),
   holidays: z.record(HolidayYear, HolidayData).default({}),
   budgets: z.array(Budget).default([]),
   loans: z.array(Loan).default([]),

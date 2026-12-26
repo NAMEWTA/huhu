@@ -1,4 +1,5 @@
 import { Card } from "@huhu/ui";
+import { useMemo } from "react";
 import type { ReportView } from "../shared/reports.js";
 import {
   CategoryTable,
@@ -14,6 +15,25 @@ import {
 type Flow = ReportView["series"][number];
 
 export function ReportActivity({ row, open }: { row: Flow; open: OpenDrill }) {
+  const { currency, charts } = row;
+  const { periods, expenses, directions } = useMemo(() => {
+    const periods =
+      charts?.periods.map(({ from, to, categories }) => ({
+        from,
+        to,
+        categories: categories.filter((item) => item.kind === "expense"),
+      })) ?? [];
+    const expenses = row.categories.filter((category) => category.kind === "expense");
+    const directions = (["income", "expense"] as const).map((kind) => ({
+      kind,
+      label: kind === "income" ? "收入" : "支出",
+      categories: kind === "expense" ? expenses : row.categories.filter((category) => category.kind === "income"),
+      accounts: row.accounts
+        .map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor }))
+        .filter((account) => account.amountMinor !== "0"),
+    }));
+    return { periods, expenses, directions };
+  }, [row, charts]);
   if (!row.count)
     return (
       <Card title="收支趋势">
@@ -22,26 +42,10 @@ export function ReportActivity({ row, open }: { row: Flow; open: OpenDrill }) {
         </p>
       </Card>
     );
-  const { currency, charts } = row;
-  const periods =
-    charts?.periods.map(({ from, to, categories }) => ({
-      from,
-      to,
-      categories: categories.filter((item) => item.kind === "expense"),
-    })) ?? [];
   const spending = periods.filter((period) => period.categories.length);
   const compareMonths = charts && activeMonths(charts.months).length > 1;
   const openCategory = (category: { label: string; id: string | null }, { from, to }: { from: string; to: string }) =>
     open(category.label, { from, to, types: ["expense"], ...categoryFilter(category.id) });
-  const expenses = row.categories.filter((category) => category.kind === "expense");
-  const directions = (["income", "expense"] as const).map((kind) => ({
-    kind,
-    label: kind === "income" ? "收入" : "支出",
-    categories: kind === "expense" ? expenses : row.categories.filter((category) => category.kind === "income"),
-    accounts: row.accounts
-      .map((account) => ({ ...account, amountMinor: kind === "income" ? account.incomeMinor : account.expenseMinor }))
-      .filter((account) => account.amountMinor !== "0"),
-  }));
   const daily = <DailyFlow days={row.days} currency={currency} open={open} />;
   return (
     <>

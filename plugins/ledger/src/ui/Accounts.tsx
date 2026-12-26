@@ -1,5 +1,5 @@
 import { ledgerDecimalToMinor, ledgerMinorToDecimal } from "@huhu/contracts";
-import { DialogPresence, Banner, Button, Dialog, Select } from "@huhu/ui";
+import { Field, DialogPresence, Banner, Button, Dialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { useCapability } from "@huhu/workbench";
@@ -10,7 +10,7 @@ import type { AccountsView, BasePreview, DictionaryItem } from "../shared/entrie
 import { displayGroupedMoney } from "../shared/money.js";
 import { accountTypes, useAccountEditor } from "./AccountEditor.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
-import { bookVersion, displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
+import { bookVersion, displayMoney, fieldValue, useLedgerAction } from "./primitives.js";
 
 type AccountRow = AccountsView["accounts"][number];
 const dictionaryKinds: Record<DictionaryItem["kind"], string> = {
@@ -248,18 +248,24 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
               <form id={formId} className="hu-stack" onSubmit={submit}>
                 {editor.kind === "dictionary" ? (
                   <>
-                    <LedgerField label="字典类别">
-                      <Select name="kind" disabled={!!editor.row} defaultValue={editor.row?.kind}>
+                    <Field htmlFor={formId + "-kind"} label="字典类别">
+                      <Select id={formId + "-kind"} name="kind" disabled={!!editor.row} defaultValue={editor.row?.kind}>
                         {Object.entries(dictionaryKinds).map(([kind, label]) => (
                           <option key={kind} value={kind}>
                             {label}
                           </option>
                         ))}
                       </Select>
-                    </LedgerField>
-                    <LedgerField label="字典名称">
-                      <input name="name" required maxLength={100} defaultValue={editor.row?.name} />
-                    </LedgerField>
+                    </Field>
+                    <Field htmlFor={formId + "-name"} label="字典名称">
+                      <input
+                        id={formId + "-name"}
+                        name="name"
+                        required
+                        maxLength={100}
+                        defaultValue={editor.row?.name}
+                      />
+                    </Field>
                   </>
                 ) : preview ? (
                   <>
@@ -286,14 +292,15 @@ export function AccountsSection({ book, readOnly }: { book: Book; readOnly: bool
                       required
                       defaultValue={view.businessDate}
                     />
-                    <LedgerField label="日初校准余额">
+                    <Field htmlFor={formId + "-balance"} label="日初校准余额">
                       <input
+                        id={formId + "-balance"}
                         name="balance"
                         inputMode="decimal"
                         required
                         defaultValue={ledgerMinorToDecimal(editor.row.balanceMinor, editor.row.currency)}
                       />
-                    </LedgerField>
+                    </Field>
                     <ul aria-label="余额基准历史">
                       {editor.row.bases.map((base) => (
                         <li key={base.revision}>

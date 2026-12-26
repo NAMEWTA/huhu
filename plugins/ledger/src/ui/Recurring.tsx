@@ -4,72 +4,22 @@ import {
   PlanMutationResultSchema,
   type PlanOperationInput,
 } from "@huhu/contracts";
-import { DialogPresence, type DialogPresentation, Badge, Banner, Dialog, Select } from "@huhu/ui";
+import { Field, DialogPresence, Badge, Banner, Dialog, Select } from "@huhu/ui";
 import { CalendarDateField } from "@huhu/ui/date-controls";
 import { DataTable } from "@huhu/ui/data-table";
 import { SwipeCategoryBar } from "@huhu/ui/swipe-categories";
-import { Button, Disclosure } from "@huhu/ui/controls";
+import { Button } from "@huhu/ui/controls";
 import { randomUuidV4, useCapability, useEngine, writeAutomationPlanLink, type ModuleProps } from "@huhu/workbench";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import type { Book } from "../shared/books.js";
 import type { AccountsView } from "../shared/entries.js";
-import {
-  RecurringInput,
-  recurringLabels,
-  type RecurringList,
-  type RecurringPeriod,
-  type RecurringPreview,
-} from "../shared/recurring.js";
+import { RecurringInput, recurringLabels, type RecurringList, type RecurringPeriod } from "../shared/recurring.js";
 import { LedgerLayout } from "./LedgerLayout.js";
 import type { CycleTarget } from "./OverviewActivity.js";
-import { displayMoney, fieldValue, LedgerField, useLedgerAction } from "./primitives.js";
-
+import { displayMoney, fieldValue, useLedgerAction } from "./primitives.js";
+import { PeriodReceipts, Preview } from "./RecurringPeriods.js";
 type PlanSummary = NonNullable<RecurringList["rows"][number]["plan"]>;
 type PlanWrite = PlanOperationInput & { operation: "delete" | "pause" | "resume" };
-
-function PeriodReceipts({
-  periods,
-  busy,
-  onRetry,
-}: {
-  periods: RecurringPeriod[];
-  busy: boolean;
-  onRetry: ((id: string) => void) | undefined;
-}) {
-  const failed = periods.filter((period) => period.state === "failed");
-  const generated = periods.filter((period) => period.state === "generated");
-  return (
-    <>
-      {failed.map((period) => (
-        <Banner
-          key={period.periodId}
-          tone="danger"
-          action={
-            onRetry && (
-              <Button disabled={busy} onClick={() => onRetry(period.periodId)}>
-                重试原期次
-              </Button>
-            )
-          }
-        >
-          <time dateTime={period.date}>{period.date}</time> · {period.error || "期次生成失败"}
-        </Banner>
-      ))}
-      {generated.length > 0 && (
-        <Disclosure label="期次与回执" count={generated.length}>
-          <ul>
-            {generated.map((period) => (
-              <li key={period.periodId}>
-                <time dateTime={period.date}>{period.date}</time> · 已生成{" "}
-                {period.recordId && <code>{period.recordId}</code>}
-              </li>
-            ))}
-          </ul>
-        </Disclosure>
-      )}
-    </>
-  );
-}
 
 export function LedgerRecurringPage({
   book,
@@ -398,15 +348,19 @@ export function LedgerRecurringPage({
                   defaultValue={calendar.rule.startOn}
                   {...(zone && { timeZone: zone })}
                 />
-                <LedgerField label="重复周期">
-                  <Select name="frequency" defaultValue={calendar.rule.frequency}>
+                <Field htmlFor={createForm + "-calendarFrequency"} label="重复周期">
+                  <Select
+                    id={createForm + "-calendarFrequency"}
+                    name="frequency"
+                    defaultValue={calendar.rule.frequency}
+                  >
                     {Object.entries(recurringLabels).map(([id, title]) => (
                       <option key={id} value={id}>
                         {title}
                       </option>
                     ))}
                   </Select>
-                </LedgerField>
+                </Field>
                 <Button type="submit" variant="primary" disabled={action.working}>
                   保存日历
                 </Button>
@@ -479,27 +433,27 @@ export function LedgerRecurringPage({
               }
             >
               <form id={createForm} className="hu-stack" onSubmit={(event) => void create(event)}>
-                <LedgerField label="固定收支名称">
-                  <input name="title" required maxLength={150} />
-                </LedgerField>
-                <LedgerField label="收支方向">
-                  <Select name="type" defaultValue="expense">
+                <Field htmlFor={createForm + "-title"} label="固定收支名称">
+                  <input id={createForm + "-title"} name="title" required maxLength={150} />
+                </Field>
+                <Field htmlFor={createForm + "-type"} label="收支方向">
+                  <Select id={createForm + "-type"} name="type" defaultValue="expense">
                     <option value="expense">支出</option>
                     <option value="income">收入</option>
                   </Select>
-                </LedgerField>
-                <LedgerField label="资金账户">
-                  <Select name="account" required>
+                </Field>
+                <Field htmlFor={createForm + "-account"} label="资金账户">
+                  <Select id={createForm + "-account"} name="account" required>
                     {formAccounts.map(({ id, name, currency }) => (
                       <option key={id} value={id}>
                         {name} · {currency}
                       </option>
                     ))}
                   </Select>
-                </LedgerField>
-                <LedgerField label="金额">
-                  <input name="amount" required inputMode="decimal" />
-                </LedgerField>
+                </Field>
+                <Field htmlFor={createForm + "-amount"} label="金额">
+                  <input id={createForm + "-amount"} name="amount" required inputMode="decimal" />
+                </Field>
                 <CalendarDateField
                   label="起始业务日"
                   showLabel
@@ -508,57 +462,23 @@ export function LedgerRecurringPage({
                   required
                   defaultValue={day}
                 />
-                <LedgerField label="重复周期">
-                  <Select name="frequency" defaultValue="monthly">
+                <Field htmlFor={createForm + "-frequency"} label="重复周期">
+                  <Select id={createForm + "-frequency"} name="frequency" defaultValue="monthly">
                     {Object.entries(recurringLabels).map(([id, title]) => (
                       <option key={id} value={id}>
                         {title}
                       </option>
                     ))}
                   </Select>
-                </LedgerField>
-                <LedgerField label="备注">
-                  <input name="memo" maxLength={500} />
-                </LedgerField>
+                </Field>
+                <Field htmlFor={createForm + "-memo"} label="备注">
+                  <input id={createForm + "-memo"} name="memo" maxLength={500} />
+                </Field>
               </form>
             </Dialog>
           ) : null
         }
       </DialogPresence>
     </LedgerLayout>
-  );
-}
-
-function Preview({
-  presentation,
-  bookId,
-  ruleId,
-  close,
-}: { bookId: string; ruleId: string; close(): void } & { presentation?: DialogPresentation }) {
-  const preview = useCapability<RecurringPreview>("ledger.recurring.preview", { bookId, ruleId });
-  return (
-    <Dialog
-      {...(presentation ?? { open: true })}
-      title="预览固定收支补期"
-      onClose={close}
-      error={preview.error?.message}
-    >
-      {preview.isPending ? <p role="status">正在读取原期次…</p> : null}
-      {preview.data ? (
-        <>
-          <p>{preview.data.nextDate ? `下一业务日 ${preview.data.nextDate}` : "暂无下一期"}</p>
-          {preview.data.pending.length ? (
-            <ul>
-              {preview.data.pending.map(({ periodId, date }) => (
-                <li key={periodId}>{date} · 等待统一计划处理</li>
-              ))}
-            </ul>
-          ) : (
-            <p>没有待补期次。</p>
-          )}
-          {preview.data.truncated ? <p>仍有较早期次等待补齐。</p> : null}
-        </>
-      ) : null}
-    </Dialog>
   );
 }

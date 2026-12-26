@@ -69,8 +69,23 @@ export const defaultCards: ReportCards = [
   { id: "balances", visible: true },
   { id: "recent", visible: true },
 ];
-export const ReportsPreferences = z.strictObject({ revision: z.string(), cards: ReportCards });
-export const SaveReportsPreferences = BookVersion.extend({ cards: ReportCards });
+const categoryIds = z.array(EntryId).refine((ids) => new Set(ids).size === ids.length, "分类不可重复");
+export const HealthCategories = z.strictObject({ passiveIncome: categoryIds, insurance: categoryIds });
+export type HealthCategories = z.infer<typeof HealthCategories>;
+export const ReportsPreferences = z.strictObject({
+  revision: z.string(),
+  cards: ReportCards,
+  healthCategories: HealthCategories.nullable(),
+});
+export type ReportsPreferences = z.infer<typeof ReportsPreferences>;
+export const SaveReportsPreferences = BookVersion.extend({
+  cards: ReportCards.optional(),
+  healthCategories: HealthCategories.nullable().optional(),
+}).refine((input) => input.cards !== undefined || input.healthCategories !== undefined, "请选择需要保存的报表设置");
+export function defaultHealthCategories(categories: ReadonlyMap<string, string>): HealthCategories {
+  const matches = (names: string[]) => [...categories].filter(([, name]) => names.includes(name)).map(([id]) => id);
+  return { passiveIncome: matches(["投资收益", "分红"]), insurance: matches(["保险"]) };
+}
 
 export const HolidayYear = z.string().regex(/^\d{4}$/u);
 export const HolidayData = z

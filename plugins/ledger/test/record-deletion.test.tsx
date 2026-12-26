@@ -268,6 +268,10 @@ test("立即切至知识库并返回仍隐藏原行，第 4 秒跨页撤销原�
 });
 
 test("第 4999 毫秒仍可撤销，满 5 秒仅对原库原账本原版本提交一次", async () => {
+  const same = queryKey(client.vaultId, "ledger.reports.query", { bookId: "book-a" });
+  const other = queryKey(client.vaultId, "ledger.reports.query", { bookId: "book-b" });
+  client.queries.setQueryData(same, {});
+  client.queries.setQueryData(other, {});
   await leaveRecords();
   await advance(4998);
   expect(business()).toEqual([]);
@@ -290,6 +294,8 @@ test("第 4999 毫秒仍可撤销，满 5 秒仅对原库原账本原版本提�
   await advance(5000);
   expect(business()).toEqual(["ledger.records.list", preview, batch]);
   expect(client.invalidateQueries).toHaveBeenCalledOnce();
+  expect(client.queries.getQueryState(same)?.isInvalidated).toBe(true);
+  expect(client.queries.getQueryState(other)?.isInvalidated).toBe(false);
 });
 
 test("外部更新变更流水版本，拒绝删除并告知，不能用新版本重试", async () => {

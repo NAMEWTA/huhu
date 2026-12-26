@@ -85,7 +85,14 @@ export function cartesianOption(
   series: MoneySeries[],
   mode: "overview" | "line" | "bar" | "daily",
 ): EChartsOption {
-  const scale = 10 ** (ledgerMinorToDecimal("0", currency).split(".")[1]?.length ?? 0);
+  const digits = ledgerMinorToDecimal("0", currency).split(".")[1]?.length ?? 0;
+  const scale = 10 ** digits;
+  const tick = (value: number) => {
+    const rounded = Number(value.toFixed(digits));
+    return Math.abs(rounded) >= 10_000
+      ? String(Number((rounded / 10_000).toFixed(digits + 4))) + "万"
+      : String(rounded);
+  };
   const stacked = mode === "bar";
   const compact = mode === "overview";
   const bar = mode !== "line";
@@ -155,7 +162,7 @@ export function cartesianOption(
   return {
     ...base(theme),
     legend: legend(theme),
-    grid: { top: 16, right: bar ? 10 : 26, bottom: 36, left: compact ? 10 : 4, containLabel: true },
+    grid: { top: compact ? 16 : 32, right: bar ? 10 : 26, bottom: 36, left: compact ? 10 : 4, containLabel: true },
     // Formatter amounts come from the exact DTO strings rather than the plotted coordinates.
     tooltip: {
       ...tooltip(theme),
@@ -201,11 +208,14 @@ export function cartesianOption(
     yAxis: {
       type: "value",
       show: !compact,
+      name: currency,
+      nameGap: 10,
+      nameTextStyle: { color: theme.muted, align: "left" },
       splitNumber: 4,
       minInterval: 1 / scale,
       axisLabel: {
         color: theme.muted,
-        formatter: (value: number) => (Math.abs(value) >= 10_000 ? `${value / 10_000}万` : String(value)),
+        formatter: tick,
       },
       splitLine: { lineStyle: { color: theme.border, type: "dashed" } },
     },

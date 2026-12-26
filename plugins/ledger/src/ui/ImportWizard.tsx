@@ -19,9 +19,9 @@ import {
 } from "../shared/imports.js";
 import { recordKinds } from "./RecordEditor.js";
 import type { z } from "zod";
-import { fieldValue, fileBase64, LedgerField, useLedgerAction } from "./primitives.js";
+import { fieldValue, fileBase64, useLedgerAction } from "./primitives.js";
 import { ImportReview, type Row, canSelect } from "./ImportReview.js";
-
+import { ImportFix } from "./ImportFix.js";
 const names: Record<BillSource, string> = {
   csv: "通用 CSV",
   alipay: "支付宝 CSV",
@@ -66,9 +66,8 @@ export function ImportWizard({
   const [custom, setCustom] = useState(false);
   const [editingSource, setEditingSource] = useState(false);
   const [preview, setPreview] = useState<ImportPreview>();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [fix, setFix] = useState<Row>();
-  const [fixKind, setFixKind] = useState<Row["kind"]>(null);
   const [fixSession, setFixSession] = useState(0);
   const [result, setResult] = useState<ImportResult>();
   const [reading, setReading] = useState(false);
@@ -79,8 +78,6 @@ export function ImportWizard({
   const formId = useId();
   const busy = reading || action.working;
   const { book } = view;
-  const accounts = view.accounts.filter(({ status }) => status === "active");
-  const categories = view.dictionary.filter(({ status, kind }) => status === "active" && kind === "category");
 
   async function chooseFile(next: File | undefined) {
     const attempt = ++fileScan.current;
@@ -113,16 +110,18 @@ export function ImportWizard({
   }
 
   function updatePreview(next: ImportPreview, preserveChoices: boolean) {
-    setSelected((before) => {
-      const choices = new Set(before);
-      return next.rows
-        .filter((row) =>
-          preserveChoices
-            ? canSelect(row) && (choices.has(row.rowId) || (fix?.rowId === row.rowId && row.state === "ready"))
-            : row.state === "ready",
-        )
-        .map(({ rowId }) => rowId);
-    });
+    setSelected(
+      (before) =>
+        new Set(
+          next.rows
+            .filter((row) =>
+              preserveChoices
+                ? canSelect(row) && (before.has(row.rowId) || (fix?.rowId === row.rowId && row.state === "ready"))
+                : row.state === "ready",
+            )
+            .map(({ rowId }) => rowId),
+        ),
+    );
     setPreview(next);
     setFix(undefined);
   }
@@ -238,7 +237,7 @@ export function ImportWizard({
       expectedRevision: preview.expectedRevision,
       inputDigest: preview.inputDigest,
       mappingRevision: preview.mappingRevision,
-      selectedRowIds: selected,
+      selectedRowIds: [...selected],
     };
     const body = JSON.stringify(input);
     if (confirmKey.current?.body !== body) confirmKey.current = { body, key: createRequestId() };
@@ -262,7 +261,6 @@ export function ImportWizard({
 
   function openFix(row: Row) {
     setFixSession((value) => value + 1);
-    setFixKind(row.kind);
     setFix(row);
   }
 
@@ -281,12 +279,13 @@ export function ImportWizard({
           if (!busy) void chooseFile(event.dataTransfer.files[0]);
         }}
       >
-        <Field label="账单文件">
+        <Field htmlFor={formId + "-file"} label="账单文件">
           <div className="ledger-import-file">
             <Button ref={chooseFileButton} data-step-focus disabled={busy} onClick={() => fileInput.current?.click()}>
               选择文件
             </Button>
             <input
+              id={formId + "-file"}
               ref={fileInput}
               hidden
               type="file"
@@ -306,8 +305,9 @@ export function ImportWizard({
         </Field>
         {file && (
           <>
-            <LedgerField label="账单来源">
+            <Field htmlFor={formId + "-billSource"} label="账单来源">
               <Select
+                id={formId + "-billSource"}
                 value={source}
                 disabled={busy}
                 onChange={(event) => setSource(event.currentTarget.value as BillSource)}
@@ -318,9 +318,10 @@ export function ImportWizard({
                   </option>
                 ))}
               </Select>
-            </LedgerField>
-            <LedgerField label="导入数据来源时区">
+            </Field>
+            <Field htmlFor={formId + "-zone"} label="导入数据来源时区">
               <Select
+                id={formId + "-zone"}
                 name="zone"
                 required
                 value={sourceZone ?? settings.zone ?? ""}
@@ -334,7 +335,7 @@ export function ImportWizard({
                   </option>
                 ))}
               </Select>
-            </LedgerField>
+            </Field>
             <div className="ledger-import-zone-hint">
               <small className="muted">仅用于解释账单中未标时区的时间。账本业务日按资料库时区确定。</small>
               {sourceZone !== null && (
@@ -355,13 +356,22 @@ export function ImportWizard({
         {file && source === "csv" && custom && (
           <fieldset className="hu-stack">
             <legend>通用 CSV 列号（从 1 开始）</legend>
-            <LedgerField label="表头所在行">
-              <input name="headerLine" type="number" defaultValue={1} min={1} max={200} required />
-            </LedgerField>
+            <Field htmlFor={formId + "-headerLine"} label="表头所在行">
+              <input
+                id={formId + "-headerLine"}
+                name="headerLine"
+                type="number"
+                defaultValue={1}
+                min={1}
+                max={200}
+                required
+              />
+            </Field>
             <div className="hu-toolbar">
               {Object.entries(typeLabels).map(([key, label], index) => (
-                <LedgerField key={key} label={label + "列"}>
+                <Field htmlFor={formId + "-column-" + key} key={key} label={label + "列"}>
                   <input
+                    id={formId + "-column-" + key}
                     name={key}
                     type="number"
                     min={1}
@@ -369,106 +379,18 @@ export function ImportWizard({
                     required={index < 5}
                     defaultValue={index < 5 ? index + 1 : undefined}
                   />
-                </LedgerField>
+                </Field>
               ))}
             </div>
             <div className="hu-toolbar">
               {Object.entries(recordKinds).map(([key, label]) => (
-                <LedgerField key={key} label={label + "字段值"}>
-                  <input name={key} required defaultValue={label} />
-                </LedgerField>
+                <Field htmlFor={formId + "-value-" + key} key={key} label={label + "字段值"}>
+                  <input id={formId + "-value-" + key} name={key} required defaultValue={label} />
+                </Field>
               ))}
             </div>
           </fieldset>
         )}
-      </form>
-    );
-  }
-
-  function renderFix(fix: Row) {
-    return (
-      <form key={`${fix.rowId}:${fixSession}`} id={stepForm("fix")} className="hu-stack" onSubmit={submit}>
-        <h3 data-step-focus tabIndex={-1}>
-          处理账单行
-        </h3>
-        <p>
-          第 {fix.line} 行 · {fix.title} · {fix.diagnostic}
-        </p>
-        <LedgerField label="交易类型">
-          <Select
-            name="kind"
-            value={fixKind ?? ""}
-            onChange={(event) => setFixKind((event.currentTarget.value || null) as Row["kind"])}
-          >
-            <option value="">待选择</option>
-            {Object.entries(recordKinds).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </LedgerField>
-        <LedgerField label="资金账户">
-          <Select name="accountId" defaultValue={fix.accountId ?? ""}>
-            <option value="">待选择</option>
-            {accounts.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </LedgerField>
-        {fixKind === "transfer" && (
-          <>
-            <LedgerField label="转入账户">
-              <Select name="toAccountId" defaultValue={fix.toAccountId ?? ""}>
-                <option value="">待选择</option>
-                {accounts.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </LedgerField>
-            <LedgerField label="转入实际金额">
-              <input name="toAmount" defaultValue={fix.toAmount} inputMode="decimal" />
-            </LedgerField>
-          </>
-        )}
-        <LedgerField label="分类">
-          <Select name="categoryId" defaultValue={fix.categoryId ?? ""}>
-            <option value="">未分类</option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </LedgerField>
-        {fix.diagnostic?.includes("时钟重复") && (
-          <LedgerField label="重复时刻">
-            <Select name="disambiguation">
-              <option value="">按来源时间核对</option>
-              <option value="earlier">采用较早时刻</option>
-              <option value="later">采用较晚时刻</option>
-            </Select>
-          </LedgerField>
-        )}
-        <label>
-          <input name="remember" type="checkbox" /> 保存所选账户和分类映射
-        </label>
-        <label>
-          <input name="skip" type="checkbox" defaultChecked={fix.state === "skipped"} /> 跳过此行
-        </label>
-        <Button
-          disabled={busy}
-          onClick={() => {
-            action.clearError();
-            setFix(undefined);
-          }}
-        >
-          返回核对
-        </Button>
       </form>
     );
   }
@@ -505,7 +427,7 @@ export function ImportWizard({
               type="submit"
               form={stepForm(steps[activeStep]!.id)}
               variant="primary"
-              disabled={busy || (choosingSource ? !file || !settings.zone : !fix && selected.length === 0)}
+              disabled={busy || (choosingSource ? !file || !settings.zone : !fix && selected.size === 0)}
             >
               {choosingSource ? (preview ? "更换来源并预览" : "预览账单") : fix ? "应用处理" : "确认导入"}
             </Button>
@@ -534,7 +456,18 @@ export function ImportWizard({
             ) : null
           ) : step.id === "fix" ? (
             shownFix ? (
-              renderFix(shownFix)
+              <ImportFix
+                key={fixSession}
+                fix={shownFix}
+                formId={stepForm("fix")}
+                view={view}
+                busy={busy}
+                submit={submit}
+                back={() => {
+                  action.clearError();
+                  setFix(undefined);
+                }}
+              />
             ) : null
           ) : result ? (
             <div className="hu-stack">

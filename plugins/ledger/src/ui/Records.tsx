@@ -1,5 +1,6 @@
 import { LedgerCurrency, ledgerDecimalToMinor, type LedgerRecord } from "@huhu/contracts";
 import {
+  Field,
   DialogPresence,
   Banner,
   useRetainedValue,
@@ -7,16 +8,15 @@ import {
   AnchoredPopover,
   ChoiceSwitch,
   Dialog,
-  EmptyState,
   FormDialog,
   SearchBox,
   Select,
 } from "@huhu/ui";
 import { CalendarDateRangeField, type DateRange } from "@huhu/ui/date-controls";
-import { DataTable } from "@huhu/ui/data-table";
+import { RecordTable } from "./RecordTable.js";
 import { Button } from "@huhu/ui/controls";
 import { host, useCapability, useEngine } from "@huhu/workbench";
-import { CircleAlert, ListFilter, Plus, RotateCcw, X } from "lucide-react";
+import { ListFilter, Plus } from "lucide-react";
 import { memo, useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { z } from "zod";
 import type { Book } from "../shared/books.js";
@@ -32,7 +32,7 @@ import {
 import type { CsvResult } from "../shared/imports.js";
 import { useRecordDeletion } from "./record-deletion.js";
 import { LedgerLayout, LedgerNavigationContext } from "./LedgerLayout.js";
-import { LedgerMonth, RecordAmount, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
+import { LedgerMonth, ledgerDatePresets, ledgerMonthRange } from "./presentation.js";
 import { FinancialNotes } from "./FinancialNotes.js";
 import { RecordAdvancedFields } from "./RecordAdvancedFields.js";
 import { LinkedRecord } from "./LinkedRecord.js";
@@ -41,16 +41,9 @@ import { useFinancialRecordRoute } from "./financial-record-route.js";
 import { ImportWizard } from "./ImportWizard.js";
 import { ReconciliationDialog, type ReconciliationTarget } from "./ReconciliationDialog.js";
 import { RecordFilterPicker } from "./RecordFilterPicker.js";
-import { AttachmentsDialog, RecordEditor, recordKinds } from "./RecordEditor.js";
-import {
-  bookVersion,
-  displayMoney,
-  downloadFile,
-  fieldValue,
-  LedgerField,
-  useLedgerAction,
-  useNarrowContainer,
-} from "./primitives.js";
+import { AttachmentsDialog } from "./AttachmentsDialog.js";
+import { RecordEditor, recordKinds } from "./RecordEditor.js";
+import { bookVersion, downloadFile, fieldValue, useLedgerAction, useNarrowContainer } from "./primitives.js";
 
 type Editor = { book: Book; row?: RecordView; accountId?: string };
 type Batch = { input: z.infer<typeof InputBatch>; preview: BatchPreview };
@@ -201,7 +194,8 @@ const RecordsList = memo(function RecordsList({
   const pendingDelete = pending?.vaultId === vaultId && pending.bookId === book.id ? pending : undefined;
   const [importOpen, setImportOpen] = useState(false);
   const [reconciliation, setReconciliation] = useState<ReconciliationTarget>();
-  const [selection, setSelection] = useState<RecordView[]>([]);
+  const [selectedRows, setSelection] = useState<RecordView[]>([]);
+  const selection = paging.key === filterKey ? selectedRows : [];
   const [batchAction, setBatchAction] = useState<"update" | "delete">();
   const [batch, setBatch] = useState<Batch>();
   const [batchField, setBatchField] = useState("memo");
@@ -216,12 +210,14 @@ const RecordsList = memo(function RecordsList({
   }, [narrow]);
   const cancel = useRef<HTMLButtonElement>(null);
   const action = useLedgerAction();
-  const feedback = useWorkbenchFeedback("reminders");
+  const feedback = useWorkbenchFeedback(book.id);
   const locked = readOnly || book.status === "archived";
-  if (paging.key !== filterKey) {
-    setPage(1);
-    setSelection([]);
-  }
+  useEffect(() => {
+    if (paging.key !== filterKey) {
+      setPaging({ key: filterKey, page: 1 });
+      setSelection([]);
+    }
+  }, [paging.key, filterKey]);
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 220);
@@ -573,181 +569,89 @@ const RecordsList = memo(function RecordsList({
       {!narrow && !moreOpen && range.error && <Banner tone="danger">{range.error}</Banner>}
       {!batchAction && action.error && <Banner tone="danger">{action.error}</Banner>}
       {reviewBanner}
-      <section className="ledger-record-table">
-        <div className="hu-toolbar">
-          <h3>流水明细</h3>
-          {data && !records.isError ? <p role="status">{updating ? "正在更新流水…" : `${data.total} 笔`}</p> : null}
-        </div>
-        {data?.totals.length && !records.isError ? (
-          <ul className="ledger-record-totals" aria-label="筛选汇总">
-            {data.totals.map((total) => (
-              <li key={total.currency}>
-                {total.currency} · 收入 {displayMoney(total.incomeMinor, total.currency)} · 支出{" "}
-                {displayMoney(total.expenseMinor, total.currency)}
-                {" · 净收入 "}
-                {displayMoney(total.netMinor, total.currency)} · 转入{" "}
-                {displayMoney(total.transferInMinor, total.currency)} · 转出{" "}
-                {displayMoney(total.transferOutMinor, total.currency)}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <DataTable
-          label="流水明细"
-          rows={
-            records.isError
-              ? []
-              : (data?.rows.filter(
-                  ({ record }) =>
-                    Boolean(reviewPhase) ||
-                    !pendingDelete ||
-                    record.id !== pendingDelete.recordId ||
-                    record.revision !== pendingDelete.version,
-                ) ?? [])
-          }
-          rowKey={(row) => row.record.id}
-          loading={records.isPending && !data}
-          loadingLabel="正在读取流水…"
-          empty={
-            records.error ? (
-              <EmptyState
-                icon={CircleAlert}
-                title={records.error.message}
-                action={
-                  <Button icon={RotateCcw} controlSize="compact" variant="ghost" onClick={() => void records.refetch()}>
-                    重试
-                  </Button>
-                }
-              />
-            ) : filtered ? (
-              <EmptyState
-                title="没有匹配的流水。"
-                action={
-                  <Button icon={X} controlSize="compact" variant="ghost" onClick={clearFilters}>
-                    清除筛选
-                  </Button>
-                }
-              />
-            ) : (
-              <EmptyState
-                title="尚无账本流水。"
-                action={
-                  canAdd && (
-                    <Button icon={Plus} controlSize="compact" variant="ghost" onClick={createRecord}>
-                      记一笔
-                    </Button>
-                  )
-                }
-              />
-            )
-          }
-          {...(!locked && {
-            onOpen: editRecord,
-            selection: {
-              keys: new Set(selection.map(({ record }) => record.id)),
-              onChange: changeSelection,
-              actions: bulkActions,
-            },
-          })}
-          columns={[
-            {
-              id: "title",
-              header: "事项",
-              width: 176,
-              cell: (row) => (
-                <span>
-                  <Button
-                    variant="ghost"
-                    onDoubleClick={(event) => event.stopPropagation()}
-                    onClick={() => openLinkedRecord(row.record.id)}
-                  >
-                    {row.title}
-                  </Button>
-                  {row.offset ? " · 已平账" : ""}
-                  {row.legacyOffset ? " · 历史平账标记" : ""}
-                </span>
-              ),
-            },
-            { id: "date", header: "业务日", width: 112, format: "nowrap", cell: (row) => row.businessDate },
-            { id: "type", header: "类型", width: 80, format: "nowrap", cell: ({ record }) => recordKinds[record.type] },
-            {
-              id: "account",
-              header: "资金账户",
-              width: 124,
-              cell: ({ record }) => {
-                const name = (id: string) => view.accounts.find((row) => row.id === id)?.name ?? "原账户已缺失";
-                return record.type === "transfer"
-                  ? name(record.fromAccountId) + " → " + name(record.toAccountId)
-                  : name(record.accountId);
-              },
-            },
-            {
-              id: "amount",
-              header: "金额",
-              width: 160,
-              compact: true,
-              format: "amount",
-              cell: ({ record }) => <RecordAmount record={record} />,
-            },
-          ]}
-          rowActionsWidth={114}
-          rowActions={(row) => (
-            <RecordActions
-              row={row}
-              locked={locked}
-              edit={() => editRecord(row)}
-              items={[
-                { id: "clone", label: "复制", disabled: locked || action.working, run: () => void clone(row) },
-                { id: "attachments", label: "票据附件", run: () => setAttachment(row.record.id) },
-                { id: "notes", label: "财务笔记", run: () => setFinancialRecord(row) },
-                ...(row.record.type === "transfer"
-                  ? []
-                  : [
-                      {
-                        id: "reconcile",
-                        label: row.offset ? "撤销平账" : "平账",
-                        disabled: locked,
-                        run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }),
-                      },
-                    ]),
-                ...(row.legacyOffset
-                  ? [
-                      {
-                        id: "clear-offset",
-                        label: "清除历史平账标记",
-                        disabled: locked || action.working,
-                        run: () => {
-                          void action.run("ledger.reconciliation.clearLegacyOffset", {
-                            ...bookVersion(displayBook),
-                            recordId: row.record.id,
-                          });
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  id: "delete",
-                  label: "删除流水",
-                  tone: "danger",
-                  disabled: locked || action.working || Boolean(pending),
-                  run: () => scheduleDelete(row),
+      <RecordTable
+        accounts={view.accounts}
+        data={data}
+        loading={records.isPending && !data}
+        error={records.error}
+        updating={updating}
+        retry={() => void records.refetch()}
+        filtered={filtered}
+        clearFilters={clearFilters}
+        canAdd={canAdd}
+        createRecord={createRecord}
+        edit={
+          locked
+            ? undefined
+            : {
+                onOpen: editRecord,
+                selection: {
+                  keys: new Set(selection.map(({ record }) => record.id)),
+                  onChange: changeSelection,
+                  actions: bulkActions,
                 },
-              ]}
-            />
-          )}
-        />
-        {data && !records.isError ? (
-          <div className="hu-toolbar" aria-label="分页">
-            <Button disabled={updating || page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span>第 {page} 页</span>
-            <Button disabled={updating || page * pageSize >= data.total} onClick={() => setPage(page + 1)}>
-              下一页
-            </Button>
-          </div>
-        ) : null}
-      </section>
+              }
+        }
+        openLinkedRecord={openLinkedRecord}
+        page={page}
+        pageSize={pageSize}
+        setPage={setPage}
+        rows={
+          records.isError
+            ? []
+            : (data?.rows.filter(
+                ({ record }) =>
+                  Boolean(reviewPhase) ||
+                  !pendingDelete ||
+                  record.id !== pendingDelete.recordId ||
+                  record.revision !== pendingDelete.version,
+              ) ?? [])
+        }
+        rowActions={(row) => (
+          <RecordActions
+            row={row}
+            locked={locked}
+            edit={() => editRecord(row)}
+            items={[
+              { id: "clone", label: "复制", disabled: locked || action.working, run: () => void clone(row) },
+              { id: "attachments", label: "票据附件", run: () => setAttachment(row.record.id) },
+              { id: "notes", label: "财务笔记", run: () => setFinancialRecord(row) },
+              ...(row.record.type === "transfer"
+                ? []
+                : [
+                    {
+                      id: "reconcile",
+                      label: row.offset ? "撤销平账" : "平账",
+                      disabled: locked,
+                      run: () => setReconciliation({ mode: row.offset ? "undo" : "offset", recordId: row.record.id }),
+                    },
+                  ]),
+              ...(row.legacyOffset
+                ? [
+                    {
+                      id: "clear-offset",
+                      label: "清除历史平账标记",
+                      disabled: locked || action.working,
+                      run: () => {
+                        void action.run("ledger.reconciliation.clearLegacyOffset", {
+                          ...bookVersion(displayBook),
+                          recordId: row.record.id,
+                        });
+                      },
+                    },
+                  ]
+                : []),
+              {
+                id: "delete",
+                label: "删除流水",
+                tone: "danger",
+                disabled: locked || action.working || Boolean(pending),
+                run: () => scheduleDelete(row),
+              },
+            ]}
+          />
+        )}
+      />
       <FormDialog
         open={narrow && filterOpen}
         title="筛选流水"
@@ -871,24 +775,28 @@ const RecordsList = memo(function RecordsList({
                 ) : (
                   batchAction === "update" && (
                     <>
-                      <LedgerField label="修改字段">
-                        <Select value={batchField} onChange={(event) => setBatchField(event.currentTarget.value)}>
+                      <Field htmlFor={dialogForm + "-field"} label="修改字段">
+                        <Select
+                          id={dialogForm + "-field"}
+                          value={batchField}
+                          onChange={(event) => setBatchField(event.currentTarget.value)}
+                        >
                           <option value="memo">备注</option>
                           <option value="payee">交易对方</option>
                           <option value="categoryId">分类</option>
                           <option value="tagIds">标签</option>
                         </Select>
-                      </LedgerField>
-                      <LedgerField label="新值">
+                      </Field>
+                      <Field htmlFor={dialogForm + "-value"} label="新值">
                         {batchField === "categoryId" || batchField === "tagIds" ? (
-                          <Select key={batchField} name="value">
+                          <Select id={dialogForm + "-value"} key={batchField} name="value">
                             <option value="">清空</option>
                             {dictionaryOptions(batchField === "categoryId" ? "category" : "tag", true)}
                           </Select>
                         ) : (
-                          <input key={batchField} name="value" maxLength={500} />
+                          <input id={dialogForm + "-value"} key={batchField} name="value" maxLength={500} />
                         )}
-                      </LedgerField>
+                      </Field>
                     </>
                   )
                 )}

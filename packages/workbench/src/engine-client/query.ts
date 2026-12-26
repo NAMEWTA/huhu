@@ -382,6 +382,7 @@ export function invalidateForEvent(
     prefixes.push("plugins.", "capabilities.");
     if (p["id"] === "tasks") prefixes.push("tasks.", "automations.plans.");
     if (p["id"] === "homecli") prefixes.push("automations.plans.");
+    if (p["id"] === "ledger") prefixes.push("ledger.");
     if (p["id"] === "notes") prefixes.push("ledger.references.");
     if (p["id"] === "ssh") prefixes.push("ssh.hosts.");
     if (p["id"] === "mcp") prefixes.push("mcp.", "gateway.get");
@@ -399,6 +400,10 @@ export function invalidateForEvent(
     predicate: ({ queryKey: [id, capability, input] }) => {
       if (id !== vaultId || typeof capability !== "string" || !prefixes.some((prefix) => capability.startsWith(prefix)))
         return false;
+      if (entityKind === "ledger" && capability.startsWith("ledger.")) {
+        const bookId = (input as { bookId?: string } | undefined)?.bookId;
+        if (bookId && typeof p["id"] === "string" && p["id"] && bookId !== p["id"]) return false;
+      }
       if (["mail-account", "mail-message", "mail-mailbox"].includes(entityKind) && capability.startsWith("mail.")) {
         const account = (input as { accountId?: string } | undefined)?.accountId;
         if (account && typeof p["id"] === "string" && account !== p["id"]) return false;
