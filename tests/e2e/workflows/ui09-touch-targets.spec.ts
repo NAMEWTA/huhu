@@ -399,6 +399,11 @@ async function taskTracks(page: Page, cdp: CDPSession, web: boolean) {
   await touchCenter(cdp, master.getByTestId("task-open"));
   await expect(right).toHaveAttribute("aria-valuenow", "400");
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "核对触摸边界" })).toHaveCount(0);
+  // 从真实默认值先往右拖。直接左移 28px 会碰到 200px 下限，无法核对完整位移。
+  await expect(left).toHaveAttribute("aria-valuemin", "200");
+  await expect(left).toHaveAttribute("aria-valuenow", "220");
+  await touchEdge(cdp, left, sidebar, "left", 52);
+  expect((await checkTrack(sidebar, left, master)).left).toBe(272);
   await touchEdge(cdp, left, sidebar, "left", -28);
   expect((await checkTrack(sidebar, left, master)).left).toBe(244);
   await left.press("ArrowRight");
