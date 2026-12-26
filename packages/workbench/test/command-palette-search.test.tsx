@@ -556,3 +556,95 @@ test("换了客户端：旧端点的扩展命令立刻消失，新清单回来�
   await act(async () => release([]));
   expect(options()).not.toContain("旧端点命令");
 });
+
+test("Q2-A 原生命令面板只让命令进入 >，空前缀保留可执行项，撤下插件同时撤下命令", async () => {
+  const run = vi.fn();
+  registry.register({ commands: [{ id: "demo.collect", plugin: "demo", title: "录入样本", run }] });
+  registry.setEnabledPlugins(["demo"]);
+  await mount();
+  await modK();
+  const modal = panel()?.closest("dialog");
+  expect(modal?.open).toBe(true);
+  await type(">");
+  expect(options()).toEqual(["录入样本"]);
+  await type(">录入");
+  expect(options()).toEqual(["录入样本"]);
+  expect(host.querySelector("mark")?.textContent).toBe("录入");
+  await debounce();
+  expect(pending).toHaveLength(0);
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).toEqual([]);
+  await key(input(), { key: "Enter" });
+  expect(run).not.toHaveBeenCalled();
+});
+test("Q2-A @ 分组、字面转义、输入法和保留上次命中时的可见进度", async () => {
+  registry.register({ modules: [{ ...module("notes", "知识库"), plugin: "notes" }] });
+  registry.setEnabledPlugins(["notes"]);
+  await mount();
+  await modK();
+  await type("@税");
+  await debounce();
+  expect(pending[0]?.query).toBe("税");
+  await act(async () =>
+    pending[0]!.resolve([
+      { kind: "task", path: "bad", title: "无关任务" },
+      { kind: "note", path: "税.md", title: "税单" },
+    ]),
+  );
+  expect(options()).toEqual(["税单"]);
+  await type("@税表");
+  expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
+  await debounce();
+  await act(async () => registry.setEnabledPlugins([]));
+  expect(options()).not.toContain("税单");
+  expect(pending[1]?.signal.aborted).toBe(true);
+  await act(async () => pending[1]!.resolve([{ kind: "note", path: "税表.md", title: "撤权后的税表" }]));
+  expect(options()).not.toContain("撤权后的税表");
+  await act(async () => registry.setEnabledPlugins(["notes"]));
+  for (const term of ['"@甲"', " @甲"]) {
+    await type(term);
+    await debounce();
+    expect(pending.at(-1)?.query).toBe("@甲");
+  }
+});
+test("Q2-A 标签仅查当前可见标签，失败可在面板内重试，: 默认项只列未完成任务与模块", async () => {
+  registry.register({ modules: [module("notes", "知识库"), module("tasks", "任务")] });
+  registry.setEnabledPlugins(["notes", "tasks"]);
+  let fetches = 0;
+  const call = vi.fn(async (method: string) => {
+    if (method === "notes.tags") {
+      if (!fetches++) throw new Error("内部错误");
+      return [
+        { tag: "乙", count: 1 },
+        { tag: "甲", count: 7 },
+      ];
+    }
+    if (method === "tasks.picker")
+      return {
+        choices: [
+          { id: "1", title: "待办甲", status: "open" },
+          { id: "2", title: "结束乙", status: "done" },
+        ],
+        nextCursor: null,
+      };
+    return [];
+  });
+  await mount({ vaultId: "测试", call } as unknown as EngineClient);
+  await modK();
+  await type("#");
+  await debounce();
+  const retry = host.querySelector<HTMLButtonElement>('[data-testid="palette-retry"]');
+  expect(retry).not.toBeNull();
+  await act(async () => retry!.click());
+  await debounce();
+  expect(options()).toEqual(["#甲", "#乙"]);
+  await type("#乙");
+  await debounce();
+  expect(options()).toEqual(["#乙"]);
+  await type(":");
+  await debounce();
+  expect(options()).toContain("待办甲");
+  expect(options()).toContain("任务");
+  expect(options()).not.toContain("结束乙");
+  expect(call.mock.calls.some(([method]) => method === "vault.search")).toBe(false);
+});
