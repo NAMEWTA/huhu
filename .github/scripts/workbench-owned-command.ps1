@@ -1,4 +1,4 @@
-# Dedicated private job-scoped Windows storage test guard. No elevation or global process operations.
+# Dedicated private job-scoped Windows A22 test guard. No elevation or global process operations.
 $ErrorActionPreference = 'Stop'
 $receiptPath = $null
 function StorageReceipt([string]$outcome,[int]$code,[Nullable[int]]$rootCode,[bool]$drained) {
@@ -11,15 +11,15 @@ function StorageReceipt([string]$outcome,[int]$code,[Nullable[int]]$rootCode,[bo
   } finally { $stream.Dispose() }
 }
 try {
-  if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -ine 'NAMEWTA/huhu' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-a12-storage-native-r4-20261225' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:HUHU_ADMISSION_RUNNER_LABEL -cne 'windows-2022') { throw 'unexpected hosted storage guard context' }
+  if ($env:GITHUB_ACTIONS -cne 'true' -or $env:GITHUB_REPOSITORY -ine 'NAMEWTA/huhu' -or $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne 'refs/heads/qa/workbench-delivery-a22-native-scope-r1-20261225' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64' -or $env:HUHU_ADMISSION_RUNNER_LABEL -cne 'windows-2022') { throw 'unexpected hosted A22 guard context' }
   if ($env:GITHUB_RUN_ID -notmatch '^\d+$' -or $env:GITHUB_RUN_ATTEMPT -notmatch '^\d+$') { throw 'invalid run identity' }
   $qa = (Resolve-Path -LiteralPath $env:GITHUB_WORKSPACE).Path
   $runner = (Resolve-Path -LiteralPath $env:RUNNER_TEMP).Path
-  $root = Join-Path $runner ('huhu-a12-storage-native-r4-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
+  $root = Join-Path $runner ('huhu-a22-native-scope-r1-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
   $product = Join-Path $root 'product'
   $store = Join-Path $root 'pnpm-store'
   if ($env:HUHU_QA_REPORT_DIR -ine $root -or $env:HUHU_QA_PRODUCT_DIR -ine $product -or $env:npm_config_store_dir -ine $store) { throw 'invalid private run paths' }
-  $scopePath = Join-Path $qa '.github/scripts/workbench-storage-scope.json'
+  $scopePath = Join-Path $qa '.github/scripts/workbench-a22-scope.json'
   $scopeItem = Get-Item -LiteralPath $scopePath
   if ($scopeItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw 'invalid scope object' }
   $scope = Get-Content -LiteralPath $scopePath -Raw -Encoding utf8 | ConvertFrom-Json
@@ -29,7 +29,7 @@ try {
   $candidateReceipt = Join-Path $root ($stage + '-supervisor.json')
   $stop = Join-Path $root ($stage + '.stop')
   if ($env:HUHU_QA_SUPERVISOR_FILE -ine $candidateReceipt -or $env:HUHU_QA_STOP_FILE -ine $stop -or (Test-Path -LiteralPath $candidateReceipt) -or (Test-Path -LiteralPath $stop)) { throw 'invalid or stale private receipt/stop' }
-  $wrapper = (Join-Path $qa '.github/scripts/workbench-storage-report.mjs').Replace('\','/')
+  $wrapper = (Join-Path $qa '.github/scripts/workbench-a22-run.mjs').Replace('\','/')
   $storeArg = '--store-dir=' + $store.Replace('\','/')
   $cwd = (Get-Location).Path
   $tokens = $null
@@ -42,14 +42,20 @@ try {
     'pnpm-store' { $tokens = @('pnpm','store','path',$storeArg) }
     'frozen-install' { $tokens = @('pnpm','install','--frozen-lockfile',$storeArg) }
     'vitest-version' { $tokens = @('node',$wrapper,'--version') }
+    'product-build' { $tokens = @('pnpm','build') }
+    'web-build' { $tokens = @('pnpm','--filter','@huhu/web','run','build') }
+    'chromium' { $tokens = @('node',$wrapper,'--chromium') }
     default {
-      $cohorts = @($scope.cohorts | Where-Object { ('unit-' + $_.key) -ceq $stage })
-      if ($cohorts.Count -ne 1) { throw 'unknown fixed storage cohort' }
-      $c = $cohorts[0]
-      $out = Join-Path $root ($stage + '.json')
-      $vitestReceipt = Join-Path $root ($stage + '-vitest-receipt.json')
-      if ($env:HUHU_QA_CASE_STAGE -cne $stage -or $env:HUHU_QA_CASE_FILE -cne $c.file -or $env:HUHU_QA_VITEST_RECEIPT -ine $vitestReceipt -or (Test-Path -LiteralPath $out) -or (Test-Path -LiteralPath $vitestReceipt)) { throw 'unexpected or stale fixed storage case' }
-      $tokens = @('node',$wrapper,'--run',$c.key)
+      $eligibleGroups = @($scope.groups.PSObject.Properties | Where-Object {
+        $prefix = if ($_.Value.kind -ceq 'vitest') { 'unit-' } else { 'browser-' }
+        ($prefix + $_.Name) -ceq $stage -and $_.Value.hosts -ccontains 'win32'
+      })
+      if ($eligibleGroups.Count -ne 1) { throw 'unknown fixed A22 cohort' }
+      foreach ($suffix in @('.json','-collection.json','-vitest-receipt.json','-cases.json')) {
+        if (Test-Path -LiteralPath (Join-Path $root ($stage + $suffix))) { throw 'stale private A22 output' }
+      }
+      if ($env:HUHU_QA_CASE_STAGE -cne $stage) { throw 'unexpected fixed A22 stage' }
+      $tokens = @('node',$wrapper,'--run',$eligibleGroups[0].Name)
     }
   }
   if ($stage -cne 'create-product' -and $cwd -ine $product) { throw 'unexpected product CWD' }
@@ -175,6 +181,6 @@ else { StorageReceipt 'child-exit' $rc ([Nullable[int]]$rc) $true }
 exit $rc
 } catch {
   if ($receiptPath -and !(Test-Path -LiteralPath $receiptPath)) { try { StorageReceipt 'supervision-error' 125 $null $false } catch {} }
-  [Console]::Error.WriteLine('Private Windows storage Job supervision failed; no further stages are eligible.')
+  [Console]::Error.WriteLine('Private Windows A22 Job supervision failed; no further stages are eligible.')
   exit 125
 }
