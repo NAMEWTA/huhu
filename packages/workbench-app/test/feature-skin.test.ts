@@ -120,11 +120,17 @@ test("仅 SSH 首次打开需要远程预览，独立排序、系统工具与预
   for (const link of links(doc)) link.dispatchEvent(new Event("load"));
   await safe;
   const ssh = prepareFeatureSkin("ssh", doc);
+  expect(ranks(doc)).toEqual([38, 56, 75, 77, 82, 101]);
+  expect(links(doc)[3]).toBe(sortLink);
+  const preview = links(doc)[1]!;
+  preview.dispatchEvent(new Event("load"));
+  await ssh;
+  const main = prepareFeatureSkin("sshModule", doc);
   expect(ranks(doc)).toEqual([36, 38, 56, 75, 77, 82, 101]);
+  expect(links(doc)[2]).toBe(preview);
   expect(links(doc)[4]).toBe(sortLink);
   links(doc)[0]!.dispatchEvent(new Event("load"));
-  links(doc)[2]!.dispatchEvent(new Event("load"));
-  await ssh;
+  await main;
 });
 
 test("从首页打开账本时等待卡片操作样式，失败后保留排序和首页样式", async () => {

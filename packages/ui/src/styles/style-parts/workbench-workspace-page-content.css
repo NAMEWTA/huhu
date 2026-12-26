@@ -3,8 +3,6 @@
 @import "../components/control-motion.css" layer(components);
 @import "../components/titlebar-search.css" layer(components);
 @import "../components/toggle.css" layer(components);
-@import "../components/resource-list-layout.css";
-@import "../components/resource-pane-breakpoints.css";
 @import "../components/file-input.css" layer(components);
 @import "../components/workspace-separators.css" layer(components);
 @import "../components/workspace-page-content.css" layer(components);
