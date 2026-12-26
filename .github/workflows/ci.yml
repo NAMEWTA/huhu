@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a19-native-linux:
-    name: "A19 and B05: real task rails and three in-place note comparison modes"
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a19-b05-native-linux-r3-20261225'
+  joint-ordinary-r8-1:
+    name: "Joint ordinary Linux r8.1; exact affected user-entry witnesses and current quality"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-joint-ordinary-r8-1-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial original A19 and B05 task / note scopes and headed Electron; no release
+      - name: Serial original ordinary scopes; no release
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a19-b05-native-linux-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/h9e-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: joint-ordinary-r8-1-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/h8-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a19-b05-native-linux-r3-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r8-1-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a19-b05-native-linux-r3-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-joint-ordinary-r8-1-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

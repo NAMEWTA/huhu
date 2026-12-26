@@ -205,19 +205,19 @@ export function gitStageFacts(attachment){
  }catch{return null;}
 }
 // Only bounded private JSON from the exact synthetic witness is eligible.
-function readBoundedObservation(attachment,product){
+function readBoundedObservation(attachment,product,maxBytes=6144){
  try{
   if(attachment?.contentType!=="application/json")return null;
   let bytes;
-  if(typeof attachment.body==="string"&&attachment.path===undefined&&attachment.body.length<=8192&&/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.body)){
+  if(typeof attachment.body==="string"&&attachment.path===undefined&&attachment.body.length<=Math.ceil(maxBytes/3)*4&&/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.body)){
     bytes=Buffer.from(attachment.body,"base64");
     if(bytes.toString("base64")!==attachment.body)return null;
   }else if(typeof attachment.path==="string"&&attachment.body===undefined){
     const root=fs.realpathSync.native(path.join(product,"test-results")),file=path.resolve(product,attachment.path);
-    if(!file.startsWith(root+path.sep)||fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile()||fs.statSync(file).size>6144)return null;
+    if(!file.startsWith(root+path.sep)||fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile()||fs.statSync(file).size>maxBytes)return null;
     bytes=fs.readFileSync(file);
   }
-  if(!bytes||bytes.length>6144)return null;
+  if(!bytes||bytes.length>maxBytes)return null;
   return JSON.parse(bytes.toString("utf8"));
  }catch{return null;}
 }
@@ -235,6 +235,23 @@ export function b03CommitTerminalFacts(attachment,product){
  if(!x.hints.every(v=>exactKeys(v,keys)&&allBooleans(v)&&(!v.other||![v.completed,v.review,v.notAccepted,v.unsupported,v.changed].some(Boolean))))return null;
  return x;
 }
+// Exact B03 ordinary discard receipt from the real synthetic fixture, not a
+// derived result. An interrupted prefix is useful diagnosis; only all three
+// real index digests and a consistent physical byte count can qualify a pass.
+export function b03DiscardIndexWaypoints(attachment,product){
+ const x=readBoundedObservation(attachment,product,4096);
+ const digest=value=>typeof value==="string"&&/^[a-f0-9]{64}$/.test(value);
+ const order=["cancel","late-save","confirmed"];
+ if(!exactKeys(x,["version","baseline","waypoints"])||x.version!==1||!digest(x.baseline)||
+   !Array.isArray(x.waypoints)||x.waypoints.length>order.length)return null;
+ if(!x.waypoints.every((v,i)=>exactKeys(v,["phase","indexBytes","indexSha256"])&&v.phase===order[i]&&
+   Number.isSafeInteger(v.indexBytes)&&v.indexBytes>0&&v.indexBytes<=16*1024*1024&&digest(v.indexSha256)))return null;
+ const rows=x.waypoints.map(v=>({phase:v.phase,indexBytes:v.indexBytes,indexSha256:v.indexSha256,matchesBaseline:v.indexSha256===x.baseline}));
+ const complete=rows.length===order.length;
+ const sizeConsistent=rows.length<2?null:rows.every(v=>v.indexBytes===rows[0].indexBytes);
+ return {version:1,baseline:x.baseline,waypoints:rows,complete,sizeConsistent,
+  allObservedMatchBaseline:rows.length===0?null:rows.every(v=>v.matchesBaseline)};
+}
 // Long synthetic note: at most two mounted slots; decoded dimensions are
 // measured rather than inferred. Absence or a zero dimension remains evidence
 // of absence/unfinished decode only, never a passed assertion.
@@ -249,6 +266,26 @@ export function b10LongNoteFacts(attachment,product){
   return [v.hidden,v.complete].every(exactBool)&&[v.width,v.height].every(boundedCount);
  };
  return x.startup.every(slot)?x:null;
+}
+// B10 observes only the fixed synthetic note image and bounded ancestor
+// geometry. A partial prefix is useful diagnosis, never success.
+export function b10InlineScrollFacts(attachment,product){
+ const x=readBoundedObservation(attachment,product,32768);
+ const order=["before-right-click","after-right-click","viewer-requested","viewer-visible","escape-sent","viewer-closed"];
+ const coordinate=n=>n===null||(typeof n==="number"&&Number.isFinite(n)&&Math.abs(n)<=1000000);
+ const size=n=>coordinate(n)&&(n===null||n>=0);
+ if(!exactKeys(x,["host","savedY","reopenedY","originalConnected","positions"])||!["desktop","web"].includes(x.host)||
+   ![x.savedY,x.reopenedY].every(coordinate)||!(x.originalConnected===null||exactBool(x.originalConnected))||
+   !Array.isArray(x.positions)||x.positions.length<1||x.positions.length>order.length)return null;
+ const owner=v=>exactKeys(v,["depth","owner","top","y","height","scrollHeight"])&&Number.isSafeInteger(v.depth)&&v.depth>=0&&v.depth<24&&
+   ["root","body","rich","editor-scope","markdown","document-area","other"].includes(v.owner)&&[v.top,v.y].every(coordinate)&&[v.height,v.scrollHeight].every(size);
+ const state=v=>v===null||(exactKeys(v,["connected","imageY","imageWidth","imageHeight","focus","scrollOwners"])&&exactBool(v.connected)&&coordinate(v.imageY)&&
+   [v.imageWidth,v.imageHeight].every(size)&&["none","rich","inside-rich","menu","viewer","other"].includes(v.focus)&&
+   Array.isArray(v.scrollOwners)&&v.scrollOwners.length<=24&&v.scrollOwners.every((r,i,a)=>owner(r)&&(i===0||a[i-1].depth<r.depth)));
+ if(!x.positions.every((v,i)=>exactKeys(v,["phase","state"])&&v.phase===order[i]&&state(v.state)))return null;
+ if(x.positions.length===order.length&&x.originalConnected!==true)return null;
+ if(x.positions.length<order.length&&x.reopenedY!==null)return null;
+ return x;
 }
 // B09 observes the one original modifier gesture, without replay or raw paths.
 // Preserve only five fixed fixture labels, integer geometry, bounded state
@@ -351,80 +388,7 @@ export function dashboardHelperFailure(errors,product,helper){
   return null;
  }catch{return null;}
 }
-// A19 only publishes the one explicitly named synthetic screenshot. Validate
-// actual canonical bytes (not a reporter path or unverified PNG-looking header).
-// Full PNG chunk integrity and bounded dimensions; never publish other attachments.
-const pngCRC=(()=>{
- const table=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
- return bytes=>{let crc=0xffffffff;for(const byte of bytes)crc=table[(crc^byte)&255]^(crc>>>8);return (crc^0xffffffff)>>>0;};
-})();
-export function a19SyntheticPng(attachment,product){
- try{
-  if(attachment?.name!=="a19-middle-real-rail"||attachment.contentType!=="image/png")return null;
-  const max=6*1024*1024;let bytes;
-  if(typeof attachment.body==="string"&&attachment.path===undefined&&attachment.body.length<=8*1024*1024&&/^[A-Za-z0-9+/]*={0,2}$/.test(attachment.body)){
-   bytes=Buffer.from(attachment.body,"base64");if(bytes.toString("base64")!==attachment.body)return null;
-  }else if(typeof attachment.path==="string"&&attachment.body===undefined){
-   const root=fs.realpathSync.native(path.join(product,"test-results")),file=path.resolve(product,attachment.path);
-   if(!file.startsWith(root+path.sep)||fs.realpathSync.native(file)!==file||!fs.lstatSync(file).isFile()||fs.statSync(file).size>max)return null;
-   bytes=fs.readFileSync(file);
-  }
-  if(!bytes||bytes.length<57||bytes.length>max||bytes.subarray(0,8).toString("hex")!=="89504e470d0a1a0a")return null;
-  let offset=8,dimensions=null,hasImage=false,ended=false;
-  while(offset+12<=bytes.length){
-   const n=bytes.readUInt32BE(offset),end=offset+12+n;
-   if(end>bytes.length)return null;
-   const type=bytes.subarray(offset+4,offset+8).toString("ascii"),part=bytes.subarray(offset+4,end-4);
-   if(!/^[A-Za-z]{4}$/.test(type)||pngCRC(part)!==bytes.readUInt32BE(end-4))return null;
-   if(!dimensions){
-    if(type!=="IHDR"||n!==13)return null;
-    const width=bytes.readUInt32BE(offset+8),height=bytes.readUInt32BE(offset+12);
-    if(width<1||height<1||width>4096||height>4096||width*height>8*1024*1024)return null;
-    dimensions={width,height};
-   }else if(type==="IHDR")return null;
-   if(type==="IDAT"&&n>0)hasImage=true;
-   if(type==="IEND"){
-    if(n!==0||end!==bytes.length)return null;
-    ended=true;offset=end;break;
-   }
-   offset=end;
-  }
-  if(!dimensions||!hasImage||!ended||offset!==bytes.length)return null;
-  return {bytes,receipt:{bytes:bytes.length,sha256:hash(bytes),...dimensions}};
- }catch{return null;}
-}
-export function a19CompletedDensities(attachments,product){
- const densities=["compact","default","touch"],all=Array.isArray(attachments)?attachments:[];
- const known=densities.map(d=>"completed-dates-"+d);
- const rows=densities.map((density,i)=>{
-  const found=all.filter(a=>a?.name===known[i]);
-  const x=found.length===1?readBoundedObservation(found[0],product):null;
-  const valid=exactKeys(x,["stored","totalDays","groups","rows"])&&x.stored===675&&x.totalDays===450&&countAtMost(x.groups,35)&&countAtMost(x.rows,71)&&x.groups>0&&x.rows>0;
-  return {density,receipt:valid?x:null};
- });
- const extra=all.some(a=>typeof a?.name==="string"&&a.name.startsWith("completed-dates-")&&!known.includes(a.name));
- return {densityReports:rows,observed:rows.filter(v=>v.receipt!==null).length,complete:!extra&&rows.every(r=>r.receipt!==null)};
-}
-function publishA19Png(attachment,product,publicDir){
- const validated=a19SyntheticPng(attachment,product);
- if(!validated||typeof publicDir!=="string")return null;
- try{
-  const own=path.dirname(publicDir);
-  if(path.basename(publicDir)!=="public"||fs.realpathSync.native(publicDir)!==publicDir||!fs.lstatSync(publicDir).isDirectory()||fs.realpathSync.native(own)!==own)return null;
-  const name="a19-middle-real-rail.png",dest=path.join(publicDir,name),temporary=path.join(own,"a19-middle-real-rail-publish.tmp");
-  let fd=null;
-  try{
-   fd=fs.openSync(temporary,"wx",0o600);
-   fs.writeFileSync(fd,validated.bytes);fs.closeSync(fd);fd=-1;
-   if(fs.realpathSync.native(temporary)!==temporary||hash(fs.readFileSync(temporary))!==validated.receipt.sha256)return null;
-   fs.linkSync(temporary,dest); // no overwrite; public link refers to already verified bytes
-   return {...validated.receipt,file:name};
-  }finally{
-   if(fd!==null){if(fd!==-1)fs.closeSync(fd);fs.unlinkSync(temporary);}
-  }
- }catch{return null;}
-}
-export function summarizeBrowser(stage,exit,product,publicDir){
+export function summarizeBrowser(stage,exit,product){
  const w=stage.witness,raw=readPrivate(stage.privateReport), specs=[];
  function walk(group){for(const s of group.specs??[])specs.push(s);for(const sub of group.suites??[])walk(sub);}
  for(const group of raw.suites??[])walk(group);
@@ -438,21 +402,52 @@ export function summarizeBrowser(stage,exit,product,publicDir){
   const state=["passed","failed","timedOut","skipped","interrupted"].includes(result?.status)?result.status:null;
   if(!t||!result||t.projectName!==""||t.projectId!==""||t.expectedStatus!=="passed"||t.status!=="expected"||state!=="passed"||result.retry!==0||result.error||!Array.isArray(result.errors)||result.errors.length||s.ok!==true)qualified=false;
   const row={title:w.titles.includes(s.title)?s.title:null,titleId:hash(s.title??""),tests:t?1:0,attempts:t?.results?.length??0,state,...(result?.errors?.length?{failure:failure(result.errors,"tests/e2e/"+w.file,product)}:{})};
-  const ownedNative=exact&&Boolean(t&&result)&&t.projectName===""&&t.projectId===""&&t.expectedStatus==="passed"&&result.retry===0;
-  if(w.key==="completed-many-dates"){
-   row.completedDates=ownedNative?a19CompletedDensities(result.attachments,product):a19CompletedDensities([],product);
-   if(!row.completedDates.complete)qualified=false;
+  const ownedDiagnostic=exactConfig&&w.titles.includes(s.title)&&s.file===w.file&&s.line===w.line&&Boolean(t&&result)&&t.projectName===""&&t.projectId===""&&result.retry===0;
+  if(w.key==="versioning-desktop"&&state!=="passed"&&ownedDiagnostic){
+   row.fixtureState=gitStageFacts(uniqueFailureAttachment(result,"git-stage-business-state"));
+   row.commitTerminalObservation=b03CommitTerminalFacts(uniqueFailureAttachment(result,"B03-ordinary-commit-terminal"),product);
   }
-  if(w.key==="rail-window"){
-   const candidates=ownedNative&&Array.isArray(result.attachments)?result.attachments.filter(a=>a?.name==="a19-middle-real-rail"):[];
-   const receipt=candidates.length===1?publishA19Png(candidates[0],product,publicDir):null;
-   row.syntheticScreenshots={expected:1,observed:candidates.length,verified:receipt?1:0,receipt};
-   if(!receipt)qualified=false;
+  if(w.key==="discard-native"){
+   row.indexWaypoints=ownedDiagnostic?b03DiscardIndexWaypoints(uniqueFailureAttachment(result,"ordinary-discard-index-waypoints"),product):null;
+   if(state==="passed"&&(!row.indexWaypoints?.complete||row.indexWaypoints.sizeConsistent!==true||
+     row.indexWaypoints.allObservedMatchBaseline!==true))qualified=false;
+  }
+  if(["attachment-native-web","attachment-in-flight"].includes(w.key)&&state!=="passed"&&ownedDiagnostic){
+   row.attachmentObservation=b10FirstFailureFacts(uniqueFailureAttachment(result,"b10-first-failure"),product,w.key);
+  }
+  if(w.key==="attachment-native-web"&&state!=="passed"&&ownedDiagnostic){
+   row.longNoteObservation=b10LongNoteFacts(uniqueFailureAttachment(result,"B10-long-note-inline-image"),product);
+   row.inlineScrollObservation=b10InlineScrollFacts(uniqueFailureAttachment(result,"B10-inline-image-scroll-return"),product);
+  }
+  if(w.key==="tree-desktop-paths"&&state!=="passed"&&ownedDiagnostic){
+   row.middleSelectionObservation=b09MiddleSelectionFacts(uniqueFailureAttachment(result,"B09-middle-selection"),product);
+  }
+  if(w.key==="task-links-narrow"&&state!=="passed"&&ownedDiagnostic){
+   row.referenceOpenObservation=b11ReferenceOpenFacts(uniqueFailureAttachment(result,"B11-reference-open"),product);
+   const close=readBoundedObservation(uniqueFailureAttachment(result,"B11-owned-close"),product);
+   row.ownedCloseObservation=exactKeys(close,["closed"])&&close.closed===false?{closed:false}:null;
+  }
+  if(w.key==="dashboard-native-web"){
+   row.phaseObservation=summarizeB15Phases(stage.phaseReceipt,bound.productSource);
+   if(!row.phaseObservation.complete)qualified=false;
+   const failedPhase=row.phaseObservation.phases.find(p=>p.state==="failed")?.phase;
+   if(row.failure&&["B15-02-desktop-journey","B15-06-web-journey"].includes(failedPhase)){
+    const helper=dashboardHelperFailure(result.errors,product,bound.dashboardHelper);
+    const outerSpecLine=row.failure.sourceLine;
+    row.failure={kind:row.failure.kind,category:row.failure.category,outerSpecLine,
+      sourceLine:helper?.sourceLine??null,sourceFile:helper?.sourceFile??null,context:helper?.context??"B15-helper-frame-unobserved",
+      phase:failedPhase,...(helper&&{sourceColumn:helper.sourceColumn,sourceLineSha256:helper.sourceLineSha256,assertionContext:helper.assertionContext})};
+   }
+  }
+  if(w.key==="reminders-narrow"){
+   const names=["B12-empty-right-narrow","B12-form-narrow","B12-long-list-bottom"];
+   const shots=names.map(n=>{const found=(result?.attachments??[]).filter(a=>a.name===n&&a.contentType==="image/png");return {name:n,receipt:found.length===1?checkPng(product,found[0]):null};});
+   row.originalScreenshots=shots;
+   if(shots.some(s=>!s.receipt))qualified=false;
   }
   return row;
  });
- const states={passed:cases.filter(x=>x.state==="passed").length,failed:cases.filter(x=>["failed","timedOut"].includes(x.state)).length,skipped:cases.filter(x=>x.state==="skipped").length,other:cases.filter(x=>!["passed","failed","timedOut","skipped"].includes(x.state)).length};
- return {verdict:qualified?"passed":"incomplete",reason:qualified?null:"original A19 native case, zero-skip inventory or exact synthetic receipt not fully verified",file:w.file,line:w.line,host:w.host,exactInventory:exact,expectedCount,expectedTitleHashes:w.titles.map(hash),observed:specs.length,states,cases};
+ return {verdict:qualified?"passed":"incomplete",reason:qualified?null:"original ordinary browser entry or zero-skip inventory not fully verified",file:w.file,line:w.line,host:w.host,exactInventory:exact,expectedCount,expectedTitleHashes:w.titles.map(hash),observed:specs.length,cases};
 }
 
 // Output is source identity and controlled categories only. No command text, message, fixture, log or absolute path.

@@ -8,9 +8,40 @@ import sys
 import time
 from pathlib import Path
 
+SURVIVOR_KINDS = ("xvfb", "dbus", "electron", "chromium", "crashpad", "node", "pnpm", "shell", "core", "python", "other", "unavailable")
+SURVIVOR_STATES = ("running", "sleeping", "uninterruptible", "stopped", "zombie", "dead", "other", "unavailable")
+
+def survivor_census(found, read_metadata):
+    """Bounded count-only census of already proven descendants; no PID/name/argv is exported."""
+    kind_counts = dict.fromkeys(SURVIVOR_KINDS, 0)
+    state_counts = dict.fromkeys(SURVIVOR_STATES, 0)
+    limit = 256
+    for pid, expected in list(found.items())[:limit]:
+        data = read_metadata(pid, expected)
+        if data is None:
+            kind = state = "unavailable"
+        else:
+            name, code = data
+            kind = {
+                "Xvfb": "xvfb", "dbus-daemon": "dbus", "dbus-broker": "dbus",
+                "electron": "electron", "Electron": "electron", "chrome": "chromium",
+                "chromium": "chromium", "chromium-browse": "chromium", "chrome_crashpad": "crashpad",
+                "node": "node", "pnpm": "pnpm", "sh": "shell", "dash": "shell", "bash": "shell",
+                "hc": "core", "huhu": "core", "herdr": "core", "python3": "python", "python": "python",
+            }.get(name, "other")
+            state = {
+                "R": "running", "S": "sleeping", "I": "sleeping", "D": "uninterruptible",
+                "T": "stopped", "t": "stopped", "Z": "zombie", "X": "dead", "x": "dead",
+            }.get(code, "other")
+        kind_counts[kind] += 1
+        state_counts[state] += 1
+    return {"observedCount": len(found), "classifiedCount": min(limit, len(found)),
+            "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
+
+
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-a19-b05-native-linux-r3-20261225", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-joint-ordinary-r8-1-20261225", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     stop = Path(os.environ["HUHU_QA_STOP_FILE"])
@@ -18,6 +49,7 @@ def main():
     own = os.getpid()
     reaped = 0
     child = None
+    survivors = None
 
     def finish(outcome, code, drained):
         # No raw subprocess output, argv, data, cgroup paths, credentials or PIDs.
@@ -28,6 +60,7 @@ def main():
             "rootExitCode": child.returncode if child is not None else None,
             "reaped": reaped,
             "drained": drained,
+            "survivors": survivors,
         }
         temporary = supervisor_receipt.with_suffix(".tmp")
         handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -71,6 +104,20 @@ def main():
             fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
             return int(fields[1]), int(fields[19])
         except (FileNotFoundError, ProcessLookupError):
+            return None
+
+    def read_survivor_metadata(pid, expected):
+        # This metadata is read only for the already verified owned tree, and
+        # revalidated by PID start identity; an exit/reparent/race is unknown.
+        try:
+            if identity(pid) != expected:
+                return None
+            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+            name = Path(f"/proc/{pid}/comm").read_text(errors="replace").strip()
+            if (int(fields[1]), int(fields[19])) != expected or identity(pid) != expected:
+                return None
+            return name, fields[0]
+        except (OSError, ValueError, IndexError):
             return None
 
     def descendants():
@@ -153,20 +200,17 @@ def main():
         finish("setup-failed", 125,True)
     scope = json.loads(scope_path.read_text())
     revision=scope.get("productSource")
-    if scope.get("status") != "BOUND-REVIEWED" or scope.get("a19InventoryReviewed") is not True or scope.get("a19B05InventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
+    if scope.get("status") != "BOUND-REVIEWED" or scope.get("qualityInventoryReviewed") is not True or not isinstance(revision,str) or len(revision)!=40 or any(c not in "0123456789abcdef" for c in revision):
         finish("setup-failed",125,True)
     store = "--store-dir=" + os.environ["npm_config_store_dir"]
     report_root = Path(os.environ["HUHU_QA_REPORT_DIR"])
-    run_name = "h9e-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
+    run_name = "h8-" + os.environ["GITHUB_RUN_ID"] + "-" + os.environ["GITHUB_RUN_ATTEMPT"]
     exact_root = Path(os.environ["RUNNER_TEMP"]).resolve() / run_name
     if report_root != exact_root or exact_root.resolve() != exact_root or Path(product) != report_root / "product":
         finish("setup-failed",125,True)
-    scratch=report_root/"s"
-    if scratch.resolve()!=scratch or not scratch.is_dir() or any(os.environ.get(k)!=str(scratch) for k in ["HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"]):
-        finish("setup-failed",125,True)
-    cache=report_root/"electron-cache"
-    home=report_root/"electron-home"
-    if any(p.resolve()!=p or not p.is_dir() for p in (cache,home)) or os.environ.get("electron_config_cache")!=str(cache) or os.environ.get("HUHU_QA_ELECTRON_HOME")!=str(home):
+    scratch = exact_root / "s"
+    if (scratch.resolve() != scratch or scratch.is_symlink() or not scratch.is_dir() or
+        any(os.environ.get(name) != str(scratch) for name in ("HUHU_QA_SCRATCH_DIR","TMPDIR","TMP","TEMP"))):
         finish("setup-failed",125,True)
     def unused(p):
         return not p.exists() and not p.is_symlink()
@@ -185,28 +229,27 @@ def main():
     safe_browser=False
     for w in scope["witnesses"]:
         stage="browser-"+w["key"];out=report_root/(stage+".json")
-        phase_ok=os.environ.get("HUHU_QA_B15_PHASE_RECEIPT") is None
-        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"]
-        if "modeTitle" in w:
-            if not (w["file"]=="knowledge/note-timeline.spec.ts" and w["modeTitle"] in ["实时预览","源码","阅读"] and w["titles"]==["文档详情原位比较草稿与提交 · "+w["modeTitle"]]):finish("setup-failed",125,True)
-            argv0 += ["--grep", escape_title(w["titles"][0])+"$"]
+        b15=w["key"]=="dashboard-native-web"
+        phase_receipt=report_root/"browser-dashboard-native-web-phases.jsonl"
+        phase_env=os.environ.get("HUHU_QA_B15_PHASE_RECEIPT")
+        phase_ok=(phase_env==str(phase_receipt) and unused(phase_receipt)) if b15 else phase_env is None
+        argv0=["dbus-run-session","--","xvfb-run","-a","pnpm","e2e","tests/e2e/"+w["file"]+":"+str(w["line"]),"--workers=1","--reporter=list,json"+(","+str(qa/".github/scripts/workbench-scoped-ordinary-report.mjs") if b15 else "")]
         if phase_ok and argv==argv0 and os.environ.get("PLAYWRIGHT_JSON_OUTPUT_FILE")==str(out) and supervisor_receipt==report_root/(stage+"-supervisor.json") and unused(out) and unused(supervisor_receipt):
             safe_browser=True
     safe_node=any(argv==["node","--test","--test-concurrency=1","--test-reporter=tap",c["file"]] and supervisor_receipt==report_root/("node-"+c["key"]+"-supervisor.json") and unused(supervisor_receipt) for c in scope["nodeCohorts"])
     create_product=(Path.cwd()==qa and argv==["git","worktree","add","--detach",product,revision] and supervisor_receipt==report_root/"create-product-supervisor.json" and unused(Path(product)) and unused(supervisor_receipt))
-    runtime_receipt=report_root/"electron-runtime.json"
-    runtime_script=qa/".github/scripts/workbench-electron-runtime.mjs"
-    safe_runtime=(argv==["dbus-run-session","--","xvfb-run","-a","node",str(runtime_script),"--prepare"] and runtime_script.is_file() and runtime_script.resolve()==runtime_script and os.environ.get("HUHU_QA_RUNTIME_RECEIPT")==str(runtime_receipt) and os.environ.get("HUHU_QA_RUNTIME_SHA")==revision and supervisor_receipt==report_root/"electron-runtime-supervisor.json" and unused(runtime_receipt) and unused(supervisor_receipt))
     ordinary=[
         ("pnpm-version",["pnpm","--version"]),
         ("pnpm-store",["pnpm","store","path",store]),
         ("frozen-install",["pnpm","install","--frozen-lockfile",store]),
         ("vitest-version",["pnpm","exec","vitest","--version"]),
-        ("product-build",["pnpm","build"]),
+        ("lint",["pnpm","lint"]),("typecheck",["pnpm","typecheck"]),("format",["pnpm","format:check"]),
+        ("product-build",["pnpm","build"]),("web-build",["pnpm","--filter","@huhu/web","run","build"]),
+        ("chromium",["pnpm","exec","playwright","install","chromium"]),
     ]
     safe_ordinary=any(argv==cmd and supervisor_receipt==report_root/(n+"-supervisor.json") and unused(supervisor_receipt) for n,cmd in ordinary)
-    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node or safe_runtime))
-    if not safe or (not safe_runtime and any(os.environ.get(k) is not None for k in ("HUHU_QA_RUNTIME_RECEIPT","HUHU_QA_RUNTIME_SHA"))):
+    safe=create_product or (Path.cwd()==Path(product) and (safe_ordinary or safe_test or safe_browser or safe_node))
+    if not safe:
         finish("setup-failed", 125, True)
     child_env = os.environ.copy()
     if argv in (["pnpm", "build"],["pnpm","--filter","@huhu/web","run","build"]):
@@ -234,13 +277,19 @@ def main():
             empty = reap()
             if stopping or stop.exists():
                 reason = "stop-requested"
-            elif not empty or descendants():
-                reason = "live-descendant"
+            else:
+                found = descendants()
+                if not empty or found:
+                    reason = "live-descendant"
+                    survivors = survivor_census(found, read_survivor_metadata)
         if reason is None:
             # Reap completed children, then establish zero actual owned
             # descendants. A forced kill is never normalized to child success.
-            if not reap() or descendants():
+            empty = reap()
+            found = descendants()
+            if not empty or found:
                 reason = "late-descendant"
+                survivors = survivor_census(found, read_survivor_metadata)
             else:
                 finish("child-exit", child.returncode if child.returncode >= 0 else 128 - child.returncode, True)
         if not drain():
@@ -249,7 +298,11 @@ def main():
     finally:
         # If a status write or another operation threw, ensure the private
         # process tree is still drained before propagating failure.
-        if not reap() or descendants():
+        empty = reap()
+        found = descendants()
+        if not empty or found:
+            if survivors is None:
+                survivors = survivor_census(found, read_survivor_metadata)
             if not drain():
                 finish("drain-unconfirmed", 125, False)
             finish("late-descendant", 124, True)
