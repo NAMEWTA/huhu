@@ -1358,3 +1358,34 @@ it("B10 rejects corrupt base64 without allocating an image, then retries the sam
   await act(() => button("重新读取").click());
   await waitFor(() => expectPng(cover()?.src, NEW_IMAGE));
 });
+
+it.each(["engine.closing", "plugin.stateChanged"] as const)(
+  "B10 %s releases the open image without starting another read",
+  async (type) => {
+    handlers["vault.readBinary"] = () => ok({ base64: OLD_IMAGE });
+    await show(view());
+    await waitFor(() => expectPng(cover()?.src, OLD_IMAGE));
+    const client = currentImageClient();
+    const previous = cover()!.src;
+    const base = { id: "stop", vaultId: vaultName, at: new Date(0).toISOString() };
+    await act(() =>
+      client.observeSession(
+        type === "engine.closing"
+          ? { ...base, type, payload: {} }
+          : { ...base, type, payload: { id: "notes", state: "disabled" } },
+      ),
+    );
+    expectRetired(previous);
+    expect(readsOf()).toHaveLength(1);
+    expect(cover()).toBeNull();
+    expectImagesReleased();
+    if (type === "plugin.stateChanged") {
+      handlers["vault.readBinary"] = () => ok({ base64: NEW_IMAGE });
+      await act(() =>
+        client.observeSession({ ...base, id: "active", type, payload: { id: "notes", state: "active" } }),
+      );
+      await waitFor(() => expectPng(cover()?.src, NEW_IMAGE));
+      expect(readsOf()).toHaveLength(2);
+    }
+  },
+);
