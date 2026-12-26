@@ -2,6 +2,8 @@ import path from "node:path";
 import type { HtmlTagDescriptor, Plugin, Rolldown } from "vite";
 const sources = [
   "packages/ui/src/styles/style-parts/workbench-access-layout.css",
+  "packages/ui/src/styles/style-parts/workbench-button-base.css",
+  "packages/ui/src/styles/style-parts/workbench-button-highlight.css",
   "packages/ui/src/styles/style-parts/workbench-control-surfaces.css",
   "packages/ui/src/styles/style-parts/workbench-control-interactions.css",
   "packages/ui/src/styles/style-parts/workbench-overlays.css",

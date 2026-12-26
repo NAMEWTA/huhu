@@ -1,0 +1,4 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@import "../components/control-motion.css" layer(components);
+@import "../components/titlebar-search.css" layer(components);

@@ -1,0 +1,15 @@
+@layer theme, tokens, base, vendor, components, shell, modules;
+
+@layer components {
+  .hu-btn[data-button-layout]:is(
+      [aria-current="true"],
+      [aria-current="page"],
+      [aria-current="location"],
+      [aria-pressed="true"],
+      [aria-expanded="true"]
+    ):where(:not(:disabled, [aria-disabled="true"])),
+  :is(.hu-btn, .hu-icon-btn)[data-highlighted]:where(:not(:disabled, [aria-disabled="true"])) {
+    background: var(--selection);
+    color: var(--accent-text);
+  }
+}

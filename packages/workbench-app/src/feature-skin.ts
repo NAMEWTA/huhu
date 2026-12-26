@@ -1,3 +1,6 @@
+import style22 from "@huhu/ui/style-parts/workbench-module-buttons.css?url";
+import style24 from "@huhu/ui/style-parts/workbench-tree-row.css?url";
+import style27 from "@huhu/ui/style-parts/workbench-switch.css?url";
 import style33 from "@huhu/ui/style-parts/workbench-agent-options.css?url";
 import style34 from "@huhu/ui/style-parts/workbench-task-selection.css?url";
 import style36 from "@huhu/ui/style-parts/workbench-resource-pane.css?url";
@@ -5,9 +8,9 @@ import style38 from "@huhu/ui/style-parts/workbench-system-tools.css?url";
 import style41 from "@huhu/ui/style-parts/workbench-suggestions.css?url";
 import style56 from "@huhu/ui/style-parts/workbench-preview-drawer.css?url";
 import style61 from "@huhu/ui/style-parts/workbench-notice-drawer.css?url";
-import style75 from "@huhu/ui/style-parts/workbench-personal-rows.css?url";
-import style76 from "@huhu/ui/style-parts/workbench-ledger-cards.css?url";
-import style77 from "@huhu/ui/style-parts/workbench-reorder.css?url";
+import style74 from "@huhu/ui/style-parts/workbench-personal-rows.css?url";
+import style75 from "@huhu/ui/style-parts/workbench-ledger-cards.css?url";
+import style76 from "@huhu/ui/style-parts/workbench-reorder.css?url";
 import style78 from "@huhu/ui/style-parts/workbench-dashboard-controls.css?url";
 import style79 from "@huhu/ui/style-parts/workbench-note-tabs.css?url";
 import style81 from "@huhu/ui/style-parts/workbench-quick-entry.css?url";
@@ -21,30 +24,36 @@ const hosted = new WeakSet<Document>();
 export function enableFeatureSkin(doc: Document) {
   hosted.add(doc);
 }
+const rows = [22, style22] as const;
+const tree = [24, style24] as const;
+const toggle = [27, style27] as const;
 const resourcePane = [36, style36] as const;
 const systemTools = [38, style38] as const;
-const sorting = [77, style77] as const;
-const ssh = [[56, style56], sorting] as const;
+const sorting = [76, style76] as const;
+const ssh = [rows, toggle, [56, style56], sorting] as const;
 const suggestions = [41, style41] as const;
 const fields = [82, style82] as const;
 const resources = [101, style101] as const;
 const slots = {
   // DashboardGrid uses the hook directly for single-column reordering and live announcements.
   home: [sorting, [78, style78]],
-  notes: [resourcePane, sorting, [79, style79]],
-  ledger: [[76, style76], sorting],
+  rows: [rows],
+  notes: [rows, tree, toggle, resourcePane, sorting, [79, style79]],
+  ledger: [rows, toggle, [75, style75], sorting],
   reorder: [sorting],
   ssh,
   sshModule: [resourcePane, ...ssh],
-  tasks: [[34, style34], suggestions, [81, style81], fields],
-  homecli: [[33, style33]],
+  tasks: [rows, toggle, [34, style34], suggestions, [81, style81], fields],
+  automations: [rows, toggle],
+  homecli: [rows, tree, toggle, [33, style33]],
   notifications: [[61, style61]],
-  plugins: [resourcePane, systemTools, sorting, fields, resources],
-  safe: [systemTools, [75, style75], fields, resources],
-  mcp: [fields],
+  plugins: [toggle, resourcePane, systemTools, sorting, fields, resources],
+  safe: [rows, toggle, systemTools, [74, style74], fields, resources],
+  mcp: [rows, toggle, fields],
   system: [resources],
-  settings: [systemTools, suggestions, resources],
-  versioning: [suggestions],
+  gateway: [rows, resources],
+  settings: [rows, toggle, systemTools, suggestions, resources],
+  versioning: [rows, suggestions],
 } as const satisfies Record<string, readonly RendererStyleSlot[]>;
 
 export function prepareFeatureSkin(feature: keyof typeof slots, doc = globalThis.document) {
