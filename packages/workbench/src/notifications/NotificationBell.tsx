@@ -43,8 +43,24 @@ export function NotificationBell({
   const generation = authority.kind === "browser" ? authority.generation : undefined;
   const { reduced } = useMotionPolicy();
   const [ring, setRing] = useState(0);
+  const icon = useRef<SVGSVGElement>(null);
   const arrivals = useRef(new Set<string>());
   const seen = useRef(new Set<string>());
+
+  useLayoutEffect(() => {
+    const node = icon.current;
+    if (!ring || !node) return;
+    // Each arrival replaces the SVG. Only its own animation can settle it.
+    function settle(event: Event) {
+      if (event.target === node) setRing((current) => (current === ring ? 0 : current));
+    }
+    node.addEventListener("animationend", settle);
+    node.addEventListener("animationcancel", settle);
+    return () => {
+      node.removeEventListener("animationend", settle);
+      node.removeEventListener("animationcancel", settle);
+    };
+  }, [ring]);
 
   useLayoutEffect(() => {
     arrivals.current.clear();
@@ -177,13 +193,7 @@ export function NotificationBell({
         aria-busy={pending || undefined}
         onClick={requestPanel}
       >
-        <Bell
-          key={ring}
-          size={16}
-          aria-hidden
-          data-bell-arrival={ring || undefined}
-          onAnimationEnd={() => setRing(0)}
-        />
+        <Bell key={ring} ref={icon} size={16} aria-hidden data-bell-arrival={ring || undefined} />
         {list.isError ? (
           <span aria-hidden>!</span>
         ) : unread > 0 ? (

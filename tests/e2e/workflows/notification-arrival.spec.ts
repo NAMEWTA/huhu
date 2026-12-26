@@ -55,7 +55,7 @@ test("A18 通知胶囊只为实时新未读轻摆，首行原生滚动与把手�
     });
     try {
       await page.addInitScript(() => {
-        document.addEventListener("animationstart", (e) => {
+        const recordSwing = (e: AnimationEvent) => {
           if (
             !(e.target instanceof Element) ||
             !e.target.closest('[data-testid="bell"]') ||
@@ -63,8 +63,11 @@ test("A18 通知胶囊只为实时新未读轻摆，首行原生滚动与把手�
           )
             return;
           const data = document.documentElement.dataset;
-          data["bellSwings"] = String(Number(data["bellSwings"] ?? 0) + 1);
-        });
+          const key = e.type === "animationstart" ? "bellSwings" : "bellSettled";
+          data[key] = String(Number(data[key] ?? 0) + 1);
+        };
+        document.addEventListener("animationstart", recordSwing, true);
+        document.addEventListener("animationend", recordSwing, true);
       });
       await connectWebWorkbench(page, link);
       const bell = page.getByTestId("bell");
@@ -137,6 +140,9 @@ test("A18 通知胶囊只为实时新未读轻摆，首行原生滚动与把手�
       expect(receipt.outcome).toBe("admitted");
       await expect(bell).toHaveAccessibleName("通知，19 条未读", { timeout: 15000 });
       await expect.poll(swings).toBe(1);
+      await expect(page.locator("html")).toHaveAttribute("data-bell-settled", "1");
+      await expect(bell.locator("[data-bell-arrival]")).toHaveCount(0);
+      expect(await swings()).toBe(1);
       const [fresh] = await list();
       expect(fresh?.read).toBe(false);
       await page.reload();
