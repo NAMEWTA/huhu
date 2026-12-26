@@ -3,7 +3,7 @@ import { useCapability } from "@huhu/workbench";
 import { useId, type FormEvent } from "react";
 import type { AccountsView } from "../shared/entries.js";
 import { defaultHealthCategories, type ReportsPreferences } from "../shared/reports.js";
-import { useLedgerAction } from "./primitives.js";
+import { useHealthCategorySave } from "./use-health-category-save.js";
 
 export function HealthCategoryDialog({
   bookId,
@@ -15,27 +15,25 @@ export function HealthCategoryDialog({
   close(): void;
 }) {
   const formId = useId();
-  const action = useLedgerAction();
+  const action = useHealthCategorySave(bookId, presentation.open, close);
   const accounts = useCapability<AccountsView>("ledger.accounts.list", { bookId });
   const preferences = useCapability<ReportsPreferences>("ledger.reports.preferences", { bookId });
   const prefs = preferences.data;
   const categories = accounts.data?.dictionary.filter(({ kind }) => kind === "category") ?? [];
   const error = accounts.error ?? preferences.error;
   const ready = !error && accounts.data && prefs;
-  const disabled = !presentation.open || action.working || !ready || accounts.data?.book.status !== "active";
+  const disabled =
+    !presentation.open || action.working || action.pending || !ready || accounts.data?.book.status !== "active";
   const selected =
     prefs?.healthCategories ?? defaultHealthCategories(new Map(categories.map(({ id, name }) => [id, name])));
-  async function save(healthCategories: ReportsPreferences["healthCategories"]) {
+  function save(healthCategories: ReportsPreferences["healthCategories"]) {
     if (disabled || !prefs) return;
-    if (
-      await action.run("ledger.reports.savePreferences", { bookId, expectedRevision: prefs.revision, healthCategories })
-    )
-      close();
+    void action.run({ revision: prefs.revision, healthCategories });
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    void save({
+    save({
       passiveIncome: fields.getAll("passiveIncome").map(String),
       insurance: fields.getAll("insurance").map(String),
     });
@@ -47,10 +45,19 @@ export function HealthCategoryDialog({
       onClose={() => {
         if (!action.working) close();
       }}
-      error={error?.message ?? action.error}
+      error={
+        error?.message ??
+        action.error ??
+        (action.pending && !action.working ? "保存结果尚未确认，请核对后继续。" : undefined)
+      }
       actions={
         <>
-          <Button disabled={disabled || !prefs?.healthCategories} onClick={() => void save(null)}>
+          {action.pending && !action.working && (
+            <Button disabled={!presentation.open || !ready} onClick={() => void action.run()}>
+              核对保存结果
+            </Button>
+          )}
+          <Button disabled={disabled || !prefs?.healthCategories} onClick={() => save(null)}>
             恢复默认分类
           </Button>
           <Button disabled={action.working} onClick={close}>
@@ -65,7 +72,7 @@ export function HealthCategoryDialog({
       {!ready ? (
         !error && <p role="status">正在读取分类…</p>
       ) : (
-        <form className="hu-stack" id={formId} key={prefs.revision} onSubmit={submit}>
+        <form className="hu-stack" id={formId} key={JSON.stringify([bookId, prefs.healthCategories])} onSubmit={submit}>
           <p>
             {prefs.healthCategories ? "当前使用自定义分类。" : "默认按分类名称识别投资收益、分红与保险。"}
             保存后按分类匹配本账本的历史和新流水，改名不影响匹配。未选分类的项目按零计入。
