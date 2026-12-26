@@ -1,3 +1,4 @@
+import { PaneRenameDialog } from "./PaneRenameDialog.js";
 import {
   useCallback,
   useEffect,
@@ -9,7 +10,7 @@ import {
   type RefObject,
 } from "react";
 import { FolderOpen, Plus } from "lucide-react";
-import { DialogPresence, Button, Dialog, EmptyState, Field, TabStrip, stripTabId } from "@huhu/ui";
+import { DialogPresence, Button, EmptyState, TabStrip, stripTabId } from "@huhu/ui";
 import { type TerminalControl } from "@huhu/ui/terminal";
 import { CapabilityError, createRequestId, host, useCapability, useEngine } from "@huhu/workbench";
 import type { MachineTerminalView, TargetPaneTerminal } from "../shared/machines.js";
@@ -470,15 +471,17 @@ export function TargetWorkspaceCanvas({
       save(changed, source.version, () => setFocus((items) => ({ ...items, [target.tab]: source.pane.id })));
   }
 
-  function paneAction(id: string, operation: { kind: "interrupt" } | { kind: "rename"; name: string }) {
+  async function paneAction(id: string, operation: { kind: "interrupt" } | { kind: "rename"; name: string }) {
     const controlId = controls[id]?.id;
-    if (!controlId) return;
-    void perform(async () => {
+    if (!controlId || !controls[id]?.canInput || !editable) return;
+    let applied = false;
+    await perform(async () => {
       await engine.call(
         "homecli.layout.paneAction",
         { ...scope, sessionId: id, controlId, operation },
         { write: true },
       );
+      applied = true;
       if (operation.kind === "interrupt") onNotice("已向原进程发送中断。");
       const result = await engine.call<TerminalInventory>("homecli.layout.terminals", scope);
       setTerminals((previous) =>
@@ -489,6 +492,7 @@ export function TargetWorkspaceCanvas({
       setVerifiedKey(result.ready ? connectionKey : null);
       if (!result.ready) setControls({});
     });
+    return applied;
   }
 
   function rememberControl(id: string, control: TerminalControl | undefined) {
@@ -790,9 +794,12 @@ export function TargetWorkspaceCanvas({
             const leaf = [...leaves(activePane.pane), ...cached].find((item) => item.id === id);
             if (leaf?.sessionId) rememberControl(leaf.sessionId, control);
           }}
-          onInterrupt={(id) => paneAction(id, { kind: "interrupt" })}
+          onInterrupt={(id) => void paneAction(id, { kind: "interrupt" })}
           onReview={onReview}
-          onRename={(id) => setRename({ id, name: terminals[id]?.label ?? "" })}
+          onRename={(id) => {
+            setError(undefined);
+            setRename({ id, name: terminals[id]?.label ?? "" });
+          }}
           status={(session) => {
             if (session.state === "invalid") return <SessionMarker activity="ended" label="原进程已失效" text />;
             if (session.state === "exited") return <SessionMarker activity="ended" text />;
@@ -825,31 +832,17 @@ export function TargetWorkspaceCanvas({
       <DialogPresence>
         {(presentation) =>
           rename ? (
-            <Dialog
-              {...presentation}
-              title="重命名分栏"
-              onClose={() => setRename(undefined)}
-              actions={
-                <Button
-                  variant="primary"
-                  disabled={!rename.name.trim()}
-                  onClick={() => {
-                    paneAction(rename.id, { kind: "rename", name: rename.name.trim() });
-                    setRename(undefined);
-                  }}
-                >
-                  保存
-                </Button>
-              }
-            >
-              <Field label="分栏名称">
-                <input
-                  aria-label="分栏名称"
-                  value={rename.name}
-                  onChange={(event) => setRename({ ...rename, name: event.currentTarget.value })}
-                />
-              </Field>
-            </Dialog>
+            <PaneRenameDialog
+              presentation={presentation}
+              edit={{
+                name: rename.name,
+                allowed: editable && !!controls[rename.id]?.canInput,
+                failure: error,
+                onName: (name) => setRename({ ...rename, name }),
+                onClose: () => setRename(undefined),
+                onSave: async (name) => !!(await paneAction(rename.id, { kind: "rename", name })),
+              }}
+            />
           ) : null
         }
       </DialogPresence>

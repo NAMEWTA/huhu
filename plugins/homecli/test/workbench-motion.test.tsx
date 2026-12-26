@@ -4326,3 +4326,35 @@ test("恢复历史可取消，提交前来源失权在确认框内提示并阻�
   expect(confirm()?.querySelector('[role="alert"]')?.textContent).toContain("来源文件缺失或已撤权");
   expect(tab).not.toHaveBeenCalled();
 });
+
+test("分栏重命名能取消，提交失败保留名称和行内错误，撤权后阻止再次提交", async () => {
+  const { PaneRenameDialog } = await import("../src/ui/PaneRenameDialog.js");
+  const onClose = vi.fn();
+  const onSave = vi.fn(async (_name: string) => {
+    throw new Error("连接已失效");
+  });
+  const show = (allowed: boolean) =>
+    mount(
+      <PaneRenameDialog
+        presentation={{ open: true, onClosed: () => {} }}
+        edit={{ name: " 项目 Shell ", allowed, onName: () => {}, onSave, onClose }}
+      />,
+    );
+  await show(true);
+  const submit = () =>
+    act(async () => {
+      dialog()
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+  await submit();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith("项目 Shell");
+  expect(onClose).not.toHaveBeenCalled();
+  expect(dialog().querySelector('[role="alert"]')?.textContent).toBe("连接已失效");
+  expect(dialog().querySelector<HTMLInputElement>('[aria-label="分栏名称"]')?.value).toBe(" 项目 Shell ");
+  await show(false);
+  await submit();
+  expect(onSave).toHaveBeenCalledOnce();
+  await click(button("取消"));
+  expect(onClose).toHaveBeenCalledOnce();
+});

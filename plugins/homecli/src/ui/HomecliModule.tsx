@@ -473,12 +473,14 @@ export function HomecliModule(props: ModuleProps) {
                   name: renamingPane.name,
                   onClose: () => home.setRenamingPane(undefined),
                   onName: (name) => home.setRenamingPane({ ...renamingPane, name }),
-                  onSave: () => {
-                    const { id, name } = renamingPane;
-                    home.setRenamingPane(undefined);
-                    void engine
-                      .call("homecli.sessions.rename", { id, name: name.trim() }, { write: true })
-                      .then(refresh, (failure: Error) => home.setError(failure.message));
+                  allowed:
+                    localWritable &&
+                    focus.editable &&
+                    catalog.list.some((item) => item.id === renamingPane.id && item.state === "running"),
+                  onSave: async (name) => {
+                    await engine.call("homecli.sessions.rename", { id: renamingPane.id, name }, { write: true });
+                    void refresh();
+                    return true;
                   },
                 }
               : undefined
