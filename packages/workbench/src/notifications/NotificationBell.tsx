@@ -20,9 +20,11 @@ export type OpenNotification = (
 
 /** 顶栏通知入口。只在用户主动查看时展开，不预览通知正文。 */
 export function NotificationBell({
+  preparePanelStyles,
   onOpenCenter,
   onOpenNotification,
 }: {
+  preparePanelStyles?: () => Promise<void>;
   onOpenCenter?: () => void;
   onOpenNotification?: OpenNotification;
 }) {
@@ -90,8 +92,8 @@ export function NotificationBell({
     doc.addEventListener("focusin", leave, true);
     doc.addEventListener("pointerdown", leave, true);
     setPending(true);
-    void presentation.preload().then(
-      (render) => {
+    void Promise.all([presentation.preload(), preparePanelStyles?.()]).then(
+      ([render]) => {
         if (!live) return;
         const currentModal = doc.querySelector("dialog[open]");
         cancel();

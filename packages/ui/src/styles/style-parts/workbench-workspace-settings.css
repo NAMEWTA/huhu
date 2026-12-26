@@ -1,5 +1,6 @@
 @layer theme, tokens, base, vendor, components, shell, modules;
 
+@import "../components/workspace-interactions.css" layer(components);
 @import "../components/settings.css" layer(components);
 @import "../components/view-frame.css";
 @import "../components/capabilities-filter.css";

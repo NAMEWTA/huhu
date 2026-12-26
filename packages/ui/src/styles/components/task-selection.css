@@ -1,0 +1,35 @@
+.hu-selection-checkbox {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: var(--radius-control);
+  color: var(--text);
+  cursor: pointer;
+}
+.hu-selection-checkbox > input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.hu-selection-checkbox:has(:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  .hu-selection-checkbox {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}
+
+.hu-selection-checkbox:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: -2px;
+}

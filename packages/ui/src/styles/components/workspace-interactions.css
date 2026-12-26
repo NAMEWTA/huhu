@@ -1,0 +1,72 @@
+.hu-page-head h1 {
+  overflow-wrap: anywhere;
+}
+.hu-page-head p {
+  max-width: 760px;
+  margin-top: 8px;
+  font-size: var(--fs-list);
+  line-height: 1.7;
+  color: var(--muted);
+}
+@media (max-width: 1280px) {
+  :root {
+    --page-gutter: 24px;
+  }
+}
+@media (max-width: 1080px) {
+  :root {
+    --page-gutter: 20px;
+  }
+}
+@media (max-width: 900px) {
+  .hu-module-versioning .hu-resource-pane {
+    width: 196px;
+    flex-basis: 196px;
+  }
+}
+@media (max-width: 780px) {
+  :root {
+    --page-gutter: 16px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-settings-section {
+    padding: 20px;
+  }
+}
+@media (max-width: 780px) {
+  .hu-setting-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+.hu-page-head h1,
+.hu-page-head h2 {
+  letter-spacing: -0.022em;
+}
+/* The page sections after the head enter in a short stagger. The child-index bound comes first in each compound so
+   that a long sibling list (a list of 1,000 rows) is rejected by index instead of scanning back over every earlier
+   sibling for the head: an unbounded `.hu-page-head ~ *` made each style recalculation quadratic in the list length. */
+.hu-page-head,
+.hu-page-head ~ :nth-child(-n + 20) {
+  animation: hu-page-enter var(--motion-soft-enter) var(--ease-out) backwards;
+}
+.hu-page-head ~ :nth-child(2) {
+  animation-delay: var(--motion-stagger-delay);
+}
+.hu-page-head ~ :nth-child(3) {
+  animation-delay: calc(2 * var(--motion-stagger-delay));
+}
+.hu-page-head ~ :nth-child(n + 4):nth-child(-n + 20) {
+  animation-delay: calc(3 * var(--motion-stagger-delay));
+}
+.hu-settings-section .hu-form-body,
+.hu-settings-section .row {
+  margin-top: 4px;
+}
+
+.hu-code-field {
+  resize: vertical;
+  overflow-wrap: anywhere;
+  font: var(--fs-mono) / 1.5 var(--font-ui);
+}

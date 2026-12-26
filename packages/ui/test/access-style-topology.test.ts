@@ -48,15 +48,18 @@ test("the authenticated workbench is not a runtime static import while checking 
 });
 test("gate and workspace install each canonical stylesheet exactly once, in its original order, with its original layer", () => {
   const gate = loaded(a),
-    work = loaded(w);
+    work = loaded(w),
+    features = loaded("packages/workbench-app/src/feature-skin.ts");
   const parts = [
     { slot: 0, owner: "ui" as const, file: owners.ui + "style-parts/workbench-appearance.css" },
     ...gate,
     ...work,
+    ...features,
   ].sort((l, r) => l.slot - r.slot);
   expect(new Set(parts.map((x) => x.slot)).size).toBe(parts.length);
   expect(gate.map((x) => x.slot)).toEqual([10, 30, 32, 50, 70, 90, 110]);
   expect(work.map((x) => x.slot)).toEqual([20, 31, 40, 60, 80, 100]);
+  expect(features.map((x) => x.slot)).toEqual([33, 34, 61, 81, 82, 101]);
   for (const [owner, original] of [
     ["ui", owners.ui + "index.css"],
     ["workbench", owners.workbench + "shell.css"],
@@ -121,7 +124,7 @@ test("gate and workspace install each canonical stylesheet exactly once, in its 
     ).toBe(false);
   const preload = read("scripts/workbench-access-preloads.ts");
   for (const item of gate) expect(preload).toContain(item.file);
-  for (const item of work) expect(preload).not.toContain(item.file);
+  for (const item of [...work, ...features]) expect(preload).not.toContain(item.file);
 });
 
 test("adjustable splitters and grid handles are workspace-only, including their pointer and keyboard feedback", () => {
