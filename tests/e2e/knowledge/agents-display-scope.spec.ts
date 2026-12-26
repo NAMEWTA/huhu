@@ -122,7 +122,9 @@ test("组合 2 自建技能在隐藏、暂显和清空规则后保留工作稿�
       await expand(".agents/skills/huhu-guide/");
       await expect(row(managed)).toBeVisible();
       await row(managed).click();
-      await expect(viewer.getByRole("status")).toHaveText("随包维护 · 只读");
+      // The departing editor exposes both the origin and a save status until the selection resolves.
+      await expect(viewer.getByRole("status")).toHaveText(["随包维护 · 只读"]);
+      await expect(viewer.locator("pre")).toHaveText(original.toString("utf8"));
       await expect(viewer.getByTestId("note-save")).toHaveCount(0);
       await expect(viewer.locator(".cm-content")).toHaveCount(0);
       await expand(".agents/skills/自建/");

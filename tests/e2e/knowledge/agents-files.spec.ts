@@ -33,8 +33,8 @@ test("受控访问技能目录：自建文本真实回读、随包来源只读�
     await row(".agents/skills/").click();
     await row(".agents/skills/huhu-guide/").click();
     await row(".agents/skills/huhu-guide/SKILL.md").click();
-    await expect(viewer.getByRole("status")).toHaveText("随包维护 · 只读");
-    await expect(viewer.locator("pre")).not.toBeEmpty();
+    await expect(viewer.getByRole("status")).toHaveText(["随包维护 · 只读"]);
+    await expect(viewer.locator("pre")).toHaveText(installed.toString("utf8"));
     expect(readFileSync(bundled).equals(installed)).toBe(true);
     expect(readFileSync(local, "utf8")).toBe("合成技能文本第二版\n");
   } finally {
