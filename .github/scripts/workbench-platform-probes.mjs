@@ -5,19 +5,19 @@ import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { platformResources, reason as resourceReason, samplePlatformResources } from "./workbench-admission.mjs";
-import { cohorts, summarizeImap, unavailableImap } from "./workbench-imap-report.mjs";
+import { cohorts, summarizePlanExit, unavailablePlanExit } from "./workbench-plan-exit-report.mjs";
 
 const e = process.env;
-const ref = "refs/heads/qa/workbench-delivery-imap-red-green-r2-20261225";
-const old = "287f837befc69de0579f02de37907d681275d803";
-const b = "a4db63b956bf297419d9f76275f8580c0f0c7298";
-const origin = "90f9646580546be46584c86c1213a41994038d20";
+const ref = "refs/heads/qa/workbench-delivery-a05-plan-exit-r2-20261225";
+const old = "0d7b733c3dfa1a6b0a00dc76dab4e7265b17ecf8";
+const b = "fde01b815233bf517be79a45d6699637b2574464";
+const origin = "79163c6d1e267bd68b934fa502fc456e6189023b";
 const approved = [
   ".github/workflows/ci.yml",
   ".github/scripts/workbench-admission.mjs",
   ".github/scripts/workbench-owned-command.py",
   ".github/scripts/workbench-platform-probes.mjs",
-  ".github/scripts/workbench-imap-report.mjs",
+  ".github/scripts/workbench-plan-exit-report.mjs",
 ].sort();
 const qa = fs.realpathSync.native(process.cwd());
 const fail = (message) => Object.assign(new Error(message), { admissionReason: message });
@@ -37,7 +37,7 @@ function parent(child, expected) {
     throw fail("pinned single-parent relation unverified");
 }
 const report = {
-  purpose: "scoped IMAP exact old-red and new-green integration witness, not final acceptance",
+  purpose: "scoped automation exit exact old-red and new-green witness, not final acceptance",
   origin, old, b,
   candidate: e.GITHUB_SHA,
   run: e.GITHUB_RUN_ID,
@@ -93,7 +93,7 @@ function validate() {
   parent(old, origin);
   requirePaths(b, e.GITHUB_SHA, approved);
   requirePaths(origin, old, [cohorts[0].file]);
-  requirePaths(old, b, ["plugins/mail/src/engine/message-cache.ts"]);
+  requirePaths(old, b, ["packages/workbench/src/useDraftDismissal.tsx", "plugins/automations/src/ui/NewPlanDialog.tsx"]);
   report.workflowOnlyPaths = approved;
   report.ancestry = [origin, old, b, e.GITHUB_SHA];
   report.runner = { release: os.release(), imageOS: e.ImageOS, imageVersion: e.ImageVersion,
@@ -101,7 +101,7 @@ function validate() {
 }
 function initDirectory(mode) {
   const base = fs.realpathSync.native(e.RUNNER_TEMP);
-  own = path.join(base, `huhu-imap-red-green-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
+  own = path.join(base, `huhu-a05-plan-exit-r2-${e.GITHUB_RUN_ID}-${e.GITHUB_RUN_ATTEMPT}`);
   publicDir = path.join(own, "public");
   product = path.join(own, "product");
   scratch = path.join(own, "scratch");
@@ -202,7 +202,7 @@ function stages() {
         name, before: sha, after: sha, cohort, expectedRed, seconds: 5 * 60,
         args: ["pnpm", "exec", "vitest", "run", cohort.file, "--maxWorkers=1", "--minWorkers=1",
           "--reporter=default", "--reporter=json",
-          "--reporter=" + path.join(qa, ".github/scripts/workbench-imap-report.mjs"),
+          "--reporter=" + path.join(qa, ".github/scripts/workbench-plan-exit-report.mjs"),
           "--outputFile.json=" + path.join(own, name + ".json")],
         privateReport: path.join(own, name + ".json"),
         receiptFile: path.join(own, name + "-vitest-receipt.json"),
@@ -278,6 +278,8 @@ async function runStage(stage) {
       if (fs.existsSync(stage.privateReport) || fs.existsSync(stage.receiptFile))
         throw fail("unexpected previous private test report or receipt");
       record.testSourceSha256 = digest(fs.readFileSync(path.join(product, stage.cohort.file)));
+      if (record.testSourceSha256 !== "0be5d4c9a903a796eeb7d6659004a920d42898697cdec9514cc7aa852f8f9b91")
+        throw fail("exact test source bytes differ from the pinned witness");
     }
     if (!stage.args.every(safeToken)) throw fail("unexpected owned command token");
     preflight = admission(stage.name);
@@ -289,6 +291,7 @@ async function runStage(stage) {
       child = spawn("python3", [path.join(qa, ".github/scripts/workbench-owned-command.py"), ...stage.args], {
         cwd: stage.before ? product : qa,
         env: { ...e, HUHU_QA_STOP_FILE: stopFile, HUHU_QA_SUPERVISOR_FILE: supervisorFile,
+          HUHU_QA_STAGE: stage.name, HUHU_QA_STAGE_BEFORE: stage.before ?? "", HUHU_QA_STAGE_AFTER: stage.after,
           HUHU_QA_SUPERVISOR_PARENT_PID: String(process.pid),
           ...(stage.cohort && {
             HUHU_QA_CASE_FILE: stage.cohort.file, HUHU_QA_CASE_STAGE: stage.name, HUHU_QA_CASE_SHA: stage.before,
@@ -356,12 +359,12 @@ async function runStage(stage) {
       // Continue independent cohorts only because the owned child drained,
       // resource observations passed, and the precise product remains clean.
       try {
-        record.tests = summarizeImap(
+        record.tests = summarizePlanExit(
           stage.privateReport, log, stage.receiptFile, product, stage.name, stage.before,
           stage.cohort, stage.expectedRed, exit.code,
         );
       } catch {
-        record.tests = unavailableImap(log, stage.cohort);
+        record.tests = unavailablePlanExit(log, stage.cohort);
       }
       record.status = record.tests.verdict;
       record.reason = record.tests.reason;
@@ -425,7 +428,7 @@ try {
     for (const stage of stages()) await runStage(stage);
     if (!hardStopped && !interrupted) checkProduct(b);
     const complete = !hardStopped && !interrupted && report.stages.length === stages().length &&
-      report.stages.every((stage) => stage.name === "old-conversations" ? stage.status === "specified-old-red-confirmed" : stage.status === "passed");
+      report.stages.every((stage) => stage.name === "old-plan-exit" ? stage.status === "specified-old-red-confirmed" : stage.status === "passed");
     report.status = complete ? "specified old red and scoped product green verified; not final acceptance" : "incomplete";
     report.ownedWorktreeDisposition = "ephemeral hosted runner teardown, no other worktree touched";
     if (!complete) process.exitCode = 1;
