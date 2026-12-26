@@ -18,7 +18,8 @@ import {
   Rows2,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCanvasGestures, type Divider, type Preview } from "./useCanvasGestures.js";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { leaves, type Pane, type PaneDrop, type PaneLeaf, type SplitDirection } from "../shared/workspace-layout.js";
 import { paneDragThreshold, WorkspacePaneHeader } from "./WorkspacePaneHeader.js";
 import { t } from "./i18n.js";
@@ -99,19 +100,8 @@ const directions = [
 const fineGap = 6;
 const minPane = { width: 230, height: 215 };
 type Size = { width: number; height: number };
-type Bounds = Size & { left: number; top: number };
+type Bounds = Divider["bounds"];
 type Cell = { pane: PaneLeaf; bounds: Bounds };
-type Divider = {
-  id: string;
-  vertical: boolean;
-  bounds: Bounds;
-  span: number;
-  ratio: number;
-  savedRatio: number;
-  min: number;
-  max: number;
-};
-type Preview = { id: string; ratio: number };
 function minimumSpan(a: number, b: number, gap: number) {
   // Reserve travel even when one subtree reaches the 85% limit.
   return gap + Math.max(a + b + 64, Math.ceil((Math.max(a, b) + 64) / 0.85));
@@ -322,19 +312,13 @@ export function WorkspaceCanvas({
   const track = useRef<HTMLSpanElement>(null);
   const [measurement, setMeasurement] = useState<(Size & { gap: number }) | null>(null);
   const available = measurement ?? { ...minPane, gap: fineGap };
-  const [preview, setPreview] = useState<Preview | null>(null);
-  const [drop, setDrop] = useState<{ id: string; direction: PaneDrop } | null>(null);
-  const moving = useRef<{ leaf: PaneLeaf; pointer: number; x: number; y: number; active: boolean } | null>(null);
-  const latestCancel = useRef(onMoveCancel);
-  latestCancel.current = onMoveCancel;
-  const drag = useRef<{
-    divider: Divider;
-    start: number;
-    pointer: number;
-    ratio: number;
-    element: HTMLElement;
-    commit: CanvasProps["onResize"];
-  } | null>(null);
+  const { preview, setPreview, drop, setDrop, moving, drag, cancelMove, cancelDrag } = useCanvasGestures(
+    host,
+    remote,
+    editable,
+    retained,
+    onMoveCancel,
+  );
   useLayoutEffect(() => {
     const element = host.current;
     const ruler = track.current;
@@ -347,31 +331,6 @@ export function WorkspaceCanvas({
     resize.observe(ruler);
     measure();
     return () => resize.disconnect();
-  }, []);
-  useEffect(() => {
-    const cancel = (event: Event) => {
-      if (event instanceof KeyboardEvent && event.key !== "Escape") return;
-      if (moving.current) {
-        const pointer = moving.current.pointer;
-        const active = moving.current.active;
-        moving.current = null;
-        setDrop(null);
-        if (host.current?.hasPointerCapture(pointer)) host.current.releasePointerCapture(pointer);
-        if (active) latestCancel.current();
-      }
-      if (drag.current) {
-        const current = drag.current;
-        drag.current = null;
-        setPreview(null);
-        if (current.element.hasPointerCapture(current.pointer)) current.element.releasePointerCapture(current.pointer);
-      }
-    };
-    window.addEventListener("blur", cancel);
-    window.addEventListener("keydown", cancel, true);
-    return () => {
-      window.removeEventListener("blur", cancel);
-      window.removeEventListener("keydown", cancel, true);
-    };
   }, []);
   const needed = zoom || pane.kind === "leaf" ? { width: 0, height: 0 } : minimum(pane, available.gap);
   // 窄屏由画布局部滚动。给有分隔条的方向留出调节余量，避免两侧都卡在最小值。
@@ -424,19 +383,6 @@ export function WorkspaceCanvas({
           }
         : null;
     return { tab, destination, strip: element?.closest('[data-testid="homecli-workspace-tabstrip"]') };
-  }
-
-  function cancelMove(event: PointerEvent<HTMLDivElement>) {
-    const gesture = moving.current;
-    if (!gesture || gesture.pointer !== event.pointerId) return;
-    moving.current = null;
-    setDrop(null);
-    if (gesture.active) onMoveCancel();
-  }
-
-  function cancelDrag() {
-    drag.current = null;
-    setPreview(null);
   }
 
   function resizeRatio(divider: Divider, ratio: number): number {
@@ -530,7 +476,8 @@ export function WorkspaceCanvas({
                   icon,
                   ...(id === "left" || id === "up" ? { testId: `workspace-split-${id}` } : {}),
                   disabled: !editable || isSource || (!retained && !launchable),
-                  resolveNextFocus: () => null,
+                  // Only launches hand focus to a dialog. A move must use the live grant at activation.
+                  ...(!retained && { resolveNextFocus: () => null }),
                   run: (trigger: HTMLButtonElement) => onRequest(trigger, leaf.id, id),
                 })),
               {
@@ -544,7 +491,7 @@ export function WorkspaceCanvas({
                 ? [{ id: "detach", label: "移至新标签页", disabled: !editable, run: () => onDetach(leaf) }]
                 : []),
               ...(retained && !isSource
-                ? [{ id: "drop", label: "交换分栏", run: () => onMoveDrop(leaf.id, "center") }]
+                ? [{ id: "drop", label: "交换分栏", disabled: !editable, run: () => onMoveDrop(leaf.id, "center") }]
                 : []),
               ...(!retained && onSwap && paneCount > 1
                 ? [

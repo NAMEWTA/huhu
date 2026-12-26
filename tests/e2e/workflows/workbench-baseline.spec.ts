@@ -1004,6 +1004,16 @@ function newTerminalButton(page: Page) {
   return page.getByRole("button", { name: "新建会话", exact: true });
 }
 
+async function splitSinglePaneDown(page: Page) {
+  const strip = page.getByTestId("homecli-workspace-tabstrip");
+  const down = strip.getByTestId("workspace-split-down");
+  if (await strip.evaluate((node) => node.closest(".homecli-tabs")!.getBoundingClientRect().width <= 455)) {
+    await expect(down).toBeHidden();
+    await strip.getByRole("button", { name: "分栏更多操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "向下分栏", exact: true }).click();
+  } else await down.click();
+}
+
 async function launchShellPane(page: Page) {
   const editor = page.getByRole("dialog", { name: "新建会话", exact: true });
   await editor.getByRole("radio", { name: "Shell", exact: true }).check();
@@ -1136,7 +1146,7 @@ test("U0 真实 PTY 分栏拖动后的末行与光标", async ({ browserName }, 
       await newTerminalButton(page).click();
       const pane = await launchShellPane(page);
       const affected = pane.getByTestId("terminal-view");
-      await pane.getByTestId("workspace-split-down").click();
+      await splitSinglePaneDown(page);
       await launchShellPane(page);
       await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
       const handle = page.getByRole("separator", { name: "上下分栏高度" });
@@ -1320,7 +1330,7 @@ test("UX08 实际 PTY 随分栏、视口和字号同步，末行完整可见", a
         });
       const initial = await verify("initial");
       expect(initial.rows).toBeGreaterThan(1);
-      await pane.getByTestId("workspace-split-down").click();
+      await splitSinglePaneDown(page);
       const sibling = await launchShellPane(page);
       await expect(page.getByTestId("workspace-pane").getByTestId("terminal-view")).toHaveCount(2);
       await expect.poll(() => grid()?.rows ?? Infinity).toBeLessThan(initial.rows);
@@ -1475,9 +1485,9 @@ test("UX09 Space 树定位同一终端，标签按工作区分组且刷新保留
       if (name === "web") {
         const start = async () => {
           await newTerminalButton(page).click();
-          const pane = await launchShellPane(page);
+          await launchShellPane(page);
           await expect(panes.getByTestId("terminal-view")).toHaveCount(1);
-          await pane.getByTestId("workspace-split-down").click();
+          await splitSinglePaneDown(page);
           await launchShellPane(page);
           await expect(panes.getByTestId("terminal-view")).toHaveCount(2);
         };

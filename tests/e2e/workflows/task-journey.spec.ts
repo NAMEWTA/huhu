@@ -1573,6 +1573,16 @@ esac
     await startShell(newTerminal(), 1);
     const [anchor] = await sessions(homeSpace!.id);
     for (const [index, direction] of ["right", "up", "down", "left"].entries()) {
+      if (index === 0) {
+        const strip = page.getByTestId("homecli-workspace-tabstrip");
+        const right = strip.getByTestId("workspace-split-right");
+        if (await strip.evaluate((node) => node.closest(".homecli-tabs")!.getBoundingClientRect().width <= 455)) {
+          await expect(right).toBeHidden();
+          await strip.getByRole("button", { name: "分栏更多操作", exact: true }).click();
+          await startShell(page.getByRole("menuitem", { name: "向右分栏", exact: true }), 2);
+        } else await startShell(right, 2);
+        continue;
+      }
       const fromMenu = direction === "up" || direction === "left";
       if (fromMenu) await pane(anchor!.id).getByRole("button", { name: "分栏更多操作", exact: true }).click();
       const controls = fromMenu ? page.getByRole("menu", { name: "分栏更多操作", exact: true }) : pane(anchor!.id);

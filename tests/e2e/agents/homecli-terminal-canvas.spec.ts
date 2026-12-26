@@ -34,6 +34,16 @@ test("#19 08 跨 Tab 中心交换且 Escape 取消保持原终端与布局代次
     const { strip, tabs, read } = await createTabs(page);
     const before = await read();
     const pane = page.getByTestId("workspace-pane");
+    await tabs.first().click();
+    const keyboardHandle = strip.getByTestId("workspace-pane-drag");
+    await keyboardHandle.press("Enter");
+    await expect(keyboardHandle).toHaveAccessibleName("取消移动");
+    await tabs.last().click();
+    await expect(keyboardHandle).toHaveAccessibleName("交换分栏");
+    await page.keyboard.press("Escape");
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect(pane.locator(".xterm-helper-textarea")).toBeFocused();
+    expect(await read()).toEqual(before);
     const begin = async () => {
       await tabs.first().click();
       const handle = strip.getByTestId("workspace-pane-drag");
@@ -105,7 +115,11 @@ test("单分栏在窄触屏下可从更多操作选择全部方向，取消不�
         up: "向上分栏",
         down: "向下分栏",
       })) {
-        await menu.click();
+        // Electron's existing browser context predates touch emulation. Deliver a real
+        // touchscreen press/release through the same CDP session that enables touch.
+        const point = await center(menu);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         await page.getByRole("menuitem", { name: label, exact: true }).press("Enter");
         const dialog = page.getByRole("dialog", { name: "新建会话", exact: true });
         await expect(dialog.locator('select[name="position"]')).toHaveValue(direction);

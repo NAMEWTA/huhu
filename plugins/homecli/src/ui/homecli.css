@@ -610,23 +610,14 @@
   .homecli-tabs [data-strip-tab] {
     touch-action: pan-y pinch-zoom;
   }
-  .homecli-workspace-surface > [data-divider]::before {
-    content: "";
-    position: absolute;
-    inset: 0 -2px;
-  }
-  .homecli-workspace-surface > [data-divider][aria-orientation="horizontal"]::before {
-    inset: -2px 0;
-  }
-  @media (pointer: coarse) {
+  @media (pointer: fine) {
     .homecli-workspace-surface > [data-divider]::before {
-      inset: 0;
-      inline-size: 10px;
+      content: "";
+      position: absolute;
+      inset: 0 -2px;
     }
     .homecli-workspace-surface > [data-divider][aria-orientation="horizontal"]::before {
-      inset: 0;
-      inline-size: auto;
-      block-size: 10px;
+      inset: -2px 0;
     }
   }
 }

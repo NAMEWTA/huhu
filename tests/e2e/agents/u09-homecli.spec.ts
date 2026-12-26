@@ -383,13 +383,26 @@ test("U09 Web 390 同向嵌套逐层调节并保留终端输入", async () => {
     await first.locator(".xterm-helper-textarea").focus();
     await page.keyboard.type("echo U09-KEPT");
     await expect(first.locator(".xterm-rows")).toContainText("echo U09-KEPT");
-    await launch(panes.last().getByTestId("workspace-split-right"), 2);
+    const strip = page.getByTestId("homecli-workspace-tabstrip");
+    await expect(strip.getByTestId("workspace-split-right")).toBeHidden();
+    await strip.getByRole("button", { name: "分栏更多操作", exact: true }).tap();
+    await launch(page.getByRole("menuitem", { name: "向右分栏", exact: true }), 2);
     await launch(panes.last().getByTestId("workspace-split-right"), 3);
     const dividers = page.getByRole("separator", { name: "左右分栏宽度" });
     await expect(dividers).toHaveCount(2);
     for (const divider of await dividers.all()) {
+      await divider.scrollIntoViewIfNeeded();
       await expect(divider).toHaveCSS("width", "44px");
-      expect(await divider.evaluate((node) => getComputedStyle(node, "::before").width)).toBe("10px");
+      await expect
+        .poll(() =>
+          divider.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const y = (Math.max(0, box.top) + Math.min(innerHeight, box.bottom)) / 2;
+            return [box.left + 1, box.right - 1].every((x) => node.contains(document.elementFromPoint(x, y)));
+          }),
+        )
+        .toBe(true);
+      expect(await divider.evaluate((node) => getComputedStyle(node, "::before").width)).toBe("2px");
       const initial = Number(await divider.getAttribute("aria-valuenow"));
       const min = Number(await divider.getAttribute("aria-valuemin"));
       const max = Number(await divider.getAttribute("aria-valuemax"));
