@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run one final candidate acceptance in a fresh display and Secret Service session.
+# Run one final candidate acceptance in a fresh display and private D-Bus session.
 set -euo pipefail
 mode=${1:?usage: accept-linux-candidate.sh tasks|workspace|credentials|native|web|standalone-web|rule|tools-web|git|web-terminal|package|ssh|gateway|close|external-agent|dashboard|homecli APPIMAGE SHA256 GIT_SHA CODEX}
 artifact=$(realpath -e "${2:?AppImage required}")
@@ -18,7 +18,7 @@ hc_binary=${HUHU_HOMECLI_HC_BIN:-$(command -v hc || command -v herdr-core || tru
 if [[ -z "$hc_binary" && -x "$HOME/.local/bin/hc" ]]; then hc_binary="$HOME/.local/bin/hc"; fi
 if [[ -n "$hc_binary" ]]; then hc_binary=$(realpath -e "$hc_binary"); fi
 playwright_cli=$(realpath -e node_modules/@playwright/test/cli.js)
-for command in dbus-run-session gnome-keyring-daemon xvfb-run python3; do command -v "$command" >/dev/null; done
+for command in dbus-run-session xvfb-run python3; do command -v "$command" >/dev/null; done
 mkdir -p temp/candidate-acceptance
 report_directory=$(mktemp -d "$PWD/temp/candidate-acceptance/$mode.XXXXXX")
 report_file="$report_directory/result.json"
@@ -60,7 +60,6 @@ env -i PATH="$(dirname "$node_binary"):/usr/local/bin:/usr/bin:/bin" LANG=C.UTF-
   HUHU_HOMECLI_HC_BIN="$hc_binary" \
   dbus-run-session -- bash -c '
     set -euo pipefail
-    printf "%s" "huhu-isolated-acceptance" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
     export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS"
     run_spec() { xvfb-run -a "$HUHU_ACCEPTANCE_NODE" "$HUHU_ACCEPTANCE_PLAYWRIGHT" test --reporter=list,json --output="$HUHU_ACCEPTANCE_RESULTS" "$@"; }
     case "$HUHU_ACCEPTANCE_MODE" in

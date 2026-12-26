@@ -102,20 +102,10 @@ function assertReleaseCredentialEnvironment(plan?: OwnedPackagedPlan) {
         );
   if (plan) {
     expect(plan.selection).toBe("credentials");
-    expect(plan.credentialBackend).toBe(process.platform === "darwin" ? "temporary-keychain" : "credential-manager");
+    expect(plan.credentialBackend).toBe("vault");
   }
   expect(realpathSync(EXE!)).toBe(realpathSync(expected));
-  if (process.platform === "darwin") assertOnlyTemporaryKeychain(root);
-}
-function assertOnlyTemporaryKeychain(root: string) {
-  expect(statSync(root).mode & 0o077).toBe(0);
-  const keychain = path.join(root, "huhu-ci.keychain-db");
-  expect(process.env["HUHU_RELEASE_CREDENTIAL_KEYCHAIN"]).toBe(keychain);
-  // Only the selected disposable CI Keychain configuration, never its contents.
-  const selected = (operation: "default-keychain" | "list-keychains") =>
-    execFileSync("/usr/bin/security", [operation, "-d", "user"], { encoding: "utf8" }).trim();
-  expect(selected("default-keychain")).toBe('"' + keychain + '"');
-  expect(selected("list-keychains")).toBe('"' + keychain + '"');
+  if (process.platform === "darwin") expect(statSync(root).mode & 0o077).toBe(0);
 }
 
 async function confirmReleaseCredentialApplication(app: ElectronApplication, page: Page) {
@@ -263,7 +253,7 @@ async function closeOwnedNonLinuxDefaultCore(endpoint: string) {
 
 async function start(
   vault = mkdtempSync(path.join(tmpdir(), "huhu-pk-")),
-  options: { systemKeychain?: boolean; plugins?: Readonly<Record<string, boolean>> } = {},
+  options: { plugins?: Readonly<Record<string, boolean>> } = {},
 ): Promise<{
   app: ElectronApplication;
   page: Page;
@@ -287,7 +277,6 @@ async function start(
       expect(candidateAcceptance || releaseCredentialAcceptance).toBe(false);
       expect(plan.presentation).toBe("installed");
     } else expect(releaseCredentialAcceptance && !candidateAcceptance).toBe(true);
-    if (process.platform === "darwin") assertOnlyTemporaryKeychain(selected!.context.root);
   }
   if (releaseCredentialAcceptance) assertReleaseCredentialEnvironment(plan);
   // Isolate the host installer and Core from the test runner’s user directories.
@@ -300,11 +289,7 @@ async function start(
   const env: Record<string, string> = {
     ...candidateEnvironment(),
     HUHU_VAULT: vault,
-    // macOS Keychain finds the default keychain through HOME. Tests that save credentials keep the real HOME there.
-    HOME:
-      (options.systemKeychain || releaseCredentialAcceptance) && process.platform === "darwin" && process.env["HOME"]
-        ? process.env["HOME"]
-        : path.join(profile, "home"),
+    HOME: path.join(profile, "home"),
     USERPROFILE: path.join(profile, "home"),
     ...(process.platform === "win32"
       ? { LOCALAPPDATA: path.join(profile, "localappdata"), APPDATA: path.join(profile, "appdata") }
@@ -699,7 +684,7 @@ test("打包后：SSH 连接回环主机、读回测试文件并在退出后回�
   }
   try {
     const listenPort = await probePort(0);
-    const { page, stop } = await start(undefined, { systemKeychain: true, plugins: { ssh: true } });
+    const { page, stop } = await start(undefined, { plugins: { ssh: true } });
     try {
       const call = <T>(capability: string, input?: unknown) => desktopCall<T>(page, capability, input);
       const { hostId } = await call<{ hostId: string }>("ssh.hosts.configure", {
@@ -879,10 +864,8 @@ test("打包后：自动化发生、运行抽屉与任务详情使用同一笔�
 
 test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件并恢复新格式备份", async () => {
   test.skip(
-    process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1" &&
-      !releaseCredentialAcceptance &&
-      !strictCredentialSelection,
-    "需隔离的 Linux Secret Service 候选安装包或一次性托管 CI 原生凭据环境",
+    strictOwned ? !strictCredentialSelection : !EXE && process.env["HUHU_PACKAGED_CREDENTIAL_ACCEPTANCE"] !== "1",
+    "本轮安装包未选择资料库凭据旅程",
   );
   test.setTimeout(120_000);
   if (releaseCredentialAcceptance)
@@ -1036,7 +1019,12 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     const exported = await cliCall("vault.exportPackage", { packageId }, randomUUID());
     expect(exported).toMatchObject({ ok: true, data: { sha256: expect.stringMatching(/^[a-f0-9]{64}$/u) } });
     const archive = exported.data;
-    expect(archive.sha256).toBe(createHash("sha256").update(readFileSync(archive.path)).digest("hex"));
+    const keys = ".huhu/module-credential-keys/";
+    const values = ".huhu/module-credential-values/";
+    const shared = readFileSync(archive.path);
+    expect(archive.sha256).toBe(createHash("sha256").update(shared).digest("hex"));
+    expect(shared.includes(keys)).toBe(false);
+    expect(shared.includes(values)).toBe(false);
     const imported = await cliCall(
       "vault.importPackage",
       { packageId, restoreId: randomUUID(), expectedSha256: archive.sha256 },
@@ -1045,6 +1033,19 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
     expect(imported).toMatchObject({ ok: true, data: { vaultId: expect.any(String), targetDir: expect.any(String) } });
     expect(imported.data.vaultId).not.toBe(ep.vaultId);
     expect(path.relative(fixture, imported.data.targetDir)).not.toMatch(/^(?:\.\.|\/)/u);
+    expect(existsSync(path.join(imported.data.targetDir, keys))).toBe(false);
+    expect(existsSync(path.join(imported.data.targetDir, values))).toBe(false);
+
+    const zipPath = path.join(fixture, "backup.zip");
+    const targetDir = path.join(fixture, "restored");
+    const backup = await desktop(source, "vault.exportPackage", { dest: zipPath, purpose: "backup" });
+    const bytes = readFileSync(zipPath);
+    expect(backup.sha256).toBe(createHash("sha256").update(bytes).digest("hex"));
+    expect(bytes.includes(keys)).toBe(true);
+    expect(bytes.includes(values)).toBe(true);
+    const migrated = await desktop(source, "vault.importPackage", { zipPath, targetDir });
+    expect(migrated.targetDir).toBe(targetDir);
+    expect(migrated.vaultId).not.toBe(ep.vaultId);
     await source.stop();
     app = undefined;
 
@@ -1071,6 +1072,22 @@ test("打包后：CLI 与 HTTP MCP 逐项授权，Safe 锁定期间读取邮件�
         await desktop(restored, "safe.accounts.reveal", { session: restoredSession, entryId, accountId: id }),
       ).toMatchObject({ password: accounts[index]?.password });
     }
+    await restored.stop();
+    app = undefined;
+
+    // A full backup must authenticate under its new Vault ID with a fresh app profile.
+    const portable = (app = await start(targetDir));
+    expect(portable.env["HOME"]).not.toBe(source.env["HOME"]);
+    expect((await portable.page.evaluate(() => window.huhuHost.engine())).vaultId).toBe(migrated.vaultId);
+    expect(await desktop(portable, "safe.status")).toMatchObject({ locked: true });
+    const { accounts: recovered } = await desktop(portable, "mail.accounts.list");
+    expect(recovered).toMatchObject([{ accountId, authState: { "account-password": "configured" } }]);
+    const before = logins();
+    expect(await desktop(portable, refresh, { ...request(), expectedRevision: recovered[0].revision })).toMatchObject({
+      message: { localMessageId: expect.any(String) },
+    });
+    expect(logins()).toBeGreaterThan(before);
+    expect(await desktop(portable, "safe.status")).toMatchObject({ locked: true });
   } finally {
     try {
       await app?.stop();

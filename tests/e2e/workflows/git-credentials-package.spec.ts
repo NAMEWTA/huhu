@@ -84,7 +84,7 @@ const test = base.extend<{ gitFixture: GitFixture }>({
   ],
 });
 
-test.skip(process.env["HUHU_GIT_PACKAGE_ACCEPTANCE"] !== "1", "需要候选 AppImage 和隔离的 Linux Secret Service 会话");
+test.skip(process.env["HUHU_GIT_PACKAGE_ACCEPTANCE"] !== "1", "需要候选 AppImage 和隔离的 Linux 测试目录");
 test.use({ trace: "off", screenshot: "off", video: "off" });
 test.afterAll(disposeCandidate);
 

@@ -149,8 +149,7 @@ function invoke(dir, phase, scratch, profileDir) {
   // perf.spec.ts uses process.env directly, including the history roots and
   // USER_DATA_ARG under tmpdir(). Keep them private even for the prefix.
   const env = { ...process.env };
-  for (const key of Object.keys(env))
-    if (/^(HC_|HUHU_|ELECTRON_RENDERER_URL)/.test(key) && key !== "HUHU_ACCEPTANCE_DBUS_ADDRESS") delete env[key];
+  for (const key of Object.keys(env)) if (/^(HC_|HUHU_|ELECTRON_RENDERER_URL)/.test(key)) delete env[key];
   for (const key of [
     "HOME",
     "XDG_CONFIG_HOME",

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import {
   parseOwnedPackagedPlan,
-  assertOwnedSecretService,
+  assertOwnedSessionBus,
   verifyOwnedRunningPayload,
   verifyOwnedVaultPath,
   fixtureSocketBudget,
@@ -73,7 +73,7 @@ function fixture(platform, arch, presentation) {
     target,
     presentation,
     selection: presentation === "appimage" ? "credentials" : "stock",
-    credentialBackend: "none",
+    credentialBackend: "vault",
     asset: { path: asset, sha256: sha("synthetic installer only") },
     executable: { path: presentation === "appimage" ? null : executable, sha256: sha("synthetic executable") },
     asarSha256: sha("synthetic ASAR"),
@@ -116,7 +116,8 @@ test("different actual source, arch, presentation, package path and digest are n
     (p) => (p.asset.path += ".other"),
     (p) => (p.executable.sha256 = "invalid"),
     (p) => (p.installation.method = "deb"),
-    (p) => (p.credentialBackend = "secret-service"),
+    (p) => (p.credentialBackend = "none"),
+    (p) => (p.credentialBackend = "system"),
     (p) => (p.executable.path = f.ctx.checkout),
   ]) {
     const value = structuredClone(f.plan);
@@ -189,13 +190,13 @@ test("the standalone Node smoke runner can load the owned process registry", asy
   assert.equal(typeof OwnedDesktopProcesses, "function");
 });
 
-test("only the isolated Secret Service session created for this launch is accepted", () => {
+test("only the isolated D-Bus session created for this launch is accepted", () => {
   const bus = "unix:path=/fixture/owned";
-  assert.throws(() => assertOwnedSecretService({}), /Secret Service/);
-  assert.throws(() => assertOwnedSecretService({ DBUS_SESSION_BUS_ADDRESS: bus }), /Secret Service/);
+  assert.throws(() => assertOwnedSessionBus({}), /D-Bus/);
+  assert.throws(() => assertOwnedSessionBus({ DBUS_SESSION_BUS_ADDRESS: bus }), /D-Bus/);
   assert.throws(
-    () => assertOwnedSecretService({ DBUS_SESSION_BUS_ADDRESS: bus, HUHU_ACCEPTANCE_DBUS_ADDRESS: "unix:path=/other" }),
-    /Secret Service/,
+    () => assertOwnedSessionBus({ DBUS_SESSION_BUS_ADDRESS: bus, HUHU_ACCEPTANCE_DBUS_ADDRESS: "unix:path=/other" }),
+    /D-Bus/,
   );
-  assertOwnedSecretService({ DBUS_SESSION_BUS_ADDRESS: bus, HUHU_ACCEPTANCE_DBUS_ADDRESS: bus });
+  assertOwnedSessionBus({ DBUS_SESSION_BUS_ADDRESS: bus, HUHU_ACCEPTANCE_DBUS_ADDRESS: bus });
 });

@@ -3,6 +3,7 @@ import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Request } from "@playwright/test";
 import { openOwnedApp, withPluginChoices } from "../helpers/launch.js";
+import { assertOwnedSessionBus } from "../helpers/owned-packaged-plan.js";
 import { desktopCall, sshTool } from "./workbench.js";
 import { startFakeSsh } from "../../../plugins/ssh/test/fake-server.js";
 import type { ForwardRun } from "../../../plugins/ssh/src/shared/forwarding.js";
@@ -53,8 +54,7 @@ test("A20 retained SSH files and tunnel settings stop hidden reads without closi
   // This source's openOwnedApp is strict/isolated on Linux only. Other hosts
   // require their own already-qualified ownership-safe fixture, not legacy close.
   test.skip(process.platform !== "linux", "this owned native fixture is qualified only for hosted Linux");
-  expect(process.env.DBUS_SESSION_BUS_ADDRESS, "isolated fixture bus required").toBeTruthy();
-  expect(process.env.HUHU_ACCEPTANCE_DBUS_ADDRESS).toBe(process.env.DBUS_SESSION_BUS_ADDRESS);
+  assertOwnedSessionBus(process.env);
   test.setTimeout(60_000);
   const password = randomUUID();
   const accepted = new Set<net.Socket>();

@@ -30,7 +30,8 @@ function verifyContract(source) {
   const sessions = verify.split("\n").filter((line) => line.includes("dbus-run-session --"));
   assert.equal(sessions.length, 3);
   for (const line of sessions)
-    once(line, `bash -c 'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" && printf ci`);
+    once(line, `bash -c 'export HUHU_ACCEPTANCE_DBUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" && exec xvfb-run -a pnpm e2e`);
+  assert.doesNotMatch(verify, /gnome-keyring|HUHU_MCP_KEYRING_ACCEPTANCE/);
   const aggregate = job(source, "e2e-coverage");
   const vendor = job(source, "test-vendor");
   once(verify, "os: [windows-2022, macos-26, ubuntu-22.04]\n        shard: [1, 2, 3, 4]");
@@ -128,6 +129,7 @@ for (const [name, before, after] of [
     "Discover an arbitrary journey subset",
   ],
   ["parallel worker", "pnpm e2e --workers=1", "pnpm e2e --workers=2"],
+  ["system credential gate", "HUHU_P6_CODEX_BIN", "HUHU_MCP_KEYRING_ACCEPTANCE"],
   [
     "lost server archive",
     "runner.os == 'Linux' && steps.e2e-plan.outputs.server_archive == 'true'",

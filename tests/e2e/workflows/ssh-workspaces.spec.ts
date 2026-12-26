@@ -209,12 +209,7 @@ test("SSH 首次列表晚于工作区创建返回时仍能进入同一代次", a
   let server: Awaited<ReturnType<typeof startFakeSsh>> | undefined;
   let agent: Awaited<ReturnType<typeof startFixtureAgent>> | undefined;
   await withFixtureCleanup(async () => {
-    // Never store test credentials in the developer's Linux login keyring.
     if (supportsFixtureAgent()) agent = await startFixtureAgent();
-    else if (process.platform === "linux") {
-      expect(process.env.DBUS_SESSION_BUS_ADDRESS, "需要隔离的 SSH Agent 或测试 Secret Service").toBeTruthy();
-      expect(process.env.HUHU_ACCEPTANCE_DBUS_ADDRESS).toBe(process.env.DBUS_SESSION_BUS_ADDRESS);
-    }
     const password = randomUUID();
     server = await startFakeSsh(agent ? { publicKey: agent.publicKey } : { password });
     fixture = await openApp(agent ? { SSH_AUTH_SOCK: agent.socket } : {}, withPluginChoices({ ssh: true }));

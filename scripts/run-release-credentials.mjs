@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import {
   createReadStream,
   lstatSync,
@@ -160,7 +160,7 @@ if (strict) {
     target,
     presentation,
     selection: strictSelection,
-    credentialBackend: target === "darwin-arm64" ? "temporary-keychain" : "credential-manager",
+    credentialBackend: "vault",
     asset,
     executable: { path: executable, sha256: receipt.executable.sha256 },
     asarSha256: receipt.asar.sha256,
@@ -186,49 +186,9 @@ if (strict) {
   if (strictSelection === "stock") delete env.HUHU_PACKAGED_RELEASE_CREDENTIAL_ACCEPTANCE;
 }
 
-let restoreMac = false;
-let previousDefault;
-let previousList;
-let keychain;
-const security = (...args) => {
-  try {
-    return execFileSync("/usr/bin/security", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  } catch {
-    // Never echo the synthetic keychain password (or native command output).
-    throw new Error("disposable CI keychain operation failed: " + args[0]);
-  }
-};
-const quotedPaths = (value) =>
-  value
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const match = /^\s*"([^"]+)"\s*$/u.exec(line);
-      assert.ok(match, "could not establish the isolated keychain configuration");
-      return match[1];
-    });
 try {
-  if (process.platform === "darwin") {
-    previousDefault = quotedPaths(security("default-keychain", "-d", "user"));
-    previousList = quotedPaths(security("list-keychains", "-d", "user"));
-    assert.equal(previousDefault.length, 1, "runner default keychain unavailable");
-    assert.ok(previousList.length > 0, "runner keychain search list unavailable");
-    keychain = path.join(realpathSync(root), "huhu-ci.keychain-db");
-    const password = randomUUID();
-    // Only a fresh runner profile and a newly-created synthetic test keychain.
-    // No user's actual Keychain is accessed; neither credentials nor password are logged.
-    security("create-keychain", "-p", password, keychain);
-    restoreMac = true;
-    security("unlock-keychain", "-p", password, keychain);
-    security("list-keychains", "-d", "user", "-s", keychain);
-    security("default-keychain", "-d", "user", "-s", keychain);
-    assert.deepEqual(quotedPaths(security("default-keychain", "-d", "user")), [keychain]);
-    assert.deepEqual(quotedPaths(security("list-keychains", "-d", "user")), [keychain]);
-    env.HUHU_RELEASE_CREDENTIAL_KEYCHAIN = keychain;
-  }
   mkdirSync("test-results", { recursive: true });
-  // The unchanged real journey itself must save/reopen the synthetic native credential;
-  // unavailable platform storage means a failed job, not a skipped success.
+  // The packaged journey must reopen the restored Vault under a fresh profile and authenticate.
   execFileSync(
     process.execPath,
     [
@@ -267,7 +227,7 @@ try {
         executableSha256: receipt.executable.sha256,
         asarSha256: receipt.asar.sha256,
         hostedRunner: true,
-        backend: process.platform === "darwin" ? "temporary-keychain" : "disposable-runner-credential-manager",
+        backend: "vault",
         ...(strict && {
           presentation,
           assetSha256: asset.sha256,
@@ -284,16 +244,6 @@ try {
     ) + "\n",
   );
 } finally {
-  if (restoreMac) {
-    // Restore the disposable runner's original configuration even on test failure.
-    // Failure to restore is a gate failure; runner disposal is not a success signal.
-    try {
-      security("list-keychains", "-d", "user", "-s", ...previousList);
-      security("default-keychain", "-d", "user", "-s", ...previousDefault);
-    } finally {
-      security("delete-keychain", keychain);
-    }
-  }
   // The strict lane retains this owned root until its outer owned supervisor verifies drainage.
   if (!strict) rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
 }

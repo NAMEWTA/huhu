@@ -60,8 +60,7 @@ host=$(local_docker create "${common[@]}" \
     export PATH="/opt/fixture:$PATH" XDG_RUNTIME_DIR=/tmp/huhu-runtime
     export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" GIO_USE_VFS=local
     mkdir -p -m700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
-    exec xvfb-run -a dbus-run-session -- bash -ceu '\''printf %s synthetic-lan | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-      exec node node_modules/@playwright/test/cli.js test tests/e2e/workflows/lan-client-baseline.spec.ts --workers=1 --retries=0 --trace off --reporter=list,json --output=/evidence/results'\''
+    exec xvfb-run -a dbus-run-session -- node node_modules/@playwright/test/cli.js test tests/e2e/workflows/lan-client-baseline.spec.ts --workers=1 --retries=0 --trace off --reporter=list,json --output=/evidence/results
   ')
 local_docker start -a "$host" 2>&1 | tee "$out/run.log"
 test "$(local_docker inspect --format '{{.State.ExitCode}}' "$host")" = 0
