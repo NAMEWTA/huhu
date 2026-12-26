@@ -205,6 +205,7 @@ export function TargetWorkspaceCanvas({
   }
   const verified = connectionKey !== null && verifiedKey === connectionKey;
   const editable = view.writable && verified && !busy;
+  if (moving && (!editable || moving.version !== view.version)) setMoving(undefined);
   const canLaunch = editable && !checkoutUnavailable;
   useLayoutEffect(() => {
     onLaunchReadiness(canLaunch ? spaceId : undefined);
@@ -458,7 +459,7 @@ export function TargetWorkspaceCanvas({
 
   function move(source: { tab: string; pane: PaneLeaf; version: number }, leaf: string, direction: PaneDrop) {
     setMoving(undefined);
-    if (!tab || source.version !== view.version) return;
+    if (!editable || !tab || source.version !== view.version) return;
     const target = { tab: tab.id, leaf };
     const changed = movePane(
       view.layout,
@@ -730,7 +731,7 @@ export function TargetWorkspaceCanvas({
             else chooseLaunch({ kind: "leaf", tab: tab.id, leaf, ...(direction && { direction }) }, trigger);
           }}
           onMoveStart={(pane) => {
-            if (tab) setMoving({ tab: tab.id, pane, version: view.version });
+            if (tab && editable) setMoving({ tab: tab.id, pane, version: view.version });
           }}
           onDetach={(leaf) => {
             const id = createRequestId();
@@ -749,10 +750,9 @@ export function TargetWorkspaceCanvas({
             if (moving && tab?.id !== id) select(id);
           }}
           onMoveCancel={() => {
-            if (moving) {
-              select(moving.tab);
-              setFocusTarget(moving.pane.id);
-            }
+            if (!moving) return;
+            select(moving.tab);
+            setFocusTarget(moving.pane.id);
             setMoving(undefined);
           }}
           onSwap={(source, target) => {
