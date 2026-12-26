@@ -21,14 +21,16 @@ test("U03 快捷新建归焦、取消速记不落盘与看板编辑", async () =
     await menu.getByRole("button", { name: "新建笔记" }).click();
     const form = page.getByTestId("quick-new-note");
     const field = form.getByLabel("笔记名称");
+    await expect(field).toHaveValue(/^\d{4}-\d{2}-\d{2} $/);
     await field.fill("U03 未提交");
     await field.press("Escape");
     await expect(trigger).toBeFocused();
     expect(await call(page, "notes.list", {})).toEqual(before);
     await page.keyboard.press("ControlOrMeta+Shift+n");
     await expect(form.getByLabel("笔记模板")).toHaveValue("quick-note");
-    await expect(field).toHaveValue("");
+    await expect(field).toHaveValue(/^\d{4}-\d{2}-\d{2} $/);
     await field.press("Escape");
+    expect(await call(page, "notes.list", {})).toEqual(before);
     await page.getByTestId("home-customize").click();
     await expect(page.getByTestId("home-dashboard-save")).toBeDisabled();
     await page.getByRole("button", { name: "取消编辑", exact: true }).click();
@@ -45,12 +47,10 @@ test("U03 新库经快捷新建打开任务表单，取消归焦、保存一次�
     await engineReady(page);
     const trigger = page.getByTestId("global-create");
     await trigger.press("Home");
-    const command = page.getByRole("button", { name: "新建任务" });
+    const menu = page.getByRole("group", { name: "快捷新建" });
+    const command = menu.getByRole("button", { name: "新建任务" });
     await expect(command).toBeFocused();
-    await expect(page.getByRole("group", { name: "快捷新建" }).getByRole("button")).toHaveText([
-      "新建任务",
-      "新建笔记",
-    ]);
+    await expect(menu.getByRole("button")).toHaveText(["新建任务", "新建笔记"]);
     await command.press("Enter");
     const editor = page.getByTestId("task-editor");
     await expect(editor.getByLabel("任务名称")).toBeFocused();
@@ -99,9 +99,10 @@ test("U03 快捷新建逐项展开、中途关闭和记账取消", async () => {
       return { layers: layers.length, offsets, stopped };
     });
     expect(transitions).toEqual({ layers: 4, offsets: [0, 55], stopped: true });
-    await expect(page.getByRole("group", { name: "快捷新建" }).getByRole("button")).toHaveText(["新建任务", "记一笔"]);
+    const menu = page.getByRole("group", { name: "快捷新建" });
+    await expect(menu.getByRole("button")).toHaveText(["新建任务", "记一笔"]);
     await page.keyboard.press("End");
-    const ledger = page.getByRole("button", { name: "记一笔" });
+    const ledger = menu.getByRole("button", { name: "记一笔" });
     await expect(ledger).toBeFocused();
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect
@@ -132,7 +133,7 @@ test("U03 快捷新建逐项展开、中途关闭和记账取消", async () => {
       ["tasks", "新建任务"],
     ] as const) {
       await trigger.click();
-      await expect(page.getByRole("button", { name: label })).toBeVisible();
+      await expect(menu.getByRole("button", { name: label })).toBeVisible();
       await call(page, "plugins.setEnabled", { id, enabled: false });
       await expect(page.locator(`.hu-drop-actions [data-quick-action^="${id}."]`)).toHaveCount(0);
     }
@@ -158,7 +159,8 @@ test("U03 触屏跨断点保留选项，短屏滚动和取消归焦", async () =
       page.on("pageerror", (error) => errors.push(error.message));
       await connectWebWorkbench(page, access.link);
       const trigger = page.getByTestId("global-create");
-      const task = page.getByRole("button", { name: "新建任务" });
+      const menu = page.getByRole("group", { name: "快捷新建" });
+      const task = menu.getByRole("button", { name: "新建任务" });
       await trigger.tap();
       for (const width of [390, 820, 821, 768, 300, 320]) {
         await page.setViewportSize({ width, height: 720 });
@@ -170,7 +172,6 @@ test("U03 触屏跨断点保留选项，短屏滚动和取消归焦", async () =
         expect(box.x + box.width).toBeLessThanOrEqual(width);
       }
       await page.setViewportSize({ width: 320, height: 154 });
-      const menu = page.getByRole("group", { name: "快捷新建" });
       await expect.poll(() => menu.evaluate((panel) => panel.scrollHeight > panel.clientHeight)).toBe(true);
       await page.keyboard.press("End");
       await expect(menu.getByRole("button").last()).toBeFocused();
