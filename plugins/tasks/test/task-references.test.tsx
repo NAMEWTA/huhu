@@ -108,8 +108,7 @@ beforeEach(async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("WebSocket", Socket);
   vi.stubGlobal("fetch", (_url: string, options: RequestInit) => {
-    if (String(_url).endsWith("/api/v1/capabilities?view=names"))
-      return Promise.resolve(new Response(JSON.stringify({ ok: true, data: [] })));
+    if (String(_url).endsWith("/api/v1/capabilities?view=names")) return Promise.resolve(new Response("[]"));
     const { capability, input } = JSON.parse(String(options.body)) as { capability: string; input: unknown };
     // Intentionally allow late responses after abort to exercise Query cancellation.
     const response = deferred<Response>();
