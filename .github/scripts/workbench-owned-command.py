@@ -41,10 +41,11 @@ def survivor_census(found, read_metadata):
             "capped": len(found) > limit, "byKind": kind_counts, "byState": state_counts}
 
 
-FOUR_REF='refs/heads/qa/workbench-delivery-five-owners-ordinary-20261226'
-FOUR_OLD='0a57a4c58a8bb117644a2627048a5ad5709ff24d'
-FOUR_NEW='b1fc440b09eb7c0413239cd607887f9af6c937c8'
-FOUR_SCOPE='6a9fa419c21549464a1edd69ffdf1713f46a599c2e66672311c8a2aec3d7ccfc'
+FOUR_REF='refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226'
+FOUR_OLD='f8cbfc862ae3999f73f6cdd56b447bd045bf3d71'
+FOUR_OVERLAY='185b755abbe91a5628082e133a27f75c39449ff3'
+FOUR_NEW='be13b8cc6ceb030451e0afb9673348efe090ac66'
+FOUR_SCOPE='89e6169adffe09fbdd6d118de6c5b2a677a22133d19fb4309b568986ec39a11c'
 
 def command_allowed(argv, env, cwd):
     """Validate exactly the controller's one owned stage, before any child can start."""
@@ -78,12 +79,12 @@ def command_allowed(argv, env, cwd):
         ):
             return False
         stage = env["HUHU_QA_STAGE"]
-        old, b = FOUR_OLD, FOUR_NEW
+        old, overlay, b = FOUR_OLD, FOUR_OVERLAY, FOUR_NEW
         scope_path = qa / ".github/scripts/workbench-joint-scope.json"
         if scope_path.is_symlink() or scope_path.resolve()!=scope_path or not scope_path.is_file() or hashlib.sha256(scope_path.read_bytes()).hexdigest()!=FOUR_SCOPE:
             return False
         scope=json.loads(scope_path.read_bytes())
-        if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
+        if scope.get("status")!="BOUND-REVIEWED-STATIC" or scope.get("oldSource")!=old or scope.get("overlayOldSource")!=overlay or scope.get("productSource")!=b or "ELECTRON_RENDERER_URL" in env:
             return False
         if any(env.get(k)!=str(scratch) for k in ("TMPDIR","TMP","TEMP")):
             return False
@@ -99,27 +100,18 @@ def command_allowed(argv, env, cwd):
             "frozen-install": (b, b, product, ["pnpm", "install", "--frozen-lockfile", store]),
             "vitest-version": (b, b, product, ["pnpm", "exec", "vitest", "--version"]),
             "switch-old": (b, old, product, ["git", "switch", "--detach", old]),
-            "switch-new": (old, b, product, ["git", "switch", "--detach", b]),
+            "switch-overlay": (old, overlay, product, ["git", "switch", "--detach", overlay]),
+            "switch-new": (overlay, b, product, ["git", "switch", "--detach", b]),
         }
         for q in scope["phaseOne"]:
             stages[q["name"]]=("","",qa,q["args"])
         for q in scope["qualityCommands"]:
-            stages[q["name"]]=(b,b,product,q["args"])
-        for q in scope["specialCommands"]:
-            side=old if q["side"]=="old" else b
-            args=[x.replace("$PRODUCT",str(product)).replace("$QA",str(qa)).replace("$SCRATCH",str(scratch)) for x in q["args"]]
-            stages[q["name"]]=(side,side,product,args)
-        matches=[(b,c) for c in scope["cohorts"] if stage=="new-"+c["key"]]
-        for label,sha in (("old",old),("new",b)):
-            c=scope["projectionCohort"]
-            if stage==label+"-"+c["key"]:matches.append((sha,c))
+            stages[q["name"]]=(b,b,product,[str(qa/x) if x==q.get("qaAbsoluteArg") else x for x in q["args"]])
+        matches=[(c["sha"],c) for c in scope["cohorts"]+scope["oldCohorts"] if stage==c["side"]+"-"+c["key"]]
         if len(matches)>1:return False
         case_sha,cohort=matches[0] if matches else (None,None)
         if case_sha:
-            if cohort["key"]==scope["projectionCohort"]["key"]:
-                projection=scratch/("mail-css-old" if case_sha==old else "mail-css-new")
-                if env.get("HUHU_CSS_OWNER_PROOF_FAMILY")!="mail" or env.get("HUHU_CSS_OWNER_PROOF_DIR")!=str(projection) or not projection.is_dir() or projection.is_symlink() or projection.resolve()!=projection:return False
-            elif any(k in env for k in ("HUHU_CSS_OWNER_PROOF_FAMILY","HUHU_CSS_OWNER_PROOF_DIR")):return False
+            if any(k in env for k in ("HUHU_CSS_OWNER_PROOF_FAMILY","HUHU_CSS_OWNER_PROOF_DIR")):return False
             output = owned / (stage + ".json")
             receipt = owned / (stage + "-vitest-receipt.json")
             if (
@@ -138,6 +130,7 @@ def command_allowed(argv, env, cwd):
                 return False
             stages[stage] = (case_sha, case_sha, product, [
                 "pnpm", "exec", "vitest", "run", cohort["file"],
+                *(["-t",cohort["selectedPattern"]] if cohort["mode"] in ("selected-three","selected-overlay") else []),
                 "--maxWorkers=1", "--minWorkers=1", "--reporter=default", "--reporter=json",
                 "--reporter=" + str(reporter_file), "--outputFile.json=" + str(output),
             ])
@@ -166,7 +159,7 @@ def command_allowed(argv, env, cwd):
 
 def main():
     if (os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("GITHUB_REF"), os.environ.get("RUNNER_ENVIRONMENT")) != (
-        "push", "refs/heads/qa/workbench-delivery-five-owners-ordinary-20261226", "github-hosted"
+        "push", "refs/heads/qa/workbench-delivery-homecli-connected-overlay-owner-20261226", "github-hosted"
     ):
         print("unexpected hosted guard context", file=sys.stderr); raise SystemExit(125)
     argv=sys.argv[1:]

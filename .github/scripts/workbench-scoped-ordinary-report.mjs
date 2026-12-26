@@ -7,9 +7,7 @@ import { stripVTControlCharacters } from "node:util";
 const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 export const bound = JSON.parse(fs.readFileSync(new URL("./workbench-joint-scope.json",import.meta.url),"utf8"));
 export const cohorts=bound.cohorts;
-const exactCohorts=[...cohorts,bound.projectionCohort];
-export const nodeCohorts=bound.nodeCohorts;
-export const witnesses=bound.witnesses;
+const exactCohorts=[...cohorts,...bound.oldCohorts];
 export default class UnhandledReceiptReporter {
   onInit(ctx) {
     if (this.ctx) throw new Error("duplicate integrated witness reporter initialization");
@@ -44,8 +42,7 @@ export default class UnhandledReceiptReporter {
     const destination = env.HUHU_QA_VITEST_RECEIPT;
     if (version !== "3.2.7" || !Array.isArray(finalErrors) ||
         !exactCohorts.some((cohort) => cohort.file === env.HUHU_QA_CASE_FILE &&
-          ((cohort.key===bound.projectionCohort.key && env.HUHU_QA_CASE_STAGE === "old-"+cohort.key && env.HUHU_QA_CASE_SHA === bound.oldSource) ||
-           (env.HUHU_QA_CASE_STAGE === "new-"+cohort.key && env.HUHU_QA_CASE_SHA === bound.productSource))) ||
+          env.HUHU_QA_CASE_STAGE===cohort.side+"-"+cohort.key && env.HUHU_QA_CASE_SHA===cohort.sha) ||
         process.cwd()!==env.HUHU_QA_PRODUCT_DIR ||
         destination !== path.join(env.HUHU_QA_REPORT_DIR, env.HUHU_QA_CASE_STAGE + "-vitest-receipt.json"))
       throw new Error("unverified integrated witness reporter version, scope or unhandled-error state");
@@ -82,15 +79,15 @@ function safeFailure(messages,file,product,rule){
   const assertion=/^AssertionError:\s*/.test(first);
   const expected=!!rule&&assertion&&sourceLine===rule.line&&
       fs.readFileSync(target,"utf8").split(/\r?\n/)[sourceLine-1]?.trim()===rule.assertion&&
-      (rule.kind==="line-owner-limit"?
-        first===("AssertionError: expected "+rule.actual+" to be less than or equal to "+rule.limit):
-        rule.kind==="closed-dictionary-enumeration"&&/^AssertionError:\s*expected \[.+\] to deeply equal \[\]$/.test(first));
+      (rule.kind==="exact-one-write-not-zero"?/to have a length of (?:[+]?0) but got 1(?: |$)/.test(first):
+       rule.kind==="closed-dictionary-enumeration"?/^AssertionError: expected \[.+\] to deeply equal \[\]$/.test(first):
+       rule.kind==="six-inline-presences-not-zero"?/to have a length of (?:[+]?0) but got 6(?: |$)/.test(first):false);
   return {kind:assertion?"assertion":/timeout|timed out/i.test(first)?"timeout":/Cannot find module|ERR_MODULE_NOT_FOUND/i.test(first)?"missing-module":"other",
     sourceLine,expectedAssertion:expected};
 }
 export function summarizeUnit(stage,exit,log,product,sha){
   const c=stage.cohort, json=readPrivate(stage.privateReport),receipt=readPrivate(stage.receiptFile);
-  const expectedSide=c.key===bound.projectionCohort.key&&stage.name==="old-"+c.key&&sha===bound.oldSource?"old":stage.name==="new-"+c.key&&sha===bound.productSource?"new":null;
+  const expectedSide=exactCohorts.some(x=>x.key===c.key&&x.sha===sha&&x.side===c.side&&x.file===c.file&&x.hash===c.hash)&&stage.name===c.side+"-"+c.key?c.side:null;
   if(!expectedSide||!exactCohorts.some(x=>x.key===c.key&&x.file===c.file&&x.hash===c.hash))throw Error("unbound four-owner side");
   const files=json.testResults??[],one=Array.isArray(files)&&files.length===1&&files[0].name===path.join(product,c.file);
   const entries=one&&Array.isArray(files[0].assertionResults)?files[0].assertionResults:[];
@@ -110,7 +107,7 @@ export function summarizeUnit(stage,exit,log,product,sha){
   const counts={total:entries.length,passed:cases.filter(v=>v.status==="passed").length,failed:cases.filter(v=>v.status==="failed").length,skippedOrOther:cases.filter(v=>!["passed","failed"].includes(v.status)).length};
   const expectedExit=intendedRed?1:0;
   const unhandled=receipt.protocol===1&&receipt.version==="3.2.7"&&receipt.stage===stage.name&&receipt.sha===sha&&receipt.file===c.file&&
-    receipt.finished?.fileCount===1&&receipt.finished.fileVerified===true&&receipt.ended?.moduleCount===1&&receipt.ended.state===(intendedRed?"failed":"passed")&&
+    receipt.finished?.fileCount===1&&receipt.finished.fileVerified===true&&receipt.ended?.moduleCount===1&&receipt.ended.state===(exit===0?"passed":exit===1?"failed":null)&&
     [receipt.finished.errors,receipt.ended.errors,receipt.stateErrors].every(v=>v===0)&&
     !/Unhandled Errors|Unhandled Rejection|Uncaught Exception|Unhandled Reporter Error|Vitest caught \d+ unhandled error/i.test(stripVTControlCharacters(fs.readFileSync(log,"utf8")));
   const statuses=cases.every((v,i)=>{
@@ -208,20 +205,37 @@ const ok=code===0&&valid&&version===1&&plan===1&&duration===1&&cursor===names.le
  return {ok,count:count("tests"),passed:count("pass"),failed:count("fail"),skipped:count("skipped"),scope:"synthetic QA reporter controls; never product evidence"};
 }
 
-// The original full-pass TAP parser remains the only success parser. A single
-// old CSS case is intentionally selected; only actual original assertion at the
-// fixed source line can confirm that old negative. All other declarations are
-// explicitly unselected, never counted green.
-export function verifyOldCssTap(raw,product,code){
- const spec=bound.nodeCohorts.find(x=>x.key==="old-css-duplicate"),title=spec.selected[0];
- const lines=stripVTControlCharacters(raw).split(/\r?\n/),top=lines.filter(x=>x&&!/^\s/.test(x));
- const results=top.filter(x=>/^(?:not )?ok\s/.test(x));
- const summary=Object.fromEntries(["tests","suites","pass","fail","cancelled","skipped","todo"].map(k=>{const a=top.filter(x=>new RegExp("^# "+k+" \\d+$").test(x));return [k,a.length===1?Number(a[0].split(" ").at(-1)):null];}));
- const target=path.join(product,spec.file);const text=lines.join("\n");
- const line=spec.oldExpectedAssertionLine;
- const located=lines.some(x=>x.trim().startsWith("TestContext.")&&x.includes("("+"file://"+target+":"+line+":"))||lines.some(x=>x.trim().startsWith("TestContext.")&&x.includes("("+target+":"+line+":"));
- const codeOk=/^\s+code: ['"]?ERR_ASSERTION['"]?\s*$/m.test(text),expectOk=/^\s+expected: 1\s*$/m.test(text)&&/^\s+actual: 0\s*$/m.test(text)&&/^\s+operator: ['"]?strictEqual['"]?\s*$/m.test(text);
- const exactLine=fs.readFileSync(target,"utf8").split(/\r?\n/)[line-1]?.trim()===spec.oldExpectedAssertion;
- const ok=code===1&&results.length===1&&results[0]==="not ok 1 - "+title&&top.filter(x=>x==="# Subtest: "+title).length===1&&top.filter(x=>x==="TAP version 13").length===1&&top.filter(x=>x==="1..1").length===1&&summary.tests===1&&summary.suites===0&&summary.pass===0&&summary.fail===1&&summary.cancelled===0&&summary.skipped===0&&summary.todo===0&&located&&codeOk&&expectOk&&exactLine;
- return {ok,selected:1,unselected:13,titleId:hash(title),sourceLine:located?line:null,expectedAssertion:codeOk&&expectOk&&exactLine&&located,counts:summary};
+// The actual #574 original marker and 83/84 result are separate, immutable
+// historical receipts. Here three old negatives and one independent old
+// mixed architecture/behavior scope execute, from two distinct source trees.
+export function summarizeSelected(stage,exit,log,product,sha){
+ const c=bound.oldCohorts.find(x=>stage.name==="old-"+x.key);
+ if(!c||sha!==c.sha||stage.cohort?.hash!==c.hash||stage.cohort?.file!==c.file||stage.cohort?.mode!==c.mode||
+   !((c.mode==="selected-three"&&sha===bound.oldSource&&c.expectedSelectedPass===0&&c.expectedSelectedFail===3)||
+     (c.mode==="selected-overlay"&&sha===bound.overlayOldSource&&c.expectedSelectedPass===1&&c.expectedSelectedFail===1)))
+   throw Error("unbound selected old side");
+ const wanted=new Set(c.selectedTitleIds),expectedSelected=c.expectedSelectedPass+c.expectedSelectedFail;
+ if(wanted.size!==expectedSelected||wanted.size!==c.selectedTitleIds.length)throw Error("unbound selection cardinality");
+ const json=readPrivate(stage.privateReport),receipt=readPrivate(stage.receiptFile);
+ const stat=fs.lstatSync(log);if(!stat.isFile()||fs.realpathSync.native(log)!==log||stat.size>24*1024*1024)throw Error("private selected log unavailable");
+ const raw=fs.readFileSync(log,"utf8"),files=json.testResults??[],one=Array.isArray(files)&&files.length===1&&files[0].name===path.join(product,c.file);
+ const entries=one&&Array.isArray(files[0].assertionResults)?files[0].assertionResults:[];
+ const expected=new Map(c.cases.map(x=>[x.title,x]));
+ const cases=entries.map(v=>{
+   const row=expected.get(v.title),status=["passed","failed","pending","skipped","todo","disabled"].includes(v.status)?v.status:"unknown";
+   const sameTitle=!!row&&hash(v.title)===row.titleId&&typeof v.fullName==="string"&&hash(v.fullName)===row.fullNameId&&Array.isArray(v.ancestorTitles)&&JSON.stringify(v.ancestorTitles)===JSON.stringify(row.ancestorTitles);
+   return {titleId:hash(v.title??""),id:hash(v.fullName??""),status,sameTitle,
+    ...(status==="failed"?{failure:safeFailure(v.failureMessages,c.file,product,row&&wanted.has(row.titleId)?row.expectedOldAssertion:null)}:{})};
+ });
+ const exact=one&&entries.length===c.count&&cases.every(x=>x.sameTitle)&&exactInventory(cases.map(x=>x.titleId),c.cases.map(x=>x.titleId))&&exactInventory(cases.map(x=>x.id),c.cases.map(x=>x.fullNameId))&&json.numTotalTests===c.count;
+ const selected=cases.filter(x=>wanted.has(x.titleId)),others=cases.filter(x=>!wanted.has(x.titleId));
+ const wantedRows=new Map(c.cases.filter(x=>wanted.has(x.titleId)).map(x=>[x.titleId,x]));
+ const selectedCorrect=selected.length===expectedSelected&&exactInventory(selected.map(x=>x.titleId),c.selectedTitleIds)&&
+  selected.every(x=>{const r=wantedRows.get(x.titleId);return r&&x.status===r.oldExpected&&(x.status!=="failed"||x.failure?.expectedAssertion===true);})&&
+  entries.filter(x=>wanted.has(hash(x.title??""))&&x.status==="passed").every(x=>Array.isArray(x.failureMessages)&&x.failureMessages.length===0);
+ const unselected=others.length===c.unselected&&others.every(x=>x.status==="skipped")&&entries.filter(x=>!wanted.has(hash(x.title??""))).every(x=>Array.isArray(x.failureMessages)&&x.failureMessages.length===0);
+ const unhandled=receipt.protocol===1&&receipt.version==="3.2.7"&&receipt.stage===stage.name&&receipt.sha===sha&&receipt.file===c.file&&receipt.finished?.fileCount===1&&receipt.finished.fileVerified===true&&receipt.ended?.moduleCount===1&&receipt.ended.state===(exit===0?"passed":exit===1?"failed":null)&&[receipt.finished.errors,receipt.ended.errors,receipt.stateErrors].every(v=>v===0)&&!/Unhandled Errors|Unhandled Rejection|Uncaught Exception|Unhandled Reporter Error|Vitest caught \d+ unhandled error/i.test(stripVTControlCharacters(raw));
+ const counts={total:entries.length,passed:cases.filter(x=>x.status==="passed").length,failed:cases.filter(x=>x.status==="failed").length,unselected:others.filter(x=>x.status==="skipped").length};
+ const ok=exact&&selectedCorrect&&unselected&&unhandled&&exit===1&&json.success===false&&files[0]?.status==="failed"&&counts.passed===c.expectedSelectedPass&&counts.failed===c.expectedSelectedFail&&counts.unselected===c.unselected&&json.numPassedTests===c.expectedSelectedPass&&json.numFailedTests===c.expectedSelectedFail&&json.numPendingTests===c.unselected&&(json.numTodoTests??0)===0&&(json.numRuntimeErrorTestSuites??0)===0;
+ return {verdict:ok?"specified-old-red-confirmed":"incomplete",reason:ok?null:"selected exact assertions, registration, counts or supervision not qualified",side:"old-"+c.mode,file:c.file,exactFile:one,exactInventory:exact,zeroUnhandled:unhandled,expectedRegistered:c.count,expectedSelected,expectedSelectedPass:c.expectedSelectedPass,expectedSelectedFail:c.expectedSelectedFail,expectedUnselected:c.unselected,counts,selected,selectedAssertionsQualified:selectedCorrect,rawOmitted:true,originalHistoricalMarkerNotRepeated:true,...(c.mode==="selected-overlay"?{architectureIsNotProductDefect:true,behaviorPreservationQualified:ok}:{})};
 }
