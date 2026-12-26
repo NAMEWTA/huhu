@@ -3,7 +3,9 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { expect, test } from "vitest";
+import { Worker } from "node:worker_threads";
+import { IndexSourceReader } from "../src/index/index-file-source.js";
+import { expect, test, vi } from "vitest";
 import { Vault, VaultIndex } from "../src/index.js";
 import { InitialIndexReaders } from "../src/index/initial-index-readers.js";
 import { takeSnapshot } from "../src/watch/snapshot.js";
@@ -153,4 +155,50 @@ test.each(["local", "reply"] as const)("同步 %s 首行触发取消后立即停
     (row) => emit(row.path),
   );
   expect({ done, rows }).toEqual({ done: false, rows: [kind === "local" ? "0" : "12"] });
+});
+
+test("首行读取内关闭必须先等所有读取线程退出，随后才可释放语料库", async () => {
+  await withLibrary(async (root, index) => {
+    let close: Promise<void> | undefined;
+    let closed = false;
+    let exits = 0;
+    let signal!: () => void;
+    let release!: () => void;
+    const barrier = new Promise<void>((r) => {
+      release = r;
+    });
+    const arrived = new Promise<void>((r) => {
+      signal = r;
+    });
+    const terminate = Worker.prototype.terminate;
+    const indexFile = IndexSourceReader.prototype.indexFile;
+    const end = vi.spyOn(Worker.prototype, "terminate").mockImplementation(async function (this: Worker) {
+      if (++exits === 2) signal();
+      await barrier;
+      return terminate.call(this);
+    });
+    const first = vi.spyOn(IndexSourceReader.prototype, "indexFile").mockImplementationOnce(function (
+      this: IndexSourceReader,
+      ...args
+    ) {
+      close = index.close().then(() => {
+        closed = true;
+      });
+      return indexFile.apply(this, args);
+    });
+    const building = index.build(undefined, takeSnapshot(root), silentReader);
+    try {
+      await arrived;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(closed).toBe(false);
+    } finally {
+      release();
+      end.mockRestore();
+      first.mockRestore();
+      await building;
+      await close;
+    }
+    expect(closed).toBe(true);
+    expect(await building).toBe(false);
+  });
 });
