@@ -86,7 +86,7 @@ export abstract class SessionWriter extends SessionState {
       }
       return true;
     }
-    if (this.canSaveBody?.() === false) return false;
+    if (!this.browserAccessCurrent || this.canSaveBody?.() === false) return false;
     if (this.savedText !== null && equivalentMarkdown?.(this.savedText, body)) {
       if (this.revision === rev) {
         this.text = this.savedText;
@@ -107,7 +107,7 @@ export abstract class SessionWriter extends SessionState {
       this.beginFileWrite(write);
       if (!this.isBaselineCurrent(baselineGeneration)) return false;
       // beginFileWrite notifies subscribers synchronously; they may deliver a later edit.
-      if ((permitted && !permitted()) || this.canSaveBody?.() === false) {
+      if ((permitted && !permitted()) || !this.browserAccessCurrent || this.canSaveBody?.() === false) {
         if (this.state === "saving") this.state = this.hasUnsavedText() ? "dirty" : "saved";
         return false;
       }
@@ -427,7 +427,9 @@ export abstract class SessionWriter extends SessionState {
       if (!this.hasUnsavedText()) return false;
       try {
         if (this.browserDraft) {
-          if (!this.browserAccessCurrent) return false;
+          while (this.browserAccessPending && this.isBaselineCurrent(generation)) await this.browserAccessPending;
+          if (!this.isBaselineCurrent(generation) || !this.hasUnsavedText()) return false;
+          if (!this.browserAccessCurrent) throw new Error("无法确认文档访问权限，未保存的编辑仍保留在当前会话");
           const content = this.currentDraft();
           const version = this.browserDraft.write(content);
           this.browserCheckpoint = { content, version };

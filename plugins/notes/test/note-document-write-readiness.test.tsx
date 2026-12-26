@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./editor-range-geometry.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -349,42 +350,45 @@ test("撤权时同步收下富编辑桥内的末字，只保留撤权前原稿�
   ]);
 });
 
-test.each(["mdx", "markdown", "txt", "json", "html"])("%s 文本视图撤权时变只读，重试后按原版本恢复保存", async (ext) => {
-  props.path += "." + ext;
-  autosave = ext === "markdown";
-  const show = () => <TextFileView path={props.path} language={ext === "json" ? "json" : "text"} />;
-  const view = render(show());
-  const editable = () => view.container.querySelector(".cm-content")?.getAttribute("contenteditable");
-  await waitFor(() => expect(editable()).toBe("true"));
-  const original = session();
-  vi.useFakeTimers();
-  act(() => original.setText("未保存正文", "plain"));
-  cache.set(grantsKey(1), failure(granted));
-  view.rerender(show());
-  expect(editable()).toBe("false");
-  expect(screen.getByText(/无法确认编辑权限/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "重试" }));
-  expect(retry).toHaveBeenCalledOnce();
-  cache.set(grantsKey(1), success([]));
-  view.rerender(show());
-  expect(screen.getByText(/没有保存笔记的权限/)).toBeTruthy();
-  if (!autosave) expect((screen.getByTestId("note-save") as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.keyDown(screen.getByTestId("file-text-view"), { key: "s", ctrlKey: true });
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(1000);
-  });
-  expect(writes()).toEqual([]);
-  expect(session().currentText()).toBe("未保存正文");
-  cache.set(grantsKey(1), success(granted));
-  view.rerender(show());
-  expect(session()).toBe(original);
-  expect(editable()).toBe("true");
-  await act(async () => {
-    if (!autosave) fireEvent.click(screen.getByTestId("note-save"));
-    await vi.advanceTimersByTimeAsync(1000);
-  });
-  expect(writes()).toEqual([expect.objectContaining({ text: "未保存正文", expectedVersion: "v1" })]);
-});
+test.each(["mdx", "markdown", "txt", "json", "html"])(
+  "%s 文本视图撤权时变只读，重试后按原版本恢复保存",
+  async (ext) => {
+    props.path += "." + ext;
+    autosave = ext === "markdown";
+    const show = () => <TextFileView path={props.path} language={ext === "json" ? "json" : "text"} />;
+    const view = render(show());
+    const editable = () => view.container.querySelector(".cm-content")?.getAttribute("contenteditable");
+    await waitFor(() => expect(editable()).toBe("true"));
+    const original = session();
+    vi.useFakeTimers();
+    act(() => original.setText("未保存正文", "plain"));
+    cache.set(grantsKey(1), failure(granted));
+    view.rerender(show());
+    expect(editable()).toBe("false");
+    expect(screen.getByText(/无法确认编辑权限/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    expect(retry).toHaveBeenCalledOnce();
+    cache.set(grantsKey(1), success([]));
+    view.rerender(show());
+    expect(screen.getByText(/没有保存笔记的权限/)).toBeTruthy();
+    if (!autosave) expect((screen.getByTestId("note-save") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByTestId("file-text-view"), { key: "s", ctrlKey: true });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(writes()).toEqual([]);
+    expect(session().currentText()).toBe("未保存正文");
+    cache.set(grantsKey(1), success(granted));
+    view.rerender(show());
+    expect(session()).toBe(original);
+    expect(editable()).toBe("true");
+    await act(async () => {
+      if (!autosave) fireEvent.click(screen.getByTestId("note-save"));
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(writes()).toEqual([expect.objectContaining({ text: "未保存正文", expectedVersion: "v1" })]);
+  },
+);
 
 test("当前查询暂不可用时，关闭仍保留草稿，不冒充保存成功或确定撤权", async () => {
   autosave = true;

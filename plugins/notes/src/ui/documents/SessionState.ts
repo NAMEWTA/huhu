@@ -39,6 +39,7 @@ export abstract class SessionState {
   protected browserCheckpoint: { content: SessionDraft; version: string } | undefined;
   protected browserAccessCurrent = true;
   protected browserAccessCheck = 0;
+  protected browserAccessPending: Promise<void> | undefined;
 
   protected text = "";
   protected version = "";
@@ -133,6 +134,7 @@ export abstract class SessionState {
       this.interruptedWrite = write.submittedText === undefined ? {} : { text: write.submittedText };
     }
     this.connection = null;
+    this.browserAccessPending = undefined;
     this.reconnecting = null;
     this.baselineGeneration++;
     this.activeFileWrite = null;
@@ -169,9 +171,11 @@ export abstract class SessionState {
     if (connection !== this.connection) return;
     try {
       if (!this.loaded) return;
+      const access = this.browserAccessCheck;
       const file = await this.request<NoteFile>("notes.read", { path: this.id.path });
       await this.disconnectDrain;
       if (connection !== this.connection) return;
+      if (access === this.browserAccessCheck) this.browserAccessCurrent = true;
 
       if (this.interruptedWrite && file.text === this.interruptedWrite.text) {
         // Matching bytes confirm the intended effect. Input received after submission stays dirty.

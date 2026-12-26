@@ -6,14 +6,14 @@ import {
   type PlainTextEditorHandle,
 } from "@huhu/editor";
 import { formatVaultInstant } from "@huhu/contracts/vault-time";
-import { Banner, Button, Dialog, extensionOf } from "@huhu/ui";
+import { Banner, Button, Dialog } from "@huhu/ui";
 import { NoteReviewDiff } from "../documents/NoteReviewDiff.js";
 import { useConflictComparison } from "../documents/useConflictComparison.js";
 import { useWorkbenchTimeZone, host, type VaultMetadata, useCapability } from "@huhu/workbench";
 import { Braces, Save } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDocumentSession, useNoteWriteAccess } from "../documents/useDocumentSession.js";
-import { MARKDOWN_EXT, unsupportedEncoding } from "../../shared/text-encoding.js";
+import { unsupportedEncoding } from "../../shared/text-encoding.js";
 import { EncodingConversion, type TextEncodingInfo } from "./EncodingConversion.js";
 import { FileToolbar } from "./FileChrome.js";
 import { n } from "../i18n.js";
@@ -99,21 +99,17 @@ function TextEditorBody(props: TextEditorProps) {
   const autosave = settings.data?.editor.autosave !== false;
   const binding = useDocumentSession(props.path, autosave, props.ownedSource ? "agents" : "note");
   const bound = { ...props, ...binding, autosave };
-  return !props.ownedSource && MARKDOWN_EXT.has(extensionOf(props.path)) ? (
-    <MarkdownText {...bound} />
-  ) : (
-    <OtherText {...bound} />
-  );
+  return props.ownedSource ? <AgentsText {...bound} /> : <NoteText {...bound} />;
 }
 
 type BoundText = TextEditorProps & ReturnType<typeof useDocumentSession> & { autosave: boolean };
 
-function MarkdownText(props: BoundText) {
+function NoteText(props: BoundText) {
   const access = useNoteWriteAccess(props.session);
   return <TextSurface {...props} {...access} />;
 }
 
-function OtherText(props: BoundText) {
+function AgentsText(props: BoundText) {
   const locked = useCapability<VaultMetadata>("vault.info", { view: "metadata" }).data?.readOnly !== false;
   return (
     <TextSurface {...props} notice={locked ? "此资料库以只读方式打开，不能编辑或保存文件。" : ""} retry={undefined} />

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import "./editor-range-geometry.js";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -25,6 +26,7 @@ vi.mock("@huhu/workbench", async (original) => {
 vi.mock("../src/ui/documents/useDocumentSession.js", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
+    useNoteWriteAccess: () => ({ notice: "" }),
     useDocumentSession() {
       const session = h.session;
       if (!session) throw new Error("synthetic session missing");
@@ -152,7 +154,7 @@ test("真实纯文本冲突的普通查看仍并排呈现当前磁盘与本地�
   await act(async () => pending.resolve(disk("磁盘第二版", "v2")));
   await waitFor(() => expect(openDialog()).toBe(true));
   const dialog = screen.getByTestId("note-diff-dialog");
-  expect(dialog.textContent).toContain("磁盘第二版");
+  await waitFor(() => expect(dialog.textContent).toContain("磁盘第二版"));
   expect(dialog.textContent).toContain("本地未保存编辑");
   expect(f.session.getSnapshot()).toMatchObject({ state: "conflict", baseVersion: "v1", text: "本地未保存编辑" });
   fireEvent.click(dialog.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!);
