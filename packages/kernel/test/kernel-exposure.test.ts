@@ -317,6 +317,7 @@ async function setup(entry: Entry, persistSearch = false, readOnly = false) {
     home,
     probe,
     ledgerFile,
+    dispatch,
     desktop,
     external,
     intentRequired,
@@ -328,9 +329,49 @@ async function setup(entry: Entry, persistSearch = false, readOnly = false) {
   };
 }
 
+test.each(["http", "mcp"] as const)("工作台仅取库元数据不遍历目录，%s 仍须开放且只提供完整契约", async (entry) => {
+  const { dispatch, desktop, external, select, index, vault } = await setup(entry);
+  const counts = vi.spyOn(index, "counts");
+  const input = { view: "metadata" };
+  const metadata = {
+    ...input,
+    id: vault.id,
+    name: vault.currentInfo().name,
+    readOnly: false,
+    indexing: index.indexing,
+    formatVersion: vault.info.formatVersion,
+  };
+  try {
+    expect(data(await desktop("vault.info", input))).toEqual(metadata);
+    const request = { capability: "vault.info", input, requestId: randomUUID() };
+    expect(data(await dispatch.call("web:fixture", request, undefined, "web-test"))).toEqual(metadata);
+    expect(await desktop("vault.info", { ...input, includeVersions: true })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_INPUT" },
+    });
+    expect(await external("vault.info", input)).toMatchObject(notExposed);
+    await select("vault.info", true);
+    expect(await external("vault.info", input)).toMatchObject({ ok: false, error: { code: "PERMISSION_DENIED" } });
+    expect(counts).not.toHaveBeenCalled();
+    const full = data(await desktop("vault.info"));
+    expect(full).toMatchObject({ id: vault.id, counts: { files: expect.any(Number), notes: expect.any(Number) } });
+    expect(full).not.toHaveProperty("view");
+    expect(data(await external("vault.info"))).toEqual(full);
+    expect(data(await external("vault.info", { includeVersions: true }))).toMatchObject({
+      ...z.record(z.string(), z.unknown()).parse(full),
+      version: expect.any(String),
+      indexGeneration: expect.any(String),
+    });
+    expect(counts).toHaveBeenCalledTimes(3);
+  } finally {
+    counts.mockRestore();
+  }
+});
+
 test("只读调度拒绝清除，内存与持久语料均不动", async () => {
   const { root, index, desktop } = await setup("http", true, true);
   expect(data(await desktop("vault.info"))).toMatchObject({ readOnly: true });
+  expect(data(await desktop("vault.info", { view: "metadata" }))).toMatchObject({ readOnly: true, view: "metadata" });
   const token = index.searchGeneration;
   const before = index.query("kernel");
   expect(before.hits).toHaveLength(1);

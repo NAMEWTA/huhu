@@ -45,7 +45,13 @@ const row = {
   record: { id: "r", revision: "v1", type: "expense", accountId: "cash", currency: "CNY", amountMinor: "100" },
 };
 const ok = (data: unknown) => Response.json({ ok: true, data });
-type Call = { capability: string; intentKey?: string; idempotencyKey?: string; signal: AbortSignal | null | undefined };
+type Call = {
+  capability: string;
+  input?: unknown;
+  intentKey?: string;
+  idempotencyKey?: string;
+  signal: AbortSignal | null | undefined;
+};
 type Reply = { state: string; result?: unknown };
 type Endpoint = ReturnType<typeof client>;
 let seq = 0;
@@ -537,6 +543,9 @@ test("Web 重同步清空并重读相同的 vault.info，耗尽的自动核对�
     await show(a);
     await advance(30000);
     expect(count(a, "vault.info")).toBeGreaterThan(before);
+    for (const call of a.calls.filter((call) => call.capability === "vault.info")) {
+      expect(call.input).toEqual({ view: "metadata" });
+    }
     expect(a.reads).toHaveLength(4);
     expect(reviews()[0]?.disabled).toBe(false);
   }
