@@ -103,10 +103,9 @@ export abstract class VaultChangeBatch {
       this.preparingStopped ||
       this.closing ||
       this.closed ||
-      this.heldCreated.length ||
       this.recentlyDeleted.length ||
       this.pending.size < FRESH_OBSERVATION_MIN ||
-      this.pending.size > FRESH_OBSERVATION_MAX ||
+      this.pending.size + this.heldCreated.length > FRESH_OBSERVATION_MAX ||
       // A second native event for any path, or an intervening non-native
       // revision, must retain the original coalesced lane.
       this.eventRevision - this.flushedEventRevision !== this.pending.size
@@ -131,7 +130,22 @@ export abstract class VaultChangeBatch {
     const pending = this.pending;
     const nativeCreates = this.nativeCreates;
     const subscription = this.subscription;
+    // The hold timer can fire with a second, disjoint cohort already queued.
+    // Preserve the first cohort's original release time and ordering. Neither
+    // edit it nor reuse its file observations for any incoming path.
+    const held = this.heldCreated;
     const startedAt = Date.now();
+    const hold = this.o.batchMs ?? 250;
+    if (
+      held.some(
+        (row) =>
+          startedAt - row.at < hold ||
+          this.pending.has(row.path) ||
+          this.snapshot.get(row.path) !== row.info ||
+          this.o.receipts.hasAnyObservationReceipt(row.path),
+      )
+    )
+      return;
     const sameOwner = () =>
       this.flushedEventRevision === flushedRevision &&
       this.o.receipts.observationRevision === receipts &&
@@ -145,7 +159,7 @@ export abstract class VaultChangeBatch {
       !this.preparingStopped &&
       !this.closing &&
       !this.closed &&
-      !this.heldCreated.length &&
+      this.heldCreated === held &&
       !this.recentlyDeleted.length;
     const current = () => this.eventRevision === revision && pending.size === paths.length && sameOwner();
     const fallback = () => {
@@ -156,13 +170,19 @@ export abstract class VaultChangeBatch {
         this.pollAfter = true;
         return;
       }
-      return this.flushChanges(immediate, polled);
+      // A later update to a due creation must follow its creation, not
+      // enter the same flush ahead of it. Reobserve the whole original
+      // cohort synchronously. The native timer still owns later arrivals.
+      const first =
+        held.length && this.heldCreated.some((row) => this.pending.has(row.path)) ? { paths, revision } : undefined;
+      return this.flushChanges(immediate, polled, undefined, first);
     };
     const invalidated = () => {
       // Keep the same applying promise and pending order. Full admission
       // (including one native create per unique path) runs again. Never
       // reuse a digest, even for a path with no intervening notification.
-      if (renewable && pending.size > paths.length && sameOwner()) {
+      // Do not extend an already due hold across another capture attempt.
+      if (!held.length && renewable && pending.size > paths.length && sameOwner()) {
         const restarted = this.prepareFreshObservations(immediate, polled, false);
         if (restarted) return restarted;
       }
@@ -199,12 +219,22 @@ export abstract class VaultChangeBatch {
     return run();
   }
 
-  protected flushChanges(immediate: boolean, polled?: ReadonlyMap<string, FileInfo>, captured?: FreshObservations) {
-    const paths = new Set(this.pending);
-    this.flushedEventRevision = this.eventRevision;
-    this.pending.clear();
+  protected flushChanges(
+    immediate: boolean,
+    polled?: ReadonlyMap<string, FileInfo>,
+    captured?: FreshObservations,
+    first?: { paths: readonly string[]; revision: number },
+  ) {
+    const paths = new Set(first?.paths ?? this.pending);
+    this.flushedEventRevision = first?.revision ?? this.eventRevision;
+    if (first) {
+      for (const relative of paths) this.pending.delete(relative);
+    } else this.pending.clear();
     const nativeCreates = this.nativeCreates;
     this.nativeCreates = new Set();
+    if (first) {
+      for (const relative of this.pending) if (nativeCreates.has(relative)) this.nativeCreates.add(relative);
+    }
     const refreshRoots = new Set<string>();
     const now = captured?.startedAt ?? Date.now();
     const created: { path: string; info: FileInfo }[] = [];

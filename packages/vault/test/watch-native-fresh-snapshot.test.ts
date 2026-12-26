@@ -1,11 +1,4 @@
-import {
-  mkdirSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import parcelWatcher from "@parcel/watcher";
@@ -247,6 +240,94 @@ test.each(["追加", "追加后关闭", "追加兼同名更新"] as const)(
     } finally {
       read.mockImplementation(actual.readFileSync);
       native.mockRestore();
+      await watcher.close({ flush: true });
+    }
+  },
+  30_000,
+);
+
+test.each(["稳定", "回执新增后撤销", "先到路径再修改"] as const)(
+  "上一批创建等候改名时独立的新文件仍分片观察，%s只按原时序发布",
+  async (mode) => {
+    using dir = mkdtempDisposableSync(path.join(tmpdir(), "huhu-watch-held-"));
+    const root = realpathSync.native(dir.path);
+    const names = Array.from({ length: count }, (_, i) => "following-" + i + ".md");
+    const files = names.map((name) => path.join(root, name));
+    const pending = new Set(files);
+    const held = "earlier.md";
+    const earlier = path.join(root, held);
+    const receipts = new ReceiptLog();
+    const seen: FileChange[][] = [];
+    const watcher = new VaultWatcher({
+      root,
+      receipts,
+      batchMs: 250,
+      onChanges: (changes) => seen.push(changes),
+      prepareChanges: () => undefined,
+    });
+    const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const read = vi.mocked(readFileSync);
+    const native = vi.spyOn(parcelWatcher, "subscribe").mockResolvedValueOnce({ unsubscribe: async () => {} });
+    const firstBytes: string[] = [];
+    let turn: number | undefined;
+    let reads = 0;
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      await watcher.start();
+      const deliver = native.mock.calls[0]![1];
+      writeFileSync(earlier, "held");
+      deliver(null, [{ type: "create", path: earlier }]);
+      vi.advanceTimersByTime(260);
+      expect(seen).toEqual([]);
+      for (const file of files) writeFileSync(file, "before");
+      read.mockImplementation((...args) => {
+        const bytes = Reflect.apply(actual.readFileSync, actual, args) as ReturnType<typeof readFileSync>;
+        const file = String(args[0]);
+        if (file === files[0]) firstBytes.push(String(bytes));
+        if (pending.has(file) && ++reads === 1) {
+          setImmediate(() => {
+            turn = reads;
+            if (mode === "回执新增后撤销") {
+              const version = versionOf(Buffer.from("cancelled"));
+              receipts.record("cancelled.md", version);
+              receipts.forget("cancelled.md", version);
+              writeFileSync(files[0]!, "after");
+            } else if (mode === "先到路径再修改") {
+              writeFileSync(files[0]!, "after");
+              writeFileSync(earlier, "held now edited");
+              deliver(null, [{ type: "update", path: earlier }]);
+            }
+          });
+        }
+        return bytes;
+      });
+      deliver(
+        null,
+        files.map((file) => ({ type: "create", path: file })),
+      );
+      // The earlier hold timer is first. It must not release the later creations.
+      vi.advanceTimersByTime(240);
+      await watcher.waitForPrepared();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(turn).toBeGreaterThan(0);
+      expect(turn).toBeLessThanOrEqual(64);
+      expect(firstBytes).toEqual(mode === "稳定" ? ["before"] : ["before", "after"]);
+      expect(reads).toBe(mode === "稳定" ? count : count + turn!);
+      const expected: FileChange[][] = [[{ path: held, change: "created" }]];
+      expect(seen).toEqual(expected);
+      vi.advanceTimersByTime(249);
+      if (mode === "先到路径再修改") expected.push([{ path: held, change: "modified" }]);
+      expect(seen).toEqual(expected);
+      vi.advanceTimersByTime(1);
+      await watcher.waitForPrepared();
+      expected.push(names.map((name) => ({ path: name, change: "created" })));
+      expect(seen).toEqual(expected);
+      await watcher.close({ flush: true });
+      expect(seen).toEqual(expected);
+    } finally {
+      read.mockImplementation(actual.readFileSync);
+      native.mockRestore();
+      vi.useRealTimers();
       await watcher.close({ flush: true });
     }
   },
