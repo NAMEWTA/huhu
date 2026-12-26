@@ -12,104 +12,20 @@ import {
   type ReactNode,
 } from "react";
 import type { ConnectionStatus } from "../shared/trust.js";
-import {
-  paneCount,
-  resizeSplit,
-  type SplitTree,
-  type WorkspaceLayout,
-  type WorkspaceRunPane,
-} from "../shared/workspace.js";
+import { resizeSplit, type SplitTree, type WorkspaceLayout, type WorkspaceRunPane } from "../shared/workspace.js";
+import { edge, tracks, workspaceGrid, type Splitter } from "./workspace-grid.js";
 import { groupWorkspaceTabs } from "./workspace-tab-groups.js";
 
-type Cell = { x: number; y: number; w: number; h: number };
-type SplitPath = ("first" | "second")[];
-type Splitter = {
-  path: SplitPath;
-  cell: Cell;
-  axis: "row" | "column";
-  percent: number;
-  firstIndex: number;
-  firstCount: number;
-  size: number;
-};
 type SplitDrag = {
   id: number;
   tree: SplitTree;
   revision: string;
-  path: SplitPath;
+  path: Splitter["path"];
   origin: number;
   start: number;
   next: number;
   length: number;
 };
-const canvas = { x: 0, y: 0, w: 1, h: 1 };
-const fractions = (count: number) => Array.from({ length: count }, (_, index) => index / count);
-const precision = (value: number) => Number(value.toFixed(12));
-
-function customCells(node: SplitTree, cell: Cell, splitters: Splitter[], path: SplitPath = [], firstIndex = 0): Cell[] {
-  if (node.kind === "pane") return [cell];
-  const fraction = node.firstPercent / 100;
-  const firstCount = paneCount(node.first);
-  splitters.push({
-    path,
-    cell,
-    axis: node.axis,
-    percent: node.firstPercent,
-    firstIndex,
-    firstCount,
-    size: firstCount + paneCount(node.second),
-  });
-  const children = (first: Cell, second: Cell) => [
-    ...customCells(node.first, first, splitters, [...path, "first"], firstIndex),
-    ...customCells(node.second, second, splitters, [...path, "second"], firstIndex + firstCount),
-  ];
-  if (node.axis === "row") {
-    const w = cell.w * fraction;
-    return children({ ...cell, w }, { ...cell, x: cell.x + w, w: cell.w - w });
-  }
-  const h = cell.h * fraction;
-  return children({ ...cell, h }, { ...cell, y: cell.y + h, h: cell.h - h });
-}
-
-function cellsFor(layout: WorkspaceLayout, count: number, splitters: Splitter[]): Cell[] {
-  if (layout.kind === "custom") return customCells(layout.tree, canvas, splitters);
-  if (layout.kind === "tabs") return Array.from({ length: count }, () => canvas);
-  if (count > 1 && layout.kind === "main-right")
-    return [{ ...canvas, w: 0.6 }, ...fractions(count - 1).map((y) => ({ x: 0.6, y, w: 0.4, h: 1 / (count - 1) }))];
-  if (count > 1 && layout.kind === "main-bottom")
-    return [{ ...canvas, h: 0.6 }, ...fractions(count - 1).map((x) => ({ x, y: 0.6, w: 1 / (count - 1), h: 0.4 }))];
-  const columns = Math.min(count, layout.kind === "three" ? 3 : layout.kind === "two" ? 2 : 1);
-  const rows = Math.ceil(count / columns);
-  return Array.from({ length: count }, (_, index) => ({
-    x: (index % columns) / columns,
-    y: Math.floor(index / columns) / rows,
-    w: 1 / columns,
-    h: 1 / rows,
-  }));
-}
-
-function boundaries(cells: Cell[], start: "x" | "y", size: "w" | "h"): number[] {
-  return [...new Set(cells.flatMap((cell) => [precision(cell[start]), precision(cell[start] + cell[size])]))].sort(
-    (a, b) => a - b,
-  );
-}
-function tracks(edges: number[], type: "row" | "column"): string {
-  return edges
-    .slice(1)
-    .map((edge, index) => {
-      const fraction = precision(edge - edges[index]!);
-      // 两个方向都要留出可按比例分配的空间，否则分栏到达最小尺寸时只会改变保存值。
-      const base = type === "row" ? "18rem" : "var(--ssh-split-min, 0px)";
-      const minimum =
-        edges.length > 2 ? `calc(${base} + ${fraction} * var(--ssh-split-travel, 0px))` : type === "row" ? base : "0px";
-      return `minmax(${minimum}, ${fraction}fr)`;
-    })
-    .join(" ");
-}
-function edge(edges: number[], point: number): number {
-  return edges.indexOf(precision(point)) + 1;
-}
-
 type Direction = "left" | "right" | "up" | "down";
 const directions: Record<Direction, string> = { left: "向左", right: "向右", up: "向上", down: "向下" };
 
@@ -201,14 +117,11 @@ export function WorkspaceCanvas({
     const slots = Array.from(parent.current?.querySelectorAll<HTMLElement>("[data-workspace-spot]") ?? []);
     slots.find((slot) => !slot.hidden && slot.dataset.workspaceSpot === pending.id)?.focus({ preventScroll: true });
   }, [order]);
-  const currentTree =
-    preview?.revision === layoutRevision ? preview.tree : layout.kind === "custom" ? layout.tree : undefined;
-  const splitters: Splitter[] = [];
-  const rects = maximized
-    ? panes.map(() => canvas)
-    : cellsFor(currentTree ? { kind: "custom", tree: currentTree } : layout, panes.length, splitters);
-  const x = boundaries(rects, "x", "w");
-  const y = boundaries(rects, "y", "h");
+  const { rects, splitters, x, y } = workspaceGrid(
+    preview?.revision === layoutRevision ? { kind: "custom", tree: preview.tree } : layout,
+    panes.length,
+    maximized,
+  );
   const spotId = (pane: WorkspaceRunPane) => `${tabPrefix}-pane-${pane.paneId}`;
 
   function beginSplit(event: PointerEvent<HTMLElement>, splitter: Splitter) {
