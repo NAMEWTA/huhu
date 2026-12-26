@@ -18,6 +18,7 @@ import {
   readHomeCounts,
   readPlanOccurrence,
   readPlanPage,
+  readPlanSources,
   type CurrentPlanSources,
   type PlanRecord,
 } from "./plan-records.js";
@@ -94,12 +95,14 @@ export class PlanDirectoryReads {
         throw errors.invalidInput("计划列表游标无效");
       }
     }
+    const canRead = (plan: Plan) => canReadPlan(plan, principal, this.d.actionFor(plan)?.definition);
+    const emptySources = input.includeSources ? { sources: [] } : {};
     return (
       this.d.database.read((database) => {
         const records = readPlanPage(database, input, key, sources);
         const details = records
           .slice(0, limit)
-          .filter((record) => canReadPlan(record.plan, principal, this.d.actionFor(record.plan)?.definition))
+          .filter((record) => canRead(record.plan))
           .map((record) => this.d.project(database, record, principal));
         const plans = details.map(summaryOf);
         const permissions = details.map(({ planId, revision, policy }) => ({
@@ -112,8 +115,15 @@ export class PlanDirectoryReads {
           records.length > limit && last
             ? Buffer.from(JSON.stringify([filterKey, last.createdAt, last.planId])).toString("base64url")
             : null;
-        return { plans, nextCursor, permissions };
-      }) ?? { plans: [], nextCursor: null, permissions: [] }
+        return {
+          plans,
+          nextCursor,
+          permissions,
+          ...(input.includeSources && {
+            sources: readPlanSources(database, sources, principal.vaultId, input.state === "retired", canRead),
+          }),
+        };
+      }) ?? { plans: [], nextCursor: null, permissions: [], ...emptySources }
     );
   }
 

@@ -1,10 +1,8 @@
 import { type ActionDescriptor, type PluginStatus, type PlanListPageSchema } from "@huhu/contracts";
 import {
   ActionMenu,
-  AnchoredPopover,
   Badge,
   Button,
-  Field,
   IconButton,
   SlideDrawer,
   SearchBox,
@@ -41,11 +39,12 @@ import { planSourceName } from "../shared/plan-directory.js";
 import { OccurrenceDetail, occurrenceStateLabel } from "./OccurrenceDetail.js";
 import { PlanInspector } from "./PlanInspector.js";
 import { stateLabel, operationLabel, type OperationRequest } from "./plan-directory-model.js";
+import { PlanFilterDialog, empty, type Filters } from "./PlanFilterDialog.js";
 
 type Page = z.infer<typeof PlanListPageSchema>;
-type Filters = { managementKind: string; actionId: string; sourcePlugin: string; state: string; query: string };
+
 type Row = Page["plans"][number];
-const empty: Filters = { managementKind: "", actionId: "", sourcePlugin: "", state: "", query: "" };
+
 const navigation = new WeakMap<
   ReturnType<typeof useEngine>,
   { filter: Filters; cursors: string[]; order: string; scroll: number; tableScroll: number; planId: string }
@@ -121,6 +120,7 @@ export function PlanDirectory({
   }, [showingRecord]);
   const feedback = useWorkbenchFeedback(`automations:${engine.vaultId}`);
   const clearOperation = () => setOperation(null);
+  const count = [filter.managementKind, filter.actionId, filter.sourcePlugin, filter.state].filter(Boolean).length;
   const filterLabels = useId();
   const [filterAnchor, setFilterAnchor] = useState<HTMLButtonElement | null>(null);
   const fallback = useRef<HTMLInputElement>(null);
@@ -135,6 +135,7 @@ export function PlanDirectory({
     "automations.plans.list",
     {
       limit: 20,
+      includeSources: true,
       ...Object.fromEntries(Object.entries(filter).filter(([, v]) => v)),
       ...(cursors.length > 0 && { cursor: cursors.at(-1) }),
     },
@@ -261,14 +262,17 @@ export function PlanDirectory({
           value={filter.query}
           onChange={(query) => void change({ query })}
         />
-        <IconButton
+        <Button
+          variant="ghost"
           ref={setFilterAnchor}
           icon={ListFilter}
-          label="筛选计划"
+          aria-label={count ? "筛选计划，已应用 " + count + " 项" : "筛选计划"}
           aria-haspopup="dialog"
           aria-expanded={filterOpen === "open"}
           onClick={() => setFilterOpen("open")}
-        />
+        >
+          {count ? "筛选 " + count : "筛选"}
+        </Button>
         <Select aria-label="本页计划排序" value={order} onChange={(event) => setOrder(event.currentTarget.value)}>
           <option value="default">默认排序</option>
           <option value="title">本页按名称</option>
@@ -293,7 +297,7 @@ export function PlanDirectory({
         <PlanFilterDialog
           initial={filter}
           actions={actions}
-          sources={list.data?.plans.map((plan) => plan.source.plugin) ?? []}
+          sources={list.error ? [] : (list.data?.sources ?? [])}
           labelId={filterLabels}
           anchor={filterAnchor}
           open={filterOpen === "open"}
@@ -570,100 +574,6 @@ export function PlanDirectory({
         />
       )}
     </section>
-  );
-}
-
-function PlanFilterDialog({
-  initial,
-  actions,
-  sources,
-  labelId,
-  anchor,
-  open,
-  close,
-  closed,
-  apply,
-}: {
-  initial: Filters;
-  actions: readonly ActionDescriptor[];
-  sources: string[];
-  labelId: string;
-  anchor: HTMLElement | null;
-  open: boolean;
-  close(): void;
-  closed(): void;
-  apply(values: Partial<Filters>): Promise<boolean>;
-}) {
-  const [draft, setDraft] = useState(initial);
-  const fields = [
-    {
-      key: "managementKind",
-      label: "管理方式",
-      entries: [
-        ["builtin", "内置"],
-        ["user", "用户创建"],
-      ],
-    },
-    {
-      key: "sourcePlugin",
-      label: "来源",
-      entries: [
-        ...new Set([...actions.map(({ pluginId }) => pluginId), ...sources, initial.sourcePlugin].filter(Boolean)),
-      ].map((id) => [id, planSourceName(id)]),
-    },
-    { key: "actionId", label: "动作", entries: actions.map(({ actionId, title }) => [actionId, title]) },
-    { key: "state", label: "状态", entries: Object.entries(stateLabel) },
-  ] as const;
-  const applyDraft = async (values: Filters) => {
-    const { query: _query, ...filters } = values;
-    if (open && (await apply(filters))) close();
-  };
-  return (
-    <AnchoredPopover
-      anchor={anchor}
-      open={open}
-      onOpenChange={(next) => !next && close()}
-      onClosed={closed}
-      align="end"
-      autoFocus
-      role="dialog"
-      aria-label="筛选计划"
-      variant="panel"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void applyDraft(draft);
-        }}
-      >
-        <div className="hu-form-body">
-          {fields.map(({ key, label, entries }) => (
-            <Field key={key} label={label} htmlFor={labelId + key}>
-              <Select
-                id={labelId + key}
-                value={draft[key]}
-                onChange={(event) => setDraft({ ...draft, [key]: event.currentTarget.value })}
-              >
-                <option value="">全部</option>
-                {entries.map(([id, name]) => (
-                  <option value={id} key={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ))}
-        </div>
-        <div className="automations-filter-actions" data-control-toolbar>
-          <Button variant="ghost" onClick={() => void applyDraft(empty)}>
-            清除筛选
-          </Button>
-          <Button type="submit" variant="primary">
-            应用筛选
-          </Button>
-        </div>
-      </form>
-    </AnchoredPopover>
   );
 }
 
