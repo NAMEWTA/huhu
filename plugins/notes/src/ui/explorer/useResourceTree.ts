@@ -250,7 +250,12 @@ export function useResourceTree(
         }
         // With the native root resolved, make the authoritative selected
         // parents check the last asynchronous read before clipboard write.
-        const selected = await checkedTreePaths(paths, { list: deps.list, allowed, current, allowAgentsCopy: true });
+        const selected = await checkedTreePaths(paths, {
+          list: deps.inspectDirectory,
+          allowed,
+          current,
+          allowAgentsCopy: true,
+        });
         const count = selected.length;
         const text = treePathText(selected, kind, local);
         if (!current()) throw new Error("原 Vault 已切换。");
@@ -301,7 +306,7 @@ export function useResourceTree(
           (showRef.current || !hiddenRef.current(entry.path, entry.kind)) &&
           (entry.kind === "dir" || !cb.current.visibleFilePaths || cb.current.visibleFilePaths.has(entry.path));
         try {
-          await checkedTreePaths([path], { list: deps.list, allowed, current });
+          await checkedTreePaths([path], { list: deps.inspectDirectory, allowed, current });
           if (!current() || (await native.openVaultFile!(path, true, vaultId)) !== "revealed")
             throw new Error("定位失败。");
         } catch {
@@ -394,7 +399,7 @@ export function useResourceTree(
         openSequence.current === serial &&
         readableRef.current;
       void deps
-        .list(parent)
+        .inspectDirectory(parent)
         .then(({ entries }) => {
           if (!current()) return;
           const entry = entries.find((entry) => entry.path === t.path);

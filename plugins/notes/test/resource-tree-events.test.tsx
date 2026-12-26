@@ -195,3 +195,27 @@ test("无事件时较新同目录回执也能阻止旧页覆盖", async () => {
   expect(tree.loaded.get(".agents")?.entries).toEqual([]);
   expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
 });
+
+test("打开技能时的授权检查不会取消正在展开的目录或取代树的回执", async () => {
+  const delayed = Promise.withResolvers<unknown>();
+  const before = tree.loaded.get(".agents");
+  engine.call
+    .mockClear()
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce({ entries: [skill] });
+  const listing = tree.deps.list(".agents");
+  try {
+    await act(async () => {
+      tree.explorer.onOpen({ kind: "file", path: skill.path, restricted: true });
+    });
+    expect(openSkill).toHaveBeenCalledOnce();
+    expect(tree.loaded.get(".agents")).toBe(before);
+  } finally {
+    await act(async () => {
+      delayed.resolve({ entries: [] });
+      await expect(listing).resolves.toMatchObject({ entries: [] });
+    });
+  }
+  expect(tree.loaded.get(".agents")?.entries).toEqual([]);
+  expect(tree.explorer.hostPathActions.canCopyRestrictedPath(skill.path)).toBe(false);
+});
