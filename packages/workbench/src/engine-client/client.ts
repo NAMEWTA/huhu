@@ -368,7 +368,15 @@ export class EventStream {
     if (this.closed) return;
     this.o.onState?.("reconnecting");
     if (!this.closed)
-      this.timer = setTimeout(() => this.connect(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+      this.timer = setTimeout(() => this.retryNow(), (this.o.backoffMs ?? defaultBackoff)(this.attempt++));
+  }
+
+  /** The button and the timer consume the same scheduled reconnect and cursor. */
+  retryNow(): void {
+    if (this.closed || this.ws || this.timer === null) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.connect();
   }
 
   constructor(
@@ -466,7 +474,8 @@ export class EventStream {
   close(): void {
     this.closed = true;
     this.connected = false;
-    if (this.timer) clearTimeout(this.timer);
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
     this.ws?.close();
   }
 }

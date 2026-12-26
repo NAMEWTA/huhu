@@ -100,7 +100,7 @@ export interface WorkbenchAppProps {
   state: EngineState;
   onVaultChange?(vault: VaultHostState): void;
   onRestartEngine?(): void;
-  onConnection?(state: "connected" | "reconnecting"): void;
+  onConnection?(state: "connected" | "reconnecting", retry?: () => void): void;
   browser?: boolean;
   desktopViews?: DesktopViews;
 }
@@ -189,11 +189,12 @@ function WorkbenchShell({
     currentEndpoint.current = endpoint;
   }, [endpoint]);
   const handleConnection = useCallback<NonNullable<WorkbenchAppProps["onConnection"]>>(
-    (status) => {
+    (status, retry) => {
       if (currentEndpoint.current !== endpoint) return;
       notifyLedgerConnection(endpoint, status);
       if (!browser && status === "reconnecting") resetPluginList.current?.();
-      onConnection?.(status);
+      if (retry) onConnection?.(status, retry);
+      else onConnection?.(status);
     },
     [browser, endpoint, onConnection],
   );

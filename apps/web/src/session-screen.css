@@ -1,4 +1,41 @@
 @layer shell {
+  #root:has(> .shell-web-connection) {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell-web-connection ~ .hu-app {
+    flex: 1;
+    min-block-size: 0;
+    block-size: auto;
+  }
+  .shell-web-connection ~ .hu-app .shell-connection {
+    display: none;
+  }
+  .shell-web-connection {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    flex: none;
+    max-block-size: 50%;
+    overflow: auto;
+    padding-block: max(var(--space-2), env(safe-area-inset-top, 0px)) var(--space-2);
+    padding-inline: max(var(--space-3), env(safe-area-inset-left, 0px))
+      max(var(--space-3), env(safe-area-inset-right, 0px));
+    background: var(--danger-bg);
+    color: var(--danger-text);
+    border-block-end: 1px solid var(--line);
+    font-size: var(--fs-list);
+  }
+  .shell-web-connection [role="status"] {
+    display: grid;
+    flex: 1 1 24rem;
+    overflow-wrap: anywhere;
+  }
+  .shell-web-connection .row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
   .shell-web-access {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

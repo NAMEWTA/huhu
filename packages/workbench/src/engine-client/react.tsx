@@ -92,7 +92,7 @@ export type EngineProviderProps = (
   | { client: EngineClient; endpoint?: never }
 ) & {
   children: ReactNode;
-  onConnection?(s: "connected" | "reconnecting"): void;
+  onConnection?(s: "connected" | "reconnecting", retry?: () => void): void;
   commitBoundary?(update: () => void): void;
 };
 
@@ -317,7 +317,11 @@ function EngineSession({
           } else recover();
         } else commitBoundary(() => client.observeSession());
         first = false;
-        notify.current?.(state);
+        if (state === "reconnecting" && endpoint.host.kind === "browser") {
+          notify.current?.(state, () => {
+            if (!lifetime?.aborted) stream.retryNow();
+          });
+        } else notify.current?.(state);
       },
     });
     const wake = () => {
