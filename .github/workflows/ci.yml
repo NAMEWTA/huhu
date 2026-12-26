@@ -10,11 +10,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  a12-dispatcher-original-pair:
-    name: A12 original 10k E2 dispatcher A/B (not final acceptance)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-20261225'
+  a20-sftp:
+    name: Scoped A20 original E2 SFTP, exact units and isolated native journey (not final acceptance)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/workbench-delivery-a20-sftp-r4-20261225'
     runs-on: ubuntu-22.04
-    timeout-minutes: 150
+    timeout-minutes: 180
     env:
       HUHU_ADMISSION_RUNNER_LABEL: ubuntu-22.04
       NODE_OPTIONS: --max-old-space-size=4096
@@ -31,18 +31,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
-      - name: Serial unchanged original E2 dispatcher 255+255 and 3 ordinary equivalence cases
+      - name: Serial exact A20 units, original A01 E2 SFTP, native loopback witness, then separate segment diagnostic
         run: node .github/scripts/workbench-platform-probes.mjs --run
       - if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: a12-dispatcher-original-pair-${{ github.sha }}-ubuntu-22.04
-          path: ${{ runner.temp }}/huhu-a12-dispatcher-original-pair-${{ github.run_id }}-${{ github.run_attempt }}/public
+          name: a20-sftp-${{ github.sha }}-ubuntu-22.04
+          path: ${{ runner.temp }}/s4-${{ github.run_id }}-${{ github.run_attempt }}/public
           retention-days: 14
           if-no-files-found: ignore
 
   verify:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r4-20261225'
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
           if-no-files-found: ignore
 
   test-vendor:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a12-dispatcher-original-pair-20261225'
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/workbench-delivery-a20-sftp-r4-20261225'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
