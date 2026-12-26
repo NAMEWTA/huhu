@@ -113,3 +113,7 @@ cad96c923 Windows [固定 L3](../../2026-12-22-workbench-delivery-program/source
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。原生监听分片、回执时效与改写已复验。布尔查询四个非空可见档及 2000 项监听心跳仍未达标，需重测。 见[顺序与回执](../../2026-12-22-workbench-delivery-program/source/windows-unit-e87a34b10.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[59162d3e7 的监听回执](../../2026-12-22-workbench-delivery-program/source/windows-e2-watch-59162d3e7.json)在原输入上结果正确。2000 个文件，最长心跳间隔 943.69 ms，预算未过。

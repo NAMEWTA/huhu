@@ -1,0 +1,18 @@
+{
+  "revision": "fc5c6590ff500eb067fb7dcd62306a98e1107f4e",
+  "platform": "Windows x64",
+  "build": [
+    {
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "logSHA256": "d0de28a17af77f7631f4f819049bfeb04be388bd696ca9372afe0ee3f6f256c2",
+      "status": "passed",
+      "exit": 0
+    },
+    {
+      "command": "pnpm --config.verify-deps-before-run=false --filter @huhu/web run build",
+      "logSHA256": "08c42b9c8a0768426c94a006b421fb90fa84a8ddc04fa6ae669d7337111546bc",
+      "status": "passed",
+      "exit": 0
+    }
+  ]
+}

@@ -55,3 +55,7 @@ Windows 独立桌面运行 tests/e2e/workflows/css-cascade-ownership.spec.ts 与
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。92d56b457 的两条功能栏绘制原失败已过，f02392ae8 两端首用及 CSS 套件通过。待候选几何与视觉全覆盖。 见[功能栏绘制](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[三份清单与两端首用](../../2026-12-22-workbench-delivery-program/source/windows-journeys-02cae4bb5.json)不再合并计算正文和档案样式。另验真实加载失败；[单测](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)覆盖原位重试与跨页要求。

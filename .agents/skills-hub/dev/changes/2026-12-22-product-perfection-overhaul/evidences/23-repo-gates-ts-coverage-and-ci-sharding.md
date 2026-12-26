@@ -49,3 +49,7 @@
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。127、129 个变更文件格式检查分轮通过。网关与 SSH 控件首败已过，两组模块图在 Core 清理时失败。待修正归属验证与全仓门禁。 见[Windows 回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-f02392ae8.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[独立桌面截图与专属 Core](../../2026-12-22-workbench-delivery-program/source/windows-journeys-59162d3e7.json) 5/5。邮件夹具禁启 Core，模块截图结束核实所有权与退出。

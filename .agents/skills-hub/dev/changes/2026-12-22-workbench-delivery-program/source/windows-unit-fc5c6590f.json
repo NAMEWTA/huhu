@@ -1,0 +1,257 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "v40-restart",
+      "sha256": "eb7d9ae3057ef7987729ca6fea649fa431c3510354b838fc8136b89ffba3b446",
+      "file": "plugins/mail/test/restartable-lifecycle.test.ts",
+      "commit": "59162d3e7c8e3cd5bf753d445a5de7f341da9e42",
+      "blob": "2068d9e17189b301bb7f06066797a67c4d9995ae",
+      "counts": {
+        "passed": 12
+      }
+    },
+    {
+      "label": "v40-owned",
+      "sha256": "703e14de5c4fb29a5e82774c939723380be429f20a5895e00202c056efede325",
+      "file": "apps/desktop/test/owned-desktop-close.test.ts",
+      "commit": "59162d3e7c8e3cd5bf753d445a5de7f341da9e42",
+      "blob": "526944286109df53b13e9dfa7f089a58e50e2981",
+      "counts": {
+        "passed": 1,
+        "skipped": 4
+      }
+    },
+    {
+      "label": "r40-jobs",
+      "sha256": "ba2a3457b6d856c6441cb96067e4527d87db8e806dee275206a03a98de54d25b",
+      "file": "plugins/notes/test/knowledge-status-first-use.test.tsx",
+      "commit": "6abf00cff18579d2a6106e9993ad3fa1ac803de8",
+      "blob": "5cc84f26659333cb4d078f8f54f5ab26f48b164a",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "r40-skin",
+      "sha256": "82241fa254ec1c0a964d1aee09ac04a9ef149401563da82953c59e082814df6e",
+      "file": "packages/ui/test/notes-feature-ownership.test.ts",
+      "commit": "6abf00cff18579d2a6106e9993ad3fa1ac803de8",
+      "blob": "8a6c08058815535615d60ecbc3391e5c6eee199b",
+      "counts": {
+        "failed": 2,
+        "passed": 2
+      }
+    },
+    {
+      "label": "v40-notes-0",
+      "sha256": "9e1794c0ba0a00a439c53b0b99be633f41d159ad0e4a1dda6ed84863f69cf174",
+      "file": "plugins/notes/test/knowledge-status-first-use.test.tsx",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "blob": "5cc84f26659333cb4d078f8f54f5ab26f48b164a",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v40-notes-1",
+      "sha256": "095210dc3eddbacad9e6b64e19a7575d737dad7cb8efcb0fe542ac3d855ae1aa",
+      "file": "plugins/notes/test/knowledge-memory-ownership.test.ts",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "blob": "3b890850ce4736f4bee9330a1bc06bb49e52bb41",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v40-notes-2",
+      "sha256": "af0a53e14566fff6a0d49695168d3b1e5f81e4fcd4750e9a36a2e650d546b7bf",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "blob": "1cd0a750c8fa99e1723838f0f15d40c1576d353e",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "v40-notes-3",
+      "sha256": "9e6b6e61dbe65b5d087d35236d19355fcc7c5eefa01059b309152861e303c7ab",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "blob": "a45f6ee67c4bd7c62feb920290abe4f7b620152e",
+      "counts": {
+        "passed": 29
+      }
+    },
+    {
+      "label": "v40-notes-4",
+      "sha256": "4ef77bc2d7d93c92984b1c075e7ad0128ee893a55dd515cebcb9b5d0b6292eeb",
+      "file": "packages/ui/test/notes-feature-ownership.test.ts",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "blob": "8a6c08058815535615d60ecbc3391e5c6eee199b",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "r40-editor",
+      "sha256": "c4924746edd1e657f46178e986647a4a674980c93e7fb3848cdda83ee2641fb5",
+      "file": "plugins/notes/test/notes-editor-intent.test.tsx",
+      "commit": "2a1d1dc8d404f2ca1dd4e2406b02ff83c6aa54a8",
+      "blob": "72c0957e2bf81ac6a3ca659d774cfe5858c129a9",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "v40-rich-0",
+      "sha256": "2c39bd9f2836ea6df45182a67aae2b1d83ca114555bc0a38affbc70913616dd3",
+      "file": "plugins/notes/test/notes-editor-intent.test.tsx",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "blob": "72c0957e2bf81ac6a3ca659d774cfe5858c129a9",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v40-rich-1",
+      "sha256": "a0b6d2cff63c8ba2f83f22bdca6cba5d1d9f51a1dc8d54dd14c9ef121eef6206",
+      "file": "packages/editor/src/host/document-provider-lifetime.test.ts",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "blob": "5c0ac54f914bf648c69e51a43ee819ca57d3e249",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v40-rich-2",
+      "sha256": "c25aaa3dafc50c753012c30b577ff00db11654a15e38f5dfa323e837e6f92906",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "blob": "1cd0a750c8fa99e1723838f0f15d40c1576d353e",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "v40-rich-3",
+      "sha256": "e75f454772120aa610487e00ce44d5629636e64ec097639fdb84c776403ca413",
+      "file": "plugins/notes/test/archive-browser.test.tsx",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "blob": "e6373c9f7b1a4aeefa9419e0d5d84f807c250e47",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v40-rich-4",
+      "sha256": "a67c63ffa5ae8c034e43178612291dc1d3f37b04387fbf4e069f2ede46c58fc0",
+      "file": "plugins/notes/test/notes-asset-presentation-owner.test.tsx",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "blob": "795b02fb8a0f4b419dc3192468d45943e81b82c4",
+      "counts": {
+        "passed": 5
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "v40-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "59162d3e7c8e3cd5bf753d445a5de7f341da9e42",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json tests/e2e/helpers/launch.ts tests/e2e/helpers/screenshot-core.ts tests/e2e/screenshots.spec.ts",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "59162d3e7c8e3cd5bf753d445a5de7f341da9e42",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-notes-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/test/knowledge-status-first-use.test.tsx plugins/notes/test/knowledge-memory-ownership.test.ts plugins/notes/test/notes-module-complete-owners.test.tsx plugins/notes/test/knowledge-detail-pane.test.tsx packages/ui/test/notes-feature-ownership.test.ts plugins/notes/src/ui/knowledge-view-assets.ts plugins/notes/src/ui/useNotesSecondaryViews.tsx plugins/notes/src/ui/RememberMemory.tsx plugins/notes/src/ui/KnowledgeMemory.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-notes-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/notes/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-size",
+      "sha256": "1d1df947d789cd6117657d17bcc2a0ac2340b070b8d76c53c9c37ef87964d96b",
+      "commit": "0617acb5b7725c616456a93cdf23b087bfe4a70f",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-rich-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/test/notes-editor-intent.test.tsx packages/editor/src/host/document-provider-lifetime.test.ts packages/editor/src/host/document-provider-lifetime.ts plugins/notes/src/ui/NotesModule.tsx plugins/notes/src/ui/NotesModuleInspector.tsx plugins/notes/src/ui/NoteDocument.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-rich-size",
+      "sha256": "127c77f60de7f61957c71116846563de917f77c0e455434497228c33e85a663c",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-rich-notes",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/notes/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v40-rich-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "33a02473045e60f696b3983c78fd580fbe49401d",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v41-css",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "fc5c6590ff500eb067fb7dcd62306a98e1107f4e",
+      "command": "node node_modules/stylelint/bin/stylelint.mjs plugins/ssh/src/ui/file-workspace-table.css",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v41-fmt",
+      "sha256": "e58cdeea0a735d970b2980b1b95089f85fe7a7b39801e470b6ef163ccba4a2b2",
+      "commit": "fc5c6590ff500eb067fb7dcd62306a98e1107f4e",
+      "command": "node node_modules/oxfmt/bin/oxfmt --check (git diff --name-only --diff-filter=AM 92d56b457 HEAD，ts/tsx/mjs/css，排除 vendor)",
+      "status": "passed",
+      "summary": "147 files"
+    },
+    {
+      "label": "desk-20",
+      "sha256": "329d80adb1519f5034f8600d8355cba987c9574d9f394150290171f98790e690",
+      "commit": "fc5c6590ff500eb067fb7dcd62306a98e1107f4e",
+      "command": "pnpm --config.verify-deps-before-run=false build",
+      "status": "failed",
+      "summary": "Windows 错误 5，Web 暂存目录发布改名失败。已回滚，原清单在位。同提交重跑见 windows-build-fc5c6590f.json。"
+    }
+  ]
+}

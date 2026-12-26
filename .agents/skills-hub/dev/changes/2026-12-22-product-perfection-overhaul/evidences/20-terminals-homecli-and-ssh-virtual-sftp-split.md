@@ -50,3 +50,7 @@
 ## 2026-12-26 · Windows 实机与边界复验
 
 失败。f02392ae8 实机上传、列宽和 5000 行 3/3，跨副本 SSH 保存与解锁 1/1，独立 CLI 两态 2/2。SFTP 首屏成功 5/5，p95 88.8 ms 超过 50 ms。 见[回环尾延迟](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-f02392ae8.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[fc5c6590f 首屏](../../2026-12-22-workbench-delivery-program/source/windows-e2-sftp-fc5c6590f.json) 5/5，p95 49.1 ms，未跳过。字体回退和最终候选仍需复测。

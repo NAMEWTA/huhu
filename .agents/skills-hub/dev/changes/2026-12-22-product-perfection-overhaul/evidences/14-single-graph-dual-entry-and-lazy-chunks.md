@@ -89,3 +89,7 @@ cad96c923 Windows 入口和按需样式 [6/6 功能](../../2026-12-22-workbench-
 ## 2026-12-26 · Windows 实机与边界复验
 
 失败。f02392ae8 双构建通过。桌面恢复首页含注入 CSS 168423 字节，Web 直达笔记 CSS 476446、JS gzip 1522928 字节。样式顺序修复后通过。待预算和制品。 见[各入口实取](../../2026-12-22-workbench-delivery-program/source/windows-a14-f02392ae8.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[fc5c6590f 七路径](../../2026-12-22-workbench-delivery-program/source/windows-a14-fc5c6590f.json)与[双构建](../../2026-12-22-workbench-delivery-program/source/windows-build-fc5c6590f.json)显示恢复首页与直达知识库仍超限。独立样式归属和两端首用已过，[故障注入](../../2026-12-22-workbench-delivery-program/source/windows-journeys-02cae4bb5.json)另有 1 败。

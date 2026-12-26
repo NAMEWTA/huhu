@@ -65,3 +65,7 @@ Lead 在 `feat/workbench-delivery-integration` 的 `a9b99ddd4336aa48c5e1a9257b77
 ## 2026-12-26 · Windows 实机与边界复验
 
 部分。62aff085f 的输入和保存回读 37/37，打开与保存仍慢。92d56b457 实机退出重开、落盘和提示 2/2。待同版。 见[退出回执](../../2026-12-22-workbench-delivery-program/source/windows-journeys-92d56b457.json)。
+
+## 2026-12-27 · Windows 工作台定向复核
+
+[首开拒绝与同页重试](../../2026-12-22-workbench-delivery-program/source/windows-unit-b093ad7e6.json)核对当前会话可保存、批注不重放旧选区和同名重绑。长文与批注各一份有效样本，105002 项大库未启动，见[桌面记录](../../2026-12-22-workbench-delivery-program/source/windows-journeys-fc5c6590f.json)。

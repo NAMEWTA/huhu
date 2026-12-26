@@ -1,0 +1,204 @@
+{
+  "platform": "Windows x64，Node 24.21.0",
+  "runner": "node node_modules/vitest/vitest.mjs run <file> [-t <selection>]",
+  "scope": "按实跑工作差异登记对应文件及版本。首败、重跑分别计数，检查项与用例结果分列。",
+  "observations": [
+    {
+      "label": "r42-owner",
+      "sha256": "773c6698292e921b2f756fc634b27114b2a802a811d831813dc9b1f63eee448d",
+      "file": "plugins/notes/test/knowledge-status-first-use.test.tsx",
+      "commit": "02cae4bb529352f0fed20e7e4e36a1f4ffbbf38d",
+      "blob": "a29da3b41d8949649282dfcef7b584dd1c199db3",
+      "counts": {
+        "failed": 5
+      }
+    },
+    {
+      "label": "r42-lookup",
+      "sha256": "90ddc16c35ae491d70c963b1854e9c24d9d1bc9cf925bf6b16b9a862d36b8434",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "02cae4bb529352f0fed20e7e4e36a1f4ffbbf38d",
+      "blob": "16db88e7f5c3d5c1982253785dd73609fe4b90c4",
+      "selection": "记住等待来源",
+      "counts": {
+        "failed": 1,
+        "skipped": 29
+      }
+    },
+    {
+      "label": "r42-comment",
+      "sha256": "f069cc8bc4f4ddccb77707954da99c53f3362d9566f6e12cc2f3bc0726e2fa00",
+      "file": "plugins/notes/test/notes-editor-intent.test.tsx",
+      "commit": "85a7931cbf6f255ea648f7945c8b5918a156a28a",
+      "blob": "3fcfa69af85a1d63d1faaa9e669d5bead6dc96a2",
+      "counts": {
+        "failed": 1
+      }
+    },
+    {
+      "label": "r42-load",
+      "sha256": "3285f0b36186faccc80d61ce8fba9fb67ee8e703fd4d4b285127330455ae1723",
+      "file": "plugins/notes/test/note-document-write-readiness.test.tsx",
+      "commit": "85a7931cbf6f255ea648f7945c8b5918a156a28a",
+      "blob": "f75125ce630ed9aacee60fbabc550eaeae0d7f99",
+      "counts": {
+        "failed": 15,
+        "passed": 5
+      }
+    },
+    {
+      "label": "v42-0",
+      "sha256": "68cd0d6b1d038ac834d46a19e2f72cc08877c798f5f1fbe63c14713e7db2c69f",
+      "file": "plugins/notes/test/knowledge-status-first-use.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "a29da3b41d8949649282dfcef7b584dd1c199db3",
+      "counts": {
+        "passed": 5
+      }
+    },
+    {
+      "label": "v42-1",
+      "sha256": "2fd3b2f1e8c166d929d38b2551913164d602d7126d72b30b1d95093f99ab818b",
+      "file": "plugins/notes/test/knowledge-detail-pane.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "16db88e7f5c3d5c1982253785dd73609fe4b90c4",
+      "counts": {
+        "passed": 30
+      }
+    },
+    {
+      "label": "v42-2",
+      "sha256": "393a29410e4fb3eb3ffee64f9d7b56f80e05cbc012231581cb6ad72a91428480",
+      "file": "plugins/notes/test/notes-editor-intent.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "3fcfa69af85a1d63d1faaa9e669d5bead6dc96a2",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v42-3",
+      "sha256": "c306e4012733928d9294340f99081507c981d09781b2f2733dde00ebe32a46a8",
+      "file": "plugins/notes/test/note-document-write-readiness.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "f75125ce630ed9aacee60fbabc550eaeae0d7f99",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v42-4",
+      "sha256": "d22bb6a904eb91c088019d2b04c5868a15b61be55c575beb6d65fa97d96f57d8",
+      "file": "plugins/notes/test/knowledge-shared-styles.test.ts",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "c36c7e7b91e20f0f3c21e01ca968aa1de9ec435e",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v42-5",
+      "sha256": "590ed77661f689911dfbc3735bf978006605e77ad3aa188300246ede1fad93ce",
+      "file": "packages/editor/src/host/document-provider-lifetime.test.ts",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "4c10dadb2431984c817d517519730f9a495042cc",
+      "counts": {
+        "passed": 2
+      }
+    },
+    {
+      "label": "v42-6",
+      "sha256": "82192f616d7c015784242041f0a5da3a34ed8b91bc03ca29247b9097b7baeafb",
+      "file": "plugins/notes/test/notes-archive-styles.test.ts",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "24cdb981f8b5c5deeab44b3b333b28c84a676206",
+      "counts": {
+        "passed": 3
+      }
+    },
+    {
+      "label": "v42-7",
+      "sha256": "f771b63694372ec7ce9d8caa8426a29ff4a6cd2ada1602028c95b5c6746f4e7f",
+      "file": "plugins/notes/test/knowledge-memory-ownership.test.ts",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "3b890850ce4736f4bee9330a1bc06bb49e52bb41",
+      "counts": {
+        "passed": 1
+      }
+    },
+    {
+      "label": "v42-8",
+      "sha256": "9a303b5c9614acbf3e41b96ebfa9fbb9a1854919f3091a21d50958b34e48f5a7",
+      "file": "plugins/notes/test/notes-module-complete-owners.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "1cd0a750c8fa99e1723838f0f15d40c1576d353e",
+      "counts": {
+        "passed": 10
+      }
+    },
+    {
+      "label": "v42-9",
+      "sha256": "672e29b6351e55c7942e8c8215c069573bf7b884fdf597be06663a95682ebbcb",
+      "file": "packages/ui/test/notes-feature-ownership.test.ts",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "8a6c08058815535615d60ecbc3391e5c6eee199b",
+      "counts": {
+        "passed": 4
+      }
+    },
+    {
+      "label": "v42-10",
+      "sha256": "ab3a4492a901066933692603b603a386828322d6637ed8889d3203cc9fec8b8d",
+      "file": "plugins/notes/test/archive-browser.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "e6373c9f7b1a4aeefa9419e0d5d84f807c250e47",
+      "counts": {
+        "passed": 20
+      }
+    },
+    {
+      "label": "v42-11",
+      "sha256": "8801f20ec2acce3c89e8f785075f1f669f3422c2f67fbb4507963630c7c3f2cd",
+      "file": "plugins/notes/test/notes-asset-presentation-owner.test.tsx",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "blob": "795b02fb8a0f4b419dc3192468d45943e81b82c4",
+      "counts": {
+        "passed": 5
+      }
+    }
+  ],
+  "gates": [
+    {
+      "label": "v42-lint",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "command": "node node_modules/oxlint/bin/oxlint -c oxlint.json plugins/notes/src/ui/useNotesSecondaryViews.tsx plugins/notes/src/ui/RememberMemory.tsx plugins/notes/src/ui/KnowledgeJobs.tsx plugins/notes/src/ui/KnowledgeWiki.tsx packages/editor/src/host/document-provider-lifetime.test.ts packages/editor/src/host/document-provider-lifetime.ts packages/editor/src/rich/OkRoot.tsx plugins/notes/src/ui/NotesModule.tsx plugins/notes/src/ui/NotesModuleInspector.tsx plugins/notes/src/ui/NoteDocument.tsx plugins/notes/src/ui/documents/NoteEditorGate.tsx plugins/notes/src/ui/archives/archive-styles.ts plugins/notes/src/ui/knowledge-surface-styles.ts plugins/notes/src/ui/knowledge-view-assets.ts plugins/notes/test/knowledge-shared-styles.test.ts tests/e2e/workflows/notes-knowledge-css-retry.spec.ts plugins/notes/test/knowledge-status-first-use.test.tsx plugins/notes/test/knowledge-detail-pane.test.tsx tests/e2e/workflows/notes-knowledge-view-first-use.spec.ts plugins/notes/test/notes-editor-intent.test.tsx plugins/notes/test/note-document-write-readiness.test.tsx",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v42-size",
+      "sha256": "ea15950e54a3d0f6833ecaf18c3be5d7bcc00642178b5cac227d05bf98eb1d6b",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "command": "node scripts/check-source-size.mjs",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v42-nts",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p plugins/notes/tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    },
+    {
+      "label": "v42-tsc",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "commit": "b093ad7e6de60c2e329fb1976202dfb319be05c2",
+      "command": "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json",
+      "status": "passed",
+      "summary": "exit 0"
+    }
+  ]
+}
