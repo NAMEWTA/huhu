@@ -537,6 +537,49 @@ it("switches directly without any view transition when motion is reduced", async
   await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
 });
 
+it("keeps the image, title and actions in one viewer while original scrolling stays native under reduced motion", async () => {
+  reduced = true;
+  const transitions = fakeViewTransitions();
+  handlers["vault.readBinary"] = () => ok({ base64: "AAAA" });
+  handlers["vault.list"] = () => ok({ entries: [entry("a.png")] });
+  await show(view("shots/a.png"));
+  await waitFor(() => expect(cover()).not.toBeNull());
+  const image = cover()!;
+  Object.defineProperties(image, { naturalWidth: { value: 1024 }, naturalHeight: { value: 768 } });
+  await act(() => image.dispatchEvent(new Event("load")));
+  const region = surface();
+  await waitFor(() => expect(document.activeElement).toBe(region));
+  const scrollTo = vi.fn();
+  Object.defineProperty(region, "scrollTo", { value: scrollTo });
+  await act(async () => button("查看原图").click());
+  expect(image.style.inlineSize).toBe("1024px");
+  expect(image.style.blockSize).toBe("768px");
+  expect(region.getAttribute("aria-label")).toBe("a.png 图片详情");
+  expect(region.tabIndex).toBe(0);
+  expect(region.dataset.original).toBe("true");
+  expect(region.contains(image)).toBe(true);
+  expect(detailPane().querySelector(".notes-image-metadata")?.textContent).toContain("1,024 × 768 px");
+  for (const top of [50, 100, 150, 100, 0]) {
+    region.scrollTop = top;
+    region.dispatchEvent(new Event("scroll"));
+    expect(region.scrollTop).toBe(top);
+    expect(cover()).toBe(image);
+    expect(detailPane().contains(button("返回图片目录"))).toBe(true);
+    expect(region.contains(button("返回图片目录"))).toBe(false);
+    expect(detailPane().querySelector(".hu-modal-head h2")?.textContent).toBe(image.alt);
+  }
+  await act(async () => button("适应窗口").click());
+  expect(scrollTo).toHaveBeenCalledTimes(2);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, left: 0 });
+  expect(region.hasAttribute("data-original")).toBe(false);
+  expect(image.style.inlineSize).toBe("");
+  expect(image.style.blockSize).toBe("");
+  await act(async () => button("返回图片目录").click());
+  await waitFor(() => expect(document.activeElement).toBe(tile("a.png")));
+  expect(transitions).toHaveLength(0);
+  expect(container.querySelector("[data-shared-image]")).toBeNull();
+});
+
 it("works the same when the browser has no view transitions", async () => {
   await openCatalog([entry("a.png")]);
   expect(container.querySelectorAll('[data-testid="notes-image-viewer"][open]')).toHaveLength(0);

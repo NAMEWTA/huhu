@@ -63,8 +63,10 @@ function readRuns(directory) {
         const steps = journey.samples.map(({ trial, step }) => ({
           trial,
           ...step,
-          inputType: step.inputType ?? (journey.name === "image-cover-wheel" ? "wheel" : input),
+          inputType: step.inputType ?? input,
         }));
+        if (journey.name === "image-original-wheel" && steps.some((step) => step.inputType !== "wheel"))
+          throw new Error(`原图取样缺少滚轮输入 ${trace}`);
         const actions = summarizeUxMotionActions(trace, steps, hz);
         for (const action of actions) {
           const { samples, label, exit, ...entry } = action;
@@ -155,6 +157,7 @@ function readRuns(directory) {
       }
       // An original with just a chart filmstrip cannot supply the missing input marks.
       const expected = {
+        "electron-image-original": "image-original-wheel",
         "electron-ledger": "ledger-chart-period-change",
         "electron-shell": "command-palette",
         "electron-palette-reverse": "command-palette-reverse",

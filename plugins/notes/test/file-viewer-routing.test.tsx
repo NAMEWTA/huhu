@@ -138,7 +138,11 @@ it("shows an oversized image as an unpreviewable file without reading it", async
   );
   expect(container.querySelector('[data-testid="file-size-footer"]')).toBeNull();
   expect(container.querySelector('[data-testid="file-unknown"]')!.textContent).toContain("文件超过 10 MiB");
-  expect(container.querySelector(".hu-collapsible-header")).toBeNull();
+  expect(
+    container.querySelector(
+      '[data-testid="notes-image-viewer"], [data-testid="notes-image-surface"], [data-testid="file-image"]',
+    ),
+  ).toBeNull();
   expect(reads()).toEqual([]);
 });
 

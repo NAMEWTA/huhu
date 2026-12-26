@@ -98,7 +98,6 @@ const frameEvents = new Set([
   "ActivateLayerTree",
   "Commit",
   "ScrollLayer",
-  "Animation",
   "AnimationFrame",
   "AnimationFrame::Presentation",
 ]);
@@ -165,30 +164,15 @@ export function indexWheelTrace(events: Event[]) {
     )
       return "wheel-layer-tree-mismatch";
     const scroll = only(inFrame.filter((event) => event.name === "ScrollLayer" && event.ph === "X"));
-    const cover = only(
-      inFrame.filter(
-        (event) =>
-          event.name === "Animation" && event.ph === "b" && event.args?.data?.displayName === "hu-collapsible-cover",
-      ),
-    );
     if (
       !scroll ||
       scroll.ts < input.ts ||
       scroll.ts + (scroll.dur ?? 0) > dispatch.ts ||
       scroll.args?.data?.frame !== frame ||
-      scroll.args.data.nodeName !== "DIV class='hu-collapsible-header'" ||
+      scroll.args.data.nodeName !== "DIV class='notes-image-viewer-surface'" ||
       !positive(scroll.args.data.nodeId)
     )
       return "wheel-scroll-target-mismatch";
-    if (
-      !cover ||
-      cover.ts < render.ts ||
-      cover.ts > callback.ts ||
-      cover.args?.data?.nodeName !== "DIV class='hu-collapsible-header-cover'" ||
-      !positive(cover.args.data.nodeId) ||
-      cover.args.data.state !== "running"
-    )
-      return "wheel-cover-animation-mismatch";
 
     const mainFrame = only(
       inFrame.filter((event) => event.name === "BeginMainThreadFrame" && event.ph === "I" && event.ts <= render.ts),
@@ -275,7 +259,6 @@ export function indexWheelTrace(events: Event[]) {
         frameIndex: indices.get(begin),
         mainPresentation: { ...presented, index: indices.get(presented) },
         scrollIndex: indices.get(scroll),
-        coverIndex: indices.get(cover),
         beginFrameIndex: indices.get(impl),
         mainFrameIndex: indices.get(mainFrame),
         commitIndex: indices.get(commit),

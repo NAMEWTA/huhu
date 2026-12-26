@@ -40,8 +40,8 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
   const catalogTile = page.locator(`[data-image-tile][data-image-path="${motionImage}"]`);
   const image = page.getByTestId("file-image").and(page.locator(`[data-image-path="${motionImage}"]`));
   const backToImages = page.getByRole("button", { name: "返回图片目录", exact: true });
-  const imageAnimations = "[data-shared-image], .notes-image-pane, .notes-image-catalog-pane";
-  const imageDetailSelector = `.notes-image-pane:not([hidden]) [data-image-path="${motionImage}"][data-image-cover]`;
+  const imageAnimations = '[data-shared-image], .notes-image-pane, [data-testid="notes-image-viewer"]';
+  const imageDetailSelector = `dialog[open][data-testid="notes-image-viewer"] [data-testid="notes-image-surface"] [data-image-path="${motionImage}"][data-image-cover]`;
   const board = page.getByTestId("home-dashboard");
   const catalog = page.getByRole("dialog", { name: "添加卡片", exact: true });
   const flip = catalog.getByRole("button", { name: "查看 专注 的参数", exact: true });
@@ -68,13 +68,18 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       references: ["02", "16"],
       setup: async () => {
         await resize(640);
-        await openModuleFromDrawer(page, "知识库");
+        // The previous trial can end with the native dialog still modal. Its background is inert.
+        if (!(await image.isVisible())) await openModuleFromDrawer(page, "知识库");
         const drawer = page.getByRole("dialog", { name: "笔记列表", exact: true });
-        // On the Web, route hydration opens the list or restores the image.
+        // On the Web, route hydration can also restore the current catalog.
         // Wait for that result before interacting with either destination.
         if (layout === "stack")
-          await expect.poll(async () => (await drawer.isVisible()) || (await image.isVisible())).toBe(true);
-        else if (!(await image.isVisible()) && !(await drawer.isVisible())) {
+          await expect
+            .poll(
+              async () => (await drawer.isVisible()) || (await image.isVisible()) || (await catalogTile.isVisible()),
+            )
+            .toBe(true);
+        else if (!(await image.isVisible()) && !(await drawer.isVisible()) && !(await catalogTile.isVisible())) {
           await page.getByTestId("notes-module").getByRole("button", { name: "笔记列表", exact: true }).click();
           await expect(drawer).toBeVisible();
         }
@@ -84,23 +89,31 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
           await row.focus();
           await row.press("Enter");
           await expect(drawer).toBeHidden();
+        } else if (!(await image.isVisible())) {
+          await catalogTile.click();
         }
         await expect(image).toHaveAttribute("alt", motionImage);
         await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+        await expect(page.locator("[data-shared-image]")).toHaveCount(0);
       },
       run: async () => {
         const steps = [
           await click(
             {
               label: "image-back",
-              feedback: { selector: `[data-image-tile][data-image-path="${motionImage}"]` },
-              settled: absent("[data-shared-image]"),
+              // The catalog stays mounted behind the modal. Measure its first visible exit frame,
+              // then require the selected tile in the foreground with no pending shared image.
+              feedback: { selector: 'dialog[open][data-testid="notes-image-viewer"][data-closing]', opacityBelow: 1 },
+              settled: {
+                selector: `:root:not(:has(dialog[open][data-testid="notes-image-viewer"], [data-shared-image])) [data-image-tile][data-image-path="${motionImage}"]`,
+              },
               animations: imageAnimations,
             },
             backToImages,
           ),
         ];
         await expect(catalogTile).toBeFocused();
+        await expect(catalogTile).toBeInViewport();
         steps.push(
           await click(
             {
@@ -114,6 +127,8 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
         );
         await expect(image).toHaveAttribute("alt", motionImage);
         await expect(image).toBeVisible();
+        await expect(page.locator("dialog[open]")).toHaveCount(1);
+        await expect(page.getByTestId("notes-image-surface")).toBeFocused();
         return steps;
       },
       terminal: async () => ({
@@ -125,6 +140,12 @@ function motionJourneys(page: Page, layout: "split" | "stack", resize: (width: n
       name: "three-workbench-tabs",
       references: ["03"],
       setup: async () => {
+        // Close the last image outside its sample so the next journey can really target the shell.
+        if (await backToImages.isVisible()) {
+          await backToImages.click();
+          await expect(catalogTile).toBeFocused();
+          await expect(page.locator("[data-shared-image]")).toHaveCount(0);
+        }
         await resize(1000);
         for (const name of ["任务", "知识库", "工作台"]) await enter(name);
         await expect(tab("工作台")).toHaveAttribute("aria-selected", "true");

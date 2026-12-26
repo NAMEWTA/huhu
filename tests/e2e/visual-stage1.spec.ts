@@ -568,31 +568,54 @@ capture(
   "motion-02-image",
   async ({ page }) => {
     await imageDetail(page);
-    const metadata = page.locator(".notes-image-pane:not([hidden]) .notes-image-metadata");
-    await expect(metadata).toBeInViewport();
-    await expect
-      .poll(() => metadata.evaluate((element) => Math.round(element.getBoundingClientRect().width)))
-      .toBe(694);
+    const viewer = page.getByTestId("notes-image-viewer");
+    const info = viewer.getByTestId("notes-image-aside");
+    const metadata = info.locator(".notes-image-metadata");
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(metadata).toBeInViewport({ ratio: 1 });
+    await expect(metadata).toContainText("1,024 × 768 px");
+    const grid = (await viewer.locator(".notes-image-viewer-grid").boundingBox())!;
+    const side = (await info.boundingBox())!;
+    expect(Math.abs(side.width - grid.width * 0.29)).toBeLessThanOrEqual(1);
+    expect(Math.abs(side.x + side.width - grid.x - grid.width)).toBeLessThanOrEqual(1);
+    const surface = viewer.getByTestId("notes-image-surface");
+    await expect(surface).toHaveCSS("overflow-y", "auto");
+    await expect(surface.locator("img")).toHaveCSS("object-fit", "contain");
+    await expect(surface).not.toHaveAttribute("data-original", "true");
   },
   seedCoast,
 );
 capture(
-  "motion-16-image-collapsed",
+  "motion-16-image-original",
   async ({ page }) => {
     await imageDetail(page);
-    const detail = page.locator(".notes-image-pane:not([hidden]) .hu-collapsible-header");
-    await detail.evaluate((element) => element.scrollTo({ top: element.scrollHeight, behavior: "instant" }));
+    const viewer = page.getByTestId("notes-image-viewer");
+    const detail = viewer.getByTestId("notes-image-surface");
+    const info = viewer.getByTestId("notes-image-info");
+    await expect(info).toHaveAttribute("open", "");
+    const before = await info.boundingBox();
+    await button(viewer, "查看原图").click();
+    await expect(detail).toHaveAttribute("data-original", "true");
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    const img = detail.getByTestId("file-image");
+    await expect(img).toHaveCSS("height", "768px");
+    await expect(img).toHaveCSS("width", "1024px");
+    await detail.hover();
+    await page.mouse.wheel(0, 640);
     await expect
       .poll(() =>
-        detail.evaluate((element) => {
-          const cover = element.querySelector(".hu-collapsible-header-cover")!.getBoundingClientRect();
-          return cover.bottom <= element.getBoundingClientRect().top + 1;
-        }),
+        detail.evaluate(
+          (node) => node.scrollTop > 0 && Math.abs(node.scrollTop + node.clientHeight - node.scrollHeight) <= 1,
+        ),
       )
       .toBe(true);
-    await expect(button(detail, "返回图片目录")).toBeInViewport();
-    await expect(detail.getByRole("heading", { name: "文件信息", exact: true })).toBeInViewport();
-    await expect(detail.locator(".notes-image-metadata")).toBeInViewport({ ratio: 1 });
+    await expect(info.locator("summary")).toHaveText("文件信息");
+    await expect(info.locator("summary")).toBeInViewport();
+    await expect(info.locator(".notes-image-metadata")).toBeInViewport({ ratio: 1 });
+    expect(await info.boundingBox()).toEqual(before);
+    await expect(button(viewer, "返回图片目录")).toBeInViewport();
+    await expect(button(viewer, "适应窗口")).toBeInViewport();
+    await expect(img).toHaveCSS("opacity", "1");
   },
   seedCoast,
 );

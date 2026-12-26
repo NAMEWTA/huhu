@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { summarizeUxMotionActions } from "../tests/e2e/helpers/ux-motion-trace.ts";
 
-// Reduced fields from the first light image-unfold / image-fold in the frozen
-// 2b6133af trace. Keep the original microseconds and unquoted JSON integer tokens.
+// Retain timings, frame IDs and raw integer tokens from the frozen 2b6133af trace.
+// The B10 viewer target and image-position marks are synthetic parser fixtures.
 const pid = 3907239;
 const compositor = 3907245;
 const frame = "AEDE06CC851D8B9BE260EBA50A33D4C4";
-const mark = "mo11:image-unfold:22284aa7-119e-419f-b528-bfaa2beacb00";
+const mark = "mo11:image-scroll-up:22284aa7-119e-419f-b528-bfaa2beacb00";
 const beginId = (sequence_number) => ({ sequence_number, source_id: sequence_number ? 4294967296 : 0 });
 const event = (name, ph, ts, args = {}) => ({ name, ph, ts, pid, tid: pid, args });
 const timing = (name, ph, ts, args) => ({
@@ -27,7 +27,7 @@ const stage = (name, ph, ts, local = "0x1e", args) => ({
 const submit = "SubmitCompositorFrameToPresentationCompositorFrame";
 const swap = "SwapEndToPresentationCompositorFrame";
 
-function unfold() {
+function originalImageScroll() {
   const id = "471f11e1cf019a00";
   const tree = { layerTreeId: 2, frameSeqId: 500 };
   const report = {
@@ -45,7 +45,7 @@ function unfold() {
     impl: { ...event("BeginFrame", "I", 106198051908, { ...tree }), tid: compositor },
     scroll: {
       ...event("ScrollLayer", "X", 106198053053, {
-        data: { frame, nodeId: 39, nodeName: "DIV class='hu-collapsible-header'" },
+        data: { frame, nodeId: 39, nodeName: "DIV class='notes-image-viewer-surface'" },
       }),
       dur: 92,
     },
@@ -53,6 +53,7 @@ function unfold() {
     dispatch: { ...event("EventDispatch", "X", 106198053332, { data: { type: "wheel" } }), dur: 189 },
     layer: event("SetLayerTreeId", "I", 106198053548, { data: { frame, layerTreeId: 2 } }),
     callback: { ...event("FireAnimationFrame", "X", 106198054097, { data: { frame } }), dur: 223 },
+    position: event(mark + ":image-position", "I", 106198054286),
     feedback: event(mark + ":feedback", "I", 106198054287),
     commit: { ...event("Commit", "X", 106198054509, { ...tree }), dur: 93 },
     settled: event(mark + ":settled", "I", 106198069698),
@@ -73,14 +74,6 @@ function unfold() {
     }),
     submit: stage(submit, "b", 106198053105),
     render: timing("AnimationFrame::Render", "b", 106198053536),
-    cover: event("Animation", "b", 106198053916, {
-      data: {
-        displayName: "hu-collapsible-cover",
-        nodeId: 52,
-        nodeName: "DIV class='hu-collapsible-header-cover'",
-        state: "running",
-      },
-    }),
     renderEnd: timing("AnimationFrame::Render", "e", 106198054480),
     frameEnd: timing("AnimationFrame", "e", 106198054480),
     swap: stage(swap, "b", 106198054563),
@@ -107,13 +100,14 @@ function measure(events, step = {}) {
 }
 
 test("the zero-ID notification is retained but only the complete fork supplies wheel presentation", () => {
-  const events = unfold();
+  const events = originalImageScroll();
   const action = measure(events);
   const { presentation, eventTiming } = action.samples[0];
   assert.equal(presentation.evidence, "PipelineReporter::FORKED");
   assert.equal(presentation.frameId, "471f11e1cf019a00");
   assert.deepEqual(presentation.beginFrame, beginId(500));
   assert.equal(presentation.presentationTsUs, 106198055066);
+  assert.equal(presentation.imagePositionTsUs, events.position.ts);
   assert.equal(presentation.inputToPresentationMs, 33.866);
   const { mainPresentation, main, fork, submit, swap } = presentation.wheel;
   assert.deepEqual(mainPresentation.args.begin_frame_id, beginId(0));
@@ -133,13 +127,14 @@ test("the zero-ID notification is retained but only the complete fork supplies w
   });
 });
 
-test("image-fold keeps the explicit main presentation 16.189 ms after the partial fork, even after settled", () => {
-  const mark = "mo11:image-fold:ad557457-e0a9-484f-8b4f-3ef37cf5e842";
+test("image-scroll-down keeps the explicit main presentation 16.189 ms after the partial fork, even after settled", () => {
+  const mark = "mo11:image-scroll-down:ad557457-e0a9-484f-8b4f-3ef37cf5e842";
   const id = "471f11e1cf019bfa";
   const events = [
     event(mark + ":input", "I", 106197904700, { data: { callTime: 106197936469 } }),
     { ...event("EventDispatch", "X", 106197936310, { data: { type: "wheel" } }), dur: 214 },
     { ...event("FireAnimationFrame", "X", 106197937048, { data: { frame } }), dur: 171 },
+    event(mark + ":image-position", "I", 106197937193),
     event(mark + ":feedback", "I", 106197937194),
     event(mark + ":settled", "I", 106197953314),
     timing("AnimationFrame", "b", 106197920306, { id, animation_frame_timing_info: { begin_frame_id: beginId(493) } }),
@@ -166,10 +161,12 @@ test("image-fold keeps the explicit main presentation 16.189 ms after the partia
   assert.equal(presentation.evidence, "AnimationFrame::Presentation");
   assert.equal(presentation.presentationTsUs, 106197954686);
   assert.equal(presentation.inputToPresentationMs, 49.986);
+  const missingPosition = events.filter((event) => event.name !== mark + ":image-position");
+  assert.equal(measure(missingPosition, { mark, feedbackMs: 32.494 }).presentation.observed, 0);
 });
 
 test("track reuse, interleaved stages and signed 64-bit IDs preserve the exact report", () => {
-  const events = unfold();
+  const events = originalImageScroll();
   events.main.args.frame_reporter.surface_frame_trace_id = events.fork.args.frame_reporter.surface_frame_trace_id =
     -6775454497348542635n;
   events.fork.args.frame_reporter.display_trace_id = -6775454497348542646n;
@@ -185,7 +182,7 @@ test("track reuse, interleaved stages and signed 64-bit IDs preserve the exact r
 });
 
 test("begin-frame sources are also compared before any rounding", () => {
-  const e = unfold();
+  const e = originalImageScroll();
   const source = 18446744073709551610n;
   e.begin.args.animation_frame_timing_info.begin_frame_id.source_id = source;
   e.main.args.frame_reporter.frame_source = source;
@@ -207,10 +204,13 @@ for (const [reason, mutate] of [
   ["ambiguous presentation", (e) => (e.extra = e.presented)],
   ["partly zero presentation", (e) => (e.presented.args.begin_frame_id.source_id = 4294967296)],
   ["zero begin sequence", (e) => (e.begin.args.animation_frame_timing_info.begin_frame_id.sequence_number = 0)],
-  ["another scroll target", (e) => (e.scroll.args.data.nodeName = "DIV class='hu-collapsible-header-cover'")],
+  ["another scroll target", (e) => (e.scroll.args.data.nodeName = "DIV class='notes-image-viewer-aside'")],
   ["wrong document", (e) => (e.layer.args.data.frame = "elsewhere")],
   ["conflicting layer trees", (e) => (e.extra = { ...e.layer, args: { data: { frame, layerTreeId: 3 } } })],
-  ["no cover animation", (e) => delete e.cover],
+  ["no measured image displacement", (e) => delete e.position],
+  ["another thread measured displacement", (e) => e.position.tid++],
+  ["image moved before the feedback callback", (e) => (e.position.ts = e.callback.ts - 1)],
+  ["image movement after feedback", (e) => (e.position.ts = e.feedback.ts + 1)],
   ["another commit", (e) => (e.commit.args.frameSeqId = 501)],
   [
     "matching activation",
@@ -257,7 +257,7 @@ for (const [reason, mutate] of [
   ],
 ]) {
   test("rejects " + reason, () => {
-    const events = unfold();
+    const events = originalImageScroll();
     mutate(events);
     const action = measure(events);
     assert.equal(action.presentation.observed, 0);
@@ -268,7 +268,7 @@ for (const [reason, mutate] of [
 }
 
 test("non-wheel feedback cannot borrow a scroll presentation", () => {
-  const events = unfold();
+  const events = originalImageScroll();
   events.dispatch.args.data.type = "pointerdown";
   const { presentation } = measure(events, { inputType: "mouse" }).samples[0];
   assert.equal(presentation.status, "frame-without-compositor-id");
