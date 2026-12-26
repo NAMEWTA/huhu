@@ -1,9 +1,6 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { HerdrClient } from "../../../packages/herdr-client/src/client.js";
-import { machineId } from "../../../packages/vault/src/vault.js";
-import { coreSockets } from "./core-cleanup.js";
 
 interface Identity {
   pid: number;
@@ -197,6 +194,10 @@ export async function finishOwnedFixtureCore(vault: string, runtime: string, reg
   if (!meta.isFile() || meta.nlink !== 1 || realpathSync.native(descriptor) !== descriptor)
     throw new Error("本次夹具元数据未核验");
   const { id } = JSON.parse(readFileSync(descriptor, "utf8")) as { id?: unknown };
+  // Playwright resolves the source workspace. The standalone smoke runner uses only the process registry.
+  const { machineId } = await import("../../../packages/vault/src/vault.js");
+  const { HerdrClient } = await import("../../../packages/herdr-client/src/client.js");
+  const { coreSockets } = await import("./core-cleanup.js");
   const machine = machineId();
   if (typeof id !== "string" || !/^vault-[a-z0-9]{8,}$/u.test(id) || !/^[a-z0-9]{4,}$/u.test(machine))
     throw new Error("本次夹具 Core 身份未核验");
